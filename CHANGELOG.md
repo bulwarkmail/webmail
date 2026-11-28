@@ -1,5 +1,93 @@
 # Changelog
 
+## 1.22.1 (2026-11-29)
+
+1.22.1 closes a sign-in gap with OAUTH_ONLY and checks links in mail the same way in Safari as in other browsers. Messages can be copied to another folder or a shared mailbox, a whole conversation can be deleted from the reader, and events get a confirmed, tentative or cancelled status. Shared calendars can stay hidden until you subscribe to them, contacts show their groups, and the composer pastes as plain text with Mod+Shift+V. Admins can set button colours per domain, turn off the notification prompt, and load privileged plugins from a host name of their own.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@elgringoYan](https://github.com/elgringoYan)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Security
+
+- **Sign-in**: With `OAUTH_ONLY` on (and no password link kept on the login page), the server refuses every sign-in with a password, not just the form: the password and TOTP login and an app password sent for the session context are refused too, so the identity provider is the only way in (GHSA-pgpj-r2xr-985r, thanks @dewet22)
+- **Settings sync**: A stored password or app password counts for settings sync only while the mail server still accepts it. Revoking an app password at the mail server ends the settings access it signed in to within 15 minutes, without rotating `SESSION_SECRET` (GHSA-pgpj-r2xr-985r, thanks @dewet22)
+- **Mail**: Links in mail go through the same checks in Safari as in other browsers: the link warning, the check of links to attached parts and plugins that check links. A link that was stopped opens a tab that says so (GHSA-6rf3-m93r-mrwg, thanks @RobinSchuerer)
+- **Plugins**: With `PLUGIN_FRAME_SUBDOMAIN` set to one DNS label, privileged plugins load from `<label>.<webmail host>` instead of the webmail's own origin. That host serves only the privileged plugin frame, which runs only bundles the server signed for it. Point the name at the webmail and add it to its certificate before turning it on. Nothing changes while it is unset (GHSA-cfcp-6c77-mh65, thanks @iarsslen)
+- **Calendar**: With `ICAL_ALLOWED_LOCAL_ORIGINS`, iCal subscriptions can fetch from the listed local addresses, such as a calendar server on the home network, and from no other local address (#1912, thanks @Nobody1902)
+
+### Features
+
+- **Mail**: "Copy to" in the message menu copies a message to another folder or a shared mailbox (#1888, thanks @bultester)
+- **Mail**: "Delete conversation" in the reader's More menu deletes every message of the conversation (#1885, thanks @jothoma1)
+- **Mail**: When you send from a shared mailbox's address, "Suggest recipients from shared mailboxes" also suggests people that mailbox has written to (#1887)
+- **Compose**: "Request delivery notifications by default" turns on delivery notifications for every message you write, where the mail server offers them (#1883, thanks @000xxx)
+- **Compose**: Mod+Shift+V pastes as plain text (#1890, thanks @jessekhach)
+- **Calendar**: An event's status can be set to confirmed, tentative or cancelled in the event editor (#1909, thanks @madsmh)
+- **Calendar**: "Hide shared calendars you haven't subscribed to" keeps calendars others share with you out of Calendar until you subscribe to them in the settings (#1731, thanks @chutescarabee7)
+- **Contacts**: A contact's page lists its groups, and a group opens from there (#1881, thanks @andifromtheblock)
+- **Admin**: "Button colours" on the Branding page set the button and highlight colours per domain, for light and dark mode (#1901, thanks @HenockMkb)
+- **Admin**: "No notification prompt" under Organisation > Devices stops Bulwark from offering to turn on browser notifications. Users can still turn them on in Settings > Notifications (#1902, thanks @HenockMkb)
+- **Lite**: On Stalwart, a `login_hint` link keeps its address on the way to the login page and starts the provider sign-in for it (#1860, thanks @jzck)
+- **Lite**: On Stalwart, Lite starts inside another site's frame when the server sends a `frame-ancestors` policy that allows it (#1861, thanks @jzck)
+- **Plugins**: The plugin side panel in Mail can be dragged wider or narrower (#1911, thanks @jowitte)
+
+### Fixes
+
+- **Mail**: With "Remote pictures through this server" on, pictures in quoted text, in the composer and in order cards load through the server too (#1872, thanks @loxK)
+- **Mail**: The quoted text toggle works in Safari (#1892, thanks @RobinSchuerer)
+- **Mail**: A held send on a server that files sent mail only once it goes out, such as the Gmail backend of legacy-proxy, no longer warns about a leftover draft (#1906, thanks @jowitte)
+- **Mail**: Rescheduling a scheduled send keeps the day you picked, and a server that allows a shorter delay than it advertises gets its limit offered for the rest of the session (#1897, thanks @GoeppertVB)
+- **Mail**: Sends are no longer held until reload after the plugin list failed to load once (#1895, thanks @pagatino-afk)
+- **Mail**: Category tab unread counts update after deleting, archiving, marking read and Undo (#1891, thanks @Alien10140)
+- **Mail**: Mail a rule moves out of Spam when it runs on existing messages is counted (#1900, thanks @l4kr)
+- **Mail**: The tab title follows Gmail's format, and Rambox and Ferdium show the unread count (#1864, thanks @l4kr)
+- **Search on top**: j and k step by conversation (#1904, thanks @mmomjian), and Edit and Send now in Drafts are readable (#1903, thanks @HenockMkb)
+- **Pro**: A personal message opens in the tab it already has, and messages dragged onto Pro tabs keep their account (#1876, #1877, thanks @VasilisNtovolos)
+- **Calendar**: Creating or deleting an event reloads only that account's events (#1857, thanks @jothoma1)
+- **Calendar**: Accepting an invitation takes one click when the calendar hasn't loaded its dates yet (#1893, thanks @jothoma1), and an invitation that writes your address as MAILTO: shows as accepted (#1907, thanks @jothoma1)
+- **Calendar**: Clicking the lower half of an hour starts the new event at half past (#1874, thanks @kdanielm)
+- **Tasks**: Ticking off a repeating task completes one occurrence and keeps the series' dates, and the task list stays fast with long-running repeating tasks (#1889, thanks @sanitz)
+- **Filters**: Stalwart's own rules run for every sender while an auto-reply for some senders doesn't answer (#1862, thanks @dealerweb)
+- **Home screen**: iPhones show the branded icon on the home screen (#1914, thanks @jd82k)
+- **Lite**: A view named without a locale opens on Stalwart (#1859, thanks @jzck)
+- **Plugins**: A file a plugin opens shows over the plugin's own dialog (#1886)
+
 ## 1.22.0 (2026-11-25)
 
 1.22.0 has team mailboxes: members of a group mailbox write notes beside a message, mention each other and assign mail. The composer gets a format painter, calendar events can carry files and be created from a message, and invitations can be forwarded. Admins can load remote pictures through the server, give Bulwark's server an internal URL to the mail server, and keep a server for extra accounts only. Bulwark is now available in Swedish.
