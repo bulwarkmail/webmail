@@ -8,6 +8,7 @@ import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { readSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { configManager } from '@/lib/admin/config-manager';
+import { isBasicAuthHeader, passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
 import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
@@ -44,8 +45,15 @@ export async function POST(request: NextRequest) {
   try {
     const { serverUrl, username, authHeader, slot: bodySlot } = await request.json();
 
-    if (!serverUrl || !username || !authHeader) {
+    if (!serverUrl || !username || typeof authHeader !== 'string' || !authHeader) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // Under OAUTH_ONLY only the identity provider's tokens make a context: a
+    // password or app password sent as Basic is refused (GHSA-pgpj-r2xr-985r).
+    await configManager.ensureLoaded();
+    if (isBasicAuthHeader(authHeader) && passwordSignInDisabled()) {
+      return NextResponse.json({ error: 'Basic authentication is disabled' }, { status: 403 });
     }
 
     const refusedByDevice = devicePolicyServerRefusal(serverUrl);
@@ -54,7 +62,6 @@ export async function POST(request: NextRequest) {
     // Pin the upstream URL to a configured JMAP server (single `jmapServerUrl`
     // or any entry in `jmapServers`). Falls back to the request URL only when
     // `allowCustomJmapEndpoint` is enabled, and even then it must be public.
-    await configManager.ensureLoaded();
     const configuredServerUrl =
       configManager.get<string>('jmapServerUrl', '') ||
       process.env.JMAP_SERVER_URL ||

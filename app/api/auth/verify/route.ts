@@ -3,6 +3,7 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { configManager } from '@/lib/admin/config-manager';
+import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -55,9 +56,7 @@ export async function POST(request: NextRequest) {
     }
 
     await configManager.ensureLoaded();
-    const oauthEnabled = configManager.get<boolean>('oauthEnabled', false);
-    const oauthOnly = configManager.get<boolean>('oauthOnly', false);
-    if (oauthEnabled && oauthOnly && !configManager.get<boolean>('oauthPasswordFallbackEnabled', false)) {
+    if (passwordSignInDisabled()) {
       return respond('inconclusive');
     }
 

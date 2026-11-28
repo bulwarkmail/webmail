@@ -6,6 +6,7 @@ import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookie
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
+import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
 import { parseJmapServers, findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
@@ -148,6 +149,13 @@ export async function POST(request: NextRequest) {
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
   try {
+    // A password login that skips the identity provider: none under
+    // OAUTH_ONLY (GHSA-pgpj-r2xr-985r).
+    await configManager.ensureLoaded();
+    if (passwordSignInDisabled()) {
+      return NextResponse.json({ error: 'password_login_disabled' }, { status: 403 });
+    }
+
     const { serverUrl, username, password, totp, slot: bodySlot, server_id: bodyServerId, redirectUri: bodyRedirectUri, rememberMe } =
       await request.json();
 
@@ -165,7 +173,6 @@ export async function POST(request: NextRequest) {
     // JMAP endpoints) do we use the user-supplied URL - and even then it must
     // resolve to a public address. Their password belongs to that server, and
     // the browser goes on to use the token there.
-    await configManager.ensureLoaded();
     const configuredServerUrl =
       configManager.get<string>('jmapServerUrl', '') ||
       process.env.JMAP_SERVER_URL ||

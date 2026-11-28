@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { decryptSession } from '@/lib/auth/crypto';
+import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
 import { updateUserSettings, loadUserSettings, deleteUserSettings } from '@/lib/settings-sync';
@@ -15,6 +15,7 @@ import { mergeStoredSubscriptions } from '@/lib/calendar-subscription-sync';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
+import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
 
 /** Largest settings blob a client may store (templates and signatures included). */
 const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
@@ -90,10 +91,16 @@ function storageServerUrl(url: string): string {
  * matches. That is the cookie's `accountName` when it has one: a Bearer
  * login claimed with a bare local part must not share `john`'s settings
  * with every other `john` on a multi-domain server.
+ *
+ * A cookie holding a password counts only while the mail server still takes
+ * that password (GHSA-pgpj-r2xr-985r): a revoked app password ends the
+ * settings access it signed in to. When the server can't be asked, the
+ * answer is 'unreachable' rather than a match or a mismatch.
  */
-async function verifyIdentity(username: string, serverUrl: string): Promise<string | null> {
+async function verifyIdentity(username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
   const cookieStore = await cookies();
   const normalizedServerUrl = normalizeUrl(serverUrl);
+  let unreachable = false;
 
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     // The context cookie first: it is the one that knows the account name,
@@ -101,7 +108,10 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     // Neither counts once its session is past the maximum session length.
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
     if (ctx && ctx.username === username && normalizeUrl(ctx.serverUrl) === normalizedServerUrl) {
-      return ctx.accountName ?? username;
+      const liveness = await storedCredentialLiveness(ctx.serverUrl, ctx.authHeader);
+      if (liveness === 'valid') return ctx.accountName ?? username;
+      if (liveness === 'unreachable') unreachable = true;
+      continue;
     }
 
     // Remember-me session cookie without a context (older sign-ins). A
@@ -114,13 +124,21 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
       if (session && session.username === username && normalizeUrl(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
-        return username;
+        const liveness = await storedCredentialLiveness(session.serverUrl, sessionAuthHeader(session));
+        if (liveness === 'valid') return username;
+        if (liveness === 'unreachable') unreachable = true;
       }
     }
   }
 
   // No matching session found (or no cookies at all) → reject
-  return null;
+  return unreachable ? 'unreachable' : null;
+}
+
+function identityFailure(result: string | null): NextResponse {
+  return result === 'unreachable'
+    ? NextResponse.json({ error: 'Mail server unavailable' }, { status: 503 })
+    : NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
 }
 
 export async function GET(request: NextRequest) {
@@ -135,9 +153,7 @@ export async function GET(request: NextRequest) {
   }
 
   const accountName = await verifyIdentity(username, serverUrl);
-  if (!accountName) {
-    return NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
-  }
+  if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
   try {
     const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
@@ -182,9 +198,7 @@ export async function POST(request: NextRequest) {
     }
 
     const accountName = await verifyIdentity(username, serverUrl);
-    if (!accountName) {
-      return NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
-    }
+    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
     // Enforce admin policy - strip locked settings so users can't override them
     await configManager.ensureLoaded();
@@ -258,9 +272,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const accountName = await verifyIdentity(username, serverUrl);
-    if (!accountName) {
-      return NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
-    }
+    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
     await deleteUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });

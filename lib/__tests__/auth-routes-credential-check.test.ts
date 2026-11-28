@@ -352,6 +352,54 @@ describe('POST /api/auth/stalwart-context (GHSA-wxcm-j4jc-9fxq)', () => {
   });
 });
 
+describe('OAUTH_ONLY on the routes that take a password (GHSA-pgpj-r2xr-985r)', () => {
+  async function postTotpExchange(body: unknown) {
+    const { POST } = await import('@/app/api/auth/totp-token-exchange/route');
+    const res = (await POST(mockRequest(body) as unknown as Parameters<typeof POST>[0])) as unknown as RouteResponse;
+    return { status: res.status, body: await res.json() };
+  }
+
+  beforeEach(() => {
+    config.oauthEnabled = true;
+    config.oauthOnly = true;
+  });
+
+  it('stalwart-context refuses a Basic app password without asking the server', async () => {
+    const { status } = await postContext({
+      serverUrl: SERVER, username: 'alice@example.org', authHeader: basic('alice@example.org', 'alice-secret'), slot: 0,
+    });
+    expect(status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setStalwartAuthContext).not.toHaveBeenCalled();
+  });
+
+  it('stalwart-context still takes a Bearer token from the identity provider', async () => {
+    const { status } = await postContext({
+      serverUrl: SERVER, username: 'mallory@example.org', authHeader: 'Bearer tok-mallory', slot: 0,
+    });
+    expect(status).toBe(200);
+    expect(setStalwartAuthContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('stalwart-context takes Basic again when the password fallback is on', async () => {
+    config.oauthPasswordFallbackEnabled = true;
+    const { status } = await postContext({
+      serverUrl: SERVER, username: 'alice@example.org', authHeader: basic('alice@example.org', 'alice-secret'), slot: 0,
+    });
+    expect(status).toBe(200);
+  });
+
+  it('totp-token-exchange refuses a password login without contacting the server', async () => {
+    const { status, body } = await postTotpExchange({
+      serverUrl: SERVER, username: 'alice@example.org', password: 'alice-secret', redirectUri: `https://${HOST}/en/auth/callback`,
+    });
+    expect(status).toBe(403);
+    expect(body.error).toBe('password_login_disabled');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(cookieSet).not.toHaveBeenCalled();
+  });
+});
+
 /** What undici throws when the TLS handshake rejects a self-signed certificate. */
 function selfSignedFetchError(): TypeError {
   const cause = Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
