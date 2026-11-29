@@ -8,6 +8,7 @@ import { WEB_APP_STATE_PREFIX, isWebAppCode, isWebAppState } from '@/lib/auth/we
 export { isWebAppCode, isWebAppState };
 
 export const WEB_APP_TTL_MS = 5 * 60 * 1000;
+export const WEB_APP_DEADLINE_MS = 2 * WEB_APP_TTL_MS;
 export const WEB_APP_CODE_TRIES = 3;
 export const WEB_APP_STARTS_PER_CLIENT = 10;
 export const WEB_APP_STARTS_IN_ALL = 1000;
@@ -35,8 +36,8 @@ export interface WebAppSignIn {
 }
 
 type WebAppRecord =
-  | { phase: 'pending'; pending: Record<string, unknown>; challenge: string; expiresAt: number }
-  | { phase: 'exchanging'; challenge: string; expiresAt: number }
+  | { phase: 'pending'; pending: Record<string, unknown>; challenge: string; expiresAt: number; deadline: number }
+  | { phase: 'exchanging'; challenge: string; expiresAt: number; deadline: number }
   | { phase: 'parked'; signIn: WebAppSignIn; challenge: string; code: string; tries: number; issuedAt: number; expiresAt: number };
 
 export type WebAppRedeemResult =
@@ -75,22 +76,22 @@ export async function holdWebAppSignIn(
   challenge: string,
   now = Date.now(),
 ): Promise<void> {
-  const record: WebAppRecord = { phase: 'pending', pending, challenge, expiresAt: now + WEB_APP_TTL_MS };
+  const record: WebAppRecord = { phase: 'pending', pending, challenge, expiresAt: now + WEB_APP_TTL_MS, deadline: now + WEB_APP_DEADLINE_MS };
   await getStore().kv.set(recordKey(state), seal(record), { ttlMs: WEB_APP_TTL_MS });
 }
 
 export async function takeWebAppSignIn(
   state: string,
   now = Date.now(),
-): Promise<{ pending: Record<string, unknown>; challenge: string } | null> {
-  let taken: { pending: Record<string, unknown>; challenge: string } | null = null;
+): Promise<{ pending: Record<string, unknown>; challenge: string; deadline: number } | null> {
+  let taken: { pending: Record<string, unknown>; challenge: string; deadline: number } | null = null;
   await getStore().kv.update(recordKey(state), (current) => {
     taken = null;
     const record = open(current, now);
     if (!record) return current === null ? undefined : null;
     if (record.phase !== 'pending') return undefined;
-    taken = { pending: record.pending, challenge: record.challenge };
-    return seal({ phase: 'exchanging', challenge: record.challenge, expiresAt: now + WEB_APP_TTL_MS });
+    taken = { pending: record.pending, challenge: record.challenge, deadline: record.deadline };
+    return seal({ phase: 'exchanging', challenge: record.challenge, expiresAt: Math.min(now + WEB_APP_TTL_MS, record.deadline), deadline: record.deadline });
   }, { ttlMs: WEB_APP_TTL_MS });
   return taken;
 }
@@ -107,6 +108,7 @@ export async function parkWebAppSignIn(
   state: string,
   challenge: string,
   signIn: WebAppSignIn,
+  deadline: number,
   now = Date.now(),
 ): Promise<string> {
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -117,7 +119,7 @@ export async function parkWebAppSignIn(
     code,
     tries: 0,
     issuedAt: now,
-    expiresAt: now + WEB_APP_TTL_MS,
+    expiresAt: Math.min(now + WEB_APP_TTL_MS, deadline),
   };
   await getStore().kv.set(recordKey(state), seal(record), { ttlMs: WEB_APP_TTL_MS });
   return code;

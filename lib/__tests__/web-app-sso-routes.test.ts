@@ -46,6 +46,7 @@ import { POST as redeem } from '@/app/api/auth/handoff/web-app/route';
 import { setStoreForTests } from '@/lib/shared-store';
 import { WEB_APP_STARTS_PER_CLIENT } from '@/lib/auth/web-app-handoff';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { switchableSharedStore } from './helpers/shared-store-down';
 
 const ORIGIN = 'https://webmail.example';
 const verifier = 'a'.repeat(43);
@@ -181,6 +182,7 @@ describe('SSO from an installed web app with its own cookies', () => {
 
   it('is not mixed with the phone app\'s hand-off or a pairing step-up', async () => {
     expect((await startInApp({ mobile_redirect_uri: 'bulwarkmobile://auth/callback', mobile_state: 'm' })).status).toBe(400);
+    expect((await startInApp({ mobile_state: 'x'.repeat(4000) })).status).toBe(400);
     expect((await startInApp({ purpose: 'reauth' })).status).toBe(400);
   });
 
@@ -233,6 +235,16 @@ describe('SSO from an installed web app with its own cookies', () => {
     expect(refused.body.error).toBe('invalid_request');
     expect(jars.app.get('jmap_rt')).toBe('first-account');
     expect((await redeemInApp({ state, code, code_verifier: verifier, slot: 1 })).status).toBe(200);
+  });
+
+  it('leaves the browser\'s own sign-in alone when the store is down', async () => {
+    const shared = switchableSharedStore();
+    setStoreForTests(shared);
+    const started = await startInApp();
+    jars.safari.set('sso_pending', 'its-own');
+    shared.down = true;
+    expect((await completeInSafari(started.body.state)).status).toBe(503);
+    expect(jars.safari.get('sso_pending')).toBe('its-own');
   });
 
   it('refuses an ill-formed request', async () => {

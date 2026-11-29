@@ -72,17 +72,19 @@ export async function POST(request: NextRequest) {
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
   const cookieStore = await cookies();
-  let webApp: { state: string; pending: Record<string, unknown>; challenge: string } | null = null;
+  let webAppFlow = false;
+  let webApp: { state: string; pending: Record<string, unknown>; challenge: string; deadline: number } | null = null;
   const forgetPending = async () => {
-    if (!webApp) {
+    if (!webAppFlow) {
       cookieStore.delete(SSO_PENDING_COOKIE);
       return;
     }
-    await dropWebAppSignIn(webApp.state).catch(() => undefined);
+    if (webApp) await dropWebAppSignIn(webApp.state).catch(() => undefined);
   };
 
   try {
     const { code, state, slot: bodySlot, iss } = await request.json();
+    webAppFlow = isWebAppState(state);
 
     if (!code || !state) {
       return NextResponse.json({ error: 'Missing code or state' }, { status: 400 });
@@ -192,7 +194,7 @@ export async function POST(request: NextRequest) {
         expires_in: tokens.expires_in ?? 3600,
         signed_in_at: signedInAt,
         remember,
-      });
+      }, webApp.deadline);
       logger.info('Web app hand-off parked');
       return NextResponse.json({ web_app_code: webAppCode }, { headers: { 'Cache-Control': 'no-store' } });
     }

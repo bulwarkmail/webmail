@@ -9,6 +9,7 @@ vi.mock('@/lib/auth/session-secret', () => ({
 
 import {
   WEB_APP_CODE_TRIES,
+  WEB_APP_DEADLINE_MS,
   WEB_APP_TTL_MS,
   holdWebAppSignIn,
   isWebAppCode,
@@ -41,7 +42,7 @@ const signIn: WebAppSignIn = {
 async function parked(state = newWebAppState(), now = Date.now()) {
   await holdWebAppSignIn(state, { state, code_verifier: 'pkce' }, challenge, now);
   const taken = await takeWebAppSignIn(state, now);
-  const code = await parkWebAppSignIn(state, taken!.challenge, signIn, now);
+  const code = await parkWebAppSignIn(state, taken!.challenge, signIn, taken!.deadline, now);
   return { state, code };
 }
 
@@ -78,7 +79,7 @@ describe('the sign-in the installed app started', () => {
   it('is handed to the browser that comes back from the provider once', async () => {
     const state = newWebAppState();
     await holdWebAppSignIn(state, { state, code_verifier: 'pkce' }, challenge);
-    expect(await takeWebAppSignIn(state)).toEqual({ pending: { state, code_verifier: 'pkce' }, challenge });
+    expect(await takeWebAppSignIn(state)).toMatchObject({ pending: { state, code_verifier: 'pkce' }, challenge });
     expect(await takeWebAppSignIn(state)).toBeNull();
   });
 
@@ -132,6 +133,15 @@ describe('redeeming the parked sign-in', () => {
     const { state, code } = await parked(newWebAppState(), now);
     const result = await redeemWebAppSignIn(state, verifier, code, now + 60_000);
     expect(result).toMatchObject({ ok: true, signIn: { expires_in: 3540 } });
+  });
+
+  it('never outlives the ten minutes the app keeps its verifier, however slow the provider', async () => {
+    const started = Date.now();
+    const state = newWebAppState();
+    await holdWebAppSignIn(state, { state }, challenge, started);
+    const taken = await takeWebAppSignIn(state, started + WEB_APP_TTL_MS - 1000);
+    const code = await parkWebAppSignIn(state, taken!.challenge, signIn, taken!.deadline, started + WEB_APP_DEADLINE_MS - 60_000);
+    expect(await redeemWebAppSignIn(state, verifier, code, started + WEB_APP_DEADLINE_MS + 1)).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('is gone five minutes after it was parked', async () => {

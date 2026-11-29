@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     }
 
     const webAppChallenge = rawWebAppCodeChallenge != null && rawWebAppCodeChallenge !== '' ? rawWebAppCodeChallenge : null;
-    if (webAppChallenge !== null && (!isHandoffCodeChallenge(webAppChallenge) || mobileRedirectUri || isReauth)) {
+    if (webAppChallenge !== null && (!isHandoffCodeChallenge(webAppChallenge) || mobileRedirectUri || mobileState || isReauth)) {
       return NextResponse.json({ error: 'Invalid web_app_code_challenge' }, { status: 400 });
     }
     if (webAppChallenge !== null && !(await reserveWebAppStart(loginClientAddress(request)))) {
@@ -159,7 +159,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid redirect_uri' }, { status: 400 });
     }
 
-    const { clientId, discoveryUrl, resource } = getRequiredConfig(serverId);
+    const { clientId, discoveryUrl, resource, serverId: configuredServerId } = getRequiredConfig(serverId);
+    const pendingServerId = webAppChallenge ? configuredServerId : serverId;
     // Only metadata whose issuer passes the sign-in rule (signInIssuerRule):
     // /complete checks the callback's `iss` against it.
     const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), issuerRule: signInIssuerRule() });
@@ -183,7 +184,7 @@ export async function POST(request: NextRequest) {
       code_verifier: codeVerifier,
       redirect_uri,
       created_at: Date.now(),
-      ...(serverId ? { server_id: serverId } : {}),
+      ...(pendingServerId ? { server_id: pendingServerId } : {}),
       // Who must answer (RFC 9207): /complete refuses a code from another issuer.
       ...(typeof metadata.issuer === 'string' && metadata.issuer ? { issuer: metadata.issuer } : {}),
       ...(metadata.authorization_response_iss_parameter_supported ? { iss_required: true } : {}),
