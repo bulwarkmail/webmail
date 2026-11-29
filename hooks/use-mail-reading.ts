@@ -38,6 +38,7 @@ export interface MailReading {
   overrideStyles: boolean;
   /** Reading width "comfortable": lines of about 80 characters. */
   comfortableWidth: boolean;
+  centered: boolean;
   /** The message reads as a card on the pane: comfortable width on a wide screen. */
   card: boolean;
   /** Widest the message card gets (CSS length). */
@@ -103,7 +104,8 @@ export function useMailReading({ wide = false }: { wide?: boolean } = {}): MailR
     const pauseImages = resolveSystemToggle(s.pauseAnimatedImages, reduceMotion);
     const overrideStyles = mailOverrideActive(s.mailOverrideStyles, s.contrast, systemMoreContrast);
     const comfortableWidth = s.readingWidth === 'comfortable';
-    const card = comfortableWidth && wide;
+    const centered = s.readingWidth === 'centered';
+    const card = (comfortableWidth || centered) && wide;
     let override: MailOverride | null = null;
     let fontFaces = { css: '', sources: [] as string[] };
     if (overrideStyles) {
@@ -123,8 +125,9 @@ export function useMailReading({ wide = false }: { wide?: boolean } = {}): MailR
       textFactor,
       minFontSize,
       comfortableWidth,
+      centered,
       card,
-      cardWidth: readingCardWidth(s.mailTextScale, s.fontSize, minFontSize),
+      cardWidth: centered ? '882px' : readingCardWidth(s.mailTextScale, s.fontSize, minFontSize),
       fitWidth: s.mailFitWidth,
       forcedColors,
       reduceMotion,

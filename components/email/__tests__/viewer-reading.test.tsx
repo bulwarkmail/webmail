@@ -303,17 +303,17 @@ describe('mail in the app font and colours', () => {
 });
 
 describe('reading width', () => {
-  it('keeps HTML mail to about 80 characters a line, centred, when comfortable', async () => {
+  it('keeps HTML mail to about 80 characters a line, centred, letting wider layouts past, when comfortable', async () => {
     useSettingsStore.setState({ readingWidth: 'comfortable' } as never);
     const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
-    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).toContain('body{max-width:80ch!important;margin-inline:auto!important}');
+    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).toContain('body:not([data-bulwark-measure-released]){max-width:60ch!important;margin-inline:auto!important}');
   });
 
   it('keeps plain text to about 80 characters a line, centred, when comfortable', async () => {
     useSettingsStore.setState({ readingWidth: 'comfortable' } as never);
     await show(message({ text: 'Plain words here' }));
     const body = screen.getByText('Plain words here').closest('.email-content-text') as HTMLElement;
-    expect(body.style.maxWidth).toBe('80ch');
+    expect(body.style.maxWidth).toBe('60ch');
     expect(body.style.marginInline).toBe('auto');
   });
 
@@ -324,13 +324,67 @@ describe('reading width', () => {
     const readerItem = screen.getAllByRole('menuitem').find((el) => el.textContent?.includes('reader_view'))!;
     await act(async () => { readerItem.click(); });
     const body = screen.getByTestId('reader-view-body');
-    expect(body.style.maxWidth).toBe('80ch');
+    expect(body.style.maxWidth).toBe('60ch');
     expect(body.style.marginInline).toBe('auto');
   });
 
   it('uses the full width by default', async () => {
     const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
-    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('80ch');
+    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('60ch');
+  });
+});
+
+describe('centered reading width', () => {
+  const card = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-reading-card]');
+
+  it('frames the message in a centered card that follows the pane up to 882px', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    const { container } = await show(message({ html: '<p>Some text</p>' }));
+    const frame = card(container)!;
+    expect(frame).toHaveClass('mx-auto', 'my-4', 'max-w-(--reading-card-width)', 'bg-card', 'rounded-xl');
+    expect(frame.style.getPropertyValue('--reading-card-width')).toBe('882px');
+    expect(container.querySelector<HTMLElement>('[data-reader-scroll]')).toHaveClass('px-4');
+  });
+
+  it('lets HTML mail fill the card', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
+    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('body{max-width');
+  });
+
+  it('lets plain text fill the card', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    await show(message({ text: 'Plain words here' }));
+    const body = screen.getByText('Plain words here').closest('.email-content-text') as HTMLElement;
+    expect(body.style.maxWidth).toBe('');
+  });
+
+  it('centres the reader view text at the card width', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    await show(message({ html: '<p>Read this in peace.</p>' }));
+    await act(async () => { screen.getByRole('button', { name: 'more_actions' }).click(); });
+    const readerItem = screen.getAllByRole('menuitem').find((el) => el.textContent?.includes('reader_view'))!;
+    await act(async () => { readerItem.click(); });
+    const body = screen.getByTestId('reader-view-body');
+    expect(body.style.maxWidth).toBe('882px');
+    expect(body.style.marginInline).toBe('auto');
+  });
+
+  it('keeps the same card width in Mountain View', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered', interfaceLayout: 'mountain-view' } as never);
+    try {
+      const { container } = await show(message({ html: '<p>Some text</p>' }));
+      expect(card(container)!.style.getPropertyValue('--reading-card-width')).toBe('882px');
+    } finally {
+      useSettingsStore.setState({ interfaceLayout: 'default' } as never);
+    }
+  });
+
+  it('draws no card on a phone', async () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    media.phone = true;
+    const { container } = await show(message({ html: '<p>Some text</p>' }));
+    expect(card(container)).toBeNull();
   });
 });
 
@@ -347,8 +401,8 @@ describe('message card', () => {
     expect(frame).toHaveTextContent('Alice');
     // Its look comes from the theme: surface, border and corner tokens.
     expect(frame).toHaveClass('bg-card', 'border', 'border-border', 'rounded-xl');
-    // Centred, and no wider than the 80-character column it frames.
-    expect(frame).toHaveClass('mx-auto', 'max-w-(--reading-card-width)');
+    expect(frame).toHaveClass('mx-auto', 'my-4', 'max-w-(--reading-card-width)');
+    expect(container.querySelector<HTMLElement>('[data-reader-scroll]')).toHaveClass('px-4');
     expect(frame.style.getPropertyValue('--reading-card-width')).toBe('calc(0.875rem * 44 + 2.5rem)');
   });
 

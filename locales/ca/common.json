@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Amplada de lectura",
-        "description": "Limita les línies dels missatges a uns 80 caràcters perquè els ulls no hagin de fer tant recorregut.",
+        "description": "Evita que els missatges s'estenguin per tota la pantalla ampla perquè els ulls no hagin de fer tant recorregut.",
         "full": "Amplada completa",
+        "centered": "Centrada",
         "comfortable": "Uns 80 caràcters"
       },
       "reading_mask": {

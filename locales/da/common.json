@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Læsebredde",
-        "description": "Holder linjerne i beskeder på omkring 80 tegn, så dine øjne ikke skal flytte sig så langt.",
+        "description": "Forhindrer beskeder i at strække sig hen over brede skærme, så dine øjne ikke skal flytte sig så langt.",
         "full": "Fuld bredde",
+        "centered": "Centreret",
         "comfortable": "Omkring 80 tegn"
       },
       "reading_mask": {

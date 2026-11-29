@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Ancho de lectura",
-        "description": "Limita las líneas de los mensajes a unos 80 caracteres para que los ojos no tengan que recorrer tanto.",
+        "description": "Evita que los mensajes se extiendan por toda la pantalla ancha para que los ojos no tengan que recorrer tanto.",
         "full": "Ancho completo",
+        "centered": "Centrado",
         "comfortable": "Unos 80 caracteres"
       },
       "reading_mask": {

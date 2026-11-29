@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Leesbreedte",
-        "description": "Houdt regels in berichten op ongeveer 80 tekens, zodat je ogen niet zo ver hoeven te reizen.",
+        "description": "Voorkomt dat berichten zich over brede schermen uitrekken, zodat je ogen niet zo ver hoeven te reizen.",
         "full": "Volledige breedte",
+        "centered": "Gecentreerd",
         "comfortable": "Ongeveer 80 tekens"
       },
       "reading_mask": {

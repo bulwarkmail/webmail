@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Reading width",
-        "description": "Keeps lines in messages to about 80 characters, so your eyes don't have to travel as far.",
+        "description": "Keeps messages from stretching across wide screens, so your eyes don't have to travel as far.",
         "full": "Full width",
+        "centered": "Centered",
         "comfortable": "About 80 characters"
       },
       "reading_mask": {

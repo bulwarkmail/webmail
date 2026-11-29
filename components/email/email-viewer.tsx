@@ -11,7 +11,7 @@ import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { mailLanguage } from "@/lib/mail-language";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { pauseAnimatedImages } from "@/lib/animated-images";
-import { applyMailTextSize, mailFitOptions } from "@/lib/mail-reading";
+import { applyMailTextSize, mailFitOptions, READING_MEASURE } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
@@ -5571,7 +5571,7 @@ export function EmailViewer({
         // Mountain View indents the bodies under the sender's name (60px for
         // the open message, 80px for the others); the card makes room for it
         // so their lines still hold about 80 characters.
-        style={readingCard ? { '--reading-card-width': mvViewer ? `calc(${reading.cardWidth} + 4rem)` : reading.cardWidth } as CSSProperties : undefined}
+        style={readingCard ? { '--reading-card-width': mvViewer && reading.comfortableWidth ? `calc(${reading.cardWidth} + 4rem)` : reading.cardWidth } as CSSProperties : undefined}
         data-reading-card={readingCard ? "" : undefined}
       >
 
@@ -6180,7 +6180,7 @@ export function EmailViewer({
                 style={{
                   ...(plainTextFont === 'mono' && { fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace' }),
                   fontSize: reading.plainFontSize(14),
-                  ...(reading.comfortableWidth && { maxWidth: '80ch', marginInline: 'auto' }),
+                  ...(reading.comfortableWidth && { maxWidth: READING_MEASURE, marginInline: 'auto' }),
                   lineHeight: '1.6',
                   wordBreak: 'break-word',
                   whiteSpace: 'pre-wrap',

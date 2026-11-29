@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Volume2 } from "@/components/icons";
 import { useMailReading } from "@/hooks/use-mail-reading";
+import { READING_MEASURE } from "@/lib/mail-reading";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { ReadAloudBar } from "./read-aloud-bar";
@@ -83,7 +84,8 @@ export function ReaderViewDialog({ isOpen, onClose, title, description, html, la
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
             textAlign: 'start',
-            ...(reading.comfortableWidth && { maxWidth: '80ch', marginInline: 'auto' }),
+            ...(reading.comfortableWidth && { maxWidth: READING_MEASURE, marginInline: 'auto' }),
+            ...(reading.centered && { maxWidth: '882px', marginInline: 'auto' }),
           }}
           data-testid="reader-view-body"
           // Links open through the plugins' link check, as in the message.

@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Lățimea de citire",
-        "description": "Limitează rândurile din mesaje la aproximativ 80 de caractere, ca privirea să nu aibă de parcurs distanțe mari.",
+        "description": "Nu lasă mesajele să se întindă pe ecranele late, ca privirea să nu aibă de parcurs distanțe mari.",
         "full": "Lățime completă",
+        "centered": "Centrată",
         "comfortable": "Aproximativ 80 de caractere"
       },
       "reading_mask": {

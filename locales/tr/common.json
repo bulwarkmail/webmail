@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Okuma genişliği",
-        "description": "İletilerdeki satırları yaklaşık 80 karakterle sınırlar, böylece gözleriniz uzağa gitmek zorunda kalmaz.",
+        "description": "İletilerin geniş ekranlarda yayılmasını önler, böylece gözleriniz uzağa gitmek zorunda kalmaz.",
         "full": "Tam genişlik",
+        "centered": "Ortalanmış",
         "comfortable": "Yaklaşık 80 karakter"
       },
       "reading_mask": {

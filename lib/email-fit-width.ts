@@ -78,6 +78,13 @@ function measureContentWidth(doc: Document): number {
 }
 
 const RELEASED_ATTR = 'data-bulwark-fit-released';
+export const MEASURE_RELEASED_ATTR = 'data-bulwark-measure-released';
+
+function releaseReadingMeasure(body: HTMLElement): void {
+  body.removeAttribute(MEASURE_RELEASED_ATTR);
+  const narrowedTable = Array.from(body.querySelectorAll<HTMLElement>(`[${RELEASED_ATTR}]`)).some((table) => table.offsetWidth > 0);
+  if (narrowedTable || body.scrollWidth > body.clientWidth + 1) body.setAttribute(MEASURE_RELEASED_ATTR, '');
+}
 
 /**
  * The width a table pins itself to - a `width="800"` attribute or an inline
@@ -149,6 +156,7 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
 
   // Measure the intrinsic layout, not the one a previous call left behind.
   clearFit(body);
+  releaseReadingMeasure(body);
   releaseFixedWidthTables(doc);
   if (options.enabled === false) return 1;
 

@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Lesebredde",
-        "description": "Holder linjene i meldinger på rundt 80 tegn, slik at øynene slipper å bevege seg så langt.",
+        "description": "Hindrer at meldinger strekker seg over brede skjermer, slik at øynene slipper å bevege seg så langt.",
         "full": "Full bredde",
+        "centered": "Midtstilt",
         "comfortable": "Rundt 80 tegn"
       },
       "reading_mask": {

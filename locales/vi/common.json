@@ -3553,8 +3553,9 @@
       },
       "reading_width": {
         "label": "Chiều rộng đọc",
-        "description": "Giữ các dòng trong thư có khoảng 80 ký tự để mắt bạn không phải di chuyển quá xa.",
+        "description": "Không để thư kéo dài khắp màn hình rộng, để mắt bạn không phải di chuyển quá xa.",
         "full": "Toàn bộ chiều rộng",
+        "centered": "Căn giữa",
         "comfortable": "Khoảng 80 ký tự"
       },
       "reading_mask": {
