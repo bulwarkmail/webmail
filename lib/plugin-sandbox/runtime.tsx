@@ -1011,9 +1011,20 @@ function buildCoreApi(manifest: PluginManifest) {
         callApi('ui.registerPrintTheme', [theme]) as Promise<{ warnings: string[] }>,
       /** Removes one of this plugin's print styles; printouts that used it go back to Standard. */
       unregisterPrintTheme: (id: string) => callApi('ui.unregisterPrintTheme', [id]) as Promise<void>,
-      /** Full pages with a button in the navigation bar; the `app-page` slot renders them. */
-      setPages: (pages: Array<{ id: string; title: string; icon?: string }>) =>
+      /**
+       * Full pages with a button in the navigation bar; the `app-page` slot
+       * renders them. `badge` puts a count on a page's entry, drawn like the
+       * mail's unread count (0 or none: no mark). Declaring the pages again
+       * replaces them, counts included.
+       */
+      setPages: (pages: Array<{ id: string; title: string; icon?: string; badge?: number }>) =>
         callApi('ui.setPages', [pages]) as Promise<void>,
+      /**
+       * Changes the count on one of this plugin's pages (set with setPages)
+       * without declaring the pages again. null or 0 removes it.
+       */
+      setPageBadge: (pageId: string, badge: number | null) =>
+        callApi('ui.setPageBadge', [pageId, badge]) as Promise<void>,
       /**
        * Moves this tab to one of this plugin's own pages (set with setPages),
        * e.g. from a dialog's link to the record its page shows. `path` is

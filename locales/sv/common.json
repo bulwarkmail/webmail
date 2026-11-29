@@ -7481,6 +7481,7 @@
     "message_list": "Meddelandelista",
     "reading_pane": "Läsfönster",
     "name_unread": "{name}, {count} olästa",
+    "name_count": "{name}, {count}",
     "expand_folder": "Expandera {name}",
     "collapse_folder": "Fäll ihop {name}",
     "resize_sidebar": "Ändra storlek på sidofältet",

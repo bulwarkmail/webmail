@@ -7474,6 +7474,7 @@
     "message_list": "Meldingsoversyn",
     "reading_pane": "Leseramme",
     "name_unread": "{name}, {count} ulese",
+    "name_count": "{name}, {count}",
     "expand_folder": "Utvid {name}",
     "collapse_folder": "Kollaps {name}",
     "resize_sidebar": "Endre storleik på sidefeltet",

@@ -7478,6 +7478,7 @@
     "message_list": "Danh sách thư",
     "reading_pane": "Ngăn đọc",
     "name_unread": "{name}, {count} chưa đọc",
+    "name_count": "{name}, {count}",
     "expand_folder": "Mở rộng {name}",
     "collapse_folder": "Thu gọn {name}",
     "resize_sidebar": "Thay đổi kích thước thanh bên",

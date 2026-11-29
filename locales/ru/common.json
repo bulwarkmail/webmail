@@ -7466,6 +7466,7 @@
     "message_list": "Список писем",
     "reading_pane": "Область чтения",
     "name_unread": "{name}, Непрочитанных: {count}",
+    "name_count": "{name}, {count}",
     "expand_folder": "Развернуть {name}",
     "collapse_folder": "Свернуть {name}",
     "resize_sidebar": "Изменить размер боковой панели",

@@ -7466,6 +7466,7 @@
     "message_list": "Zoznam správ",
     "reading_pane": "Tabla na čítanie",
     "name_unread": "{name}, Neprečítané: {count}",
+    "name_count": "{name}, {count}",
     "expand_folder": "Rozbaliť {name}",
     "collapse_folder": "Zbaliť {name}",
     "resize_sidebar": "Zmeniť veľkosť bočného panela",

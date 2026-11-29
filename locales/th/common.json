@@ -67,6 +67,7 @@
     "message_list": "รายการข้อความ",
     "reading_pane": "บานหน้าต่างอ่าน",
     "name_unread": "{name}, ยังไม่ได้อ่าน {count}",
+    "name_count": "{name}, {count}",
     "expand_folder": "ขยาย {name}",
     "collapse_folder": "ย่อ {name}",
     "resize_sidebar": "ปรับขนาดแถบด้านข้าง",
