@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "أدخل الرمز الظاهر في متصفحك",
+      "code_label": "الرمز",
+      "continue": "متابعة",
+      "cancel": "إلغاء",
+      "start_again": "البدء من جديد",
+      "wrong_code": "رمز خاطئ. {count, plural, zero {لم تتبق أي محاولة} one {تتبقى محاولة واحدة} two {تتبقى محاولتان} few {تتبقى # محاولات} many {تتبقى # محاولة} other {تتبقى # محاولة}}.",
+      "not_ready": "أكمل تسجيل الدخول في متصفحك أولاً.",
+      "failed": "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+      "expired": "انتهت صلاحية عملية تسجيل الدخول هذه.",
+      "display_title": "أدخل هذا الرمز في {app}"
+    },
     "oauth_completing": "جارٍ إتمام تسجيل الدخول...",
     "oauth_error": {
       "title": "فشلت المصادقة",

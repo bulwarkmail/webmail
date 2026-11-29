@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Ievadiet pārlūkā redzamo kodu",
+      "code_label": "Kods",
+      "continue": "Turpināt",
+      "cancel": "Atcelt",
+      "start_again": "Sākt no jauna",
+      "wrong_code": "Nepareizs kods. {count, plural, zero {Atlikuši # mēģinājumi} one {Atlicis # mēģinājums} other {Atlikuši # mēģinājumi}}.",
+      "not_ready": "Vispirms pabeidziet pierakstīšanos pārlūkā.",
+      "failed": "Neizdevās pierakstīties. Mēģiniet vēlreiz.",
+      "expired": "Šīs pierakstīšanās derīgums ir beidzies.",
+      "display_title": "Ievadiet šo kodu lietotnē {app}"
+    },
     "oauth_completing": "Pabeidz pierakstīšanos...",
     "oauth_error": {
       "title": "Autentifikācijas kļūda",

@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Wpisz kod z przeglądarki",
+      "code_label": "Kod",
+      "continue": "Dalej",
+      "cancel": "Anuluj",
+      "start_again": "Zacznij od nowa",
+      "wrong_code": "Nieprawidłowy kod. {count, plural, one {Została # próba} few {Zostały # próby} many {Zostało # prób} other {Zostało # próby}}.",
+      "not_ready": "Najpierw dokończ logowanie w przeglądarce.",
+      "failed": "Nie udało się zalogować. Spróbuj ponownie.",
+      "expired": "To logowanie wygasło.",
+      "display_title": "Wpisz ten kod w {app}"
+    },
     "oauth_completing": "Kończenie logowania...",
     "oauth_error": {
       "title": "Uwierzytelnianie nie powiodło się",

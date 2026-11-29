@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Indtast koden fra din browser",
+      "code_label": "Kode",
+      "continue": "Fortsæt",
+      "cancel": "Annuller",
+      "start_again": "Start forfra",
+      "wrong_code": "Forkert kode. {count, plural, one {# forsøg} other {# forsøg}} tilbage.",
+      "not_ready": "Gør først login færdigt i din browser.",
+      "failed": "Kunne ikke logge ind. Prøv igen.",
+      "expired": "Dette login er udløbet.",
+      "display_title": "Indtast denne kode i {app}"
+    },
     "oauth_completing": "Fuldfører login...",
     "oauth_error": {
       "title": "Godkendelse mislykkedes",

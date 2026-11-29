@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Введите код из браузера",
+      "code_label": "Код",
+      "continue": "Продолжить",
+      "cancel": "Отмена",
+      "start_again": "Начать заново",
+      "wrong_code": "Неверный код. {count, plural, one {Осталась # попытка} few {Осталось # попытки} many {Осталось # попыток} other {Осталось # попытки}}.",
+      "not_ready": "Сначала завершите вход в браузере.",
+      "failed": "Не удалось войти. Попробуйте ещё раз.",
+      "expired": "Срок действия этого входа истёк.",
+      "display_title": "Введите этот код в {app}"
+    },
     "oauth_completing": "Завершение входа...",
     "oauth_error": {
       "title": "Ошибка аутентификации",

@@ -79,6 +79,18 @@
       "confirm": "Passar para o app",
       "cancel": "Continuar no webmail"
     },
+    "web_app": {
+      "entry_title": "Introduza o código do navegador",
+      "code_label": "Código",
+      "continue": "Continuar",
+      "cancel": "Cancelar",
+      "start_again": "Recomeçar",
+      "wrong_code": "Código errado. {count, plural, one {Resta # tentativa} other {Restam # tentativas}}.",
+      "not_ready": "Termine primeiro o início de sessão no navegador.",
+      "failed": "Não foi possível iniciar sessão. Tente novamente.",
+      "expired": "Este início de sessão expirou.",
+      "display_title": "Introduza este código em {app}"
+    },
     "oauth_completing": "Concluindo login...",
     "oauth_error": {
       "title": "Falha na autenticação",

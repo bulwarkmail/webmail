@@ -79,6 +79,18 @@
       "confirm": "Chuyển sang ứng dụng",
       "cancel": "Tiếp tục dùng thư điện tử trên web"
     },
+    "web_app": {
+      "entry_title": "Nhập mã từ trình duyệt",
+      "code_label": "Mã",
+      "continue": "Tiếp tục",
+      "cancel": "Hủy",
+      "start_again": "Bắt đầu lại",
+      "wrong_code": "Sai mã. Còn {count, plural, other {# lần thử}}.",
+      "not_ready": "Hãy hoàn tất đăng nhập trong trình duyệt trước.",
+      "failed": "Không thể đăng nhập. Hãy thử lại.",
+      "expired": "Lần đăng nhập này đã hết hạn.",
+      "display_title": "Nhập mã này vào {app}"
+    },
     "oauth_completing": "Đang hoàn tất đăng nhập...",
     "oauth_error": {
       "title": "Xác thực không thành công",

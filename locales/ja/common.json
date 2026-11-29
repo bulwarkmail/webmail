@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "ブラウザに表示されたコードを入力",
+      "code_label": "コード",
+      "continue": "続ける",
+      "cancel": "キャンセル",
+      "start_again": "最初からやり直す",
+      "wrong_code": "コードが違います。残り{count, plural, other {#回}}です。",
+      "not_ready": "先にブラウザでサインインを完了してください。",
+      "failed": "サインインできませんでした。もう一度お試しください。",
+      "expired": "このサインインは期限切れです。",
+      "display_title": "このコードを{app}に入力してください"
+    },
     "oauth_completing": "サインイン処理中...",
     "oauth_error": {
       "title": "認証に失敗しました",

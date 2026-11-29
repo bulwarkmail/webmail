@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "輸入瀏覽器中顯示的代碼",
+      "code_label": "代碼",
+      "continue": "繼續",
+      "cancel": "取消",
+      "start_again": "重新開始",
+      "wrong_code": "代碼錯誤。還剩 {count, plural, other {# 次}}機會。",
+      "not_ready": "請先在瀏覽器中完成登入。",
+      "failed": "無法登入。請再試一次。",
+      "expired": "此次登入已過期。",
+      "display_title": "在 {app} 中輸入此代碼"
+    },
     "oauth_completing": "正在完成登入…",
     "oauth_error": {
       "title": "驗證失敗",

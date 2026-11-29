@@ -142,7 +142,8 @@ export type PayloadPurpose =
   /** Which server a desktop account's refresh token belongs to (lib/oauth/custom-upstream.ts). */
   | 'custom-upstream'
   /** Proof of an earlier session, for wiping a dropped account's plugin secrets (lib/plugin-secrets/wipe-proof.ts). */
-  | 'plugin-wipe-proof';
+  | 'plugin-wipe-proof'
+  | 'web-app-handoff';
 
 /**
  * Whether a blob minted before purposes were bound may be re-admitted for
@@ -169,6 +170,7 @@ const LEGACY_PAYLOAD_MARKERS: Record<PayloadPurpose, (payload: Record<string, un
   'handoff-store': () => false,
   'custom-upstream': () => false,
   'plugin-wipe-proof': () => false,
+  'web-app-handoff': () => false,
 };
 
 export function encryptPayload(payload: Record<string, unknown>, purpose: PayloadPurpose): string {

@@ -76,6 +76,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "הזינו את הקוד מהדפדפן",
+      "code_label": "קוד",
+      "continue": "המשך",
+      "cancel": "ביטול",
+      "start_again": "התחלה מחדש",
+      "wrong_code": "קוד שגוי. {count, plural, one {נותר ניסיון אחד} two {נותרו שני ניסיונות} other {נותרו # ניסיונות}}.",
+      "not_ready": "סיימו קודם את הכניסה בדפדפן.",
+      "failed": "הכניסה נכשלה. נסו שוב.",
+      "expired": "תוקף הכניסה הזו פג.",
+      "display_title": "הזינו את הקוד הזה ב־{app}"
+    },
     "oauth_completing": "משלים כניסה...",
     "oauth_error": {
       "title": "האימות נכשל",

@@ -123,6 +123,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   // the fragment.
   "/api/auth/handoff/create",
   "/api/auth/handoff/confirm",
+  "/api/auth/handoff/web-app",
   // The desktop app's sign-in on an instance: no bridge in a browser, and IS_LITE guards.
   "/api/auth/desktop-handoff/check",
   "/api/auth/desktop-handoff/discard",

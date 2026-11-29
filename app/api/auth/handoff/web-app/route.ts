@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
+import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { loginClientAddress } from '@/lib/auth/client-address';
+import { isHandoffCodeVerifier } from '@/lib/auth/handoff-store';
+import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import type { BudgetRefund } from '@/lib/auth/verify-budget';
+import { isWebAppCode, isWebAppState, redeemWebAppSignIn, reserveWebAppRedeem } from '@/lib/auth/web-app-handoff';
+import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies';
+import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
+import { rejectNonJsonBody } from '@/app/api/auth/json-request';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+function answer(body: Record<string, unknown>, status: number) {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
+export async function POST(request: NextRequest) {
+  const crossOrigin = rejectCrossOriginRequest(request);
+  if (crossOrigin) return crossOrigin;
+  const notJson = rejectNonJsonBody(request);
+  if (notJson) return notJson;
+  let refund: BudgetRefund | null = null;
+  try {
+    refund = await reserveWebAppRedeem(loginClientAddress(request));
+    if (!refund) return answer({ error: 'too_many_requests' }, 429);
+
+    const body = await request.json().catch(() => null);
+    const { state, code, code_verifier: verifier } = body ?? {};
+    const slot = body?.slot === undefined ? 0 : body.slot;
+    if (
+      !isWebAppState(state)
+      || !isWebAppCode(code)
+      || !isHandoffCodeVerifier(verifier)
+      || typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot >= MAX_ACCOUNT_SLOTS
+    ) {
+      return answer({ error: 'invalid_request' }, 400);
+    }
+
+    const result = await redeemWebAppSignIn(state, verifier, code);
+    if (!result.ok) {
+      logger.warn('Web app hand-off redeem refused', { reason: result.reason });
+      if (result.reason === 'not_ready') {
+        await refund();
+        return answer({ error: 'not_ready' }, 409);
+      }
+      if (result.reason === 'wrong_code') return answer({ error: 'wrong_code', tries_left: result.triesLeft }, 400);
+      return answer({ error: result.reason === 'verifier_mismatch' ? 'invalid_verifier' : 'invalid_code' }, 400);
+    }
+
+    await refund();
+    const { signIn } = result;
+    writeProviderSignInCookies(await cookies(), slot, {
+      refreshToken: signIn.refresh_token,
+      idToken: signIn.id_token,
+      serverId: signIn.server_id,
+      signedInAt: signIn.signed_in_at,
+      remember: signIn.remember,
+    }, request.nextUrl.basePath);
+    logger.info('Web app hand-off redeemed');
+    return answer({
+      server_url: signIn.server_url,
+      access_token: signIn.access_token,
+      expires_in: signIn.expires_in,
+      signed_in_at: signIn.signed_in_at,
+      remember: signIn.remember,
+    }, 200);
+  } catch (error) {
+    if (isStoreUnavailable(error)) {
+      if (refund) await refund();
+      return storeUnavailableResponse(NO_STORE);
+    }
+    logger.error('Web app hand-off redeem error', { error: loggableError(error) });
+    return answer({ error: 'Internal server error' }, 500);
+  }
+}

@@ -79,6 +79,18 @@
       "confirm": "Overlever til appen",
       "cancel": "Ver i nettposten"
     },
+    "web_app": {
+      "entry_title": "Skriv inn koden frå nettlesaren",
+      "code_label": "Kode",
+      "continue": "Hald fram",
+      "cancel": "Avbryt",
+      "start_again": "Start på nytt",
+      "wrong_code": "Feil kode. {count, plural, one {# forsøk} other {# forsøk}} att.",
+      "not_ready": "Fullfør innlogginga i nettlesaren først.",
+      "failed": "Kunne ikkje logge inn. Prøv igjen.",
+      "expired": "Denne innlogginga har gått ut.",
+      "display_title": "Skriv inn denne koden i {app}"
+    },
     "oauth_completing": "Fullfører innlogging...",
     "oauth_error": {
       "title": "Autentiseringa mislukkast",

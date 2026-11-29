@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Хөтөч дээр харагдаж буй кодыг оруулна уу",
+      "code_label": "Код",
+      "continue": "Үргэлжлүүлэх",
+      "cancel": "Цуцлах",
+      "start_again": "Дахин эхлэх",
+      "wrong_code": "Код буруу байна. {count, plural, one {# оролдлого үлдлээ} other {# оролдлого үлдлээ}}.",
+      "not_ready": "Эхлээд хөтөч дээр нэвтрэлтээ дуусгана уу.",
+      "failed": "Нэвтэрч чадсангүй. Дахин оролдоно уу.",
+      "expired": "Энэ нэвтрэлтийн хугацаа дууссан.",
+      "display_title": "Энэ кодыг {app}-д оруулна уу"
+    },
     "oauth_completing": "Нэвтрэлтийг дуусгаж байна...",
     "oauth_error": {
       "title": "Баталгаажуулалт амжилтгүй",

@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "브라우저에 표시된 코드를 입력하세요",
+      "code_label": "코드",
+      "continue": "계속",
+      "cancel": "취소",
+      "start_again": "다시 시작",
+      "wrong_code": "코드가 틀렸습니다. {count, plural, other {#번}} 남았습니다.",
+      "not_ready": "먼저 브라우저에서 로그인을 완료하세요.",
+      "failed": "로그인하지 못했습니다. 다시 시도하세요.",
+      "expired": "이 로그인은 만료되었습니다.",
+      "display_title": "이 코드를 {app}에 입력하세요"
+    },
     "oauth_completing": "로그인을 완료하는 중...",
     "oauth_error": {
       "title": "인증 실패",

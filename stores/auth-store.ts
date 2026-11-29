@@ -76,6 +76,13 @@ const liteRevokesTokens = () => getCachedConfig()?.oauthRevokeOnSignOut !== fals
 /** Logins restored at once after the one on screen: enough to overlap round trips, few enough not to crowd the server. */
 const RESTORE_CONCURRENCY = 4;
 
+export type WebAppHandoffOutcome =
+  | { kind: 'ok' }
+  | { kind: 'wrong_code'; triesLeft: number }
+  | { kind: 'not_ready' }
+  | { kind: 'expired' }
+  | { kind: 'failed' };
+
 interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -122,6 +129,7 @@ interface AuthState {
    * verifier it kept. `blocked` is the device's own list of servers saying no.
    */
   loginWithDesktopHandoff: (code: string, verifier: string, options: { remember: boolean; rememberPassword: boolean; allowedServers: string[] | null; customServersAllowed: boolean }) => Promise<'ok' | 'blocked' | 'failed'>;
+  loginWithWebAppHandoff: (state: string, code: string, verifier: string) => Promise<WebAppHandoffOutcome>;
   loginDemo: () => Promise<boolean>;
   /**
    * Obtain a usable access token for `accountId`, or the active account.
@@ -2762,6 +2770,57 @@ export const useAuthStore = create<AuthState>()(
             client: null,
           });
           return 'failed';
+        } finally {
+          sessionStorage.removeItem('oauth_reauthenticate_account');
+        }
+      },
+
+      loginWithWebAppHandoff: async (state, code, verifier) => {
+        if (IS_LITE) return { kind: 'failed' };
+        set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+        try {
+          const targetId = sessionStorage.getItem('oauth_reauthenticate_account');
+          const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
+          if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
+          const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
+          if (slot >= MAX_ACCOUNT_SLOTS) {
+            set({ isLoading: false, error: null });
+            return { kind: 'failed' };
+          }
+          await waitForCredentialCleanup(slot);
+          const res = await apiFetch('/api/auth/handoff/web-app', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ state, code, code_verifier: verifier, slot }),
+          }).then((answer) => noteSessionAnswer(answer, slot));
+          if (!res.ok) {
+            const refusal = (await res.json().catch(() => null)) as { error?: string; tries_left?: number } | null;
+            set({ isLoading: false, error: null });
+            if (refusal?.error === 'wrong_code' && typeof refusal.tries_left === 'number') return { kind: 'wrong_code', triesLeft: refusal.tries_left };
+            if (refusal?.error === 'not_ready') return { kind: 'not_ready' };
+            if (refusal?.error === 'invalid_code') return { kind: 'expired' };
+            return { kind: 'failed' };
+          }
+          const signedIn = await res.json();
+          await adoptProviderSession(set, get, {
+            serverUrl: signedIn.server_url,
+            accessToken: signedIn.access_token,
+            expiresIn: signedIn.expires_in,
+            remember: signedIn.remember,
+            slot,
+          });
+          return { kind: 'ok' };
+        } catch (error) {
+          debug.error('Web app hand-off login error:', error);
+          set({
+            isLoading: false,
+            error: error instanceof Error ? error.message : 'generic',
+            isAuthenticated: false,
+            isRateLimited: false,
+            rateLimitUntil: null,
+            client: null,
+          });
+          return { kind: 'failed' };
         } finally {
           sessionStorage.removeItem('oauth_reauthenticate_account');
         }

@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Enter the code from your browser",
+      "code_label": "Code",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "start_again": "Start again",
+      "wrong_code": "Wrong code. {count, plural, one {# try} other {# tries}} left.",
+      "not_ready": "Finish signing in in your browser first.",
+      "failed": "Couldn't sign in. Try again.",
+      "expired": "This sign-in has expired.",
+      "display_title": "Enter this code in {app}"
+    },
     "oauth_completing": "Completing sign in...",
     "oauth_error": {
       "title": "Authentication Failed",

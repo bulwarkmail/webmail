@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Saisissez le code affiché dans votre navigateur",
+      "code_label": "Code",
+      "continue": "Continuer",
+      "cancel": "Annuler",
+      "start_again": "Recommencer",
+      "wrong_code": "Code incorrect. {count, plural, one {Encore # essai} other {Encore # essais}}.",
+      "not_ready": "Terminez d'abord la connexion dans votre navigateur.",
+      "failed": "Connexion impossible. Réessayez.",
+      "expired": "Cette connexion a expiré.",
+      "display_title": "Saisissez ce code dans {app}"
+    },
     "oauth_completing": "Connexion en cours...",
     "oauth_error": {
       "title": "Échec de l'authentification",
