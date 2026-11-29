@@ -33,6 +33,7 @@ Bulwark Webmail is a self-hosted webmail client for [Stalwart Mail Server](https
 - [Documentation](#documentation)
 - [Development](#development)
 - [Use of AI](#use-of-ai)
+- [Sponsors](#sponsors)
 - [Community and support](#community-and-support)
 - [License](#license)
 
@@ -145,6 +146,12 @@ AI tools are part of how Bulwark is developed. A change is held to the same stan
 Bulwark itself has no AI features and doesn't send your mail, contacts, calendar or files to an AI service. If your Stalwart server classifies spam with an LLM, Bulwark shows the verdict, but the classification happens on your server.
 
 Contributors can use AI tools too, as long as they use capable, current models and not small or outdated ones. The [contributing guide](https://bulwarkmail.org/docs/development/contributing#ai-assisted-contributions) explains what we expect.
+
+## Sponsors
+
+<a href="https://neode.sk"><picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark-sponsor-neodesk.svg" /><img src="screenshots/light-sponsor-neodesk.svg" alt="NeoDesk" height="40" /></picture></a>
+
+[NeoDesk](https://neode.sk) is a self-hosted remote desktop server for the RustDesk client, with a web console for your devices.
 
 ## Community and support
 
