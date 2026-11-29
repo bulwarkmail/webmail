@@ -7541,6 +7541,7 @@
     "close": "Κλείσιμο",
     "unread": "Μη αναγνωσμένο",
     "unread_count": "{count} μη αναγνωσμένο",
+    "dismiss": "Απόρριψη",
     "level_error": "Σφάλμα",
     "level_warning": "Προειδοποίηση"
   },

@@ -7529,6 +7529,7 @@
     "close": "Хаах",
     "unread": "Уншаагүй",
     "unread_count": "Уншаагүй: {count}",
+    "dismiss": "Хаах",
     "level_error": "Алдаа",
     "level_warning": "Анхааруулга"
   },

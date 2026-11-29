@@ -7541,6 +7541,7 @@
     "close": "Đóng",
     "unread": "Chưa đọc",
     "unread_count": "{count} chưa đọc",
+    "dismiss": "Ẩn",
     "level_error": "Lỗi",
     "level_warning": "Cảnh báo"
   },

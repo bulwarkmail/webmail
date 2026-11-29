@@ -7529,6 +7529,7 @@
     "close": "بستن",
     "unread": "خوانده‌نشده",
     "unread_count": "{count} خوانده‌نشده",
+    "dismiss": "رد کردن",
     "level_error": "خطا",
     "level_warning": "هشدار"
   },

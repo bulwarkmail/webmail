@@ -7529,6 +7529,7 @@
     "close": "Bezárás",
     "unread": "Olvasatlan",
     "unread_count": "{count} olvasatlan",
+    "dismiss": "Elutasítás",
     "level_error": "Hiba",
     "level_warning": "Figyelmeztetés"
   },

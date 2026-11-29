@@ -7529,6 +7529,7 @@
     "close": "닫기",
     "unread": "읽지 않음",
     "unread_count": "읽지 않음 {count}개",
+    "dismiss": "무시",
     "level_error": "오류",
     "level_warning": "경고"
   },

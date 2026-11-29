@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SUMMARY_FROM, shareNotificationToasts } from '../share-notification-toaster';
+import { SUMMARY_FROM, shareNotificationPath, shareNotificationToasts } from '../share-notification-toaster';
 import type { ShareNotification } from '@/lib/jmap/types';
 
 const notification = (id: string, over: Partial<ShareNotification> = {}): ShareNotification => ({
@@ -49,5 +49,15 @@ describe('shareNotificationToasts', () => {
     const gone = { oldRights: { mayReadFreeBusy: true }, newRights: null };
     const many = Array.from({ length: SUMMARY_FROM }, (_, i) => notification(`n${i}`, gone));
     expect(shareNotificationToasts(many, none)).toEqual([expect.objectContaining({ revoked: true })]);
+  });
+});
+
+describe('shareNotificationPath', () => {
+  it('links a notice to the collection it changed', () => {
+    expect(shareNotificationPath(notification('n1'))).toBe('/calendar/month');
+    expect(shareNotificationPath(notification('n1', { objectType: 'Mailbox', objectId: 'inbox', objectAccountId: 'g' }))).toBe('/mail/folder/inbox?owner=g');
+    expect(shareNotificationPath(notification('n1', { objectType: 'AddressBook' }))).toBe('/contacts');
+    expect(shareNotificationPath(notification('n1', { objectType: 'FileNode', objectId: 'f1', objectAccountId: 'g' }))).toBe('/files?shared=g%3Af1');
+    expect(shareNotificationPath(notification('n1', { objectType: 'SomethingElse' }))).toBeUndefined();
   });
 });

@@ -7529,6 +7529,7 @@
     "close": "Zamknij",
     "unread": "Nieprzeczytane",
     "unread_count": "Nieprzeczytane: {count}",
+    "dismiss": "Odrzuć",
     "level_error": "Błąd",
     "level_warning": "Ostrzeżenie"
   },

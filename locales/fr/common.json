@@ -7529,6 +7529,7 @@
     "close": "Fermer",
     "unread": "Non lu",
     "unread_count": "Non lues : {count}",
+    "dismiss": "Ignorer",
     "level_error": "Erreur",
     "level_warning": "Avertissement"
   },

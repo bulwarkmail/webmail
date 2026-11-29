@@ -131,6 +131,7 @@
     "close": "ปิด",
     "unread": "ยังไม่อ่าน",
     "unread_count": "ยังไม่อ่าน {count} รายการ",
+    "dismiss": "ปิด",
     "level_error": "ข้อผิดพลาด",
     "level_warning": "คำเตือน"
   },

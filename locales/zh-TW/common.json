@@ -7529,6 +7529,7 @@
     "close": "關閉",
     "unread": "未讀",
     "unread_count": "{count} 則未讀",
+    "dismiss": "忽略",
     "level_error": "錯誤",
     "level_warning": "警告"
   },

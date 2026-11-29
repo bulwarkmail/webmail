@@ -7529,6 +7529,7 @@
     "close": "Закрити",
     "unread": "Непрочитане",
     "unread_count": "Непрочитаних: {count}",
+    "dismiss": "Сховати",
     "level_error": "Помилка",
     "level_warning": "Попередження"
   },

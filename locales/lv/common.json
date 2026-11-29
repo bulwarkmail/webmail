@@ -7529,6 +7529,7 @@
     "close": "Aizvērt",
     "unread": "Nelasīts",
     "unread_count": "Nelasīti: {count}",
+    "dismiss": "Noraidīt",
     "level_error": "Kļūda",
     "level_warning": "Brīdinājums"
   },

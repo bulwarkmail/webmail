@@ -63,6 +63,7 @@ export const useToastStore = create<ToastStore>((set, get) => ({
     if (toast.type === "error" || toast.type === "warning") {
       recordNotification({
         level: toast.type, title: toast.title, body: toast.message ?? "",
+        ...(toast.path ? { path: toast.path } : {}),
         ...(toast.pluginId ? { pluginId: toast.pluginId, pluginName: toast.pluginName ?? toast.pluginId } : {}),
       });
     }
@@ -100,6 +101,7 @@ interface ToastOptions {
   /** A plugin's toast: see Toast.pluginId. */
   pluginId?: string;
   pluginName?: string;
+  path?: string;
 }
 
 function showToast(type: Toast["type"], title: string, options?: string | ToastOptions, defaultDuration?: number): string {
@@ -115,6 +117,7 @@ function showToast(type: Toast["type"], title: string, options?: string | ToastO
     pauseOnHover: opts?.pauseOnHover,
     srHint: opts?.srHint,
     ...(opts?.pluginId ? { pluginId: opts.pluginId, pluginName: opts.pluginName } : {}),
+    ...(opts?.path ? { path: opts.path } : {}),
   });
 }
 

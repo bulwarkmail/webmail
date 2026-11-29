@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ShareNotification } from "@/lib/jmap/types";
+import { buildCalendarPath, buildSharedFilesPath, mailDeepLinkPath } from "@/lib/deep-links";
+import { recordNotification } from "@/stores/notification-center-store";
 import { useShareNotificationStore } from "@/stores/share-notification-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -24,6 +26,21 @@ const OBJECT_KEYS: Record<string, string> = {
   AddressBook: "address_book",
   FileNode: "files",
 };
+
+export function shareNotificationPath(n: ShareNotification): string | undefined {
+  switch (n.objectType) {
+    case "Mailbox":
+      return mailDeepLinkPath({ kind: "folder", ref: n.objectId, ownerAccountId: n.objectAccountId });
+    case "Calendar":
+      return buildCalendarPath({ view: "month", date: null });
+    case "AddressBook":
+      return "/contacts";
+    case "FileNode":
+      return buildSharedFilesPath(`${n.objectAccountId}:${n.objectId}`);
+    default:
+      return undefined;
+  }
+}
 
 /** From this many notifications by one person, one toast says how many. */
 export const SUMMARY_FROM = 3;
@@ -133,8 +150,12 @@ export function ShareNotificationToaster({ client }: { client: IJMAPClient | nul
           object: item.object,
           kind: objectKey ? t(`object.${objectKey}`) : n.objectType,
         });
-        if (kind === "revoked") toast.warning(message);
-        else toast.info(message);
+        const path = shareNotificationPath(n);
+        if (kind === "revoked") toast.warning(message, path ? { path } : undefined);
+        else {
+          toast.info(message);
+          if (path) recordNotification({ level: "info", title: message, body: "", path });
+        }
       }
       await acknowledge(client, fresh.map((n) => n.id));
     })();

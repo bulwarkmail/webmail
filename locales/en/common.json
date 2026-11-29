@@ -7529,6 +7529,7 @@
     "close": "Close",
     "unread": "Unread",
     "unread_count": "{count} unread",
+    "dismiss": "Dismiss",
     "level_error": "Error",
     "level_warning": "Warning"
   },

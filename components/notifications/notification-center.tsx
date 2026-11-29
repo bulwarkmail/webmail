@@ -7,6 +7,8 @@ import { AlertCircle, AlertTriangle, Bell, CheckCheck, ExternalLink, Puzzle, Tra
 import { useConfig } from "@/hooks/use-config";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { isDocumentRTL } from "@/i18n/direction";
+import { useRouter } from "@/i18n/navigation";
+import { appPath } from "@/lib/deep-links";
 import { toastHooks } from "@/lib/plugin-hooks";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { cn } from "@/lib/utils";
@@ -35,24 +37,31 @@ function EntryIcon({ entry }: { entry: CenterEntry }) {
 }
 
 /**
- * The list behind the bell: recent notifications from plugins and the app's
- * error and warning toasts, newest first. Clicking a plugin's entry tells
- * that plugin (onNotificationClick), as a click on the system notification
- * does.
+ * The list behind the bell: recent notifications from plugins, mentions and
+ * the app's toasts, newest first. Clicking an entry marks it read and opens
+ * what it is about (a mail, an event, ...), or tells the plugin that sent it;
+ * each entry also has its own Dismiss.
  */
 export function NotificationPanel({ onClose, className, sheet = false }: { onClose: () => void; className?: string; sheet?: boolean }) {
   const t = useTranslations("notification_center");
   const format = useFormatter();
+  const router = useRouter();
   const { appName } = useConfig();
   const entries = useNotificationCenterStore((s) => s.entries);
   const unread = useNotificationCenterStore(selectUnreadCount);
   const markRead = useNotificationCenterStore((s) => s.markRead);
   const markAllRead = useNotificationCenterStore((s) => s.markAllRead);
+  const dismiss = useNotificationCenterStore((s) => s.dismiss);
   const clear = useNotificationCenterStore((s) => s.clear);
   const [now] = useState(() => Date.now());
 
   const openEntry = (entry: CenterEntry) => {
     markRead(entry.id);
+    if (entry.path) {
+      onClose();
+      router.push(appPath(entry.path));
+      return;
+    }
     if (!entry.pluginId) return;
     onClose();
     void toastHooks.onNotificationClick.emitTo(entry.pluginId, { tag: entry.tag ?? "" });
@@ -108,20 +117,25 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
               </>
             );
             return (
-              <li key={entry.id} data-entry-source={entry.pluginId ?? "app"}>
-                {entry.pluginId ? (
+              <li key={entry.id} data-entry-source={entry.pluginId ?? "app"} data-entry-path={entry.path}>
+                <div className="flex items-start">
                   <button
                     type="button"
                     onClick={() => openEntry(entry)}
-                    className="w-full flex items-start gap-2.5 px-3 py-2 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                    className="flex-1 min-w-0 flex items-start gap-2.5 px-3 py-2 text-start cursor-pointer hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
                   >
                     {content}
                   </button>
-                ) : (
-                  <div className="flex items-start gap-2.5 px-3 py-2">
-                    {content}
-                  </div>
-                )}
+                  <IconButton
+                    size="icon-sm"
+                    label={t("dismiss")}
+                    title=""
+                    onClick={() => dismiss(entry.id)}
+                    className="m-1 flex-shrink-0 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-4 h-4" />
+                  </IconButton>
+                </div>
                 {entry.action && (
                   // Lined up with the text above (padding + icon + gap). A link of
                   // its own, outside the entry's button: one control can't hold another.

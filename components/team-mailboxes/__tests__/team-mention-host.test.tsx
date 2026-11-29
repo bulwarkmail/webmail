@@ -42,9 +42,11 @@ describe('mentions while Bulwark is open', () => {
     render(<TeamMentionHost />);
     act(() => { for (const l of watcher.listeners) l({ ref, client: {}, note }); });
     expect(toasts.info).toHaveBeenCalledWith('mentioned_you', expect.objectContaining({ action: expect.objectContaining({ label: 'show' }) }));
-    expect(recorded).toHaveBeenCalledWith({ level: 'info', title: 'mentioned_you', body: 'can you call them?' });
     const action = (toasts.info.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action;
     await act(async () => { action.onClick(); });
+    expect(recorded).toHaveBeenCalledWith({
+      level: 'info', title: 'mentioned_you', body: 'can you call them?', path: '/mail/message/e7?owner=g&note=n9',
+    });
     expect(opened).toHaveBeenCalledWith(expect.objectContaining({ kind: 'message', id: 'e7', ownerAccountId: 'g', note: 'n9' }), undefined, expect.any(Function));
   });
 

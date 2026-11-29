@@ -7529,6 +7529,7 @@
     "close": "Zavřít",
     "unread": "Nepřečtené",
     "unread_count": "Nepřečtené: {count}",
+    "dismiss": "Skrýt",
     "level_error": "Chyba",
     "level_warning": "Upozornění"
   },

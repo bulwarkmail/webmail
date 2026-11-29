@@ -7544,6 +7544,7 @@
     "close": "Stäng",
     "unread": "Oläst",
     "unread_count": "{count} olästa",
+    "dismiss": "Avvisa",
     "level_error": "Fel",
     "level_warning": "Varning"
   },
