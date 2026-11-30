@@ -509,6 +509,8 @@ async function receiveShare(request) {
  */
 function closeNotificationsOfReadMail(event) {
   if (event.request.method !== "POST") return;
+  // JMAP calls alone: an upload or a share keeps its one copy of the file.
+  if (!(event.request.headers.get("content-type") || "").startsWith("application/json")) return;
   let copy;
   try {
     copy = event.request.clone();

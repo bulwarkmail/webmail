@@ -16,10 +16,14 @@ function onScreen() {
   return { closed, notifications };
 }
 
-async function post(body: unknown) {
+async function post(body: unknown, contentType = 'application/json') {
   const { closed, notifications } = onScreen();
   const worker = loadWorker({ buildId: 'b', caches: new FakeCaches(), clients: [], notifications });
-  const request = new Request('https://mail.example.com/jmap/', { method: 'POST', body: JSON.stringify(body) });
+  const request = new Request('https://mail.example.com/jmap/', {
+    method: 'POST',
+    headers: { 'Content-Type': contentType },
+    body: JSON.stringify(body),
+  });
   await worker.dispatch('fetch', { request, respondWith: () => {} });
   return closed;
 }
@@ -44,5 +48,9 @@ describe('a message marked read in the app', () => {
 
   it('leaves them when the message is marked unread', async () => {
     expect(await post(markRead('a', 'm1', { 'keywords/$seen': null }))).toEqual([]);
+  });
+
+  it('leaves the body of an upload unread', async () => {
+    expect(await post(markRead('a', 'm1', { 'keywords/$seen': true }), 'application/octet-stream')).toEqual([]);
   });
 });
