@@ -569,8 +569,9 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       {slot === 'app-top-banner' ? (
         // The top banner is on every page and looks like part of the app:
         // the host names its plugin beside it, with the way to turn it off,
-        // also while the frame shows nothing.
-        <div className="flex items-start" data-plugin-top-banner={pluginId}>
+        // also while the frame shows nothing. At the window's top it is the
+        // row the window's controls lie over, so it makes room for them.
+        <div className="flex items-start" data-plugin-top-banner={pluginId} data-window-top-row="">
           <div className="min-w-0 flex-1">{wrapper}</div>
           <TopBannerControl pluginId={pluginId} />
         </div>
