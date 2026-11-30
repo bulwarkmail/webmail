@@ -1,11 +1,13 @@
 import type { ConfigData } from '@/hooks/use-config';
-import type { SettingsPolicy } from '@/lib/admin/types';
+import type { AdminSidebarApp, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { httpOrMailtoOrEmpty, httpUrlOrEmpty, httpUrlOrPathOrEmpty } from '@/lib/config-validation';
 import { parseNoThirdPartyValue } from '@/lib/third-party-mode';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { sanitizeRestrictions, sanitizeScopes } from '@/lib/admin/policy-scopes';
+import { sanitizeDefaultSidebarApps } from '@/lib/sidebar-apps';
+import { appUrlToFrameOrigin } from '@/lib/security/app-frame-origins';
 
 /**
  * Flags that need the Next.js server (cookies, filesystem, OAuth relay). They
@@ -130,6 +132,20 @@ export function liteStalwartDefaults(): { jmapServerUrl: string } {
 }
 
 /**
+ * The operator's sidebar apps in Lite. Lite ships `frame-src 'self'`
+ * (scripts/lite/lib.mjs) and can't see what a host sends instead, so an inline
+ * app on another origin opens in a tab.
+ */
+function liteSidebarApps(raw: unknown): AdminSidebarApp[] {
+  const pageOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+  return sanitizeDefaultSidebarApps(raw).map((app) => {
+    if (app.openMode !== 'inline' || appUrlToFrameOrigin(app.url) === pageOrigin) return app;
+    const { allow: _allow, ...rest } = app;
+    return { ...rest, openMode: 'tab' };
+  });
+}
+
+/**
  * Policy for Lite: whatever policy.json says, merged over the defaults, with
  * the features that need the sandbox routes or the admin server pinned off.
  */
@@ -149,12 +165,18 @@ export function applyLitePolicy(raw: unknown): SettingsPolicy {
     forceEnabledPlugins: [],
     approvedPlugins: [],
     forceEnabledThemes: [],
-    defaultSidebarApps: [],
+    defaultSidebarApps: liteSidebarApps(input.defaultSidebarApps),
     organisation: sanitizeOrganisationPolicy(input.organisation),
     // A scope can't switch back on what Lite can't do.
     scopes: sanitizeScopes(input.scopes).map((scope) => ({
       ...scope,
-      policy: { ...scope.policy, features: { ...scope.policy.features, ...LITE_PINNED_FEATURES } },
+      policy: {
+        ...scope.policy,
+        features: { ...scope.policy.features, ...LITE_PINNED_FEATURES },
+        ...(scope.policy.defaultSidebarApps
+          ? { defaultSidebarApps: liteSidebarApps(scope.policy.defaultSidebarApps) }
+          : {}),
+      },
     })),
   };
 }
