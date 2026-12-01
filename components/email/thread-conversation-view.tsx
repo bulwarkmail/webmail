@@ -669,18 +669,19 @@ function EmailCard({
               email={email}
               blobSource={blobSource}
               onPrint={onPrint}
-              hasExtra={readerActions.length > 0}
               className="w-auto h-8 px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
-            >
-              <PluginActions
-                surface="reader-actions"
-                variant="menu"
-                context={plugin.idProps}
-                target={plugin.actionTarget}
-                mailboxRole={mailboxRole ?? null}
-              />
-            </ConversationMessageMenu>
+              renderExtraActions={readerActions.length > 0 ? (closeMenu) => (
+                <PluginActions
+                  surface="reader-actions"
+                  variant="menu"
+                  context={plugin.idProps}
+                  target={plugin.actionTarget}
+                  mailboxRole={mailboxRole ?? null}
+                  onRan={closeMenu}
+                />
+              ) : undefined}
+            />
           </div>
         </div>
       )}
