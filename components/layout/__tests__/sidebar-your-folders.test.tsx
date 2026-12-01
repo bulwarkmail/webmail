@@ -82,6 +82,20 @@ describe('Sidebar "Your folders" section (#1205)', () => {
     expect(inYourFolders('Newsletters')).toBeNull();
   });
 
+  it('places the dedicated Newsletters folder alongside Drafts and Scheduled, once', () => {
+    const onSelect = vi.fn();
+    const folders = [...systemOnly, box('news', 'Newsletters', null, 20), box('receipts', 'Receipts', null, 21)] as unknown as Mailbox[];
+    render(<Sidebar mailboxes={folders} selectedMailbox="news" onMailboxSelect={onSelect} showScheduledMailbox />);
+    const rows = [...document.querySelectorAll('[data-folder-name]')].map(row => row.getAttribute('data-folder-name'));
+    expect(rows.indexOf('Newsletters')).toBe(rows.indexOf('scheduled') + 1);
+    expect(rows.indexOf('Newsletters')).toBeLessThan(rows.indexOf('Sent'));
+    expect(rows.filter(name => name === 'Newsletters')).toHaveLength(1);
+    expect(inYourFolders('Newsletters')).toBeNull();
+    expect(inYourFolders('Receipts')).not.toBeNull();
+    fireEvent.click(folderRow('Newsletters')!);
+    expect(onSelect).toHaveBeenCalledWith('news');
+  });
+
   it('shows no section when there are no folders of your own', () => {
     render(<Sidebar mailboxes={systemOnly as unknown as Mailbox[]} selectedMailbox="inbox" />);
 

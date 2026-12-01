@@ -7,6 +7,7 @@ import { surfaceFromPath } from "@/lib/boot-skeleton/surfaces";
 import { headers } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { CalendarAlertProvider } from "@/components/providers/calendar-alert-provider";
+import { NewsletterRoutingHost } from "@/components/newsletters/newsletter-routing-host";
 import { PushBindingsHost } from "@/components/providers/push-bindings-host";
 import { EmbeddedBridgeProvider } from "@/components/providers/embedded-bridge-provider";
 import { RateLimitToastProvider } from "@/components/providers/rate-limit-toast-provider";
@@ -113,6 +114,7 @@ export default async function LocaleLayout({
                   <MainWindowOnly>
                     <ImpersonationReconciler />
                     <PushBindingsHost />
+                    <NewsletterRoutingHost />
                     <DeferredDesktopOsHost />
                     {!IS_LITE && <DeferredEditedFilesHost />}
                     {!IS_LITE && <DeferredFilesSyncHost />}
