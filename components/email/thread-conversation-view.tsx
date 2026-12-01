@@ -1,5 +1,7 @@
 "use client";
 
+import { canReplyToEmail } from "@/lib/newsletter-message";
+
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
@@ -361,8 +363,8 @@ export function ThreadConversationView({
               isDraft={draft}
               onEditDraft={draft && onEditDraft ? () => onEditDraft(email) : undefined}
               onDiscardDraft={draft && onDiscardDraft ? () => onDiscardDraft(email) : undefined}
-              onReply={!draft && onReply ? () => onReply(email) : undefined}
-              onReplyAll={!draft && onReplyAll ? () => onReplyAll(email) : undefined}
+              onReply={!draft && canReplyToEmail(email) && onReply ? () => onReply(email) : undefined}
+              onReplyAll={!draft && canReplyToEmail(email) && onReplyAll ? () => onReplyAll(email) : undefined}
               onForward={!draft && onForward ? () => onForward(email) : undefined}
               onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}

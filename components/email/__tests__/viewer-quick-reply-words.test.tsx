@@ -21,6 +21,7 @@ vi.mock('next-intl', () => ({
 vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
+  useIsDesktop: () => true,
 }));
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
@@ -55,11 +56,24 @@ beforeEach(() => {
 });
 
 async function renderViewer(email: Email, onReply = vi.fn()) {
-  render(<EmailViewer email={email} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onReply={onReply} />);
+  render(<EmailViewer email={email} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onReply={onReply} onForward={vi.fn()} />);
   await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
 }
 
 describe('quick reply wording', () => {
+  it('offers reading and forwarding without reply prompts for newsletters with no Reply-To', async () => {
+    await renderViewer({ ...message, headers: { 'List-Unsubscribe': '<mailto:leave@example.com>' } });
+    expect(screen.queryByPlaceholderText(/^quick_reply_to/)).toBeNull();
+    expect(screen.queryAllByTitle(/^reply(?:\s|$)/i)).toHaveLength(0);
+    expect(screen.queryAllByTitle(/^reply_all(?:\s|$)/i)).toHaveLength(0);
+    expect(screen.getAllByTitle(/^forward(?:\s|$)/i).length).toBeGreaterThan(0);
+  });
+
+  it('keeps reply prompts when a newsletter explicitly supplies Reply-To', async () => {
+    await renderViewer({ ...message, headers: { 'List-Id': 'Weekly <weekly.example.com>' }, replyTo: [{ email: 'editor@example.com' }] });
+    expect(screen.getByPlaceholderText('quick_reply_to:{"names":"editor@example.com"}')).toBeTruthy();
+  });
+
   it('says who the reply goes to', async () => {
     await renderViewer(message);
     expect(screen.getByPlaceholderText('quick_reply_to:{"names":"Ben Carter"}')).toBeTruthy();

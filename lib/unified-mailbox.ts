@@ -1,3 +1,4 @@
+import { EXCLUDE_NEWSLETTERS_FILTER } from "@/lib/newsletter-message";
 import type { Email, Mailbox, UnifiedMailboxRole, CrossView } from '@/lib/jmap/types';
 import { CROSS_EXCLUDED_ROLES } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult, SearchRequestOptions } from '@/lib/jmap/client-interface';
@@ -240,9 +241,11 @@ export async function fetchUnifiedEmails(
 
       const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
       try {
-        // The configured list order (#718) rides along only when set, so the
-        // default call shape stays the four-argument one.
-        const result = order.length > 0
+        // Inbox excludes newsletters even before server-side routing finishes.
+        // Other folders retain the default call shape unless a custom order is set.
+        const result = role === "inbox"
+          ? await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account), undefined, undefined, EXCLUDE_NEWSLETTERS_FILTER, order)
+          : order.length > 0
           ? await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account), undefined, undefined, undefined, order)
           : await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account));
         return { account, result };

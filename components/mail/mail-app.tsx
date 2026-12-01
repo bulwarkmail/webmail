@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { canReplyToEmail } from "@/lib/newsletter-message";
+import { isNewsletterMailbox } from '@/lib/newsletter-mailbox';
 import { Sidebar } from "@/components/layout/sidebar";
 import { EmailList } from "@/components/email/email-list";
 import { MvComposeInline, MvComposeWindow } from "@/components/email/mv-compose-window";
@@ -55,6 +57,7 @@ const ThreadConversationView = lazyComponent(
 );
 const FilePreviewModal = lazyComponent(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal));
 const WopiEditor = lazyComponent(() => import("@/components/files/wopi-editor").then((m) => m.WopiEditor));
+const NewsletterFolder = lazyComponent(() => import("@/components/newsletters/newsletter-folder").then((m) => m.NewsletterFolder));
 const SidebarAppsModal = lazyComponent(() => import("@/components/layout/sidebar-apps-modal").then((m) => m.SidebarAppsModal));
 const ProtocolAccountPicker = lazyComponent(() => import("@/components/protocol/protocol-account-picker").then((m) => m.ProtocolAccountPicker));
 const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedule-send-dialog").then((m) => m.ScheduleSendDialog));
@@ -841,6 +844,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       : mailboxes),
     [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
   );
+  const newsletterClient = viewingAccountId ? useAuthStore.getState().getClientForAccount(viewingAccountId) : client;
+  const isNewsletterFolderView = isNewsletterMailbox(viewMailboxes.find(mailbox => mailbox.id === selectedMailbox))
+    && !isUnifiedView && !isScheduledView && !selectedKeyword && !searchQuery && isFilterEmpty(searchFilters);
   // "Move to" for the open message offers the folders of the login it is in
   // (moveFoldersFor); none, with the reason, while those can't be had.
   const readerMove = useMoveFolders(useMemo(() => (selectedEmail ? [selectedEmail] : []), [selectedEmail]));
@@ -3459,6 +3465,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   const handleReply = async (draftText?: string) => {
+    if (!canReplyToEmail(selectedEmail)) return;
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     // Only a string is text to start with: a click event handed on by a
@@ -3945,6 +3952,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
 
   const handleReplyAll = async (draftText?: string) => {
+    if (!canReplyToEmail(selectedEmail)) return;
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     // Only a string is text to start with: the reader's Reply all handed on
@@ -6347,6 +6355,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // Handle reply from conversation view
   const handleConversationReply = async (email: Email) => {
+    if (!canReplyToEmail(email)) return;
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     if (await resumeReplyDraft(email, composerWasOpen)) return;
@@ -6362,6 +6371,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   const handleConversationReplyAll = async (email: Email) => {
+    if (!canReplyToEmail(email)) return;
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     if (await resumeReplyDraft(email, composerWasOpen, 'replyAll')) return;
@@ -6795,6 +6805,35 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             }
           >
             <h2 id={listHeadingId} className="sr-only">{t('shell.message_list')}</h2>
+            {isNewsletterFolderView ? (
+              <NewsletterFolder
+                key={viewingAccountId ?? activeAccountId ?? 'primary'}
+                client={newsletterClient ?? null}
+                localAccountId={viewingAccountId ?? activeAccountId ?? undefined}
+                listProps={{
+                  selectedEmailKey: selectedEmail ? emailKeyFor(selectedEmail) : undefined,
+                  onEmailPrefetch: handleEmailPrefetch,
+                  onMarkAsRead: async (email, read, conversation) => { await markReadWithUndo(conversation ?? email, read).catch(toastUpdateFailure); },
+                  onToggleStar: async (email) => { await toggleStarWithUndo(email).catch(toastUpdateFailure); },
+                  onTogglePinned: handleTogglePinned,
+                  onDelete: handleDelete,
+                  onArchive: archiveActionEnabled ? handleArchive : undefined,
+                  onSetTag: (id, color, key) => handleSetTag(id, color, key),
+                  onMoveToMailbox: handleMoveToMailbox,
+                  onMarkAsSpam: handleMarkAsSpam,
+                }}
+                onPublicationChange={() => {
+                  ++emailOpenSeqRef.current;
+                  handleMobileBack();
+                }}
+                onOpenFolders={isMobile ? () => setSidebarOpen(true) : undefined}
+                onOpenIssue={(email) => handleEmailSelect({
+                  ...email,
+                  sourceClientAccountId: viewingAccountId ?? activeAccountId ?? undefined,
+                  sourceAccountId: newsletterClient?.getAccountId(),
+                })}
+              />
+            ) : <>
             {/* Mobile Header for List View */}
             <MobileHeader
               title={currentMailboxName}
@@ -7161,6 +7200,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 }}
               />
             )}
+            </>}
           </section>
 
           {/* Email list resize handle (desktop only) */}
@@ -7465,8 +7505,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                       ? { kind: 'selection', hostRef: setSelectionPaneHost }
                       : openFailure && !isLoadingEmail
                         ? { kind: 'failure', offline: openFailure.offline, onRetry: () => void handleEmailSelect(openFailure.target) }
-                        : null}
-                    welcomeFooter={emptyPaneBesideList}
+                        : isNewsletterFolderView ? { kind: 'newsletters' } : null}
+                    welcomeFooter={emptyPaneBesideList && !isNewsletterFolderView}
                     currentUserEmail={client?.getUsername()}
                     currentUserName={client?.getUsername()?.split("@")[0]}
                     currentMailboxRole={mailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined)}

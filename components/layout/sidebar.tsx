@@ -1,5 +1,6 @@
 "use client";
 
+import { isNewsletterMailbox, orderNewsletterMailbox } from '@/lib/newsletter-mailbox';
 import { hoverOpens } from "@/lib/open-on-hover";
 import { memo, createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Fragment, ReactNode } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
@@ -10,6 +11,7 @@ import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-secti
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import {
   Inbox,
+  BookOpen,
   Send,
   File,
   Star,
@@ -750,7 +752,7 @@ const subtreeUnread = (node: MailboxNode): number =>
   node.children.reduce((sum, child) => sum + (child.unreadEmails ?? 0) + subtreeUnread(child), 0);
 
 /** A folder the server gave a role (inbox, sent, trash...), as opposed to one the user made. */
-const isSystemFolder = (node: MailboxNode) => !!node.role;
+const isSystemFolder = (node: MailboxNode) => !!node.role || isNewsletterMailbox(node);
 /** Key of the single-account "Your folders" section in the collapsed set. */
 const OWN_FOLDERS_KEY = '__own__';
 /** Prefix of a Pro account group's "Shared" section in the same set. */
@@ -960,13 +962,13 @@ function MailboxTreeItemRow({
   const hasChildren = node.children.length > 0;
   const isExpanded = expandedFolders.has(node.id);
   // Folded, no subfolders show, so no folder is drawn open.
-  const Icon = sharedAccountName ? User : getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
+  const Icon = sharedAccountName ? User : isNewsletterMailbox(node) ? BookOpen : getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
   const isVirtualNode = node.id.startsWith('shared-');
   const isSelected = selectedMailbox === node.id;
-  const label = sharedAccountName ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
+  const label = sharedAccountName ?? (isNewsletterMailbox(node) ? tSidebar("newsletters") : localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`)));
   // Folded to icons, eight folders of one's own were eight identical folder
   // icons (p2-9): each carries its first letter inside the folder glyph.
-  const letterIcon = isCollapsed && initials && !node.role && !sharedAccountName && !isVirtualNode;
+  const letterIcon = isCollapsed && initials && !node.role && !isNewsletterMailbox(node) && !sharedAccountName && !isVirtualNode;
   // Only for the active login's folders: its client tells a missing
   // accountId (own mailbox) apart.
   const muted = useMutedMailbox(isVirtualNode || dragAccountId || pickOnly ? null : node);
@@ -1957,12 +1959,12 @@ function SidebarImpl({
   const unifiedSectionShown = showUnified || anyCrossViewEnabled;
   const mvFoldersHeadless = mvFlat && !unifiedSectionShown;
   const isPrimaryFolder = (node: MailboxNode) =>
-    node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts';
+    node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts' || isNewsletterMailbox(node);
   // Everywhere else the folders the user made sit in a "Your folders" section
   // of their own below the system folders (#1205). Folders nested under a
   // system folder stay with their parent. With no folders of your own there is
   // no section, so the list looks as it always did.
-  const primaryTree = mvFlat ? ownTree.filter(isPrimaryFolder) : ownTree.filter(isSystemFolder);
+  const primaryTree = orderNewsletterMailbox(mvFlat ? ownTree.filter(isPrimaryFolder) : ownTree.filter(isSystemFolder));
   const customTree = mvFlat ? [] : ownTree.filter((node) => !isSystemFolder(node));
   const secondaryTree = mvFlat ? ownTree.filter((node) => !isPrimaryFolder(node)) : [];
   // Of those, the system folders (archive, spam, trash...) go behind "More",
@@ -2947,7 +2949,7 @@ function SidebarImpl({
                       </div>
                     ) : (
                       <>
-                        {tree.filter(isSystemFolder).map((node) => (
+                        {orderNewsletterMailbox(tree.filter(isSystemFolder)).map((node) => (
                           <Fragment key={node.id}>
                             <MailboxTreeItem
                               node={node}

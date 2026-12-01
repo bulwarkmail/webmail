@@ -1,3 +1,4 @@
+import { EXCLUDE_NEWSLETTERS_FILTER } from "@/lib/newsletter-message";
 import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
@@ -1170,7 +1171,7 @@ function folderListFilter(
   mailbox: Mailbox | undefined,
   s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
 ): Record<string, unknown> | null {
-  const categoryFilter = useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
+  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role), mailbox?.role === "inbox" ? EXCLUDE_NEWSLETTERS_FILTER : null);
   const withPlugins = andFilters(andFilters(categoryFilter, pluginListFilter(mailbox)), teamListFilter(mailbox));
   return andFilters(withPlugins, unreadFirstFor(mailbox, s) ? READ_FILTER : null);
 }
@@ -1184,7 +1185,7 @@ interface LoadedUnreadSection { emails: Email[]; total: number; position: number
 async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: StoreGet, position = 0): Promise<LoadedUnreadSection> {
   const effectiveClient = resolveActionClient(client);
   const accountId = mailbox.isShared ? mailbox.accountId : undefined;
-  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(mailbox));
+  const categoryFilter = andFilters(andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(mailbox)), mailbox.role === "inbox" ? EXCLUDE_NEWSLETTERS_FILTER : null);
   const load = (from: number) => effectiveClient.getEmails(
     mailbox.originalId || mailbox.id,
     accountId,

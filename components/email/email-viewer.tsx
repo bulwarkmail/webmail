@@ -1,5 +1,7 @@
 "use client";
 
+import { canReplyToEmail } from "@/lib/newsletter-message";
+
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { Email, ContactCard, Identity, Mailbox } from "@/lib/jmap/types";
@@ -1515,8 +1517,8 @@ export function EmailViewer({
   email,
   blobSource,
   isLoading = false,
-  onReply,
-  onReplyAll,
+  onReply: requestedReply,
+  onReplyAll: requestedReplyAll,
   onForward,
   onForwardAsAttachment,
   onDelete,
@@ -1526,7 +1528,7 @@ export function EmailViewer({
   onMarkAsRead,
   onSetTag,
   onDownloadAttachment,
-  onQuickReply,
+  onQuickReply: requestedQuickReply,
   onSaveQuickReplyDraft,
   onMarkAsSpam,
   onUndoSpam,
@@ -1571,6 +1573,10 @@ export function EmailViewer({
   className,
   withListSelection = true,
 }: EmailViewerProps) {
+  const replyAllowed = canReplyToEmail(email);
+  const onReply = replyAllowed ? requestedReply : undefined;
+  const onReplyAll = replyAllowed ? requestedReplyAll : undefined;
+  const onQuickReply = replyAllowed ? requestedQuickReply : undefined;
   const t = useTranslations('email_viewer');
   const archiveActionEnabled = useArchiveActionEnabled();
   const tWindows = useTranslations('pwaWindows');
@@ -1808,8 +1814,8 @@ export function EmailViewer({
       onCollapse={toggleMvExpanded}
       onLoadBody={onLoadConversationEmail}
       onMarkRead={onMarkConversationEmailRead}
-      onReply={onReplyConversationEmail}
-      onReplyAll={onReplyAllConversationEmail}
+      onReply={canReplyToEmail(target) ? onReplyConversationEmail : undefined}
+      onReplyAll={canReplyToEmail(target) ? onReplyAllConversationEmail : undefined}
       onForward={onForwardConversationEmail}
       shortDates={!mvViewer}
       blobSource={target.sourceClientAccountId || target.sourceAccountId
@@ -1966,7 +1972,7 @@ export function EmailViewer({
   // asked once the user starts on it, once per message and account.
   const [quickReplyPluginIdentity, setQuickReplyPluginIdentity] = useState<{ key: string; id: string | null } | null>(null);
   const quickReplyPluginIdentityId = quickReplyPluginIdentity?.key === quickReplyKey ? quickReplyPluginIdentity.id : null;
-  const quickReplyStarted = quickReplyEnabled && (isQuickReplyFocused || quickReplyText.length > 0);
+  const quickReplyStarted = replyAllowed && quickReplyEnabled && (isQuickReplyFocused || quickReplyText.length > 0);
   const quickReplyAskedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!quickReplyStarted || !email || quickReplyAskedRef.current === quickReplyKey) return;
@@ -3911,7 +3917,7 @@ export function EmailViewer({
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
   const showReplyDraft = !!email && !!replyDraft && !mvReplyRow && !replyComposerOpen && !isDraft && !isScheduled;
-  const showQuickReply = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder
+  const showQuickReply = replyAllowed && !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder
     && (!effectiveEmailContent.isHtml || iframeReady);
   // The plain-text body, where reader-above-quote mounts between text and quote.
   const [plainBodyEl, setPlainBodyEl] = useState<HTMLDivElement | null>(null);
@@ -4592,7 +4598,7 @@ export function EmailViewer({
   }
 
   if (!email) {
-    if (isDemoMode) {
+    if (isDemoMode && !emptyPaneContent) {
       const logoSrc = withBasePath(resolvedTheme === 'dark'
         ? '/branding/Bulwark_Logo_with_Lettering_White_and_Color.svg'
         : '/branding/Bulwark_Logo_with_Lettering_Dark_Color.svg');
@@ -4642,7 +4648,7 @@ export function EmailViewer({
     // in a split pane - the empty reading pane should always say what it is
     // and offer a way forward.
     return shell(
-      <div className="relative flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
+      <div className={cn("relative flex-1 min-w-0 flex flex-col overflow-y-auto", emptyPaneContent ? "bg-background" : "bg-gradient-to-br from-muted/30 to-muted/50")}>
         {/* An empty reading pane's top is still the window's top, to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
         {emptyPaneContent ?? (
@@ -4856,7 +4862,7 @@ export function EmailViewer({
           </Button>
         )}
         {!isScheduled && !isDraft && !mvViewer && (<>
-        <Button
+        {replyAllowed && (<Button
           variant="ghost"
           size="sm"
           onClick={() => onReply?.()}
@@ -4867,8 +4873,8 @@ export function EmailViewer({
         >
           <Reply className="w-4 h-4" />
           {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reply')}</span>}
-        </Button>
-        <Button
+        </Button>)}
+        {replyAllowed && (<Button
           variant="ghost"
           size="sm"
           onClick={() => onReplyAll?.()}
@@ -4879,7 +4885,7 @@ export function EmailViewer({
         >
           <ReplyAll className="w-4 h-4" />
           {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reply_all')}</span>}
-        </Button>
+        </Button>)}
         <Button
           variant="ghost"
           size="sm"
@@ -5705,7 +5711,7 @@ export function EmailViewer({
                         >
                           <Star className={cn("w-5 h-5", isStarred && "fill-amber-400 text-amber-400")} />
                         </button>)}
-                        {!isDraft && !isScheduled && (
+                        {!isDraft && !isScheduled && replyAllowed && (
                           <button
                             type="button"
                             onClick={() => onReply?.()}
@@ -5716,7 +5722,7 @@ export function EmailViewer({
                             <Reply className="w-5 h-5" />
                           </button>
                         )}
-                        {!isDraft && !isScheduled && onReplyAll && (
+                        {!isDraft && !isScheduled && onReplyAll && replyAllowed && (
                           <button
                             type="button"
                             onClick={() => onReplyAll?.()}
@@ -5856,7 +5862,7 @@ export function EmailViewer({
                 only from the row under a long body (#1475). */}
             {mvMobileViewer && !isDraft && !isScheduled && (
               <span className="flex items-center -my-2 -me-2 flex-shrink-0" data-mv-mobile-sender-actions="">
-                <button
+                {replyAllowed && (<button
                   type="button"
                   onClick={() => onReply?.()}
                   className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
@@ -5864,8 +5870,8 @@ export function EmailViewer({
                   aria-label={t('reply')}
                 >
                   <Reply className="w-5 h-5" />
-                </button>
-                {onReplyAll && (
+                </button>)}
+                {onReplyAll && replyAllowed && (
                   <button
                     type="button"
                     onClick={() => onReplyAll?.()}
@@ -6229,14 +6235,14 @@ export function EmailViewer({
               className={cn("pb-6 pt-2", isMobile ? "grid grid-cols-3 gap-2 px-4" : "flex flex-wrap items-center gap-3 px-6 lg:ps-[80px] pt-6")}
               data-mv-reply-row=""
             >
-              <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReply?.()}>
+              {replyAllowed && (<Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReply?.()}>
                 <Reply className="w-4 h-4" />
                 {t('reply')}
-              </Button>
-              <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReplyAll?.()}>
+              </Button>)}
+              {replyAllowed && (<Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReplyAll?.()}>
                 <ReplyAll className="w-4 h-4" />
                 {t('reply_all')}
-              </Button>
+              </Button>)}
               <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onForward?.()}>
                 <Forward className="w-4 h-4" />
                 {t('forward')}
@@ -6442,20 +6448,20 @@ export function EmailViewer({
             </button>
           ) : (
           <>
-          <button
+          {replyAllowed && (<button
             onClick={() => onReply?.()}
             className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
           >
             <Reply className="w-5 h-5" />
             <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply')}</span>
-          </button>
-          <button
+          </button>)}
+          {replyAllowed && (<button
             onClick={() => onReplyAll?.()}
             className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
           >
             <ReplyAll className="w-5 h-5" />
             <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply_all')}</span>
-          </button>
+          </button>)}
           <button
             onClick={() => onForward?.()}
             className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"

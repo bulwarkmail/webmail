@@ -1,3 +1,4 @@
+import { EXCLUDE_NEWSLETTERS_FILTER } from '@/lib/newsletter-message';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
@@ -53,13 +54,13 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
     useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
     const c = client([]);
     await useEmailStore.getState().refreshCurrentMailbox(c);
-    expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual(RECEIPTS);
+    expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual({ operator: 'AND', conditions: [RECEIPTS, EXCLUDE_NEWSLETTERS_FILTER] });
   });
 
   it('queries the default tab as everything the other tabs leave out', async () => {
     const c = client([]);
     await useEmailStore.getState().refreshCurrentMailbox(c);
-    expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual({ operator: 'NOT', conditions: [RECEIPTS] });
+    expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual({ operator: 'AND', conditions: [{ operator: 'NOT', conditions: [RECEIPTS] }, EXCLUDE_NEWSLETTERS_FILTER] });
   });
 
   it('does not take mail from another tab for new mail', async () => {
@@ -70,7 +71,7 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
     const c = {
       ...client([]),
       getEmails: vi.fn(async (...args: unknown[]) => {
-        const rows = args[6] ? [receipt] : [email('newsletter', '2026-10-15T00:00:00Z'), receipt];
+        const rows = JSON.stringify(args[6]).includes('receipt') ? [receipt] : [email('other-mail', '2026-10-15T00:00:00Z'), receipt];
         return { emails: rows, total: rows.length, hasMore: false, state: 's' };
       }),
     } as unknown as IJMAPClient;
@@ -82,11 +83,11 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
   it('leaves no delta baseline for the tab page, as the first load does', async () => {
     useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
     const receipt = email('receipt', '2026-10-01T00:00:00Z');
-    const newsletter = email('newsletter', '2026-10-15T00:00:00Z');
+    const otherMail = email('other-mail', '2026-10-15T00:00:00Z');
     const c = {
       ...client([]),
       getEmails: vi.fn(async (...args: unknown[]) => {
-        const rows = args[6] ? [receipt] : [newsletter, receipt];
+        const rows = JSON.stringify(args[6]).includes('receipt') ? [receipt] : [otherMail, receipt];
         return { emails: rows, total: rows.length, hasMore: false, state: 's' };
       }),
       getEmailChanges: vi.fn(async () => ({ created: [], updated: [], destroyed: [], newState: 's', hasMoreChanges: false })),
@@ -99,6 +100,6 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
     // behind those rows and must not take the tab's page for the whole folder.
     useMessageListTabsStore.getState().clearTabs('receipts-plugin');
     await useEmailStore.getState().fetchEmails(c, 'inbox', { background: true });
-    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['newsletter', 'receipt']);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['other-mail', 'receipt']);
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { canReplyToEmail } from "@/lib/newsletter-message";
+
 import type { ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import { spamApplicableIn } from "@/lib/spam-applicable";
@@ -259,8 +261,10 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
   } else {
     const draft = isDraft && o.onEditDraft ? [item("edit_draft", Pencil, t("edit_draft"), o.onEditDraft), SEPARATOR] : [];
     const replies = [
-      item("reply", Reply, t("reply"), o.onReply),
-      item("reply_all", ReplyAll, t("reply_all"), o.onReplyAll),
+      ...(canReplyToEmail(email) ? [
+        item("reply", Reply, t("reply"), o.onReply),
+        item("reply_all", ReplyAll, t("reply_all"), o.onReplyAll),
+      ] : []),
       item("forward", Forward, t("forward"), o.onForward),
       item("forward_as_attachment", Paperclip, tViewer("forward_as_attachment"), o.onForwardAsAttachment, {
         disabled: !o.onForwardAsAttachment || !email.blobId,

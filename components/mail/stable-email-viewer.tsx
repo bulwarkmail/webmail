@@ -2,6 +2,7 @@
 
 import { memo, useMemo, useRef, type ComponentType } from "react";
 import type { EmailViewerProps } from "@/components/email/email-viewer";
+import { NewsletterEmptyPane } from "@/components/newsletters/newsletter-empty-pane";
 import { ReaderOpenFailure } from "@/components/email/reader-open-failure";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { useStableEach } from "@/hooks/use-stable-each";
@@ -9,6 +10,7 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 
 /** What the empty reading pane shows instead of a message. */
 export type EmptyReadingPane =
+  | { kind: "newsletters" }
   | { kind: "selection"; hostRef: (element: HTMLDivElement | null) => void }
   | { kind: "failure"; offline: boolean; onRetry: () => void }
   | null;
@@ -92,6 +94,7 @@ export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = fa
   const emptyPaneContent = useMemo(
     () => (paneKind === "selection" && hostRef
       ? <div ref={hostRef} className="m-auto w-full p-8" />
+      : paneKind === "newsletters" ? <NewsletterEmptyPane />
       : paneKind === "failure" && pane.onRetry
         ? <ReaderOpenFailure offline={offline} onRetry={pane.onRetry} />
         : undefined),

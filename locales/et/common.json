@@ -1,4 +1,33 @@
 {
+  "newsletters": {
+    "choose_publication": "Filter by newsletter",
+    "read_publication": "Read {name}",
+    "select_issue": "Select a newsletter to read",
+    "select_issue_hint": "Choose an issue from the list, or browse your subscriptions.",
+    "title": "Newsletters",
+    "publications": "Subscriptions",
+    "all_issues": "All newsletters",
+    "routing_error": "Newsletters could not be kept out of Inbox",
+    "retry": "Retry setup",
+    "load_error": "Could not load newsletters.",
+    "read_error": "Could not open this issue.",
+    "no_unsubscribe": "This newsletter does not provide an unsubscribe method.",
+    "unsubscribe_error": "Could not send the unsubscribe request. Please try again.",
+    "requested": "Unsubscribe requested",
+    "status_save_error": "The request was sent, but its status could not be saved.",
+    "request_again": "Request again",
+    "unsubscribe": "Unsubscribe",
+    "refresh": "Refresh newsletters",
+    "search": "Search newsletters",
+    "issue_count": "{count, plural, one {# issue} other {# issues}}",
+    "no_matches": "No newsletters match your search.",
+    "empty": "No newsletters yet",
+    "confirm_title": "Unsubscribe from {name}?",
+    "confirm_message": "Send an unsubscribe request to this publisher. Existing issues stay here. The publisher may take time to stop sending mail.",
+    "website_hint": "This publisher needs you to finish unsubscribing on their website. Opening the page does not confirm that you have unsubscribed.",
+    "open_website": "Open publisher website",
+    "sending": "Sending…"
+  },
   "meta_description": "Isehostitav veebipost e-kirjade, kalendri, kontaktide ja failide jaoks, põhineb JMAP-il",
   "login": {
     "title": "Veebipost",
@@ -141,6 +170,7 @@
     "filter_values_hint": "Mitme väärtuse jaoks eralda need komadega."
   },
   "sidebar": {
+    "newsletters": "Newsletters",
     "sign_in_again": "Logi uuesti sisse",
     "close": "Sulge",
     "compose": "Koosta",

@@ -1,3 +1,4 @@
+import { EXCLUDE_NEWSLETTERS_FILTER } from '@/lib/newsletter-message';
 import { describe, it, expect, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -76,7 +77,7 @@ describe('fetchUnifiedEmails', () => {
     expect(a2.sourceClientAccountId).toBe('A');
     expect(a2.sourceAccountId).toBe('A');
     // getEmails called with (mailboxId, accountId=undefined for personal, limit, position)
-    expect(acc1.client.getEmails).toHaveBeenCalledWith('a-in', undefined, 20, 0);
+    expect(acc1.client.getEmails).toHaveBeenCalledWith('a-in', undefined, 20, 0, undefined, undefined, EXCLUDE_NEWSLETTERS_FILTER, []);
   });
 
   it('isolates per-account errors and still returns the rest', async () => {
