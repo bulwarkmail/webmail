@@ -74,6 +74,12 @@ describe('withDraftChanges', () => {
     expect(withDraftChanges(current, [row('e9', 't1', { $seen: true }), row('d1', 't1', { $draft: true })], ['x'])).toBeNull();
   });
 
+  it('drops a draft moved to Trash, where it keeps $draft (#1950)', () => {
+    const trashed = { ...row('d1', 't1', { $draft: true, $seen: true }), mailboxIds: { trash: true } };
+    const next = withDraftChanges(current, [trashed], [], new Set(['trash']));
+    expect(next && Object.fromEntries(next)).toEqual({ d2: 't2' });
+  });
+
   it('leaves the map it was given alone', () => {
     withDraftChanges(current, [], ['d1']);
     expect(current.has('d1')).toBe(true);

@@ -47,6 +47,7 @@ import type { StorageQuota } from "@/lib/quota";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import { isAppLockOn } from "@/lib/app-lock/state";
+import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
@@ -1294,7 +1295,8 @@ async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, 
   if (!isCurrentView()) return true;
   // A reply saved, sent or thrown away elsewhere in the account: the rows'
   // "Draft" markers follow (#1798).
-  const draftThreads = withDraftChanges(get().draftThreads, [...arrived, ...updatedEmails], delta.destroyed);
+  const trashIds = new Set(mailboxes.filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+  const draftThreads = withDraftChanges(get().draftThreads, [...arrived, ...updatedEmails], delta.destroyed, trashIds);
   if (draftThreads) set({ draftThreads });
   const updatedById = new Map(updatedEmails.map((e) => [e.id, e]));
   // Another client changed the read/star/tag state a keyword order (#718)
@@ -1979,18 +1981,20 @@ function draftThreadsPatch(
 /**
  * `current` after an Email/changes delta (#1798): `seen` are the changed
  * messages as read now, `destroyed` the ids gone. Null when no draft came,
- * went or moved to another conversation.
+ * went or moved to another conversation. A draft moved to Trash (`trashIds`)
+ * keeps $draft there, and is gone as a draft (#1950).
  */
 export function withDraftChanges(
   current: ReadonlyMap<string, string>,
-  seen: readonly Pick<Email, 'id' | 'threadId' | 'keywords'>[],
+  seen: readonly Pick<Email, 'id' | 'threadId' | 'keywords' | 'mailboxIds'>[],
   destroyed: readonly string[],
+  trashIds: ReadonlySet<string> = new Set(),
 ): Map<string, string> | null {
   let next: Map<string, string> | null = null;
   const edit = () => (next ??= new Map(current));
   for (const id of destroyed) if (current.has(id)) edit().delete(id);
   for (const email of seen) {
-    if (email.keywords?.$draft && email.threadId) {
+    if (email.keywords?.$draft && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
       if (current.get(email.id) !== email.threadId) edit().set(email.id, email.threadId);
     } else if (current.has(email.id)) {
       edit().delete(email.id);

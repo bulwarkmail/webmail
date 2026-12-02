@@ -14,6 +14,16 @@ function messageIdsOf(email: Pick<Email, 'messageId'>): string[] {
   return list.filter((id): id is string => typeof id === 'string').map(stripMessageIdBrackets).filter(Boolean);
 }
 
+/**
+ * Whether `mailboxIds` names mailboxes and all of them are among `ids`: a
+ * draft thrown away keeps $draft in Trash, and is no draft to resume (#1950).
+ */
+export function isOnlyInMailboxes(mailboxIds: Record<string, boolean> | null | undefined, ids: ReadonlySet<string>): boolean {
+  if (ids.size === 0 || !mailboxIds) return false;
+  const boxes = Object.keys(mailboxIds).filter((id) => mailboxIds[id]);
+  return boxes.length > 0 && boxes.every((id) => ids.has(id));
+}
+
 /** Whether `draft` is a reply to `email` (its In-Reply-To names it). */
 export function answersMessage(draft: Pick<Email, 'inReplyTo' | 'keywords'>, email: Pick<Email, 'messageId'>): boolean {
   if (!draft.keywords?.$draft) return false;

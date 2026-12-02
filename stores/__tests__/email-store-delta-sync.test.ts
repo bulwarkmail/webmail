@@ -162,6 +162,22 @@ describe('Email/changes delta sync', () => {
     expect(useEmailStore.getState().emailListSync?.state).toBe('s2');
   });
 
+  it('drops the "Draft" marker of a reply draft moved to Trash, which keeps $draft there (#1950)', async () => {
+    const trash = { ...inbox, id: 'trash', originalId: 'trash', name: 'Trash', role: 'trash' } as Mailbox;
+    useEmailStore.setState({ mailboxes: [inbox, trash], draftThreads: new Map([['d', 't-a']]) });
+    const client = makeClient({
+      getEmailChanges: vi.fn(async () => delta({ updated: ['d'] })),
+      getSomeEmails: vi.fn(async () => [
+        makeEmail('d', { threadId: 't-a', mailboxIds: { trash: true }, keywords: { $draft: true, $seen: true } }),
+      ]),
+    });
+
+    await useEmailStore.getState().handleStateChange(push({ acc: { Email: 's2' } }), client);
+
+    expect(client.getEmails).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().draftThreads.size).toBe(0);
+  });
+
   it('falls back to the first-page refresh when new mail entered the folder', async () => {
     const fresh = makeEmail('new');
     const client = makeClient({

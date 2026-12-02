@@ -65,6 +65,7 @@ import { draftLabelProperty } from "@/lib/classification/labels";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId } from "@/lib/email-threading";
+import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { HiddenFolderRegistry, splitHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 
 // Cap for the follow-up Email/get issued when a displayed body part comes
@@ -1049,9 +1050,15 @@ export const DRAFT_THREADS_LIMIT = 200;
 function draftThreadsFrom(methodResponses: unknown[] | undefined): Record<string, string> | undefined {
   const answer = methodResponses?.find((r) => Array.isArray(r) && r[2] === "draftThreads") as [string, { list?: Email[] }] | undefined;
   if (!answer || answer[0] !== "Email/get" || !Array.isArray(answer[1]?.list)) return undefined;
+  // A draft thrown away keeps $draft in Trash (#1950). A server that can't
+  // name its Trash leaves them all in, as before.
+  const trash = methodResponses?.find((r) => Array.isArray(r) && r[2] === "draftTrash") as [string, { ids?: unknown }] | undefined;
+  const trashIds = new Set(trash?.[0] === "Mailbox/query" && Array.isArray(trash[1]?.ids) ? trash[1].ids as string[] : []);
   const threads: Record<string, string> = {};
   for (const draft of answer[1].list) {
-    if (typeof draft.id === "string" && typeof draft.threadId === "string") threads[draft.id] = draft.threadId;
+    if (typeof draft.id !== "string" || typeof draft.threadId !== "string") continue;
+    if (isOnlyInMailboxes(draft.mailboxIds, trashIds)) continue;
+    threads[draft.id] = draft.threadId;
   }
   return threads;
 }
@@ -1068,8 +1075,9 @@ function draftThreadCalls(accountId: string): JMAPMethodCall[] {
     ["Email/get", {
       accountId,
       "#ids": { resultOf: "draftIds", name: "Email/query", path: "/ids" },
-      properties: ["id", "threadId"],
+      properties: ["id", "threadId", "mailboxIds"],
     }, "draftThreads"],
+    ["Mailbox/query", { accountId, filter: { role: "trash" } }, "draftTrash"],
   ];
 }
 
@@ -3267,8 +3275,8 @@ export class JMAPClient implements IJMAPClient {
       ? { sort: buildEmailSort(order, { pinnedFirst, polarity: rider.guess }), keywordSortSupported: true }
       : await this.buildListSort(targetAccountId, pinnedFirst === true, order);
     // The drafts' conversations ride along only where the server takes the
-    // calls: the list, the drafts' two and the sort probe's.
-    const withDraftThreads = this.getMaxCallsInRequest() >= 5 + (rider?.calls.length ?? 0);
+    // calls: the list, the drafts' three and the sort probe's.
+    const withDraftThreads = this.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
     const query = (sort: ReturnType<typeof buildEmailSort>, extra: JMAPMethodCall[] = []) => this.request([
       ["Email/query", {
         accountId: targetAccountId,
