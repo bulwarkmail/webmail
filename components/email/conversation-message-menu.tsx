@@ -24,9 +24,7 @@ interface ConversationMessageMenuProps {
   className?: string;
   iconClassName?: string;
   /** More items for the same menu, such as plugins' reader actions, so a message has one ⋮. */
-  children?: ReactNode;
-  /** Whether `children` has anything to show; the ⋮ shows for built-in or extra actions. */
-  hasExtra?: boolean;
+  renderExtraActions?: (closeMenu: () => void) => ReactNode;
 }
 
 /**
@@ -47,7 +45,7 @@ export function useConversationMessageSource(email: Email, blobSource?: EmailBlo
  * One conversation message's own ⋮: what applies to that message rather
  * than the whole conversation.
  */
-export function ConversationMessageMenu({ email, blobSource, onPrint, className, iconClassName, children, hasExtra }: ConversationMessageMenuProps) {
+export function ConversationMessageMenu({ email, blobSource, onPrint, className, iconClassName, renderExtraActions }: ConversationMessageMenuProps) {
   const t = useTranslations("email_viewer");
   const menu = useContextMenu<null>();
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
@@ -55,7 +53,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, className,
   const [sourceTarget, setSourceTarget] = useState<{ emailId: string; blobId: string; route: EmailBlobContext } | null>(null);
   const sourceOpen = canViewSource && sourceTarget?.emailId === email.id
     && sourceTarget.blobId === email.blobId && sourceTarget.route === source;
-  if (!onPrint && !canViewSource && !hasExtra) return null;
+  if (!onPrint && !canViewSource && !renderExtraActions) return null;
   return (
     <>
       <button
@@ -92,7 +90,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, className,
             }}
           />
         )}
-        {hasExtra && <div onClickCapture={() => menu.closeContextMenu()}>{children}</div>}
+        {renderExtraActions?.(menu.closeContextMenu)}
       </ContextMenu>
       {sourceOpen && (
         <ViewSourceDialog
