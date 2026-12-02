@@ -3207,7 +3207,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
             kind="calendar"
             collectionName={shownName.calendar(cal)}
             shareWith={cal.shareWith}
-            ownAccountId={client.getAccountId()}
+            ownAccountId={cal.isShared && cal.accountId ? cal.accountId : client.getAccountId()}
             onShare={async (principalId, rights) => {
               await shareCalendar(client, cal.id, principalId, rights as CalendarRights | null);
             }}
