@@ -263,6 +263,21 @@ export function buildMailPath(state: MailLinkState, mailboxes: Mailbox[] = []): 
   return '/mail';
 }
 
+export function mailDeepLinkPath(link: MailDeepLink): string {
+  const params = new URLSearchParams();
+  if ('accountId' in link && link.accountId) params.set('account', link.accountId);
+  if (link.slot !== undefined) params.set('slot', String(link.slot));
+  if (link.ownerAccountId) params.set('owner', link.ownerAccountId);
+  if (link.kind === 'message') {
+    if (link.fullscreen) params.set('view', 'fullscreen');
+    if (link.reply) params.set('reply', '1');
+    if (link.note) params.set('note', link.note);
+  }
+  const query = params.toString();
+  const segment = link.kind === 'folder' ? link.ref : link.id;
+  return `/mail/${link.kind}/${encodeSegment(segment)}${query ? `?${query}` : ''}`;
+}
+
 /**
  * Whether a real browser path (any mount or locale prefix) opens a folder
  * link, `/mail/folder/<ref>`. Read before the shell renders, when only the

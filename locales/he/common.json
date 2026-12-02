@@ -7555,6 +7555,7 @@
     "close": "סגירה",
     "unread": "לא נקרא",
     "unread_count": "לא נקראו: {count}",
+    "dismiss": "התעלם",
     "level_error": "שגיאה",
     "level_warning": "אזהרה"
   },

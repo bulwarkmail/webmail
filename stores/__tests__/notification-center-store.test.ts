@@ -43,6 +43,23 @@ describe('notification center', () => {
     expect(store().entries).toEqual([]);
   });
 
+  it('keeps safe internal links and drops external ones', () => {
+    store().add({ level: 'warning', title: 'Off site', body: '', path: 'https://evil.example/phishing' });
+    store().add({ level: 'info', title: 'Mention', body: '', path: '/mail/message/e7?note=n9' });
+    expect(store().entries.map((e) => e.path)).toEqual(['/mail/message/e7?note=n9', undefined]);
+    reloadNotificationCenter();
+    expect(store().entries.map((e) => e.path)).toEqual(['/mail/message/e7?note=n9', undefined]);
+  });
+
+  it('dismisses one entry without touching the others', () => {
+    store().add({ level: 'info', title: 'a', body: '' });
+    store().add({ level: 'warning', title: 'b', body: '' });
+    store().dismiss(store().entries[0].id);
+    expect(store().entries.map((e) => e.title)).toEqual(['a']);
+    reloadNotificationCenter();
+    expect(store().entries.map((e) => e.title)).toEqual(['a']);
+  });
+
   it('works without storage', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
@@ -51,7 +68,11 @@ describe('notification center', () => {
   });
 
   it('drops malformed stored entries', () => {
-    localStorage.setItem('notification-center', JSON.stringify([{ id: 1 }, 'x', { id: 'a', time: 1, title: 't', body: '', read: false, level: 'info' }]));
+    localStorage.setItem('notification-center', JSON.stringify([
+      { id: 1 }, 'x',
+      { id: 'b', time: 1, title: 't', body: '', read: false, level: 'info', path: 'javascript:alert(1)' },
+      { id: 'a', time: 1, title: 't', body: '', read: false, level: 'info' },
+    ]));
     reloadNotificationCenter();
     expect(store().entries.map((e) => e.id)).toEqual(['a']);
   });

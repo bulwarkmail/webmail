@@ -10,6 +10,8 @@ vi.mock('next-intl', () => ({
 const info = vi.fn();
 const warning = vi.fn();
 vi.mock('@/stores/toast-store', () => ({ toast: { info: (...a: unknown[]) => info(...a), warning: (...a: unknown[]) => warning(...a) } }));
+const recorded = vi.fn();
+vi.mock('@/stores/notification-center-store', () => ({ recordNotification: (...a: unknown[]) => recorded(...a) }));
 
 const { useCalendarEventNotificationStore } = await import('@/stores/calendar-event-notification-store');
 const { CalendarEventNotificationToaster } = await import('../calendar-event-notification-toaster');
@@ -39,6 +41,7 @@ function show(pending: CalendarEventNotification[]) {
 beforeEach(() => {
   info.mockClear();
   warning.mockClear();
+  recorded.mockClear();
   useCalendarEventNotificationStore.setState({ pending: [] });
 });
 
@@ -47,6 +50,12 @@ describe('CalendarEventNotificationToaster', () => {
     show([note('1'), note('2'), note('3', { type: 'destroyed' })]);
     expect(info).toHaveBeenCalledTimes(2);
     expect(warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists invitations with a link to the event, and cancellations with one too', () => {
+    show([note('1'), note('3', { type: 'destroyed' })]);
+    expect(recorded).toHaveBeenCalledWith(expect.objectContaining({ level: 'info', path: '/calendar/event/e-1' }));
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('cancelled'), expect.objectContaining({ path: '/calendar/event/e-3' }));
   });
 
   it('sums up many at once in one toast (a script filled the calendars)', () => {

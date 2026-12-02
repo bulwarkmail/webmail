@@ -7554,6 +7554,7 @@
     "close": "Cerrar",
     "unread": "Sin leer",
     "unread_count": "{count} sin leer",
+    "dismiss": "Descartar",
     "level_error": "Error",
     "level_warning": "Advertencia"
   },

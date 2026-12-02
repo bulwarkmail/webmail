@@ -7554,6 +7554,7 @@
     "close": "Sluiten",
     "unread": "Ongelezen",
     "unread_count": "{count} ongelezen",
+    "dismiss": "Verbergen",
     "level_error": "Fout",
     "level_warning": "Waarschuwing"
   },

@@ -18,6 +18,17 @@ vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
 vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
 
+const pushed = vi.hoisted(() => vi.fn());
+vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => ({ push: pushed }),
+  usePathname: () => '/en',
+  Link: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock('@/lib/deep-links', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/deep-links')>()),
+  appPath: (path: string) => path,
+}));
+
 const { NavigationRail } = await import('@/components/layout/navigation-rail');
 const { MvTopBar } = await import('@/components/layout/mv-top-bar');
 const { MobileHeader } = await import('@/components/layout/mobile-header');
@@ -32,6 +43,7 @@ beforeEach(() => {
   useUpdateStore.setState({ startPolling: vi.fn() } as never);
   act(() => useNotificationCenterStore.getState().clear());
   clicked.mockClear();
+  pushed.mockClear();
   toastHooks.onNotificationClick.register('rss', clicked);
 });
 afterEach(() => toastHooks.onNotificationClick.removePlugin('rss'));
@@ -75,6 +87,43 @@ describe('notification bell', () => {
     expect(clicked).toHaveBeenCalledWith({ tag: 'feed:hn' });
     expect(useNotificationCenterStore.getState().entries[0].read).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens a linked entry in the app, marks it read and closes the panel', () => {
+    act(() => add({ level: 'info', title: 'Mabel mentioned you', body: 'in “Offer”', path: '/mail/message/e7?note=n9' }));
+    render(<NavigationRail collapsed />);
+    fireEvent.click(bell());
+
+    fireEvent.click(screen.getByRole('button', { name: /Mabel mentioned you/ }));
+    expect(pushed).toHaveBeenCalledWith('/mail/message/e7?note=n9');
+    expect(useNotificationCenterStore.getState().entries[0].read).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('marks an untargeted entry read when it is clicked', () => {
+    act(() => add({ level: 'error', title: 'Could not send', body: '' }));
+    render(<NavigationRail collapsed />);
+    fireEvent.click(bell());
+
+    fireEvent.click(screen.getByRole('button', { name: /Could not send/ }));
+    expect(pushed).not.toHaveBeenCalled();
+    expect(useNotificationCenterStore.getState().entries[0].read).toBe(true);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('dismisses one entry from the panel', () => {
+    act(() => {
+      add({ level: 'info', title: 'first', body: '' });
+      add({ level: 'warning', title: 'second', body: '' });
+    });
+    render(<NavigationRail collapsed />);
+    fireEvent.click(bell());
+
+    const [newest] = screen.getAllByRole('listitem');
+    fireEvent.click(within(newest).getByRole('button', { name: 'dismiss' }));
+    expect(useNotificationCenterStore.getState().entries.map((e) => e.title)).toEqual(['first']);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText('second')).toBeNull();
   });
 
   it("shows a plugin's link under its entry, opening in a new tab without the opener", () => {
@@ -172,9 +221,10 @@ describe('notification panel and the keyboard', () => {
     act(() => add({ level: 'error', title: 'a', body: '' }));
     render(<NavigationRail collapsed />);
     fireEvent.click(bell());
-    const clear = screen.getByRole('button', { name: 'clear' });
-    clear.focus();
-    act(() => { fireEvent.keyDown(clear, { key: 'Tab' }); });
+    const panel = screen.getByRole('dialog', { name: 'title' });
+    const last = within(panel).getAllByRole('button').at(-1)!;
+    last.focus();
+    act(() => { fireEvent.keyDown(last, { key: 'Tab' }); });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(bell()).toHaveFocus();
 

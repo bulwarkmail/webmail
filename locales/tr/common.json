@@ -7554,6 +7554,7 @@
     "close": "Kapat",
     "unread": "Okunmamış",
     "unread_count": "{count} okunmamış",
+    "dismiss": "Kapat",
     "level_error": "Hata",
     "level_warning": "Uyarı"
   },

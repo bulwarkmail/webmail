@@ -7554,6 +7554,7 @@
     "close": "Luk",
     "unread": "Ulæst",
     "unread_count": "{count} ulæste",
+    "dismiss": "Afvis",
     "level_error": "Fejl",
     "level_warning": "Advarsel"
   },

@@ -7562,6 +7562,7 @@
     "close": "Lukk",
     "unread": "Ulesne",
     "unread_count": "{count} ulesne",
+    "dismiss": "Avvis",
     "level_error": "Feil",
     "level_warning": "Vilkår"
   },

@@ -7554,6 +7554,7 @@
     "close": "Lukk",
     "unread": "Ulest",
     "unread_count": "{count} uleste",
+    "dismiss": "Avvis",
     "level_error": "Feil",
     "level_warning": "Advarsel"
   },

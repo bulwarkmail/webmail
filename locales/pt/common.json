@@ -7554,6 +7554,7 @@
     "close": "Fechar",
     "unread": "Não lida",
     "unread_count": "{count} não lidas",
+    "dismiss": "Descartar",
     "level_error": "Erro",
     "level_warning": "Aviso"
   },

@@ -7554,6 +7554,7 @@
     "close": "Sulge",
     "unread": "Lugemata",
     "unread_count": "{count} lugemata",
+    "dismiss": "Loobu",
     "level_error": "Viga",
     "level_warning": "Hoiatus"
   },

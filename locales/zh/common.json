@@ -7554,6 +7554,7 @@
     "close": "关闭",
     "unread": "未读",
     "unread_count": "{count} 条未读",
+    "dismiss": "忽略",
     "level_error": "错误",
     "level_warning": "警告"
   },

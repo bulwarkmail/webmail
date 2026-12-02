@@ -7554,6 +7554,7 @@
     "close": "إغلاق",
     "unread": "غير مقروء",
     "unread_count": "غير المقروءة: {count}",
+    "dismiss": "إزالة",
     "level_error": "خطأ",
     "level_warning": "تحذير"
   },

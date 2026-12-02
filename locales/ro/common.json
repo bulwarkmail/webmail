@@ -7554,6 +7554,7 @@
     "close": "Închide",
     "unread": "Necitită",
     "unread_count": "Necitite: {count}",
+    "dismiss": "Respinge",
     "level_error": "Eroare",
     "level_warning": "Avertisment"
   },

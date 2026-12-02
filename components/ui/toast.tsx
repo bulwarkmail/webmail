@@ -64,6 +64,7 @@ export interface Toast {
    */
   pluginId?: string;
   pluginName?: string;
+  path?: string;
   /**
    * A body of its own in place of the icon, title and message, such as a
    * plugin's notice (api.ui.showNotice). The toast draws a line over it with

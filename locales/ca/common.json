@@ -7554,6 +7554,7 @@
     "close": "Tanca",
     "unread": "No llegida",
     "unread_count": "{count} sense llegir",
+    "dismiss": "Descarta",
     "level_error": "Error",
     "level_warning": "Avís"
   },

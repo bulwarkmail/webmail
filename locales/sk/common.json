@@ -7554,6 +7554,7 @@
     "close": "Zavrieť",
     "unread": "Neprečítané",
     "unread_count": "Neprečítané: {count}",
+    "dismiss": "Zavrieť",
     "level_error": "Chyba",
     "level_warning": "Varovanie"
   },

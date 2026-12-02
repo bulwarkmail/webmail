@@ -18,6 +18,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { toast } from '@/stores/toast-store';
 import { recordNotification } from '@/stores/notification-center-store';
+import { mailDeepLinkPath, type MailDeepLink } from '@/lib/deep-links';
 import { confirmGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { teamFor, type TeamRef } from '@/lib/team-mailboxes/team';
 import { onMention, watchMentions, type MentionEvent } from '@/lib/team-mailboxes/mention-watcher';
@@ -71,18 +72,22 @@ export function TeamMentionHost() {
     const name = displayName(note.author);
     const subject = note.subject?.trim() ?? '';
     const title = subject ? t('mentioned_you', { name, subject }) : t('mentioned_you_hidden');
-    const show = async () => {
-      const id = await messageOfNote(client, ref, note);
-      if (!id) return;
+    const link: Promise<MailDeepLink | null> = messageOfNote(client, ref, note).then((id) => {
+      if (!id) return null;
       const slot = useAccountStore.getState().accounts.find((a) => a.id === ref.loginId)?.cookieSlot;
-      openMailLink(
-        { kind: 'message', id, ...(slot !== undefined ? { slot } : {}), ownerAccountId: ref.accountId, note: note.id },
-        undefined,
-        (path) => router.push(path),
-      );
+      return { kind: 'message' as const, id, ...(slot !== undefined ? { slot } : {}), ownerAccountId: ref.accountId, note: note.id };
+    }).catch(() => null);
+    const show = () => {
+      void link.then((mailLink) => {
+        if (!mailLink) return;
+        openMailLink(mailLink, undefined, (path) => router.push(path));
+      });
     };
-    toast.info(title, { action: { label: t('show'), onClick: () => { void show(); } } });
-    recordNotification({ level: 'info', title, body: note.text ?? '' });
+    toast.info(title, { action: { label: t('show'), onClick: show } });
+    void link.then((mailLink) => {
+      if (!mailLink) return;
+      recordNotification({ level: 'info', title, body: note.text ?? '', path: mailDeepLinkPath(mailLink) });
+    });
   }), [t, router]);
 
   return null;

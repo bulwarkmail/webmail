@@ -5,6 +5,7 @@ import {
   isFolderLinkOpen,
   pathNamesMailFolder,
   buildMailPath,
+  mailDeepLinkPath,
   parseMailPath,
   buildCalendarPath,
   calendarEventLinkState,
@@ -186,6 +187,14 @@ describe('mail paths', () => {
     const thread = buildMailPath({ mailboxId: 'a', emailId: 'm1', threadId: 't1' }, MAILBOXES);
     expect(thread).toBe('/mail/thread/t1');
     expect(parseMailPath(['thread', 't1'])).toEqual({ kind: 'thread', id: 't1', accountId: undefined });
+  });
+
+  it('round-trips a notification link to a message at a note', () => {
+    const path = mailDeepLinkPath({ kind: 'message', id: 'm1', slot: 2, ownerAccountId: 'g', note: 'n1' });
+    expect(path).toBe('/mail/message/m1?slot=2&owner=g&note=n1');
+    expect(parseMailPath(['message', 'm1'], new URLSearchParams('slot=2&owner=g&note=n1'))).toEqual({
+      kind: 'message', id: 'm1', slot: 2, ownerAccountId: 'g', note: 'n1',
+    });
   });
 
   it("reads a notification's reply flag on a message link, and only there", () => {
