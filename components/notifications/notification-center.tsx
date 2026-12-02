@@ -8,7 +8,8 @@ import { useConfig } from "@/hooks/use-config";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { isDocumentRTL } from "@/i18n/direction";
 import { useRouter } from "@/i18n/navigation";
-import { appPath } from "@/lib/deep-links";
+import { parseMailPath } from "@/lib/deep-links";
+import { openMailLink } from "@/lib/desktop/mail-links";
 import { toastHooks } from "@/lib/plugin-hooks";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { cn } from "@/lib/utils";
@@ -55,11 +56,23 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
   const clear = useNotificationCenterStore((s) => s.clear);
   const [now] = useState(() => Date.now());
 
+  // The router adds the locale and the mount prefix itself, so it gets the
+  // bare path. A mail link goes to the mail page as the mention's Show does:
+  // a mounted mail page applies a link once, when it loads, and opens one
+  // handed to it in place.
+  const openPath = (path: string) => {
+    const url = new URL(path, "http://notification.local");
+    const [surface, ...segments] = url.pathname.split("/").filter(Boolean);
+    const mailLink = surface === "mail" ? parseMailPath(segments, url.searchParams) : null;
+    if (mailLink) openMailLink(mailLink, undefined, (home) => router.push(home));
+    else router.push(path);
+  };
+
   const openEntry = (entry: CenterEntry) => {
     markRead(entry.id);
     if (entry.path) {
       onClose();
-      router.push(appPath(entry.path));
+      openPath(entry.path);
       return;
     }
     if (!entry.pluginId) return;

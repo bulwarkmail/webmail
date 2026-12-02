@@ -24,9 +24,11 @@ vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/en',
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
+// A build mounted under a prefix: the address a page shows has it, the
+// router's paths don't (it adds the prefix and the locale itself).
 vi.mock('@/lib/deep-links', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/deep-links')>()),
-  appPath: (path: string) => path,
+  appPath: (path: string) => `/webmail/en${path}`,
 }));
 
 const { NavigationRail } = await import('@/components/layout/navigation-rail');
@@ -35,6 +37,7 @@ const { MobileHeader } = await import('@/components/layout/mobile-header');
 const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
 const { useUpdateStore } = await import('@/stores/update-store');
 const { toastHooks } = await import('@/lib/plugin-hooks');
+const { setMailLinkOpener, resetMailLinks } = await import('@/lib/desktop/mail-links');
 
 const add = useNotificationCenterStore.getState().add;
 const clicked = vi.fn();
@@ -46,7 +49,10 @@ beforeEach(() => {
   pushed.mockClear();
   toastHooks.onNotificationClick.register('rss', clicked);
 });
-afterEach(() => toastHooks.onNotificationClick.removePlugin('rss'));
+afterEach(() => {
+  toastHooks.onNotificationClick.removePlugin('rss');
+  resetMailLinks();
+});
 
 const bell = () => screen.getByRole('button', { name: /^title/ });
 
@@ -90,14 +96,26 @@ describe('notification bell', () => {
   });
 
   it('opens a linked entry in the app, marks it read and closes the panel', () => {
-    act(() => add({ level: 'info', title: 'Mabel mentioned you', body: 'in “Offer”', path: '/mail/message/e7?note=n9' }));
+    act(() => add({ level: 'info', title: 'Invited to Retro', body: '', path: '/calendar/event/ev1' }));
+    render(<NavigationRail collapsed />);
+    fireEvent.click(bell());
+
+    fireEvent.click(screen.getByRole('button', { name: /Invited to Retro/ }));
+    expect(pushed).toHaveBeenCalledWith('/calendar/event/ev1');
+    expect(useNotificationCenterStore.getState().entries[0].read).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('hands a mail entry to the mail page on screen, as the mention toast does', () => {
+    const opened = vi.fn();
+    setMailLinkOpener(opened);
+    act(() => add({ level: 'info', title: 'Mabel mentioned you', body: 'in “Offer”', path: '/mail/message/e7?owner=g&note=n9' }));
     render(<NavigationRail collapsed />);
     fireEvent.click(bell());
 
     fireEvent.click(screen.getByRole('button', { name: /Mabel mentioned you/ }));
-    expect(pushed).toHaveBeenCalledWith('/mail/message/e7?note=n9');
-    expect(useNotificationCenterStore.getState().entries[0].read).toBe(true);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ kind: 'message', id: 'e7', ownerAccountId: 'g', note: 'n9' }), undefined);
+    expect(pushed).not.toHaveBeenCalled();
   });
 
   it('marks an untargeted entry read when it is clicked', () => {
