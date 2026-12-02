@@ -3556,8 +3556,9 @@
       },
       "reading_width": {
         "label": "Läsbredd",
-        "description": "Håller raderna i meddelanden på cirka 80 tecken, så att blicken inte behöver röra sig lika långt.",
+        "description": "Hindrar meddelanden från att breda ut sig över breda skärmar, så att blicken inte behöver röra sig lika långt.",
         "full": "Full bredd",
+        "centered": "Centrerad",
         "comfortable": "Cirka 80 tecken"
       },
       "reading_mask": {

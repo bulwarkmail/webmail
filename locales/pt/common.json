@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Largura de leitura",
-        "description": "Limita as linhas das mensagens a cerca de 80 caracteres, para os olhos não precisarem percorrer tanto.",
+        "description": "Impede que as mensagens se estiquem por ecrãs largos, para os olhos não precisarem percorrer tanto.",
         "full": "Largura total",
+        "centered": "Centrada",
         "comfortable": "Cerca de 80 caracteres"
       },
       "reading_mask": {

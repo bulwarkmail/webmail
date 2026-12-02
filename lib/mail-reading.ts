@@ -21,6 +21,7 @@ import {
   type SystemToggle,
   type WordSpacing,
 } from '@/lib/accessibility-settings';
+import { MEASURE_RELEASED_ATTR } from '@/lib/email-fit-width';
 
 /** Size of body text in a message, in CSS px at 100 %: what mail used to be fixed at. */
 export const MAIL_BASE_FONT_PX = 14;
@@ -46,6 +47,8 @@ export function plainBodyFontSize(basePx: number, mailTextScale: number, fontSiz
   const size = extra === 1 ? `${rem}rem` : `calc(${rem}rem * ${extra})`;
   return minPx > 0 ? `max(${size}, ${minPx}px)` : size;
 }
+
+export const READING_MEASURE = '60ch';
 
 /**
  * Widest the message card gets with the reading width at about 80
@@ -240,7 +243,7 @@ export function mailFrameCss(options: MailFrameCssOptions): string {
   if (options.fontFaceCss) parts.push(options.fontFaceCss);
   if (options.reduceMotion) parts.push(MAIL_REDUCED_MOTION_CSS);
   if (options.underlineLinks) parts.push('a[href]{text-decoration-line:underline!important}');
-  if (options.comfortableWidth) parts.push('body{max-width:80ch!important;margin-inline:auto!important}');
+  if (options.comfortableWidth) parts.push(`body:not([${MEASURE_RELEASED_ATTR}]){max-width:${READING_MEASURE}!important;margin-inline:auto!important}`);
   if (options.override) parts.push(mailOverrideCss(options.override));
   return parts.join('\n');
 }

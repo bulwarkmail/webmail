@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "閱讀寬度",
-        "description": "將郵件中的每行限制在約 80 個字元，減少眼睛移動的距離。",
+        "description": "避免郵件在寬螢幕上鋪得太開，減少眼睛移動的距離。",
         "full": "全寬",
+        "centered": "置中",
         "comfortable": "約 80 個字元"
       },
       "reading_mask": {

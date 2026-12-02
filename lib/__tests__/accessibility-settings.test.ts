@@ -113,6 +113,24 @@ describe('accessibilityBootScript', () => {
   });
 });
 
+describe('reading width', () => {
+  it('accepts full width, centered and about 80 characters', () => {
+    expect(isAllowedAccessibilityValue('readingWidth', 'full')).toBe(true);
+    expect(isAllowedAccessibilityValue('readingWidth', 'centered')).toBe(true);
+    expect(isAllowedAccessibilityValue('readingWidth', 'comfortable')).toBe(true);
+    expect(isAllowedAccessibilityValue('readingWidth', 'wide')).toBe(false);
+  });
+
+  it('names the chosen width on the page for themes and plugins', () => {
+    applyAccessibilityTo(root(), { readingWidth: 'centered' });
+    expect(root().getAttribute('data-reading-width')).toBe('centered');
+    applyAccessibilityTo(root(), { readingWidth: 'comfortable' });
+    expect(root().getAttribute('data-reading-width')).toBe('comfortable');
+    applyAccessibilityTo(root(), { readingWidth: 'full' });
+    expect(root().hasAttribute('data-reading-width')).toBe(false);
+  });
+});
+
 describe('allowed values', () => {
   it('rejects values the stylesheet does not know', () => {
     expect(isAllowedAccessibilityValue('fontSize', 'huge')).toBe(true);

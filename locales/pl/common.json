@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Szerokość czytania",
-        "description": "Utrzymuje wiersze w wiadomościach na poziomie około 80 znaków, żeby wzrok nie musiał wędrować tak daleko.",
+        "description": "Nie pozwala wiadomościom rozciągać się na szerokich ekranach, żeby wzrok nie musiał wędrować tak daleko.",
         "full": "Pełna szerokość",
+        "centered": "Wyśrodkowana",
         "comfortable": "Około 80 znaków"
       },
       "reading_mask": {

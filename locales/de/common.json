@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Lesebreite",
-        "description": "Begrenzt Zeilen in Nachrichten auf etwa 80 Zeichen, damit die Augen keine weiten Wege gehen müssen.",
+        "description": "Verhindert, dass Nachrichten sich über breite Bildschirme ziehen, damit die Augen keine weiten Wege gehen müssen.",
         "full": "Volle Breite",
+        "centered": "Zentriert",
         "comfortable": "Etwa 80 Zeichen"
       },
       "reading_mask": {

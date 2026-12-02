@@ -260,6 +260,7 @@ export function AccessibilitySettings() {
             onChange={(value) => set('readingWidth', value)}
             options={[
               { value: 'full', label: t('reading_width.full') },
+              { value: 'centered', label: t('reading_width.centered') },
               { value: 'comfortable', label: t('reading_width.comfortable') },
             ]}
           />

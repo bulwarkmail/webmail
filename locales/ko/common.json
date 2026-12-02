@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "읽기 너비",
-        "description": "메시지의 한 줄을 약 80자로 제한해서 시선을 멀리 옮기지 않아도 돼요.",
+        "description": "넓은 화면에서 메시지가 옆으로 너무 퍼지지 않게 해서 시선을 멀리 옮기지 않아도 돼요.",
         "full": "전체 너비",
+        "centered": "가운데 정렬",
         "comfortable": "약 80자"
       },
       "reading_mask": {

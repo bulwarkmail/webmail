@@ -31,7 +31,7 @@ export type LineSpacing = 'normal' | 'relaxed' | 'loose';
 export type LetterSpacing = 'normal' | 'wide' | 'wider';
 export type WordSpacing = 'normal' | 'wide';
 export type ParagraphSpacing = 'normal' | 'wide';
-export type ReadingWidth = 'full' | 'comfortable';
+export type ReadingWidth = 'full' | 'centered' | 'comfortable';
 export type UnreadCountStyle = 'count' | 'dot' | 'hidden';
 export type MailOverrideStyles = 'never' | 'high-contrast' | 'always';
 export type MailViewMode = 'html' | 'plain';
@@ -169,7 +169,7 @@ export const ACCESSIBILITY_ALLOWED: Partial<Record<string, readonly unknown[]>> 
   letterSpacing: ['normal', 'wide', 'wider'],
   wordSpacing: ['normal', 'wide'],
   paragraphSpacing: ['normal', 'wide'],
-  readingWidth: ['full', 'comfortable'],
+  readingWidth: ['full', 'centered', 'comfortable'],
   reduceMotion: SYSTEM_TOGGLE,
   pauseAnimatedImages: SYSTEM_TOGGLE,
   focusRing: ['off', 'normal', 'thick', 'extra'],
@@ -255,7 +255,7 @@ export function applyAccessibilityTo(root: HTMLElement, s: Partial<Accessibility
   set('letter-spacing', s.letterSpacing && s.letterSpacing !== 'normal' ? s.letterSpacing : null);
   set('word-spacing', s.wordSpacing && s.wordSpacing !== 'normal' ? s.wordSpacing : null);
   set('paragraph-spacing', s.paragraphSpacing && s.paragraphSpacing !== 'normal' ? s.paragraphSpacing : null);
-  set('reading-width', s.readingWidth === 'comfortable' ? 'comfortable' : null);
+  set('reading-width', s.readingWidth === 'centered' || s.readingWidth === 'comfortable' ? s.readingWidth : null);
   set('focus-ring', s.focusRing && s.focusRing !== 'normal' ? s.focusRing : null);
   // Off is the default, and a Windows contrast theme (forced colours) keeps
   // the outline unless the user chose Off themselves (app/accessibility.css).

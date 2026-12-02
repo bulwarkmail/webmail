@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Olvasási szélesség",
-        "description": "Az üzenetek sorait körülbelül 80 karakterre korlátozza, hogy a szemnek ne kelljen messzire követnie a sort.",
+        "description": "Nem engedi, hogy az üzenetek szétnyúljanak a széles képernyőn, így a szemnek nem kell messzire követnie a sort.",
         "full": "Teljes szélesség",
+        "centered": "Középre igazítva",
         "comfortable": "Körülbelül 80 karakter"
       },
       "reading_mask": {

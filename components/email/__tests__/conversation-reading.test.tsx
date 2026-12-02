@@ -118,8 +118,15 @@ describe('conversation message text size', () => {
     useSettingsStore.setState({ readingWidth: 'comfortable' } as never);
     show([mail('a', { htmlBody: [], textBody: [{ partId: '1', type: 'text/plain' }], bodyValues: { '1': { value: 'just text' } } })]);
     const body = screen.getByText('just text').closest('[data-plugin-source="email-body"]') as HTMLElement;
-    expect(body.style.maxWidth).toBe('80ch');
+    expect(body.style.maxWidth).toBe('60ch');
     expect(body.style.marginInline).toBe('auto');
+  });
+
+  it('plain text fills the card when the reading width is centered', () => {
+    useSettingsStore.setState({ readingWidth: 'centered' } as never);
+    show([mail('a', { htmlBody: [], textBody: [{ partId: '1', type: 'text/plain' }], bodyValues: { '1': { value: 'just text' } } })]);
+    const body = screen.getByText('just text').closest('[data-plugin-source="email-body"]') as HTMLElement;
+    expect(body.style.maxWidth).toBe('');
   });
 });
 

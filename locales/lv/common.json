@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Lasīšanas platums",
-        "description": "Ierobežo rindas ziņās līdz aptuveni 80 rakstzīmēm, lai acīm nebūtu tālu jāpārvietojas.",
+        "description": "Neļauj ziņām izstiepties pāri platiem ekrāniem, lai acīm nebūtu tālu jāpārvietojas.",
         "full": "Pilns platums",
+        "centered": "Centrēts",
         "comfortable": "Aptuveni 80 rakstzīmes"
       },
       "reading_mask": {

@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Šířka čtení",
-        "description": "Omezí řádky ve zprávách na zhruba 80 znaků, aby oči nemusely tolik cestovat.",
+        "description": "Nenechá zprávy roztáhnout se přes širokou obrazovku, aby oči nemusely tolik cestovat.",
         "full": "Plná šířka",
+        "centered": "Na střed",
         "comfortable": "Zhruba 80 znaků"
       },
       "reading_mask": {

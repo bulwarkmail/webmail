@@ -141,6 +141,24 @@ describe('focus outline off', () => {
   });
 });
 
+describe('reading width', () => {
+  it('offers full width, centered and about 80 characters, widest first', () => {
+    render(<AccessibilitySettings />);
+    const labels = screen.getAllByRole('button').map((b) => b.textContent ?? '').filter((t) => t.startsWith('settings.accessibility.reading_width.'));
+    expect(labels).toEqual([
+      'settings.accessibility.reading_width.full',
+      'settings.accessibility.reading_width.centered',
+      'settings.accessibility.reading_width.comfortable',
+    ]);
+  });
+
+  it('saves Centered as its own choice', () => {
+    render(<AccessibilitySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'settings.accessibility.reading_width.centered' }));
+    expect(settings().readingWidth).toBe('centered');
+  });
+});
+
 describe('toast duration', () => {
   it('only offers durations at or above the admin minimum', () => {
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: { toastDuration: { min: 20 } } }, loaded: true });

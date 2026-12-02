@@ -3541,8 +3541,9 @@
       },
       "reading_width": {
         "label": "Šírka čítania",
-        "description": "Obmedzí riadky v správach na približne 80 znakov, aby oči nemuseli prechádzať veľké vzdialenosti.",
+        "description": "Nenechá správy roztiahnuť sa cez širokú obrazovku, aby oči nemuseli prechádzať veľké vzdialenosti.",
         "full": "Plná šírka",
+        "centered": "Na stred",
         "comfortable": "Približne 80 znakov"
       },
       "reading_mask": {

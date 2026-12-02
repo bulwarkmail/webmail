@@ -27,7 +27,7 @@ describe('plainBodyFontSize', () => {
 });
 
 describe('readingCardWidth', () => {
-  it('holds the 80-character column and its gutters at the mail text size', () => {
+  it('leaves room around the 80-character column for a 600px newsletter at the mail text size', () => {
     expect(readingCardWidth(0, 'medium', 0)).toBe('calc(0.875rem * 44 + 2.5rem)');
   });
   it('grows with the mail text size, as the column does', () => {
