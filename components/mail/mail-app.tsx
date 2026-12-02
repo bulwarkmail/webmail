@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, mailboxesInView, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, invalidateUnifiedMailboxes, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, mailboxesInView, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
@@ -961,18 +961,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // so the latest toggle values are always honored. When the cross-account
   // sub-option is off, the unified mailbox stays within the active account
   // boundary (its own + shared folders); when on, it spans every login account.
-  const buildPopulatedUnifiedAccounts = useCallback(async (): Promise<UnifiedAccountClient[]> => {
-    // Cross-account scope requires both the per-user opt-in and the admin
-    // capability gate; otherwise stay within the active account boundary.
-    const crossAccount = useSettingsStore.getState().unifiedCrossAccount
-      && usePolicyStore.getState().isFeatureEnabled('unifiedCrossAccountEnabled');
-    return buildUnifiedAccountClients({
-      includeGroup: useSettingsStore.getState().includeGroupInUnified,
-      scopeToClientAccountId: crossAccount
-        ? undefined
-        : (useAccountStore.getState().activeAccountId ?? undefined),
-    });
-  }, []);
+  const buildPopulatedUnifiedAccounts = useCallback(
+    (): Promise<UnifiedAccountClient[]> => buildUnifiedAccountClients(unifiedScopeOptions()),
+    [],
+  );
 
   const getMailtoProtocolAccounts = useCallback(() => {
     const connectedClients = useAuthStore.getState().getAllConnectedClients();
