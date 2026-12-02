@@ -1,6 +1,7 @@
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
+import { flushSync } from 'react-dom';
 import type { Email, Mailbox, ThreadGroup } from '@/lib/jmap/types';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
@@ -465,6 +466,21 @@ describe('reader surfaces in the phone conversation view', () => {
     render(<ThreadConversationView thread={thread} emails={conversation} onBack={() => {}} mailboxRole="junk" />);
     const more = screen.queryAllByRole('button', { name: 'more_actions' });
     for (const button of more) fireEvent.click(button);
+    expect(screen.queryByRole('menuitem', { name: 'Translate' })).toBeNull();
+  });
+
+  it('runs a plugin action from the message menu when a tap renders between the click\'s capture and bubble', async () => {
+    act(() => setPluginActions('p', 'Translator', 'reader-actions', [{ id: 'translate', label: 'Translate', mailboxRoles: ['inbox'] }]));
+    render(<ThreadConversationView thread={thread} emails={conversation} onBack={() => {}} mailboxRole="inbox" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    const item = await screen.findByRole('menuitem', { name: 'Translate' });
+    // A real tap lets React render between the capture and bubble phases
+    // (a microtask checkpoint between listeners); flushSync at the target
+    // does the same here. A menu closed in the capture phase is gone by then.
+    item.addEventListener('click', () => flushSync(() => {}), { capture: true });
+    await act(async () => { item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+    expect(dispatch).toHaveBeenCalledWith('p', 'reader-actions', 'translate', { emailId: 'm2' });
     expect(screen.queryByRole('menuitem', { name: 'Translate' })).toBeNull();
   });
 });
