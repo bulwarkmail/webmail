@@ -7,7 +7,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { AdminContentSkeleton } from '@/components/boot-skeleton/admin-skeleton';
-import { useAdminLocation } from '@/hooks/use-admin-navigation';
+import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
 import { ToastContainer } from '@/components/ui/toast';
 import { useToastStore } from '@/stores/toast-store';
@@ -33,6 +33,11 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
   const [configReadOnly, setConfigReadOnly] = useState(false);
+
+  useEffect(() => {
+    setAdminRouter(router);
+    return () => setAdminRouter(null);
+  }, [router]);
 
   useEffect(() => {
     if (pathname === '/admin/login') return;

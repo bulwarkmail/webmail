@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPageId, parseAdminPath } from '../admin-nav';
+import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPageId, isAdminPanelPath, parseAdminPath } from '../admin-nav';
 
 describe('admin page URLs', () => {
   it('reads the page and the detail from a pathname', () => {
@@ -20,6 +20,16 @@ describe('admin page URLs', () => {
   it('ignores a detail on pages that have none, and an unknown page', () => {
     expect(parseAdminPath('/admin/settings/anything')).toEqual({ page: 'settings', detail: null });
     expect(parseAdminPath('/admin/nope')).toEqual({ page: null, detail: null });
+  });
+
+  it('tells the panel pages from the routes of their own (#1963)', () => {
+    expect(isAdminPanelPath('/admin')).toBe(true);
+    expect(isAdminPanelPath('/admin/')).toBe(true);
+    expect(isAdminPanelPath('/admin/plugins/jitsi-meet?tab=config')).toBe(true);
+    expect(isAdminPanelPath('/admin/change-password')).toBe(false);
+    expect(isAdminPanelPath('/admin/change-password#form')).toBe(false);
+    expect(isAdminPanelPath('/admin/login?next=%2Fadmin')).toBe(false);
+    expect(isAdminPanelPath('/administration')).toBe(false);
   });
 
   it('is null outside the admin tree', () => {
