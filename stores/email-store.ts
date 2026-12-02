@@ -5148,7 +5148,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         currentMailbox = mailboxes.find(mb => inAccountFolder(email, mb));
       } else {
         isTarget = singleEmailMatcher(emailId, emailKey);
-        row = get().emails.find(isTarget);
+        // The reader may show a message the list no longer holds (the Unread
+        // filter drops it once it is read): delete the open message then, as
+        // markAsSpam does (#695, #1958).
+        const { emails: listedRows, selectedEmail } = get();
+        row = listedRows.find(isTarget)
+          ?? (selectedEmail && isTarget(selectedEmail) ? selectedEmail : undefined);
         if (!row) return false;
         const listed = row;
         email = listed;
