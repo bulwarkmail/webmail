@@ -614,6 +614,35 @@ describe('applyEmailDarkMode', () => {
     expect(doc.getElementById('btn')!.style.getPropertyPriority('background-color')).toBe('important');
   });
 
+  // A mail with its own dark styles paints its page and the column on it in
+  // one dark colour and keeps the gutter on the page. Lifting the page off a
+  // white one it never sits on left the column as a darker card on grey.
+  describe('with the mail\'s own dark styles on', () => {
+    const page = '<table id="page" style="width:100%;background-color:#141616"><tr><td style="padding:0 16px">' +
+      '<table id="column" style="background-color:#141616"><tr><td>Hi</td></tr></table></td></tr></table>';
+    const renderOwn = (body: string, ownDarkStyles: boolean) => {
+      const doc = frameDoc();
+      doc.body.innerHTML = body;
+      applyEmailDarkMode(doc, { canvas: surface, ownDarkStyles });
+      return doc;
+    };
+
+    it('keeps the mail\'s dark page and the column on it one colour', () => {
+      const doc = renderOwn(page, true);
+      expect(seenBehind(doc.getElementById('page')!)).toEqual(seenBehind(doc.getElementById('column')!));
+    });
+
+    it('lifts the same dark block off the page in a mail without dark styles', () => {
+      const doc = renderOwn(page, false);
+      expect(seenBehind(doc.getElementById('page')!)).not.toEqual(seenBehind(doc.getElementById('column')!));
+    });
+
+    it('still lifts a dark button off a light card', () => {
+      const doc = renderOwn('<div style="background-color:#ffffff"><a id="btn" style="background-color:#111111;color:#ffffff">Go</a></div>', true);
+      expect(contrastRatio(bgOf(doc.getElementById('btn')!), seenBehind(doc.getElementById('btn')!.parentElement!))).toBeGreaterThanOrEqual(1.8);
+    });
+  });
+
   it('un-hides the body', () => {
     const doc = render('<p>hi</p>');
     expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);

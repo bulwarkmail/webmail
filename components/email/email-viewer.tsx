@@ -4070,6 +4070,7 @@ export function EmailViewer({
           applyEmailDarkMode(doc, {
             remoteContentAllowed: !effectiveEmailContent.externalBlocked,
             canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS),
+            ownDarkStyles: emailHasNativeDarkMode,
           });
         }
 
@@ -4240,7 +4241,7 @@ export function EmailViewer({
     } catch {
       // Cross-origin restrictions - iframe will still display content
     }
-  }, [recolorDark, effectiveEmailContent.externalBlocked, email?.id, t, openCidPartLink, onBodySelection, selectionMenu.openRef, setBodyMention]);
+  }, [recolorDark, emailHasNativeDarkMode, effectiveEmailContent.externalBlocked, email?.id, t, openCidPartLink, onBodySelection, selectionMenu.openRef, setBodyMention]);
 
   // Wire up the iframe as soon as its sandboxed document has parsed, rather than
   // waiting for the iframe 'load' event. 'load' also waits on every subresource,

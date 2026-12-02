@@ -3,6 +3,8 @@ export interface Rgba { r: number; g: number; b: number; a: number }
 export interface EmailDarkModeEngineOptions {
   canvas?: Rgba | string;
   remoteContentAllowed?: boolean;
+  /** The mail's own `prefers-color-scheme: dark` styles are switched on. */
+  ownDarkStyles?: boolean;
 }
 
 export interface EmailDarkModeEngine {

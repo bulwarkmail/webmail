@@ -78,6 +78,12 @@ export interface EmailDarkModeOptions {
    */
   remoteContentAllowed?: boolean;
   canvas?: Rgba;
+  /**
+   * The mail's own dark styles are switched on (resolveColorSchemeMedia). The
+   * dark fills right on its page are then its dark page, and stay one colour
+   * with the dark tables inside them.
+   */
+  ownDarkStyles?: boolean;
 }
 
 /**
