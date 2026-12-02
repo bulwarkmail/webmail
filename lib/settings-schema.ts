@@ -452,7 +452,7 @@ export const DENIED_SETTINGS: readonly string[] = [
   'readAloudVoice',
   // Maps and lists keyed by server ids.
   'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'notificationMutes', 'hiddenCompanyCalendars', 'sharedCalendarColors', 'calendarVisibility',
-  'folderIcons', 'folderCountModes', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
+  'folderIcons', 'folderCountModes', 'favoriteFolders', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',
   // App bookkeeping and UI state, not preferences.

@@ -31,6 +31,8 @@ import {
   RotateCcw,
   ArrowUp,
   ArrowDown,
+  Star,
+  StarOff,
 } from "@/components/icons";
 import { FolderRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
@@ -46,7 +48,9 @@ export type MailboxContextTarget =
   /** `sharedAccountId`: the folder is a shared account's inbox standing for the
    *  whole account (compact shared mailboxes, #1342), so the account's entries
    *  are added. */
-  | { kind: "mailbox"; mailbox: Mailbox; hasChildren: boolean; sharedAccountId?: string }
+  | { kind: "mailbox"; mailbox: Mailbox; hasChildren: boolean; sharedAccountId?: string;
+      /** Opened on the folder's row under Favourites: it can move there (#1965). */
+      favorite?: boolean }
   | { kind: "folders-section"; accountId?: string }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
@@ -151,6 +155,13 @@ interface MailboxContextMenuProps {
   };
   /** Omitted when muting has no effect (no emailPush filter on the server). */
   notifications?: MailboxNotificationActions;
+  /** Favourite folders at the top of the folder list (#1965). */
+  favorites?: {
+    has: (mailboxId: string) => boolean;
+    toggle: (mailboxId: string) => void;
+    canMove: (mailboxId: string, direction: "up" | "down") => boolean;
+    move: (mailboxId: string, direction: "up" | "down") => void;
+  };
 }
 
 export function MailboxContextMenu({
@@ -176,6 +187,7 @@ export function MailboxContextMenu({
   onHideFolder,
   sharedAccountOrder,
   notifications,
+  favorites,
 }: MailboxContextMenuProps) {
   const t = useTranslations("mailbox_context_menu");
   const tP2 = useTranslations("mail_p2_folders");
@@ -366,6 +378,36 @@ export function MailboxContextMenu({
       )}
 
       <ContextMenuSeparator />
+
+      {favorites && (() => {
+        const favorite = favorites.has(mailbox.id);
+        return (
+          <>
+            {target.favorite && favorites.canMove(mailbox.id, "up") && (
+              <ContextMenuItem
+                icon={ArrowUp}
+                label={t("move_shared_account_up")}
+                onClick={() => handleAction(() => favorites.move(mailbox.id, "up"))}
+                testId="mailbox-move-favorite-up"
+              />
+            )}
+            {target.favorite && favorites.canMove(mailbox.id, "down") && (
+              <ContextMenuItem
+                icon={ArrowDown}
+                label={t("move_shared_account_down")}
+                onClick={() => handleAction(() => favorites.move(mailbox.id, "down"))}
+                testId="mailbox-move-favorite-down"
+              />
+            )}
+            <ContextMenuItem
+              icon={favorite ? StarOff : Star}
+              label={favorite ? t("remove_from_favorites") : t("add_to_favorites")}
+              onClick={() => handleAction(() => favorites.toggle(mailbox.id))}
+              testId="mailbox-favorite"
+            />
+          </>
+        );
+      })()}
 
       {/* Trash and Spam hold mail on its way out: no subfolders, no imports (mail-p3-12). */}
       {!isTrashOrJunk && (

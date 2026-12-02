@@ -23,6 +23,7 @@ import { isSearchDefaultScope, type SearchDefaultScope } from '@/lib/search-defa
 import { UNREAD_SECTION_SIZE, isUnreadSectionSize } from '@/lib/unread-first';
 import { DEFAULT_COMPOSE_PLACEMENT, isComposePlacement, type ComposePlacement } from '@/lib/compose-placement';
 import { EMPTY_SIGNATURE_DETAILS, sanitizeSignatureDetails, type SignatureDetails } from '@/lib/org-signature';
+import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import {
   ACCESSIBILITY_DEFAULTS,
   ACCESSIBILITY_KEYS,
@@ -644,7 +645,7 @@ const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches']);
+const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 function booleanRecord(value: unknown): Record<string, boolean> {
@@ -1115,6 +1116,9 @@ interface SettingsState extends AccessibilitySettings {
   folderIcons: Record<string, string>; // mailboxId -> icon name
   folderCountModes: Record<string, FolderCountMode>; // mailboxId -> counter override (#982)
   savedSearches: Record<string, SavedSearch[]>; // AccountEntry.id -> saved searches
+  // Favourite folders at the top of the folder list, keyed by AccountEntry.id
+  // -> the folders' sidebar ids in display order (#1965).
+  favoriteFolders: Record<string, string[]>;
 
   // Keywords (labels/tags)
   emailKeywords: KeywordDefinition[];
@@ -1464,6 +1468,7 @@ const DEFAULT_SETTINGS = {
   // Folders
   folderIcons: {} as Record<string, string>,
   folderCountModes: {} as Record<string, FolderCountMode>,
+  favoriteFolders: {} as Record<string, string[]>,
 
   // Keywords
   // The admin's defaults.emailKeywords replaces these for users who haven't
@@ -2077,6 +2082,7 @@ export const useSettingsStore = create<SettingsState>()(
           savedSearches: accountId
             ? { [accountId]: state.savedSearches[accountId] ?? [] }
             : state.savedSearches,
+          favoriteFolders: state.favoriteFolders,
           emailKeywords: state.emailKeywords,
           nestedTags: state.nestedTags,
           emailKeywordsChoiceTracked: state.emailKeywordsChoiceTracked,
@@ -2326,6 +2332,10 @@ export const useSettingsStore = create<SettingsState>()(
                 settings[key] = sanitizeVisibilityChoices(settings[key]);
               }
               if (key === 'savedSearches') settings[key] = sanitizeSavedSearches(settings[key]);
+              if (key === 'favoriteFolders') {
+                if (!isPlainRecord(settings[key])) return;
+                settings[key] = sanitizeFavoriteFolders(settings[key]);
+              }
               if (key === 'signatureDetails') {
                 put(key, { signatureDetails: sanitizeSignatureDetails(settings[key]) });
                 return;
@@ -2781,6 +2791,7 @@ export const useSettingsStore = create<SettingsState>()(
             if (!isPlainRecord(state.sharedMailAccountOrder)) {
               state.sharedMailAccountOrder = {};
             }
+            state.favoriteFolders = sanitizeFavoriteFolders(state.favoriteFolders);
             state.calendarVisibility = sanitizeVisibilityChoices(state.calendarVisibility);
             state.savedSearches = sanitizeSavedSearches(state.savedSearches);
             if (!isPlainRecord(state.unifiedExcludedSharedAccounts)) {

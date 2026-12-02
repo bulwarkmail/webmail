@@ -77,6 +77,7 @@ import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
+import { favoriteFolderIds, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
 import { MAILBOX_DRAG_MIME } from "@/components/pro/pro-shell-drop";
 import { useTagDrop } from "@/hooks/use-tag-drop";
 import { sidebarFolded, useUIStore } from "@/stores/ui-store";
@@ -86,7 +87,7 @@ import { useVacationStore } from "@/stores/vacation-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { useSettingsStore, getKeywordVisibility } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
-import { useEmailStore, buildTagViewAccountClients } from "@/stores/email-store";
+import { useEmailStore, buildTagViewAccountClients, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email-store";
 import { trashAndJunkIds, unifiedRoleMailboxIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
 import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
@@ -1027,6 +1028,27 @@ function MailboxTreeRows({
 
 const MailboxTreeItem = memo(MailboxTreeItemRow, sameTreeItemProps);
 
+/** What a folder row says when mail dropped on it moved, or didn't. */
+function useFolderMoveToasts() {
+  const tNotifications = useTranslations('notifications');
+  const tListExtra = useTranslations('mail_list_extra');
+  const tRoot = useTranslations();
+  return {
+    onSuccess: (count: number, mailboxName: string, restore: EmailRestoreBatch[] | null, receipts: CrossAccountMoveReceipt[]) => {
+      // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
+      toastWithUndo(
+        count === 1
+          ? tListExtra('moved_to', { mailbox: mailboxName })
+          : batchToastTitle(tRoot, 'move', count, useSettingsStore.getState().disableThreading, mailboxName),
+        undoMoveAction(useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
+      );
+    },
+    onError: () => {
+      toast.error(tNotifications('move_failed'), tNotifications('move_error'));
+    },
+  };
+}
+
 function MailboxTreeItemRow({
   node,
   selectedMailbox,
@@ -1043,10 +1065,8 @@ function MailboxTreeItemRow({
   onRowDragStart,
   onRowDragEnd,
 }: MailboxTreeItemProps) {
-  const tNotifications = useTranslations('notifications');
-  const tListExtra = useTranslations('mail_list_extra');
-  const tRoot = useTranslations();
   const tSidebar = useTranslations('sidebar');
+  const moveToasts = useFolderMoveToasts();
   const hasChildren = node.children.length > 0;
   const isExpanded = expandedFolders.has(node.id);
   // Folded, no subfolders show, so no folder is drawn open.
@@ -1088,18 +1108,7 @@ function MailboxTreeItemRow({
   const { dropHandlers, isValidDropTarget, isDropTarget } = useMailboxDrop({
     mailbox: node,
     accountId: dragAccountId ?? undefined,
-    onSuccess: (count, mailboxName, restore, receipts) => {
-      // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
-      toastWithUndo(
-        count === 1
-          ? tListExtra('moved_to', { mailbox: mailboxName })
-          : batchToastTitle(tRoot, 'move', count, useSettingsStore.getState().disableThreading, mailboxName),
-        undoMoveAction(useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
-      );
-    },
-    onError: () => {
-      toast.error(tNotifications('move_failed'), tNotifications('move_error'));
-    },
+    ...moveToasts,
   });
   // Dragged mail resting on a closed folder opens it, so a subfolder can
   // take the drop (#1952). It stays open afterwards.
@@ -1385,6 +1394,55 @@ function SharedAccountTags({
         ))}
       </div>
     </TagScopeContext.Provider>
+  );
+}
+
+/**
+ * A favourite folder (#1965): a shortcut at the top of the folder list to a
+ * folder that stays where it is in the tree. It opens the folder, shows its
+ * counts and takes dropped mail like the folder's own row.
+ */
+function FavoriteFolderRow({
+  node,
+  label,
+  selectedMailbox,
+  onSelect,
+  isCollapsed,
+  colorful,
+  onContextMenu,
+}: {
+  node: MailboxNode;
+  label: string;
+  selectedMailbox: string;
+  onSelect?: (id: string) => void;
+  isCollapsed: boolean;
+  colorful: boolean;
+  onContextMenu?: (e: React.MouseEvent, node: MailboxNode) => void;
+}) {
+  const { isDragging } = useDragDropContext();
+  const { dropHandlers, isValidDropTarget } = useMailboxDrop({ mailbox: node, ...useFolderMoveToasts() });
+  const countMode = useSettingsStore((s) => s.folderCountModes?.[node.id]);
+  const Icon = getIconForMailbox(node.role, false, false, node.id);
+  const isSelected = selectedMailbox === node.id;
+  return (
+    <div data-testid="favorite-folder" data-favorite-id={node.id}>
+      <SidebarRow
+        icon={<Icon className={getIconClass(isSelected, false, colorful, node.role)} />}
+        label={label}
+        testRole={node.role}
+        testShared={node.isShared}
+        isSelected={isSelected}
+        unread={node.unreadEmails}
+        total={node.totalEmails}
+        countMode={countMode}
+        onClick={() => onSelect?.(node.id)}
+        isCollapsed={isCollapsed}
+        dropHandlers={isDragging ? (dropHandlers as Record<string, unknown>) : undefined}
+        isValidDropTarget={isValidDropTarget}
+        onContextMenu={onContextMenu ? (e) => onContextMenu(e, node) : undefined}
+        railKey={`favorite:${node.id}`}
+      />
+    </div>
   );
 }
 
@@ -2033,6 +2091,23 @@ function SidebarImpl({
   const sharedAccounts = allSharedAccounts.filter(n =>
     isSharedMailAccountVisible(n.accountId, showSharedMailAccounts, hiddenSharedIds));
 
+  // Favourite folders of the active login, own and shared, at any depth
+  // (#1965). One whose folder is gone stays stored but isn't listed.
+  const favoriteFolders = useSettingsStore(s => s.favoriteFolders);
+  const nodesById = useMemo(() => {
+    const byId = new Map<string, MailboxNode>();
+    const walk = (nodes: MailboxNode[]) => nodes.forEach((n) => { byId.set(n.id, n); walk(n.children); });
+    walk(mailboxTree);
+    return byId;
+  }, [mailboxTree]);
+  const favoriteNodes = favoriteFolderIds(favoriteFolders, activeAccountId)
+    .flatMap((id) => {
+      const node = nodesById.get(id);
+      return node && !node.id.startsWith('shared-') ? [node] : [];
+    });
+  const favoritesShown = favoriteNodes.length > 0;
+  const favoritesHeadingId = useId();
+
   // Mountain View's navigation is one flat list of the few places mail
   // actually goes, with everything else - the folders you made, the shared
   // ones, the labels - behind a single "More". The "Folders" and "Tags"
@@ -2045,7 +2120,7 @@ function SidebarImpl({
   // own; without one they read as part of that section, and collapsing it
   // seemed to leave half of it behind (#1470).
   const unifiedSectionShown = showUnified || anyCrossViewEnabled;
-  const mvFoldersHeadless = mvFlat && !unifiedSectionShown;
+  const mvFoldersHeadless = mvFlat && !unifiedSectionShown && !favoritesShown;
   const isPrimaryFolder = (node: MailboxNode) =>
     node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts';
   // Everywhere else the folders the user made sit in a "Your folders" section
@@ -2640,6 +2715,34 @@ function SidebarImpl({
     },
   };
 
+  const favoriteNeighbour = (mailboxId: string, direction: 'up' | 'down') => {
+    const index = favoriteNodes.findIndex((n) => n.id === mailboxId);
+    return index < 0 ? undefined : favoriteNodes[index + (direction === 'up' ? -1 : 1)]?.id;
+  };
+  const favoriteActions = activeAccountId ? {
+    has: (mailboxId: string) => favoriteFolderIds(favoriteFolders, activeAccountId).includes(mailboxId),
+    toggle: (mailboxId: string) => {
+      const { favoriteFolders: current, updateSetting } = useSettingsStore.getState();
+      updateSetting('favoriteFolders', toggleFavoriteFolder(current, activeAccountId, mailboxId));
+    },
+    canMove: (mailboxId: string, direction: 'up' | 'down') => !!favoriteNeighbour(mailboxId, direction),
+    move: (mailboxId: string, direction: 'up' | 'down') => {
+      const other = favoriteNeighbour(mailboxId, direction);
+      if (!other) return;
+      const { favoriteFolders: current, updateSetting } = useSettingsStore.getState();
+      updateSetting('favoriteFolders', swapFavoriteFolders(current, activeAccountId, mailboxId, other));
+    },
+  } : undefined;
+  const handleFavoriteContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
+    const mailbox = mailboxes.find(mb => mb.id === node.id);
+    if (!mailbox) return;
+    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite: true });
+  };
+  const favoriteLabel = (node: MailboxNode) => {
+    const name = localizeMailboxName(node.role, node.name, (k) => t(`mailboxes.${k}`));
+    return node.isShared && node.accountName ? `${name} · ${node.accountName}` : name;
+  };
+
   const [sharedDragId, setSharedDragId] = useState<string | null>(null);
   const [sharedDragOverId, setSharedDragOverId] = useState<string | null>(null);
   const endSharedAccountDrag = () => { setSharedDragId(null); setSharedDragOverId(null); };
@@ -2939,6 +3042,32 @@ function SidebarImpl({
         data-pane="folders"
         onKeyDown={isCollapsed ? moveInRail : undefined}
       >
+        {favoritesShown && (
+          <div data-testid="section-favorites" role="group" aria-labelledby={favoritesHeadingId}>
+            {isCollapsed ? (
+              <span id={favoritesHeadingId} className="sr-only">{t("favorites")}</span>
+            ) : (
+              <div className="w-full flex items-center px-3 pt-3 pb-1 select-none">
+                <Star className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+                <span id={favoritesHeadingId} className="ms-1.5 text-sm font-semibold text-foreground truncate">
+                  {t("favorites")}
+                </span>
+              </div>
+            )}
+            {favoriteNodes.map((node) => (
+              <FavoriteFolderRow
+                key={node.id}
+                node={node}
+                label={favoriteLabel(node)}
+                selectedMailbox={selectedKeyword || (useMultiAccount && viewingAccountId !== null) ? "" : selectedMailbox}
+                onSelect={useMultiAccount ? (mailboxId) => onAccountMailboxSelect?.(null, mailboxId) : onMailboxSelect}
+                isCollapsed={isCollapsed}
+                colorful={colorfulSidebarIcons}
+                onContextMenu={handleFavoriteContextMenu}
+              />
+            ))}
+          </div>
+        )}
         {unifiedSectionShown && (
           <div>
             <SidebarSectionHeader
@@ -2946,7 +3075,7 @@ function SidebarImpl({
               expanded={unifiedExpanded}
               onToggle={toggleUnified}
               isCollapsed={isCollapsed}
-              first
+              first={!favoritesShown}
               status={unifiedProgress && (
                 <span
                   className="ms-2 text-xs font-normal tabular-nums text-muted-foreground animate-pulse"
@@ -3023,7 +3152,7 @@ function SidebarImpl({
                   onSettings={isActive ? openFolderSettings : undefined}
                   settingsTitle={isActive ? t('settings') : undefined}
                   isCollapsed={isCollapsed}
-                  first={!showUnified && account.id === connectedAccounts[0]?.id}
+                  first={!showUnified && !favoritesShown && account.id === connectedAccounts[0]?.id}
                   icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
                 />
                 {((expanded && !isCollapsed) || isCollapsed) && (
@@ -3089,7 +3218,7 @@ function SidebarImpl({
                 onSettings={openFolderSettings}
                 settingsTitle={t('settings')}
                 isCollapsed={isCollapsed}
-                first={!unifiedSectionShown}
+                first={!unifiedSectionShown && !favoritesShown}
               />
             )}
             {(mvFoldersHeadless || (foldersExpanded && !isCollapsed) || isCollapsed) && (
@@ -3287,6 +3416,7 @@ function SidebarImpl({
         onHideFolder={hideFolder}
         sharedAccountOrder={activeAccountId ? sharedAccountOrder : undefined}
         notifications={notificationActions}
+        favorites={favoriteActions}
       />
     </div>
   );
