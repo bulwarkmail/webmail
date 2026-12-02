@@ -76,6 +76,7 @@ import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
+import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
 import { MAILBOX_DRAG_MIME } from "@/components/pro/pro-shell-drop";
 import { useTagDrop } from "@/hooks/use-tag-drop";
 import { sidebarFolded, useUIStore } from "@/stores/ui-store";
@@ -780,6 +781,7 @@ function SidebarSectionHeader({
   railKey,
   dragProps,
   className,
+  onDragHoverOpen,
 }: {
   label: string;
   expanded: boolean;
@@ -801,7 +803,25 @@ function SidebarSectionHeader({
   /** Makes the header a drag source (a shared account being reordered). */
   dragProps?: React.HTMLAttributes<HTMLDivElement> & { draggable?: boolean };
   className?: string;
+  /** Opens the closed section when dragged mail rests on its heading (#1952). */
+  onDragHoverOpen?: () => void;
 }) {
+  const { isDragging: mailDragging } = useDragDropContext();
+  const [dragOver, setDragOver] = useState(false);
+  useEffect(() => {
+    if (!mailDragging) setDragOver(false);
+  }, [mailDragging]);
+  useDragHoverOpen(dragOver && mailDragging && !expanded && !isCollapsed && !!onDragHoverOpen, () => onDragHoverOpen?.());
+  // Only watches where the drag is; the heading takes no drop.
+  const hoverOpenHandlers = onDragHoverOpen && mailDragging && !expanded
+    ? {
+        onDragEnter: () => setDragOver(true),
+        onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+        },
+        onDrop: () => setDragOver(false),
+      }
+    : undefined;
   if (isCollapsed) {
     // One thin rule between sections. A sub-section (a shared account, the
     // folders inside a Pro account group) draws none: under a section's own
@@ -824,6 +844,7 @@ function SidebarSectionHeader({
   return (
     <div
       {...dragProps}
+      {...hoverOpenHandlers}
       onContextMenu={onContextMenu}
       data-rail-key={railKey}
       className={cn(
@@ -1064,7 +1085,7 @@ function MailboxTreeItemRow({
       : undefined;
 
   const { isDragging: globalDragging } = useDragDropContext();
-  const { dropHandlers, isValidDropTarget } = useMailboxDrop({
+  const { dropHandlers, isValidDropTarget, isDropTarget } = useMailboxDrop({
     mailbox: node,
     accountId: dragAccountId ?? undefined,
     onSuccess: (count, mailboxName, restore, receipts) => {
@@ -1080,6 +1101,12 @@ function MailboxTreeItemRow({
       toast.error(tNotifications('move_failed'), tNotifications('move_error'));
     },
   });
+  // Dragged mail resting on a closed folder opens it, so a subfolder can
+  // take the drop (#1952). It stays open afterwards.
+  useDragHoverOpen(
+    !!isDropTarget && globalDragging && !pickOnly && hasChildren && !isExpanded && !isCollapsed,
+    () => onToggleExpand(node.id),
+  );
 
   return (
     <>
@@ -2150,6 +2177,7 @@ function SidebarImpl({
           label={t("your_folders")}
           expanded={expanded}
           onToggle={() => toggleCustomFolders(key)}
+          onDragHoverOpen={() => toggleCustomFolders(key)}
           onAdd={active && onCreateFolder ? () => onCreateFolder() : undefined}
           addTitle={t("create_folder")}
           isCollapsed={isCollapsed}
@@ -2206,6 +2234,7 @@ function SidebarImpl({
           label={t("shared")}
           expanded={expanded}
           onToggle={onToggle}
+          onDragHoverOpen={onToggle}
           isCollapsed={isCollapsed}
           sub={sub}
           testId="section-shared"
@@ -2304,6 +2333,7 @@ function SidebarImpl({
                     label={account.name}
                     expanded={accountExpanded}
                     onToggle={() => toggleSharedAccount(account.id)}
+                    onDragHoverOpen={() => toggleSharedAccount(account.id)}
                     isCollapsed={isCollapsed}
                     sub
                     icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
