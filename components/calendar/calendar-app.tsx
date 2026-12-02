@@ -795,11 +795,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   }, [isMobile, normalizedViewMode, navigatePrev, navigateNext]);
 
   const handleSelectDate = useCallback((date: Date) => {
-    // On mobile month view, tapping a date switches to day view on that day.
+    // On mobile month view, tapping a date shows that day in day view. It is
+    // a look at one day, not a view picked: not kept, not synced (#1953).
     if (isMobile && normalizedViewMode === "month") {
       jumpTo(date);
       setMobileReturnToMonth(true);
-      setViewMode("day");
+      showViewMode("day");
     } else {
       // A click in the grid selects the day without moving the view.
       setSelectedDate(date);
@@ -807,18 +808,20 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
     // Close the narrow-pane sidebar overlay after the user picks a date.
     setNarrowSidebarOpen(false);
-  }, [setSelectedDate, jumpTo, isMobile, normalizedViewMode, setViewMode]);
+  }, [setSelectedDate, jumpTo, isMobile, normalizedViewMode, showViewMode]);
 
   // Clicking a date number in the week or month header opens that day in
   // the day view, as in Google Calendar.
   const handleOpenDay = useCallback((date: Date) => {
-    setMobileReturnToMonth(isMobile && normalizedViewMode === "month");
+    const drillDown = isMobile && normalizedViewMode === "month";
+    setMobileReturnToMonth(drillDown);
     jumpTo(date);
     setSelectedDate(date);
     setMiniMonth(date);
-    setViewMode("day");
+    if (drillDown) showViewMode("day");
+    else setViewMode("day");
     setNarrowSidebarOpen(false);
-  }, [jumpTo, setSelectedDate, setViewMode, isMobile, normalizedViewMode]);
+  }, [jumpTo, setSelectedDate, setViewMode, showViewMode, isMobile, normalizedViewMode]);
 
   // The mini calendar is a navigation control: unlike a click in the week or
   // month grid, which marks a day that is already on screen, picking a day
@@ -827,15 +830,15 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     jumpTo(date);
     if (isMobile && normalizedViewMode === "month") {
       setMobileReturnToMonth(true);
-      setViewMode("day");
+      showViewMode("day");
     }
     setNarrowSidebarOpen(false);
-  }, [jumpTo, isMobile, normalizedViewMode, setViewMode]);
+  }, [jumpTo, isMobile, normalizedViewMode, showViewMode]);
 
   const navigateBackToMonth = useCallback(() => {
     setMobileReturnToMonth(false);
-    setViewMode("month");
-  }, [setViewMode]);
+    showViewMode("month");
+  }, [showViewMode]);
 
   // The mini calendar's arrows page only the mini calendar, as in Outlook,
   // Google and Apple Calendar: look at next month, then pick a day there,

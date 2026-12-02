@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSettingsStore } from '@/stores/settings-store';
+import { readLocalSettingStamps, useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useTaskStore } from '@/stores/task-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -764,6 +764,19 @@ describe('CalendarApp creating in the month view', () => {
     fireEvent.click(day);
     expect(screen.queryByRole('dialog', { name: 'quick_create.aria_label' })).toBeNull();
     expect(useCalendarStore.getState().viewMode).toBe('day');
+  });
+
+  // The synced view is the one the user picks; a look at one day from the
+  // phone's month view must not move the other devices to Day (#1953).
+  it('does not take a phone tap into a day as a view picked', () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([], 'month');
+    const before = readLocalSettingStamps().calendarView;
+    renderApp();
+    fireEvent.click(monthCell(/October 15, 2026/)!);
+    expect(useCalendarStore.getState().viewMode).toBe('day');
+    expect(readLocalSettingStamps().calendarView).toBe(before);
   });
 });
 

@@ -47,7 +47,7 @@ import {
   mergeSyncedSubscriptions,
   subscriptionOwnerFor,
 } from '@/lib/calendar-subscription-sync';
-import { isSettingsLoadSettled, onSettingsLoadSettled, registerCalendarSubscriptionSyncBridge, useSettingsStore } from './settings-store';
+import { isSettingsLoadSettled, noteCalendarViewChange, onSettingsLoadSettled, registerCalendarSubscriptionSyncBridge, registerCalendarViewSyncBridge, useSettingsStore } from './settings-store';
 import { applyVisibilityChoices, choicesFromLocalSelection, visibilityKeyOf, withVisibilityChoice } from '@/lib/calendar-visibility';
 import { generateAccountId } from '@/lib/account-utils';
 import { noteRefreshed, oneTabChecks, refreshedInAnyTab } from '@/lib/ical-subscription-refresh';
@@ -1835,7 +1835,10 @@ export const useCalendarStore = create<CalendarStore>()(
         const previous = get().viewMode;
         calendarStorage.claim('viewMode');
         set({ viewMode: view });
-        if (previous !== view) void calendarHooks.onCalendarViewChange.emit({ view });
+        if (previous !== view) {
+          void calendarHooks.onCalendarViewChange.emit({ view });
+          noteCalendarViewChange();
+        }
       },
 
       showViewMode: (mode) => {
@@ -2897,6 +2900,17 @@ registerCalendarSubscriptionSyncBridge(
     }
   })
 );
+
+// The view goes to the user's other devices with the synced settings (#1953).
+registerCalendarViewSyncBridge({
+  get: () => useCalendarStore.getState().viewMode,
+  apply: (view) => {
+    if (!isCalendarViewMode(view) || view === useCalendarStore.getState().viewMode) return;
+    calendarStorage.claim('viewMode');
+    useCalendarStore.setState({ viewMode: view });
+    void calendarHooks.onCalendarViewChange.emit({ view });
+  },
+});
 
 // Choices that arrive with the synced settings (a sign-in, an account's
 // settings loaded) show and hide the calendars on screen (#1845).

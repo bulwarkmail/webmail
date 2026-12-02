@@ -418,6 +418,28 @@ export function registerCalendarSubscriptionSyncBridge(
   subscribe(() => onCalendarSubscriptionStoreChange?.());
 }
 
+// --- Calendar view sync bridge -----------------------------------------------
+// The calendar's view (Settings > Calendar > Default view) lives in the
+// calendar store, which imports this one, so it rides along in the synced
+// blob as `calendarView` through this bridge, as theme and locale do (#1953).
+interface CalendarViewSyncBridge {
+  get: () => string;
+  /** Shows the synced view; a value this build doesn't know is ignored. */
+  apply: (view: unknown) => void;
+}
+
+let calendarViewSyncBridge: CalendarViewSyncBridge | null = null;
+let onCalendarViewChange: (() => void) | null = null;
+
+export function registerCalendarViewSyncBridge(bridge: CalendarViewSyncBridge): void {
+  calendarViewSyncBridge = bridge;
+}
+
+/** The user picked another calendar view: it goes up with the settings. */
+export function noteCalendarViewChange(): void {
+  onCalendarViewChange?.();
+}
+
 /**
  * Pushes one snapshot. `keepalive` lets it finish after the page is gone
  * (when it is small enough). A push that can't reach the server leaves its
@@ -2079,6 +2101,7 @@ export const useSettingsStore = create<SettingsState>()(
           theme: useThemeStore.getState().theme,
           themeChosen: useThemeStore.getState().themeChosen,
           locale: useLocaleStore.getState().locale,
+          ...(calendarViewSyncBridge ? { calendarView: calendarViewSyncBridge.get() } : {}),
           // Omitted entirely (rather than emitted empty) if the bridge has
           // not registered, so an importing device leaves its templates alone.
           // Templates the account keeps itself are left out of a sync push;
@@ -2401,6 +2424,10 @@ export const useSettingsStore = create<SettingsState>()(
           if (settings.locale && !keepsLocal('locale')) {
             useLocaleStore.getState().setLocale(settings.locale);
             takeOverStamp('locale');
+          }
+          if (settings.calendarView !== undefined && calendarViewSyncBridge && !keepsLocal('calendarView')) {
+            calendarViewSyncBridge.apply(settings.calendarView);
+            takeOverStamp('calendarView');
           }
           if (local) saveLocalStamps(local);
           // Templates live in their own store but ride along in the synced
@@ -3192,6 +3219,15 @@ if (typeof window !== 'undefined') {
   // subscription itself is made by template-store when it registers the
   // template sync bridge (see registerTemplateSyncBridge).
   onTemplateStoreChange = () => {
+    if (useSettingsStore.getState().settingsSyncDisabled) return;
+    triggerSync();
+  };
+
+  // And when the user picks another calendar view (#1953). Only a pick goes
+  // up: a view a server load or an account switch puts back is no change.
+  onCalendarViewChange = () => {
+    if (stampsPaused()) return;
+    markLocalChange(['calendarView']);
     if (useSettingsStore.getState().settingsSyncDisabled) return;
     triggerSync();
   };
