@@ -1,0 +1,68 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+// The install card is on the login page too, so the policy a browser gets
+// before anyone signs in has to say when Organisation > Devices > No install
+// prompt is on (#1959). Nothing else of the organisation goes out.
+
+vi.mock('@/lib/auth/instance-details', () => ({
+  canSeeInstanceDetails: async () => false,
+  signedInIdentity: async () => null,
+}));
+
+const policy = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: {
+    ensureLoaded: async () => {},
+    get: (_key: string, fallback: unknown) => fallback,
+    getPolicy: () => policy.value,
+    getPolicyWithVersion: () => ({ policy: policy.value, version: 'v1' }),
+  },
+}));
+vi.mock('@/lib/admin/session', () => ({
+  requireAdminAuth: vi.fn(),
+  getClientIP: () => '198.51.100.7',
+}));
+vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));
+
+import { GET } from '@/app/api/admin/policy/route';
+
+const BASE = { restrictions: {}, features: {}, defaults: {}, themePolicy: {}, forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [] };
+
+async function publicPolicy() {
+  const res = await GET(new NextRequest('https://webmail.example/api/admin/policy'));
+  expect(res.headers.get('x-bulwark-policy-scope')).toBe('public');
+  return res.json();
+}
+
+describe('the public policy', () => {
+  beforeEach(() => {
+    policy.value = { ...BASE };
+  });
+
+  it('carries No install prompt when it is on for everyone', async () => {
+    policy.value = {
+      ...BASE,
+      organisation: {
+        devices: { noInstallPrompt: true, noDownloads: true },
+        disclaimer: { html: '<p>Acme GmbH</p>', text: 'Acme GmbH' },
+      },
+    };
+    const body = await publicPolicy();
+    expect(body.organisation).toEqual({ devices: { noInstallPrompt: true } });
+  });
+
+  it('leaves the organisation out when the switch is off', async () => {
+    policy.value = { ...BASE, organisation: { devices: { noDownloads: true } } };
+    expect((await publicPolicy()).organisation).toBeUndefined();
+  });
+
+  it('doesn\'t carry a switch that only a scope turns on: scopes need a sign-in', async () => {
+    policy.value = {
+      ...BASE,
+      scopes: [{ id: 'acme', label: 'Acme', match: { domains: ['example.org'] }, policy: { organisation: { devices: { noInstallPrompt: true } } } }],
+    };
+    expect((await publicPolicy()).organisation).toBeUndefined();
+  });
+});
