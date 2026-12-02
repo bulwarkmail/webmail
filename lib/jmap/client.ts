@@ -282,6 +282,19 @@ export class AccountUnavailableError extends Error {
 }
 
 /**
+ * Not sent: the server refused this login's credentials a moment ago, after a
+ * fresh try at the session. Each refused request counts towards the server's
+ * ban on failed logins, and a ban locks out everyone behind the same address
+ * (#1966), so the client waits before it asks again.
+ */
+export class CredentialsRefusedError extends Error {
+  constructor() {
+    super('The server refused the sign-in');
+    this.name = 'CredentialsRefusedError';
+  }
+}
+
+/**
  * A request produced no response headers within its deadline.
  *
  * `fetch()` has no timeout of its own, and a half-dead connection - the OS or a
@@ -1733,6 +1746,14 @@ export class JMAPClient implements IJMAPClient {
   private static readonly AUTH_ACCEPTED_FRESH_MS = 30_000;
   /** Renew this long before the token's stated expiry: clocks differ, and requests take time. */
   private static readonly TOKEN_EXPIRY_MARGIN_MS = 10_000;
+  /**
+   * How long nothing is sent after the first refusal. At least
+   * CREDENTIALS_REFUSED_CONFIRM_MS (lib/devices/wipe-state.ts), so the one
+   * request after it can confirm the refusal and sign out.
+   */
+  static readonly REFUSED_HOLD_MS = 60_000;
+  /** Where the doubling hold stops, for a window that doesn't sign out (Lite, a pop-out). */
+  static readonly REFUSED_HOLD_MAX_MS = 15 * 60_000;
 
   private serverUrl: string;
   private username: string;
@@ -1789,6 +1810,11 @@ export class JMAPClient implements IJMAPClient {
   private credentialsRefusedCallback: ((refusedForMs: number) => void) | null = null;
   /** When the server first refused us with no good answer since; 0 when it hasn't. */
   private refusedSince = 0;
+  /** Until when nothing is sent after a refusal (epoch ms), see holdRefusedLogin. */
+  private refusedHoldUntil = 0;
+  /** Refusals in a row since the last good answer: each one holds twice as long. */
+  private refusedHolds = 0;
+  private refusedProbeTimer: ReturnType<typeof setTimeout> | null = null;
   /** The server answered 403 for the whole login: nothing more is sent (AccountUnavailableError). */
   private accessRefused = false;
   private accessRefusedCallback: (() => void) | null = null;
@@ -2084,6 +2110,7 @@ export class JMAPClient implements IJMAPClient {
     opts?: { timeoutMs?: number; transfer?: boolean },
   ): Promise<Response> {
     if (this.accessRefused) throw new AccountUnavailableError();
+    if (Date.now() < this.refusedHoldUntil) throw new CredentialsRefusedError();
     // Short-circuit: if rate-limited, reject immediately without sending a request
     if (!opts?.transfer && this.isRateLimited()) {
       const remaining = this.rateLimitedUntil - Date.now();
@@ -2189,6 +2216,7 @@ export class JMAPClient implements IJMAPClient {
     if (response.status !== 401) {
       this.authAcceptedAt = Date.now();
       this.refusedSince = 0;
+      this.refusedHolds = 0;
     } else if (reauthRefused && !response.redirected) {
       await this.noteCredentialsRefused(response);
     }
@@ -2228,7 +2256,39 @@ export class JMAPClient implements IJMAPClient {
     if (body?.status !== 401) return;
     const now = Date.now();
     if (!this.refusedSince) this.refusedSince = now;
+    // Held before the callback: a sign-out from there stops the probe again.
+    this.holdRefusedLogin(now);
     this.credentialsRefusedCallback?.(now - this.refusedSince);
+  }
+
+  /**
+   * After a refusal nothing goes out for a minute, and requests fail here
+   * instead (CredentialsRefusedError). Without the hold, every poll and every
+   * reopened push stream was refused again, together with two session requests
+   * each, and Stalwart banned the address after 30 of them in under a minute
+   * (#1966). One request after the hold confirms the refusal, which signs out
+   * (stores/auth-store.ts), or finds the login accepted again. A window that
+   * doesn't sign out asks again after twice as long each time.
+   */
+  private holdRefusedLogin(now: number): void {
+    const holdMs = Math.min(JMAPClient.REFUSED_HOLD_MS * 2 ** this.refusedHolds, JMAPClient.REFUSED_HOLD_MAX_MS);
+    this.refusedHolds++;
+    this.refusedHoldUntil = now + holdMs;
+    this.stopRefusedProbe();
+    // A connect that was refused has nothing to probe: whoever retries it waits too.
+    if (!this.apiUrl || this.intentionallyDisconnected) return;
+    this.refusedProbeTimer = setTimeout(() => {
+      this.refusedProbeTimer = null;
+      if (this.intentionallyDisconnected || this.accessRefused) return;
+      this.ping().catch(() => {});
+    }, holdMs);
+  }
+
+  private stopRefusedProbe(): void {
+    if (this.refusedProbeTimer) {
+      clearTimeout(this.refusedProbeTimer);
+      this.refusedProbeTimer = null;
+    }
   }
 
   /**
@@ -2449,6 +2509,7 @@ export class JMAPClient implements IJMAPClient {
   disconnect(): void {
     this.intentionallyDisconnected = true;
     this.stopKeepAlive();
+    this.stopRefusedProbe();
     this.closePushNotifications();
     if (this.rateLimitTimeout) {
       clearTimeout(this.rateLimitTimeout);
