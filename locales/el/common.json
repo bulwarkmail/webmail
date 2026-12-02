@@ -7478,6 +7478,7 @@
     "message_list": "Λίστα μηνυμάτων",
     "reading_pane": "Παράθυρο ανάγνωσης",
     "name_unread": "{name}, {count} μη αναγνωσμένο",
+    "name_count": "{name}, {count}",
     "expand_folder": "Αναπτύξτε το {name}",
     "collapse_folder": "Σύμπτυξη {name}",
     "resize_sidebar": "Αλλαγή μεγέθους πλαϊνής γραμμής",

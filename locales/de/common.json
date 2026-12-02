@@ -7466,6 +7466,7 @@
     "message_list": "Nachrichtenliste",
     "reading_pane": "Lesebereich",
     "name_unread": "{name}, {count} ungelesen",
+    "name_count": "{name}, {count}",
     "expand_folder": "{name} aufklappen",
     "collapse_folder": "{name} zuklappen",
     "resize_sidebar": "Größe der Seitenleiste ändern",

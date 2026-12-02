@@ -7467,6 +7467,7 @@
     "message_list": "רשימת הודעות",
     "reading_pane": "חלונית קריאה",
     "name_unread": "{name}, {count} שלא נקראו",
+    "name_count": "{name}, {count}",
     "expand_folder": "הרחב את {name}",
     "collapse_folder": "כווץ את {name}",
     "resize_sidebar": "שינוי גודל סרגל הצד",

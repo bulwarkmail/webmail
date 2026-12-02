@@ -33,6 +33,7 @@ import { interceptLeave } from "@/lib/leave-guard";
 import { Avatar } from "@/components/ui/avatar";
 import { toUnicodeEmail } from "@/lib/idn";
 import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
+import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { NotificationBell } from "@/components/notifications/notification-center";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
@@ -333,6 +334,11 @@ export function NavigationRail({
   // "Mail, 3 unread": the badge itself is hidden from screen readers.
   const itemName = (item: NavItem) =>
     badgeShown(item) ? tShell("name_unread", { name: t(item.labelKey), count: item.badge ?? 0 }) : t(item.labelKey);
+  // A plugin page's count (api.ui.setPages / setPageBadge), drawn and named
+  // like the mail's, under the same style; its name "Calls, 2".
+  const pageBadgeShown = (page: RegisteredPage) => page.badge != null && page.badge > 0 && unreadCountStyle !== 'hidden';
+  const pageName = (page: RegisteredPage) =>
+    pageBadgeShown(page) ? tShell("name_count", { name: page.title, count: page.badge ?? 0 }) : undefined;
   // Said with the admin entry; its dot alone is not announced.
   const updateLabel = hasUpdate ? tShell(updateImportant ? "update_important" : "update_available") : null;
 
@@ -501,12 +507,20 @@ export function NavigationRail({
                   : "text-muted-foreground hover:text-foreground"
               )}
               aria-current={isActive ? "page" : undefined}
+              aria-label={pageName(page)}
             >
               <div className={cn(
                 "relative",
                 mountainView && isActive && "min-w-14 rounded-full bg-primary/15 px-4 py-[3px]"
               )}>
                 <PageIcon className="w-5 h-5" />
+                {pageBadgeShown(page) && (unreadCountStyle === 'dot' ? (
+                  <span aria-hidden="true" data-testid="rail-page-dot" className="absolute -top-0.5 -end-1 w-2.5 h-2.5 rounded-full bg-red-500" />
+                ) : (
+                  <span aria-hidden="true" data-testid="rail-page-count" className="absolute -top-1.5 -end-2.5 flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1">
+                    {page.badge! > 99 ? "99+" : page.badge}
+                  </span>
+                ))}
                 {isActive && !mountainView && (
                   <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
                 )}
@@ -767,12 +781,25 @@ export function NavigationRail({
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
               aria-current={isActive ? "page" : undefined}
-              aria-label={collapsed ? page.title : undefined}
+              aria-label={pageName(page) ?? (collapsed ? page.title : undefined)}
               title={collapsed ? `${page.title} (${page.pluginName})` : page.pluginName}
               style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
             >
               <PageIcon className={cn("w-[18px] h-[18px] flex-shrink-0", isActive && "text-primary")} />
               {!collapsed && <span className="truncate">{page.title}</span>}
+              {pageBadgeShown(page) && (unreadCountStyle === 'dot' ? (
+                <span aria-hidden="true" data-testid="rail-page-dot" className={cn(
+                  "absolute w-2.5 h-2.5 rounded-full bg-red-500",
+                  collapsed ? "top-1 end-1" : "end-2.5"
+                )} />
+              ) : (
+                <span aria-hidden="true" data-testid="rail-page-count" className={cn(
+                  "absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1",
+                  collapsed ? "-top-0.5 -end-0.5" : "end-1.5"
+                )}>
+                  {page.badge! > 99 ? "99+" : page.badge}
+                </span>
+              ))}
             </Link>
           );
         })}

@@ -7466,6 +7466,7 @@
     "message_list": "Liste des messages",
     "reading_pane": "Volet de lecture",
     "name_unread": "{name}, {count} non lus",
+    "name_count": "{name}, {count}",
     "expand_folder": "Développer {name}",
     "collapse_folder": "Réduire {name}",
     "resize_sidebar": "Redimensionner la barre latérale",

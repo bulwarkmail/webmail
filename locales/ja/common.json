@@ -7466,6 +7466,7 @@
     "message_list": "メッセージ一覧",
     "reading_pane": "閲覧ウィンドウ",
     "name_unread": "{name}、未読 {count} 件",
+    "name_count": "{name}、{count}",
     "expand_folder": "{name}を展開",
     "collapse_folder": "{name}を折りたたむ",
     "resize_sidebar": "サイドバーのサイズを変更",

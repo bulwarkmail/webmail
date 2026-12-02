@@ -7466,6 +7466,7 @@
     "message_list": "Message list",
     "reading_pane": "Reading pane",
     "name_unread": "{name}, {count} unread",
+    "name_count": "{name}, {count}",
     "expand_folder": "Expand {name}",
     "collapse_folder": "Collapse {name}",
     "resize_sidebar": "Resize sidebar",
