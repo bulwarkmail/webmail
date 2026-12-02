@@ -1,5 +1,92 @@
 # Changelog
 
+## 1.22.2 (2026-12-02)
+
+1.22.2 lets you pin folders as favourites, save searches from advanced search and save a message as a template. SSO now works from a web app on the iPhone Home Screen, and a tab left open after a password change no longer gets its address banned by the mail server. Accounts get colours that don't clash, the bell's entries open what they are about, and sidebar apps show when they are signed out. Lite shows the operator's sidebar apps and syncs settings with the mobile app.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Features
+
+- **Mail**: "Add to Favourites" in a folder's menu pins the folder under Favourites at the top of the folder list, without moving it (#1965, thanks @chutescarabee7)
+- **Mail**: "Save search" in advanced search keeps a search under Saved searches, where it can be renamed, updated and deleted. Saved searches sync per account (#1827, thanks @StefanSa)
+- **Mail**: "Save as template…" in a message's menus saves the message as a template (#1908, thanks @motofix)
+- **Mail**: A closed folder opens when dragged mail rests on it, so a subfolder can take the drop (#1952, thanks @fpauser)
+- **Mail**: "Centered" is a new reading width, and "About 80 characters" now holds about 80 characters a line (#1879, thanks @l4kr)
+- **Mail**: Each account gets a colour no other account has, and none gets red. With colour-blind-safe colours on, the account dots use that palette (#1968, thanks @crowbait)
+- **Compose**: The header of a forwarded message is marked in the sent mail, so a signature added by the mail server or another client can tell where the forwarded part starts (#1921, thanks @jd82k)
+- **Notifications**: Entries in the bell open what they are about and can be dismissed (#1929, thanks @alxdevv)
+- **Calendar**: The +N button in the event popover shows every participant (#1940, thanks @chutescarabee7)
+- **Calendar**: A calendar someone shared with you can be shared on when you hold the share right (#1939, thanks @chutescarabee7)
+- **Sidebar apps**: A link in a mail to an inline app the admin set opens in the app's pane (#1923, thanks @HOLOEYE-JZ)
+- **Sidebar apps**: An app's icon shows "!" when the app is signed out and "?" when its count can't be trusted (#1924, thanks @HOLOEYE-JZ)
+- **Lite**: Lite shows the sidebar apps the operator set (#1947, thanks @yannickgranger)
+- **Lite**: On Stalwart, the settings the mobile app shares sync through the account's metadata (#1967, thanks @AlphaJack)
+- **Plugins**: Plugins can add buttons to the composer's formatting toolbar (#1936, thanks @chodid)
+- **Plugins**: A plugin page's navigation entry can carry a count, and a plugin's dialog can open beside the calling frame or below a spot in it (#1931, #1922, thanks @HOLOEYE-JZ)
+
+### Fixes
+
+- **Sign-in**: SSO works from a web app on the iPhone or iPad Home Screen. The browser shows a six-digit code to enter in the app (#1267, thanks @Berndinox and @l4kr)
+- **Sign-in**: "Sign in again" on the login page starts SSO when only SSO is allowed (#1934, thanks @devantler)
+- **Sign-in**: After the mail server refuses the password, for example after a password change, an open tab stops sending requests for a minute, so the server doesn't ban the browser's address (#1966, thanks @ghozty)
+- **Mail**: The address picked in the From list is used from the first click (#1942, thanks @soringabrielalbu)
+- **Mail**: The Unified Inbox no longer shows another login's mail after a quick account switch (#1964, thanks @HIY-BLN)
+- **Mail**: Delete works on the open message after the Unread filter dropped it from the list (#1958, thanks @druhdorfer)
+- **Mail**: A conversation whose draft is in Trash loses its draft marker, and the draft is no longer offered on its message (#1950, thanks @GoeppertVB)
+- **Mail**: Text copied from a message in dark mode is pasted in the message's own colours (#1948, thanks @ne0YT)
+- **Mail**: A mail with its own dark background keeps one colour across the page with a narrow reading width
+- **Mail**: The Play button on animated images works in Safari, and a paused animated image shows its still frame (#1926, #1927, thanks @RobinSchuerer)
+- **Mail**: A folder list with hundreds of folders renders in batches (#1941, thanks @pirate)
+- **Mountain View**: A reply draft shows on its message, and Reply opens it (#1937, thanks @jowitte)
+- **Pro**: With several logins, opening a folder from the sidebar leaves the Scheduled view (#1944, thanks @fpauser and @yannickgranger)
+- **Notifications**: A notification closes when its message is read in the app (#1930, thanks @maxwowpow)
+- **Calendar**: The calendar view syncs to your other devices with the settings (#1953, thanks @piepmax)
+- **Calendar**: Saving or deleting an event reloads only the changed account's events (#1857, thanks @jothoma1)
+- **Tasks**: Ticking off a repeating task completes the right occurrence when the series changed on another device (#1949, thanks @sanitz)
+- **Admin**: The admin password form opens from the sidebar (#1963, thanks @Havouza15)
+- **Admin**: "No install prompt" also holds back the install prompt on the login page (#1959, thanks @HenockMkb)
+- **Plugins**: Plugin actions in the menu of a message inside a conversation run (#1954, thanks @michaldobrajc)
+- **Desktop**: Plugin pages and a plugin's top banner leave room for the window controls (#1938, bulwarkmail/plugins#55, thanks @HOLOEYE-JZ and @kdanielm)
+- **German**: The web app sign-in and the folder name prompts use the formal address
+
 ## 1.22.1 (2026-11-29)
 
 1.22.1 closes a sign-in gap with OAUTH_ONLY and checks links in mail the same way in Safari as in other browsers. Messages can be copied to another folder or a shared mailbox, a whole conversation can be deleted from the reader, and events get a confirmed, tentative or cancelled status. Shared calendars can stay hidden until you subscribe to them, contacts show their groups, and the composer pastes as plain text with Mod+Shift+V. Admins can set button colours per domain, turn off the notification prompt, and load privileged plugins from a host name of their own.
