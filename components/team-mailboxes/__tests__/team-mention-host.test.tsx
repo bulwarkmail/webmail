@@ -16,7 +16,8 @@ const recorded = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/notification-center-store', () => ({ recordNotification: recorded }));
 const opened = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/desktop/mail-links', () => ({ openMailLink: opened }));
-vi.mock('@/lib/desktop/mention-notifications', () => ({ messageOfNote: async () => 'e7' }));
+const lookup = vi.hoisted(() => ({ messageOfNote: vi.fn(async (): Promise<string | null> => 'e7') }));
+vi.mock('@/lib/desktop/mention-notifications', () => lookup);
 const watcher = vi.hoisted(() => ({ listeners: new Set<(e: unknown) => void>(), watched: [] as unknown[] }));
 vi.mock('@/lib/team-mailboxes/mention-watcher', () => ({
   onMention: (l: (e: unknown) => void) => { watcher.listeners.add(l); return () => watcher.listeners.delete(l); },
@@ -48,6 +49,13 @@ describe('mentions while Bulwark is open', () => {
       level: 'info', title: 'mentioned_you', body: 'can you call them?', path: '/mail/message/e7?owner=g&note=n9',
     });
     expect(opened).toHaveBeenCalledWith(expect.objectContaining({ kind: 'message', id: 'e7', ownerAccountId: 'g', note: 'n9' }), undefined, expect.any(Function));
+  });
+
+  it('still lists a mention whose message is not found, without a link', async () => {
+    lookup.messageOfNote.mockResolvedValueOnce(null);
+    render(<TeamMentionHost />);
+    await act(async () => { for (const l of watcher.listeners) l({ ref, client: {}, note }); });
+    expect(recorded).toHaveBeenCalledWith({ level: 'info', title: 'mentioned_you', body: 'can you call them?' });
   });
 
   it('says only that there was a mention when the note has no subject', () => {
