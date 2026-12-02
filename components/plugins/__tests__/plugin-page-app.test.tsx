@@ -99,6 +99,22 @@ describe('plugin pages', () => {
     expect(page?.querySelector('[data-plugin-iframe-fill]')).toHaveStyle({ flex: '1 1 0%', minHeight: 0 });
   });
 
+  it('keeps a row above the page for the window controls, named after it, outside Mountain View (#55 in plugins)', () => {
+    activate('kanban', ['app-page']);
+    act(() => pages.setPluginPages('kanban', 'Kanban', [{ id: 'board', title: 'Board' }]));
+    const { container, unmount } = render(<PluginPageApp linkSegments={['kanban', 'board']} />);
+
+    const row = container.querySelector('[data-window-only]');
+    expect(row).toHaveTextContent('Board');
+    // Above the plugin's frame, not inside it.
+    expect(row?.compareDocumentPosition(container.querySelector('[data-plugin-page="kanban/board"]')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    mountainView = true;
+    const mv = render(<PluginPageApp linkSegments={['kanban', 'board']} />);
+    expect(mv.container.querySelector('[data-window-only]')).toBeNull();
+  });
+
   it('passes an empty path for the page itself', async () => {
     activate('kanban', ['app-page']);
     act(() => pages.setPluginPages('kanban', 'Kanban', [{ id: 'board', title: 'Board' }]));

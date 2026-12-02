@@ -15,7 +15,8 @@ export interface PluginPageSkeletonProps {
  * A plugin page's own content (components/plugins/plugin-page-app.tsx).
  * Nothing about the page is known before its plugin starts, not even its
  * title, so this is the frame's column: the phone header (PhoneAppHeader,
- * below 48rem) and an empty content area, which is also what the page shows
+ * below 48rem), the row that holds the window's controls in the desktop app,
+ * and an empty content area, which is also what the page shows
  * while the plugins start. `embedded` is the Pro pane variant: no header.
  */
 export function PluginPageSkeletonBody({ embedded = false }: { embedded?: boolean }) {
@@ -27,6 +28,14 @@ export function PluginPageSkeletonBody({ embedded = false }: { embedded?: boolea
             <Bar className="h-4" w="7rem" />
           </span>
           <PhoneActionsSkeleton className="flex" />
+        </div>
+      )}
+      {/* The row the page keeps for the window's controls where it has them. */}
+      {embedded ? null : (
+        <div className="hidden md:contents">
+          <div data-window-only="" data-window-row-right="" className="h-14 box-content shrink-0 items-center border-b border-border px-6">
+            <Bar className="h-4" w="7rem" />
+          </div>
         </div>
       )}
       <div className="flex flex-col flex-1 min-h-0" />

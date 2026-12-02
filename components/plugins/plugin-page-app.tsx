@@ -164,6 +164,14 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
         )}
         <div className="flex flex-col flex-1 min-w-0">
           {!isEmbedded && <PhoneAppHeader title={page?.title ?? ""} below="md" />}
+          {/* The window's controls sit over the top end of the page where it
+              has them (desktop app, installed app): this row, there only, holds
+              them, so the plugin's frame starts below them, as Settings does. */}
+          {!isEmbedded && !isMobile && !mvShell && !inlineApp && (
+            <div data-window-only="" data-plugin-page-row="" aria-hidden="true" className="h-14 box-content shrink-0 items-center border-b border-border px-6 text-sm font-semibold">
+              <span className="truncate">{page?.title ?? ""}</span>
+            </div>
+          )}
           {inlineApp && <InlineAppView app={inlineApp} onClose={closeInlineApp} />}
           <div className={cn("flex flex-col flex-1 min-h-0", inlineApp && "hidden")}>
             {content}
