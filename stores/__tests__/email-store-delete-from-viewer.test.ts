@@ -29,7 +29,7 @@ function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
 }
 
 const makeEmail = (id: string, keywords: Record<string, boolean> = { $seen: true }): Email =>
-  ({ id, threadId: `t-${id}`, subject: id, receivedAt: new Date().toISOString(), keywords, mailboxIds: { inbox: true } }) as Email;
+  ({ id, threadId: `t-${id}`, subject: id, receivedAt: new Date().toISOString(), keywords, mailboxIds: { inbox: true } }) as unknown as Email;
 
 describe('Delete in the reader after the list dropped the message (#1958)', () => {
   let client: IJMAPClient & { moveToTrash: ReturnType<typeof vi.fn>; deleteEmail: ReturnType<typeof vi.fn> };
