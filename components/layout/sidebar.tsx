@@ -934,6 +934,70 @@ interface MailboxTreeItemProps {
   onRowDragEnd?: () => void;
 }
 
+const MAILBOX_ROW_BATCH = 250;
+const MAX_AUTO_EXPANDED_MAILBOXES = 1000;
+
+/** Render a bounded number of visible folders, keeping each subtree together
+ * in traversal order. Paging siblings alone still mounts thousands of rows
+ * when several expanded folders each have many children. */
+function MailboxTreeRows({
+  nodes,
+  renderAfterNode,
+  renderAfterChild,
+  ...props
+}: Omit<MailboxTreeItemProps, 'node'> & {
+  nodes: MailboxNode[];
+  renderAfterNode?: (node: MailboxNode) => React.ReactNode;
+}) {
+  const t = useTranslations('sidebar');
+  const [limit, setLimit] = useState(MAILBOX_ROW_BATCH);
+  const rows = useMemo(() => {
+    const result: { node: MailboxNode; root: boolean; after: React.ReactNode[] }[] = [];
+    const walk = (items: MailboxNode[], depth: number) => {
+      for (const node of items) {
+        result.push({ node, root: depth === 0, after: [] });
+        if (!props.isCollapsed && props.expandedFolders.has(node.id)) walk(node.children, depth + 1);
+        // Scheduled belongs after Drafts and its descendants, even when a
+        // batch ends inside that subtree. Compact shared accounts attach it
+        // to a direct child; ordinary sections attach it to a root folder.
+        const after = depth === 0 ? renderAfterNode?.(node) : depth === 1 ? renderAfterChild?.(node) : null;
+        if (after) result[result.length - 1].after.push(after);
+      }
+    };
+    walk(nodes, 0);
+    return result;
+  }, [nodes, props.isCollapsed, props.expandedFolders, renderAfterNode, renderAfterChild]);
+  // Keep a folder opened from search or a keyboard shortcut visible, along
+  // with its preceding parents, without resetting paging on unread updates.
+  const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
+  const visibleCount = Math.max(limit, selectedIndex + 1);
+  return <>
+    {rows.slice(0, visibleCount).map(({ node, root, after }) => (
+      <Fragment key={node.id}>
+        <MailboxTreeItem
+          {...props}
+          node={node}
+          sharedAccountName={root ? props.sharedAccountName : undefined}
+          initials={root ? props.initials : false}
+          onRowDragStart={root ? props.onRowDragStart : undefined}
+          onRowDragEnd={root ? props.onRowDragEnd : undefined}
+        />
+        {after.map((item, index) => <Fragment key={index}>{item}</Fragment>)}
+      </Fragment>
+    ))}
+    {visibleCount < rows.length && (
+      <SidebarRow
+        icon={<MoreHorizontal className="w-4 h-4 text-muted-foreground" />}
+        label={t('show_more')}
+        depth={0}
+        isSelected={false}
+        isCollapsed={props.isCollapsed}
+        onClick={() => setLimit(visibleCount + MAILBOX_ROW_BATCH)}
+      />
+    )}
+  </>;
+}
+
 const MailboxTreeItem = memo(MailboxTreeItemRow, sameTreeItemProps);
 
 function MailboxTreeItemRow({
@@ -948,7 +1012,6 @@ function MailboxTreeItemRow({
   dragAccountId = null,
   pickOnly = false,
   sharedAccountName,
-  renderAfterChild,
   initials = false,
   onRowDragStart,
   onRowDragEnd,
@@ -1046,24 +1109,6 @@ function MailboxTreeItemRow({
         muted={muted}
         subfolderUnread={hasChildren && (isCollapsed || !isExpanded) ? subtreeUnread(node) : 0}
       />
-
-      {hasChildren && isExpanded && !isCollapsed && node.children.map((child) => (
-        <Fragment key={child.id}>
-          <MailboxTreeItem
-            node={child}
-            selectedMailbox={selectedMailbox}
-            expandedFolders={expandedFolders}
-            onMailboxSelect={onMailboxSelect}
-            onToggleExpand={onToggleExpand}
-            isCollapsed={isCollapsed}
-            colorful={colorful}
-            onContextMenu={onContextMenu}
-            dragAccountId={dragAccountId}
-            pickOnly={pickOnly}
-          />
-          {renderAfterChild?.(child)}
-        </Fragment>
-      ))}
     </>
   );
 }
@@ -1873,7 +1918,9 @@ function SidebarImpl({
         }
         return ids;
       };
-      setExpandedFolders(new Set(collectExpandable(tree)));
+      // Large imports should first show their top-level folders; saved
+      // expansion choices above still take precedence.
+      setExpandedFolders(new Set(mailboxes.length <= MAX_AUTO_EXPANDED_MAILBOXES ? collectExpandable(tree) : []));
     }
   }, [mailboxes]);
 
@@ -2093,10 +2140,9 @@ function SidebarImpl({
           sub={sub}
           testId={`section-your-folders-header-${key}`}
         />
-        {((expanded && !isCollapsed) || isCollapsed) && tree.map((node) => (
-          <MailboxTreeItem
-            key={node.id}
-            node={node}
+        {((expanded && !isCollapsed) || isCollapsed) && (
+          <MailboxTreeRows
+            nodes={tree}
             selectedMailbox={selected}
             expandedFolders={expandedFolders}
             onMailboxSelect={onSelect}
@@ -2107,7 +2153,7 @@ function SidebarImpl({
             dragAccountId={dragAccountId}
             initials={tree.length > 1}
           />
-        ))}
+        )}
       </div>
     );
   };
@@ -2181,8 +2227,8 @@ function SidebarImpl({
                 const inboxHasSubfolders = (account.children.find((child) => child.id === compact.id)?.children.length ?? 0) > 0;
                 return (
                   <div key={account.id} data-testid="compact-shared-mailbox" {...dropTarget?.handlers} className={dropTarget?.className}>
-                    <MailboxTreeItem
-                      node={compact}
+                    <MailboxTreeRows
+                      nodes={[compact]}
                       sharedAccountName={account.name}
                       selectedMailbox={selected}
                       expandedFolders={expandedFolders}
@@ -2258,23 +2304,21 @@ function SidebarImpl({
                   />
                   {accountExpanded && !isCollapsed && (
                     <>
-                      {account.children.map((child) => (
-                        <Fragment key={child.id}>
-                          <MailboxTreeItem
-                            node={child}
-                            selectedMailbox={selected}
-                            expandedFolders={expandedFolders}
-                            onMailboxSelect={onSelect}
-                            onToggleExpand={treeHandlers.onToggleExpand}
-                            isCollapsed={isCollapsed}
-                            colorful={colorfulSidebarIcons}
-                            onContextMenu={active ? treeHandlers.onMailboxContextMenu : undefined}
-                            pickOnly={!active}
-                          />
+                      <MailboxTreeRows
+                        nodes={account.children}
+                        selectedMailbox={selected}
+                        expandedFolders={expandedFolders}
+                        onMailboxSelect={onSelect}
+                        onToggleExpand={treeHandlers.onToggleExpand}
+                        isCollapsed={isCollapsed}
+                        colorful={colorfulSidebarIcons}
+                        onContextMenu={active ? treeHandlers.onMailboxContextMenu : undefined}
+                        pickOnly={!active}
+                        renderAfterNode={(child) => <>
                           {active && child.role === 'drafts' && menuAccountId
                             && renderScheduledRow(`${account.id}-scheduled`, { accountId: menuAccountId })}
-                        </Fragment>
-                      ))}
+                        </>}
+                      />
                       {active && menuAccountId && !account.children.some((child) => child.role === 'drafts')
                         && renderScheduledRow(`${account.id}-scheduled`, { accountId: menuAccountId })}
                       {active && menuAccountId && activeAccountId && (
@@ -2947,24 +2991,22 @@ function SidebarImpl({
                       </div>
                     ) : (
                       <>
-                        {tree.filter(isSystemFolder).map((node) => (
-                          <Fragment key={node.id}>
-                            <MailboxTreeItem
-                              node={node}
-                              selectedMailbox={selectedKeyword || !isViewing ? "" : selectedMailbox}
-                              expandedFolders={expandedFolders}
-                              onMailboxSelect={(mailboxId) =>
-                                onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId)
-                              }
-                              onToggleExpand={treeHandlers.onToggleExpand}
-                              isCollapsed={isCollapsed}
-                              colorful={colorfulSidebarIcons}
-                              onContextMenu={isActive ? treeHandlers.onMailboxContextMenu : undefined}
-                              dragAccountId={isActive ? null : account.id}
-                            />
+                        <MailboxTreeRows
+                          nodes={tree.filter(isSystemFolder)}
+                          selectedMailbox={selectedKeyword || !isViewing ? "" : selectedMailbox}
+                          expandedFolders={expandedFolders}
+                          onMailboxSelect={(mailboxId) =>
+                            onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId)
+                          }
+                          onToggleExpand={treeHandlers.onToggleExpand}
+                          isCollapsed={isCollapsed}
+                          colorful={colorfulSidebarIcons}
+                          onContextMenu={isActive ? treeHandlers.onMailboxContextMenu : undefined}
+                          dragAccountId={isActive ? null : account.id}
+                          renderAfterNode={(node) => <>
                             {isActive && node.role === 'drafts' && renderScheduledRow(`scheduled-${account.id}`)}
-                          </Fragment>
-                        ))}
+                          </>}
+                        />
                         {isActive && !tree.some((node) => node.role === 'drafts') && renderScheduledRow(`scheduled-${account.id}`)}
                         {renderCustomFolders(account.id, tree.filter((node) => !isSystemFolder(node)), {
                           sub: true,
@@ -3015,18 +3057,16 @@ function SidebarImpl({
                   </div>
                 ) : (
                   <>
-                    {primaryTree.map((node) => (
-                      <Fragment key={node.id}>
-                        <MailboxTreeItem
-                          node={node}
-                          selectedMailbox={selectedKeyword ? "" : selectedMailbox}
-                          expandedFolders={expandedFolders}
-                          onMailboxSelect={onMailboxSelect}
-                          onToggleExpand={treeHandlers.onToggleExpand}
-                          isCollapsed={isCollapsed}
-                          colorful={colorfulSidebarIcons}
-                          onContextMenu={treeHandlers.onMailboxContextMenu}
-                        />
+                    <MailboxTreeRows
+                      nodes={primaryTree}
+                      selectedMailbox={selectedKeyword ? "" : selectedMailbox}
+                      expandedFolders={expandedFolders}
+                      onMailboxSelect={onMailboxSelect}
+                      onToggleExpand={treeHandlers.onToggleExpand}
+                      isCollapsed={isCollapsed}
+                      colorful={colorfulSidebarIcons}
+                      onContextMenu={treeHandlers.onMailboxContextMenu}
+                      renderAfterNode={(node) => <>
                         {node.role === 'drafts' && renderScheduledRow('scheduled')}
                         {/* Mountain View lists Starred right under the Inbox. */}
                         {mvFlat && node.role === 'inbox' && onOpenStarred && (
@@ -3041,8 +3081,8 @@ function SidebarImpl({
                             isCollapsed={false}
                           />
                         )}
-                      </Fragment>
-                    ))}
+                      </>}
+                    />
                     {!primaryTree.some((node) => node.role === 'drafts') && renderScheduledRow('scheduled')}
                     {mvFlat && (
                       <SidebarRow
@@ -3057,10 +3097,9 @@ function SidebarImpl({
                         isCollapsed={false}
                       />
                     )}
-                    {mvFlat && moreExpanded && moreTree.map((node) => (
-                      <MailboxTreeItem
-                        key={node.id}
-                        node={node}
+                    {mvFlat && moreExpanded && (
+                      <MailboxTreeRows
+                        nodes={moreTree}
                         selectedMailbox={selectedKeyword ? "" : selectedMailbox}
                         expandedFolders={expandedFolders}
                         onMailboxSelect={onMailboxSelect}
@@ -3069,7 +3108,7 @@ function SidebarImpl({
                         colorful={colorfulSidebarIcons}
                         onContextMenu={treeHandlers.onMailboxContextMenu}
                       />
-                    ))}
+                    )}
                   </>
                 )}
               </>
@@ -3098,19 +3137,16 @@ function SidebarImpl({
                 </button>
               )}
             </div>
-            {labelTree.map((node) => (
-              <MailboxTreeItem
-                key={node.id}
-                node={node}
-                selectedMailbox={selectedKeyword ? "" : selectedMailbox}
-                expandedFolders={expandedFolders}
-                onMailboxSelect={onMailboxSelect}
-                onToggleExpand={treeHandlers.onToggleExpand}
-                isCollapsed={isCollapsed}
-                colorful={colorfulSidebarIcons}
-                onContextMenu={treeHandlers.onMailboxContextMenu}
-              />
-            ))}
+            <MailboxTreeRows
+              nodes={labelTree}
+              selectedMailbox={selectedKeyword ? "" : selectedMailbox}
+              expandedFolders={expandedFolders}
+              onMailboxSelect={onMailboxSelect}
+              onToggleExpand={treeHandlers.onToggleExpand}
+              isCollapsed={isCollapsed}
+              colorful={colorfulSidebarIcons}
+              onContextMenu={treeHandlers.onMailboxContextMenu}
+            />
           </div>
         )}
 
