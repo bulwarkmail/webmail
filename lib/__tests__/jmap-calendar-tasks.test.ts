@@ -351,7 +351,9 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
 
   it('fetches a single own task with recurrenceOverrides', async () => {
     const task = await client.getCalendarTask('own-1');
-    const get = sentCalls.find((c) => c.method === 'CalendarEvent/get');
+    const gets = sentCalls.filter((c) => c.method === 'CalendarEvent/get');
+    expect(gets).toHaveLength(1);
+    const get = gets[0];
     expect(get?.args.accountId).toBe('acct-1');
     expect(get?.args.ids).toEqual(['own-1']);
     expect(get?.args.properties).toContain('recurrenceOverrides');

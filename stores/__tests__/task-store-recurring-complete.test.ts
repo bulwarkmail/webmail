@@ -372,4 +372,45 @@ describe('task-store updateTask with override patch paths', () => {
       recurrenceOverrides: { '2026-10-07T09:00:00': { progress: 'completed' } },
     });
   });
+
+  it('ticking a series completes the first occurrence still open on the server', async () => {
+    const localMaster = makeTask({
+      id: 't-series-fresh',
+      due: '2026-10-07T09:00:00',
+      showWithoutTime: false,
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    });
+    // Another device already ticked off 10-07.
+    const serverMaster = makeTask({
+      ...localMaster,
+      recurrenceOverrides: { '2026-10-07T09:00:00': { progress: 'completed' } },
+    });
+    useTaskStore.setState({ tasks: [localMaster] });
+
+    const client = {
+      getCalendarTask: vi.fn().mockResolvedValue(serverMaster),
+      updateCalendarTask: vi.fn().mockResolvedValue('t-series-fresh'),
+    } as Partial<IJMAPClient>;
+
+    await useTaskStore.getState().toggleTaskComplete(client as IJMAPClient, localMaster);
+
+    expect(client.updateCalendarTask).toHaveBeenCalledWith('t-series-fresh', {
+      'recurrenceOverrides/2026-10-14T09:00:00': { progress: 'completed' },
+    });
+  });
+
+  it('does not read a task without recurrence back before toggling it', async () => {
+    const task = makeTask({ id: 't-single' });
+    useTaskStore.setState({ tasks: [task] });
+
+    const client = {
+      getCalendarTask: vi.fn().mockResolvedValue(task),
+      updateCalendarTask: vi.fn().mockResolvedValue('t-single'),
+    } as Partial<IJMAPClient>;
+
+    await useTaskStore.getState().toggleTaskComplete(client as IJMAPClient, task);
+
+    expect(client.getCalendarTask).not.toHaveBeenCalled();
+    expect(client.updateCalendarTask).toHaveBeenCalledWith('t-single', { progress: 'completed' });
+  });
 });

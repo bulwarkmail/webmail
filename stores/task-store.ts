@@ -258,17 +258,23 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     const localMaster = get().tasks.find((t) => t.id === masterId) || task;
     const target = splitLoginId(masterId);
     const targetClient = clientOf(client, target.localAccountId);
+    // A series is read from the server first: another device may have set
+    // overrides the list doesn't have yet, and writing the whole map from the
+    // list's copy would wipe them.
+    const isOccurrence = !!(task.recurrenceId && task.seriesId);
+    const freshMaster = isOccurrence || localMaster.recurrenceRules?.length
+      ? await targetClient.getCalendarTask?.(target.raw)
+      : null;
+    const master = freshMaster
+      ? (target.localAccountId ? prefixTask(freshMaster, target.localAccountId) : freshMaster)
+      : localMaster;
     // Ticking off a series completes one occurrence, the first still open,
     // wherever it is ticked; the series keeps its dates, so the done date
     // stays done in the calendar.
-    const occurrence = task.recurrenceId && task.seriesId ? task : nextOpenOccurrence(localMaster);
+    const occurrence = isOccurrence ? task : nextOpenOccurrence(master);
     const recurrenceId = occurrence ? occurrenceRecurrenceId(occurrence) : null;
 
     if (occurrence && recurrenceId) {
-      // Read the current master before patching overrides, so concurrent server
-      // overrides are not wiped when the local store still has an empty map.
-      const freshMaster = await targetClient.getCalendarTask?.(target.raw);
-      const master = freshMaster ? (target.localAccountId ? prefixTask(freshMaster, target.localAccountId) : freshMaster) : localMaster;
       const newProgress: CalendarTask['progress'] = occurrence.progress === 'completed' ? 'needs-action' : 'completed';
       const overrideEntry: Record<string, unknown> = {
         ...(findTaskOverride(master.recurrenceOverrides, recurrenceId) || {}),
@@ -300,7 +306,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       return;
     }
 
-    const updates: Partial<CalendarTask> = { progress: localMaster.progress === 'completed' ? 'needs-action' : 'completed' };
+    const updates: Partial<CalendarTask> = { progress: master.progress === 'completed' ? 'needs-action' : 'completed' };
     await targetClient.updateCalendarTask(target.raw, updates);
     set({
       tasks: get().tasks.map(t => t.id === masterId ? { ...t, ...updates, updated: new Date().toISOString() } : t),
