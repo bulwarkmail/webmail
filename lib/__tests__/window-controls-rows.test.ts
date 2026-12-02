@@ -125,8 +125,8 @@ describe('notices at the top', () => {
     expect(read('app/globals.css')).toMatch(/html\[data-window-controls\] \[data-toast-container\]\[data-dodging\]\s*\{[^}]*--titlebar-row-height/);
   });
 
-  it("the offline bar and the organisation's notice are rows that make room for the controls", () => {
-    for (const file of ['components/offline/offline-banner.tsx', 'components/org/org-announcement.tsx']) {
+  it("the offline bar, the organisation's notice and a plugin's top banner are rows that make room for the controls", () => {
+    for (const file of ['components/offline/offline-banner.tsx', 'components/org/org-announcement.tsx', 'components/plugins/plugin-iframe-slot.tsx']) {
       expect(read(file), file).toContain('data-window-top-row=""');
     }
   });
