@@ -47,6 +47,7 @@ function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {})
   queryAllCalendarEvents: ReturnType<typeof vi.fn>;
 } {
   return {
+    getCalendarsAccountId: vi.fn(() => 'own'),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
     queryAllCalendarEvents: vi.fn().mockResolvedValue([]),
@@ -178,7 +179,8 @@ describe('updateEvent on an expanded occurrence', () => {
     unsubscribe();
 
     expect(client.queryAllCalendarEvents).toHaveBeenCalledTimes(2);
-    expect(client.queryAllCalendarEvents).toHaveBeenLastCalledWith({ after: RANGE[0], before: RANGE[1] });
+    // The account written to only (#1857).
+    expect(client.queryAllCalendarEvents).toHaveBeenLastCalledWith({ after: RANGE[0], before: RANGE[1] }, undefined, undefined, { accountIds: ['own'] });
     expect(loadingStates.every((v) => v === false)).toBe(true);
   });
 

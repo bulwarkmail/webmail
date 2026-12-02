@@ -10,6 +10,7 @@ const calendars = [
 
 function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {}): IJMAPClient {
   return {
+    getCalendarsAccountId: vi.fn(() => 'own'),
     createCalendarEvent: vi.fn().mockImplementation(async (event: Partial<CalendarEvent>) => ({
       id: 'ev-created-1',
       ...event,

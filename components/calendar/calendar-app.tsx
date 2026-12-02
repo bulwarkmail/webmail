@@ -1371,7 +1371,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
   }, [events, client]);
 
-  const refetchCurrentRange = useCallback(async () => {
+  // `accountIds`: reload only these accounts' events (see fetchEvents).
+  const refetchCurrentRange = useCallback(async (accountIds?: string[]) => {
     if (!client || !activeAccountId) return;
     const { dateRange: currentRange } = useCalendarStore.getState();
     if (!currentRange) return;
@@ -1379,7 +1380,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       await fetchAllAccountsEventsFn(accountClients, currentRange.start, currentRange.end);
       return;
     }
-    await fetchEvents(client, currentRange.start, currentRange.end);
+    if (accountIds) await fetchEvents(client, currentRange.start, currentRange.end, { accountIds });
+    else await fetchEvents(client, currentRange.start, currentRange.end);
   }, [client, fetchEvents, multiAccountEnabled, accountClients, activeAccountId, fetchAllAccountsEventsFn]);
 
   // Intercept browser refresh gestures (F5, Ctrl/Cmd+R, pull-to-refresh)
@@ -1774,7 +1776,9 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
         toast.success(t("notifications.event_deleted"));
       }
       try {
-        await refetchCurrentRange();
+        // The series' account only: the calendars shared with the user
+        // didn't change (#1857).
+        await refetchCurrentRange([event.accountId ?? client.getCalendarsAccountId()]);
       } catch {
         debug.error("Failed to refresh calendar after scope operation");
       }

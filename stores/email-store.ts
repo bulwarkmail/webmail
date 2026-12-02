@@ -7856,10 +7856,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       if (accountChanges?.Calendar || accountChanges?.CalendarEvent) {
         const calendarStore = useCalendarStore.getState();
         if (calendarStore.supportsCalendar) {
-          calendarStore.fetchCalendars(client);
+          // A changed event reloads this account's events only, not the list
+          // of calendars or the calendars shared with the user (#1857).
+          if (accountChanges.Calendar) calendarStore.fetchCalendars(client);
           const { dateRange, selectedCalendarIds } = calendarStore;
           if (dateRange && selectedCalendarIds.length > 0) {
-            calendarStore.fetchEvents(client, dateRange.start, dateRange.end);
+            if (accountChanges.Calendar) calendarStore.fetchEvents(client, dateRange.start, dateRange.end);
+            else calendarStore.fetchEvents(client, dateRange.start, dateRange.end, { accountIds: [accountId] });
           }
           // Refresh tasks when calendar events change (e.g. task created via CalDAV)
           const { useTaskStore } = await import('./task-store');
