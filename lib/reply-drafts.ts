@@ -38,15 +38,19 @@ const newestFirst = (a: Pick<Email, 'receivedAt'>, b: Pick<Email, 'receivedAt'>)
 /**
  * The newest of a conversation's drafts that answers `email`, in full. List
  * rows carry no In-Reply-To, so a draft without it is read once more through
- * `getEmail`; one that has it (a full fetch) is taken as it is.
+ * `getEmail`; one that has it (a full fetch) is taken as it is. A draft only
+ * in one of `trashIds` was thrown away (#1950).
  */
 export async function findReplyDraft(
   drafts: readonly Email[],
   email: Pick<Email, 'id' | 'messageId'>,
   getEmail: (id: string) => Promise<Email | null>,
+  trashIds: ReadonlySet<string> = new Set(),
 ): Promise<Email | null> {
   if (messageIdsOf(email).length === 0) return null;
-  const candidates = drafts.filter((d) => d.id !== email.id && d.keywords?.$draft).sort(newestFirst);
+  const candidates = drafts
+    .filter((d) => d.id !== email.id && d.keywords?.$draft && !isOnlyInMailboxes(d.mailboxIds, trashIds))
+    .sort(newestFirst);
   for (const candidate of candidates) {
     const full = candidate.inReplyTo !== undefined ? candidate : await getEmail(candidate.id).catch(() => null);
     if (full && answersMessage(full, email)) return full;

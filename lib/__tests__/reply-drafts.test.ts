@@ -34,6 +34,13 @@ describe('findReplyDraft', () => {
     expect(getEmail).not.toHaveBeenCalledWith('d1');
   });
 
+  it('passes over a draft thrown away into Trash, which keeps $draft there (#1950)', async () => {
+    const trashed = draft('d2', { inReplyTo: ['abc@example.org'], mailboxIds: { trash: true }, receivedAt: '2026-11-03T10:00:00Z' });
+    const kept = draft('d1', { inReplyTo: ['abc@example.org'], mailboxIds: { drafts: true }, receivedAt: '2026-11-01T10:00:00Z' });
+    expect((await findReplyDraft([trashed, kept], message, vi.fn(), new Set(['trash'])))?.id).toBe('d1');
+    expect(await findReplyDraft([trashed], message, vi.fn(), new Set(['trash']))).toBeNull();
+  });
+
   it('finds nothing for a message without a Message-ID', async () => {
     const getEmail = vi.fn();
     expect(await findReplyDraft([draft('d1')], { id: 'm1' }, getEmail)).toBeNull();
