@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // German addresses the user formally ("Sie") throughout (R10). Informal
 // pronouns and du-imperatives slipped into some strings.
 
-const INFORMAL = /\b(du|dich|dir|dein|deine|deinen|deinem|deiner|deines)\b|(^|[.!?]\s+|\()(Klicke|Tippe|Wähle|Prüfe|Melde|Lege|Entferne|Frag|Öffne|drücke)\b/i;
+const INFORMAL = /\b(du|dich|dir|dein|deine|deinen|deinem|deiner|deines)\b|(^|[.!?]\s+|\()(Klicke|Tippe|Wähle|Prüfe|Melde|Lege|Entferne|Frag|Öffne|drücke|Gib|Schließe)\b|\bVersuche es\b/i;
 
 function strings(node: unknown, path: string[] = []): Array<[string, string]> {
   if (typeof node === 'string') return [[path.join('.'), node]];

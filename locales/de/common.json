@@ -86,10 +86,10 @@
       "cancel": "Abbrechen",
       "start_again": "Neu beginnen",
       "wrong_code": "Falscher Code. {count, plural, one {Noch # Versuch} other {Noch # Versuche}}.",
-      "not_ready": "Schließe zuerst die Anmeldung im Browser ab.",
-      "failed": "Anmeldung fehlgeschlagen. Versuche es erneut.",
+      "not_ready": "Schließen Sie zuerst die Anmeldung im Browser ab.",
+      "failed": "Anmeldung fehlgeschlagen. Versuchen Sie es erneut.",
       "expired": "Diese Anmeldung ist abgelaufen.",
-      "display_title": "Gib diesen Code in {app} ein"
+      "display_title": "Geben Sie diesen Code in {app} ein"
     },
     "oauth_completing": "Anmeldung wird abgeschlossen...",
     "oauth_error": {
@@ -4237,9 +4237,9 @@
     "toast_error_empty_all": "Papierkorb konnte nicht geleert werden",
     "delete_confirm_title": "Ordner löschen",
     "delete_confirm_message": "Den Ordner \"{name}\" dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
-    "prompt_new_subfolder": "Gib einen Namen für den neuen Unterordner ein.",
-    "prompt_new_folder": "Gib einen Namen für den neuen Ordner ein.",
-    "prompt_rename": "Gib einen neuen Namen für diesen Ordner ein.",
+    "prompt_new_subfolder": "Geben Sie einen Namen für den neuen Unterordner ein.",
+    "prompt_new_folder": "Geben Sie einen Namen für den neuen Ordner ein.",
+    "prompt_rename": "Geben Sie einen neuen Namen für diesen Ordner ein.",
     "placeholder_folder_name": "Ordnername",
     "create": "Erstellen",
     "rename_confirm": "Umbenennen",
