@@ -11,6 +11,10 @@
  * setting, so the newer change wins whichever way it came; a setting taken
  * from the metadata is marked to go up to /api/settings with its stamp.
  *
+ * Lite has no /api/settings (#1967): there it runs on its own for the
+ * browser's first login, the stamps stay in this browser's local storage,
+ * and the settings the app doesn't have stay in the browser.
+ *
  * A round reads the entries, takes what is newer there and writes what is
  * newer here. Rounds run when sync starts for an account, 2 s after a change
  * here, when the account's mailboxes change on the server (at most every
@@ -21,6 +25,7 @@
 import { create } from 'zustand';
 import { MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, metadataValueBytes } from '@/lib/jmap/bulwark-metadata';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { IS_LITE } from '@/lib/lite';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { isAllowedSettingValue, SETTINGS_SCHEMA } from '@/lib/settings-schema';
 import {
@@ -84,9 +89,25 @@ interface Target {
   accountId: string;
 }
 
+/**
+ * The account the settings sync with: /api/settings' one, or in Lite, which
+ * has no /api/settings, the signed-in account. Lite keeps one set of
+ * settings for every login in the browser, so it syncs with the first one
+ * only, as the app does, and while that is the active one: another login's
+ * settings in the account would follow this browser's otherwise.
+ */
+function syncAccount(): { username: string; serverUrl: string } | null {
+  if (!IS_LITE) return settingsSyncTarget();
+  const { isAuthenticated, username, serverUrl } = useAuthStore.getState();
+  if (!isAuthenticated || !username || !serverUrl) return null;
+  const { accounts, activeAccountId } = useAccountStore.getState();
+  if (accounts.length > 0 && accounts[0].id !== activeAccountId) return null;
+  return { username, serverUrl };
+}
+
 /** The active account's client, while it is the account settings sync with. */
 function currentTarget(): Target | null {
-  const target = settingsSyncTarget();
+  const target = syncAccount();
   if (!target) return null;
   const auth = useAuthStore.getState();
   const client = auth.client;
@@ -329,17 +350,31 @@ export function startSettingsMetadataSync(): void {
   started = true;
   registerMetadataSyncHooks({
     onLocalChange: (keys) => {
-      if (!settingsSyncTarget()) return;
+      if (!syncAccount()) return;
       if (keys.some((key) => METADATA_SETTING_NAMES.includes(key))) requestSettingsMetadataSync(CHANGE_DELAY_MS);
     },
     onTargetChange: () => requestSettingsMetadataSync(0),
   });
   // The policy loads after sign-in: rounds wait for it.
   usePolicyStore.subscribe((state, prev) => {
-    if (state.loaded && !state.partial && (!prev.loaded || prev.partial || state.policy !== prev.policy) && settingsSyncTarget()) {
+    if (state.loaded && !state.partial && (!prev.loaded || prev.partial || state.policy !== prev.policy) && syncAccount()) {
       requestSettingsMetadataSync(0);
     }
   });
+  // Lite: signing in, out or into another account moves the sync, as enableSync does elsewhere.
+  if (IS_LITE) {
+    useAuthStore.subscribe((state, prev) => {
+      if (state.isAuthenticated !== prev.isAuthenticated || state.client !== prev.client
+        || state.username !== prev.username || state.serverUrl !== prev.serverUrl) {
+        requestSettingsMetadataSync(0);
+      }
+    });
+    useAccountStore.subscribe((state, prev) => {
+      if (state.activeAccountId !== prev.activeAccountId || state.accounts[0]?.id !== prev.accounts[0]?.id) {
+        requestSettingsMetadataSync(0);
+      }
+    });
+  }
   // Another device's write changes the account's mailboxes; so does new mail, hence the gap.
   subscribePushStateChanges((change, client) => {
     const target = currentTarget();
@@ -349,13 +384,13 @@ export function startSettingsMetadataSync(): void {
     requestSettingsMetadataSync(Math.max(CHANGE_DELAY_MS, lastRoundAt + SERVER_CHANGE_GAP_MS - Date.now()));
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !settingsSyncTarget() || timer) return;
+    if (document.visibilityState !== 'visible' || !syncAccount() || timer) return;
     if (Date.now() - lastRoundAt >= SERVER_CHANGE_GAP_MS) requestSettingsMetadataSync(0);
   });
   window.addEventListener('online', () => {
-    if (settingsSyncTarget()) requestSettingsMetadataSync(0);
+    if (syncAccount()) requestSettingsMetadataSync(0);
   });
-  if (settingsSyncTarget()) requestSettingsMetadataSync(0);
+  if (syncAccount()) requestSettingsMetadataSync(0);
 }
 
 /** Test hook: forget everything held in memory. */

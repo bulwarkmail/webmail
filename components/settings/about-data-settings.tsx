@@ -20,6 +20,7 @@ import { MailBackupSettings } from '@/components/mail-transfer/mail-backup-setti
 import { productName } from '@/lib/product-name';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { IS_LITE } from '@/lib/lite';
+import { useSettingsMetadataSyncStore } from '@/stores/settings-metadata-sync';
 import { DesktopUpdateSettings } from './desktop-update-settings';
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
@@ -260,7 +261,11 @@ export function TroubleshootingSettings() {
   const [showRefreshConfirm, setShowRefreshConfirm] = useState(false);
   const tP2 = useTranslations('uxp2_settings');
   // A reset keeps the sync choice, so the other devices change only when sync is on (settings-p2-18).
-  const syncOn = settingsSyncEnabled && !settingsSyncDisabled;
+  // Lite syncs through the account's metadata alone, where the server keeps it (#1967).
+  const metadataStatus = useSettingsMetadataSyncStore((s) => s.status);
+  const syncOn = IS_LITE
+    ? metadataStatus !== 'off' && metadataStatus !== 'unsupported'
+    : settingsSyncEnabled && !settingsSyncDisabled;
 
   const handleReset = () => {
     resetToDefaults();

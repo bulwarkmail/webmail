@@ -167,7 +167,7 @@ export default async function LocaleLayout({
                     <PushNotificationPrompt />
                     {/* Lite is a static bundle: no server keeps an archive there. */}
                     {!IS_LITE && <DeferredAccountArchiveRestorePrompt />}
-                    {!IS_LITE && <DeferredSettingsSyncOffer />}
+                    <DeferredSettingsSyncOffer />
                   </MainWindowOnly>
                 </ProtocolLaunchHandlerProvider>
               </TourProvider>
