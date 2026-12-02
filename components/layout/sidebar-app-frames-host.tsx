@@ -210,7 +210,8 @@ export function SidebarAppFramesHost() {
   // A link opening the app again at the address it already has (`visit`
   // bumped, `src` the same) sets `src` again by hand, which navigates: the app
   // has moved on inside since, and the user asked for that address. A new
-  // `src` navigates by itself (React sets it).
+  // `src` navigates by itself (React sets it). Either way the frame has a new
+  // document, which an app with `badge: true` has to report from again.
   const visits = useRef(new Map<string, { src: string; visit?: number }>());
   useEffect(() => {
     for (const appId of [...visits.current.keys()]) {
@@ -220,11 +221,13 @@ export function SidebarAppFramesHost() {
       const src = app.src ?? app.url;
       const before = visits.current.get(app.id);
       visits.current.set(app.id, { src, visit: app.visit });
-      if (before && before.visit !== app.visit && before.src === src) {
-        const frame = frameRefs.current.get(app.id);
-        if (frame) frame.src = src;
-      }
+      if (!before || (before.visit === app.visit && before.src === src)) continue;
+      const frame = frameRefs.current.get(app.id);
+      if (before.src === src && frame) frame.src = src;
+      listen(app.id);
     }
+    // `listen` reads the policy's apps of this render, which is what counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frames]);
 
   // An app removed from the rail, or pointed elsewhere, loses its frame. The

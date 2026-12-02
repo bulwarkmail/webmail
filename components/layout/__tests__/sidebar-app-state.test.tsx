@@ -275,6 +275,22 @@ describe('silence', () => {
     expect(ownState()).toBe('silent');
   });
 
+  it('is a frame a link sent elsewhere whose new document says nothing', () => {
+    render(<SidebarAppFramesHost />);
+    const frame = openFrame(CHAT);
+    fireEvent.load(frame);
+    fromFrame(frame, 'ok', 2, 1);
+    const link = 'https://chat.example.com/team/pl/abc';
+    act(() => { useSidebarAppFramesStore.getState().openAt(frameOf(CHAT), link, true); });
+    act(() => vi.advanceTimersByTime(SILENT_MS));
+    expect(ownState()).toBe('silent');
+    // The same link again loads the frame anew, and is waited for again.
+    fromFrame(frame, 'ok', 2, 1);
+    act(() => { useSidebarAppFramesStore.getState().openAt(frameOf(CHAT), link, true); });
+    act(() => vi.advanceTimersByTime(SILENT_MS));
+    expect(ownState()).toBe('silent');
+  });
+
   it('is not looked for in an app without badge: true', () => {
     render(<SidebarAppFramesHost />);
     fireEvent.load(openFrame(WIKI));
