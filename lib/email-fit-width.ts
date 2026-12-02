@@ -44,6 +44,11 @@ export interface FitOptions {
   viewportMax?: number;
   /** Lower bound on the scale factor. */
   minScale?: number;
+  /**
+   * The reading width is "About 80 characters": the body is held to that
+   * column (mailFrameCss), and a layout wider than it is let out.
+   */
+  readingMeasure?: boolean;
 }
 
 /**
@@ -83,7 +88,26 @@ export const MEASURE_RELEASED_ATTR = 'data-bulwark-measure-released';
 function releaseReadingMeasure(body: HTMLElement): void {
   body.removeAttribute(MEASURE_RELEASED_ATTR);
   const narrowedTable = Array.from(body.querySelectorAll<HTMLElement>(`[${RELEASED_ATTR}]`)).some((table) => table.offsetWidth > 0);
-  if (narrowedTable || body.scrollWidth > body.clientWidth + 1) body.setAttribute(MEASURE_RELEASED_ATTR, '');
+  if (narrowedTable || body.scrollWidth > body.clientWidth + 1 || pinnedWiderThan(body)) {
+    body.setAttribute(MEASURE_RELEASED_ATTR, '');
+  }
+}
+
+/**
+ * Whether a table pins itself wider than the body's text column. Chrome caps
+ * such a table at the column (the viewer's `max-width: 100%`), so it doesn't
+ * overflow, but a 600px newsletter squeezed into the column loses its layout.
+ */
+function pinnedWiderThan(body: HTMLElement): boolean {
+  const style = body.ownerDocument.defaultView?.getComputedStyle(body);
+  const column = body.clientWidth
+    - (parseFloat(style?.paddingLeft ?? '') || 0)
+    - (parseFloat(style?.paddingRight ?? '') || 0);
+  if (!(column > 0)) return false;
+  return Array.from(body.querySelectorAll('table')).some((table) => {
+    const width = fixedTableWidth(table);
+    return !!width && width.endsWith('px') && parseFloat(width) > column + 1;
+  });
 }
 
 /**
@@ -156,7 +180,7 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
 
   // Measure the intrinsic layout, not the one a previous call left behind.
   clearFit(body);
-  releaseReadingMeasure(body);
+  if (options.readingMeasure) releaseReadingMeasure(body);
   releaseFixedWidthTables(doc);
   if (options.enabled === false) return 1;
 

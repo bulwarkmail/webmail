@@ -1089,7 +1089,7 @@ export function ConversationEmailBody({
         // Fit desktop-width mail to the screen before measuring: the transform
         // leaves the layout height untouched, so scale the box by hand.
         // Phones always; any screen with "Fit wide mail" on.
-        const scale = fitEmailBodyWidth(doc, reading.fitWidth ? mailFitOptions(true, true) : {});
+        const scale = fitEmailBodyWidth(doc, { ...(reading.fitWidth ? mailFitOptions(true, true) : {}), readingMeasure: reading.comfortableWidth });
         iframe.style.height = Math.ceil(measureEmailFrameHeight(doc) * scale) + 'px';
       };
       resize();

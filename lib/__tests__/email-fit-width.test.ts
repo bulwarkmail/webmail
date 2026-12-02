@@ -146,7 +146,7 @@ describe('the 80-character reading column', () => {
 
   it('lets a newsletter laid out wider than the column use the whole card', () => {
     bodyWidths(452, 632);
-    fitEmailBodyWidth(document, { enabled: false });
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
     expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(true);
   });
 
@@ -155,10 +155,10 @@ describe('the 80-character reading column', () => {
     Object.defineProperty(document.body, 'clientWidth', { configurable: true, get: () => (document.body.hasAttribute('data-bulwark-measure-released') ? 654 : 452) });
     Object.defineProperty(document.body, 'scrollWidth', { configurable: true, get: () => scroll });
     Object.defineProperty(document.documentElement, 'scrollWidth', { configurable: true, get: () => 0 });
-    fitEmailBodyWidth(document, { enabled: false });
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
     expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(true);
     scroll = 452;
-    fitEmailBodyWidth(document, { enabled: false });
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
     expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(false);
   });
 
@@ -170,14 +170,30 @@ describe('the 80-character reading column', () => {
     Object.defineProperty(document.body, 'clientWidth', { configurable: true, get: () => (released() ? 654 : 452) });
     Object.defineProperty(document.body, 'scrollWidth', { configurable: true, get: () => (table.hasAttribute('data-bulwark-fit-released') ? document.body.clientWidth : 800) });
     Object.defineProperty(document.documentElement, 'scrollWidth', { configurable: true, get: () => 0 });
-    fitEmailBodyWidth(document, { enabled: false });
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
     expect(table.hasAttribute('data-bulwark-fit-released')).toBe(true);
-    fitEmailBodyWidth(document, { enabled: false });
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
     expect(released()).toBe(true);
   });
 
   it('keeps text that wraps inside the column in it', () => {
     bodyWidths(452, 452);
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
+    expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(false);
+  });
+
+  it('lets out a newsletter table that Chrome caps to the column instead of overflowing', () => {
+    // Chrome holds <table width="600"> to the viewer's max-width: 100%, so
+    // nothing overflows; the table's own width still says it was laid out wider.
+    document.body.insertAdjacentHTML('beforeend', '<table width="600"><tr><td>news</td></tr></table>');
+    bodyWidths(452, 452);
+    fitEmailBodyWidth(document, { enabled: false, readingMeasure: true });
+    expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(true);
+  });
+
+  it('leaves the body alone when the reading width holds no column', () => {
+    document.body.insertAdjacentHTML('beforeend', '<table width="600"><tr><td>news</td></tr></table>');
+    bodyWidths(452, 632);
     fitEmailBodyWidth(document, { enabled: false });
     expect(document.body.hasAttribute('data-bulwark-measure-released')).toBe(false);
   });

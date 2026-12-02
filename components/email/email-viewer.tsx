@@ -3740,7 +3740,7 @@ export function EmailViewer({
   const reading = useMailReading({ wide: !isMobile });
   const readingRef = useRef(reading);
   readingRef.current = reading;
-  fitBodyToWidthRef.current = mailFitOptions(isMobile, reading.fitWidth);
+  fitBodyToWidthRef.current = { ...mailFitOptions(isMobile, reading.fitWidth), readingMeasure: reading.comfortableWidth };
   const [emailViewDarkOverride, setEmailViewDarkOverride] = useQuietState<boolean | null>(null);
   const isDark = emailViewDarkOverride !== null
     ? emailViewDarkOverride
