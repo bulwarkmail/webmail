@@ -89,7 +89,8 @@
       "not_ready": "请先在浏览器中完成登录。",
       "failed": "无法登录。请重试。",
       "expired": "此次登录已过期。",
-      "display_title": "在 {app} 中输入此代码"
+      "display_title": "在 {app} 中输入此代码",
+      "display_warning": "只在此设备上的 {app} 中输入。切勿将此代码告诉任何人。"
     },
     "oauth_completing": "正在完成登录…",
     "oauth_error": {

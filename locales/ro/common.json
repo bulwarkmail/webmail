@@ -89,7 +89,8 @@
       "not_ready": "Termină mai întâi conectarea în browser.",
       "failed": "Conectarea nu a reușit. Încearcă din nou.",
       "expired": "Această conectare a expirat.",
-      "display_title": "Introdu acest cod în {app}"
+      "display_title": "Introdu acest cod în {app}",
+      "display_warning": "Introdu-l doar în {app} pe acest dispozitiv. Nu da niciodată acest cod nimănui."
     },
     "oauth_completing": "Se finalizează autentificarea...",
     "oauth_error": {

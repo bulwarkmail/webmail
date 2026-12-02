@@ -89,7 +89,8 @@
       "not_ready": "Terminez d'abord la connexion dans votre navigateur.",
       "failed": "Connexion impossible. Réessayez.",
       "expired": "Cette connexion a expiré.",
-      "display_title": "Saisissez ce code dans {app}"
+      "display_title": "Saisissez ce code dans {app}",
+      "display_warning": "Saisissez-le uniquement dans {app} sur cet appareil. Ne donnez jamais ce code à personne."
     },
     "oauth_completing": "Connexion en cours...",
     "oauth_error": {

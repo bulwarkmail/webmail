@@ -89,7 +89,8 @@
       "not_ready": "Schließen Sie zuerst die Anmeldung im Browser ab.",
       "failed": "Anmeldung fehlgeschlagen. Versuchen Sie es erneut.",
       "expired": "Diese Anmeldung ist abgelaufen.",
-      "display_title": "Geben Sie diesen Code in {app} ein"
+      "display_title": "Geben Sie diesen Code in {app} ein",
+      "display_warning": "Geben Sie ihn nur in {app} auf diesem Gerät ein. Geben Sie diesen Code nie an andere weiter."
     },
     "oauth_completing": "Anmeldung wird abgeschlossen...",
     "oauth_error": {

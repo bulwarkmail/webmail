@@ -89,7 +89,8 @@
       "not_ready": "Önce tarayıcıda oturum açmayı tamamlayın.",
       "failed": "Oturum açılamadı. Tekrar deneyin.",
       "expired": "Bu oturum açma işleminin süresi doldu.",
-      "display_title": "Bu kodu {app} uygulamasına girin"
+      "display_title": "Bu kodu {app} uygulamasına girin",
+      "display_warning": "Yalnızca bu cihazdaki {app} uygulamasına girin. Bu kodu asla kimseyle paylaşmayın."
     },
     "oauth_completing": "Giriş tamamlanıyor...",
     "oauth_error": {

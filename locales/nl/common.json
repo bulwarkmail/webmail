@@ -89,7 +89,8 @@
       "not_ready": "Rond eerst het inloggen in je browser af.",
       "failed": "Inloggen is mislukt. Probeer het opnieuw.",
       "expired": "Deze inlogpoging is verlopen.",
-      "display_title": "Voer deze code in {app} in"
+      "display_title": "Voer deze code in {app} in",
+      "display_warning": "Voer hem alleen in {app} op dit apparaat in. Geef deze code nooit aan iemand anders."
     },
     "oauth_completing": "Aanmelding voltooien...",
     "oauth_error": {

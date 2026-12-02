@@ -89,7 +89,8 @@
       "not_ready": "Termine primeiro o início de sessão no navegador.",
       "failed": "Não foi possível iniciar sessão. Tente novamente.",
       "expired": "Este início de sessão expirou.",
-      "display_title": "Introduza este código em {app}"
+      "display_title": "Introduza este código em {app}",
+      "display_warning": "Introduza-o apenas em {app} neste dispositivo. Nunca dê este código a ninguém."
     },
     "oauth_completing": "Concluindo login...",
     "oauth_error": {

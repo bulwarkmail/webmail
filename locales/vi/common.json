@@ -89,7 +89,8 @@
       "not_ready": "Hãy hoàn tất đăng nhập trong trình duyệt trước.",
       "failed": "Không thể đăng nhập. Hãy thử lại.",
       "expired": "Lần đăng nhập này đã hết hạn.",
-      "display_title": "Nhập mã này vào {app}"
+      "display_title": "Nhập mã này vào {app}",
+      "display_warning": "Chỉ nhập mã vào {app} trên thiết bị này. Không bao giờ đưa mã này cho người khác."
     },
     "oauth_completing": "Đang hoàn tất đăng nhập...",
     "oauth_error": {

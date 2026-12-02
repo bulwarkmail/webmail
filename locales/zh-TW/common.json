@@ -89,7 +89,8 @@
       "not_ready": "請先在瀏覽器中完成登入。",
       "failed": "無法登入。請再試一次。",
       "expired": "此次登入已過期。",
-      "display_title": "在 {app} 中輸入此代碼"
+      "display_title": "在 {app} 中輸入此代碼",
+      "display_warning": "只在此裝置上的 {app} 中輸入。切勿將此代碼告訴任何人。"
     },
     "oauth_completing": "正在完成登入…",
     "oauth_error": {

@@ -89,7 +89,8 @@
       "not_ready": "Fullfør innloggingen i nettleseren først.",
       "failed": "Kunne ikke logge inn. Prøv igjen.",
       "expired": "Denne innloggingen er utløpt.",
-      "display_title": "Skriv inn denne koden i {app}"
+      "display_title": "Skriv inn denne koden i {app}",
+      "display_warning": "Skriv den bare inn i {app} på denne enheten. Gi aldri denne koden til noen."
     },
     "oauth_completing": "Fullfører pålogging...",
     "oauth_error": {

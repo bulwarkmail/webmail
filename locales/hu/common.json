@@ -89,7 +89,8 @@
       "not_ready": "Előbb fejezd be a bejelentkezést a böngészőben.",
       "failed": "A bejelentkezés nem sikerült. Próbáld újra.",
       "expired": "Ez a bejelentkezés lejárt.",
-      "display_title": "Add meg ezt a kódot itt: {app}"
+      "display_title": "Add meg ezt a kódot itt: {app}",
+      "display_warning": "Csak ezen az eszközön add meg itt: {app}. Soha senkinek ne add át ezt a kódot."
     },
     "oauth_completing": "Bejelentkezés befejezése...",
     "oauth_error": {

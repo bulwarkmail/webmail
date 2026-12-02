@@ -89,7 +89,8 @@
       "not_ready": "Nejdřív dokončete přihlášení v prohlížeči.",
       "failed": "Přihlášení se nezdařilo. Zkuste to znovu.",
       "expired": "Platnost tohoto přihlášení vypršela.",
-      "display_title": "Zadejte tento kód v aplikaci {app}"
+      "display_title": "Zadejte tento kód v aplikaci {app}",
+      "display_warning": "Zadejte ho jen v aplikaci {app} na tomto zařízení. Tento kód nikdy nikomu nedávejte."
     },
     "oauth_completing": "Dokončování přihlášení...",
     "oauth_error": {

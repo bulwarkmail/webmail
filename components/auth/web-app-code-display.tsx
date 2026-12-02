@@ -20,6 +20,11 @@ export function WebAppCodeDisplay({ code }: WebAppCodeDisplayProps) {
       >
         {code}
       </p>
+      {/* Anyone can start this sign-in and send the provider's link to someone
+          else, whose screen then shows the code: only the code keeps them out. */}
+      <p className="text-sm text-muted-foreground" data-testid="web-app-code-warning">
+        {t("display_warning", { app: appName })}
+      </p>
     </div>
   );
 }

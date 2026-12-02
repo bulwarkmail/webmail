@@ -89,7 +89,8 @@
       "not_ready": "Primero termina de iniciar sesión en el navegador.",
       "failed": "No se pudo iniciar sesión. Inténtalo de nuevo.",
       "expired": "Este inicio de sesión ha caducado.",
-      "display_title": "Introduce este código en {app}"
+      "display_title": "Introduce este código en {app}",
+      "display_warning": "Introdúcelo solo en {app} en este dispositivo. No le des nunca este código a nadie."
     },
     "oauth_completing": "Completando inicio de sesión...",
     "oauth_error": {

@@ -89,7 +89,8 @@
       "not_ready": "Completa prima l'accesso nel browser.",
       "failed": "Accesso non riuscito. Riprova.",
       "expired": "Questo accesso è scaduto.",
-      "display_title": "Inserisci questo codice in {app}"
+      "display_title": "Inserisci questo codice in {app}",
+      "display_warning": "Inseriscilo solo in {app} su questo dispositivo. Non dare mai questo codice a nessuno."
     },
     "oauth_completing": "Completamento dell'accesso...",
     "oauth_error": {

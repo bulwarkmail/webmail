@@ -89,7 +89,8 @@
       "not_ready": "Primer acaba d'iniciar la sessió al navegador.",
       "failed": "No s'ha pogut iniciar la sessió. Torna-ho a provar.",
       "expired": "Aquest inici de sessió ha caducat.",
-      "display_title": "Introdueix aquest codi a {app}"
+      "display_title": "Introdueix aquest codi a {app}",
+      "display_warning": "Introdueix-lo només a {app} en aquest dispositiu. No donis mai aquest codi a ningú."
     },
     "oauth_completing": "Completant l'inici de sessió...",
     "oauth_error": {

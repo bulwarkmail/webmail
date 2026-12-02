@@ -89,7 +89,8 @@
       "not_ready": "Lõpeta esmalt sisselogimine brauseris.",
       "failed": "Sisselogimine ebaõnnestus. Proovi uuesti.",
       "expired": "See sisselogimine on aegunud.",
-      "display_title": "Sisesta see kood rakendusse {app}"
+      "display_title": "Sisesta see kood rakendusse {app}",
+      "display_warning": "Sisesta see ainult rakendusse {app} selles seadmes. Ära anna seda koodi kunagi kellelegi."
     },
     "oauth_completing": "Sisselogimise lõpetamine...",
     "oauth_error": {

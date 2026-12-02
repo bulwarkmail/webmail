@@ -89,7 +89,8 @@
       "not_ready": "Gør først login færdigt i din browser.",
       "failed": "Kunne ikke logge ind. Prøv igen.",
       "expired": "Dette login er udløbet.",
-      "display_title": "Indtast denne kode i {app}"
+      "display_title": "Indtast denne kode i {app}",
+      "display_warning": "Indtast den kun i {app} på denne enhed. Giv aldrig koden til andre."
     },
     "oauth_completing": "Fuldfører login...",
     "oauth_error": {

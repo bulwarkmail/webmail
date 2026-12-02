@@ -49,6 +49,8 @@ describe('the SSO return of a sign-in an installed web app started', () => {
     render(<OAuthCallbackPage />);
     expect(await screen.findByTestId('web-app-code')).toHaveTextContent('042917');
     expect(screen.getByText(/display_title/)).toHaveTextContent('Bulwark');
+    // Whoever sees the code may not have started the sign-in: it says not to give it away.
+    expect(screen.getByTestId('web-app-code-warning')).toHaveTextContent(/display_warning/);
     expect(JSON.parse(String(apiFetch.mock.calls[0][1]?.body))).toEqual({ code: 'abc', state: STATE });
     expect(loginWithServerSso).not.toHaveBeenCalled();
     expect(loginWithWebAppHandoff).not.toHaveBeenCalled();

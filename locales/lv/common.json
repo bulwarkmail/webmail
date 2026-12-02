@@ -89,7 +89,8 @@
       "not_ready": "Vispirms pabeidziet pierakstīšanos pārlūkā.",
       "failed": "Neizdevās pierakstīties. Mēģiniet vēlreiz.",
       "expired": "Šīs pierakstīšanās derīgums ir beidzies.",
-      "display_title": "Ievadiet šo kodu lietotnē {app}"
+      "display_title": "Ievadiet šo kodu lietotnē {app}",
+      "display_warning": "Ievadiet to tikai lietotnē {app} šajā ierīcē. Nekad nevienam nedodiet šo kodu."
     },
     "oauth_completing": "Pabeidz pierakstīšanos...",
     "oauth_error": {

@@ -89,7 +89,8 @@
       "not_ready": "Slutför först inloggningen i webbläsaren.",
       "failed": "Det gick inte att logga in. Försök igen.",
       "expired": "Den här inloggningen har gått ut.",
-      "display_title": "Ange den här koden i {app}"
+      "display_title": "Ange den här koden i {app}",
+      "display_warning": "Ange den bara i {app} på den här enheten. Ge aldrig koden till någon."
     },
     "oauth_completing": "Slutför inloggning...",
     "oauth_error": {
