@@ -122,6 +122,17 @@ describe('conversation message text size', () => {
     expect(body.style.marginInline).toBe('auto');
   });
 
+  it('monospace plain text gets a column of 80 of its characters', () => {
+    useSettingsStore.setState({ readingWidth: 'comfortable', plainTextFont: 'mono' } as never);
+    try {
+      show([mail('a', { htmlBody: [], textBody: [{ partId: '1', type: 'text/plain' }], bodyValues: { '1': { value: 'just text' } } })]);
+      const body = screen.getByText('just text').closest('[data-plugin-source="email-body"]') as HTMLElement;
+      expect(body.style.maxWidth).toBe('80ch');
+    } finally {
+      useSettingsStore.setState({ plainTextFont: 'sans' } as never);
+    }
+  });
+
   it('plain text fills the card when the reading width is centered', () => {
     useSettingsStore.setState({ readingWidth: 'centered' } as never);
     show([mail('a', { htmlBody: [], textBody: [{ partId: '1', type: 'text/plain' }], bodyValues: { '1': { value: 'just text' } } })]);

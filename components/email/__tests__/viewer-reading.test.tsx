@@ -317,6 +317,17 @@ describe('reading width', () => {
     expect(body.style.marginInline).toBe('auto');
   });
 
+  it('gives monospace plain text a column of 80 of its characters', async () => {
+    useSettingsStore.setState({ readingWidth: 'comfortable', plainTextFont: 'mono' } as never);
+    try {
+      await show(message({ text: 'Plain words here' }));
+      const body = screen.getByText('Plain words here').closest('.email-content-text') as HTMLElement;
+      expect(body.style.maxWidth).toBe('80ch');
+    } finally {
+      useSettingsStore.setState({ plainTextFont: 'sans' } as never);
+    }
+  });
+
   it('centres the reader view text at about 80 characters a line when comfortable', async () => {
     useSettingsStore.setState({ readingWidth: 'comfortable' } as never);
     await show(message({ html: '<p>Read this in peace.</p>' }));

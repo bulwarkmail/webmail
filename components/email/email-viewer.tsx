@@ -11,7 +11,7 @@ import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { mailLanguage } from "@/lib/mail-language";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { pauseAnimatedImages } from "@/lib/animated-images";
-import { applyMailTextSize, mailFitOptions, READING_MEASURE } from "@/lib/mail-reading";
+import { applyMailTextSize, mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
@@ -6184,7 +6184,7 @@ export function EmailViewer({
                 style={{
                   ...(plainTextFont === 'mono' && { fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace' }),
                   fontSize: reading.plainFontSize(14),
-                  ...(reading.comfortableWidth && { maxWidth: READING_MEASURE, marginInline: 'auto' }),
+                  ...(reading.comfortableWidth && { maxWidth: plainReadingMeasure(plainTextFont === 'mono'), marginInline: 'auto' }),
                   lineHeight: '1.6',
                   wordBreak: 'break-word',
                   whiteSpace: 'pre-wrap',

@@ -48,7 +48,16 @@ export function plainBodyFontSize(basePx: number, mailTextScale: number, fontSiz
   return minPx > 0 ? `max(${size}, ${minPx}px)` : size;
 }
 
+/**
+ * The column for "About 80 characters". A `ch` is the width of a 0, wider
+ * than most letters, so 60ch holds about 80 of them in a proportional font.
+ */
 export const READING_MEASURE = '60ch';
+
+/** The column for plain text: in a monospace font every character is a `ch`. */
+export function plainReadingMeasure(mono: boolean): string {
+  return mono ? '80ch' : READING_MEASURE;
+}
 
 /**
  * Widest the message card gets with the reading width at about 80
