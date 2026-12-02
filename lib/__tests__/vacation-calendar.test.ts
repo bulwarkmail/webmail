@@ -180,6 +180,7 @@ describe('syncVacationBlock', () => {
 describe('the sync scheduler', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     resetVacationCalendarSync();
     useSettingsStore.setState({ vacationBlockCalendar: true, vacationCalendarBlocks: {} });
   });
@@ -278,6 +279,7 @@ describe('resolveBlockSetting', () => {
 describe('the sync scheduler with several accounts', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     resetVacationCalendarSync();
     useSettingsStore.setState({ vacationBlockCalendar: true, vacationCalendarBlocks: {} });
   });
