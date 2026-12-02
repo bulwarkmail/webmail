@@ -72,7 +72,7 @@ import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { EdgeDrawer } from "@/components/layout/edge-drawer";
 import { descriptionWithNote } from "@/lib/calendar-description";
-import { filterTasksByCalendars, taskSeriesId } from "@/lib/calendar-tasks";
+import { filterTasksByCalendars } from "@/lib/calendar-tasks";
 import { withoutUnsubscribedShares } from "@/lib/calendar-visibility";
 import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/lib/recurrence-instances";
 import { deleteOccurrence, movedEvent, saveOccurrenceEdit, whenAfterMove, type EventEditorState } from "@/lib/recurrence-scope-edit";
@@ -149,13 +149,15 @@ import { CalendarPrint, type CalendarPrintContent } from "@/components/calendar/
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { requestPrint, usePrintStore } from "@/stores/print-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { isRecurringTask, executeTaskScopeAction, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 
-// `fromEditor`: asked on the way out of the event editor, which stays open
-// until a scope is picked, so Cancel goes back to it with the changes.
+// `fromEditor`: asked on the way out of the event or task editor, which stays
+// open until a scope is picked, so Cancel goes back to it with the changes.
 type PendingScopeAction =
   | { type: "edit"; event: CalendarEvent; updates: Partial<CalendarEvent>; editor?: EventEditorState; sendScheduling?: boolean; fromEditor?: boolean; note?: string }
   | { type: "delete"; event: CalendarEvent; sendScheduling?: boolean; fromEditor?: boolean }
-  | { type: "rsvp"; event: CalendarEvent; participantId: string; status: CalendarParticipant["participationStatus"]; sentBy?: string };
+  | { type: "rsvp"; event: CalendarEvent; participantId: string; status: CalendarParticipant["participationStatus"]; sentBy?: string }
+  | PendingTaskScopeAction;
 
 /**
  * Who a drag or resize of `event` reaches (#1752): the user as its
@@ -924,10 +926,9 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
 
   const openEditTaskModal = useCallback((task: CalendarTask) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
-    // An occurrence or listed series opens the raw task it repeats.
-    const seriesId = taskSeriesId(task);
-    const master = useTaskStore.getState().tasks.find((t) => t.id === seriesId) ?? task;
-    setEditTask(master);
+    // The occurrence itself: the scope dialog needs its recurrenceId; saving
+    // finds the series through seriesId.
+    setEditTask(task);
     setShowTaskModal(true);
   }), [closeEventPanelForTask, whenEditorsDiscarded]);
 
@@ -952,6 +953,10 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   // form stays open with what was typed.
   const handleSaveTask = useCallback(async (data: Partial<import("@/lib/jmap/types").CalendarTask>) => {
     if (!client) return false;
+    if (editTask && isRecurringTask(editTask)) {
+      setPendingScopeAction({ type: "edit_task", task: editTask, updates: data, fromEditor: true });
+      return false;
+    }
     let saved: boolean;
     try {
       saved = editTask
@@ -971,7 +976,15 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   // A task delete can't be taken back: ask first (R3), then say how it went.
   const handleDeleteTask = useCallback(async (id: string) => {
     if (!client) return;
-    const task = taskStore.tasks.find((x) => x.id === id);
+    const task = editTask?.id === id ? editTask : taskStore.tasks.find((x) => x.id === id);
+    if (task && isRecurringTask(task)) {
+      setPendingScopeAction({
+        type: "delete_task",
+        task,
+        fromEditor: showTaskModal && editTask?.id === task.id,
+      });
+      return;
+    }
     const ok = await confirmAction({
       title: t("delete_dialog.task_title"),
       message: t("delete_dialog.task_message", { title: task?.title || t("tasks.no_title") }),
@@ -989,7 +1002,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     toast.success(t("notifications.task_deleted"));
     setShowTaskModal(false);
     setEditTask(null);
-  }, [client, taskStore, confirmAction, describeError, t]);
+  }, [client, editTask, showTaskModal, taskStore, confirmAction, describeError, t]);
 
   // Del and the list's right-click Delete (pim-p3-10): at once, with Undo instead of a
   // question, as Mail does. Undo makes the task again from what it held.
@@ -1729,6 +1742,23 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       await submitRsvp(event.id, participantId, status, scope === "this" ? "occurrence" : "series", sentBy);
       return;
     }
+    if (pendingScopeAction.type === "edit_task" || pendingScopeAction.type === "delete_task") {
+      const action = pendingScopeAction;
+      setPendingScopeAction(null);
+      try {
+        // false: a plugin stopped it and said why; keep the editor open.
+        if (!(await executeTaskScopeAction(client, taskStore, action, scope))) return;
+        if (action.fromEditor) {
+          setShowTaskModal(false);
+          setEditTask(null);
+        }
+        toast.success(t(action.type === "delete_task" ? "notifications.task_deleted" : "notifications.task_updated"));
+      } catch (error) {
+        debug.error("Failed to execute task scope action:", error);
+        toast.error(describeError(error, t(action.type === "delete_task" ? "notifications.task_delete_error" : "notifications.task_save_error")));
+      }
+      return;
+    }
     const { type, event, sendScheduling, fromEditor } = pendingScopeAction;
     const updates = type === "edit" ? pendingScopeAction.updates : undefined;
     const editor = type === "edit" ? pendingScopeAction.editor : undefined;
@@ -1789,7 +1819,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       }
       toast.error(describeError(error, t(type === "delete" ? "notifications.event_delete_error" : "notifications.event_error")));
     }
-  }, [client, pendingScopeAction, updateEvent, deleteEvent, createEvent, findMasterEvent, userEmailsFor, resolveContactName, refetchCurrentRange, submitRsvp, describeError, t, tOffline]);
+  }, [client, pendingScopeAction, taskStore, updateEvent, deleteEvent, createEvent, findMasterEvent, userEmailsFor, resolveContactName, refetchCurrentRange, submitRsvp, describeError, t, tOffline]);
 
   // When a moved event happens, as the move question names it: its day,
   // and its times for a timed one.
@@ -3179,12 +3209,27 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       {renderWebcalAccountPicker()}
       <RecurrenceScopeDialog
         isOpen={!!pendingScopeAction}
-        actionType={pendingScopeAction?.type || "edit"}
+        actionType={
+          pendingScopeAction?.type === "delete" || pendingScopeAction?.type === "delete_task"
+            ? "delete"
+            : pendingScopeAction?.type === "rsvp"
+            ? "rsvp"
+            : "edit"
+        }
+        itemType={
+          pendingScopeAction?.type === "edit_task" || pendingScopeAction?.type === "delete_task"
+            ? "task"
+            : "event"
+        }
         note={pendingScopeAction?.type === "delete" && pendingScopeAction.sendScheduling
           && userOrganizes(pendingScopeAction.event, userEmailsFor(pendingScopeAction.event))
           ? t("participants.cancel_notification")
           : pendingScopeAction?.type === "edit" ? pendingScopeAction.note : undefined}
-        eventTitle={pendingScopeAction?.event.title || t("events.no_title")}
+        eventTitle={
+          pendingScopeAction?.type === "edit_task" || pendingScopeAction?.type === "delete_task"
+            ? pendingScopeAction.task.title || t("tasks.no_title")
+            : pendingScopeAction?.event.title || t("events.no_title")
+        }
         onSelect={handleScopeSelect}
         onClose={() => setPendingScopeAction(null)}
       />

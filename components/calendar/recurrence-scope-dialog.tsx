@@ -12,11 +12,12 @@ export type RecurrenceEditScope = "this" | "this_and_future" | "all";
 interface RecurrenceScopeDialogProps {
   isOpen: boolean;
   actionType: "edit" | "delete" | "rsvp";
+  itemType?: "event" | "task";
   onSelect: (scope: RecurrenceEditScope) => void;
   onClose: () => void;
   /** A line under the question, e.g. that the participants get a cancellation. */
   note?: string;
-  /** The series' title: a delete says which of its events go (R3). */
+  /** The series' title: a delete says which of its occurrences go (R3). */
   eventTitle?: string;
 }
 
@@ -29,6 +30,7 @@ const DELETE_MESSAGES: Record<RecurrenceEditScope, string> = {
 export function RecurrenceScopeDialog({
   isOpen,
   actionType,
+  itemType = "event",
   onSelect,
   onClose,
   note,
@@ -48,19 +50,23 @@ export function RecurrenceScopeDialog({
 
   const isDelete = actionType === "delete";
   const isRsvp = actionType === "rsvp";
+  const isTask = itemType === "task";
 
   // An attendee cannot split the organizer's series, so an answer covers
   // one occurrence or all of them.
   const options: { value: RecurrenceEditScope; label: string }[] = [
-    { value: "this", label: t("this_event") },
-    ...(isRsvp ? [] : [{ value: "this_and_future" as const, label: t("this_and_future") }]),
-    { value: "all", label: t("all_events") },
+    { value: "this", label: t(isTask ? "this_task" : "this_event") },
+    ...(isRsvp ? [] : [{ value: "this_and_future" as const, label: t(isTask ? "this_and_future_tasks" : "this_and_future") }]),
+    { value: "all", label: t(isTask ? "all_tasks" : "all_events") },
   ];
   // The choice outlives the dialog closing; fall back when it is not offered.
-  const choice = options.some((option) => option.value === selected) ? selected : "this";
+  const choice = options.some((option) => option.value === selected) ? selected : options[0].value;
+  const title = isDelete
+    ? t(isTask ? "delete_task_question" : "delete_question")
+    : isRsvp ? t("rsvp_title") : t(isTask ? "edit_task_title" : "edit_title");
 
   return (
-    <ModalWindow title={isDelete ? t("delete_question") : isRsvp ? t("rsvp_title") : t("edit_title")} onClose={onClose}>
+    <ModalWindow title={title} onClose={onClose}>
       <div data-modal-backdrop="" className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center z-[60] p-4 animate-in fade-in duration-150">
         <div
           ref={dialogRef}
@@ -83,13 +89,13 @@ export function RecurrenceScopeDialog({
               </div>
               <div>
                 <h2 id={`${id}-title`} className="text-lg font-semibold">
-                  {isDelete ? t("delete_question") : isRsvp ? t("rsvp_title") : t("edit_title")}
+                  {title}
                 </h2>
                 {/* A delete says what goes with the chosen scope, and that it is for good. */}
                 <p id={`${id}-desc`} className="text-sm text-muted-foreground mt-1" aria-live="polite">
                   {isDelete
                     ? t(DELETE_MESSAGES[choice], { title: eventTitle })
-                    : isRsvp ? t("rsvp_description") : t("description")}
+                    : isRsvp ? t("rsvp_description") : t(isTask ? "task_description" : "description")}
                 </p>
                 {note && <p className="text-sm text-muted-foreground mt-1">{note}</p>}
               </div>

@@ -32,4 +32,19 @@ describe('RecurrenceScopeDialog', () => {
     expect(dialog).toHaveAccessibleDescription('description');
     expect(screen.getByRole('button', { name: 'save' })).toBeInTheDocument();
   });
+
+  it('uses task wording when itemType is task', () => {
+    const { rerender } = render(
+      <RecurrenceScopeDialog isOpen actionType="edit" itemType="task" eventTitle="Bins" onSelect={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole('dialog', { name: 'edit_task_title' })).toHaveAccessibleDescription('task_description');
+    expect(screen.getByLabelText('this_task')).toBeInTheDocument();
+    expect(screen.getByLabelText('this_and_future_tasks')).toBeInTheDocument();
+    expect(screen.getByLabelText('all_tasks')).toBeInTheDocument();
+
+    rerender(
+      <RecurrenceScopeDialog isOpen actionType="delete" itemType="task" eventTitle="Bins" onSelect={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole('dialog', { name: 'delete_task_question' })).toHaveAccessibleDescription('delete_this_message(Bins)');
+  });
 });
