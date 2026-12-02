@@ -416,6 +416,8 @@ function LoginPageContent() {
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
   const [oauthMetadata, setOauthMetadata] = useState<OAuthMetadata | null>(null);
   const [oauthDiscoveryDone, setOauthDiscoveryDone] = useState(false);
+  /** Which server the metadata above is for: a kept account may be on another one. */
+  const [oauthDiscoveredFor, setOauthDiscoveredFor] = useState<string | null>(null);
   // The server refused the provider's metadata for naming another issuer: a
   // setting the admin has to fix, not an outage.
   const [oauthIssuerMismatch, setOauthIssuerMismatch] = useState(false);
@@ -806,6 +808,8 @@ function LoginPageContent() {
     setOauthDiscoveryDone(false);
     setOauthMetadata(null);
     setOauthIssuerMismatch(false);
+    setOauthDiscoveredFor(null);
+    const discovering = `${serverUrl}#${selectedServer?.id ?? ""}`;
     const controller = new AbortController();
     // Discover via our own origin rather than fetching the IdP's /.well-known/*
     // documents directly from the browser. A direct cross-origin discovery
@@ -824,11 +828,13 @@ function LoginPageContent() {
         setOauthMetadata(metadata);
         setOauthIssuerMismatch(issuerMismatch);
         setOauthDiscoveryDone(true);
+        setOauthDiscoveredFor(discovering);
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
         setOauthMetadata(null);
         setOauthDiscoveryDone(true);
+        setOauthDiscoveredFor(discovering);
       });
     return () => controller.abort();
   }, [serverOauthEnabled, serverUrl, effectiveOauthIssuerUrl, selectedServer?.id]);
@@ -930,6 +936,20 @@ function LoginPageContent() {
     autoSsoTriggered.current = true;
     startServerSideSso();
   }, [autoSsoEnabled, oauthOnly, oauthDiscoveryDone, oauthMetadata, passwordFallbackMode, ssoError, isAddAccountMode, isAuthenticated, jmapServers.length, startServerSideSso]);
+
+  // "Sign in again" on a kept account with OAUTH_ONLY: there is no password
+  // form to fill in, so it starts SSO for that account (#1934). Once the
+  // account is selected and its server's provider is known. handleOAuthLogin
+  // is defined below the early returns, hence the ref.
+  const [ssoForAccount, setSsoForAccount] = useState<string | null>(null);
+  const handleOAuthLoginRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    if (!ssoForAccount || reauthenticateAccount?.id !== ssoForAccount) return;
+    if (!LITE_OAUTH_AVAILABLE && (!oauthDiscoveryDone || oauthDiscoveredFor !== `${serverUrl}#${selectedServer?.id ?? ""}`)) return;
+    setSsoForAccount(null);
+    // No provider found: the page already says so where the SSO button would be.
+    if (LITE_OAUTH_AVAILABLE || oauthMetadata) void handleOAuthLoginRef.current?.();
+  }, [ssoForAccount, reauthenticateAccount?.id, oauthDiscoveryDone, oauthDiscoveredFor, serverUrl, selectedServer?.id, oauthMetadata]);
 
   // Lite on Stalwart: a link that names the account (?login_hint=) and an
   // account that signs in at an outside provider start that sign-in once,
@@ -1254,6 +1274,8 @@ function LoginPageContent() {
 
     window.location.href = authUrl.toString();
   };
+
+  handleOAuthLoginRef.current = handleOAuthLogin;
 
   /** What the user sees when a browser sign-in ends without one. Cancelling says nothing. */
   const showBrowserSignInOutcome = (outcome: DesktopBrowserSignInOutcome) => {
@@ -1951,6 +1973,7 @@ function LoginPageContent() {
                       setTotpCode("");
                       setAccessToken("");
                       clearError();
+                      if (oauthOnly && !passwordFallbackMode) setSsoForAccount(account.id);
                     }}>{tSidebar("sign_in_again")}</Button>
                     <Button type="button" variant="ghost" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} aria-label={t("remove_account_from_list", { username: account.username })} onClick={() => {
                       useAuthStore.getState().removeAccount(account.id);
