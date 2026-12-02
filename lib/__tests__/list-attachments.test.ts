@@ -36,8 +36,8 @@ describe('list requests', () => {
     await client.getSomeEmails(['m1']);
     await client.getEmails('inbox');
     expect(gets.length).toBeGreaterThanOrEqual(2);
-    // The drafts' conversations (#1798) are read with ids and thread ids only.
-    for (const args of gets.filter((g) => String(g.properties) !== 'id,threadId')) {
+    // The drafts' conversations (#1798, #1950) are read with ids, thread ids and mailboxes only.
+    for (const args of gets.filter((g) => String(g.properties) !== 'id,threadId,mailboxIds')) {
       expect(args.properties).not.toContain('attachments');
       expect(args.properties).toContain('blobId');
       expect(args.properties).toContain('hasAttachment');
