@@ -1,8 +1,9 @@
 import { render, act, fireEvent, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSettingsStore } from '@/stores/settings-store';
 
 // compose-p2-6: a reply saved as a draft was nowhere to be seen on the
 // message it answers. The reader shows it under the message, marked Draft,
@@ -92,5 +93,30 @@ describe('a reply draft under its message', () => {
     await renderViewer(null);
     expect(screen.queryByTestId('reply-draft')).toBeNull();
     expect(screen.getByPlaceholderText(/^quick_reply_to/)).toBeTruthy();
+  });
+});
+
+// #1937: Mountain View's reader had no place for the reply draft, so it
+// could only be reached from the Drafts folder.
+describe('a reply draft in Mountain View', () => {
+  beforeEach(() => useSettingsStore.setState({ interfaceLayout: 'mountain-view' }));
+  afterEach(() => useSettingsStore.setState({ interfaceLayout: 'default' }));
+
+  it('shows Draft with Edit and Discard', async () => {
+    const onEdit = vi.fn();
+    await renderViewer({ preview: 'my answer', onEdit, onDiscard: vi.fn() });
+    const card = screen.getByTestId('reply-draft');
+    expect(card.textContent).toContain('my answer');
+    fireEvent.click(screen.getByTestId('reply-draft-edit'));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it out while the reply is open in the conversation', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(<EmailViewer email={message} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onReply={vi.fn()}
+      replyDraft={{ preview: 'my answer', onEdit: vi.fn(), onDiscard: vi.fn() }} mvInlineComposer={<div data-testid="inline-reply" />} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    expect(screen.getByTestId('inline-reply')).toBeTruthy();
+    expect(screen.queryByTestId('reply-draft')).toBeNull();
   });
 });

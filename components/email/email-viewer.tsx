@@ -3911,7 +3911,27 @@ export function EmailViewer({
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
-  const showReplyDraft = !!email && !!replyDraft && !mvReplyRow && !replyComposerOpen && !isDraft && !isScheduled;
+  // Mountain View on a computer shows it above Reply, until it opens in place (#1937).
+  const showReplyDraft = !!email && !!replyDraft && !mvMobileViewer && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
+  const replyDraftCard = replyDraft && (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive shrink-0">
+        <File className="w-4 h-4" />
+        {tList('draft')}
+      </span>
+      <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{replyDraft.preview}</span>
+      <span className="flex shrink-0 gap-2">
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={replyDraft.onEdit} data-testid="reply-draft-edit">
+          <Pencil className="w-4 h-4" />
+          {t('edit_draft')}
+        </Button>
+        <Button variant="ghost" size="sm" className="gap-1.5" onClick={replyDraft.onDiscard} data-testid="reply-draft-discard">
+          <Trash2 className="w-4 h-4" />
+          {tComposer('discard')}
+        </Button>
+      </span>
+    </div>
+  );
   const showQuickReply = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder
     && (!effectiveEmailContent.isHtml || iframeReady);
   // The plain-text body, where reader-above-quote mounts between text and quote.
@@ -6227,6 +6247,13 @@ export function EmailViewer({
             </div>
           )}
 
+          {/* Mountain View: the reply already started, above Reply (#1937). */}
+          {showReplyDraft && replyDraft && mvViewer && (
+            <div data-testid="reply-draft" className="px-6 lg:ps-[80px] pt-6">
+              {replyDraftCard}
+            </div>
+          )}
+
           {/* Mountain View: Reply / Reply all / Forward as buttons under the message. */}
           {mvReplyRow && !mvAwaitingConversation && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled && !isBodyLoading && (effectiveEmailContent.isHtml ? iframeReady : true) && (
             <div
@@ -6249,25 +6276,9 @@ export function EmailViewer({
           )}
 
           {/* The reply already started on this message, as Gmail shows it. */}
-          {showReplyDraft && replyDraft && (
+          {showReplyDraft && replyDraft && !mvViewer && (
             <div ref={quickReplyBoxRef} data-quick-reply-box="" data-toast-avoid="bottom" data-testid="reply-draft" className="bg-background border-t border-border px-6 mt-auto" style={{ paddingBlock: 'var(--density-header-py)' }}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive shrink-0">
-                  <File className="w-4 h-4" />
-                  {tList('draft')}
-                </span>
-                <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{replyDraft.preview}</span>
-                <span className="flex shrink-0 gap-2">
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={replyDraft.onEdit} data-testid="reply-draft-edit">
-                    <Pencil className="w-4 h-4" />
-                    {t('edit_draft')}
-                  </Button>
-                  <Button variant="ghost" size="sm" className="gap-1.5" onClick={replyDraft.onDiscard} data-testid="reply-draft-discard">
-                    <Trash2 className="w-4 h-4" />
-                    {tComposer('discard')}
-                  </Button>
-                </span>
-              </div>
+              {replyDraftCard}
             </div>
           )}
 

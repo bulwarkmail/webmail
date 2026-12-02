@@ -3437,7 +3437,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // After a composer closed (it may have saved that very draft under a new
   // id) the drafts are read fresh.
   const resumeReplyDraft = async (open: Email | null, composerWasOpen: boolean, mode: 'reply' | 'replyAll' = 'reply'): Promise<boolean> => {
-    if (!client || !open || open.keywords?.$draft || mvShell || isScheduledView) return false;
+    if (!client || !open || open.keywords?.$draft || isScheduledView) return false;
     let found = replyDraft?.emailId === open.id ? replyDraft : null;
     // A phone's conversation holds its drafts in full.
     const phoneConversation = isMobile && conversationEmails.some((e) => e.id === open.id);
@@ -5816,12 +5816,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     });
   };
 
-  // The open message's reply draft (compose-p2-6). Not in Mountain View, which
-  // has its own conversation, nor on a phone, whose conversation lists drafts.
+  // The open message's reply draft (compose-p2-6), also in Mountain View,
+  // whose conversation leaves drafts out (#1937). Not on a phone, whose
+  // conversation lists them.
   const replyDraftMessageIds = String(selectedEmail?.messageId ?? '');
   useEffect(() => {
     const open = selectedEmail;
-    if (!client || !open || open.keywords?.$draft || mvShell || isMobile || isScheduledView || !replyDraftMessageIds) {
+    if (!client || !open || open.keywords?.$draft || isMobile || isScheduledView || !replyDraftMessageIds) {
       setReplyDraft(null);
       return;
     }
@@ -5852,7 +5853,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message and what can change its drafts
-  }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, mvShell, isMobile, isScheduledView]);
+  }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
   // A composer closing may have saved, sent or discarded a reply draft.
   const scanReplyDrafts = () => {
     const open = useEmailStore.getState().selectedEmail;
@@ -6038,9 +6039,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const isFocusedMailLayout = mailLayout === 'focus';
   const isHorizontalMailLayout = mailLayout === 'horizontal' && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a
-  // docked window instead of taking the reading pane.
+  // docked window instead of taking the reading pane. A reply, and a reply
+  // draft resumed on its message (#1937), opens in the conversation.
   const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
-    && (pendingDraft?.mode ?? composerMode) !== 'compose' && Boolean(selectedEmail);
+    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
+    && Boolean(selectedEmail);
   const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
   // Elsewhere on a computer a reply or forward docks under the message it
   // answers, which stays readable above it, as in Gmail and Outlook. Not

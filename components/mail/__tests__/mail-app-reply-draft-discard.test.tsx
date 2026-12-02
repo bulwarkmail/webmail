@@ -44,8 +44,9 @@ vi.mock('@/components/email/email-composer', () => ({
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onReply, onReplyAll, replyDraft }: { onReply: () => void; onReplyAll: (arg?: unknown) => void; replyDraft?: { onEdit: () => void } | null }) => (
+  EmailViewer: ({ onReply, onReplyAll, replyDraft, mvInlineComposer }: { onReply: () => void; onReplyAll: (arg?: unknown) => void; replyDraft?: { onEdit: () => void } | null; mvInlineComposer?: React.ReactNode }) => (
     <div data-testid="viewer">
+      {mvInlineComposer}
       <button onClick={() => onReply()}>stub reply</button>
       {/* As the reader's buttons did: the click event reaches the host. */}
       <button onClick={(event) => onReplyAll(event)}>stub reply all</button>
@@ -215,5 +216,24 @@ describe('Reply all on a message with a reply draft (compose-p3-3)', () => {
     expect(composer.getAttribute('data-to')).toBe('Ann <ann@example.org>, Carol <carol@example.org>');
     expect(composer.getAttribute('data-cc')).toBe('Dave <dave@example.org>');
     expect(composer.getAttribute('data-kind')).toBe('replyAll');
+  });
+});
+
+// #1937: Mountain View left the reply draft out of the conversation and
+// Reply started a second one.
+describe('a reply draft in Mountain View (#1937)', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
+    server.drafts = [DRAFT];
+  });
+
+  it('shows the draft on its message, and Reply opens it in the conversation', async () => {
+    render(<MailApp />);
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('stub reply'));
+    await waitFor(() => expect(composerDraft()).toBe('d1'));
+    // In the conversation, as a new reply opens, not in a window over the list.
+    expect(screen.getByTestId('stub-composer').closest('[data-testid="viewer"]')).not.toBeNull();
   });
 });
