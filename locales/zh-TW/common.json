@@ -6061,6 +6061,7 @@
     "update": "更新已儲存的搜尋",
     "name": "搜尋名稱",
     "rename": "重新命名已儲存的搜尋",
+    "rename_item": "重新命名…",
     "delete": "刪除已儲存的搜尋",
     "confirm_delete": "要刪除已儲存的搜尋「{name}」嗎？",
     "actions": "「{name}」的操作",

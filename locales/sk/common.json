@@ -6061,6 +6061,7 @@
     "update": "Aktualizovať uložené vyhľadávanie",
     "name": "Názov vyhľadávania",
     "rename": "Premenovať uložené vyhľadávanie",
+    "rename_item": "Premenovať…",
     "delete": "Odstrániť uložené vyhľadávanie",
     "confirm_delete": "Odstrániť uložené vyhľadávanie „{name}“?",
     "actions": "Akcie pre {name}",

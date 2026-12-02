@@ -5741,6 +5741,7 @@
     "update": "Aggiorna ricerca salvata",
     "name": "Nome della ricerca",
     "rename": "Rinomina ricerca salvata",
+    "rename_item": "Rinomina…",
     "delete": "Elimina ricerca salvata",
     "confirm_delete": "Eliminare la ricerca salvata «{name}»?",
     "actions": "Azioni per {name}",

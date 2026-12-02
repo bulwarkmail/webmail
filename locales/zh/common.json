@@ -5741,6 +5741,7 @@
     "update": "更新已保存的搜索",
     "name": "搜索名称",
     "rename": "重命名已保存的搜索",
+    "rename_item": "重命名…",
     "delete": "删除已保存的搜索",
     "confirm_delete": "删除已保存的搜索“{name}”？",
     "actions": "“{name}”的操作",

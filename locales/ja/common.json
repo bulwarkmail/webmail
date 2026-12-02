@@ -5741,6 +5741,7 @@
     "update": "保存済みの検索を更新",
     "name": "検索名",
     "rename": "保存済みの検索の名前を変更",
+    "rename_item": "名前を変更…",
     "delete": "保存済みの検索を削除",
     "confirm_delete": "保存済みの検索「{name}」を削除しますか？",
     "actions": "「{name}」の操作",

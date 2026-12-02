@@ -94,7 +94,7 @@ test('saved searches replay their criteria and sync create, update, rename and d
     await page.getByLabel('Subject', { exact: true }).fill(`Updated ${subject}`);
     await sync(page, 'POST', alice.email, () => page.getByRole('button', { name: 'Update saved search' }).click());
     await page.getByRole('button', { name: `Actions for ${searchName}` }).click();
-    await page.getByRole('menuitem', { name: 'Rename saved search' }).click();
+    await page.getByRole('menuitem', { name: 'Rename…' }).click();
     await sync(page, 'POST', alice.email, () => nameSearch(page, 'Rename saved search', renamed));
 
     await sync(other, 'GET', alice.email, () => other.reload());

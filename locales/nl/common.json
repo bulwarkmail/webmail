@@ -5741,6 +5741,7 @@
     "update": "Opgeslagen zoekopdracht bijwerken",
     "name": "Naam van de zoekopdracht",
     "rename": "Opgeslagen zoekopdracht hernoemen",
+    "rename_item": "Hernoemen…",
     "delete": "Opgeslagen zoekopdracht verwijderen",
     "confirm_delete": "Opgeslagen zoekopdracht ‘{name}’ verwijderen?",
     "actions": "Acties voor {name}",

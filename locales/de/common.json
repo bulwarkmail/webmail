@@ -5741,6 +5741,7 @@
     "update": "Gespeicherte Suche aktualisieren",
     "name": "Name der Suche",
     "rename": "Gespeicherte Suche umbenennen",
+    "rename_item": "Umbenennen…",
     "delete": "Gespeicherte Suche löschen",
     "confirm_delete": "Die gespeicherte Suche „{name}“ löschen?",
     "actions": "Aktionen für {name}",

@@ -6061,6 +6061,7 @@
     "update": "Oppdater lagret søk",
     "name": "Navn på søket",
     "rename": "Gi lagret søk nytt navn",
+    "rename_item": "Gi nytt navn…",
     "delete": "Slett lagret søk",
     "confirm_delete": "Vil du slette det lagrede søket «{name}»?",
     "actions": "Handlinger for {name}",

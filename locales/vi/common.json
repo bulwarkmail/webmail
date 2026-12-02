@@ -6073,6 +6073,7 @@
     "update": "Cập nhật tìm kiếm đã lưu",
     "name": "Tên tìm kiếm",
     "rename": "Đổi tên tìm kiếm đã lưu",
+    "rename_item": "Đổi tên…",
     "delete": "Xóa tìm kiếm đã lưu",
     "confirm_delete": "Xóa tìm kiếm đã lưu “{name}”?",
     "actions": "Thao tác cho {name}",

@@ -6069,6 +6069,7 @@
     "update": "Oppdater lagra søk",
     "name": "Namn på søket",
     "rename": "Gje lagra søk nytt namn",
+    "rename_item": "Gi nytt namn …",
     "delete": "Slett lagra søk",
     "confirm_delete": "Vil du slette det lagra søket «{name}»?",
     "actions": "Handlingar for {name}",

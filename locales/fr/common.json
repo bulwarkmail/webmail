@@ -5741,6 +5741,7 @@
     "update": "Mettre à jour la recherche enregistrée",
     "name": "Nom de la recherche",
     "rename": "Renommer la recherche enregistrée",
+    "rename_item": "Renommer…",
     "delete": "Supprimer la recherche enregistrée",
     "confirm_delete": "Supprimer la recherche enregistrée « {name} » ?",
     "actions": "Actions pour {name}",

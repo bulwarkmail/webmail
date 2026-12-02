@@ -6061,6 +6061,7 @@
     "update": "Update saved search",
     "name": "Search name",
     "rename": "Rename saved search",
+    "rename_item": "Rename…",
     "delete": "Delete saved search",
     "confirm_delete": "Delete the saved search “{name}”?",
     "actions": "Actions for {name}",

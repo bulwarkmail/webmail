@@ -6061,6 +6061,7 @@
     "update": "Actualizează căutarea salvată",
     "name": "Numele căutării",
     "rename": "Redenumește căutarea salvată",
+    "rename_item": "Redenumire…",
     "delete": "Șterge căutarea salvată",
     "confirm_delete": "Ștergi căutarea salvată „{name}”?",
     "actions": "Acțiuni pentru {name}",

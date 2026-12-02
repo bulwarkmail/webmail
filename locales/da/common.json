@@ -6061,6 +6061,7 @@
     "update": "Opdater gemt søgning",
     "name": "Søgningens navn",
     "rename": "Omdøb gemt søgning",
+    "rename_item": "Omdøb…",
     "delete": "Slet gemt søgning",
     "confirm_delete": "Vil du slette den gemte søgning »{name}«?",
     "actions": "Handlinger for {name}",

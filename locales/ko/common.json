@@ -5741,6 +5741,7 @@
     "update": "저장된 검색 업데이트",
     "name": "검색 이름",
     "rename": "저장된 검색 이름 바꾸기",
+    "rename_item": "이름 바꾸기…",
     "delete": "저장된 검색 삭제",
     "confirm_delete": "저장된 검색 ‘{name}’을 삭제하시겠습니까?",
     "actions": "{name} 작업",

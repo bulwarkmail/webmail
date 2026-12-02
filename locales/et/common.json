@@ -6061,6 +6061,7 @@
     "update": "Uuenda salvestatud otsingut",
     "name": "Otsingu nimi",
     "rename": "Nimeta salvestatud otsing ümber",
+    "rename_item": "Nimeta ümber…",
     "delete": "Kustuta salvestatud otsing",
     "confirm_delete": "Kas kustutada salvestatud otsing „{name}“?",
     "actions": "Toimingud: {name}",

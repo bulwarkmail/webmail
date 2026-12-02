@@ -6061,6 +6061,7 @@
     "update": "Mentett keresés frissítése",
     "name": "Keresés neve",
     "rename": "Mentett keresés átnevezése",
+    "rename_item": "Átnevezés…",
     "delete": "Mentett keresés törlése",
     "confirm_delete": "Törli a(z) „{name}” mentett keresést?",
     "actions": "Műveletek: {name}",

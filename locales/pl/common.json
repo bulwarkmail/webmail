@@ -5741,6 +5741,7 @@
     "update": "Zaktualizuj zapisane wyszukiwanie",
     "name": "Nazwa wyszukiwania",
     "rename": "Zmień nazwę zapisanego wyszukiwania",
+    "rename_item": "Zmień nazwę…",
     "delete": "Usuń zapisane wyszukiwanie",
     "confirm_delete": "Usunąć zapisane wyszukiwanie „{name}”?",
     "actions": "Działania dla {name}",

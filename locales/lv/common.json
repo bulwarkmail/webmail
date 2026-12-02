@@ -5741,6 +5741,7 @@
     "update": "Atjaunināt saglabāto meklējumu",
     "name": "Meklējuma nosaukums",
     "rename": "Pārdēvēt saglabāto meklējumu",
+    "rename_item": "Pārsaukt…",
     "delete": "Dzēst saglabāto meklējumu",
     "confirm_delete": "Vai dzēst saglabāto meklējumu „{name}”?",
     "actions": "Darbības ar {name}",

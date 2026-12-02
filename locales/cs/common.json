@@ -5741,6 +5741,7 @@
     "update": "Aktualizovat uložené hledání",
     "name": "Název hledání",
     "rename": "Přejmenovat uložené hledání",
+    "rename_item": "Přejmenovat…",
     "delete": "Smazat uložené hledání",
     "confirm_delete": "Smazat uložené hledání „{name}“?",
     "actions": "Akce pro {name}",

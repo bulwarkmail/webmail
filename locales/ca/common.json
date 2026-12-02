@@ -6061,6 +6061,7 @@
     "update": "Actualitza la cerca desada",
     "name": "Nom de la cerca",
     "rename": "Canvia el nom de la cerca desada",
+    "rename_item": "Canvia el nom…",
     "delete": "Suprimeix la cerca desada",
     "confirm_delete": "Vols suprimir la cerca desada «{name}»?",
     "actions": "Accions per a {name}",

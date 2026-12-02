@@ -6076,6 +6076,7 @@
     "update": "Uppdatera sparad sökning",
     "name": "Sökningens namn",
     "rename": "Byt namn på sparad sökning",
+    "rename_item": "Byt namn…",
     "delete": "Ta bort sparad sökning",
     "confirm_delete": "Vill du ta bort den sparade sökningen ”{name}”?",
     "actions": "Åtgärder för {name}",

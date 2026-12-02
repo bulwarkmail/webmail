@@ -6061,6 +6061,7 @@
     "update": "Kayıtlı aramayı güncelle",
     "name": "Arama adı",
     "rename": "Kayıtlı aramayı yeniden adlandır",
+    "rename_item": "Yeniden adlandır…",
     "delete": "Kayıtlı aramayı sil",
     "confirm_delete": "“{name}” adlı kayıtlı arama silinsin mi?",
     "actions": "{name} için işlemler",

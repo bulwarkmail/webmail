@@ -5741,6 +5741,7 @@
     "update": "Actualizar búsqueda guardada",
     "name": "Nombre de la búsqueda",
     "rename": "Cambiar el nombre de la búsqueda guardada",
+    "rename_item": "Renombrar…",
     "delete": "Eliminar búsqueda guardada",
     "confirm_delete": "¿Eliminar la búsqueda guardada «{name}»?",
     "actions": "Acciones para {name}",
