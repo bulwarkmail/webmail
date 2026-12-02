@@ -17,6 +17,8 @@ export interface EmailDarkModeEngine {
   flipFilterMatrix(canvas: Rgba): number[];
   hasImage(backgroundImage: string): boolean;
   apply(doc: Document, options?: EmailDarkModeEngineOptions): Promise<void>;
+  /** Puts the mail's own values back on what apply changed; returns a function that brings the dark ones back. */
+  showAsSent(doc: Document): () => void;
 }
 
 declare const createEmailDarkModeEngine: () => EmailDarkModeEngine;

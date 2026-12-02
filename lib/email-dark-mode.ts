@@ -86,4 +86,31 @@ export interface EmailDarkModeOptions {
  */
 export function applyEmailDarkMode(doc: Document, options: EmailDarkModeOptions = {}): void {
   void engine.apply(doc, options);
+  copyAsSent(doc);
+}
+
+const copyWired = new WeakSet<Document>();
+
+/**
+ * Copied text takes the mail's own colours, not the dark ones (#1948).
+ * Browsers put the selection's colours into the clipboard, so a paste into a
+ * reply carried light grey text to readers in light mode. The copy listener
+ * puts the sent colours back, the browser copies right after it returns, and
+ * the dark ones come back before the next paint. WebKit runs no listener in
+ * the reader frame, so Safari still copies the dark colours.
+ */
+function copyAsSent(doc: Document): void {
+  if (copyWired.has(doc)) return;
+  copyWired.add(doc);
+  let pending = false;
+  doc.addEventListener('copy', () => {
+    if (pending) return;
+    pending = true;
+    const restore = engine.showAsSent(doc);
+    // Not a microtask: those run before the browser's own copy.
+    requestAnimationFrame(() => {
+      pending = false;
+      restore();
+    });
+  }, true);
 }

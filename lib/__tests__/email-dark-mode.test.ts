@@ -711,6 +711,51 @@ describe('applyEmailDarkMode', () => {
     expect([bgOf(doc.getElementById('a')!), colorOf(doc.getElementById('t')!)]).toEqual(once);
   });
 
+  // #1948: the browser copies the colours the selection has at that moment.
+  describe('on copy', () => {
+    const frames: FrameRequestCallback[] = [];
+    const copy = (doc: Document, read: () => void) => {
+      doc.addEventListener('copy', read, { once: true });
+      doc.dispatchEvent(new (doc.defaultView as unknown as typeof window).Event('copy', { bubbles: true }));
+    };
+    const nextFrame = () => frames.splice(0).forEach((frame) => frame(0));
+    const mail = () => render('<div id="card" style="background-color:#fff"><p id="p" style="color:#1a1a1a">Hello</p></div>');
+
+    afterEach(() => {
+      frames.length = 0;
+      vi.restoreAllMocks();
+    });
+    const holdFrames = () => vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+
+    it('hands the browser the mail\'s own colours and shows the dark ones again by the next frame', () => {
+      holdFrames();
+      const doc = mail();
+      const p = doc.getElementById('p')!;
+      const card = doc.getElementById('card')!;
+      const dark = [colorOf(p), bgOf(card)];
+      expect(dark[0]).not.toEqual(c('rgb(26, 26, 26)'));
+
+      let copied: Rgba[] = [];
+      copy(doc, () => { copied = [colorOf(p), bgOf(card)]; });
+      expect(copied).toEqual([c('rgb(26, 26, 26)'), WHITE]);
+      expect(p.style.getPropertyPriority('color')).toBe('');
+
+      nextFrame();
+      expect([colorOf(p), bgOf(card)]).toEqual(dark);
+    });
+
+    it('stays dark after two copies within one frame', () => {
+      holdFrames();
+      const doc = mail();
+      const p = doc.getElementById('p')!;
+      const dark = colorOf(p);
+      copy(doc, () => {});
+      copy(doc, () => {});
+      nextFrame();
+      expect(colorOf(p)).toEqual(dark);
+    });
+  });
+
   const onCanvas = (canvas: Rgba, body: string) => {
     const doc = frameDoc();
     doc.body.innerHTML = body;
