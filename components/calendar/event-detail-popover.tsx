@@ -159,6 +159,64 @@ function EventDescription({ text, showMore, showLess }: { text: string; showMore
   );
 }
 
+/** How many participants the popover lists before the "+N more" button. */
+const PARTICIPANTS_SHOWN = 5;
+
+/**
+ * The first participants, with a "+N more" button that opens the whole list
+ * in place (#1940). A long list scrolls inside its own box.
+ */
+function EventParticipantList({
+  participants,
+  organizerRole,
+  optionalRole,
+  moreLabel,
+  showLess,
+}: {
+  participants: ReturnType<typeof getParticipantList>;
+  organizerRole: string;
+  optionalRole: string;
+  moreLabel: (count: number) => string;
+  showLess: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const hidden = participants.length - PARTICIPANTS_SHOWN;
+  const shown = expanded || hidden <= 0 ? participants : participants.slice(0, PARTICIPANTS_SHOWN);
+  return (
+    <>
+      <ul
+        data-testid="event-popover-participants"
+        className={cn("mt-1 space-y-0.5", expanded && hidden > 0 && "max-h-48 overflow-y-auto pe-1")}
+      >
+        {shown.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-2 text-xs">
+            <span dir="auto" className="truncate text-foreground" title={p.email}>
+              {p.name || p.email}
+              {p.isOrganizer && (
+                <span className="text-muted-foreground ms-1">({organizerRole})</span>
+              )}
+              {p.optional && (
+                <span className="text-muted-foreground ms-1">({optionalRole})</span>
+              )}
+            </span>
+            <ParticipantStatusBadge status={p.status} className="text-[0.625rem]" />
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="mt-0.5 text-xs font-medium text-primary hover:underline"
+        >
+          {expanded ? showLess : moreLabel(hidden)}
+        </button>
+      )}
+    </>
+  );
+}
+
 function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
   if (!event.recurrenceRules?.length) return null;
   return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
@@ -644,31 +702,14 @@ export function EventDetailPopover({
               <span className="text-muted-foreground">
                 {t("participants.count", { count: participants.length })}
               </span>
-              <div className="mt-1 space-y-0.5">
-                {participants.slice(0, 5).map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span dir="auto" className="truncate text-foreground" title={p.email}>
-                      {p.name || p.email}
-                      {p.isOrganizer && (
-                        <span className="text-muted-foreground ms-1">
-                          ({t("participants.organizer_role")})
-                        </span>
-                      )}
-                      {p.optional && (
-                        <span className="text-muted-foreground ms-1">
-                          ({t("participants.optional_role")})
-                        </span>
-                      )}
-                    </span>
-                    <ParticipantStatusBadge status={p.status} className="text-[0.625rem]" />
-                  </div>
-                ))}
-                {participants.length > 5 && (
-                  <span className="text-xs text-muted-foreground">
-                    +{participants.length - 5}
-                  </span>
-                )}
-              </div>
+              <EventParticipantList
+                key={event.id}
+                participants={participants}
+                organizerRole={t("participants.organizer_role")}
+                optionalRole={t("participants.optional_role")}
+                moreLabel={(count) => t("events.more", { count })}
+                showLess={t("events.show_less")}
+              />
             </div>
           </div>
         )}
