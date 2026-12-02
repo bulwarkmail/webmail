@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "输入浏览器中显示的代码",
+      "code_label": "代码",
+      "continue": "继续",
+      "cancel": "取消",
+      "start_again": "重新开始",
+      "wrong_code": "代码错误。还剩 {count, plural, other {# 次}}机会。",
+      "not_ready": "请先在浏览器中完成登录。",
+      "failed": "无法登录。请重试。",
+      "expired": "此次登录已过期。",
+      "display_title": "在 {app} 中输入此代码"
+    },
     "oauth_completing": "正在完成登录…",
     "oauth_error": {
       "title": "认证失败",

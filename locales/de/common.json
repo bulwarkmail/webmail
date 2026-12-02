@@ -79,6 +79,18 @@
       "confirm": "An die App übergeben",
       "cancel": "Im Webmail bleiben"
     },
+    "web_app": {
+      "entry_title": "Code aus dem Browser eingeben",
+      "code_label": "Code",
+      "continue": "Weiter",
+      "cancel": "Abbrechen",
+      "start_again": "Neu beginnen",
+      "wrong_code": "Falscher Code. {count, plural, one {Noch # Versuch} other {Noch # Versuche}}.",
+      "not_ready": "Schließe zuerst die Anmeldung im Browser ab.",
+      "failed": "Anmeldung fehlgeschlagen. Versuche es erneut.",
+      "expired": "Diese Anmeldung ist abgelaufen.",
+      "display_title": "Gib diesen Code in {app} ein"
+    },
     "oauth_completing": "Anmeldung wird abgeschlossen...",
     "oauth_error": {
       "title": "Authentifizierung fehlgeschlagen",

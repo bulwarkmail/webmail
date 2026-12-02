@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Inserisci il codice mostrato nel browser",
+      "code_label": "Codice",
+      "continue": "Continua",
+      "cancel": "Annulla",
+      "start_again": "Ricomincia",
+      "wrong_code": "Codice errato. {count, plural, one {Resta # tentativo} other {Restano # tentativi}}.",
+      "not_ready": "Completa prima l'accesso nel browser.",
+      "failed": "Accesso non riuscito. Riprova.",
+      "expired": "Questo accesso è scaduto.",
+      "display_title": "Inserisci questo codice in {app}"
+    },
     "oauth_completing": "Completamento dell'accesso...",
     "oauth_error": {
       "title": "Autenticazione non riuscita",

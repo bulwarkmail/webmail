@@ -12,13 +12,11 @@ import { buildRedeemBundle } from '@/lib/auth/pair-bundle';
 import { isHandoffCodeChallenge, stashHandoff } from '@/lib/auth/handoff-store';
 import { desktopHandoffTarget } from '@/lib/auth/mobile-handoff';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
-import { storeIdToken } from '@/lib/oauth/end-session';
+import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies';
+import { dropWebAppSignIn, isWebAppState, parkWebAppSignIn, takeWebAppSignIn } from '@/lib/auth/web-app-handoff';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
-import { writeSignInStamp } from '@/lib/auth/session-age';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
@@ -74,9 +72,19 @@ export async function POST(request: NextRequest) {
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
   const cookieStore = await cookies();
+  let webAppFlow = false;
+  let webApp: { state: string; pending: Record<string, unknown>; challenge: string; deadline: number } | null = null;
+  const forgetPending = async () => {
+    if (!webAppFlow) {
+      cookieStore.delete(SSO_PENDING_COOKIE);
+      return;
+    }
+    if (webApp) await dropWebAppSignIn(webApp.state).catch(() => undefined);
+  };
 
   try {
     const { code, state, slot: bodySlot, iss } = await request.json();
+    webAppFlow = isWebAppState(state);
 
     if (!code || !state) {
       return NextResponse.json({ error: 'Missing code or state' }, { status: 400 });
@@ -90,23 +98,34 @@ export async function POST(request: NextRequest) {
     const slot = typeof bodySlot === 'number' && Number.isInteger(bodySlot)
       && bodySlot >= 0 && bodySlot < MAX_ACCOUNT_SLOTS ? bodySlot : 0;
 
-    // Read and decrypt the pending SSO cookie
-    const pendingCookie = cookieStore.get(SSO_PENDING_COOKIE)?.value;
-    if (!pendingCookie) {
-      logger.warn('SSO complete: no pending cookie found');
-      return NextResponse.json({ error: 'No pending SSO session. Please start the login flow again.' }, { status: 400 });
-    }
+    let pending: Record<string, unknown> | null;
+    if (isWebAppState(state)) {
+      const taken = await takeWebAppSignIn(state);
+      webApp = taken ? { state, ...taken } : null;
+      if (!webApp) {
+        logger.warn('SSO complete: no pending web app sign-in found');
+        return NextResponse.json({ error: 'No pending SSO session. Please start the login flow again.' }, { status: 400 });
+      }
+      pending = webApp.pending;
+    } else {
+      // Read and decrypt the pending SSO cookie
+      const pendingCookie = cookieStore.get(SSO_PENDING_COOKIE)?.value;
+      if (!pendingCookie) {
+        logger.warn('SSO complete: no pending cookie found');
+        return NextResponse.json({ error: 'No pending SSO session. Please start the login flow again.' }, { status: 400 });
+      }
 
-    const pending = decryptPayload(pendingCookie, 'sso-pending');
-    if (!pending) {
-      cookieStore.delete(SSO_PENDING_COOKIE);
-      return NextResponse.json({ error: 'Invalid SSO session' }, { status: 400 });
+      pending = decryptPayload(pendingCookie, 'sso-pending');
+      if (!pending) {
+        cookieStore.delete(SSO_PENDING_COOKIE);
+        return NextResponse.json({ error: 'Invalid SSO session' }, { status: 400 });
+      }
     }
 
     // Validate state
     if (pending.state !== state) {
       logger.warn('SSO complete: state mismatch');
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      await forgetPending();
       return NextResponse.json({ error: 'State mismatch' }, { status: 400 });
     }
 
@@ -114,7 +133,7 @@ export async function POST(request: NextRequest) {
     const createdAt = pending.created_at as number;
     if (!createdAt || Date.now() - createdAt > SSO_PENDING_MAX_AGE_MS) {
       logger.warn('SSO complete: pending session expired');
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      await forgetPending();
       return NextResponse.json({ error: 'SSO session expired. Please try again.' }, { status: 400 });
     }
 
@@ -122,7 +141,7 @@ export async function POST(request: NextRequest) {
     // only; here it would sign this browser in as whoever answered the prompt.
     if (pending.purpose === 'reauth') {
       logger.warn('SSO complete: refused a pairing re-auth session');
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      await forgetPending();
       return NextResponse.json({ error: 'Not a login session' }, { status: 400 });
     }
 
@@ -139,7 +158,7 @@ export async function POST(request: NextRequest) {
     const remember = pending.remember !== false;
 
     if (!codeVerifier || !redirectUri) {
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      await forgetPending();
       return NextResponse.json({ error: 'Invalid SSO session data' }, { status: 400 });
     }
 
@@ -151,7 +170,7 @@ export async function POST(request: NextRequest) {
     // to such metadata's token endpoint.
     if (!callbackIssuerAccepted(iss, pending.issuer, pending.iss_required === true)) {
       logger.warn('SSO complete: the answer came from another issuer than the one asked');
-      cookieStore.delete(SSO_PENDING_COOKIE);
+      await forgetPending();
       return NextResponse.json({ error: 'Issuer mismatch' }, { status: 400 });
     }
 
@@ -164,23 +183,30 @@ export async function POST(request: NextRequest) {
     // origin (the mobile browser tab disposes of the session after the
     // redirect anyway, but the cookie would still get committed to the
     // user's main webmail session if they happened to be logged in there).
+    if (webApp) {
+      const { serverUrl } = getRequiredConfig(pendingServerId);
+      const webAppCode = await parkWebAppSignIn(state, webApp.challenge, {
+        server_url: serverUrl,
+        server_id: pendingServerId,
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        id_token: tokens.id_token,
+        expires_in: tokens.expires_in ?? 3600,
+        signed_in_at: signedInAt,
+        remember,
+      }, webApp.deadline);
+      logger.info('Web app hand-off parked');
+      return NextResponse.json({ web_app_code: webAppCode }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
     if (!isMobileFlow) {
-      if (tokens.refresh_token) {
-        const cookieName = refreshTokenCookieName(slot);
-        // Without "Remember me" the sign-in ends with the browser session.
-        const options = getSignInCookieOptions(remember);
-        cookieStore.set(cookieName, tokens.refresh_token, options);
-        // A sign-in: the maximum session length counts from here (lib/auth/session-age.ts),
-        // and the token is renewed and revoked only at this server.
-        writeSignInStamp(cookieStore, slot, { signedInAt, refreshToken: tokens.refresh_token, serverId: pendingServerId }, options);
-      }
-      const serverCookieName = refreshTokenServerCookieName(slot);
-      if (pendingServerId) {
-        cookieStore.set(serverCookieName, pendingServerId, getCookieOptions());
-      } else {
-        cookieStore.delete(serverCookieName);
-      }
-      storeIdToken(cookieStore, slot, tokens.id_token, request.nextUrl.basePath, [tokens.refresh_token, pendingServerId], remember);
+      writeProviderSignInCookies(cookieStore, slot, {
+        refreshToken: tokens.refresh_token,
+        idToken: tokens.id_token,
+        serverId: pendingServerId,
+        signedInAt,
+        remember,
+      }, request.nextUrl.basePath);
     }
 
     // Delete pending cookie
@@ -271,7 +297,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     // Clean up pending cookie on any error
-    cookieStore.delete(SSO_PENDING_COOKIE);
+    await forgetPending();
     // The mobile hand-off can't be parked without the shared store.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('SSO complete error', { error: loggableError(error) });

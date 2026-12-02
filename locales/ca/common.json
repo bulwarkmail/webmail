@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Introdueix el codi del navegador",
+      "code_label": "Codi",
+      "continue": "Continua",
+      "cancel": "Cancel·la",
+      "start_again": "Torna a començar",
+      "wrong_code": "Codi incorrecte. {count, plural, one {Queda # intent} other {Queden # intents}}.",
+      "not_ready": "Primer acaba d'iniciar la sessió al navegador.",
+      "failed": "No s'ha pogut iniciar la sessió. Torna-ho a provar.",
+      "expired": "Aquest inici de sessió ha caducat.",
+      "display_title": "Introdueix aquest codi a {app}"
+    },
     "oauth_completing": "Completant l'inici de sessió...",
     "oauth_error": {
       "title": "Ha fallat l'autenticació",

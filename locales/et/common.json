@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Sisesta brauseris kuvatud kood",
+      "code_label": "Kood",
+      "continue": "Jätka",
+      "cancel": "Tühista",
+      "start_again": "Alusta uuesti",
+      "wrong_code": "Vale kood. {count, plural, one {Jäänud # katse} other {Jäänud # katset}}.",
+      "not_ready": "Lõpeta esmalt sisselogimine brauseris.",
+      "failed": "Sisselogimine ebaõnnestus. Proovi uuesti.",
+      "expired": "See sisselogimine on aegunud.",
+      "display_title": "Sisesta see kood rakendusse {app}"
+    },
     "oauth_completing": "Sisselogimise lõpetamine...",
     "oauth_error": {
       "title": "Autentimine ebaõnnestus",

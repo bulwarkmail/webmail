@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Введіть код із браузера",
+      "code_label": "Код",
+      "continue": "Продовжити",
+      "cancel": "Скасувати",
+      "start_again": "Почати знову",
+      "wrong_code": "Неправильний код. {count, plural, one {Залишилася # спроба} few {Залишилося # спроби} many {Залишилося # спроб} other {Залишилося # спроби}}.",
+      "not_ready": "Спершу завершіть вхід у браузері.",
+      "failed": "Не вдалося увійти. Спробуйте ще раз.",
+      "expired": "Термін дії цього входу минув.",
+      "display_title": "Введіть цей код у {app}"
+    },
     "oauth_completing": "Завершення входу...",
     "oauth_error": {
       "title": "Помилка автентифікації",

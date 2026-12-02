@@ -50,6 +50,8 @@ import { endSignInHold } from "@/lib/sign-in-hold";
 import { buildMobileHandoffCodeUrl, buildMobileHandoffUrl, desktopHandoffDeclineUrl, desktopHandoffPort, desktopHandoffTarget, mobileCodeChallenge, mobileHandoffTarget, signedInLoginAction } from "@/lib/auth/mobile-handoff";
 import { checkDesktopSignIn, parkDesktopSignIn, requestMobileHandoffCodeUrl } from "@/lib/auth/mobile-handoff-client";
 import { MobileHandoffConsent } from "@/components/auth/mobile-handoff-consent";
+import { WebAppCodeEntry } from "@/components/auth/web-app-code-entry";
+import { WEB_APP_PENDING_MS, clearWebAppSignIn, newWebAppVerifier, readWebAppSignIn, saveWebAppSignIn, webAppHandoffNeeded, type PendingWebAppSignIn } from "@/lib/auth/web-app-handoff-client";
 import { LoginServerField, requestServerDiscovery, type ServerFieldError } from "@/components/auth/login-server-field";
 import { emailDomain, normalizeServerInput, serverHostLabel, unsupportedProvider } from "@/lib/auth/mail-server-address";
 import { loginHintFrom, serverOfSignedInDomain } from "@/lib/auth/login-hint";
@@ -271,6 +273,10 @@ function LoginPageContent() {
     resolveUrl?: () => Promise<string | null>;
     username: string;
   } | null>(null);
+  const [webAppPending, setWebAppPending] = useState<PendingWebAppSignIn | null>(null);
+  useEffect(() => {
+    if (!isMobileHandoff && webAppHandoffNeeded()) setWebAppPending(readWebAppSignIn());
+  }, [isMobileHandoff]);
   // Parking the sign-in for the app failed (code hand-off only).
   const [handoffError, setHandoffError] = useState<string | null>(null);
   usePrefetchMailView(!isMobileHandoff);
@@ -845,7 +851,7 @@ function LoginPageContent() {
   // Read once per mount: a ref survives the effect re-runs, the flag does not.
   const signedOutOnPurpose = useRef<boolean | null>(null);
 
-  const startServerSideSso = useCallback(async () => {
+  const startServerSideSso = useCallback(async (serverIdOverride?: string) => {
     // The device's OS policy, as for a password: nothing starts towards a refused server.
     if (serverUrl && !jmapServerAllowedByDesktopPolicy(serverUrl, desktopPolicy)) {
       setDesktopPolicyNotice(tDesktopPolicy("server_refused"));
@@ -853,6 +859,7 @@ function LoginPageContent() {
     }
     setOauthLoading(true);
     try {
+      const webApp = !isMobileHandoff && webAppHandoffNeeded() ? await newWebAppVerifier() : null;
       const prefix = getPathPrefix(params.locale as string);
       const redirectUri = `${window.location.origin}${prefix}/${params.locale}/auth/callback`;
       // In mobile-handoff mode the callback page needs to know it should
@@ -874,8 +881,13 @@ function LoginPageContent() {
         body: JSON.stringify({
           redirect_uri: redirectUri,
           locale: params.locale,
-          server_id: selectedServer?.id,
+          server_id: serverIdOverride ?? selectedServer?.id,
           remember: persistProviderSession,
+          ...(webApp ? {
+            web_app_code_challenge: webApp.challenge,
+            ...(isAddAccountMode ? { select_account: true } : {}),
+            ...(loginHintFrom(formData.username) ? { login_hint: loginHintFrom(formData.username) } : {}),
+          } : {}),
           // In the browser the desktop app opened, its word counts: the flag is in the app.
           ...(freshLoginRequired() || (isDesktopHandoff && searchParams.get("fresh_login") === "1") ? { fresh_login: true } : {}),
           ...(isMobileHandoff
@@ -895,7 +907,19 @@ function LoginPageContent() {
         return;
       }
 
-      const { authorize_url } = await res.json();
+      const { authorize_url, state: ssoState } = await res.json();
+
+      if (webApp) {
+        const waiting: PendingWebAppSignIn = {
+          state: ssoState,
+          verifier: webApp.verifier,
+          expiresAt: Date.now() + WEB_APP_PENDING_MS,
+          ...(reauthenticateAccount ? { accountId: reauthenticateAccount.id } : {}),
+        };
+        saveWebAppSignIn(waiting);
+        setWebAppPending(waiting);
+        setOauthLoading(false);
+      }
 
       // Navigate to the authorize URL
       const isIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -913,7 +937,7 @@ function LoginPageContent() {
     } catch {
       setOauthLoading(false);
     }
-  }, [params.locale, selectedServer?.id, serverUrl, desktopPolicy, tDesktopPolicy, persistProviderSession, isMobileHandoff, isDesktopHandoff, searchParams, mobileRedirectUri, mobileState, mobileChallenge, reauthenticateAccount]);
+  }, [params.locale, selectedServer?.id, serverUrl, desktopPolicy, tDesktopPolicy, persistProviderSession, isMobileHandoff, isDesktopHandoff, searchParams, mobileRedirectUri, mobileState, mobileChallenge, reauthenticateAccount, isAddAccountMode, formData.username]);
 
   useEffect(() => {
     // After signing out, show the login page rather than signing straight
@@ -924,6 +948,7 @@ function LoginPageContent() {
     if (passwordFallbackMode) return;
     if (ssoError || isAddAccountMode || isAuthenticated) return;
     if (autoSsoTriggered.current) return;
+    if (webAppPending || (webAppHandoffNeeded() && readWebAppSignIn())) return;
     // With a multi-server list the target isn't implied - auto-redirecting
     // would silently pin every user to the first entry and make the picker
     // unreachable. Let them choose and press the button instead (issue #799).
@@ -935,7 +960,7 @@ function LoginPageContent() {
 
     autoSsoTriggered.current = true;
     startServerSideSso();
-  }, [autoSsoEnabled, oauthOnly, oauthDiscoveryDone, oauthMetadata, passwordFallbackMode, ssoError, isAddAccountMode, isAuthenticated, jmapServers.length, startServerSideSso]);
+  }, [autoSsoEnabled, oauthOnly, oauthDiscoveryDone, oauthMetadata, passwordFallbackMode, ssoError, isAddAccountMode, isAuthenticated, jmapServers.length, startServerSideSso, webAppPending]);
 
   // "Sign in again" on a kept account with OAUTH_ONLY: there is no password
   // form to fill in, so it starts SSO for that account (#1934). Once the
@@ -1182,6 +1207,12 @@ function LoginPageContent() {
     }
     if (LITE_OAUTH_AVAILABLE && !target) {
       await startLiteOAuth(oauthTarget || probeTarget);
+      return;
+    }
+    const configuredTarget = !oauthTarget || oauthTarget === (target ?? selectedServer)?.url || oauthTarget === configuredServerUrl;
+    if (configuredTarget && !isMobileHandoff && webAppHandoffNeeded()) {
+      if (target) setSelectedServerId(target.id);
+      await startServerSideSso(target?.id);
       return;
     }
     const server = target ?? selectedServer;
@@ -1761,6 +1792,31 @@ function LoginPageContent() {
   );
 
   // Demo-only mode: show only a large demo login button
+  if (webAppPending) {
+    const waiting = webAppPending;
+    return (
+      <LoginFrame before={cornerControls} footer={loginFooter}>
+        <WebAppCodeEntry
+          onSubmit={async (code) => {
+            if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
+            const outcome = await useAuthStore.getState().loginWithWebAppHandoff(waiting.state, code, waiting.verifier);
+            if (outcome.kind === "ok" || outcome.kind === "expired") clearWebAppSignIn();
+            if (outcome.kind === "ok") {
+              setWebAppPending(null);
+              if (isAddAccountMode) router.push('/');
+            }
+            return outcome;
+          }}
+          onCancel={() => {
+            clearWebAppSignIn();
+            autoSsoTriggered.current = true;
+            setWebAppPending(null);
+          }}
+        />
+      </LoginFrame>
+    );
+  }
+
   if (demoMode && !isAddAccountMode) {
     return (
       <LoginFrame size="wide" before={cornerControls} footer={loginFooter}>

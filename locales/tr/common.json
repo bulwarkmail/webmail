@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Tarayıcınızdaki kodu girin",
+      "code_label": "Kod",
+      "continue": "Devam",
+      "cancel": "İptal",
+      "start_again": "Baştan başla",
+      "wrong_code": "Yanlış kod. {count, plural, one {# deneme} other {# deneme}} kaldı.",
+      "not_ready": "Önce tarayıcıda oturum açmayı tamamlayın.",
+      "failed": "Oturum açılamadı. Tekrar deneyin.",
+      "expired": "Bu oturum açma işleminin süresi doldu.",
+      "display_title": "Bu kodu {app} uygulamasına girin"
+    },
     "oauth_completing": "Giriş tamamlanıyor...",
     "oauth_error": {
       "title": "Kimlik Doğrulama Başarısız",

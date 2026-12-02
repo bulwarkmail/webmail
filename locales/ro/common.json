@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Introdu codul din browser",
+      "code_label": "Cod",
+      "continue": "Continuă",
+      "cancel": "Anulează",
+      "start_again": "Începe din nou",
+      "wrong_code": "Cod greșit. {count, plural, one {A mai rămas # încercare} few {Au mai rămas # încercări} other {Au mai rămas # de încercări}}.",
+      "not_ready": "Termină mai întâi conectarea în browser.",
+      "failed": "Conectarea nu a reușit. Încearcă din nou.",
+      "expired": "Această conectare a expirat.",
+      "display_title": "Introdu acest cod în {app}"
+    },
     "oauth_completing": "Se finalizează autentificarea...",
     "oauth_error": {
       "title": "Autentificare eșuată",

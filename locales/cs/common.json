@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Zadejte kód z prohlížeče",
+      "code_label": "Kód",
+      "continue": "Pokračovat",
+      "cancel": "Zrušit",
+      "start_again": "Začít znovu",
+      "wrong_code": "Špatný kód. {count, plural, one {Zbývá # pokus} few {Zbývají # pokusy} many {Zbývá # pokusu} other {Zbývá # pokusů}}.",
+      "not_ready": "Nejdřív dokončete přihlášení v prohlížeči.",
+      "failed": "Přihlášení se nezdařilo. Zkuste to znovu.",
+      "expired": "Platnost tohoto přihlášení vypršela.",
+      "display_title": "Zadejte tento kód v aplikaci {app}"
+    },
     "oauth_completing": "Dokončování přihlášení...",
     "oauth_error": {
       "title": "Ověření selhalo",

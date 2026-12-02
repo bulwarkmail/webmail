@@ -15,6 +15,8 @@ import { buildMobileHandoffUrl, desktopHandoffDeclineUrl, desktopHandoffPort, de
 import { confirmMobileHandoffCodeUrl, discardDesktopSignIn } from "@/lib/auth/mobile-handoff-client";
 import { MobileHandoffConsent } from "@/components/auth/mobile-handoff-consent";
 import { MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
+import { WebAppCodeDisplay } from "@/components/auth/web-app-code-display";
+import { clearWebAppSignIn, isWebAppState, readWebAppSignIn } from "@/lib/auth/web-app-handoff-client";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 
 function OAuthCallbackInner() {
@@ -23,8 +25,9 @@ function OAuthCallbackInner() {
   const searchParams = useSearchParams();
   const t = useTranslations("login");
   const { labels } = useSkeletonLabels();
-  const { loginWithOAuth, loginWithServerSso } = useAuthStore();
+  const { loginWithOAuth, loginWithServerSso, loginWithWebAppHandoff } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
+  const [webAppCode, setWebAppCode] = useState<string | null>(null);
   // A sign-in started for the mobile app, waiting for the user to confirm
   // the handoff (lib/auth/mobile-handoff.ts).
   const [pendingHandoff, setPendingHandoff] = useState<{
@@ -113,6 +116,48 @@ function OAuthCallbackInner() {
           router.push(toRouterPath(
             `${prefix}/${params.locale}${buildSettingsPath("security")}`,
           ));
+        } catch {
+          setError("token_exchange_failed");
+        }
+      })();
+      return;
+    }
+
+    if (isWebAppState(state)) {
+      (async () => {
+        try {
+          const res = await apiFetch("/api/auth/sso/complete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ code, state, ...(iss ? { iss } : {}) }),
+          });
+          const data = res.ok ? await res.json() : null;
+          if (typeof data?.web_app_code !== "string") {
+            setError("token_exchange_failed");
+            return;
+          }
+          const waiting = readWebAppSignIn();
+          if (waiting?.state !== state) {
+            setWebAppCode(data.web_app_code);
+            return;
+          }
+          if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
+          const outcome = await loginWithWebAppHandoff(state, data.web_app_code, waiting.verifier);
+          clearWebAppSignIn();
+          if (outcome.kind !== "ok") {
+            setError("token_exchange_failed");
+            return;
+          }
+          let redirectTo = `${getPathPrefix(params.locale as string)}/${params.locale}`;
+          try {
+            const saved = sessionStorage.getItem("redirect_after_login");
+            if (saved) {
+              sessionStorage.removeItem("redirect_after_login");
+              redirectTo = saved;
+            }
+          } catch { /* sessionStorage may be unavailable */ }
+          router.replace(toRouterPath(redirectTo));
         } catch {
           setError("token_exchange_failed");
         }
@@ -301,6 +346,14 @@ function OAuthCallbackInner() {
       setError("invalid_state");
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (webAppCode) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted/20">
+        <WebAppCodeDisplay code={webAppCode} />
+      </div>
+    );
+  }
 
   if (pendingHandoff) {
     return (

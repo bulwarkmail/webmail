@@ -79,6 +79,18 @@
       "confirm": "Hand over to the app",
       "cancel": "Stay in the webmail"
     },
+    "web_app": {
+      "entry_title": "Add meg a böngészőben látható kódot",
+      "code_label": "Kód",
+      "continue": "Tovább",
+      "cancel": "Mégse",
+      "start_again": "Újrakezdés",
+      "wrong_code": "Hibás kód. {count, plural, one {Még # próbálkozás} other {Még # próbálkozás}}.",
+      "not_ready": "Előbb fejezd be a bejelentkezést a böngészőben.",
+      "failed": "A bejelentkezés nem sikerült. Próbáld újra.",
+      "expired": "Ez a bejelentkezés lejárt.",
+      "display_title": "Add meg ezt a kódot itt: {app}"
+    },
     "oauth_completing": "Bejelentkezés befejezése...",
     "oauth_error": {
       "title": "Hitelesítés sikertelen",
