@@ -348,4 +348,29 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
     expect((set?.args.create as Record<string, Record<string, unknown>>)['new-task'].calendarIds).toEqual({ 'cal-s': true });
     expect(created.id).toBe('acct-2:new-id');
   });
+
+  it('fetches a single own task with recurrenceOverrides', async () => {
+    const task = await client.getCalendarTask('own-1');
+    const get = sentCalls.find((c) => c.method === 'CalendarEvent/get');
+    expect(get?.args.accountId).toBe('acct-1');
+    expect(get?.args.ids).toEqual(['own-1']);
+    expect(get?.args.properties).toContain('recurrenceOverrides');
+    expect(task?.id).toBe('own-1');
+    expect(task?.title).toBe('Mine');
+  });
+
+  it('fetches a single shared task from its owning account with namespaced ids', async () => {
+    const task = await client.getCalendarTask('acct-2:shared-1');
+    const get = sentCalls.find((c) => c.method === 'CalendarEvent/get');
+    expect(get?.args.accountId).toBe('acct-2');
+    expect(get?.args.ids).toEqual(['shared-1']);
+    expect(task?.id).toBe('acct-2:shared-1');
+    expect(task?.calendarIds).toEqual({ 'acct-2:cal-s': true });
+    expect(task?.isShared).toBe(true);
+  });
+
+  it('returns null when getCalendarTask finds no matching task', async () => {
+    const task = await client.getCalendarTask('does-not-exist');
+    expect(task).toBeNull();
+  });
 });

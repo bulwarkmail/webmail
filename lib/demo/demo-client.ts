@@ -1669,6 +1669,11 @@ export class DemoJMAPClient implements IJMAPClient {
     return [...tasks];
   }
 
+  async getCalendarTask(taskId: string): Promise<CalendarTask | null> {
+    const task = (this.data.calendarTasks || []).find(t => t.id === taskId);
+    return task ? { ...task } : null;
+  }
+
   async createCalendarTask(task: Partial<CalendarTask>): Promise<CalendarTask> {
     const full: CalendarTask = {
       id: generateDemoId('task'),
