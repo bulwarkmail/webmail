@@ -47,7 +47,11 @@ export function sidebarAppForLink(href: string, apps: readonly AdminSidebarApp[]
   for (const candidate of candidates) {
     if (pathCovers(candidate.path, link.pathname) && (!best || candidate.path.length > best.path.length)) best = candidate;
   }
-  return (best ?? candidates[0])?.app ?? null;
+  if (best) return best.app;
+  // An app on the webmail's own origin (the only inline kind Lite has) takes
+  // only links below its path: the rest of the origin is the webmail itself.
+  const own = typeof window === 'undefined' ? null : window.location.origin;
+  return link.origin === own ? null : (candidates[0]?.app ?? null);
 }
 
 /**

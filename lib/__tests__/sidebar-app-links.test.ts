@@ -93,6 +93,14 @@ describe('sidebarAppForLink', () => {
     const noRoot = apps.slice(1);
     expect(sidebarAppForLink('https://chat.example.com/team/pl/x', noRoot)?.id).toBe('wiki');
   });
+
+  it("leaves the webmail's own pages to an app on its origin outside the app's path", () => {
+    const own = window.location.origin;
+    const apps = [admin({ id: 'notes', url: `${own}/notes/` })];
+    expect(sidebarAppForLink(`${own}/notes/page`, apps)?.id).toBe('notes');
+    expect(sidebarAppForLink(`${own}/mail/inbox`, apps)).toBeNull();
+    expect(sidebarAppForLink(`${own}/`, apps)).toBeNull();
+  });
 });
 
 describe('isPlainLinkClick', () => {
