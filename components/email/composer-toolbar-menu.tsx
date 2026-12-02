@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, CONTEXT_MENU_ITEM_CLASS } from "@/components/ui/context-menu";
@@ -9,6 +10,7 @@ import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { runAction } from "@/lib/plugin-sandbox/actions";
 import { cn } from "@/lib/utils";
 import { useComposerBarLabels } from "./composer-bar-labels";
+import type { ToolbarExtraAction } from "./rich-text-editor";
 
 interface ComposerToolbarMenuProps {
   icon: AppIcon;
@@ -207,6 +209,57 @@ export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible =
           >
             <Icon className="w-4 h-4 shrink-0" />
             <span className={cn("text-sm", alwaysVisible && "truncate")}>{action.label}</span>
+          </Button>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Plugin buttons for the formatting toolbar (composer-format-actions), as
+ * the editor's `extraActions`: drawn by the toolbar like its own buttons.
+ */
+export function useFormatToolbarActions(surface: "composer-format-actions", context: () => Record<string, unknown>): ToolbarExtraAction[] {
+  const actions = usePluginActions(surface);
+  return useMemo(() => actions.map((action) => {
+    const Icon = iconForName(action.icon) ?? Puzzle;
+    return {
+      key: `${action.pluginId}:${action.id}`,
+      label: action.label,
+      icon: <Icon className="w-4 h-4" />,
+      onClick: () => { void runAction(action, surface, context()); },
+    };
+  }), [actions, surface, context]);
+}
+
+/**
+ * The same plugin buttons while the formatting toolbar is folded away (a
+ * docked reply, a phone, Mountain View's compose window): icon buttons
+ * beside the Formatting button, drawn like it. A click keeps the text's
+ * selection, so the plugin can insert at the caret.
+ */
+export function ComposerPluginFormatButtons({ surface, context, className }: { surface: "composer-format-actions"; context: () => Record<string, unknown>; className?: string }) {
+  const actions = usePluginActions(surface);
+  if (actions.length === 0) return null;
+  return (
+    <>
+      {actions.map((action) => {
+        const Icon = iconForName(action.icon) ?? Puzzle;
+        return (
+          <Button
+            key={`${action.pluginId}:${action.id}`}
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn("h-9 w-9 max-md:h-11 max-md:w-11", className)}
+            title={action.label}
+            aria-label={action.label}
+            data-plugin-action={`${action.pluginId}:${action.id}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { void runAction(action, surface, context()); }}
+          >
+            <Icon className="w-4 h-4" />
           </Button>
         );
       })}

@@ -107,11 +107,13 @@ const FIXED_TOOLBAR = { buttons: 12, separators: 3 };
  * How many of FOLDABLE_GROUPS go behind "More formatting" for one row of
  * `width` px. 0 for a toolbar that isn't laid out (hidden, or not measured).
  */
-export function formattingFoldCount(width: number, sizes: { button: number; gap: number; separator: number; directionButton?: boolean }): number {
+export function formattingFoldCount(width: number, sizes: { button: number; gap: number; separator: number; directionButton?: boolean; extraButtons?: number }): number {
   if (!(width > 0)) return 0;
   const span = (buttons: number, separators: number) => buttons * (sizes.button + sizes.gap) + separators * (sizes.separator + sizes.gap);
   const groups = FOLDABLE_GROUPS.map((group) => span(group.buttons + (group.id === "align" && sizes.directionButton ? 1 : 0), group.separators));
-  let needed = span(FIXED_TOOLBAR.buttons, FIXED_TOOLBAR.separators) + groups.reduce((sum, group) => sum + group, 0);
+  // Extra buttons (plugins') stay in the row, after a separator of their own.
+  const extra = sizes.extraButtons ? span(sizes.extraButtons, 1) : 0;
+  let needed = span(FIXED_TOOLBAR.buttons, FIXED_TOOLBAR.separators) + extra + groups.reduce((sum, group) => sum + group, 0);
   // All of it fits without the More button.
   if (needed - (sizes.button + sizes.gap) <= width + 1) return 0;
   for (let count = 1; count <= groups.length; count++) {
@@ -122,12 +124,20 @@ export function formattingFoldCount(width: number, sizes: { button: number; gap:
 }
 
 /** The toolbar's inner width and the sizes of what is in it, in px. */
-function measureFormattingToolbar(toolbar: HTMLElement, directionButton: boolean): number {
+function measureFormattingToolbar(toolbar: HTMLElement, directionButton: boolean, extraButtons: number): number {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const style = getComputedStyle(toolbar);
   const width = toolbar.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
   const button = toolbar.querySelector<HTMLElement>(":scope > [data-toolbar-item], :scope > div > [data-toolbar-item]")?.offsetWidth || 1.75 * rem;
-  return formattingFoldCount(width, { button, gap: 0.125 * rem, separator: 1 + 0.25 * rem, directionButton });
+  return formattingFoldCount(width, { button, gap: 0.125 * rem, separator: 1 + 0.25 * rem, directionButton, extraButtons });
+}
+
+/** A button added to the formatting toolbar from outside (a plugin's). */
+export interface ToolbarExtraAction {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
 }
 
 export interface InlineImageUpload {
@@ -215,6 +225,12 @@ interface RichTextEditorProps {
   lang?: string;
   /** Proofreading underlines: clicks on them, and keys in the text. */
   textCheck?: TextCheckOptions;
+  /**
+   * Buttons after the toolbar's own, drawn like them (the composer's
+   * composer-format-actions). They never fold behind More, and a click keeps
+   * the text's selection.
+   */
+  extraActions?: ToolbarExtraAction[];
 }
 
 /** What the editing area tells assistive technology, besides TipTap's role=textbox. */
@@ -238,6 +254,8 @@ export function editorA11yAttributes({ ariaLabel, ariaInvalid, ariaDescribedBy, 
  * roving focus (one Tab stop, arrows inside). A toggle passes `pressed`, a
  * button that opens a popover passes `popup` and `expanded`.
  */
+const NO_EXTRA_ACTIONS: ToolbarExtraAction[] = [];
+
 const ToolbarButton = React.forwardRef<HTMLButtonElement, {
   item: string;
   active?: boolean;
@@ -531,6 +549,7 @@ export function RichTextEditor({
   spellcheck = true,
   lang,
   textCheck: textCheckHandlers,
+  extraActions = NO_EXTRA_ACTIONS,
 }: RichTextEditorProps) {
   const rtlEditingSupport = useSettingsStore((st) => st.rtlEditingSupport);
   // Read once when the editor is built: a reply opens with the quote as set.
@@ -1018,10 +1037,11 @@ export function RichTextEditor({
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreWrapperRef = useRef<HTMLDivElement>(null);
   const hasEditor = !!editor;
+  const extraCount = extraActions.length;
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
-    const measure = () => setFoldCount(measureFormattingToolbar(toolbar, !!rtlEditingSupport));
+    const measure = () => setFoldCount(measureFormattingToolbar(toolbar, !!rtlEditingSupport, extraCount));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
@@ -1030,7 +1050,7 @@ export function RichTextEditor({
     });
     observer.observe(toolbar);
     return () => observer.disconnect();
-  }, [hasEditor, rtlEditingSupport]);
+  }, [hasEditor, rtlEditingSupport, extraCount]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -1697,6 +1717,21 @@ export function RichTextEditor({
           <Redo className="w-4 h-4" />
         </ToolbarButton>
         </>)}
+
+        {extraCount > 0 && <>
+          <ToolbarSeparator />
+          {extraActions.map((action) => (
+            <ToolbarButton
+              key={action.key}
+              item={`extra:${action.key}`}
+              onClick={action.onClick}
+              onMouseDown={(event) => event.preventDefault()}
+              title={action.label}
+            >
+              {action.icon}
+            </ToolbarButton>
+          ))}
+        </>}
 
         {overflow.length > 0 && (
           <div ref={moreWrapperRef} className="relative">

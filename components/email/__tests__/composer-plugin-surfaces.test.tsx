@@ -15,8 +15,12 @@ import { registerShortcuts } from '@/lib/plugin-sandbox/shortcuts';
 // (fed the draft, at most every 2 seconds), and entries in the Send and
 // Attach menus.
 
+const editorProps = vi.hoisted(() => ({ current: null as null | { extraActions?: { key: string; label: string; onClick: () => void }[] } }));
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: () => React.createElement('div', { 'data-testid': 'rich-text-editor' }),
+  RichTextEditor: (props: { extraActions?: { key: string; label: string; onClick: () => void }[] }) => {
+    editorProps.current = props;
+    return React.createElement('div', { 'data-testid': 'rich-text-editor' });
+  },
 }));
 vi.mock('@/components/plugins/plugin-iframe-slot', async () => ({
   PluginIframeSlot: (await import('@/components/plugins/__tests__/fake-plugin-offer')).FakeIframeSlot,
@@ -428,6 +432,52 @@ describe('composer-options-menu and composer-toolbar-actions', () => {
   it('refuses odd values for checked and description', () => {
     expect(() => setPluginActions('p', 'P', 'composer-options-menu', checkActions([{ id: 'a', label: 'A', checked: 'yes' }]))).toThrow(/checked must be true or false/);
     expect(() => checkActions([{ id: 'a', label: 'A', description: 'x'.repeat(121) }])).toThrow(/description/);
+  });
+});
+
+// #1936: plugin buttons in the formatting toolbar, and beside the Formatting
+// button while the toolbar is folded away.
+describe('composer-format-actions', () => {
+  const SURFACE = 'composer-format-actions';
+
+  it('hands the formatting toolbar the plugin buttons, with the composer in the click', async () => {
+    act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji', icon: 'smile' }]));
+    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    const actions = editorProps.current?.extraActions ?? [];
+    expect(actions.map((a) => [a.key, a.label])).toEqual([['emoji:pick', 'Emoji']]);
+    await act(async () => { actions[0].onClick(); });
+    expect(dispatch).toHaveBeenCalledWith('emoji', SURFACE, 'pick', { composerId: expect.any(String) });
+  });
+
+  it('puts them beside Formatting in a docked reply until the toolbar is opened', async () => {
+    act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji', icon: 'smile' }]));
+    const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} docked />);
+    const toggle = container.querySelector('[data-dock-formatting-toggle]') as HTMLElement;
+    const button = screen.getByRole('button', { name: 'Emoji' });
+    expect(button.parentElement).toBe(toggle.parentElement);
+    expect(follows(toggle, button)).toBe(true);
+    // A docked reply has the toggle at every width.
+    expect(button.className).not.toContain('md:hidden');
+    // Pressing it keeps the text's selection.
+    expect(fireEvent.mouseDown(button)).toBe(false);
+    await act(async () => { fireEvent.click(button); });
+    expect(dispatch).toHaveBeenCalledWith('emoji', SURFACE, 'pick', { composerId: expect.any(String) });
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('button', { name: 'Emoji' })).toBeNull();
+  });
+
+  it('shows them beside Formatting on a phone only', () => {
+    act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji' }]));
+    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Emoji' }).className).toContain('md:hidden');
+  });
+
+  it('draws nothing beside Formatting without a plugin', () => {
+    const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} docked />);
+    const toggle = container.querySelector('[data-dock-formatting-toggle]') as HTMLElement;
+    expect(toggle.parentElement!.querySelector('[data-plugin-action]')).toBeNull();
+    expect(editorProps.current?.extraActions).toEqual([]);
   });
 });
 

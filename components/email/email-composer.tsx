@@ -56,6 +56,7 @@ import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
 import { KEYWORD_PREFIX, getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
+import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
 import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarMenu, ComposerToolbarMenuItem, ComposerToolbarMenuCheckItem } from "@/components/email/composer-toolbar-menu";
 import { ComposerHeaderPluginActions } from "@/components/email/composer-header-plugin-actions";
 import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolbar-menu";
@@ -4202,6 +4203,7 @@ export function EmailComposer({
   pluginComposerIdRef.current = pluginComposerId;
   const sendMenuContext = useCallback(() => ({ draft: draftSnapshotRef.current(), composerId: pluginComposerIdRef.current }), []);
   const composerActionContext = useCallback(() => ({ composerId: pluginComposerIdRef.current }), []);
+  const formatToolbarActions = useFormatToolbarActions('composer-format-actions', composerActionContext);
 
   // Trigger auto-save when content changes (only if user modified something)
   useEffect(() => {
@@ -6488,6 +6490,7 @@ export function EmailComposer({
               spellcheck={proofreading.browserSpellcheck}
               lang={textLang}
               textCheck={proofreading.editorHandlers}
+              extraActions={formatToolbarActions}
             />
           </div>
         )}
@@ -6796,6 +6799,14 @@ export function EmailComposer({
               >
                 <Type className="w-4 h-4" />
               </Button>
+            )}
+            {/* Plugins' formatting buttons, here while the toolbar is folded away. */}
+            {!plainTextMode && (mvWindow || phoneLayout) && !(mvWindow ? mvShowFormatting : dockCompact ? showDockFormatting : showFormattingOnMobile) && (
+              <ComposerPluginFormatButtons
+                surface="composer-format-actions"
+                context={composerActionContext}
+                className={!mvWindow && !dockCompact ? "md:hidden" : undefined}
+              />
             )}
             {templatesEnabled && (
               <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
