@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { forgetDesktopServer } from '@/lib/desktop/bridge';
-import { generateAccountId, generateAvatarColor, getMaxAccounts } from '@/lib/account-utils';
+import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
 
@@ -160,7 +160,9 @@ export const useAccountStore = create<AccountState>()(
         }
 
         const cookieSlot = state.getNextCookieSlot();
-        const avatarColor = generateAvatarColor(entry.email || entry.username);
+        // A hue none of the other accounts has, so the dots in the unified
+        // mailbox tell them apart (#1968).
+        const avatarColor = pickAccountColor(state.accounts.map((a) => a.avatarColor));
         const isDefault = state.accounts.length === 0; // first account is default
 
         const account: AccountEntry = {
@@ -320,6 +322,17 @@ export const useAccountStore = create<AccountState>()(
         activeAccountId: state.activeAccountId,
         defaultAccountId: state.defaultAccountId,
       }),
+      // 1: accounts were coloured by a hash of the address, so two could land
+      // on the same or a nearby hue, and some got red. Those get a new
+      // colour once (#1968).
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as { accounts?: AccountEntry[] } | null;
+        if (version < 1 && state && Array.isArray(state.accounts)) {
+          return { ...state, accounts: reassignClashingAccountColors(state.accounts) };
+        }
+        return state;
+      },
       // `isConnected` / `hasError` describe a *live* JMAP client, which never
       // survives a reload - yet the whole entry is persisted, so a fresh tab
       // rehydrated them as still-connected. Consumers then treated an account

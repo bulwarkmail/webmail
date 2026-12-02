@@ -109,6 +109,7 @@ import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
 import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useThemeStore } from "@/stores/theme-store";
 import { ComposerPanelButton, ComposerPanelHead, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { dragKindFromTypes } from "@/components/pro/pro-shell-drop";
@@ -1515,6 +1516,8 @@ export function EmailComposer({
   const sendingAccount = multiAccountIdentities.enabled
     ? accountEntries.find((a) => a.id === composingAccountId)
     : undefined;
+  // The account's dot, in the colour-blind-safe palette when that is on (#1968).
+  const accountDotColor = useCvdColor();
   // What the header calls it. A re-opened draft is in "compose" mode; a reply
   // draft is still a reply (compose-p3-6).
   const titleMode: 'compose' | 'reply' | 'replyAll' | 'forward' = replyKindSwitched ?? (mode !== 'compose'
@@ -6005,7 +6008,7 @@ export function EmailComposer({
                   <span
                     aria-hidden="true"
                     className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: sendingAccount.avatarColor }}
+                    style={{ backgroundColor: accountDotColor(sendingAccount.avatarColor) }}
                   />
                   <span aria-hidden="true" className="truncate" dir="auto">{accountNameOf(sendingAccount.id)}</span>
                   <span className="sr-only">{t('from_account', { name: accountNameOf(sendingAccount.id) })}</span>

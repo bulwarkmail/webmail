@@ -22,6 +22,8 @@ import { useShallow } from "zustand/react/shallow";
 import { useListRowShape, LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
 import { SizeCell } from "./list-columns";
 import { accountTintKey, generateAvatarColor } from "@/lib/account-utils";
+import { useCvdColor } from "@/hooks/use-cvd-color";
+import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
 import { useUIStore } from "@/stores/ui-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useEmailStore, isUnscopedSearchActive } from "@/stores/email-store";
@@ -392,6 +394,15 @@ function priorityLabel(priority: MessagePriority, tStatus: (key: string) => stri
   return priority === 'high' ? tStatus('high_importance') : priority === 'low' ? tStatus('low_importance') : false;
 }
 
+/**
+ * The row tint for an account's colour: the tag palette's, or the
+ * colour-blind-safe palette's when that is on (#1968).
+ */
+function accountRowTintFor(color: string, colorBlindPalette: boolean): string | null {
+  if (colorBlindPalette) return CVD_CLASSES[cvdHue(color) ?? "grey"].rowTint;
+  return KEYWORD_PALETTE[accountTintKey(color)]?.rowTint ?? null;
+}
+
 function describeAccount(label: string | undefined, account: AccountEntry | undefined): string | undefined {
   const address = account?.email || account?.username;
   if (!label) return address;
@@ -603,6 +614,10 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const getAccountById = useAccountStore((state) => state.getAccountById);
     const account = email.accountId ? getAccountById(email.accountId) : undefined;
     const accountColor = account?.avatarColor;
+    // Drawn in the colour-blind-safe palette when that is on (#1968).
+    const cvd = useCvdColor();
+    const colorBlindPalette = useSettingsStore((state) => state.colorBlindPalette);
+    const accountDotColor = accountColor ? cvd(accountColor) : undefined;
     const accountDescription = describeAccount(email.accountLabel, account);
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
@@ -637,7 +652,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       ?? (email.sourceClientAccountId ? getAccountById(email.sourceClientAccountId)?.avatarColor : undefined)
       ?? (email.accountLabel ? generateAvatarColor(email.accountLabel) : undefined);
     const accountRowTint = (tintListRowsByAccount && isUnifiedView && accountTintSource)
-      ? (KEYWORD_PALETTE[accountTintKey(accountTintSource)]?.rowTint ?? null)
+      ? accountRowTintFor(accountTintSource, colorBlindPalette)
       : null;
     const resolvedRowTint = accountRowTint
       ?? (!tintListRowsByTag ? null : (rowTint ?? (tagIds[0] ? tagColor(tagIds[0]).rowTint : null)));
@@ -921,7 +936,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   {!columns && isUnifiedView && email.accountId && accountColor && showAccountDot && (
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: accountColor }}
+                      style={{ backgroundColor: accountDotColor }}
                       title={accountDescription}
                     >
                       <span className="sr-only">{accountDescription}</span>
@@ -939,7 +954,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         {isUnifiedView && email.accountId && accountColor && showAccountDot && (
                           <span
                             className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: accountColor }}
+                            style={{ backgroundColor: accountDotColor }}
                             title={accountDescription}
                           >
                             <span className="sr-only">{accountDescription}</span>
@@ -1022,7 +1037,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     {isUnifiedView && email.accountId && accountColor && showAccountDot && (
                       <span
                         className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: accountColor }}
+                        style={{ backgroundColor: accountDotColor }}
                         title={accountDescription}
                       >
                         <span className="sr-only">{accountDescription}</span>
@@ -1291,6 +1306,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const getAccountById = useAccountStore((state) => state.getAccountById);
     const threadAccount = latestEmail.accountId ? getAccountById(latestEmail.accountId) : undefined;
     const threadAccountColor = threadAccount?.avatarColor;
+    // Drawn in the colour-blind-safe palette when that is on (#1968).
+    const cvd = useCvdColor();
+    const colorBlindPalette = useSettingsStore((state) => state.colorBlindPalette);
+    const threadAccountDotColor = threadAccountColor ? cvd(threadAccountColor) : undefined;
     const threadAccountDescription = describeAccount(latestEmail.accountLabel, threadAccount);
     // In Sent/Drafts folders, show recipient instead of sender (which is always
     // "me"). Aggregate role-views use a virtual selected mailbox → fall back to
@@ -1391,7 +1410,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       ?? (latestEmail.sourceClientAccountId ? getAccountById(latestEmail.sourceClientAccountId)?.avatarColor : undefined)
       ?? (latestEmail.accountLabel ? generateAvatarColor(latestEmail.accountLabel) : undefined);
     const accountRowTint = (tintListRowsByAccount && isUnifiedView && threadTintSource)
-      ? (KEYWORD_PALETTE[accountTintKey(threadTintSource)]?.rowTint ?? null)
+      ? accountRowTintFor(threadTintSource, colorBlindPalette)
       : null;
     const rowTint = accountRowTint
       ?? ((tintListRowsByTag && tagIds[0]) ? tagColor(tagIds[0]).rowTint : null);
@@ -1691,7 +1710,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     {!columns && isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
                       <span
                         className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: threadAccountColor }}
+                        style={{ backgroundColor: threadAccountDotColor }}
                         title={threadAccountDescription}
                       >
                         <span className="sr-only">{threadAccountDescription}</span>
@@ -1728,7 +1747,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         {isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
                           <span
                             className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: threadAccountColor }}
+                            style={{ backgroundColor: threadAccountDotColor }}
                             title={threadAccountDescription}
                           >
                             <span className="sr-only">{threadAccountDescription}</span>
@@ -1845,7 +1864,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       {isUnifiedView && latestEmail.accountId && threadAccountColor && showAccountDot && (
                         <span
                           className="w-2 h-2 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: threadAccountColor }}
+                          style={{ backgroundColor: threadAccountDotColor }}
                           title={threadAccountDescription}
                         >
                           <span className="sr-only">{threadAccountDescription}</span>
