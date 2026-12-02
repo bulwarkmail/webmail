@@ -302,6 +302,7 @@ describe('where the toast stack stands', () => {
     expect(screen.getByText('Second')).toBeInTheDocument();
 
     fireEvent.pointerLeave(stack(), { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(600); });
     act(() => { vi.advanceTimersByTime(6000); });
     expect(screen.queryByText('First')).not.toBeInTheDocument();
   });

@@ -114,6 +114,10 @@ interface ToastOptions {
   pluginName?: string;
   path?: string;
   group?: string;
+  behind?: Toast["behind"];
+  cardId?: string;
+  revision?: number;
+  onLeave?: () => void;
 }
 
 function showToast(type: Toast["type"], title: string, options?: string | ToastOptions, defaultDuration?: number): string {
@@ -131,6 +135,10 @@ function showToast(type: Toast["type"], title: string, options?: string | ToastO
     ...(opts?.pluginId ? { pluginId: opts.pluginId, pluginName: opts.pluginName } : {}),
     ...(opts?.path ? { path: opts.path } : {}),
     group: opts?.group,
+    behind: opts?.behind,
+    cardId: opts?.cardId,
+    revision: opts?.revision,
+    onLeave: opts?.onLeave,
   });
 }
 
