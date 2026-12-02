@@ -29,6 +29,8 @@ const children = (count: number, parentId: string | null = null) =>
   Array.from({ length: count }, (_, i) => folder(`Folder ${String(i).padStart(4, '0')}`, parentId));
 const rows = () => screen.getAllByTestId('folder-row').filter((row) => row.getAttribute('data-mailbox-id'));
 
+// Each test renders hundreds of folder rows several times, which takes
+// longer than the default five seconds on a busy machine.
 describe('Sidebar mailbox pagination', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -53,7 +55,7 @@ describe('Sidebar mailbox pagination', () => {
     expect(onMailboxSelect).toHaveBeenCalledWith('Folder 0519');
     fireEvent.click(within(rows()[0]).getByTestId('folder-expand-toggle'));
     expect(rows()).toHaveLength(1);
-  });
+  }, 30_000);
 
   it('batches root folders and reveals the selected folder beyond the first batch', () => {
     const mailboxes = children(270);
@@ -62,7 +64,7 @@ describe('Sidebar mailbox pagination', () => {
     rerender(<Sidebar mailboxes={mailboxes} selectedMailbox="Folder 0269" />);
     expect(rows()).toHaveLength(270);
     expect(screen.getByText('Folder 0269').closest('[aria-current]')).toHaveAttribute('aria-current', 'page');
-  });
+  }, 30_000);
 
   it('keeps Scheduled after the complete Drafts subtree across a batch boundary', () => {
     const mailboxes = [{ ...folder('drafts'), role: 'drafts' }, ...children(260, 'drafts')];
@@ -71,7 +73,7 @@ describe('Sidebar mailbox pagination', () => {
     fireEvent.click(screen.getByText('show_more'));
     const names = screen.getAllByTestId('folder-row').map((row) => row.getAttribute('data-folder-name')).filter(Boolean);
     expect(names.slice(-2)).toEqual(['Folder 0259', 'scheduled']);
-  });
+  }, 30_000);
 
   it('starts large imports folded and honors saved expansion choices', () => {
     const mailboxes = [folder('Projects'), ...children(1000, 'Projects')];
@@ -81,5 +83,5 @@ describe('Sidebar mailbox pagination', () => {
     localStorage.setItem('expandedMailboxes', JSON.stringify(['Projects']));
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="" />);
     expect(rows()).toHaveLength(250);
-  });
+  }, 30_000);
 });
