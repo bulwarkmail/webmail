@@ -27,7 +27,9 @@ const OBJECT_KEYS: Record<string, string> = {
   FileNode: "files",
 };
 
+/** Where the notice's entry in the bell leads. Nowhere once the share is gone. */
 export function shareNotificationPath(n: ShareNotification): string | undefined {
+  if (shareNotificationKind(n) === "revoked") return undefined;
   switch (n.objectType) {
     case "Mailbox":
       return mailDeepLinkPath({ kind: "folder", ref: n.objectId, ownerAccountId: n.objectAccountId });

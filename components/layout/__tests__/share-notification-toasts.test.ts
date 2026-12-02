@@ -60,4 +60,10 @@ describe('shareNotificationPath', () => {
     expect(shareNotificationPath(notification('n1', { objectType: 'FileNode', objectId: 'f1', objectAccountId: 'g' }))).toBe('/files?shared=g%3Af1');
     expect(shareNotificationPath(notification('n1', { objectType: 'SomethingElse' }))).toBeUndefined();
   });
+
+  it('links nowhere once the share is taken away', () => {
+    const revoked = { oldRights: { mayRead: true }, newRights: null };
+    expect(shareNotificationPath(notification('n1', { ...revoked, objectType: 'Mailbox', objectId: 'inbox', objectAccountId: 'g' }))).toBeUndefined();
+    expect(shareNotificationPath(notification('n1', { ...revoked, objectType: 'FileNode', objectId: 'f1', objectAccountId: 'g' }))).toBeUndefined();
+  });
 });
