@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastContainer } from '../toast';
 import { toast, useToastStore } from '@/stores/toast-store';
+import { TOAST_EASE, TOAST_MOVE_MS } from '@/lib/toast-motion';
 
 // Toasts were left in the middle of the content: their place was worked out
 // from a box (the quick reply box's height, a bar's top, the focused element)
@@ -303,5 +304,76 @@ describe('where the toast stack stands', () => {
     fireEvent.pointerLeave(stack(), { pointerType: 'mouse' });
     act(() => { vi.advanceTimersByTime(6000); });
     expect(screen.queryByText('First')).not.toBeInTheDocument();
+  });
+});
+
+describe('how the toast stack moves', () => {
+  type Glide = { keyframes: Keyframe[]; options?: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn> };
+  let glides: Glide[] = [];
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useToastStore.setState({ toasts: [] });
+    mockLayout();
+    glides = [];
+    (HTMLElement.prototype as unknown as { animate: unknown }).animate = vi.fn(function (keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
+      const glide = { keyframes, options, cancel: vi.fn() };
+      glides.push(glide);
+      return glide as unknown as Animation;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('appears in its place without gliding there', () => {
+    render(<><Toasts /><ComposerFooter /></>);
+    act(() => { toast.success('Draft saved'); });
+    expect(stack().style.bottom).toBe(`${56 + 12}px`);
+    expect(glides).toHaveLength(0);
+  });
+
+  it('glides from where it stood to its new place', async () => {
+    const { rerender } = render(<><Toasts /></>);
+    act(() => { toast.success('Draft saved'); });
+    rerender(<><Toasts /><ComposerFooter /></>);
+    await nextFrame();
+
+    expect(stack().style.bottom).toBe(`${56 + 12}px`);
+    expect(glides).toHaveLength(1);
+    expect(glides[0].options).toMatchObject({ duration: TOAST_MOVE_MS, easing: TOAST_EASE });
+    expect(glides[0].keyframes[0].transform).toBe('translate(0px, 48px)');
+    expect(glides[0].keyframes.at(-1)!.transform).toBe('translate(0px, 0px)');
+  });
+
+  it('turns a glide around when it has to move again before it got there', async () => {
+    const { rerender } = render(<><Toasts /></>);
+    act(() => { toast.success('Draft saved'); });
+    rerender(<><Toasts /><ComposerFooter /></>);
+    await nextFrame();
+    rerender(<><Toasts /></>);
+    await nextFrame();
+
+    expect(glides).toHaveLength(2);
+    expect(glides[0].cancel).toHaveBeenCalled();
+    expect(stack().style.bottom).toBe('20px');
+  });
+
+  it('jumps straight there when motion is reduced', async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    const { rerender } = render(<><Toasts /></>);
+    act(() => { toast.success('Draft saved'); });
+    rerender(<><Toasts /><ComposerFooter /></>);
+    await nextFrame();
+
+    expect(stack().style.bottom).toBe(`${56 + 12}px`);
+    expect(glides).toHaveLength(0);
   });
 });
