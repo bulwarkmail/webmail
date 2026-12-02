@@ -2,7 +2,8 @@
 
 import React, { useCallback } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
-import { cleanPreview, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { rowA11yProps, rowLabel } from "./list-a11y";
 import { emailListDate } from "@/lib/email-date";
 import { emailPriority, type MessagePriority } from "@/lib/message-priority";
@@ -629,7 +630,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // together.
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
-    const trimmedPreview = cleanPreview(email.preview);
+    const trimmedPreview = cleanMailListPreview(email.preview);
     const inlinePreview = showPreview && trimmedPreview ? ` ${trimmedPreview}` : '';
     // Search hits carry server snippets with the matched terms marked; they
     // replace the plain subject / preview so the user sees why a mail matched.
@@ -1280,7 +1281,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // together.
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
-    const trimmedPreview = cleanPreview(latestEmail.preview);
+    const trimmedPreview = cleanMailListPreview(latestEmail.preview);
     const inlinePreview = showPreview && trimmedPreview ? ` ${trimmedPreview}` : '';
     // In a search the matched mail need not be the thread's latest one: show
     // the snippet of whichever email in the thread carries one.

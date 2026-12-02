@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { cleanMailListPreview } from '@/lib/mail-list-preview';
+
+describe('cleanMailListPreview', () => {
+  it('extracts readable text when the server returns an HTML document', () => {
+    const preview = '\u200b <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN"><html><head><title>Monthly notice</title></head><body><p>Submit your meter reading &amp; check your bill.</p><p>Due August 26.</p></body></html>';
+
+    expect(cleanMailListPreview(preview)).toBe('Submit your meter reading & check your bill. Due August 26.');
+  });
+
+  it('does not show source code when the preview ends before the body', () => {
+    const preview = '<!DOCTYPE html><html><head><title>Monthly notice</title><meta name="viewport"';
+
+    expect(cleanMailListPreview(preview)).toBe('');
+  });
+
+  it('omits markup and link destinations from an HTML fragment', () => {
+    const preview = '<div><style>.note{color:red}</style><p>View <a href="https://example.com/">your bill</a> online.</p><img src="https://example.com/pixel.png"></div>';
+
+    expect(cleanMailListPreview(preview)).toBe('View your bill online.');
+  });
+
+  it('still cleans plain-text previews without treating angle brackets as markup', () => {
+    expect(cleanMailListPreview('<3 Thanks for your help')).toBe('<3 Thanks for your help');
+    expect(cleanMailListPreview('<a@example.test> confirmed')).toBe('<a@example.test> confirmed');
+    expect(cleanMailListPreview('\u034f \u200b.x{color:red} **Real text**')).toBe('Real text');
+  });
+});

@@ -19,7 +19,8 @@ import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-message-file-actions";
 import { BatchTagButton } from "./batch-tag-button";
-import { cn, cleanPreview } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, Fish, FolderInput } from "@/components/icons";
 import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/ui/context-menu";
@@ -682,7 +683,7 @@ export function EmailList({
     const item = items[index];
     if (item?.kind !== 'row') return null;
     const latest = item.thread.latestEmail;
-    const emptyPreview = !cleanPreview(latest.preview) && !latest.searchSnippet?.preview;
+    const emptyPreview = !cleanMailListPreview(latest.preview) && !latest.searchSnippet?.preview;
     const hasCode = showVerificationCodes && !!listVerificationCode(latest);
     const chips = hasCode || (showAttachmentChips && densityShowsAttachmentChips(density) && !!onOpenAttachment && listRowShowsChips(latest, loadAttachments));
     return { key: `${isFocusedMailLayout}|${density}|${fontSize}|${showPreview}|${emptyPreview}|${chips}`, emptyPreview, chips };
