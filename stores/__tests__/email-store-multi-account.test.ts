@@ -41,6 +41,8 @@ describe('useEmailStore multi-account state', () => {
       expandedThreadIds: new Set(),
       threadEmailsCache: new Map(),
       isLoadingThread: null,
+      isScheduledView: false,
+      scheduledAccountScope: null,
     });
   });
 
@@ -116,6 +118,17 @@ describe('useEmailStore multi-account state', () => {
     useEmailStore.getState().selectAccountMailbox('account-b', 'b-inbox');
 
     expect(useEmailStore.getState().searchMailboxId).toBe('');
+  });
+
+  it('selectAccountMailbox leaves the Scheduled view', () => {
+    // #1944
+    useEmailStore.getState().setScheduledView(true, 'shared-account');
+
+    useEmailStore.getState().selectAccountMailbox('account-b', 'b-inbox');
+
+    const state = useEmailStore.getState();
+    expect(state.isScheduledView).toBe(false);
+    expect(state.scheduledAccountScope).toBeNull();
   });
 
   it('selectAccountMailbox with null accountId switches back to the active account', () => {

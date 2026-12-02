@@ -4076,6 +4076,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     isUnifiedView: false,
     unifiedRole: null,
     crossView: null,
+    // Leave the Scheduled view: its list would stay over the folder (#1944).
+    isScheduledView: false,
+    scheduledAccountScope: null,
   })),
   fetchAccountMailboxes: async (client, accountId, clientAccountId) => {
     try {
