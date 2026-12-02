@@ -502,7 +502,47 @@ async function receiveShare(request) {
   }
 }
 
+/**
+ * The server pushes new mail only, so a message read in the app keeps its
+ * notification. The page's own Email/set that sets $seen tells the worker,
+ * which closes the account's notification standing for that message.
+ */
+function closeNotificationsOfReadMail(event) {
+  if (event.request.method !== "POST") return;
+  // JMAP calls alone: an upload or a share keeps its one copy of the file.
+  if (!(event.request.headers.get("content-type") || "").startsWith("application/json")) return;
+  let copy;
+  try {
+    copy = event.request.clone();
+  } catch (_) {
+    return;
+  }
+  event.waitUntil(copy.text().then(async (body) => {
+    if (!body.includes("Email/set") || !body.includes("$seen")) return;
+    const read = new Map();
+    for (const [method, args] of JSON.parse(body).methodCalls || []) {
+      if (method !== "Email/set" || !args || !args.update) continue;
+      for (const [id, patch] of Object.entries(args.update)) {
+        if (patch && (patch["keywords/$seen"] === true || (patch.keywords && patch.keywords.$seen === true))) {
+          if (!read.has(args.accountId)) read.set(args.accountId, new Set());
+          read.get(args.accountId).add(id);
+        }
+      }
+    }
+    if (read.size === 0) return;
+    for (const notification of await self.registration.getNotifications()) {
+      const data = notification.data || {};
+      const ids = read.get(data.accountId);
+      if (!ids || !String(notification.tag).startsWith("bulwark-mail:")) continue;
+      if ((Array.isArray(data.ids) ? data.ids : [data.emailId]).some((id) => ids.has(id))) notification.close();
+    }
+  }).catch(() => {
+    // Not a JMAP request, or nothing on screen to close.
+  }));
+}
+
 self.addEventListener("fetch", (event) => {
+  closeNotificationsOfReadMail(event);
   if (isShareTarget(event.request)) {
     event.respondWith(receiveShare(event.request));
     return;
