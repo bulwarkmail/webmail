@@ -72,6 +72,7 @@ export interface Toast {
    * only read out.
    */
   content?: React.ReactNode;
+  group?: string;
 }
 
 interface ToastProps {
