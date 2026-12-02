@@ -275,6 +275,19 @@ describe('sending account in the composer', () => {
     expect(accountChip()).toHaveTextContent('me@home.example');
   });
 
+  it('keeps the first pick in a fresh composer, where the select fires input before change (#1942)', () => {
+    render(<EmailComposer mode="compose" />);
+    const from = screen.getByTestId('composer-from') as HTMLSelectElement;
+    expect(from.value).toBe(HOME_ME.id);
+    // A browser fires input, then change, each in its own dispatch: a render
+    // in between must not put the old sender back before change reads it.
+    from.value = WORK_ME.id;
+    fireEvent.input(from);
+    fireEvent.change(from);
+    expect(from.value).toBe(WORK_ME.id);
+    expect(accountChip()!.getAttribute('data-composer-from-account')).toBe('login-work');
+  });
+
   it('shows no account with a single account', () => {
     proIdentities.enabled = false;
     accountStore.setState({ accounts: [HOME] });

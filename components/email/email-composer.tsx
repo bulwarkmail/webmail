@@ -2231,6 +2231,13 @@ export function EmailComposer({
     uneditedRef.current = false;
     setFirstEditSeen(true);
   }, []);
+  // A <select> fires input and then change, in two dispatches. A render after
+  // input puts the controlled select's old value back before its onChange
+  // reads it, so the first From pick was lost (#1942). Its change counts.
+  const markEditedOnInput = useCallback((e: React.FormEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).tagName === 'SELECT') return;
+    markEdited();
+  }, [markEdited]);
   // A renamed attachment changes no count: it is an edit of its own.
   const attachmentRenamedRef = useRef(false);
   const isDirtyRef = useRef(false);
@@ -5816,7 +5823,7 @@ export function EmailComposer({
       onKeyDownCapture={handleComposerKeyDown}
       // Bubble phase, in the same batch as the field's own onChange. A state
       // change in the capture phase renders first and puts the old value back.
-      onInput={markEdited}
+      onInput={markEditedOnInput}
       onChange={markEdited}
       onPaste={markEdited}
       onCut={markEdited}
