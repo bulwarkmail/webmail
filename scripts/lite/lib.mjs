@@ -276,7 +276,7 @@ export function buildConnectorCapabilities({ appName, version, basePath = "" }) 
 
 export function buildLitePolicy() {
   return {
-    _comment: "Optional admin policy for Bulwark Lite (same shape as the admin dashboard's policy). Plugins and sidebar apps stay off in Lite.",
+    _comment: "Optional admin policy for Bulwark Lite (same shape as the admin dashboard's policy). Plugins and users' own sidebar apps stay off in Lite. defaultSidebarApps are shown; an inline one opens in a tab unless it is on this origin, where it shares the webmail's storage and sign-in, so pin only pages you trust as much as the webmail.",
     features: {
       pluginsEnabled: false,
       sidebarAppsEnabled: false,
@@ -1047,11 +1047,15 @@ multiple accounts, calendar, contacts, files, themes, settings export/import,
 password and TOTP login, demo mode, deep links.
 
 Not available in Lite (they need the Node.js server): the admin console and
-setup wizard, plugins and sidebar apps, settings sync across devices, the
+setup wizard, plugins and users' own sidebar apps, settings sync across devices, the
 account security tab (app passwords, 2FA setup), ICS URL subscriptions and
 CalDAV discovery, sender favicons, office (WOPI) editing, web push
 notifications, the update banner, device pairing, and the "Default apps" page
 (registering Lite as the mailto:/webcal: handler).
+
+The \`defaultSidebarApps\` of policy.json are shown. An inline one opens in a
+tab unless it is on this origin; there it shares the webmail's storage and
+sign-in, so pin only pages you trust as much as the webmail.
 
 OAuth / SSO login is not in this build. It is in Lite when Stalwart serves it
 as an Application (\`npm run build:lite -- --target=stalwart\`, or the

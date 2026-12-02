@@ -138,7 +138,7 @@ describe('applyLiteConfig (config.json for the static build)', () => {
 });
 
 describe('applyLitePolicy (policy.json for the static build)', () => {
-  it('returns the defaults with plugins and sidebar apps pinned off for an empty file', () => {
+  it('returns the defaults with plugins and users\' own sidebar apps pinned off for an empty file', () => {
     const policy = applyLitePolicy({});
     expect(policy.features.pluginsEnabled).toBe(false);
     expect(policy.features.sidebarAppsEnabled).toBe(false);
@@ -153,7 +153,6 @@ describe('applyLitePolicy (policy.json for the static build)', () => {
       features: { pluginsEnabled: true, sidebarAppsEnabled: true, calendarEnabled: false, accountArchiveEnabled: true },
       restrictions: { theme: { locked: true, value: 'dark' } },
       forceEnabledPlugins: ['evil'],
-      defaultSidebarApps: [{ id: 'x' }],
     });
     expect(policy.features.pluginsEnabled).toBe(false);
     expect(policy.features.sidebarAppsEnabled).toBe(false);
@@ -161,7 +160,27 @@ describe('applyLitePolicy (policy.json for the static build)', () => {
     expect(policy.features.calendarEnabled).toBe(false);
     expect(policy.restrictions.theme).toEqual({ locked: true, value: 'dark' });
     expect(policy.forceEnabledPlugins).toEqual([]);
-    expect(policy.defaultSidebarApps).toEqual([]);
+  });
+
+  it('keeps the operator\'s sidebar apps, and opens an inline app on another origin in a tab', () => {
+    const own = `${window.location.origin}/notes/`;
+    const apps = [
+      { id: 'notes', name: 'Notes', url: own, icon: 'Notebook', openMode: 'inline', showOnMobile: true },
+      { id: 'wiki', name: 'Wiki', url: 'https://wiki.example.com/', icon: 'Book', openMode: 'inline', showOnMobile: false, allow: ['fullscreen'] },
+      { id: 'docs', name: 'Docs', url: 'https://docs.example.com/', icon: 'Globe', openMode: 'tab', showOnMobile: false },
+      { id: 'x' },
+    ];
+    const policy = applyLitePolicy({
+      defaultSidebarApps: apps,
+      scopes: [{ id: 'staff', match: { domains: ['example.com'] }, policy: { defaultSidebarApps: apps } }],
+    });
+    const expected = [
+      { id: 'admin-app-notes', name: 'Notes', url: own, icon: 'Notebook', openMode: 'inline', showOnMobile: true },
+      { id: 'admin-app-wiki', name: 'Wiki', url: 'https://wiki.example.com/', icon: 'Book', openMode: 'tab', showOnMobile: false },
+      { id: 'admin-app-docs', name: 'Docs', url: 'https://docs.example.com/', icon: 'Globe', openMode: 'tab', showOnMobile: false },
+    ];
+    expect(policy.defaultSidebarApps).toEqual(expected);
+    expect(policy.scopes?.[0].policy.defaultSidebarApps).toEqual(expected);
   });
 
   it('tolerates junk input', () => {
