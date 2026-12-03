@@ -1821,7 +1821,7 @@ export function EmailViewer({
       // Called by the conversation run while it renders, after `readingCard` is set.
       onCard={readingCard}
       currentUserEmail={currentUserEmail}
-      onViewContact={handleViewContactSidebar}
+      onViewContact={viewContact}
     />
   );
   // Mountain View's toolbars are icon-only, on the phone as on the desktop.
@@ -2600,6 +2600,10 @@ export function EmailViewer({
     }
     setContactSidebarEmail(recipientEmail);
   };
+  // Contacts turned off by the admin: no contact card, no "Add to contacts",
+  // and no trip to the contacts page from a name or the sender's picture.
+  const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
+  const viewContact = contactsEnabled ? handleViewContactSidebar : undefined;
 
   const sidebarContact = contactSidebarEmail
     ? contacts.find((c) => {
@@ -5645,7 +5649,7 @@ export function EmailViewer({
       >
           <div className="flex items-start" style={{ gap: mvViewer ? '16px' : 'var(--density-item-gap)' }}>
             <button
-              onClick={() => sender?.email && handleViewContactSidebar(null, sender.email)}
+              onClick={() => sender?.email && viewContact?.(null, sender.email)}
               className="cursor-pointer group flex-shrink-0"
               title={shownSenderTitle}
             >
@@ -5676,12 +5680,12 @@ export function EmailViewer({
                           <RecipientPopover
                             name={sender.name}
                             email={sender.email}
-                            onViewContact={handleViewContactSidebar}
+                            onViewContact={viewContact}
                             className="font-semibold text-start block max-w-full truncate"
                           />
                         )}
                         addressNode={inConversation && sender.name
-                          ? <AddressText name={sender.name} email={sender.email} onViewContact={handleViewContactSidebar} />
+                          ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
                           : undefined}
                         badge={<BrandVerifiedBadge domain={brandDomain} />}
                       />
@@ -5690,7 +5694,7 @@ export function EmailViewer({
                         <RecipientPopover
                           name={sender?.name}
                           email={sender.email}
-                          onViewContact={handleViewContactSidebar}
+                          onViewContact={viewContact}
                           className="font-semibold text-start"
                         />
                         <BrandVerifiedBadge domain={brandDomain} />
@@ -5776,7 +5780,7 @@ export function EmailViewer({
                   </div>
                   {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
                   {!mvViewer && !inConversation && sender?.email && sender?.name && (
-                    <div className="text-sm text-muted-foreground mt-0.5 truncate"><AddressText name={sender.name} email={sender.email} onViewContact={handleViewContactSidebar} /></div>
+                    <div className="text-sm text-muted-foreground mt-0.5 truncate"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
                   )}
                 </div>
               </div>
@@ -5785,7 +5789,7 @@ export function EmailViewer({
               <MessageRecipientsLine
                 email={email}
                 currentUserEmail={currentUserEmail}
-                onViewContact={handleViewContactSidebar}
+                onViewContact={viewContact}
                 expanded={showFullHeaders}
                 onToggle={() => setShowFullHeaders(!showFullHeaders)}
               />
@@ -5810,7 +5814,7 @@ export function EmailViewer({
         >
           <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
             <button
-              onClick={() => sender?.email && handleViewContactSidebar(null, sender.email)}
+              onClick={() => sender?.email && viewContact?.(null, sender.email)}
               className="cursor-pointer group flex-shrink-0"
               title={shownSenderTitle}
             >
@@ -5830,7 +5834,7 @@ export function EmailViewer({
                   <RecipientPopover
                     name={sender?.name}
                     email={sender.email}
-                    onViewContact={handleViewContactSidebar}
+                    onViewContact={viewContact}
                     className="text-sm font-semibold text-start"
                   />
                 ) : (
@@ -5863,7 +5867,7 @@ export function EmailViewer({
               <MessageRecipientsLine
                 email={email}
                 currentUserEmail={currentUserEmail}
-                onViewContact={handleViewContactSidebar}
+                onViewContact={viewContact}
                 expanded={showFullHeaders}
                 onToggle={() => setShowFullHeaders(!showFullHeaders)}
                 phone
@@ -5914,7 +5918,7 @@ export function EmailViewer({
             email={email}
             timeFormat={timeFormat}
             currentUserEmail={currentUserEmail}
-            onViewContact={handleViewContactSidebar}
+            onViewContact={viewContact}
             brandDomain={brandDomain}
             attachments={effectiveAttachments}
             listHeaders={listHeaders}
@@ -6516,13 +6520,13 @@ export function EmailViewer({
         email={bodyMention.email}
         name={[...(email?.from || []), ...(email?.to || []), ...(email?.cc || []), ...(email?.replyTo || [])]
           .find((r) => r.email.toLowerCase() === bodyMention.email.toLowerCase())?.name || undefined}
-        onViewContact={handleViewContactSidebar}
+        onViewContact={viewContact}
         onClose={() => setBodyMention(null)}
       />
     )}
 
     {/* Contact Detail Sidebar - desktop only */}
-    {contactSidebarEmail && !isMobileDevice && (
+    {contactSidebarEmail && contactsEnabled && !isMobileDevice && (
       <ContactSidebarPanel
         email={contactSidebarEmail}
         contact={sidebarContact}
