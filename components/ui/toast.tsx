@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { useContextMenuOpen } from "@/components/ui/context-menu";
 import { useMediaQuery, narrowerThan } from "@/hooks/use-media-query";
-import { computeToastPlacement, stackWouldCoverFocus, TOAST_AVOID_BOTTOM, TOAST_AVOID_END, TOAST_EDGE } from "@/lib/toast-placement";
+import { computeToastPlacement, stackWouldCoverFocus, TOAST_AVOID_BOTTOM, TOAST_AVOID_END, TOAST_EDGE, TOAST_REPLY_BOX } from "@/lib/toast-placement";
+import { prefersReducedMotion } from "@/lib/reduced-motion";
+import { POINTER_FOCUS_MS, TOAST_EASE, TOAST_LEAVE_MS, TOAST_MOVE_MS, toastMotionVars } from "@/lib/toast-motion";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -72,6 +74,7 @@ export interface Toast {
    * only read out.
    */
   content?: React.ReactNode;
+  group?: string;
 }
 
 interface ToastProps {
@@ -139,6 +142,7 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const pointerAtRef = useRef(-Infinity);
   const rootRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const remainingRef = useRef(toast.duration ?? 5000);
@@ -151,16 +155,21 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
   if (lastDurationRef.current !== toast.duration) {
     lastDurationRef.current = toast.duration;
     remainingRef.current = toast.duration ?? 5000;
+    startRef.current = Date.now();
   }
 
+  const goneRef = useRef(false);
   const dismiss = useCallback(() => {
+    if (goneRef.current) return;
+    goneRef.current = true;
     setExiting(true);
     // Removing the toast would drop the focus onto <body>.
     if (rootRef.current?.contains(document.activeElement)) onFocusLost?.();
-    setTimeout(() => onClose(toast.id), 280);
+    setTimeout(() => onClose(toast.id), TOAST_LEAVE_MS);
   }, [onClose, toast.id, onFocusLost]);
 
   const dismissByUser = useCallback(() => {
+    if (goneRef.current) return;
     try {
       toast.onDismiss?.();
     } catch {
@@ -172,22 +181,19 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
   const canPause = toast.pauseOnHover !== false;
   const waiting = paused || held || (canPause && (hovered || focused || stackHovered));
   useEffect(() => {
-    if (!toast.duration || toast.duration <= 0 || isProgress) return;
-
-    if (waiting) {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      remainingRef.current = remainingRef.current - (Date.now() - startRef.current);
-      return;
-    }
-
+    if (!toast.duration || toast.duration <= 0 || isProgress || waiting || goneRef.current) return;
     startRef.current = Date.now();
     timerRef.current = setTimeout(dismiss, remainingRef.current);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (!timerRef.current) return;
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+      remainingRef.current -= Date.now() - startRef.current;
     };
   }, [toast.duration, waiting, dismiss, isProgress]);
 
   const onPointerDown = (e: React.PointerEvent) => {
+    pointerAtRef.current = Date.now();
     if (e.pointerType !== "touch" || exiting) return;
     swipeRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, horizontal: null };
   };
@@ -204,6 +210,7 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
     if (swipe.horizontal) setDragX(dx);
   };
   const endSwipe = (e: React.PointerEvent) => {
+    pointerAtRef.current = Date.now();
     const swipe = swipeRef.current;
     if (!swipe || swipe.id !== e.pointerId) return;
     swipeRef.current = null;
@@ -211,12 +218,13 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
     const dx = e.clientX - swipe.x;
     if (Math.abs(dx) >= SWIPE_DISMISS_DISTANCE) {
       setFlungTo(Math.sign(dx) * window.innerWidth);
+      goneRef.current = true;
       try {
         toast.onDismiss?.();
       } catch {
         // A failing listener must not keep the toast on screen.
       }
-      setTimeout(() => onClose(toast.id), 200);
+      setTimeout(() => onClose(toast.id), TOAST_LEAVE_MS);
     } else {
       setDragX(0);
       setPaused(false);
@@ -284,13 +292,14 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
         exiting ? "toast-exit" : "toast-enter",
         toast.onClick && !toast.action && "cursor-pointer"
       )}
-      style={
-        flungTo !== null
-          ? { transform: `translateX(${flungTo}px)`, opacity: 0, transition: "transform 200ms ease-out, opacity 200ms ease-out" }
+      style={{
+        ...toastMotionVars,
+        ...(flungTo !== null
+          ? { transform: `translateX(${flungTo}px)`, opacity: 0, transition: `transform ${TOAST_LEAVE_MS}ms ${TOAST_EASE}, opacity ${TOAST_LEAVE_MS}ms ${TOAST_EASE}` }
           : dragX !== 0
             ? { transform: `translateX(${dragX}px)`, opacity: Math.max(0.3, 1 - Math.abs(dragX) / 240) }
-            : undefined
-      }
+            : undefined),
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endSwipe}
@@ -299,9 +308,11 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
       role="group"
       aria-labelledby={titleId}
       tabIndex={-1}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => {
+        if (Date.now() - pointerAtRef.current > POINTER_FOCUS_MS) setFocused(true);
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
@@ -432,6 +443,25 @@ function useToastPlacement(
     if (!active || !stack) return;
     let frame = 0;
     let pointer: { x: number; y: number } | null = null;
+    let replyInUse: Element | null = null;
+    let replyUnder: Element | null = null;
+    let restAt: { x: number; y: number } | null = null;
+    let restTimer: ReturnType<typeof setTimeout> | undefined;
+    const settleReply = () => {
+      restTimer = undefined;
+      if (replyUnder !== replyInUse) {
+        replyInUse = replyUnder;
+        schedule();
+      }
+    };
+    const waitForRest = (ms: number) => {
+      clearTimeout(restTimer);
+      restTimer = setTimeout(settleReply, ms);
+    };
+    let glide: Animation | null = null;
+    let placed = false;
+    const canGlide = () =>
+      typeof stack.animate === "function" && !prefersReducedMotion();
     const near = () => {
       if (!pointer || phone) return false;
       const r = stack.getBoundingClientRect();
@@ -443,14 +473,33 @@ function useToastPlacement(
       frame = 0;
       if (!force && near()) return;
       const rtl = getComputedStyle(stack).direction === "rtl";
-      const place = computeToastPlacement(stack, { phone, rtl });
+      const place = computeToastPlacement(stack, { phone, rtl, replyInUse });
       const dodge = !phone && stackWouldCoverFocus(stack, place, rtl);
-      const set = (prop: "bottom" | "top" | "insetInlineEnd", value: string) => {
-        if (stack.style[prop] !== value) stack.style[prop] = value;
+      const next = {
+        bottom: dodge ? "auto" : `${place.bottom}px`,
+        top: dodge ? `${TOAST_EDGE}px` : "",
+        insetInlineEnd: place.end === null ? "" : `${place.end}px`,
       };
-      set("bottom", dodge ? "auto" : `${place.bottom}px`);
-      set("top", dodge ? `${TOAST_EDGE}px` : "");
-      set("insetInlineEnd", place.end === null ? "" : `${place.end}px`);
+      const props = ["bottom", "top", "insetInlineEnd"] as const;
+      const moved = props.some((prop) => stack.style[prop] !== next[prop]);
+      const from = moved && placed && canGlide() ? stack.getBoundingClientRect() : null;
+      if (moved && glide) {
+        glide.cancel();
+        glide = null;
+      }
+      for (const prop of props) if (stack.style[prop] !== next[prop]) stack.style[prop] = next[prop];
+      placed = true;
+      if (from) {
+        const to = stack.getBoundingClientRect();
+        const dx = Math.round(from.left - to.left);
+        const dy = Math.round(dodge ? from.top - to.top : from.bottom - to.bottom);
+        if (dx !== 0 || dy !== 0) {
+          glide = stack.animate(
+            [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" }],
+            { duration: TOAST_MOVE_MS, easing: TOAST_EASE },
+          );
+        }
+      }
       if (dodge) {
         if (stack.dataset.dodging === undefined) stack.dataset.dodging = "true";
       } else if (stack.dataset.dodging !== undefined) {
@@ -484,19 +533,36 @@ function useToastPlacement(
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "style", "hidden", "open", "data-toast-avoid", "data-end-sheet"],
+      attributeFilter: ["class", "style", "hidden", "open", "data-toast-avoid", "data-end-sheet", "data-reply-started"],
     });
 
     const onPointer = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       const wasNear = near();
       pointer = { x: e.clientX, y: e.clientY };
+      const target = e.target instanceof Element ? e.target : null;
+      const reply = target && !stack.contains(target) ? target.closest(TOAST_REPLY_BOX) : null;
+      if (reply !== replyUnder) {
+        replyUnder = reply;
+        restAt = pointer;
+        if (reply === replyInUse) clearTimeout(restTimer);
+        else waitForRest(reply ? REPLY_REST_MS : REPLY_LEAVE_MS);
+      } else if (reply && reply !== replyInUse && restAt && Math.hypot(pointer.x - restAt.x, pointer.y - restAt.y) > REPLY_REST_SLOP) {
+        restAt = pointer;
+        waitForRest(REPLY_REST_MS);
+      }
       // Leaving: catch up on what changed meanwhile.
       if (wasNear && !near()) schedule();
     };
     const onPointerOut = (e: PointerEvent) => {
       if (e.relatedTarget) return;
       pointer = null;
+      replyUnder = null;
+      clearTimeout(restTimer);
+      if (replyInUse) {
+        replyInUse = null;
+        schedule();
+      }
       schedule();
     };
     // Focus moved, or the focused element went (no focusin then).
@@ -510,6 +576,8 @@ function useToastPlacement(
     window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(restTimer);
+      glide?.cancel();
       mutations.disconnect();
       sizes?.disconnect();
       document.removeEventListener("focusin", schedule);
@@ -523,6 +591,10 @@ function useToastPlacement(
     };
   }, [containerRef, active, phone]);
 }
+
+const REPLY_REST_MS = 450;
+const REPLY_LEAVE_MS = 700;
+const REPLY_REST_SLOP = 8;
 
 /** How close (px) the mouse has to be for the stack to hold still. */
 const POINTER_HOLD_MARGIN = 48;
