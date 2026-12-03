@@ -316,3 +316,43 @@ describe('NotificationSettings - several accounts', () => {
     expect(queryByRole('checkbox')).toBeNull();
   });
 });
+
+describe('NotificationSettings - calendar section', () => {
+  const withCalendars = (supported: boolean) =>
+    ({ getAccountId: () => 'acct-1', supportsCalendars: () => supported }) as unknown as ReturnType<
+      typeof useAuthStore.getState
+    >['client'];
+  const setPolicy = (calendarEnabled: boolean) =>
+    usePolicyStore.setState({
+      ...usePolicyStore.getState(),
+      policy: {},
+      isSettingLocked: () => false,
+      isSettingHidden: () => false,
+      isFeatureEnabled: (feature: string) => feature !== 'calendarEnabled' || calendarEnabled,
+    } as never);
+
+  beforeEach(() => {
+    useAuthStore.setState({ client: withCalendars(true), username: 'me@example.com' });
+    setPolicy(true);
+  });
+
+  it('shows the calendar notifications when the account has a calendar', () => {
+    const { queryByText } = render(<NotificationSettings />);
+    expect(queryByText('calendar.enabled')).not.toBeNull();
+    expect(queryByText('calendar.sound')).not.toBeNull();
+  });
+
+  it('hides them when the admin turned the calendar off', () => {
+    setPolicy(false);
+    const { queryByText } = render(<NotificationSettings />);
+    expect(queryByText('calendar.enabled')).toBeNull();
+    expect(queryByText('calendar.sound')).toBeNull();
+  });
+
+  it('hides them when the server has no calendar for the account', () => {
+    useAuthStore.setState({ client: withCalendars(false) });
+    const { queryByText } = render(<NotificationSettings />);
+    expect(queryByText('calendar.enabled')).toBeNull();
+    expect(queryByText('calendar.sound')).toBeNull();
+  });
+});

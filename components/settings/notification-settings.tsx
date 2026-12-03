@@ -89,10 +89,12 @@ export function NotificationSettings() {
     pushRelayUrl,
     updateSetting,
   } = useSettingsStore();
-  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const policy = usePolicyStore((s) => s.policy);
   const pushRelayLocked = policy.pushRelayUrlLocked === true;
   const client = useAuthStore((s) => s.client);
+  // No calendar on the server or turned off by the admin: nothing to notify about.
+  const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
   const username = useAuthStore((s) => s.username);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
 
@@ -412,6 +414,7 @@ export function NotificationSettings() {
         )}
       </SettingsSection>
 
+      {calendarShown && (
       <SettingsSection id="calendar" title={t('calendar.title')} description={t('calendar.description')}>
         {!isSettingHidden('calendarNotificationsEnabled') && (
         <SettingItem
@@ -437,6 +440,7 @@ export function NotificationSettings() {
           />
         </SettingItem>
       </SettingsSection>
+      )}
 
       <SettingsSection id="sound" title={t('sound_selection.title')} description={t('sound_selection.description')}>
         <SettingItem

@@ -381,6 +381,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const mountainViewLayout = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
   const multiAccount = useAccountStore((s) => s.accounts.length > 0);
   const messagePopouts = usePopoutsAvailable('message');
+  const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
   const { tabSearchHaystacks, tabSubResults } = useMemo(() => {
     const haystacks: Partial<Record<Tab, string>> = {};
     const subs: Partial<Record<Tab, SubResult[]>> = {};
@@ -399,6 +400,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'desktopMenuBar') return menuBarAvailable();
       if (entry.when === 'browser') return !desktop;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
+      if (entry.when === 'calendar') return calendarShown;
       return true;
     };
     for (const tabId of Object.keys(tabSearchEntries) as Tab[]) {
@@ -461,7 +463,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown]);
 
   // Sidebar resize state
   const [settingsSidebarWidth, setSettingsSidebarWidth] = useState(() => {
