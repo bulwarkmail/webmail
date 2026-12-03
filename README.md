@@ -157,6 +157,7 @@ Contributors can use AI tools too, as long as they use capable, current models a
 
 - Questions: check [Troubleshooting](https://bulwarkmail.org/docs/guides/troubleshooting), then ask on [Discord](https://discord.gg/tYCujymGrT).
 - Bugs and feature requests: open a [GitHub issue](https://github.com/bulwarkmail/webmail/issues).
+- Support contracts: we are planning to offer support and enterprise support contracts. Tell us what your organisation needs through the [support request form](https://bulwarkmail.org/organisations#support).
 - Security vulnerabilities: report them privately to [dev@bulwarkmail.org](mailto:dev@bulwarkmail.org) or through a [security advisory](https://github.com/bulwarkmail/webmail/security/advisories/new), never in a public issue.
 - Release notes: [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://github.com/bulwarkmail/webmail/releases).
 
