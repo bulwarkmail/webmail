@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useTaskStore } from '../task-store';
+import { useSettingsStore } from '../settings-store';
 import type { CalendarTask } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -140,6 +141,110 @@ describe('task-store', () => {
 
       const updatedTask = useTaskStore.getState().tasks.find((t) => t.id === 't2');
       expect(updatedTask?.progress).toBe('needs-action');
+    });
+  });
+
+  describe('task due time zones (#1974)', () => {
+    const due = '2026-09-09T17:00:00';
+
+    const cases: {
+      name: string;
+      task: Partial<CalendarTask>;
+      updates: Partial<CalendarTask>;
+      expected: Partial<CalendarTask>;
+    }[] = [
+      {
+        name: 'assigns the user time zone when rescheduling a floating task',
+        task: {},
+        updates: { due, showWithoutTime: false },
+        expected: { timeZone: 'Europe/Berlin' },
+      },
+      {
+        name: 'preserves an existing time zone when rescheduling',
+        task: { timeZone: 'Europe/Zurich' },
+        updates: { due, showWithoutTime: false },
+        expected: {},
+      },
+      {
+        name: 'leaves an unchanged floating due untouched',
+        task: {},
+        updates: { due: '2026-09-08T10:00:00', showWithoutTime: false },
+        expected: {},
+      },
+      {
+        name: 'does not assign a time zone when changing the title',
+        task: {},
+        updates: { title: 'Renamed task' },
+        expected: {},
+      },
+      {
+        name: 'does not assign a time zone when completing a task',
+        task: {},
+        updates: { progress: 'completed' },
+        expected: {},
+      },
+      {
+        name: 'assigns a time zone when adding a time to an all-day task',
+        task: { due: '2026-09-08T00:00:00', showWithoutTime: true },
+        updates: { due, showWithoutTime: false },
+        expected: { timeZone: 'Europe/Berlin' },
+      },
+      {
+        name: 'does not reinterpret an existing floating start',
+        task: { start: '2026-09-08T09:00:00' },
+        updates: { due, showWithoutTime: false },
+        expected: {},
+      },
+      {
+        name: 'respects an explicitly floating due',
+        task: {},
+        updates: { due, showWithoutTime: false, timeZone: null },
+        expected: {},
+      },
+      {
+        name: 'does not assign a time zone when moving between lists',
+        task: {},
+        updates: { calendarIds: { 'cal-2': true } },
+        expected: {},
+      },
+      {
+        name: 'does not assign a time zone to a date-only due',
+        task: {},
+        updates: { due: '2026-09-09', showWithoutTime: true },
+        expected: {},
+      },
+    ];
+
+    it.each(cases)('$name', async ({ task, updates, expected }) => {
+      const previous = useSettingsStore.getState().timeZone;
+      useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
+
+      try {
+        const original = makeTask(task);
+        useTaskStore.setState({ tasks: [original] });
+
+        await useTaskStore.getState().updateTask(
+          mockClient as IJMAPClient,
+          original.id,
+          updates,
+        );
+
+        const patch = { ...updates, ...expected };
+
+        expect(mockClient.updateCalendarTask).toHaveBeenCalledTimes(1);
+        expect(mockClient.updateCalendarTask).toHaveBeenCalledWith(
+          original.id,
+          patch,
+        );
+
+        expect(useTaskStore.getState().tasks[0]).toMatchObject({
+          ...original,
+          ...patch,
+          updated: expect.any(String),
+        });
+      } finally {
+        useSettingsStore.setState({ timeZone: previous });
+      }
     });
   });
 
