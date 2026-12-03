@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { CalendarTask } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { debug } from '@/lib/debug';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 import { taskHooks } from '@/lib/plugin-hooks';
 import { taskToView } from '@/lib/plugin-projection';
 import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
@@ -191,6 +192,22 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   updateTask: async (client, id, updates, base) => {
     const before = base ?? get().tasks.find(t => t.id === id);
+
+    // Assign a zone when a floating task's timed due date changes (#1974).
+    // Preserve existing zones and leave unrelated updates untouched.
+    if (
+      before &&
+      !before.timeZone &&
+      !before.start &&
+      updates.timeZone === undefined &&
+      typeof updates.due === 'string' &&
+      updates.due.includes('T') &&
+      (updates.showWithoutTime ?? before.showWithoutTime) === false &&
+      (updates.due !== before.due || before.showWithoutTime)
+    ) {
+      updates = { ...updates, timeZone: getEffectiveTimeZone() };
+    }
+
     // `updates` may name members by path (`alerts/<id>/acknowledged`);
     // plugins read the patch as whole properties.
     const patch = patchedProperties(before ?? { id }, updates);
