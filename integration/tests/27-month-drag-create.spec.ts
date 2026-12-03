@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { contextOptions } from './helpers/ent';
 import { JmapClient } from './helpers/jmap';
-import { neutralizeDevOverlay } from './helpers/app';
+import { neutralizeDevOverlay, seedSettings } from './helpers/app';
 
 /**
  * Usability report 2026-11-04: creating by dragging over the calendar.
@@ -86,6 +86,7 @@ async function signIn(browser: Browser, opts: { dark?: boolean; width?: number; 
   });
   const page = await context.newPage();
   await neutralizeDevOverlay(page);
+  await seedSettings(page, { dateLocale: 'iso' });
   await page.goto('/');
   await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
   await page.fill('#username', A);
@@ -205,8 +206,8 @@ test.describe('Creating by dragging over the calendar', () => {
     await view(page, 'm');
     await dragDays(page, thursday, tuesday);
     await quick(page).getByRole('button', { name: 'More options' }).click();
-    await expect(page.locator('input[type="date"]').first()).toHaveValue(format(thursday, 'yyyy-MM-dd'));
-    await expect(page.locator('input[type="date"]').nth(1)).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
+    await expect(page.getByRole('textbox', { name: 'Start date', exact: true })).toHaveValue(format(thursday, 'yyyy-MM-dd'));
+    await expect(page.getByRole('textbox', { name: 'End date', exact: true })).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
     await expect(page.getByLabel('All-day event')).toBeChecked();
     await shot(page, 'more-options-light-1366');
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -263,11 +264,11 @@ test.describe('Creating by dragging over the calendar', () => {
       await shot(page, `dragging-${dark ? 'dark' : 'light'}-800`);
       await page.mouse.up();
       // A narrow pane is the phone layout: the full editor; else the quick one.
-      const full = page.locator('input[type="date"]').first();
+      const full = page.getByRole('textbox', { name: 'Start date', exact: true });
       await expect(quick(page).or(full)).toBeVisible();
       if (await full.isVisible()) {
         await expect(full).toHaveValue(format(thursday, 'yyyy-MM-dd'));
-        await expect(page.locator('input[type="date"]').nth(1)).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
+        await expect(page.getByRole('textbox', { name: 'End date', exact: true })).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
       } else {
         await expect(quick(page)).toContainText(`${format(thursday, 'EEEE, MMMM d')} – ${format(tuesday, 'EEEE, MMMM d')}`);
       }
@@ -294,8 +295,8 @@ test.describe('Creating by dragging over the calendar', () => {
     await shot(page, 'phone-long-press');
     await touch('touchEnd');
     // Phones get the full editor, on the same days.
-    await expect(page.locator('input[type="date"]').first()).toHaveValue(format(thursday, 'yyyy-MM-dd'));
-    await expect(page.locator('input[type="date"]').nth(1)).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
+    await expect(page.getByRole('textbox', { name: 'Start date', exact: true })).toHaveValue(format(thursday, 'yyyy-MM-dd'));
+    await expect(page.getByRole('textbox', { name: 'End date', exact: true })).toHaveValue(format(tuesday, 'yyyy-MM-dd'));
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     const scroller = page.locator('[role="grid"] > div').first();
@@ -307,7 +308,7 @@ test.describe('Creating by dragging over the calendar', () => {
     await page.waitForTimeout(600);
     expect(await scroller.evaluate((el) => el.scrollTop)).not.toBe(before);
     expect((await picked(page)).length).toBeLessThanOrEqual(1);
-    await expect(page.locator('input[type="date"]')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Start date', exact: true })).toHaveCount(0);
     await page.context().close();
   });
 
