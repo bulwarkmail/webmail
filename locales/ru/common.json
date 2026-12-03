@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Показывать теги в боковой панели"
+      },
       "colorful_sidebar_icons": {
         "label": "Цветные значки боковой панели",
         "description": "Раскрашивать значки папок и меток по типу (Входящие синим, Спам красным, Отправленные зелёным и т. д.). Выключите для серых значков."

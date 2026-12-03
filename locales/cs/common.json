@@ -1844,6 +1844,9 @@
         "account_hint": "Platí pro účet {account}.",
         "no_folders": "Nejsou k dispozici žádné složky."
       },
+      "show_tags_in_sidebar": {
+        "label": "Zobrazit štítky v postranním panelu"
+      },
       "colorful_sidebar_icons": {
         "label": "Barevné ikony postranního panelu",
         "description": "Obarvit ikony složek a štítků podle typu (Doručené modře, Spam červeně, Odeslané zeleně atd.). Vypněte pro šedé ikony."

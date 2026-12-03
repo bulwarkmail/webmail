@@ -22,6 +22,7 @@ vi.mock('@/hooks/use-tag-drop', () => ({
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
 
 const { Sidebar } = await import('../sidebar');
+const { SidebarSection } = await import('@/components/settings/layout-settings');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
@@ -84,5 +85,32 @@ describe('Sidebar Tags above the shared mailboxes', () => {
 
     expect(isBefore(document.querySelector('[data-mv-labels]'), tags())).toBe(true);
     expect(isBefore(tags(), screen.getByTestId('section-shared'))).toBe(true);
+  });
+
+  it.each([
+    { layout: 'default', mvShell: false },
+    { layout: 'mountain-view', mvShell: true },
+  ] as const)('hides and restores Tags in $layout without changing message tags', ({ layout, mvShell }) => {
+    useSettingsStore.setState({ interfaceLayout: layout, showTagChips: true });
+    const { emailKeywords } = useSettingsStore.getState();
+    render(
+      <>
+        <SidebarSection />
+        <Sidebar mailboxes={mailboxes} selectedMailbox="inbox" mvShell={mvShell} />
+      </>,
+    );
+
+    const toggle = screen.getByRole('switch', { name: 'show_tags_in_sidebar.label' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(tags()).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(tags()).not.toBeInTheDocument();
+    expect(useSettingsStore.getState().emailKeywords).toBe(emailKeywords);
+    expect(useSettingsStore.getState().showTagChips).toBe(true);
+
+    fireEvent.click(toggle);
+    expect(tags()).toBeInTheDocument();
   });
 });

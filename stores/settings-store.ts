@@ -1087,6 +1087,7 @@ interface SettingsState extends AccessibilitySettings {
 
   // Sidebar
   colorfulSidebarIcons: boolean; // Tint folder icons by role (inbox blue, junk red, etc.)
+  showTagsInSidebar: boolean;
   tintListRowsByTag: boolean; // Tint mail-list rows by the first tag color
   tintListRowsByAccount: boolean; // In the unified view, tint rows by account colour instead of showing the account dot
   showAccountDot: boolean; // In the unified view, show the account colour dot next to the sender
@@ -1453,6 +1454,7 @@ const DEFAULT_SETTINGS = {
 
   // Sidebar
   colorfulSidebarIcons: true,
+  showTagsInSidebar: true,
   tintListRowsByTag: false,
   tintListRowsByAccount: false,
   showAccountDot: true,
@@ -2066,6 +2068,7 @@ export const useSettingsStore = create<SettingsState>()(
           faviconUnreadBadge: state.faviconUnreadBadge,
           unreadBadgeAllAccounts: state.unreadBadgeAllAccounts,
           colorfulSidebarIcons: state.colorfulSidebarIcons,
+          showTagsInSidebar: state.showTagsInSidebar,
           tintListRowsByTag: state.tintListRowsByTag,
           tintListRowsByAccount: state.tintListRowsByAccount,
           showAccountDot: state.showAccountDot,

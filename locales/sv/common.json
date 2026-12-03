@@ -1862,6 +1862,9 @@
         "account_hint": "Gäller {account}.",
         "no_folders": "Inga mappar tillgängliga."
       },
+      "show_tags_in_sidebar": {
+        "label": "Visa etiketter i sidofältet"
+      },
       "colorful_sidebar_icons": {
         "label": "Färgade ikoner i sidofältet",
         "description": "Ge mapp- och etikettikoner färger (blå Inkorg, röd Skräppost, grön Skickat och så vidare). Stäng av för grå ikoner."

@@ -1844,6 +1844,9 @@
         "account_hint": "Gilt für {account}.",
         "no_folders": "Keine Ordner verfügbar."
       },
+      "show_tags_in_sidebar": {
+        "label": "Tags in der Seitenleiste anzeigen"
+      },
       "colorful_sidebar_icons": {
         "label": "Farbige Seitenleistensymbole",
         "description": "Ordner- und Label-Symbole farbig zeigen (blauer Posteingang, roter Spam, grünes Gesendet und so weiter). Schalten Sie das aus für graue Symbole."

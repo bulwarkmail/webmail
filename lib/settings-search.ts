@@ -170,6 +170,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.appearance.sections.sidebar' },
     { label: 'settings.appearance.compose_placement.label', when: 'notMountainView' },
     { label: 'settings.appearance.colorful_sidebar_icons.label' },
+    { label: 'settings.appearance.show_tags_in_sidebar.label' },
     { label: 'settings.appearance.show_folder_total_count.label', when: 'notMountainView' },
     { label: 'print_styles.title' },
     { label: 'print_styles.style_label' },

@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Rādīt tagus sānjoslā"
+      },
       "colorful_sidebar_icons": {
         "label": "Krāsainas sānjoslas ikonas",
         "description": "Iekrāsot mapju un birku ikonas pēc veida (Iesūtne zila, Mēstules sarkanas, Nosūtītie zaļi utt.). Izslēdziet, lai ikonas būtu pelēkas."

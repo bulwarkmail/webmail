@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Показувати теги в бічній панелі"
+      },
       "colorful_sidebar_icons": {
         "label": "Кольорові значки бічної панелі",
         "description": "Розфарбовувати значки папок і міток за типом (Вхідні синім, Спам червоним, Надіслано зеленим тощо). Вимкніть для сірих значків."

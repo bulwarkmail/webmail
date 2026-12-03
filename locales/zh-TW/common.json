@@ -1847,6 +1847,9 @@
         "account_hint": "套用至 {account}。",
         "no_folders": "沒有可用的信件匣。"
       },
+      "show_tags_in_sidebar": {
+        "label": "在側邊欄顯示標籤"
+      },
       "colorful_sidebar_icons": {
         "label": "彩色側邊欄圖示",
         "description": "依類型為資料夾和標籤圖示上色（收件匣藍色、垃圾郵件紅色、寄件備份綠色等）。關閉後圖示為灰色。"

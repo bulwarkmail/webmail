@@ -1859,6 +1859,9 @@
         "account_hint": "Áp dụng cho {account}.",
         "no_folders": "Không có thư mục nào."
       },
+      "show_tags_in_sidebar": {
+        "label": "Hiển thị thẻ trong thanh bên"
+      },
       "colorful_sidebar_icons": {
         "label": "Biểu tượng thanh bên nhiều màu",
         "description": "Tô màu biểu tượng thư mục và thẻ (Hộp thư đến màu xanh dương, Thư rác màu đỏ, Đã gửi màu xanh lá cây, v.v.). Tắt để dùng biểu tượng màu xám."

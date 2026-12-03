@@ -1844,6 +1844,9 @@
         "account_hint": "Aplica-se a {account}.",
         "no_folders": "Nenhuma pasta disponível."
       },
+      "show_tags_in_sidebar": {
+        "label": "Mostrar etiquetas na barra lateral"
+      },
       "colorful_sidebar_icons": {
         "label": "Ícones coloridos na barra lateral",
         "description": "Dar cores aos ícones de pastas e etiquetas (Caixa de entrada em azul, Spam em vermelho, Enviados em verde etc.). Desative para ícones cinza."

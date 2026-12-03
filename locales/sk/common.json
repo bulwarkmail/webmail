@@ -1847,6 +1847,9 @@
         "account_hint": "Platí pre {account}.",
         "no_folders": "Žiadne priečinky nie sú dostupné."
       },
+      "show_tags_in_sidebar": {
+        "label": "Zobraziť štítky v bočnom paneli"
+      },
       "colorful_sidebar_icons": {
         "label": "Farebné ikony postranného panela",
         "description": "Zafarbiť ikony priečinkov a štítkov podľa typu (Doručené modrou, Spam červenou, Odoslané zelenou atď.). Vypnite pre sivé ikony."

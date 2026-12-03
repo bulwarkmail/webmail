@@ -126,7 +126,10 @@ export function LayoutSection() {
 export function SidebarSection() {
   const t = useTranslations('settings.appearance');
   const tP3 = useTranslations('mail_p3_conv');
-  const { sidebarAccountSwitcher, composePlacement, showRailAccountList, colorfulSidebarIcons, showFolderTotalCount, interfaceLayout, updateSetting } = useSettingsStore();
+  const {
+    sidebarAccountSwitcher, composePlacement, showRailAccountList, colorfulSidebarIcons,
+    showTagsInSidebar, showFolderTotalCount, interfaceLayout, updateSetting,
+  } = useSettingsStore();
   const accounts = useAccountStore(s => s.accounts);
   const multiAccount = accounts.length > 1;
 
@@ -154,6 +157,13 @@ export function SidebarSection() {
         <ToggleSwitch
           checked={colorfulSidebarIcons}
           onChange={(checked) => updateSetting('colorfulSidebarIcons', checked)}
+        />
+      </SettingItem>
+
+      <SettingItem label={t('show_tags_in_sidebar.label')}>
+        <ToggleSwitch
+          checked={showTagsInSidebar}
+          onChange={(checked) => updateSetting('showTagsInSidebar', checked)}
         />
       </SettingItem>
 

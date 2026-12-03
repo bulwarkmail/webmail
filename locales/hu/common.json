@@ -1847,6 +1847,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Címkék megjelenítése az oldalsávban"
+      },
       "colorful_sidebar_icons": {
         "label": "Színes oldalsáv ikonok",
         "description": "A mappa- és címkeikonok színezése típus szerint (kék Beérkező levelek, piros Spam, zöld Elküldött stb.). Kapcsolja ki a szürke ikonokhoz."

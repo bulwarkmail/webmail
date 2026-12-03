@@ -1847,6 +1847,9 @@
         "account_hint": "Se aplică pentru {account}.",
         "no_folders": "Nu sunt disponibile foldere."
       },
+      "show_tags_in_sidebar": {
+        "label": "Afișează etichetele în bara laterală"
+      },
       "colorful_sidebar_icons": {
         "label": "Pictograme colorate în bara laterală",
         "description": "Colorează pictogramele dosarelor și etichetelor după tip (Primite albastru, Spam roșu, Trimise verde etc.). Dezactivați pentru pictograme gri."
