@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Folder, Loader2, Paperclip, RefreshCw, Star } from "@/components/icons";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
-import { cn, cleanPreview, formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { emailListDate } from "@/lib/email-date";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { EmailViewer } from "@/components/email/email-viewer";
@@ -552,6 +553,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
               const isStarred = email.keywords?.$flagged === true;
               const counterpart = showRecipient ? (email.to?.[0] ?? email.from?.[0]) : email.from?.[0];
               const who = counterpart?.name || counterpart?.email || '';
+              const preview = cleanMailListPreview(email.preview);
               return (
                 <div
                   key={email.id}
@@ -595,9 +597,9 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
                       <Star className="h-3.5 w-3.5 flex-shrink-0 fill-yellow-400 text-yellow-400" aria-hidden="true" />
                     )}
                   </div>
-                  {cleanPreview(email.preview) && (
+                  {preview && (
                     <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {cleanPreview(email.preview)}
+                      {preview}
                     </div>
                   )}
                 </div>
