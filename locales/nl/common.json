@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Labels in de zijbalk tonen"
+      },
       "colorful_sidebar_icons": {
         "label": "Gekleurde zijbalkpictogrammen",
         "description": "Geef map- en labelpictogrammen kleuren (blauw Postvak IN, rood Spam, groen Verzonden enzovoort). Zet uit voor grijze pictogrammen."

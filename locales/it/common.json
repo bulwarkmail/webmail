@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Mostra le etichette nella barra laterale"
+      },
       "colorful_sidebar_icons": {
         "label": "Icone colorate nella barra laterale",
         "description": "Colora le icone di cartelle ed etichette per tipo (Posta in arrivo in blu, Spam in rosso, Inviati in verde e così via). Disattiva per icone grigie."

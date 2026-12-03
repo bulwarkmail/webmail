@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "사이드바에 태그 표시"
+      },
       "colorful_sidebar_icons": {
         "label": "컬러풀한 사이드바 아이콘",
         "description": "폴더와 태그 아이콘을 종류별로 색칠합니다(받은편지함은 파란색, 스팸함은 빨간색, 보낸편지함은 초록색 등). 회색 아이콘을 원하면 끄세요."

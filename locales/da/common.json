@@ -1847,6 +1847,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Vis tags i sidepanelet"
+      },
       "colorful_sidebar_icons": {
         "label": "Farverige sidepane-ikoner",
         "description": "Giv mappe- og etiketikoner farver (blå Indbakke, rød Spam, grøn Sendt og så videre). Slå fra for grå ikoner."

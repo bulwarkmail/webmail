@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Etiketleri kenar çubuğunda göster"
+      },
       "colorful_sidebar_icons": {
         "label": "Renkli Kenar Çubuğu Simgeleri",
         "description": "Klasör ve etiket simgelerini türe göre renklendir (Gelen Kutusu mavi, Spam kırmızı, Gönderilenler yeşil vb.). Gri simgeler için kapatın."

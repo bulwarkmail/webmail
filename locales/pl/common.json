@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Pokaż etykiety na pasku bocznym"
+      },
       "colorful_sidebar_icons": {
         "label": "Kolorowe ikony paska bocznego",
         "description": "Koloruj ikony folderów i etykiet według typu (Odebrane na niebiesko, Spam na czerwono, Wysłane na zielono itd.). Wyłącz, aby ikony były szare."

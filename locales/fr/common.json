@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Afficher les étiquettes dans la barre latérale"
+      },
       "colorful_sidebar_icons": {
         "label": "Icônes colorées dans la barre latérale",
         "description": "Colore les icônes de dossiers et d'étiquettes par type (Boîte de réception en bleu, Spam en rouge, Envoyés en vert, etc.). Désactivez pour des icônes grises."

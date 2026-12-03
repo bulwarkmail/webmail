@@ -1847,6 +1847,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Show tags in sidebar"
+      },
       "colorful_sidebar_icons": {
         "label": "Colorful sidebar icons",
         "description": "Give folder and tag icons colors (blue Inbox, red Spam, green Sent and so on). Turn this off for gray icons."

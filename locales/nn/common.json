@@ -1855,6 +1855,9 @@
         "account_hint": "Gjeld for {account}.",
         "no_folders": "Ingen mapper tilgjengelege."
       },
+      "show_tags_in_sidebar": {
+        "label": "Vis etikettar i sidefeltet"
+      },
       "colorful_sidebar_icons": {
         "label": "Fargerike ikon i sidefeltet",
         "description": "Gi mappe- og etikettikona fargar (blå Innboks, raud Søppelpost, grøn Sendt osv.). Slå av for grå ikon."

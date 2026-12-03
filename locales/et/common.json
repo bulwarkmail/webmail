@@ -1847,6 +1847,9 @@
         "account_hint": "Kehtib konto {account} kohta.",
         "no_folders": "Kaustad puuduvad."
       },
+      "show_tags_in_sidebar": {
+        "label": "Kuva sildid külgribal"
+      },
       "colorful_sidebar_icons": {
         "label": "Värvilised külgriba ikoonid",
         "description": "Kausta- ja sildiikoonid tüübi järgi värviliseks (Saabunud sinine, Rämpspost punane, Saadetud roheline jne). Lülita välja hallide ikoonide jaoks."

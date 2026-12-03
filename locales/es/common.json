@@ -1844,6 +1844,9 @@
         "account_hint": "Applies to {account}.",
         "no_folders": "No folders available."
       },
+      "show_tags_in_sidebar": {
+        "label": "Mostrar etiquetas en la barra lateral"
+      },
       "colorful_sidebar_icons": {
         "label": "Iconos de barra lateral a color",
         "description": "Colorea los iconos de carpetas y etiquetas por tipo (Bandeja de entrada en azul, Spam en rojo, Enviados en verde, etc.). Desactívalo para iconos grises."

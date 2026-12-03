@@ -1847,6 +1847,9 @@
         "account_hint": "S'aplica a {account}.",
         "no_folders": "No hi ha cap carpeta disponible."
       },
+      "show_tags_in_sidebar": {
+        "label": "Mostra les etiquetes a la barra lateral"
+      },
       "colorful_sidebar_icons": {
         "label": "Icones de colors a la barra lateral",
         "description": "Acoloreix les icones de carpetes i etiquetes per tipus (Safata d'entrada en blau, Correu brossa en vermell, Enviats en verd, etc.). Desactiveu-ho per tenir icones grises."

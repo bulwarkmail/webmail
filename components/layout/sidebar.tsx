@@ -1912,6 +1912,7 @@ function SidebarImpl({
     return new Set();
   });
   const emailKeywords = useSettingsStore(s => s.emailKeywords);
+  const showTagsInSidebar = useSettingsStore(s => s.showTagsInSidebar);
   const nestedTags = useSettingsStore(s => s.nestedTags);
   const tagsAboveShared = usePolicyStore(s => s.isFeatureEnabled('tagsAboveSharedEnabled'));
   // A tag picked in a group account's shared tags (see SharedAccountTags).
@@ -2468,7 +2469,9 @@ function SidebarImpl({
   // lists it above them, so a long list of shared mailboxes does not push the
   // tags out of sight.
   const renderTags = () => {
-    if (!(showSecondary || mvFlat) || emailKeywords.length === 0) return null;
+    if (!showTagsInSidebar || !(showSecondary || mvFlat) || emailKeywords.length === 0) {
+      return null;
+    }
     return (
       <div data-tour="keyword-tags">
         {/* Under Mountain View the tags continue the "Labels" list. */}
