@@ -4460,6 +4460,8 @@
       "description": "Signaturen til organisasjonen din viser desse. Fyll dei ut éin gong; alle adressene du sender frå, brukar dei.",
       "preview": "Signaturen din",
       "fields": {
+        "name_prefix": "Tittel føre namnet",
+        "name_suffix": "Tittel etter namnet",
         "title": "Stillingstittel",
         "department": "Avdeling",
         "phone": "Telefon",

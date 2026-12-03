@@ -15,6 +15,8 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 const INPUT_PROPS: Record<SignatureField, { type: string; autoComplete: string }> = {
+  name_prefix: { type: 'text', autoComplete: 'honorific-prefix' },
+  name_suffix: { type: 'text', autoComplete: 'honorific-suffix' },
   title: { type: 'text', autoComplete: 'organization-title' },
   department: { type: 'text', autoComplete: 'off' },
   phone: { type: 'tel', autoComplete: 'tel' },
@@ -46,8 +48,8 @@ function useFieldsToAsk(): SignatureField[] {
 
 /**
  * "Your details": what the organisation signature asks each user for
- * (title, department, phone, mobile), filled in once and used for every
- * address. Shows the fields the signatures of any of the user's addresses
+ * (titles before and after the name, job title, department, phone, mobile),
+ * filled in once and used for every address. Shows the fields the signatures of any of the user's addresses
  * use, and nothing when none does. The preview is the signature the
  * primary address sends: the user's own where it still applies. Synced
  * with the other settings; in Lite it stays in this browser.

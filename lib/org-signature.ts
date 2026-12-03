@@ -2,7 +2,8 @@
  * The organisation signature (policy.json `organisation.signature`): an
  * admin's HTML and plain-text template, filled in per identity with the
  * identity's name and address, the company name and the details each user
- * fills in once (title, department, phone, mobile).
+ * fills in once (titles before and after the name, job title, department,
+ * phone, mobile).
  *
  * - Values are inserted as text, so they are HTML-escaped in the HTML
  *   template (also inside attributes such as `href="tel:{phone}"`).
@@ -27,6 +28,9 @@ import { escapeHtml } from '@/lib/email-sanitization';
 
 export const SIGNATURE_PLACEHOLDERS = [
   'name',
+  'full_name',
+  'name_prefix',
+  'name_suffix',
   'email',
   'identity',
   'company',
@@ -42,11 +46,18 @@ export type SignatureValues = Partial<Record<SignaturePlaceholder, string>>;
 /** What a user fills in once for the organisation signature (settings key `signatureDetails`). */
 export type SignatureDetails = Record<SignatureField, string>;
 
-export const EMPTY_SIGNATURE_DETAILS: SignatureDetails = { title: '', department: '', phone: '', mobile: '' };
+export const EMPTY_SIGNATURE_DETAILS: SignatureDetails = {
+  name_prefix: '',
+  name_suffix: '',
+  title: '',
+  department: '',
+  phone: '',
+  mobile: '',
+};
 
 const MAX_DETAIL_LENGTH = 200;
 
-/** Keeps the four known fields as trimmed-length strings; anything else is dropped. */
+/** Keeps the known fields as trimmed-length strings; anything else is dropped. */
 export function sanitizeSignatureDetails(raw: unknown): SignatureDetails {
   const out = { ...EMPTY_SIGNATURE_DETAILS };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -74,9 +85,18 @@ export function placeholdersIn<K extends string = SignaturePlaceholder>(template
   return [...found];
 }
 
+/** The user details a placeholder is made from, where that isn't the detail of the same name. */
+const DETAILS_OF_PLACEHOLDER: Partial<Record<SignaturePlaceholder, readonly SignatureField[]>> = {
+  full_name: ['name_prefix', 'name_suffix'],
+};
+
 /** The user details the templates ask for, in the order of SIGNATURE_FIELDS. */
 export function signatureFieldsUsed(signature: { html: string; text: string }): SignatureField[] {
-  const used = new Set<string>([...placeholdersIn(signature.html), ...placeholdersIn(signature.text)]);
+  const used = new Set<string>();
+  for (const placeholder of [...placeholdersIn(signature.html), ...placeholdersIn(signature.text)]) {
+    used.add(placeholder);
+    for (const field of DETAILS_OF_PLACEHOLDER[placeholder] ?? []) used.add(field);
+  }
   return SIGNATURE_FIELDS.filter((field) => used.has(field));
 }
 
@@ -294,6 +314,20 @@ export function fillHtmlTemplate(template: string, values: PlaceholderValues, ke
   return doc.body.innerHTML.trim();
 }
 
+/**
+ * The name with the user's titles around it: "Dr. Alex Example, PhD".
+ * Empty without a name, so a line with only `{full_name}` on it is dropped
+ * like one with `{name}`.
+ */
+export function fullName(name: string, prefix: string, suffix: string): string {
+  const base = name.trim();
+  if (!base) return '';
+  const before = prefix.trim();
+  // "PhD" and ", PhD" both give "Alex Example, PhD".
+  const after = suffix.replace(/^[\s,]+/, '').trim();
+  return `${before ? `${before} ` : ''}${base}${after ? `, ${after}` : ''}`;
+}
+
 /** The placeholder values for one identity. */
 export function signatureValuesFor(
   identity: Pick<Identity, 'name' | 'email'> | null | undefined,
@@ -303,8 +337,13 @@ export function signatureValuesFor(
   const email = identity?.email?.trim() ?? '';
   const name = identity?.name?.trim() ?? '';
   const at = email.lastIndexOf('@');
+  const prefix = details?.name_prefix ?? '';
+  const suffix = details?.name_suffix ?? '';
   return {
     name,
+    full_name: fullName(name, prefix, suffix),
+    name_prefix: prefix,
+    name_suffix: suffix,
     email,
     identity: name && email ? `${name} <${email}>` : name || email,
     company: company.trim(),

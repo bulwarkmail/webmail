@@ -4452,6 +4452,8 @@
       "description": "La signatura de la vostra organització mostra aquestes dades. Ompliu-les una vegada; totes les adreces des de les quals envieu les fan servir.",
       "preview": "La vostra signatura",
       "fields": {
+        "name_prefix": "Títol davant del nom",
+        "name_suffix": "Títol darrere del nom",
         "title": "Càrrec",
         "department": "Departament",
         "phone": "Telèfon",

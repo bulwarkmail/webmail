@@ -4452,6 +4452,8 @@
       "description": "A szervezeted aláírása ezeket az adatokat mutatja. Egyszer kell kitöltened; minden cím, amelyről küldesz, ezeket használja.",
       "preview": "Az aláírásod",
       "fields": {
+        "name_prefix": "Név előtti cím",
+        "name_suffix": "Név utáni cím",
         "title": "Beosztás",
         "department": "Részleg",
         "phone": "Telefon",

@@ -4467,6 +4467,8 @@
       "description": "Din organisations signatur visar dessa. Fyll i dem en gång; varje adress du skickar från använder dem.",
       "preview": "Din signatur",
       "fields": {
+        "name_prefix": "Titel före namnet",
+        "name_suffix": "Titel efter namnet",
         "title": "Befattning",
         "department": "Avdelning",
         "phone": "Telefon",

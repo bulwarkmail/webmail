@@ -4452,6 +4452,8 @@
       "description": "Semnătura organizației dvs. afișează aceste date. Completați-le o singură dată; fiecare adresă de la care trimiteți le folosește.",
       "preview": "Semnătura dvs.",
       "fields": {
+        "name_prefix": "Titlu înaintea numelui",
+        "name_suffix": "Titlu după nume",
         "title": "Funcția",
         "department": "Departament",
         "phone": "Telefon",

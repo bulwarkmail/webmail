@@ -4452,6 +4452,8 @@
       "description": "Podpis Twojej organizacji pokazuje te dane. Wypełnij je raz; korzysta z nich każdy adres, z którego wysyłasz.",
       "preview": "Twój podpis",
       "fields": {
+        "name_prefix": "Tytuł przed nazwiskiem",
+        "name_suffix": "Tytuł po nazwisku",
         "title": "Stanowisko",
         "department": "Dział",
         "phone": "Telefon",

@@ -4452,6 +4452,8 @@
       "description": "Kuruluşunuzun imzası bu bilgileri gösterir. Bunları bir kez doldurun; gönderim yaptığınız her adres bunları kullanır.",
       "preview": "İmzanız",
       "fields": {
+        "name_prefix": "Addan önceki unvan",
+        "name_suffix": "Addan sonraki unvan",
         "title": "İş unvanı",
         "department": "Departman",
         "phone": "Telefon",

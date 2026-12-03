@@ -4452,6 +4452,8 @@
       "description": "Sinu organisatsiooni allkiri näitab neid andmeid. Täida need üks kord; kõik aadressid, millelt saadad, kasutavad neid.",
       "preview": "Sinu allkiri",
       "fields": {
+        "name_prefix": "Tiitel nime ees",
+        "name_suffix": "Tiitel nime järel",
         "title": "Ametinimetus",
         "department": "Osakond",
         "phone": "Telefon",

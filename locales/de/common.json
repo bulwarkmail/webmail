@@ -4452,6 +4452,8 @@
       "description": "Die Signatur Ihrer Organisation zeigt diese Angaben. Sie füllen sie einmal aus, und jede Adresse, von der Sie senden, verwendet sie.",
       "preview": "Ihre Signatur",
       "fields": {
+        "name_prefix": "Titel vor dem Namen",
+        "name_suffix": "Titel nach dem Namen",
         "title": "Position",
         "department": "Abteilung",
         "phone": "Telefon",

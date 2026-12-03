@@ -4452,6 +4452,8 @@
       "description": "La signature de votre organisation affiche ces informations. Remplissez-les une fois ; toutes les adresses depuis lesquelles vous envoyez les utilisent.",
       "preview": "Votre signature",
       "fields": {
+        "name_prefix": "Titre avant le nom",
+        "name_suffix": "Titre après le nom",
         "title": "Poste",
         "department": "Service",
         "phone": "Téléphone",

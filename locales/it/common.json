@@ -4452,6 +4452,8 @@
       "description": "La firma della tua organizzazione mostra questi dati. Compilali una volta; ogni indirizzo da cui invii li usa.",
       "preview": "La tua firma",
       "fields": {
+        "name_prefix": "Titolo prima del nome",
+        "name_suffix": "Titolo dopo il nome",
         "title": "Ruolo",
         "department": "Reparto",
         "phone": "Telefono",

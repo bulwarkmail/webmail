@@ -131,7 +131,7 @@ vi.mock('@/stores/settings-store', () => {
     attachmentReminderEnabled: false,
     attachmentReminderKeywords: [],
     emptySubjectWarningEnabled: false,
-    signatureDetails: { title: '', department: '', phone: '', mobile: '' },
+    signatureDetails: { name_prefix: '', name_suffix: '', title: '', department: '', phone: '', mobile: '' },
     sendDelaySeconds: 0,
     // The default position: replies/forwards get the signature appended at
     // send time rather than embedded above the quote.
@@ -325,7 +325,7 @@ describe('organisation signature in the composer', () => {
     resetSendPipeline();
     registerOrgOutgoing();
     useSettingsStore.setState({
-      signatureDetails: { title: 'CEO', department: '', phone: '+49 30 1', mobile: '' },
+      signatureDetails: { name_prefix: '', name_suffix: '', title: 'CEO', department: '', phone: '+49 30 1', mobile: '' },
     } as never);
   });
   afterEach(() => {
@@ -467,7 +467,7 @@ describe('organisation signature in the composer', () => {
       const onSend = vi.fn();
       const { rerender } = render(<EmailComposer {...PROPS} onSend={onSend} />);
       await waitFor(() => expect(editorState.html).toContain('CEO'));
-      useSettingsStore.setState({ signatureDetails: { title: 'CTO', department: '', phone: '+49 30 1', mobile: '' } } as never);
+      useSettingsStore.setState({ signatureDetails: { name_prefix: '', name_suffix: '', title: 'CTO', department: '', phone: '+49 30 1', mobile: '' } } as never);
       rerender(<EmailComposer {...PROPS} onSend={onSend} />);
       await waitFor(() => expect(editorState.html).toContain('CTO'));
       const sent = await send(onSend);

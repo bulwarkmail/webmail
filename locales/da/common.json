@@ -4452,6 +4452,8 @@
       "description": "Din organisations signatur viser disse oplysninger. Udfyld dem én gang; alle adresser, du sender fra, bruger dem.",
       "preview": "Din signatur",
       "fields": {
+        "name_prefix": "Titel før navnet",
+        "name_suffix": "Titel efter navnet",
         "title": "Jobtitel",
         "department": "Afdeling",
         "phone": "Telefon",

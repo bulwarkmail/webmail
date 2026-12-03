@@ -4452,6 +4452,8 @@
       "description": "De handtekening van je organisatie toont deze gegevens. Vul ze één keer in; elk adres waarvan je verzendt gebruikt ze.",
       "preview": "Je handtekening",
       "fields": {
+        "name_prefix": "Titel voor de naam",
+        "name_suffix": "Titel achter de naam",
         "title": "Functie",
         "department": "Afdeling",
         "phone": "Telefoon",

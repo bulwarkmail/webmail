@@ -4452,6 +4452,8 @@
       "description": "您组织的签名会显示这些信息。只需填写一次，您用于发送的每个地址都会使用它们。",
       "preview": "您的签名",
       "fields": {
+        "name_prefix": "姓名前的头衔",
+        "name_suffix": "姓名后的头衔",
         "title": "职位",
         "department": "部门",
         "phone": "电话",

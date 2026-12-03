@@ -4464,6 +4464,8 @@
       "description": "Chữ ký của tổ chức của bạn thể hiện những điều này. Điền chúng vào một lần; mọi địa chỉ bạn gửi đều sử dụng chúng.",
       "preview": "Chữ ký của bạn",
       "fields": {
+        "name_prefix": "Danh hiệu trước tên",
+        "name_suffix": "Danh hiệu sau tên",
         "title": "Chức danh",
         "department": "Phòng ban",
         "phone": "Điện thoại",

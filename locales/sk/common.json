@@ -4452,6 +4452,8 @@
       "description": "Podpis vašej organizácie zobrazuje tieto údaje. Vyplňte ich raz; používa ich každá adresa, z ktorej odosielate.",
       "preview": "Váš podpis",
       "fields": {
+        "name_prefix": "Titul pred menom",
+        "name_suffix": "Titul za menom",
         "title": "Pozícia",
         "department": "Oddelenie",
         "phone": "Telefón",

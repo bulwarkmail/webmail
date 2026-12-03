@@ -13,8 +13,12 @@
 import type { EmailTemplate } from '@/lib/template-types';
 import { toAsciiDomain } from '@/lib/idn';
 
-/** Details a user fills in once for the organisation signature. */
-export const SIGNATURE_FIELDS = ['title', 'department', 'phone', 'mobile'] as const;
+/**
+ * Details a user fills in once for the organisation signature.
+ * `name_prefix` and `name_suffix` are the titles before and after the name
+ * ("Dr.", "PhD"); `title` is the job title.
+ */
+export const SIGNATURE_FIELDS = ['name_prefix', 'name_suffix', 'title', 'department', 'phone', 'mobile'] as const;
 export type SignatureField = (typeof SIGNATURE_FIELDS)[number];
 
 /** A template of the admin library: read-only for users. */

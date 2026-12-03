@@ -3,6 +3,7 @@ import {
   buildOrgSignature,
   effectiveSignatureIdentity,
   fillHtmlTemplate,
+  fullName,
   fillTextTemplate,
   placeholdersIn,
   sanitizeSignatureDetails,
@@ -32,6 +33,30 @@ describe('placeholder values', () => {
     expect(signatureValuesFor({ name: '', email: 'x@y.test' }, null, '').identity).toBe('x@y.test');
   });
 
+  it('puts the titles around the name in {full_name} and leaves {name} as it is', () => {
+    const titled = signatureValuesFor(
+      { name: 'John Newman', email: 'john@example.org' },
+      { name_prefix: ' Dr. ', name_suffix: 'PhD' },
+      '',
+    );
+    expect(titled).toMatchObject({ name: 'John Newman', full_name: 'Dr. John Newman, PhD', name_prefix: ' Dr. ', name_suffix: 'PhD' });
+    expect(titled.identity).toBe('John Newman <john@example.org>');
+    expect(NO_DETAILS.full_name).toBe('Alex Example');
+    expect(fullName('Jan Novak', 'Ing.', '')).toBe('Ing. Jan Novak');
+    expect(fullName('Jan Novak', '', ', Ph.D.')).toBe('Jan Novak, Ph.D.');
+    // Titles without a name are no name: the line is dropped like an empty {name}.
+    expect(fullName(' ', 'Dr.', 'PhD')).toBe('');
+    expect(fillTextTemplate('{full_name}\n{company}', signatureValuesFor({ name: '', email: 'x@y.test' }, { name_prefix: 'Dr.' }, 'ACME')))
+      .toBe('ACME');
+  });
+
+  it('asks for both titles when a template uses {full_name}, and for one used on its own', () => {
+    expect(signatureFieldsUsed({ html: '<p>{full_name}</p>', text: '' })).toEqual(['name_prefix', 'name_suffix']);
+    expect(signatureFieldsUsed({ html: '', text: '{name}, {name_suffix}\n{phone}' })).toEqual(['name_suffix', 'phone']);
+    expect(signatureFieldsUsed({ html: '<p>{name}</p>', text: '{identity}' })).toEqual([]);
+    expect(signatureFieldsToAsk({ html: '{full_name}', text: '', fields: [] })).toEqual(['name_prefix', 'name_suffix']);
+  });
+
   it('finds the placeholders a template uses, and the user fields among them', () => {
     expect(placeholdersIn('{name} {phone} {unknown} {phone}')).toEqual(['name', 'phone']);
     expect(signatureFieldsUsed({ html: '<p>{mobile}</p>', text: '{title}' })).toEqual(['title', 'mobile']);
@@ -40,6 +65,14 @@ describe('placeholder values', () => {
 });
 
 describe('fillTextTemplate', () => {
+  it('fills in the titles, as {full_name} and each on its own', () => {
+    const values = signatureValuesFor({ name: 'John Newman', email: 'john@example.org' }, { name_prefix: 'Dr.', name_suffix: 'PhD' }, '');
+    expect(fillTextTemplate('{full_name}\n{name_prefix} {name} ({name_suffix})', values))
+      .toBe('Dr. John Newman, PhD\nDr. John Newman (PhD)');
+    expect(fillHtmlTemplate('<p><b>{full_name}</b><br>{email}</p>', values))
+      .toBe('<p><b>Dr. John Newman, PhD</b><br>john@example.org</p>');
+  });
+
   it('fills in every placeholder and leaves unknown braces alone', () => {
     expect(fillTextTemplate('{name}, {title}\n{company} ({domain}) {other}', FULL))
       .toBe('Alex Example, CEO\nACME Ltd (example.org) {other}');
@@ -141,9 +174,10 @@ describe('effectiveSignatureIdentity', () => {
 });
 
 describe('sanitizeSignatureDetails', () => {
-  it('keeps the four fields as strings and drops the rest', () => {
-    expect(sanitizeSignatureDetails({ title: 'CEO', phone: 5, mobile: 'x'.repeat(300), extra: 'y' }))
-      .toEqual({ title: 'CEO', department: '', phone: '', mobile: 'x'.repeat(200) });
-    expect(sanitizeSignatureDetails('nope')).toEqual({ title: '', department: '', phone: '', mobile: '' });
+  it('keeps the known fields as strings and drops the rest', () => {
+    expect(sanitizeSignatureDetails({ name_prefix: 'Dr.', title: 'CEO', phone: 5, mobile: 'x'.repeat(300), extra: 'y' }))
+      .toEqual({ name_prefix: 'Dr.', name_suffix: '', title: 'CEO', department: '', phone: '', mobile: 'x'.repeat(200) });
+    expect(sanitizeSignatureDetails('nope'))
+      .toEqual({ name_prefix: '', name_suffix: '', title: '', department: '', phone: '', mobile: '' });
   });
 });

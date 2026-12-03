@@ -353,7 +353,7 @@ describe('demo fixtures: audience screenshots', () => {
     localStorage.setItem(DEMO_SEED_KEY, '2026-10');
     seedDemoPreferences();
     expect(useSettingsStore.getState().signatureDetails).toEqual({
-      title: 'Engineering Lead', department: 'Platform', phone: '+49 30 555 0199', mobile: '',
+      name_prefix: '', name_suffix: '', title: 'Engineering Lead', department: 'Platform', phone: '+49 30 555 0199', mobile: '',
     });
   });
 

@@ -41,7 +41,7 @@ describe('locked organisation signature on send', () => {
     resetSendPipeline();
     registerOrgOutgoing();
     useIdentityStore.setState({ identities: [{ id: 'id-alice', name: 'Alice', email: 'alice@example.org', mayDelete: false } as Identity] });
-    useSettingsStore.setState({ signatureDetails: { title: '', department: '', phone: '+49 1', mobile: '' }, signatureSeparatorEnabled: true });
+    useSettingsStore.setState({ signatureDetails: { name_prefix: '', name_suffix: '', title: '', department: '', phone: '+49 1', mobile: '' }, signatureSeparatorEnabled: true });
     setPolicy({ locked: true });
   });
   afterEach(() => {

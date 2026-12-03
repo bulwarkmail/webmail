@@ -82,6 +82,32 @@ describe('Organisation > Signatures', () => {
     expect(screen.getByText('company name from Branding, for the web address Bulwark is opened on')).toBeInTheDocument();
   });
 
+  it('asks for the titles around the name when the signature uses {full_name}', async () => {
+    render(<OrgSignaturesPage />);
+    const html = await screen.findByTestId('org-signature-html') as HTMLTextAreaElement;
+    const fields = screen.getByTestId('org-signature-fields');
+    // Not asked for yet: the list names the placeholder that asks for both.
+    expect(fields.querySelectorAll('[data-used]')).toHaveLength(0);
+    expect(fields.querySelector('li')?.textContent).toBe('Title before nameadd {full_name} to ask for it');
+
+    fireEvent.focus(html);
+    fireEvent.change(html, { target: { value: '<p></p>' } });
+    html.setSelectionRange(3, 3);
+    fireEvent.click(screen.getByRole('button', { name: '{full_name}' }));
+    await waitFor(() => expect((screen.getByTestId('org-signature-html') as HTMLTextAreaElement).value).toBe('<p>{full_name}</p>'));
+
+    expect(screen.getByTestId('org-signature-preview').innerHTML).toContain('<p>Dr. Alex Example, PhD</p>');
+    expect([...fields.querySelectorAll('[data-used]')].map((li) => li.textContent))
+      .toEqual(['Title before nameasked for', 'Title after nameasked for']);
+    fireEvent.click(screen.getByLabelText('For a user who filled in no details'));
+    expect(screen.getByTestId('org-signature-preview').innerHTML).toContain('<p>Alex Example</p>');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect((puts[0].organisation as { signature: unknown }).signature)
+      .toEqual({ html: '<p>{full_name}</p>', text: '', fields: ['name_prefix', 'name_suffix'] });
+  });
+
   it('sets a disclaimer for a scope, with a preview', async () => {
     render(<OrgSignaturesPage />);
     await screen.findByTestId('org-disclaimer-text');

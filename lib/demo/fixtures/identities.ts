@@ -8,6 +8,8 @@ import { NORA, NORA_ALIAS, SUPPORT } from './people';
  * The same title and phone as her own signature below.
  */
 export const DEMO_SIGNATURE_DETAILS: SignatureDetails = {
+  name_prefix: '',
+  name_suffix: '',
   title: 'Engineering Lead',
   department: 'Platform',
   phone: '+49 30 555 0199',

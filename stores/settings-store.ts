@@ -923,7 +923,7 @@ interface SettingsState extends AccessibilitySettings {
   signatureNewMailEnabled: boolean; // Insert the signature automatically in new messages
   signatureReplyForwardEnabled: boolean; // Insert the signature automatically in replies and forwards
   signatureSeparatorEnabled: boolean; // Prefix the signature with the RFC 3676 "-- " delimiter
-  signatureDetails: SignatureDetails; // Title, department, phone, mobile for the organisation signature (lib/org-signature.ts)
+  signatureDetails: SignatureDetails; // Titles around the name, job title, department, phone, mobile for the organisation signature (lib/org-signature.ts)
   requestReadReceiptDefault: boolean; // Pre-check "request read receipt" in the composer
   requestDsnDefault: boolean; // Pre-check "delivery notification" in the composer where the server takes DSN (#1883)
   archiveAfterReply: boolean; // Archive an Inbox message once a reply to it or a forward of it is sent

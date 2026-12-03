@@ -46,7 +46,7 @@ describe('quick reply and the organisation', () => {
     resetSendPipeline();
     registerOrgOutgoing();
     useIdentityStore.setState({ identities: [ME, TEAM] });
-    useSettingsStore.setState({ signatureDetails: { title: '', department: '', phone: '', mobile: '' } });
+    useSettingsStore.setState({ signatureDetails: { name_prefix: '', name_suffix: '', title: '', department: '', phone: '', mobile: '' } });
   });
   afterEach(() => {
     resetSendPipeline();

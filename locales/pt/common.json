@@ -4452,6 +4452,8 @@
       "description": "A assinatura da sua organização mostra estes dados. Preencha uma vez; todos os endereços dos quais você envia usam esses dados.",
       "preview": "Sua assinatura",
       "fields": {
+        "name_prefix": "Título antes do nome",
+        "name_suffix": "Título depois do nome",
         "title": "Cargo",
         "department": "Departamento",
         "phone": "Telefone",

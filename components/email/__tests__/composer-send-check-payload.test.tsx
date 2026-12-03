@@ -133,7 +133,7 @@ vi.mock('@/stores/settings-store', () => {
     attachmentReminderEnabled: false,
     attachmentReminderKeywords: [],
     emptySubjectWarningEnabled: false,
-    signatureDetails: { title: '', department: '', phone: '', mobile: '' },
+    signatureDetails: { name_prefix: '', name_suffix: '', title: '', department: '', phone: '', mobile: '' },
     sendDelaySeconds: 0,
     // The default position: replies/forwards get the signature appended at
     // send time rather than embedded above the quote.

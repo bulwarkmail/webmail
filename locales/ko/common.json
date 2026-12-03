@@ -4452,6 +4452,8 @@
       "description": "조직 서명에 이 정보가 표시돼요. 한 번만 입력하면 보내는 모든 주소에서 사용돼요.",
       "preview": "내 서명",
       "fields": {
+        "name_prefix": "이름 앞 칭호",
+        "name_suffix": "이름 뒤 칭호",
         "title": "직함",
         "department": "부서",
         "phone": "전화번호",

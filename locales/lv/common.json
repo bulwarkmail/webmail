@@ -4452,6 +4452,8 @@
       "description": "Jūsu organizācijas paraksts rāda šos datus. Aizpildiet tos vienreiz; tos izmanto visas adreses, no kurām sūtāt.",
       "preview": "Jūsu paraksts",
       "fields": {
+        "name_prefix": "Tituls pirms vārda",
+        "name_suffix": "Tituls pēc vārda",
         "title": "Amats",
         "department": "Nodaļa",
         "phone": "Tālrunis",

@@ -4452,6 +4452,8 @@
       "description": "組織の署名にはこれらの情報が表示されます。一度入力すれば、送信に使うすべてのアドレスで使われます。",
       "preview": "あなたの署名",
       "fields": {
+        "name_prefix": "名前の前の称号",
+        "name_suffix": "名前の後の称号",
         "title": "役職",
         "department": "部署",
         "phone": "電話",

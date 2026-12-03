@@ -4452,6 +4452,8 @@
       "description": "Your organisation's signature shows these. Fill them in once; every address you send from uses them.",
       "preview": "Your signature",
       "fields": {
+        "name_prefix": "Title before name",
+        "name_suffix": "Title after name",
         "title": "Job title",
         "department": "Department",
         "phone": "Phone",

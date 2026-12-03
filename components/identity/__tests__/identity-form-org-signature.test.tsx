@@ -5,6 +5,7 @@ import { IdentityForm } from '../identity-form';
 import { SignatureDetailsSection } from '@/components/settings/signature-details-section';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { EMPTY_SIGNATURE_DETAILS } from '@/lib/org-signature';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -31,13 +32,13 @@ function setPolicy(restriction?: { locked?: boolean; hidden?: boolean }, signatu
 
 afterEach(() => {
   usePolicyStore.setState({ policy: DEFAULT_POLICY, rawPolicy: DEFAULT_POLICY });
-  useSettingsStore.setState({ signatureDetails: { title: '', department: '', phone: '', mobile: '' } });
+  useSettingsStore.setState({ signatureDetails: { ...EMPTY_SIGNATURE_DETAILS } });
 });
 
 describe('identity signature editor and the organisation signature', () => {
   it('shows the filled-in organisation signature read-only with the note when locked', async () => {
     setPolicy({ locked: true });
-    useSettingsStore.setState({ signatureDetails: { title: '', department: '', phone: '+49 1', mobile: '' } });
+    useSettingsStore.setState({ signatureDetails: { ...EMPTY_SIGNATURE_DETAILS, phone: '+49 1' } });
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<IdentityForm identity={ALICE} onSave={onSave} onCancel={() => {}} />);
 
@@ -103,6 +104,28 @@ describe('Your details', () => {
     expect(screen.queryByTestId('signature-detail-phone')).toBeNull();
   });
 
+  it('asks for the titles before and after the name when the signature uses {full_name}', () => {
+    setPolicy({ locked: true }, { html: '<p>{full_name}<br>Phone: {phone}</p>', text: '', fields: ['phone' as const] });
+    useIdentityStore.setState({ identities: [ALICE] });
+    render(<SignatureDetailsSection />);
+    // The titles come first, in the order they go around the name.
+    expect([...document.querySelectorAll('[data-testid^="signature-detail-"]')].map((el) => el.getAttribute('data-testid')))
+      .toEqual(['signature-detail-name_prefix', 'signature-detail-name_suffix', 'signature-detail-phone']);
+    expect(screen.getByTestId('signature-details-preview').innerHTML).toContain('<p>Alice</p>');
+    fireEvent.change(screen.getByTestId('signature-detail-name_prefix'), { target: { value: 'Dr.' } });
+    fireEvent.change(screen.getByTestId('signature-detail-name_suffix'), { target: { value: 'PhD' } });
+    expect(useSettingsStore.getState().signatureDetails).toMatchObject({ name_prefix: 'Dr.', name_suffix: 'PhD' });
+    expect(screen.getByTestId('signature-details-preview').innerHTML).toContain('<p>Dr. Alice, PhD</p>');
+  });
+
+  it('does not ask for titles when the signature only uses {name}', () => {
+    setPolicy({ locked: true });
+    useIdentityStore.setState({ identities: [ALICE] });
+    render(<SignatureDetailsSection />);
+    expect(screen.queryByTestId('signature-detail-name_prefix')).toBeNull();
+    expect(screen.queryByTestId('signature-detail-name_suffix')).toBeNull();
+  });
+
   it('shows nothing without an organisation signature', () => {
     setPolicy(undefined, { html: '', text: '', fields: [] });
     const { container } = render(<SignatureDetailsSection />);
@@ -112,10 +135,11 @@ describe('Your details', () => {
 
 describe('signatureDetails in the synced settings', () => {
   it('goes out with the export and comes back sanitised', () => {
-    useSettingsStore.setState({ signatureDetails: { title: 'CEO', department: '', phone: '', mobile: '' } });
+    useSettingsStore.setState({ signatureDetails: { ...EMPTY_SIGNATURE_DETAILS, name_suffix: 'PhD', title: 'CEO' } });
     const exported = JSON.parse(useSettingsStore.getState().exportSettings());
-    expect(exported.signatureDetails).toEqual({ title: 'CEO', department: '', phone: '', mobile: '' });
-    useSettingsStore.getState().importSettings(JSON.stringify({ signatureDetails: { title: 7, phone: '+1', evil: 'x' } }));
-    expect(useSettingsStore.getState().signatureDetails).toEqual({ title: '', department: '', phone: '+1', mobile: '' });
+    expect(exported.signatureDetails).toEqual({ name_prefix: '', name_suffix: 'PhD', title: 'CEO', department: '', phone: '', mobile: '' });
+    useSettingsStore.getState().importSettings(JSON.stringify({ signatureDetails: { name_prefix: 'Dr.', title: 7, phone: '+1', evil: 'x' } }));
+    expect(useSettingsStore.getState().signatureDetails)
+      .toEqual({ name_prefix: 'Dr.', name_suffix: '', title: '', department: '', phone: '+1', mobile: '' });
   });
 });
