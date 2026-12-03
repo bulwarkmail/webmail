@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ContextMenuPosition } from "@/components/ui/context-menu";
+import { isDocumentRTL } from "@/i18n/direction";
 
 interface ContextMenuState<T> {
   isOpen: boolean;
@@ -17,8 +18,12 @@ export interface UseContextMenuReturn<T> {
    * element the handler sits on instead of the pointer.
    */
   openContextMenu: (e: React.MouseEvent, data: T) => void;
-  /** Open under an element, e.g. a ⋮ button: lined up with its start or end edge. */
-  openContextMenuFrom: (element: HTMLElement, data: T, align?: "start" | "end") => void;
+  /**
+   * Open under an element, e.g. a ⋮ button: lined up with its start or end
+   * edge. "beside" opens it next to the element instead, its top level with
+   * the element's, as for an entry of the navigation rail.
+   */
+  openContextMenuFrom: (element: HTMLElement, data: T, align?: "start" | "end" | "beside") => void;
   closeContextMenu: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
 }
@@ -46,9 +51,26 @@ function focusReturnTarget(opener: HTMLElement): HTMLElement {
   return active instanceof HTMLElement && opener.contains(active) ? active : opener;
 }
 
-/** The position that opens a menu under an element. */
-export function anchorPosition(element: HTMLElement, align: "start" | "end" = "start"): ContextMenuPosition {
+/** Between an element and a menu opened beside it (StorageQuotaCircle's 8px). */
+const BESIDE_GAP = 8;
+
+/** The position that opens a menu under an element, or beside it. */
+export function anchorPosition(element: HTMLElement, align: "start" | "end" | "beside" = "start"): ContextMenuPosition {
   const rect = element.getBoundingClientRect();
+  if (align === "beside") {
+    // A line beside the element's far side, as the anchor, a gap away as the
+    // rail's popovers keep it (or before its near side in RTL, where "start"
+    // lines up with the anchor's right edge). Its top and bottom swapped: the
+    // menu goes down from the element's top, or, with no room below, up from
+    // its bottom.
+    const edge = isDocumentRTL() ? rect.left - BESIDE_GAP : rect.right + BESIDE_GAP;
+    return {
+      x: edge,
+      y: rect.top,
+      anchor: { left: edge, top: rect.bottom, right: edge, bottom: rect.top, align: "start" },
+      trigger: element,
+    };
+  }
   return {
     x: rect.left,
     y: rect.bottom,
@@ -91,7 +113,7 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     });
   }, []);
 
-  const openContextMenuFrom = useCallback((element: HTMLElement, data: T, align: "start" | "end" = "start") => {
+  const openContextMenuFrom = useCallback((element: HTMLElement, data: T, align: "start" | "end" | "beside" = "start") => {
     const position = anchorPosition(element, align);
     // Focus goes back to it, and the row it's in stays marked while the menu is open.
     position.trigger = focusReturnTarget(element);

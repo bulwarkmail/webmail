@@ -688,6 +688,8 @@ interface ContextMenuItemProps {
   title?: string;
   /** A second line under the label, e.g. why the item is disabled. */
   hint?: string;
+  /** The open page's entry, in a menu of places to go: marked as the rail marks it. */
+  current?: boolean;
 }
 
 export function ContextMenuItem({
@@ -701,6 +703,7 @@ export function ContextMenuItem({
   testId,
   title,
   hint,
+  current = false,
 }: ContextMenuItemProps) {
   const level = useContext(MenuLevelContext);
   return (
@@ -710,9 +713,11 @@ export function ContextMenuItem({
       data-testid={testId}
       disabled={disabled}
       title={title}
+      aria-current={current ? "page" : undefined}
       className={cn(
         // 44px rows on a touch screen (R7); the desktop keeps its density.
         "w-full px-3 py-1.5 text-sm text-start flex items-center gap-2 pointer-coarse:min-h-11",
+        current && "text-primary font-medium",
         "transition-colors duration-150",
         "focus:outline-none focus-visible:bg-muted",
         disabled && "opacity-50 cursor-not-allowed",
