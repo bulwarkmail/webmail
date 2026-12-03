@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { useContextMenuOpen } from "@/components/ui/context-menu";
 import { useMediaQuery, narrowerThan } from "@/hooks/use-media-query";
-import { computeToastPlacement, stackWouldCoverFocus, TOAST_AVOID_BOTTOM, TOAST_AVOID_END, TOAST_EDGE } from "@/lib/toast-placement";
+import { computeToastPlacement, stackWouldCoverFocus, TOAST_AVOID_BOTTOM, TOAST_AVOID_END, TOAST_EDGE, TOAST_REPLY_BOX } from "@/lib/toast-placement";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -72,6 +72,7 @@ export interface Toast {
    * only read out.
    */
   content?: React.ReactNode;
+  group?: string;
 }
 
 interface ToastProps {
@@ -432,6 +433,21 @@ function useToastPlacement(
     if (!active || !stack) return;
     let frame = 0;
     let pointer: { x: number; y: number } | null = null;
+    let replyInUse: Element | null = null;
+    let replyUnder: Element | null = null;
+    let restAt: { x: number; y: number } | null = null;
+    let restTimer: ReturnType<typeof setTimeout> | undefined;
+    const settleReply = () => {
+      restTimer = undefined;
+      if (replyUnder !== replyInUse) {
+        replyInUse = replyUnder;
+        schedule();
+      }
+    };
+    const waitForRest = (ms: number) => {
+      clearTimeout(restTimer);
+      restTimer = setTimeout(settleReply, ms);
+    };
     const near = () => {
       if (!pointer || phone) return false;
       const r = stack.getBoundingClientRect();
@@ -443,7 +459,7 @@ function useToastPlacement(
       frame = 0;
       if (!force && near()) return;
       const rtl = getComputedStyle(stack).direction === "rtl";
-      const place = computeToastPlacement(stack, { phone, rtl });
+      const place = computeToastPlacement(stack, { phone, rtl, replyInUse });
       const dodge = !phone && stackWouldCoverFocus(stack, place, rtl);
       const set = (prop: "bottom" | "top" | "insetInlineEnd", value: string) => {
         if (stack.style[prop] !== value) stack.style[prop] = value;
@@ -484,19 +500,36 @@ function useToastPlacement(
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "style", "hidden", "open", "data-toast-avoid", "data-end-sheet"],
+      attributeFilter: ["class", "style", "hidden", "open", "data-toast-avoid", "data-end-sheet", "data-reply-started"],
     });
 
     const onPointer = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       const wasNear = near();
       pointer = { x: e.clientX, y: e.clientY };
+      const target = e.target instanceof Element ? e.target : null;
+      const reply = target && !stack.contains(target) ? target.closest(TOAST_REPLY_BOX) : null;
+      if (reply !== replyUnder) {
+        replyUnder = reply;
+        restAt = pointer;
+        if (reply === replyInUse) clearTimeout(restTimer);
+        else waitForRest(reply ? REPLY_REST_MS : REPLY_LEAVE_MS);
+      } else if (reply && reply !== replyInUse && restAt && Math.hypot(pointer.x - restAt.x, pointer.y - restAt.y) > REPLY_REST_SLOP) {
+        restAt = pointer;
+        waitForRest(REPLY_REST_MS);
+      }
       // Leaving: catch up on what changed meanwhile.
       if (wasNear && !near()) schedule();
     };
     const onPointerOut = (e: PointerEvent) => {
       if (e.relatedTarget) return;
       pointer = null;
+      replyUnder = null;
+      clearTimeout(restTimer);
+      if (replyInUse) {
+        replyInUse = null;
+        schedule();
+      }
       schedule();
     };
     // Focus moved, or the focused element went (no focusin then).
@@ -510,6 +543,7 @@ function useToastPlacement(
     window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(restTimer);
       mutations.disconnect();
       sizes?.disconnect();
       document.removeEventListener("focusin", schedule);
@@ -523,6 +557,10 @@ function useToastPlacement(
     };
   }, [containerRef, active, phone]);
 }
+
+const REPLY_REST_MS = 450;
+const REPLY_LEAVE_MS = 700;
+const REPLY_REST_SLOP = 8;
 
 /** How close (px) the mouse has to be for the stack to hold still. */
 const POINTER_HOLD_MARGIN = 48;
