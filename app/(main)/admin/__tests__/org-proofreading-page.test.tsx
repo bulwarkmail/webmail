@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 // Organisation > Proofreading: the four states for everyone or a group, the
 // per-plugin lock, and the warning (with a shortcut) when proofreading is
 // required but no checker plugin is forced on.

@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { InheritNote, RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { Term } from '@/components/ui/term';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const textareaClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs text-foreground ' +
@@ -158,6 +159,7 @@ export function insertPlaceholder(target: FocusedTemplate | null, placeholder: S
  * `organisation.signature` and `organisation.disclaimer`.
  */
 export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const config = useConfig();
   const focused = useRef<FocusedTemplate | null>(null);
   const [emptyDetails, setEmptyDetails] = useState(false);
@@ -202,7 +204,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
     <>
       <SettingsSection
         id="signature"
-        title="Signature"
+        title={nav.section('org-signatures', 'signature')}
         description="The signature at the end of every message, filled in for the address it is sent from. Users without a signature of their own get it; lock it to replace everyone's."
       >
         <div className="space-y-5">
@@ -272,7 +274,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
 
       <SettingsSection
         id="details"
-        title="User details"
+        title={nav.section('org-signatures', 'details')}
         description="Users fill these in once, under Settings > Account. They are asked only for what the signature uses."
       >
         <ul className="space-y-1.5" data-testid="org-signature-fields">
@@ -293,7 +295,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
 
       <SettingsSection
         id="disclaimer"
-        title="Disclaimer"
+        title={nav.section('org-signatures', 'disclaimer')}
         description="Added below everything, the quoted message included, when a message is sent. Never in drafts. Users see it under the editor and can't remove it."
       >
         <div className="space-y-5">

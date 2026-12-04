@@ -10,6 +10,7 @@ import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import { cn, generateUUID } from '@/lib/utils';
 import { RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const inputClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
@@ -103,6 +104,7 @@ function TemplateEditor({ template, onChange, onRemove }: {
  * scope (mergeOrganisation).
  */
 export function TemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const library = draft.orgValue('templates', 'library');
   const inScope = !!draft.scope;
   const own: OrgTemplate[] = inScope ? (library.own ? library.value : []) : library.value;
@@ -124,7 +126,7 @@ export function TemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
     <>
       <SettingsSection
         id="library"
-        title="Organisation library"
+        title={nav.section('org-templates', 'library')}
         description="Users see these templates under “Organisation” in the template picker and in Settings > Composing > Email templates. They can use and copy them, not change them."
       >
         <div className="space-y-4">
@@ -179,7 +181,7 @@ export function TemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
 
       <SettingsSection
         id="user-templates"
-        title="Personal and team templates"
+        title={nav.section('org-templates', 'user-templates')}
         description="On Stalwart 1.0 and later, users' own templates are kept in their account, and the members of a group mailbox share its team templates. On older servers, users keep their own templates in the browser and there are no team templates."
       >
         <div>

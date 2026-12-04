@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "此伺服器的超級使用者可以開啟管理儀表板",
     "help": "此伺服器的超級使用者無需管理員密碼即可登入管理儀表板，與主要 JMAP 伺服器的超級使用者相同。僅對你自己營運的伺服器開啟。"
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "使用者",
+        "extensions": "附加元件",
+        "system": "系統"
+      },
+      "labels": {
+        "dashboard": "總覽",
+        "settings": "伺服器",
+        "auth": "驗證",
+        "branding": "品牌",
+        "policy": "功能與設定",
+        "organisation": "網域與群組",
+        "org-signatures": "簽名",
+        "org-templates": "範本",
+        "org-security": "安全",
+        "org-sharing": "共用",
+        "org-labels": "機密等級",
+        "org-proofreading": "校對",
+        "org-team-mailboxes": "團隊信箱",
+        "org-calendars": "行事曆",
+        "org-notices": "公告",
+        "org-devices": "裝置",
+        "plugins": "外掛程式",
+        "themes": "主題",
+        "marketplace": "市集",
+        "version": "更新",
+        "telemetry": "使用統計",
+        "monitoring": "監控",
+        "logs": "稽核記錄"
+      },
+      "descriptions": {
+        "dashboard": "這個 Bulwark 正在執行的內容與需要注意的事項",
+        "settings": "這個 Bulwark 的連線方式與登入頁面提供的內容",
+        "auth": "OAuth、單一登入、管理員存取權與工作階段安全性",
+        "branding": "標誌、色彩與公司資訊，必要時可依網域分別設定",
+        "policy": "使用者可取得哪些功能、可變更哪些設定以及使用什麼初始值，適用於所有人或單一網域或群組",
+        "organisation": "為部分網域或群組單獨設定，查看對某位使用者生效的內容，並將策略保存在單一檔案中",
+        "org-signatures": "每封郵件附帶的簽名與法律免責聲明",
+        "org-templates": "所有使用者都能選用的範本，以及使用者可保留哪些自己的範本",
+        "org-security": "與組織外部往來郵件的警告、釣魚郵件回報、登出時間與對外連線",
+        "org-sharing": "共用信箱中的標籤、代理人以及復原已刪除的項目",
+        "org-labels": "使用者撰寫時選擇、並隨郵件一起送達的機密等級標籤，例如「內部」或「機密」",
+        "org-proofreading": "使用者撰寫時的拼字與文法檢查：強制、關閉或由使用者選擇",
+        "org-team-mailboxes": "群組共用信箱中的備註與指派",
+        "org-calendars": "所有使用者都看得到的公司行事曆、忙碌/空閒共用以及行事曆中的外出狀態",
+        "org-notices": "在所有應用程式中顯示的公告，以及垃圾桶與垃圾郵件保留郵件的時間",
+        "org-devices": "使用者可以在裝置上儲存、列印或保留哪些內容",
+        "plugins": "為所有使用者安裝的外掛程式，以及使用者可自行安裝哪些外掛程式",
+        "themes": "為所有使用者安裝的主題、預設值以及使用者可選擇的主題",
+        "marketplace": "來自擴充功能目錄的外掛程式與主題",
+        "version": "目前執行的版本與每小時的更新檢查",
+        "telemetry": "匿名的每日心跳訊號，除非您開啟，否則保持關閉",
+        "monitoring": "供您自己的工具使用的錯誤報告、指標、健康檢查與追蹤",
+        "logs": "誰在此面板中變更了什麼，以及何時變更"
+      },
+      "sections": {
+        "settings": {
+          "general": "一般",
+          "login": "登入頁面",
+          "servers": "JMAP 伺服器",
+          "wopi": "文件編輯",
+          "bimi": "品牌標誌",
+          "sender-check": "寄件者檢查",
+          "logging": "記錄",
+          "sync": "設定同步"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "單一登入",
+          "admin-access": "管理員存取權",
+          "session": "工作階段與安全性"
+        },
+        "branding": {
+          "scope": "範圍",
+          "images": "圖片與標誌",
+          "pwa": "Progressive Web App",
+          "company": "公司資訊"
+        },
+        "policy": {
+          "features": "功能",
+          "push-relays": "推送中繼",
+          "recipient-directory": "收件者目錄",
+          "sidebar-apps": "預設側邊欄應用程式",
+          "restrictions": "鎖定的設定"
+        },
+        "organisation": {
+          "scopes": "網域與群組",
+          "effective": "生效策略",
+          "policy-file": "策略檔案"
+        },
+        "org-signatures": {
+          "signature": "簽名",
+          "details": "使用者資訊",
+          "disclaimer": "免責聲明"
+        },
+        "org-templates": {
+          "library": "組織範本庫",
+          "user-templates": "個人與團隊範本",
+          "vacation-templates": "外出回覆"
+        },
+        "org-security": {
+          "external": "外部郵件",
+          "phishing": "釣魚郵件回報",
+          "sessions": "工作階段",
+          "third-party": "第三方流量"
+        },
+        "org-sharing": {
+          "shared-tags": "共用標籤",
+          "delegates": "代理人",
+          "recovery": "復原已刪除的項目"
+        },
+        "org-labels": {
+          "labels": "機密等級標籤"
+        },
+        "org-proofreading": {
+          "proofreading": "校對"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "團隊信箱"
+        },
+        "org-calendars": {
+          "company-calendars": "公司行事曆",
+          "free-busy": "忙碌/空閒共用",
+          "out-of-office": "外出"
+        },
+        "org-notices": {
+          "announcement": "公告",
+          "retention": "垃圾桶與垃圾郵件"
+        },
+        "org-devices": {
+          "devices": "下載、列印與通知",
+          "offline": "離線模式",
+          "registered": "已註冊的裝置"
+        },
+        "plugins": {
+          "policy": "供使用者使用的外掛程式",
+          "approvals": "核准要求",
+          "installed": "已安裝的外掛程式"
+        },
+        "themes": {
+          "installed": "已安裝的主題",
+          "policy": "主題策略",
+          "offered": "提供給使用者的主題"
+        },
+        "version": {
+          "status": "狀態",
+          "schedule": "排程",
+          "source": "來源"
+        },
+        "telemetry": {
+          "status": "狀態",
+          "accounts": "帳號活動",
+          "endpoint": "端點",
+          "payload": "資料預覽"
+        },
+        "monitoring": {
+          "errors": "錯誤回報",
+          "errors-today": "今日錯誤",
+          "metrics": "指標",
+          "health": "健康檢查",
+          "tracing": "追蹤"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "變更密碼",
+      "sign_out": "登出管理",
+      "no_results": "沒有相符項目",
+      "read_only_title": "設定為唯讀",
+      "read_only_body": "已設定 ADMIN_CONFIG_READONLY，因此您可以在此檢視設定，但無法儲存變更。請改為在掛載的設定檔或環境中變更。",
+      "pending_approvals": "{count, plural, other {# 個外掛程式等待核准}}",
+      "loading_panel": "正在載入管理面板…",
+      "auth_failed": "管理員驗證失敗"
+    },
+    "common": {
+      "revert": "還原為預設值",
+      "source_env": "在環境中設定",
+      "source_admin": "在此面板中設定",
+      "on": "開",
+      "off": "關",
+      "unsaved_changes": "未儲存的變更",
+      "discard": "捨棄",
+      "save_changes": "儲存變更"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET 未設定或使用預設值。工作階段不安全。",
+      "warning_admin_password": "ADMIN_PASSWORD 仍設定在環境變數中。雜湊已安全儲存，請將其移除。",
+      "accounts": "帳號",
+      "active_this_week": "本週活躍 {count} 個",
+      "plugins": "外掛程式",
+      "awaiting_approval": "{count} 個等待核准",
+      "themes": "主題",
+      "version": "版本",
+      "up_to_date": "已是最新版本",
+      "update_available": "v{version} 可用",
+      "server": "伺服器",
+      "application": "應用程式",
+      "storage": "儲存空間",
+      "storage_local": "此伺服器上的本機檔案",
+      "storage_unreachable": "共用儲存空間，無法連線",
+      "storage_shared": "{count, plural, other {共用儲存空間，過去一分鐘內有 # 個執行個體回報}}",
+      "jmap_server": "JMAP 伺服器",
+      "last_login": "上次管理員登入",
+      "never": "從未",
+      "settings_sync": "設定同步",
+      "settings_sync_description": "跨裝置同步使用者設定",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth 驗證提供者",
+      "stalwart": "Stalwart 整合",
+      "stalwart_description": "Stalwart 郵件伺服器功能",
+      "recent_activity": "最近活動",
+      "no_activity": "尚無活動記錄",
+      "all_entries": "所有項目"
+    },
+    "org": {
+      "applies_to": "適用於",
+      "everyone": "所有人",
+      "manage_scopes": "管理網域與群組",
+      "scope_note": "此處的變更僅適用於 {scope}。此範圍未變更的設定來自「所有人」。",
+      "matches_nobody": "尚未符合任何人",
+      "everyone_value": "所有人：",
+      "inherited_value": "來自「所有人」：",
+      "use_everyone": "使用「所有人」的值",
+      "lock": "鎖定",
+      "hide": "隱藏",
+      "restriction_hidden": "已隱藏",
+      "restriction_locked": "已鎖定",
+      "restriction_limited": "僅限 {values}",
+      "restriction_free": "由使用者選擇",
+      "loading": "正在載入",
+      "save": "儲存",
+      "save_note": "使用者會在 15 分鐘內收到變更"
+    }
   }
 }

@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "このサーバーのスーパーユーザーが管理ダッシュボードを開けるようにする",
     "help": "このサーバーのスーパーユーザーは、メインの JMAP サーバーと同じく、管理者パスワードなしで管理ダッシュボードにサインインできます。自分で運用しているサーバーにだけオンにしてください。"
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "ユーザー",
+        "extensions": "アドオン",
+        "system": "システム"
+      },
+      "labels": {
+        "dashboard": "概要",
+        "settings": "サーバー",
+        "auth": "認証",
+        "branding": "ブランディング",
+        "policy": "機能と設定",
+        "organisation": "ドメインとグループ",
+        "org-signatures": "署名",
+        "org-templates": "テンプレート",
+        "org-security": "セキュリティ",
+        "org-sharing": "共有",
+        "org-labels": "機密区分",
+        "org-proofreading": "校正",
+        "org-team-mailboxes": "チームメールボックス",
+        "org-calendars": "カレンダー",
+        "org-notices": "お知らせ",
+        "org-devices": "デバイス",
+        "plugins": "プラグイン",
+        "themes": "テーマ",
+        "marketplace": "マーケットプレイス",
+        "version": "アップデート",
+        "telemetry": "利用統計",
+        "monitoring": "監視",
+        "logs": "監査ログ"
+      },
+      "descriptions": {
+        "dashboard": "この Bulwark で動作しているものと、対応が必要なもの",
+        "settings": "この Bulwark の接続方法と、ログインページで提供する内容",
+        "auth": "OAuth、シングルサインオン、管理者アクセス、セッションのセキュリティ",
+        "branding": "ロゴ、色、会社情報。必要に応じてドメインごとに設定できます",
+        "policy": "ユーザーが使える機能、変更できる設定、初期値を、全ユーザーまたはドメインやグループごとに決めます",
+        "organisation": "一部のドメインやグループに独自の設定を割り当て、ユーザーに適用される内容を確認し、ポリシーを1つのファイルで管理します",
+        "org-signatures": "すべてのメッセージに付く署名と免責事項",
+        "org-templates": "全ユーザーが選べるテンプレートと、ユーザーが独自に保持できるもの",
+        "org-security": "組織外とやり取りするメールの警告、フィッシング報告、サインアウトまでの時間、外部への接続",
+        "org-sharing": "共有メールボックスのタグ、代理人、削除済みアイテムの復元",
+        "org-labels": "「社内」や「機密」など、ユーザーが作成時に選び、メッセージと一緒に届く機密区分",
+        "org-proofreading": "作成中のスペルと文法のチェック：必須、オフ、またはユーザーが選択",
+        "org-team-mailboxes": "グループで共有するメールボックスのメモと割り当て",
+        "org-calendars": "全ユーザーに表示される会社カレンダー、空き時間の共有、カレンダーでの不在表示",
+        "org-notices": "全アプリに表示するお知らせと、ゴミ箱と迷惑メールでメールを保持する期間",
+        "org-devices": "ユーザーがデバイスに保存、印刷、保持できるもの",
+        "plugins": "全ユーザー向けにインストールされたプラグインと、ユーザーが自分でインストールできるもの",
+        "themes": "全ユーザー向けにインストールされたテーマ、既定値、ユーザーが選べるもの",
+        "marketplace": "アドオンディレクトリのプラグインとテーマ",
+        "version": "実行中のバージョンと1時間ごとのアップデート確認",
+        "telemetry": "匿名の毎日のハートビート。オンにするまではオフです",
+        "monitoring": "独自のツール向けのエラーレポート、メトリクス、ヘルスチェック、トレーシング",
+        "logs": "このパネルで誰がいつ何を変更したか"
+      },
+      "sections": {
+        "settings": {
+          "general": "一般",
+          "login": "ログインページ",
+          "servers": "JMAP サーバー",
+          "wopi": "ドキュメント編集",
+          "bimi": "ブランドロゴ",
+          "sender-check": "送信者チェック",
+          "logging": "ログ出力",
+          "sync": "設定の同期"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "シングルサインオン",
+          "admin-access": "管理者アクセス",
+          "session": "セッションとセキュリティ"
+        },
+        "branding": {
+          "scope": "適用範囲",
+          "images": "画像とロゴ",
+          "pwa": "Progressive Web App",
+          "company": "会社情報"
+        },
+        "policy": {
+          "features": "機能",
+          "push-relays": "プッシュリレー",
+          "recipient-directory": "宛先ディレクトリ",
+          "sidebar-apps": "既定のサイドバーアプリ",
+          "restrictions": "ロックされた設定"
+        },
+        "organisation": {
+          "scopes": "ドメインとグループ",
+          "effective": "適用中のポリシー",
+          "policy-file": "ポリシーファイル"
+        },
+        "org-signatures": {
+          "signature": "署名",
+          "details": "ユーザー情報",
+          "disclaimer": "免責事項"
+        },
+        "org-templates": {
+          "library": "組織のライブラリ",
+          "user-templates": "個人用とチーム用のテンプレート",
+          "vacation-templates": "不在時の返信"
+        },
+        "org-security": {
+          "external": "外部メール",
+          "phishing": "フィッシング報告",
+          "sessions": "セッション",
+          "third-party": "サードパーティ通信"
+        },
+        "org-sharing": {
+          "shared-tags": "共有タグ",
+          "delegates": "代理人",
+          "recovery": "削除済みアイテムの復元"
+        },
+        "org-labels": {
+          "labels": "機密区分"
+        },
+        "org-proofreading": {
+          "proofreading": "校正"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "チームメールボックス"
+        },
+        "org-calendars": {
+          "company-calendars": "会社カレンダー",
+          "free-busy": "空き時間の共有",
+          "out-of-office": "不在"
+        },
+        "org-notices": {
+          "announcement": "お知らせ",
+          "retention": "ゴミ箱と迷惑メール"
+        },
+        "org-devices": {
+          "devices": "ダウンロード、印刷、通知",
+          "offline": "オフラインモード",
+          "registered": "登録済みのデバイス"
+        },
+        "plugins": {
+          "policy": "ユーザー向けプラグイン",
+          "approvals": "承認リクエスト",
+          "installed": "インストール済みプラグイン"
+        },
+        "themes": {
+          "installed": "インストール済みテーマ",
+          "policy": "テーマのポリシー",
+          "offered": "ユーザーに提供"
+        },
+        "version": {
+          "status": "状態",
+          "schedule": "スケジュール",
+          "source": "取得元"
+        },
+        "telemetry": {
+          "status": "状態",
+          "accounts": "アカウントのアクティビティ",
+          "endpoint": "エンドポイント",
+          "payload": "送信内容のプレビュー"
+        },
+        "monitoring": {
+          "errors": "エラーレポート",
+          "errors-today": "今日のエラー",
+          "metrics": "メトリクス",
+          "health": "ヘルスチェック",
+          "tracing": "トレーシング"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "パスワードを変更",
+      "sign_out": "管理からサインアウト",
+      "no_results": "一致する項目はありません",
+      "read_only_title": "設定は読み取り専用です",
+      "read_only_body": "ADMIN_CONFIG_READONLY が設定されているため、ここでは設定を確認できますが、変更は保存できません。マウントされた設定ファイルまたは環境変数で変更してください。",
+      "pending_approvals": "{count, plural, other {#件のプラグインが承認待ちです}}",
+      "loading_panel": "管理パネルを読み込み中…",
+      "auth_failed": "管理者認証に失敗しました"
+    },
+    "common": {
+      "revert": "既定値に戻す",
+      "source_env": "環境変数で設定",
+      "source_admin": "このパネルで設定",
+      "on": "オン",
+      "off": "オフ",
+      "unsaved_changes": "未保存の変更",
+      "discard": "破棄",
+      "save_changes": "変更を保存"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
+      "warning_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
+      "accounts": "アカウント",
+      "active_this_week": "今週アクティブ：{count}",
+      "plugins": "プラグイン",
+      "awaiting_approval": "承認待ち：{count}",
+      "themes": "テーマ",
+      "version": "バージョン",
+      "up_to_date": "最新です",
+      "update_available": "v{version} が利用可能",
+      "server": "サーバー",
+      "application": "アプリケーション",
+      "storage": "ストレージ",
+      "storage_local": "このサーバー上のローカルファイル",
+      "storage_unreachable": "共有ストア、接続できません",
+      "storage_shared": "{count, plural, other {共有ストア、直近1分間に#件のインスタンスが応答しました}}",
+      "jmap_server": "JMAP サーバー",
+      "last_login": "最終管理者ログイン",
+      "never": "なし",
+      "settings_sync": "設定の同期",
+      "settings_sync_description": "ユーザー設定をデバイス間で同期します",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth 認証プロバイダー",
+      "stalwart": "Stalwart 連携",
+      "stalwart_description": "Stalwart メールサーバーの機能",
+      "recent_activity": "最近のアクティビティ",
+      "no_activity": "まだアクティビティは記録されていません",
+      "all_entries": "すべてのエントリ"
+    },
+    "org": {
+      "applies_to": "適用対象",
+      "everyone": "全員",
+      "manage_scopes": "ドメインとグループを管理",
+      "scope_note": "ここでの変更は {scope} にのみ適用されます。この範囲で変更しない設定は「全員」から引き継がれます。",
+      "matches_nobody": "まだ誰も該当しません",
+      "everyone_value": "全員：",
+      "inherited_value": "「全員」から：",
+      "use_everyone": "「全員」の値を使用",
+      "lock": "ロック",
+      "hide": "表示しない",
+      "restriction_hidden": "非表示",
+      "restriction_locked": "ロック中",
+      "restriction_limited": "{values} に限定",
+      "restriction_free": "ユーザーが選択",
+      "loading": "読み込み中",
+      "save": "保存",
+      "save_note": "ユーザーには15分以内に反映されます"
+    }
   }
 }

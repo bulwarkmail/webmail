@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "Bu sunucunun süper kullanıcıları yönetim panelini açabilir",
     "help": "Bu sunucunun süper kullanıcıları, ana JMAP sunucusundakiler gibi yönetici parolası olmadan yönetim paneline giriş yapar. Bunu yalnızca kendi işlettiğiniz bir sunucu için açın."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Kullanıcılar",
+        "extensions": "Uzantılar",
+        "system": "Sistem"
+      },
+      "labels": {
+        "dashboard": "Genel bakış",
+        "settings": "Sunucu",
+        "auth": "Kimlik doğrulama",
+        "branding": "Marka",
+        "policy": "Özellikler ve ayarlar",
+        "organisation": "Alan adları ve gruplar",
+        "org-signatures": "İmzalar",
+        "org-templates": "Şablonlar",
+        "org-security": "Güvenlik",
+        "org-sharing": "Paylaşım",
+        "org-labels": "Sınıflandırma",
+        "org-proofreading": "Yazım denetimi",
+        "org-team-mailboxes": "Ekip posta kutuları",
+        "org-calendars": "Takvimler",
+        "org-notices": "Duyurular",
+        "org-devices": "Cihazlar",
+        "plugins": "Eklentiler",
+        "themes": "Temalar",
+        "marketplace": "Pazar yeri",
+        "version": "Güncellemeler",
+        "telemetry": "Kullanım istatistikleri",
+        "monitoring": "İzleme",
+        "logs": "Denetim günlüğü"
+      },
+      "descriptions": {
+        "dashboard": "Bu Bulwark’ın neyi çalıştırdığı ve neyin ilgi beklediği",
+        "settings": "Bu Bulwark’ın nasıl bağlandığı ve giriş sayfasının neler sunduğu",
+        "auth": "OAuth, tekil oturum açma, yönetici erişimi ve oturum güvenliği",
+        "branding": "Logolar, renkler ve şirket bilgileri, gerekirse alan adı başına",
+        "policy": "Kullanıcıların hangi özellikleri alacağı, hangi ayarları değiştirebileceği ve hangi değerlerle başlayacağı; herkes için ya da tek bir alan adı veya grup için",
+        "organisation": "Bazı alan adlarına veya gruplara kendi ayarlarını verin, bir kullanıcı için neyin geçerli olduğunu görün ve ilkeyi tek bir dosyada tutun",
+        "org-signatures": "Her iletinin taşıdığı imza ve yasal sorumluluk reddi",
+        "org-templates": "Her kullanıcının seçebileceği şablonlar ve kullanıcıların kendi şablonlarından neleri tutabileceği",
+        "org-security": "Kuruluş dışından gelen ve dışına giden postalar için uyarılar, kimlik avı bildirimleri, oturum kapatma süreleri ve dış bağlantılar",
+        "org-sharing": "Paylaşılan posta kutularındaki etiketler, vekiller ve silinen öğeleri kurtarma",
+        "org-labels": "Kullanıcıların yazarken seçtiği ve iletiyle birlikte ulaşan Dahili veya Gizli gibi etiketler",
+        "org-proofreading": "Kullanıcılar yazarken yazım ve dil bilgisi denetimi: zorunlu, kapalı veya kullanıcının tercihine bağlı",
+        "org-team-mailboxes": "Bir grubun paylaştığı posta kutularında notlar ve atama",
+        "org-calendars": "Her kullanıcının gördüğü şirket takvimleri, müsaitlik paylaşımı ve takvimde ofis dışı durumu",
+        "org-notices": "Tüm uygulamalarda görünen bir duyuru ve Çöp Kutusu ile Spam klasörlerinin postaları ne kadar süre tuttuğu",
+        "org-devices": "Kullanıcıların cihazlarına neleri kaydedebileceği, yazdırabileceği veya saklayabileceği",
+        "plugins": "Tüm kullanıcılar için yüklenen eklentiler ve kullanıcıların kendilerinin neleri yükleyebileceği",
+        "themes": "Tüm kullanıcılar için yüklenen temalar, varsayılanlar ve kullanıcıların neleri seçebileceği",
+        "marketplace": "Uzantı dizinindeki eklentiler ve temalar",
+        "version": "Çalışan sürüm ve saatlik güncelleme denetimi",
+        "telemetry": "Anonim günlük durum sinyali, siz açmadıkça kapalı",
+        "monitoring": "Kendi araçlarınız için hata raporları, metrikler, sağlık denetimleri ve izleme",
+        "logs": "Bu panelde kimin neyi ne zaman değiştirdiği"
+      },
+      "sections": {
+        "settings": {
+          "general": "Genel",
+          "login": "Giriş sayfası",
+          "servers": "JMAP sunucuları",
+          "wopi": "Belge düzenleme",
+          "bimi": "Marka logoları",
+          "sender-check": "Gönderen denetimi",
+          "logging": "Günlük kaydı",
+          "sync": "Ayar senkronizasyonu"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Tekil oturum açma",
+          "admin-access": "Yönetici erişimi",
+          "session": "Oturum ve güvenlik"
+        },
+        "branding": {
+          "scope": "Kapsam",
+          "images": "Görseller ve logolar",
+          "pwa": "Progressive Web App",
+          "company": "Şirket bilgileri"
+        },
+        "policy": {
+          "features": "Özellikler",
+          "push-relays": "Push röleleri",
+          "recipient-directory": "Alıcı dizini",
+          "sidebar-apps": "Varsayılan kenar çubuğu uygulamaları",
+          "restrictions": "Kilitli ayarlar"
+        },
+        "organisation": {
+          "scopes": "Alan adları ve gruplar",
+          "effective": "Geçerli ilke",
+          "policy-file": "İlke dosyası"
+        },
+        "org-signatures": {
+          "signature": "İmza",
+          "details": "Kullanıcı bilgileri",
+          "disclaimer": "Sorumluluk reddi"
+        },
+        "org-templates": {
+          "library": "Kuruluş kitaplığı",
+          "user-templates": "Kişisel ve ekip şablonları",
+          "vacation-templates": "Ofis dışı yanıtları"
+        },
+        "org-security": {
+          "external": "Harici posta",
+          "phishing": "Kimlik avı bildirimleri",
+          "sessions": "Oturumlar",
+          "third-party": "Üçüncü taraf trafiği"
+        },
+        "org-sharing": {
+          "shared-tags": "Paylaşılan etiketler",
+          "delegates": "Vekiller",
+          "recovery": "Silinen öğeleri kurtar"
+        },
+        "org-labels": {
+          "labels": "Sınıflandırma etiketleri"
+        },
+        "org-proofreading": {
+          "proofreading": "Yazım denetimi"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Ekip posta kutuları"
+        },
+        "org-calendars": {
+          "company-calendars": "Şirket takvimleri",
+          "free-busy": "Müsaitlik paylaşımı",
+          "out-of-office": "Ofis dışında"
+        },
+        "org-notices": {
+          "announcement": "Duyuru",
+          "retention": "Çöp Kutusu ve Spam"
+        },
+        "org-devices": {
+          "devices": "İndirmeler, yazdırma ve bildirimler",
+          "offline": "Çevrimdışı mod",
+          "registered": "Kayıtlı cihazlar"
+        },
+        "plugins": {
+          "policy": "Kullanıcılar için eklentiler",
+          "approvals": "Onay istekleri",
+          "installed": "Yüklü eklentiler"
+        },
+        "themes": {
+          "installed": "Yüklü temalar",
+          "policy": "Tema ilkesi",
+          "offered": "Kullanıcılara sunulanlar"
+        },
+        "version": {
+          "status": "Durum",
+          "schedule": "Zamanlama",
+          "source": "Kaynak"
+        },
+        "telemetry": {
+          "status": "Durum",
+          "accounts": "Hesap etkinliği",
+          "endpoint": "Uç nokta",
+          "payload": "Veri önizlemesi"
+        },
+        "monitoring": {
+          "errors": "Hata raporlama",
+          "errors-today": "Bugünkü hatalar",
+          "metrics": "Metrikler",
+          "health": "Sağlık denetimleri",
+          "tracing": "İz sürme"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Parolayı değiştir",
+      "sign_out": "Yönetimden çıkış yap",
+      "no_results": "Eşleşen sonuç yok",
+      "read_only_title": "Yapılandırma salt okunur",
+      "read_only_body": "ADMIN_CONFIG_READONLY ayarlı olduğundan ayarları burada görebilir ancak değişiklikleri kaydedemezsiniz. Bunun yerine bağlanan yapılandırma dosyalarında veya ortamda değiştirin.",
+      "pending_approvals": "{count, plural, one {# eklenti onay bekliyor} other {# eklenti onay bekliyor}}",
+      "loading_panel": "Yönetim paneli yükleniyor…",
+      "auth_failed": "Yönetici kimlik doğrulaması başarısız oldu"
+    },
+    "common": {
+      "revert": "Varsayılana dön",
+      "source_env": "Ortamda ayarlandı",
+      "source_admin": "Bu panelde ayarlandı",
+      "on": "Açık",
+      "off": "Kapalı",
+      "unsaved_changes": "Kaydedilmemiş değişiklikler",
+      "discard": "Değişiklikleri at",
+      "save_changes": "Değişiklikleri kaydet"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET ayarlanmamış veya varsayılan bir değer kullanıyor. Oturumlar güvenli değil.",
+      "warning_admin_password": "ADMIN_PASSWORD hâlâ ortam değişkenlerinde ayarlı. Karma artık güvenli şekilde saklandığına göre onu kaldırın.",
+      "accounts": "Hesaplar",
+      "active_this_week": "Bu hafta {count} etkin",
+      "plugins": "Eklentiler",
+      "awaiting_approval": "{count} onay bekliyor",
+      "themes": "Temalar",
+      "version": "Sürüm",
+      "up_to_date": "Güncel",
+      "update_available": "v{version} mevcut",
+      "server": "Sunucu",
+      "application": "Uygulama",
+      "storage": "Depolama",
+      "storage_local": "Bu sunucudaki yerel dosyalar",
+      "storage_unreachable": "Paylaşılan depo, depoya ulaşılamıyor",
+      "storage_shared": "{count, plural, one {Paylaşılan depo, son bir dakikada # örnek bildirimde bulundu} other {Paylaşılan depo, son bir dakikada # örnek bildirimde bulundu}}",
+      "jmap_server": "JMAP sunucusu",
+      "last_login": "Son yönetici girişi",
+      "never": "Hiçbir zaman",
+      "settings_sync": "Ayar senkronizasyonu",
+      "settings_sync_description": "Kullanıcı ayarlarını cihazlar arasında senkronize et",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth kimlik doğrulama sağlayıcısı",
+      "stalwart": "Stalwart entegrasyonu",
+      "stalwart_description": "Stalwart posta sunucusu özellikleri",
+      "recent_activity": "Son etkinlik",
+      "no_activity": "Henüz kaydedilmiş etkinlik yok",
+      "all_entries": "Tüm kayıtlar"
+    },
+    "org": {
+      "applies_to": "Şunun için geçerli",
+      "everyone": "Herkes",
+      "manage_scopes": "Alan adlarını ve grupları yönet",
+      "scope_note": "Buradaki değişiklikler yalnızca {scope} için geçerlidir. Bu kapsamın değiştirmediği ayarlar Herkes’ten gelir.",
+      "matches_nobody": "henüz kimseyle eşleşmiyor",
+      "everyone_value": "Herkes:",
+      "inherited_value": "Herkes’ten:",
+      "use_everyone": "Herkes’in değerini kullan",
+      "lock": "Kilitle",
+      "hide": "Gizle",
+      "restriction_hidden": "gizli",
+      "restriction_locked": "kilitli",
+      "restriction_limited": "{values} ile sınırlı",
+      "restriction_free": "kullanıcılar seçer",
+      "loading": "Yükleniyor",
+      "save": "Kaydet",
+      "save_note": "Kullanıcılar değişikliği 15 dakika içinde alır"
+    }
   }
 }

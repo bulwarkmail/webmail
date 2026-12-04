@@ -7,6 +7,7 @@ import { isPhishingReportAddress, type PhishingReportFormat } from '@/lib/admin/
 import { cn } from '@/lib/utils';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/phishing-reports';
 
@@ -34,6 +35,7 @@ const inputClass =
  * while an address is set.
  */
 export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const address = draft.orgValue('phishingReport', 'address');
   const format = draft.orgValue('phishingReport', 'format');
   const id = useId();
@@ -55,7 +57,7 @@ export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="phishing"
-      title="Phishing reports"
+      title={nav.section('org-security', 'phishing')}
       description="Adds “Report phishing” to the message menus. Bulwark sends the message to the address below, one report per message, without a copy in Sent, and moves it to Junk. Users confirm each report."
     >
       <SettingItem

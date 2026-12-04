@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { AdminContentSkeleton } from '@/components/boot-skeleton/admin-skeleton';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
 import { ToastContainer } from '@/components/ui/toast';
@@ -28,6 +30,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const location = useAdminLocation();
+  const t = useTranslations('admin.shell');
+  const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -148,13 +152,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       >
         {authError ? (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-            <p className="font-medium">Admin authentication failed</p>
+            <p className="font-medium">{t('auth_failed')}</p>
             <p className="mt-1 text-destructive/80">{authError}</p>
           </div>
         ) : authenticated === null ? (
           // The page's header and section placeholders, where the boot
           // skeleton drew them.
-          <AdminContentSkeleton page={location.page} status="Loading admin panel…" />
+          <AdminContentSkeleton page={location.page} status={t('loading_panel')} names={nav} />
         ) : authenticated ? children : null}
       </AdminShell>
     </>

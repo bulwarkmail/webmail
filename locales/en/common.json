@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "This server’s superusers may open the admin dashboard",
     "help": "Superusers of this server sign in to the admin dashboard without the admin password, like those of the main JMAP server. Turn this on only for a server you run yourself."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Users",
+        "extensions": "Extensions",
+        "system": "System"
+      },
+      "labels": {
+        "dashboard": "Overview",
+        "settings": "Server",
+        "auth": "Authentication",
+        "branding": "Branding",
+        "policy": "Features and settings",
+        "organisation": "Domains and groups",
+        "org-signatures": "Signatures",
+        "org-templates": "Templates",
+        "org-security": "Security",
+        "org-sharing": "Sharing",
+        "org-labels": "Classification",
+        "org-proofreading": "Proofreading",
+        "org-team-mailboxes": "Team mailboxes",
+        "org-calendars": "Calendars",
+        "org-notices": "Notices",
+        "org-devices": "Devices",
+        "plugins": "Plugins",
+        "themes": "Themes",
+        "marketplace": "Marketplace",
+        "version": "Updates",
+        "telemetry": "Usage stats",
+        "monitoring": "Monitoring",
+        "logs": "Audit log"
+      },
+      "descriptions": {
+        "dashboard": "What this Bulwark is running and what needs attention",
+        "settings": "How this Bulwark connects and what the login page offers",
+        "auth": "OAuth, single sign-on, admin access and session security",
+        "branding": "Logos, colours and company details, per domain if needed",
+        "policy": "Which features users get, which settings they may change, and what they start with, for everyone or one domain or group",
+        "organisation": "Give some domains or groups their own settings, see what applies to a user, and keep the policy in one file",
+        "org-signatures": "The signature and legal disclaimer every message carries",
+        "org-templates": "Templates every user can pick, and what users may keep of their own",
+        "org-security": "Warnings about mail from and to outside the organisation, phishing reports, sign-out times and outside connections",
+        "org-sharing": "Tags in shared mailboxes, delegates and recovering deleted items",
+        "org-labels": "Labels such as Internal or Confidential that users pick when they write, and that arrive with the message",
+        "org-proofreading": "Spelling and grammar checks while users write: required, off, or their choice",
+        "org-team-mailboxes": "Notes and assignment in mailboxes a group shares",
+        "org-calendars": "Company calendars every user sees, free/busy sharing and out-of-office in the calendar",
+        "org-notices": "An announcement across the apps, and how long Trash and Junk keep mail",
+        "org-devices": "What users may save, print or keep on their devices",
+        "plugins": "Plugins installed for every user, and what users may install themselves",
+        "themes": "Themes installed for every user, defaults and what users may pick",
+        "marketplace": "Plugins and themes from the extension directory",
+        "version": "The running version and the hourly update check",
+        "telemetry": "The anonymous daily heartbeat, off unless you turn it on",
+        "monitoring": "Error reports, metrics, health checks and tracing for your own tools",
+        "logs": "Who changed what in this panel, and when"
+      },
+      "sections": {
+        "settings": {
+          "general": "General",
+          "login": "Login page",
+          "servers": "JMAP servers",
+          "wopi": "Document editing",
+          "bimi": "Brand logos",
+          "sender-check": "Sender check",
+          "logging": "Logging",
+          "sync": "Settings sync"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Single sign-on",
+          "admin-access": "Admin access",
+          "session": "Session and security"
+        },
+        "branding": {
+          "scope": "Scope",
+          "images": "Images and logos",
+          "pwa": "Progressive web app",
+          "company": "Company information"
+        },
+        "policy": {
+          "features": "Features",
+          "push-relays": "Push relays",
+          "recipient-directory": "Recipient directory",
+          "sidebar-apps": "Default sidebar apps",
+          "restrictions": "Locked settings"
+        },
+        "organisation": {
+          "scopes": "Domains and groups",
+          "effective": "Effective policy",
+          "policy-file": "Policy file"
+        },
+        "org-signatures": {
+          "signature": "Signature",
+          "details": "User details",
+          "disclaimer": "Disclaimer"
+        },
+        "org-templates": {
+          "library": "Organisation library",
+          "user-templates": "Personal and team templates",
+          "vacation-templates": "Out-of-office replies"
+        },
+        "org-security": {
+          "external": "External mail",
+          "phishing": "Phishing reports",
+          "sessions": "Sessions",
+          "third-party": "Third-party traffic"
+        },
+        "org-sharing": {
+          "shared-tags": "Shared tags",
+          "delegates": "Delegates",
+          "recovery": "Recover deleted items"
+        },
+        "org-labels": {
+          "labels": "Classification labels"
+        },
+        "org-proofreading": {
+          "proofreading": "Proofreading"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Team mailboxes"
+        },
+        "org-calendars": {
+          "company-calendars": "Company calendars",
+          "free-busy": "Free/busy sharing",
+          "out-of-office": "Out-of-office"
+        },
+        "org-notices": {
+          "announcement": "Announcement",
+          "retention": "Trash and Junk"
+        },
+        "org-devices": {
+          "devices": "Downloads, printing and notifications",
+          "offline": "Offline mode",
+          "registered": "Registered devices"
+        },
+        "plugins": {
+          "policy": "Plugins for users",
+          "approvals": "Approval requests",
+          "installed": "Installed plugins"
+        },
+        "themes": {
+          "installed": "Installed themes",
+          "policy": "Theme policy",
+          "offered": "Offered to users"
+        },
+        "version": {
+          "status": "Status",
+          "schedule": "Schedule",
+          "source": "Source"
+        },
+        "telemetry": {
+          "status": "Status",
+          "accounts": "Account activity",
+          "endpoint": "Endpoint",
+          "payload": "Payload preview"
+        },
+        "monitoring": {
+          "errors": "Error reporting",
+          "errors-today": "Errors today",
+          "metrics": "Metrics",
+          "health": "Health checks",
+          "tracing": "Tracing"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Change password",
+      "sign_out": "Sign out of admin",
+      "no_results": "Nothing matches",
+      "read_only_title": "The configuration is read-only",
+      "read_only_body": "ADMIN_CONFIG_READONLY is set, so you can look at the settings here but not save changes. Change them in the mounted config files or environment instead.",
+      "pending_approvals": "{count, plural, one {# plugin waiting for approval} other {# plugins waiting for approval}}",
+      "loading_panel": "Loading admin panel…",
+      "auth_failed": "Admin authentication failed"
+    },
+    "common": {
+      "revert": "Revert to default",
+      "source_env": "Set in the environment",
+      "source_admin": "Set in this panel",
+      "on": "On",
+      "off": "Off",
+      "unsaved_changes": "Unsaved changes",
+      "discard": "Discard",
+      "save_changes": "Save changes"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
+      "warning_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
+      "accounts": "Accounts",
+      "active_this_week": "{count} active this week",
+      "plugins": "Plugins",
+      "awaiting_approval": "{count} awaiting approval",
+      "themes": "Themes",
+      "version": "Version",
+      "up_to_date": "Up to date",
+      "update_available": "v{version} available",
+      "server": "Server",
+      "application": "Application",
+      "storage": "Storage",
+      "storage_local": "Local files on this server",
+      "storage_unreachable": "Shared store, store unreachable",
+      "storage_shared": "{count, plural, one {Shared store, # instance checked in during the last minute} other {Shared store, # instances checked in during the last minute}}",
+      "jmap_server": "JMAP server",
+      "last_login": "Last admin login",
+      "never": "Never",
+      "settings_sync": "Settings sync",
+      "settings_sync_description": "Synchronize user settings across devices",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth authentication provider",
+      "stalwart": "Stalwart integration",
+      "stalwart_description": "Stalwart mail server features",
+      "recent_activity": "Recent activity",
+      "no_activity": "No activity recorded yet",
+      "all_entries": "All entries"
+    },
+    "org": {
+      "applies_to": "Applies to",
+      "everyone": "Everyone",
+      "manage_scopes": "Manage domains and groups",
+      "scope_note": "Changes here apply to {scope} only. Settings this scope doesn’t change come from Everyone.",
+      "matches_nobody": "matches nobody yet",
+      "everyone_value": "Everyone:",
+      "inherited_value": "From Everyone:",
+      "use_everyone": "Use Everyone’s value",
+      "lock": "Lock",
+      "hide": "Hide",
+      "restriction_hidden": "hidden",
+      "restriction_locked": "locked",
+      "restriction_limited": "limited to {values}",
+      "restriction_free": "users choose",
+      "loading": "Loading",
+      "save": "Save",
+      "save_note": "Users get the change within 15 minutes"
+    }
   }
 }

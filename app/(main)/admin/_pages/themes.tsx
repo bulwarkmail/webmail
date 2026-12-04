@@ -5,7 +5,7 @@ import { Upload, Loader2, SwatchBook, Lock, Store, Power, PowerOff } from '@/com
 import type { ColorMode, SettingsPolicy, ThemePolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 import { apiFetch } from '@/lib/browser-navigation';
-import { adminPath, adminPageDef } from '@/lib/admin/admin-nav';
+import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
@@ -22,12 +22,12 @@ import { cn } from '@/lib/utils';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
 import type { ExtensionEntry } from './extension-detail';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 // Derive from the single source of truth so newly added built-in themes show
 // up here automatically (was previously a hardcoded subset — see #496).
 const BUILTIN_THEME_OPTIONS = BUILTIN_THEMES.map(t => ({ id: t.id, name: t.name }));
 
-const PAGE = adminPageDef('themes');
 
 /** Policy as the page edits it: the theme policy is always fully merged. */
 function withThemeDefaults(data: SettingsPolicy): SettingsPolicy {
@@ -38,6 +38,7 @@ function withThemeDefaults(data: SettingsPolicy): SettingsPolicy {
 }
 
 export function ThemesPage() {
+  const nav = useAdminNavText();
   const [themes, setThemes] = useState<ExtensionEntry[]>([]);
   const iconFor = useExtensionIcons();
   const [loading, setLoading] = useState(true);
@@ -255,8 +256,8 @@ export function ThemesPage() {
   return (
     <div>
       <AdminPageHeader
-        title={PAGE.label}
-        description={PAGE.description}
+        title={nav.page('themes')}
+        description={nav.description('themes')}
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -283,7 +284,7 @@ export function ThemesPage() {
       <div className="space-y-10">
         <SettingsSection
           id="installed"
-          title="Installed themes"
+          title={nav.section('themes', 'installed')}
           description={loading || themes.length === 0 ? undefined : `${enabledCount} of ${themes.length} enabled. The switch turns a theme on or off for everyone.`}
         >
           {loading ? (
@@ -347,7 +348,7 @@ export function ThemesPage() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="policy" title="Theme policy" description="Control theme availability and defaults for users.">
+        <SettingsSection id="policy" title={nav.section('themes', 'policy')} description="Control theme availability and defaults for users.">
           <SettingItem label="Themes" description="Allow users to select and apply themes">
             <ToggleSwitch checked={themesEnabled} onChange={(v) => setFeature('themesEnabled', v)} />
           </SettingItem>
@@ -394,7 +395,7 @@ export function ThemesPage() {
           </SettingItem>
         </SettingsSection>
 
-        <SettingsSection id="offered" title="Offered to users" description="Themes users can pick. Turn one off to hide it from the picker.">
+        <SettingsSection id="offered" title={nav.section('themes', 'offered')} description="Themes users can pick. Turn one off to hide it from the picker.">
           {BUILTIN_THEME_OPTIONS.map(theme => (
             <SettingItem key={theme.id} label={theme.name}>
               <ToggleSwitch checked={!disabledBuiltin.includes(theme.id)} onChange={() => toggleBuiltinTheme(theme.id)} />

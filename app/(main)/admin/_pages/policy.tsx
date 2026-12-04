@@ -6,7 +6,7 @@ import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
 import { apiFetch } from '@/lib/browser-navigation';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
 import { generateUUID, cn } from '@/lib/utils';
@@ -28,6 +28,7 @@ import { inputClass } from '@/components/admin/config-items';
 import { InheritLine, LockedSettingsSection, PolicyDefaultsSection, ScopePicker, useScopeId } from '@/components/admin/policy/user-settings-policy';
 import { EVERYONE_SCOPE, featureAt, sidebarAppsAt, withFeatureAt, withSidebarAppsAt } from '@/lib/admin/policy-settings';
 import { GLOBAL_ONLY_FEATURES } from '@/lib/admin/policy-scopes';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 // `allMailViewEnabled` is deprecated (folded into `crossAllViewEnabled`, normalized
 // forward on policy load), so it is hidden from the admin UI.
@@ -61,7 +62,6 @@ const FEATURE_GATE_LABELS: Partial<Record<keyof FeatureGates, { label: string; d
   structuredMailEnabled: { label: 'Booking and parcel cards', description: 'Show a card above booking, shipping and order mails that carry schema.org markup (flights, trains, buses, hotels, rental cars, events, restaurants, parcels, orders), with copy buttons, links and "Add to calendar". Cards appear only for mail whose sender passed SPF or DKIM for the From domain, and nothing is added to a calendar without a click. Everything is read in the browser; no request goes to airlines or carriers. Turn this off if mail content should not be turned into calendar entries, or if you don\'t trust the Authentication-Results your mail server writes.' },
 };
 
-const PAGE = adminPageDef('policy');
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
@@ -81,6 +81,7 @@ function isValidDefaultAppUrl(raw: string): boolean {
 }
 
 export function PolicyPage() {
+  const nav = useAdminNavText();
   const [policy, setPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
   const [savedPolicy, setSavedPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
   const [loading, setLoading] = useState(true);
@@ -267,7 +268,7 @@ export function PolicyPage() {
 
   return (
     <div>
-      <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+      <AdminPageHeader title={nav.page('policy')} description={nav.description('policy')} />
 
 
       {loading ? (
@@ -278,7 +279,7 @@ export function PolicyPage() {
 
           <SettingsSection
             id="features"
-            title="Features"
+            title={nav.section('policy', 'features')}
             description="Turn whole features on or off for users. Plugins and themes have their own pages."
           >
             <ScopePicker policy={policy} scopeId={scopeId} onPick={setScopeId} />
@@ -315,7 +316,7 @@ export function PolicyPage() {
 
           <SettingsSection
             id="push-relays"
-            title="Push relays"
+            title={nav.section('policy', 'push-relays')}
             description="Relays users can pick from in notification settings. The built-in Bulwark relay is always offered; add your own here. Users choose from this list - they cannot enter a URL. Applies to everyone."
           >
             <div className="flex items-start justify-between gap-2">
@@ -416,7 +417,7 @@ export function PolicyPage() {
 
           <SettingsSection
             id="recipient-directory"
-            title="Recipient directory"
+            title={nav.section('policy', 'recipient-directory')}
             description="Which server accounts people see in Bulwark: the contacts directory, recipient suggestions, sharing, delegation and free/busy. Stalwart itself still lists every account to a client that asks for them."
           >
             <SettingItem label="Own domains only" description="Show only accounts in the domains of the signed-in account's addresses, aliases included. Accounts whose name isn't an address (name@domain) are left out.">
@@ -438,7 +439,7 @@ export function PolicyPage() {
 
           <SettingsSection
             id="sidebar-apps"
-            title="Default sidebar apps"
+            title={nav.section('policy', 'sidebar-apps')}
             description="Apps every user gets in the navigation rail without configuring anything. They appear above the user's own apps and cannot be edited or removed by users. Independent of the Sidebar apps feature above, which only covers apps users add themselves."
           >
             <ScopePicker policy={policy} scopeId={scopeId} onPick={setScopeId} />

@@ -22,6 +22,7 @@ import { PROOFREADING_KEY, pluginPolicyKey } from '@/lib/proofreading/gate';
 import { languageName, writingLanguageOptions } from '@/lib/proofreading/languages';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const LANGUAGE_KEY = 'writingLanguage';
 const INHERIT = 'inherit';
@@ -159,6 +160,7 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
 }
 
 export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const [plugins, setPlugins] = useState<CheckerPlugin[] | null>(null);
   const [forcing, setForcing] = useState<string | null>(null);
   const [forceError, setForceError] = useState<string | null>(null);
@@ -231,7 +233,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="proofreading"
-      title="Proofreading"
+      title={nav.section('org-proofreading', 'proofreading')}
       description="Proofreading plugins underline spelling and grammar mistakes while users write. The text users write (not their signature or quoted messages) goes to the service the plugin uses. Nothing is sent while a message is set to be signed or encrypted, also when proofreading is required; text written before the user turned that on may already have been checked."
     >
       <SettingItem label="Proofreading" description="Off and locked hides the setting. On and required keeps it on in every composer.">

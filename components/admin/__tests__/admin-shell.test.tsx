@@ -67,14 +67,14 @@ describe('AdminShell', () => {
   it('hides the session links until the check says which kind of admin this is', () => {
     const { rerender } = render(shell({ authenticated: false, isStalwartAutoLogin: false }));
     // Only their shapes hold the place while the check runs.
-    expect(screen.queryByRole('button', { name: 'Sign out of admin' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Change password' })).toBeNull();
-    expect(screen.getByText('Sign out of admin').closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'sign_out' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'change_password' })).toBeNull();
+    expect(screen.getByText('sign_out').closest('[aria-hidden="true"]')).not.toBeNull();
     rerender(shell({ authenticated: true, isStalwartAutoLogin: true }));
-    expect(screen.queryByText('Sign out of admin')).toBeNull();
+    expect(screen.queryByText('sign_out')).toBeNull();
     rerender(shell({ authenticated: true, isStalwartAutoLogin: false }));
-    expect(screen.getByText('Sign out of admin')).toBeTruthy();
-    expect(screen.getByText('Change password')).toBeTruthy();
+    expect(screen.getByText('sign_out')).toBeTruthy();
+    expect(screen.getByText('change_password')).toBeTruthy();
   });
 
   // The dot next to Version was a span with aria-label, which screen

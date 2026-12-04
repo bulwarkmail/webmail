@@ -47,18 +47,22 @@ export function isAdminPageId(value: string | null | undefined): value is AdminP
 export type AdminPageGroup = 'top' | 'organisation' | 'extensions' | 'system';
 
 export interface AdminSectionDef {
-  /** The `id` the page gives its SettingsSection, for jump links and search. */
+  /**
+   * The `id` the page gives its SettingsSection, for jump links and search.
+   * Its title is admin.nav.sections.<page>.<id> in the catalog, which
+   * the page heading uses too (components/admin/admin-nav-text.ts).
+   */
   id: string;
-  title: string;
-  /** Extra words the sidebar search matches, besides the title. */
+  /** Extra words the sidebar search matches, besides the title. English in every language, like the terms admins look up. */
   keywords?: string;
 }
 
+/**
+ * A page of the panel. Its name and the line under its title are
+ * admin.nav.labels.<id> and admin.nav.descriptions.<id> in the catalog.
+ */
 export interface AdminPageDef {
   id: AdminPageId;
-  label: string;
-  /** One line under the page title. */
-  description: string;
   group: AdminPageGroup;
   /** Words the sidebar search matches, besides the label and the sections. */
   keywords: string;
@@ -70,225 +74,187 @@ export interface AdminPageDef {
 export const ADMIN_PAGES: readonly AdminPageDef[] = [
   {
     id: 'dashboard',
-    label: 'Overview',
-    description: 'What this Bulwark is running and what needs attention',
     group: 'top',
     keywords: 'dashboard home status warnings accounts activity recent',
     sections: [],
   },
   {
     id: 'settings',
-    label: 'Server',
-    description: 'How this Bulwark connects and what the login page offers',
     group: 'top',
     keywords: 'settings application name jmap server url demo mode stalwart features search engine indexing',
     sections: [
-      { id: 'general', title: 'General', keywords: 'app name jmap url internal url docker container custom endpoint demo mode stalwart indexing' },
-      { id: 'login', title: 'Login page', keywords: 'version 2fa totp code access token remember me heading subtitle' },
-      { id: 'servers', title: 'JMAP servers', keywords: 'multi server domain auto pick list' },
-      { id: 'wopi', title: 'Document editing', keywords: 'wopi collabora onlyoffice office files host url' },
-      { id: 'bimi', title: 'Brand logos', keywords: 'bimi vmc cmc mark certificate sender logo icon dmarc' },
-      { id: 'sender-check', title: 'Sender check', keywords: 'trusted mail servers authserv authentication results unverified sender gateway spf dkim dmarc legacy proxy gmail' },
-      { id: 'logging', title: 'Logging', keywords: 'log level format json text debug' },
-      { id: 'sync', title: 'Settings sync', keywords: 'session secret devices' },
+      { id: 'general', keywords: 'app name jmap url internal url docker container custom endpoint demo mode stalwart indexing' },
+      { id: 'login', keywords: 'version 2fa totp code access token remember me heading subtitle' },
+      { id: 'servers', keywords: 'multi server domain auto pick list' },
+      { id: 'wopi', keywords: 'wopi collabora onlyoffice office files host url' },
+      { id: 'bimi', keywords: 'bimi vmc cmc mark certificate sender logo icon dmarc' },
+      { id: 'sender-check', keywords: 'trusted mail servers authserv authentication results unverified sender gateway spf dkim dmarc legacy proxy gmail' },
+      { id: 'logging', keywords: 'log level format json text debug' },
+      { id: 'sync', keywords: 'session secret devices' },
     ],
   },
   {
     id: 'auth',
-    label: 'Authentication',
-    description: 'OAuth, single sign-on, admin access and session security',
     group: 'top',
     keywords: 'login password oidc openid',
     sections: [
-      { id: 'oauth', title: 'OAuth / OpenID Connect', keywords: 'client id secret issuer scopes private endpoints auto configure stalwart' },
-      { id: 'sso', title: 'Single sign-on', keywords: 'auto sso redirect end session logout provider post-logout' },
-      { id: 'admin-access', title: 'Admin access', keywords: 'stalwart admin dashboard password automatic additional admin accounts mail accounts list' },
-      { id: 'session', title: 'Session and security', keywords: 'cookie samesite frame ancestors parent origin embed' },
+      { id: 'oauth', keywords: 'client id secret issuer scopes private endpoints auto configure stalwart' },
+      { id: 'sso', keywords: 'auto sso redirect end session logout provider post-logout' },
+      { id: 'admin-access', keywords: 'stalwart admin dashboard password automatic additional admin accounts mail accounts list' },
+      { id: 'session', keywords: 'cookie samesite frame ancestors parent origin embed' },
     ],
   },
   {
     id: 'branding',
-    label: 'Branding',
-    description: 'Logos, colours and company details, per domain if needed',
     group: 'top',
     keywords: 'logo favicon icon company imprint privacy website domain',
     sections: [
-      { id: 'scope', title: 'Scope', keywords: 'domain host wildcard default' },
-      { id: 'images', title: 'Images and logos', keywords: 'favicon app logo login logo light dark upload' },
-      { id: 'pwa', title: 'Progressive web app', keywords: 'pwa icon screenshot short name description theme colour background colour install' },
-      { id: 'company', title: 'Company information', keywords: 'company name imprint privacy policy website url' },
+      { id: 'scope', keywords: 'domain host wildcard default' },
+      { id: 'images', keywords: 'favicon app logo login logo light dark upload' },
+      { id: 'pwa', keywords: 'pwa icon screenshot short name description theme colour background colour install' },
+      { id: 'company', keywords: 'company name imprint privacy policy website url' },
     ],
   },
   {
     id: 'policy',
-    label: 'Features and settings',
-    description: 'Which features users get, which settings they may change, and what they start with, for everyone or one domain or group',
     group: 'organisation',
     keywords: 'user policy features gates restrictions lock hide users defaults presets scope domain group',
     sections: [
-      { id: 'features', title: 'Features', keywords: 'calendar contacts files smime templates keywords sidebar apps unified mailbox archive custom from debug export' },
-      { id: 'push-relays', title: 'Push relays', keywords: 'notifications relay url default lock' },
-      { id: 'recipient-directory', title: 'Recipient directory', keywords: 'directory accounts own domains hidden noreply suggestions sharing delegation free busy' },
-      { id: 'sidebar-apps', title: 'Default sidebar apps', keywords: 'apps rail intranet inline tab icon' },
-      { id: 'restrictions', title: 'Locked settings', keywords: 'restrict hide lock font size density layout delete action reply mode session timeout notifications debug' },
+      { id: 'features', keywords: 'calendar contacts files smime templates keywords sidebar apps unified mailbox archive custom from debug export' },
+      { id: 'push-relays', keywords: 'notifications relay url default lock' },
+      { id: 'recipient-directory', keywords: 'directory accounts own domains hidden noreply suggestions sharing delegation free busy' },
+      { id: 'sidebar-apps', keywords: 'apps rail intranet inline tab icon' },
+      { id: 'restrictions', keywords: 'restrict hide lock font size density layout delete action reply mode session timeout notifications debug' },
     ],
   },
   {
     id: 'organisation',
-    label: 'Domains and groups',
-    description: 'Give some domains or groups their own settings, see what applies to a user, and keep the policy in one file',
     group: 'organisation',
     keywords: 'organisation organization scope domain group department customer tenant effective policy export import file json',
     sections: [
-      { id: 'scopes', title: 'Domains and groups', keywords: 'scope domain group add remove order' },
-      { id: 'effective', title: 'Effective policy', keywords: 'user address lookup applies source' },
-      { id: 'policy-file', title: 'Policy file', keywords: 'export import download upload json backup git' },
+      { id: 'scopes', keywords: 'scope domain group add remove order' },
+      { id: 'effective', keywords: 'user address lookup applies source' },
+      { id: 'policy-file', keywords: 'export import download upload json backup git' },
     ],
   },
   {
     id: 'org-signatures',
-    label: 'Signatures',
-    description: 'The signature and legal disclaimer every message carries',
     group: 'organisation',
     keywords: 'signature disclaimer footer legal imprint placeholder phone title department lock',
     sections: [
-      { id: 'signature', title: 'Signature', keywords: 'template placeholder name email lock' },
-      { id: 'details', title: 'User details', keywords: 'phone mobile title department fields' },
-      { id: 'disclaimer', title: 'Disclaimer', keywords: 'footer legal notice confidentiality' },
+      { id: 'signature', keywords: 'template placeholder name email lock' },
+      { id: 'details', keywords: 'phone mobile title department fields' },
+      { id: 'disclaimer', keywords: 'footer legal notice confidentiality' },
     ],
   },
   {
     id: 'org-templates',
-    label: 'Templates',
-    description: 'Templates every user can pick, and what users may keep of their own',
     group: 'organisation',
     keywords: 'templates library snippets canned responses team personal',
     sections: [
-      { id: 'library', title: 'Organisation library', keywords: 'templates read-only shared add edit' },
-      { id: 'user-templates', title: 'Personal and team templates', keywords: 'personal team group lock hide' },
-      { id: 'vacation-templates', title: 'Out-of-office replies', keywords: 'vacation away auto reply out of office absence deputy placeholder' },
+      { id: 'library', keywords: 'templates read-only shared add edit' },
+      { id: 'user-templates', keywords: 'personal team group lock hide' },
+      { id: 'vacation-templates', keywords: 'vacation away auto reply out of office absence deputy placeholder' },
     ],
   },
   {
     id: 'org-security',
-    label: 'Security',
-    description: 'Warnings about mail from and to outside the organisation, phishing reports, sign-out times and outside connections',
     group: 'organisation',
     keywords: 'security external warning label recipients domains session timeout idle sign out third party traffic privacy',
     sections: [
-      { id: 'external', title: 'External mail', keywords: 'external sender label recipient warning organisation domains contacts' },
-      { id: 'phishing', title: 'Phishing reports', keywords: 'phishing report spam abuse security desk arf forward' },
-      { id: 'sessions', title: 'Sessions', keywords: 'idle timeout maximum length sign out warning' },
-      { id: 'third-party', title: 'Third-party traffic', keywords: 'telemetry favicon relay directory outgoing hosts privacy gdpr' },
+      { id: 'external', keywords: 'external sender label recipient warning organisation domains contacts' },
+      { id: 'phishing', keywords: 'phishing report spam abuse security desk arf forward' },
+      { id: 'sessions', keywords: 'idle timeout maximum length sign out warning' },
+      { id: 'third-party', keywords: 'telemetry favicon relay directory outgoing hosts privacy gdpr' },
     ],
   },
   {
     id: 'org-sharing',
-    label: 'Sharing',
-    description: 'Tags in shared mailboxes, delegates and recovering deleted items',
     group: 'organisation',
     keywords: 'sharing shared mailbox tags delegate access recover deleted items archive',
     sections: [
-      { id: 'shared-tags', title: 'Shared tags', keywords: 'tags labels colours group mailbox edit lock' },
-      { id: 'delegates', title: 'Delegates', keywords: 'delegate access mail calendar contacts rights read write' },
-      { id: 'recovery', title: 'Recover deleted items', keywords: 'recover restore deleted archive enterprise' },
+      { id: 'shared-tags', keywords: 'tags labels colours group mailbox edit lock' },
+      { id: 'delegates', keywords: 'delegate access mail calendar contacts rights read write' },
+      { id: 'recovery', keywords: 'recover restore deleted archive enterprise' },
     ],
   },
   {
     id: 'org-labels',
-    label: 'Classification',
-    description: 'Labels such as Internal or Confidential that users pick when they write, and that arrive with the message',
     group: 'organisation',
     keywords: 'classification label sensitivity confidential internal public vs-nfd sio-label header subject prefix required',
     sections: [
-      { id: 'labels', title: 'Classification labels', keywords: 'labels presets default required header prefix colour' },
+      { id: 'labels', keywords: 'labels presets default required header prefix colour' },
     ],
   },
   {
     id: 'org-proofreading',
-    label: 'Proofreading',
-    description: 'Spelling and grammar checks while users write: required, off, or their choice',
     group: 'organisation',
     keywords: 'proofreading spelling grammar spell check languagetool writing language mandatory required notice disclaimer',
     sections: [
-      { id: 'proofreading', title: 'Proofreading', keywords: 'checker plugin required lock language force notice disclaimer wording text' },
+      { id: 'proofreading', keywords: 'checker plugin required lock language force notice disclaimer wording text' },
     ],
   },
   {
     id: 'org-team-mailboxes',
-    label: 'Team mailboxes',
-    description: 'Notes and assignment in mailboxes a group shares',
     group: 'organisation',
     keywords: 'team mailbox group shared info support notes note assign assignment done mention collaborate',
     sections: [
-      { id: 'team-mailboxes', title: 'Team mailboxes', keywords: 'notes assignment group shared mailbox' },
+      { id: 'team-mailboxes', keywords: 'notes assignment group shared mailbox' },
     ],
   },
   {
     id: 'org-calendars',
-    label: 'Calendars',
-    description: 'Company calendars every user sees, free/busy sharing and out-of-office in the calendar',
     group: 'organisation',
     keywords: 'calendar ics feed subscription holidays company free busy availability out of office vacation',
     sections: [
-      { id: 'company-calendars', title: 'Company calendars', keywords: 'ics feed url subscription holidays read-only colour' },
-      { id: 'free-busy', title: 'Free/busy sharing', keywords: 'free busy availability group share find a time' },
-      { id: 'out-of-office', title: 'Out-of-office', keywords: 'vacation away busy block calendar lock' },
+      { id: 'company-calendars', keywords: 'ics feed url subscription holidays read-only colour' },
+      { id: 'free-busy', keywords: 'free busy availability group share find a time' },
+      { id: 'out-of-office', keywords: 'vacation away busy block calendar lock' },
     ],
   },
   {
     id: 'org-notices',
-    label: 'Notices',
-    description: 'An announcement across the apps, and how long Trash and Junk keep mail',
     group: 'organisation',
     keywords: 'announcement banner notice maintenance message retention trash junk days',
     sections: [
-      { id: 'announcement', title: 'Announcement', keywords: 'banner message severity start end dismiss languages' },
-      { id: 'retention', title: 'Trash and Junk', keywords: 'retention days deleted expunge trash junk' },
+      { id: 'announcement', keywords: 'banner message severity start end dismiss languages' },
+      { id: 'retention', keywords: 'retention days deleted expunge trash junk' },
     ],
   },
   {
     id: 'org-devices',
-    label: 'Devices',
-    description: 'What users may save, print or keep on their devices',
     group: 'organisation',
     keywords: 'device download export print watermark install pwa push notification offline data loss',
     sections: [
-      { id: 'devices', title: 'Downloads, printing and notifications', keywords: 'download attachment export print watermark install prompt push sender subject' },
-      { id: 'offline', title: 'Offline mode', keywords: 'offline cache device keep mail outbox' },
-      { id: 'registered', title: 'Registered devices', keywords: 'device registry wipe remote lost stolen laptop remove desktop app browser' },
+      { id: 'devices', keywords: 'download attachment export print watermark install prompt push sender subject' },
+      { id: 'offline', keywords: 'offline cache device keep mail outbox' },
+      { id: 'registered', keywords: 'device registry wipe remote lost stolen laptop remove desktop app browser' },
     ],
   },
   {
     id: 'plugins',
-    label: 'Plugins',
-    description: 'Plugins installed for every user, and what users may install themselves',
     group: 'extensions',
     keywords: 'extensions addons upload zip approve permissions configure force enable always on default off',
     sections: [
-      { id: 'policy', title: 'Plugins for users', keywords: 'plugins enabled master switch user uploads require approval policy' },
-      { id: 'approvals', title: 'Approval requests', keywords: 'approve deny user uploaded code review' },
-      { id: 'installed', title: 'Installed plugins', keywords: 'enable disable remove roll back configure' },
+      { id: 'policy', keywords: 'plugins enabled master switch user uploads require approval policy' },
+      { id: 'approvals', keywords: 'approve deny user uploaded code review' },
+      { id: 'installed', keywords: 'enable disable remove roll back configure' },
     ],
     hasDetail: true,
   },
   {
     id: 'themes',
-    label: 'Themes',
-    description: 'Themes installed for every user, defaults and what users may pick',
     group: 'extensions',
     keywords: 'colour color mode dark light default upload zip',
     sections: [
-      { id: 'installed', title: 'Installed themes', keywords: 'enable disable remove roll back' },
-      { id: 'policy', title: 'Theme policy', keywords: 'themes enabled user uploads default theme colour mode lock' },
-      { id: 'offered', title: 'Offered to users', keywords: 'built-in themes hide' },
+      { id: 'installed', keywords: 'enable disable remove roll back' },
+      { id: 'policy', keywords: 'themes enabled user uploads default theme colour mode lock' },
+      { id: 'offered', keywords: 'built-in themes hide' },
     ],
     hasDetail: true,
   },
   {
     id: 'marketplace',
-    label: 'Marketplace',
-    description: 'Plugins and themes from the extension directory',
     group: 'extensions',
     keywords: 'directory install update browse extensions advisories',
     sections: [],
@@ -296,47 +262,39 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
   },
   {
     id: 'version',
-    label: 'Updates',
-    description: 'The running version and the hourly update check',
     group: 'system',
     keywords: 'version release upgrade check security advisory',
     sections: [
-      { id: 'status', title: 'Status', keywords: 'running latest release severity advisory' },
-      { id: 'schedule', title: 'Schedule', keywords: 'last checked next' },
-      { id: 'source', title: 'Source', keywords: 'endpoint disabled env' },
+      { id: 'status', keywords: 'running latest release severity advisory' },
+      { id: 'schedule', keywords: 'last checked next' },
+      { id: 'source', keywords: 'endpoint disabled env' },
     ],
   },
   {
     id: 'telemetry',
-    label: 'Usage stats',
-    description: 'The anonymous daily heartbeat, off unless you turn it on',
     group: 'system',
     keywords: 'telemetry heartbeat anonymous consent privacy',
     sections: [
-      { id: 'status', title: 'Status', keywords: 'enable disable consent error counts' },
-      { id: 'accounts', title: 'Account activity', keywords: 'active total logins' },
-      { id: 'endpoint', title: 'Endpoint', keywords: 'collector url' },
-      { id: 'payload', title: 'Payload preview', keywords: 'send now json' },
+      { id: 'status', keywords: 'enable disable consent error counts' },
+      { id: 'accounts', keywords: 'active total logins' },
+      { id: 'endpoint', keywords: 'collector url' },
+      { id: 'payload', keywords: 'send now json' },
     ],
   },
   {
     id: 'monitoring',
-    label: 'Monitoring',
-    description: 'Error reports, metrics, health checks and tracing for your own tools',
     group: 'system',
     keywords: 'monitoring errors sentry bugsink glitchtip dsn prometheus metrics health probes tracing opentelemetry otel',
     sections: [
-      { id: 'errors', title: 'Error reporting', keywords: 'dsn sentry bugsink glitchtip sample rate environment' },
-      { id: 'errors-today', title: 'Errors today', keywords: 'count fingerprint top' },
-      { id: 'metrics', title: 'Metrics', keywords: 'prometheus scrape token grafana' },
-      { id: 'health', title: 'Health checks', keywords: 'liveness readiness probe kubernetes docker' },
-      { id: 'tracing', title: 'Tracing', keywords: 'opentelemetry otel otlp jaeger tempo spans traceparent' },
+      { id: 'errors', keywords: 'dsn sentry bugsink glitchtip sample rate environment' },
+      { id: 'errors-today', keywords: 'count fingerprint top' },
+      { id: 'metrics', keywords: 'prometheus scrape token grafana' },
+      { id: 'health', keywords: 'liveness readiness probe kubernetes docker' },
+      { id: 'tracing', keywords: 'opentelemetry otel otlp jaeger tempo spans traceparent' },
     ],
   },
   {
     id: 'logs',
-    label: 'Audit log',
-    description: 'Who changed what in this panel, and when',
     group: 'system',
     keywords: 'audit history actions login config policy ip',
     sections: [],

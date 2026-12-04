@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { DeviceView } from '@/lib/devices/types';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const PAGE_SIZE = 100;
 
@@ -27,6 +28,7 @@ function when(iso: string | null): string {
  * with no draft and no save bar: each action happens when it's confirmed.
  */
 export function DeviceRegistryPanel() {
+  const nav = useAdminNavText();
   const [devices, setDevices] = useState<DeviceView[] | null>(null);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -96,7 +98,7 @@ export function DeviceRegistryPanel() {
   return (
     <SettingsSection
       id="registered"
-      title="Registered devices"
+      title={nav.section('org-devices', 'registered')}
       description="Browsers with offline mode on and desktop apps. A wipe deletes the mail, keys and files kept on the device and signs the account out the next time the device reaches this instance. A device that was signed out or had its browser data cleared has nothing left, and can't confirm: its row keeps saying the wipe is waiting."
     >
       <form

@@ -2,23 +2,45 @@
  * The admin panel as it loads (components/admin/admin-shell.tsx): the rail
  * with Admin current, the page list with its group headings, and the
  * content column; on phones the top bar, the page list or a page, and the
- * bottom bar. Page names, group headings and page descriptions are fixed
- * English text in lib/admin/admin-nav.ts, so they are drawn for real; the
- * rest is placeholders.
+ * bottom bar. Page names, group headings and page descriptions are drawn for
+ * real when the shell passes them (`names`, from the catalog); where no
+ * catalog is loaded yet they are placeholders, like the rest.
  */
 import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, Shield } from "@/components/icons";
-import { ADMIN_GROUPS, ADMIN_GROUP_LABELS, ADMIN_PAGE_ICONS } from "@/components/admin/admin-page-icons";
+import { ADMIN_GROUPS, ADMIN_PAGE_ICONS } from "@/components/admin/admin-page-icons";
+import type { AdminNavText } from "@/components/admin/admin-nav-text";
 import { ADMIN_PAGES, type AdminPageDef, type AdminPageId } from "@/lib/admin/admin-nav";
 import { cn } from "@/lib/cn";
-import { Block, SkeletonRegion, repeat, textWidth } from "./kit";
+import { Bar, Block, SkeletonRegion, repeat, textWidth } from "./kit";
 import { TextLine } from "./login-skeleton";
 import { BottomBarSkeleton, RailSkeleton, type RailLabels } from "./shell";
 
 const GROUPS = ADMIN_GROUPS.map((group) => ({
   group,
-  label: ADMIN_GROUP_LABELS[group],
   pages: ADMIN_PAGES.filter((page) => page.group === group),
 }));
+
+/** The texts of the session links (admin.shell.change_password, sign_out). */
+export interface AdminSessionLabels {
+  changePassword: string;
+  signOut: string;
+}
+
+/** The page and group names the skeleton draws, in the user's language. */
+export type AdminSkeletonNames = Pick<AdminNavText, "page" | "description" | "group">;
+
+/** A page's name, or a bar of about its length without a catalog. */
+function PageName({ id, names }: { id: AdminPageId; names?: AdminSkeletonNames }) {
+  return names ? <>{names.page(id)}</> : <Bar w={`${4 + (id.length % 4)}rem`} />;
+}
+
+/** A group's heading (none for `top`), or a short bar without a catalog. */
+function GroupHeading({ group, names, className }: { group: AdminPageDef["group"]; names?: AdminSkeletonNames; className: string }) {
+  if (group === "top") return null;
+  return names
+    ? <span className={className}>{names.group(group)}</span>
+    : <Bar className="my-1 h-2.5" w="4rem" />;
+}
 
 function pageDef(id: AdminPageId | null | undefined): AdminPageDef | null {
   return id ? ADMIN_PAGES.find((page) => page.id === id) ?? null : null;
@@ -40,19 +62,20 @@ function SearchField({ placeholder }: { placeholder?: string }) {
  * "Change password" and "Sign out of admin", which a password admin gets
  * once the session check is done. Drawn while it runs (here and in the
  * shell), so the foot of the list doesn't grow under the pointer then; a
- * Stalwart admin signed in automatically loses them.
+ * Stalwart admin signed in automatically loses them. Bars where the shell
+ * has no texts to hand over yet.
  */
-export function AdminSessionLinksSkeleton({ mobile }: { mobile: boolean }) {
+export function AdminSessionLinksSkeleton({ mobile, labels }: { mobile: boolean; labels?: AdminSessionLabels }) {
   const item = cn("flex w-full items-center gap-2.5 rounded-md text-sm text-foreground", mobile ? "px-3 py-2.5" : "px-3 py-2");
   return (
     <>
       <span aria-hidden="true" className={item}>
         <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-        Change password
+        {labels ? labels.changePassword : <Bar w="7rem" />}
       </span>
       <span aria-hidden="true" className={item}>
         <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
-        Sign out of admin
+        {labels ? labels.signOut : <Bar w="7.5rem" />}
       </span>
     </>
   );
@@ -83,7 +106,7 @@ function AboutFooterSkeleton() {
  * AdminPageHeader); left out, bars. `status` is announced; the boot
  * skeleton leaves it out, its region carries the one status message.
  */
-export function AdminContentSkeleton({ page, status }: { page?: AdminPageId | null; status?: string }) {
+export function AdminContentSkeleton({ page, status, names }: { page?: AdminPageId | null; status?: string; names?: AdminSkeletonNames }) {
   const def = pageDef(page ?? "dashboard");
   return (
     <div>
@@ -91,10 +114,10 @@ export function AdminContentSkeleton({ page, status }: { page?: AdminPageId | nu
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3 min-w-0">
             <div className="min-w-0">
-              {def && page !== undefined ? (
+              {def && page !== undefined && names ? (
                 <>
-                  <span className="hidden desk:block text-xl font-semibold text-foreground leading-tight">{def.label}</span>
-                  <span className="block text-sm text-muted-foreground mt-1">{def.description}</span>
+                  <span className="hidden desk:block text-xl font-semibold text-foreground leading-tight">{names.page(def.id)}</span>
+                  <span className="block text-sm text-muted-foreground mt-1">{names.description(def.id)}</span>
                 </>
               ) : (
                 <>
@@ -157,10 +180,14 @@ export interface AdminSkeletonProps {
   searchLabel?: string;
   /** The phone bottom bar's labels. */
   labels?: RailLabels;
+  /** Page and group names; placeholders without them. */
+  names?: AdminSkeletonNames;
+  /** The session links' texts; placeholders without them. */
+  sessionLabels?: AdminSessionLabels;
   className?: string;
 }
 
-export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, className }: AdminSkeletonProps) {
+export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, names, sessionLabels, className }: AdminSkeletonProps) {
   const active: AdminPageId | null = page === undefined ? null : page ?? "dashboard";
   const def = pageDef(page);
   // Phone: the list at /admin, the page below it.
@@ -190,12 +217,12 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
           <div className="flex-1 overflow-hidden py-2">
             <div className="px-3 pb-1 pt-1"><SearchField placeholder={searchLabel} /></div>
             <div className="space-y-0.5 px-2">
-              {GROUPS.map(({ group, label: heading, pages }, groupIndex) => (
+              {GROUPS.map(({ group, pages }, groupIndex) => (
                 <div key={group}>
                   {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
-                  {heading && (
+                  {group !== "top" && (
                     <div className="px-3 pb-1 pt-2.5">
-                      <span className="text-[0.6875rem] font-semibold text-muted-foreground">{heading}</span>
+                      <GroupHeading group={group} names={names} className="text-[0.6875rem] font-semibold text-muted-foreground" />
                     </div>
                   )}
                   {pages.map((p) => {
@@ -210,7 +237,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
                           )}
                         >
                           <Icon className={cn("h-4 w-4 shrink-0", on ? "text-accent-foreground" : "text-muted-foreground")} />
-                          <span className="truncate">{p.label}</span>
+                          <span className="truncate"><PageName id={p.id} names={names} /></span>
                         </span>
                       </div>
                     );
@@ -221,7 +248,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
           </div>
 
           <div className="border-t border-border px-1 py-1">
-            <div className="space-y-0.5 px-1 py-1"><AdminSessionLinksSkeleton mobile={false} /></div>
+            <div className="space-y-0.5 px-1 py-1"><AdminSessionLinksSkeleton mobile={false} labels={sessionLabels} /></div>
             <AboutFooterSkeleton />
           </div>
         </div>
@@ -232,7 +259,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
           </div>
           <div className="flex-1 overflow-hidden">
             <div className="mx-auto max-w-3xl px-6 py-6">
-              <AdminContentSkeleton page={page} />
+              <AdminContentSkeleton page={page} names={names} />
             </div>
           </div>
         </div>
@@ -246,11 +273,11 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
           </span>
           <div className={cn("flex min-w-0 items-center gap-2", showIndex)}>
             <Shield className="h-5 w-5 text-muted-foreground" />
-            <span className="truncate text-lg font-semibold">Admin</span>
+            <span className="truncate text-lg font-semibold">{labels?.admin ?? "Admin"}</span>
           </div>
           <div className={cn("min-w-0 items-center gap-2", page === undefined ? "hidden boot-open:flex" : page === null ? "hidden" : "flex")}>
-            {def ? (
-              <span className="truncate text-lg font-semibold">{def.label}</span>
+            {def && names ? (
+              <span className="truncate text-lg font-semibold">{names.page(def.id)}</span>
             ) : (
               <TextLine className="text-lg font-semibold w-32" w="100%" />
             )}
@@ -261,12 +288,12 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
           <div aria-hidden="true" className={showIndex}>
             <div className="px-4 pb-1 pt-3"><SearchField placeholder={searchLabel} /></div>
             <div className="py-2">
-              {GROUPS.map(({ group, label: heading, pages }, groupIndex) => (
+              {GROUPS.map(({ group, pages }, groupIndex) => (
                 <div key={group}>
                   {groupIndex > 0 && <div className="mx-5 my-2 border-t border-border" />}
-                  {heading && (
+                  {group !== "top" && (
                     <div className="px-5 pb-1.5 pt-3">
-                      <span className="text-xs font-semibold text-muted-foreground">{heading}</span>
+                      <GroupHeading group={group} names={names} className="text-xs font-semibold text-muted-foreground" />
                     </div>
                   )}
                   {pages.map((p) => {
@@ -276,7 +303,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
                         <span className="flex w-full items-center justify-between py-3.5 pe-5 ps-5 text-sm text-foreground">
                           <span className="flex items-center gap-3">
                             <Icon className="h-4 w-4 text-muted-foreground" />
-                            {p.label}
+                            <PageName id={p.id} names={names} />
                           </span>
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         </span>
@@ -288,7 +315,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, cla
             </div>
           </div>
           <div className={cn("p-4 pb-6", showPage)}>
-            <AdminContentSkeleton page={page} />
+            <AdminContentSkeleton page={page} names={names} />
           </div>
         </div>
 

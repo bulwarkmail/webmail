@@ -10,10 +10,11 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { cn } from '@/lib/utils';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface TelemetryStatus {
   consent: 'pending' | 'on' | 'off';
@@ -34,7 +35,6 @@ interface TelemetryStatus {
 
 type ErrorsMode = 'on' | 'off' | 'instant';
 
-const PAGE = adminPageDef('telemetry');
 
 function timeAgo(iso: string | null): string {
   if (!iso) return 'never';
@@ -57,6 +57,7 @@ function nextRun(iso: string | null): string {
 }
 
 export function TelemetryPage() {
+  const nav = useAdminNavText();
   const [status, setStatus] = useState<TelemetryStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export function TelemetryPage() {
     } finally { setBusy(null); }
   }
 
-  const header = <AdminPageHeader title={PAGE.label} description={PAGE.description} />;
+  const header = <AdminPageHeader title={nav.page('telemetry')} description={nav.description('telemetry')} />;
 
   if (!loading && !status) {
     return (
@@ -223,7 +224,7 @@ export function TelemetryPage() {
           </a>
         </ConfigNote>
 
-        <SettingsSection id="status" title="Status">
+        <SettingsSection id="status" title={nav.section('telemetry', 'status')}>
           <SettingItem label="Send anonymous heartbeats" description={consentDescription}>
             <ToggleSwitch
               checked={shownOn}
@@ -268,7 +269,7 @@ export function TelemetryPage() {
 
         <SettingsSection
           id="accounts"
-          title="Account activity"
+          title={nav.section('telemetry', 'accounts')}
           description="Unique accounts that have logged in over the last 90 days. Identities are stored as a per-instance HMAC, never as plaintext usernames. These are the numbers reported in the heartbeat as bucketed ranges."
         >
           <SettingItem label="Total (90 days)">
@@ -281,7 +282,7 @@ export function TelemetryPage() {
 
         <SettingsSection
           id="endpoint"
-          title="Endpoint"
+          title={nav.section('telemetry', 'endpoint')}
           description={`Where heartbeats are sent. The project's collector is ${status.defaultEndpoint}. Point at your own collector (open source at bulwarkmail/dashboard), or clear this field to stop sending.`}
         >
           <SettingItem label="Collector URL">
@@ -300,7 +301,7 @@ export function TelemetryPage() {
 
         <SettingsSection
           id="payload"
-          title="Payload preview"
+          title={nav.section('telemetry', 'payload')}
           description="Exactly what the next heartbeat would send from this install, right now."
         >
           <div className="flex justify-end">

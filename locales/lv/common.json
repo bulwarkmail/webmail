@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "Šī servera superlietotāji var atvērt administrēšanas paneli",
     "help": "Šī servera superlietotāji piesakās administrēšanas panelī bez administratora paroles, tāpat kā galvenā JMAP servera superlietotāji. Ieslēdziet to tikai serverim, ko uzturat paši."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Lietotāji",
+        "extensions": "Papildinājumi",
+        "system": "Sistēma"
+      },
+      "labels": {
+        "dashboard": "Pārskats",
+        "settings": "Serveris",
+        "auth": "Autentifikācija",
+        "branding": "Zīmols",
+        "policy": "Funkcijas un iestatījumi",
+        "organisation": "Domēni un grupas",
+        "org-signatures": "Paraksti",
+        "org-templates": "Veidnes",
+        "org-security": "Drošība",
+        "org-sharing": "Kopīgošana",
+        "org-labels": "Klasifikācija",
+        "org-proofreading": "Teksta pārbaude",
+        "org-team-mailboxes": "Komandu pastkastes",
+        "org-calendars": "Kalendāri",
+        "org-notices": "Paziņojumi",
+        "org-devices": "Ierīces",
+        "plugins": "Spraudņi",
+        "themes": "Tēmas",
+        "marketplace": "Katalogs",
+        "version": "Atjauninājumi",
+        "telemetry": "Lietošanas statistika",
+        "monitoring": "Uzraudzība",
+        "logs": "Audita žurnāls"
+      },
+      "descriptions": {
+        "dashboard": "Kas darbojas šajā Bulwark un kam jāpievērš uzmanība",
+        "settings": "Kā šis Bulwark savienojas un ko piedāvā pieteikšanās lapa",
+        "auth": "OAuth, vienotā pieteikšanās, administratora piekļuve un sesiju drošība",
+        "branding": "Logotipi, krāsas un uzņēmuma dati, vajadzības gadījumā katram domēnam",
+        "policy": "Kādas funkcijas lietotāji saņem, kurus iestatījumus viņi drīkst mainīt un ar ko viņi sāk, visiem vai vienam domēnam vai grupai",
+        "organisation": "Piešķiriet dažiem domēniem vai grupām savus iestatījumus, skatiet, kas attiecas uz lietotāju, un glabājiet politiku vienā failā",
+        "org-signatures": "Paraksts un juridiskā atruna, kas ir katrā ziņojumā",
+        "org-templates": "Veidnes, ko var izvēlēties ikviens lietotājs, un kas lietotājiem drīkst būt pašiem savs",
+        "org-security": "Brīdinājumi par pastu no organizācijas ārpuses un uz to, ziņojumi par pikšķerēšanu, atteikšanās laiki un ārējie savienojumi",
+        "org-sharing": "Tagi kopīgotās pastkastēs, pilnvarotie un dzēsto vienumu atjaunošana",
+        "org-labels": "Klasifikācijas, piemēram, Iekšēji vai Konfidenciāli, ko lietotāji izvēlas rakstot un kas pienāk kopā ar ziņojumu",
+        "org-proofreading": "Pareizrakstības un gramatikas pārbaude rakstīšanas laikā: obligāta, izslēgta vai pēc lietotāja izvēles",
+        "org-team-mailboxes": "Piezīmes un piešķiršana pastkastēs, ko kopīgo grupa",
+        "org-calendars": "Uzņēmuma kalendāri, ko redz visi lietotāji, brīvs/aizņemts kopīgošana un prombūtne kalendārā",
+        "org-notices": "Paziņojums visās lietotnēs un tas, cik ilgi Atkritne un Mēstules glabā pastu",
+        "org-devices": "Ko lietotāji drīkst saglabāt, drukāt vai paturēt savās ierīcēs",
+        "plugins": "Spraudņi, kas instalēti visiem lietotājiem, un ko lietotāji drīkst instalēt paši",
+        "themes": "Tēmas, kas instalētas visiem lietotājiem, noklusējumi un ko lietotāji drīkst izvēlēties",
+        "marketplace": "Spraudņi un tēmas no papildinājumu kataloga",
+        "version": "Darbojošā versija un atjauninājumu pārbaude katru stundu",
+        "telemetry": "Anonīmais ikdienas dzīvības signāls, izslēgts, līdz jūs to ieslēdzat",
+        "monitoring": "Kļūdu ziņojumi, metrikas, stāvokļa pārbaudes un trasēšana jūsu pašu rīkiem",
+        "logs": "Kas, ko un kad mainīja šajā panelī"
+      },
+      "sections": {
+        "settings": {
+          "general": "Vispārīgi",
+          "login": "Pieteikšanās lapa",
+          "servers": "JMAP serveri",
+          "wopi": "Dokumentu rediģēšana",
+          "bimi": "Zīmolu logotipi",
+          "sender-check": "Sūtītāja pārbaude",
+          "logging": "Žurnālēšana",
+          "sync": "Iestatījumu sinhronizācija"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Vienotā pieteikšanās",
+          "admin-access": "Administratora piekļuve",
+          "session": "Sesija un drošība"
+        },
+        "branding": {
+          "scope": "Tvērums",
+          "images": "Attēli un logotipi",
+          "pwa": "Progressive Web App",
+          "company": "Uzņēmuma informācija"
+        },
+        "policy": {
+          "features": "Funkcijas",
+          "push-relays": "Push releji",
+          "recipient-directory": "Adresātu katalogs",
+          "sidebar-apps": "Noklusējuma sānjoslas lietotnes",
+          "restrictions": "Bloķētie iestatījumi"
+        },
+        "organisation": {
+          "scopes": "Domēni un grupas",
+          "effective": "Spēkā esošā politika",
+          "policy-file": "Politikas fails"
+        },
+        "org-signatures": {
+          "signature": "Paraksts",
+          "details": "Lietotāja dati",
+          "disclaimer": "Atruna"
+        },
+        "org-templates": {
+          "library": "Organizācijas bibliotēka",
+          "user-templates": "Personīgās un komandas veidnes",
+          "vacation-templates": "Prombūtnes atbildes"
+        },
+        "org-security": {
+          "external": "Ārējais pasts",
+          "phishing": "Ziņojumi par pikšķerēšanu",
+          "sessions": "Sesijas",
+          "third-party": "Trešo pušu datplūsma"
+        },
+        "org-sharing": {
+          "shared-tags": "Kopīgotie tagi",
+          "delegates": "Pilnvarotie",
+          "recovery": "Atjaunot dzēstos vienumus"
+        },
+        "org-labels": {
+          "labels": "Klasifikācijas"
+        },
+        "org-proofreading": {
+          "proofreading": "Teksta pārbaude"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Komandu pastkastes"
+        },
+        "org-calendars": {
+          "company-calendars": "Uzņēmuma kalendāri",
+          "free-busy": "Brīvs/aizņemts kopīgošana",
+          "out-of-office": "Prombūtne"
+        },
+        "org-notices": {
+          "announcement": "Paziņojums",
+          "retention": "Atkritne un mēstules"
+        },
+        "org-devices": {
+          "devices": "Lejupielādes, drukāšana un paziņojumi",
+          "offline": "Bezsaistes režīms",
+          "registered": "Reģistrētās ierīces"
+        },
+        "plugins": {
+          "policy": "Spraudņi lietotājiem",
+          "approvals": "Apstiprināšanas pieprasījumi",
+          "installed": "Instalētie spraudņi"
+        },
+        "themes": {
+          "installed": "Instalētās tēmas",
+          "policy": "Tēmu politika",
+          "offered": "Piedāvātas lietotājiem"
+        },
+        "version": {
+          "status": "Statuss",
+          "schedule": "Grafiks",
+          "source": "Avots"
+        },
+        "telemetry": {
+          "status": "Statuss",
+          "accounts": "Kontu aktivitāte",
+          "endpoint": "Galapunkts",
+          "payload": "Datu priekšskatījums"
+        },
+        "monitoring": {
+          "errors": "Kļūdu ziņošana",
+          "errors-today": "Kļūdas šodien",
+          "metrics": "Metrikas",
+          "health": "Stāvokļa pārbaudes",
+          "tracing": "Trasēšana"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Mainīt paroli",
+      "sign_out": "Iziet no administrēšanas",
+      "no_results": "Nekas neatbilst",
+      "read_only_title": "Konfigurācija ir tikai lasāma",
+      "read_only_body": "ADMIN_CONFIG_READONLY ir iestatīts, tāpēc šeit varat skatīt iestatījumus, bet ne saglabāt izmaiņas. Mainiet tos pievienotajos konfigurācijas failos vai vidē.",
+      "pending_approvals": "{count, plural, zero {# spraudņi gaida apstiprinājumu} one {# spraudnis gaida apstiprinājumu} other {# spraudņi gaida apstiprinājumu}}",
+      "loading_panel": "Ielādē administrēšanas paneli…",
+      "auth_failed": "Administratora autentifikācija neizdevās"
+    },
+    "common": {
+      "revert": "Atjaunot noklusējumu",
+      "source_env": "Iestatīts vidē",
+      "source_admin": "Iestatīts šajā panelī",
+      "on": "Ieslēgts",
+      "off": "Izslēgts",
+      "unsaved_changes": "Nesaglabātas izmaiņas",
+      "discard": "Atmest",
+      "save_changes": "Saglabāt izmaiņas"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET nav iestatīts vai izmanto noklusējuma vērtību. Sesijas nav drošas.",
+      "warning_admin_password": "ADMIN_PASSWORD joprojām ir iestatīts vides mainīgajos. Noņemiet to, jo jaucējvērtība tagad ir droši saglabāta.",
+      "accounts": "Konti",
+      "active_this_week": "Aktīvi šonedēļ: {count}",
+      "plugins": "Spraudņi",
+      "awaiting_approval": "Gaida apstiprinājumu: {count}",
+      "themes": "Tēmas",
+      "version": "Versija",
+      "up_to_date": "Atjaunināts",
+      "update_available": "Pieejama v{version}",
+      "server": "Serveris",
+      "application": "Lietotne",
+      "storage": "Krātuve",
+      "storage_local": "Lokāli faili šajā serverī",
+      "storage_unreachable": "Koplietota krātuve, nav sasniedzama",
+      "storage_shared": "{count, plural, zero {Koplietota krātuve, pēdējā minūtē pieteikušās # instances} one {Koplietota krātuve, pēdējā minūtē pieteikusies # instance} other {Koplietota krātuve, pēdējā minūtē pieteikušās # instances}}",
+      "jmap_server": "JMAP serveris",
+      "last_login": "Pēdējā administratora pieteikšanās",
+      "never": "Nekad",
+      "settings_sync": "Iestatījumu sinhronizācija",
+      "settings_sync_description": "Sinhronizē lietotāju iestatījumus starp ierīcēm",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth autentifikācijas nodrošinātājs",
+      "stalwart": "Stalwart integrācija",
+      "stalwart_description": "Stalwart pasta servera funkcijas",
+      "recent_activity": "Nesenā aktivitāte",
+      "no_activity": "Vēl nav reģistrētas aktivitātes",
+      "all_entries": "Visi ieraksti"
+    },
+    "org": {
+      "applies_to": "Attiecas uz",
+      "everyone": "Visi",
+      "manage_scopes": "Pārvaldīt domēnus un grupas",
+      "scope_note": "Izmaiņas šeit attiecas tikai uz {scope}. Iestatījumi, ko šis tvērums nemaina, nāk no tvēruma Visi.",
+      "matches_nobody": "vēl neatbilst nevienam",
+      "everyone_value": "Visi:",
+      "inherited_value": "No tvēruma Visi:",
+      "use_everyone": "Izmantot tvēruma Visi vērtību",
+      "lock": "Bloķēt",
+      "hide": "Slēpt",
+      "restriction_hidden": "slēpts",
+      "restriction_locked": "bloķēts",
+      "restriction_limited": "tikai {values}",
+      "restriction_free": "izvēlas lietotāji",
+      "loading": "Ielāde",
+      "save": "Saglabāt",
+      "save_note": "Lietotāji saņems izmaiņas 15 minūšu laikā"
+    }
   }
 }

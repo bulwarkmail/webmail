@@ -15,6 +15,7 @@ import {
 import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { cn, generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 type Labels = OrganisationPolicy['labels'];
 const KEYS = ['list', 'defaultId', 'required', 'extraHeader'] as const;
@@ -140,6 +141,7 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
  * either uses Everyone's labels or has all of its own.
  */
 export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const id = useId();
   const inScope = !!draft.scope;
   const scopeOwn = inScope && KEYS.some((key) => draft.orgValue('labels', key).own);
@@ -208,7 +210,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="labels"
-      title="Classification labels"
+      title={nav.section('org-labels', 'labels')}
       description="Users pick a label in the composer, and sent mail carries it in its headers and subject. Received mail with a known label shows it. No labels turns this off."
     >
       <div className="space-y-4">

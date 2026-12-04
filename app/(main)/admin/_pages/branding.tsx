@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Loader2, ImageIcon, Upload, Trash2, Plus, X } from '@/components/icons';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import {
   BRAND_PALETTE_TOKENS,
@@ -29,6 +29,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { cssUrl, MAX_BLUR, MAX_DIM, usableBackgroundUrl } from '@/lib/login-backdrop';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface ConfigEntry {
   value?: unknown;
@@ -145,7 +146,6 @@ const HOST_RE = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z
 // URLs, since we'd have no concrete subdomain to serve a file from.
 const EXACT_HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 
-const PAGE = adminPageDef('branding');
 
 const chipClass = (selected: boolean) => cn(
   'h-8 px-3 rounded-md text-sm font-medium transition-colors',
@@ -153,6 +153,7 @@ const chipClass = (selected: boolean) => cn(
 );
 
 export function BrandingPage() {
+  const nav = useAdminNavText();
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -486,7 +487,7 @@ export function BrandingPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+        <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
         <AdminBodySkeleton status="Loading" />
       </div>
     );
@@ -544,14 +545,14 @@ export function BrandingPage() {
 
   return (
     <div>
-      <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+      <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
 
       <ConfirmDialog {...confirmProps} />
 
       <div className="space-y-10">
         <SectionNav />
 
-        <SettingsSection id="scope" title="Scope">
+        <SettingsSection id="scope" title={nav.section('branding', 'scope')}>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => handleScopeChange(null)} aria-pressed={selectedHost === null} className={chipClass(selectedHost === null)}>
               Default
@@ -624,7 +625,7 @@ export function BrandingPage() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="images" title="Images and logos" description="Upload a file or enter a URL. Supported formats: SVG, PNG, JPEG, WebP, ICO (max 2 MB)">
+        <SettingsSection id="images" title={nav.section('branding', 'images')} description="Upload a file or enter a URL. Supported formats: SVG, PNG, JPEG, WebP, ICO (max 2 MB)">
           {IMAGE_FIELDS.map(imageRow)}
         </SettingsSection>
 
@@ -741,7 +742,7 @@ export function BrandingPage() {
           />
         </SettingsSection>
 
-        <SettingsSection id="pwa" title="Progressive web app" description="Shown when users install the webmail to their home screen. Leave fields blank to fall back to the favicon and app name.">
+        <SettingsSection id="pwa" title={nav.section('branding', 'pwa')} description="Shown when users install the webmail to their home screen. Leave fields blank to fall back to the favicon and app name.">
           {PWA_IMAGE_FIELDS.map(imageRow)}
           {PWA_TEXT_FIELDS.map(field => textRow(field, field.placeholder))}
           {PWA_COLOR_FIELDS.map(field => {
@@ -775,7 +776,7 @@ export function BrandingPage() {
           })}
         </SettingsSection>
 
-        <SettingsSection id="company" title="Company information">
+        <SettingsSection id="company" title={nav.section('branding', 'company')}>
           {TEXT_FIELDS.map(field => textRow(field, 'placeholder' in field ? field.placeholder : field.key.includes('Url') ? 'https://...' : 'Enter value'))}
         </SettingsSection>
 

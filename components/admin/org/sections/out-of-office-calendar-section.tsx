@@ -4,6 +4,7 @@ import { SettingItem, SettingsSection } from '@/components/settings/settings-sec
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import type { SettingRestriction } from '@/lib/admin/types';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const KEY = 'vacationBlockCalendar';
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/out-of-office';
@@ -28,6 +29,7 @@ const LABELS: Record<Choice, string> = {
  * with its value).
  */
 export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const { value, own, everyone } = draft.restriction(KEY);
   const choice = choiceOf(value);
   const set = (next: Choice) => draft.setRestriction(KEY, next === 'users' ? undefined : { locked: true, value: next === 'always' });
@@ -35,7 +37,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
   return (
     <SettingsSection
       id="out-of-office"
-      title="Out-of-office"
+      title={nav.section('org-calendars', 'out-of-office')}
       description="When a user sets an out-of-office reply with a start and an end, Bulwark adds a busy event for that time to their default calendar, so colleagues don't book meetings with them."
     >
       <SettingItem

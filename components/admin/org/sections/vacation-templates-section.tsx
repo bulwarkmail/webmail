@@ -9,6 +9,7 @@ import { sanitizeEmailHtml } from '@/lib/email-sanitization';
 import { cn, generateUUID } from '@/lib/utils';
 import { fillVacationTemplate, VACATION_PLACEHOLDERS } from '@/lib/vacation-templates';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 /** Same cap as the sanitiser (organisation-policy.ts). */
 const MAX_LIBRARY = 200;
@@ -148,6 +149,7 @@ function VacationTemplateEditor({ template, onChange, onRemove }: {
  * for that scope.
  */
 export function VacationTemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const library = draft.orgValue('vacationTemplates', 'library');
   const inScope = !!draft.scope;
   const own: VacationTemplate[] = inScope ? (library.own ? library.value : []) : library.value;
@@ -167,7 +169,7 @@ export function VacationTemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="vacation-templates"
-      title="Out-of-office replies"
+      title={nav.section('org-templates', 'vacation-templates')}
       description="Users pick one of these under Settings > Out of office, Bulwark fills in the placeholders, and they can change the text before it is switched on."
     >
       <div className="space-y-4">

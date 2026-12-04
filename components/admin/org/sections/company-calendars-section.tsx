@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { MIN_FEED_REFRESH_MINUTES, type CompanyFeed } from '@/lib/admin/organisation-policy';
 import { generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const inputClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
@@ -97,6 +98,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
  * Everyone's by id.
  */
 export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const feeds = draft.orgValue('calendars', 'feeds');
   const inScope = !!draft.scope;
   const own: CompanyFeed[] = inScope ? (feeds.own ? feeds.value : []) : feeds.value;
@@ -111,7 +113,7 @@ export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="company-calendars"
-      title="Company calendars"
+      title={nav.section('org-calendars', 'company-calendars')}
       description="ICS feeds such as holidays, office closures or company events. Users in the scope see them read-only under “Organisation” in Calendar and can hide them, not remove them."
     >
       <div className="space-y-4">
