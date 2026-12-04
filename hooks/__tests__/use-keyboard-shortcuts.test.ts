@@ -175,23 +175,39 @@ describe('useKeyboardShortcuts: Enter on a link or button', () => {
 });
 
 describe('useKeyboardShortcuts: Ctrl+A', () => {
-  const pressCtrlA = () => {
+  // Dispatched from `target`, appended to the page (the list or the reading pane).
+  const pressCtrlA = (target: HTMLElement) => {
+    document.body.appendChild(target);
     const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true });
-    document.dispatchEvent(event);
+    try {
+      target.dispatchEvent(event);
+    } finally {
+      target.remove();
+    }
     return event;
   };
+  const el = (id: string) => Object.assign(document.createElement('div'), { id });
 
-  it('selects all where there is a list', () => {
+  it('selects all from inside the message list', () => {
     const onSelectAll = vi.fn();
     const { unmount } = renderHook(() => useKeyboardShortcuts({ emails: [], handlers: { onSelectAll } }));
-    expect(pressCtrlA().defaultPrevented).toBe(true);
+    expect(pressCtrlA(el('message-list')).defaultPrevented).toBe(true);
     expect(onSelectAll).toHaveBeenCalled();
+    unmount();
+  });
+
+  // #1993: in the reading pane it is the browser's select-all of the message text.
+  it('leaves it to the browser outside the message list', () => {
+    const onSelectAll = vi.fn();
+    const { unmount } = renderHook(() => useKeyboardShortcuts({ emails: [], handlers: { onSelectAll } }));
+    expect(pressCtrlA(el('reading-pane')).defaultPrevented).toBe(false);
+    expect(onSelectAll).not.toHaveBeenCalled();
     unmount();
   });
 
   it('leaves it to the browser without a list', () => {
     const { unmount } = renderHook(() => useKeyboardShortcuts({ emails: [], selectedEmailId: 'e1', handlers: {} }));
-    expect(pressCtrlA().defaultPrevented).toBe(false);
+    expect(pressCtrlA(el('message-list')).defaultPrevented).toBe(false);
     unmount();
   });
 });
