@@ -213,7 +213,7 @@ describe('useKeyboardShortcuts: single-key shortcuts off', () => {
     press(document, 'Delete', 'Delete');
     press(document, 'Escape', 'Escape');
     press(list, 'ArrowDown', 'ArrowDown');
-    press(document, 'a', 'KeyA', { ctrlKey: true });
+    press(list, 'a', 'KeyA', { ctrlKey: true });
     expect(h.onDelete).toHaveBeenCalledTimes(1);
     expect(h.onCloseEmail).toHaveBeenCalledTimes(1);
     expect(h.onNextEmail).toHaveBeenCalledTimes(1);
