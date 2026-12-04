@@ -13,6 +13,7 @@ import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { checkExtensionDirectoryUrl } from '@/lib/admin/directory-url';
 import { parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { invalidTrustedAuthservIds } from '@/lib/trusted-authserv';
+import { checkThemeFonts } from '@/lib/theme-fonts';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -226,6 +227,14 @@ export async function PATCH(request: NextRequest) {
         }, { status: 400 });
       }
       updates.domainBranding = sanitized;
+    }
+
+    // Theme fonts: a font the server would leave out is an error here, so the
+    // admin sees which one and why rather than a font that never loads.
+    if ('themeFonts' in updates) {
+      const checked = checkThemeFonts(updates.themeFonts);
+      if ('error' in checked) return NextResponse.json({ error: checked.error }, { status: 400 });
+      updates.themeFonts = checked.faces;
     }
 
     // Get old values for audit

@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
-import { withEdit } from '@/lib/admin/edits';
+import { sameConfigValue, withEdit } from '@/lib/admin/edits';
 import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
@@ -29,6 +29,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { cssUrl, MAX_BLUR, MAX_DIM, usableBackgroundUrl } from '@/lib/login-backdrop';
+import { checkThemeFonts, themeFontRows, themeFontsFromRows, type ThemeFontRow } from '@/lib/theme-fonts';
+import { ThemeFontsEditor } from '@/components/admin/theme-fonts-editor';
 
 interface ConfigEntry {
   value?: unknown;
@@ -155,6 +157,9 @@ const chipClass = (selected: boolean) => cn(
 export function BrandingPage() {
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
+  // The fonts list (themeFonts) is one JSON value, edited apart from the text
+  // fields; null while it holds what is saved.
+  const [fontDraft, setFontDraft] = useState<ThemeFontRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -172,6 +177,14 @@ export function BrandingPage() {
     () => parseDomainBranding(config['domainBranding']?.value),
     [config],
   );
+
+  const savedFontRows = useMemo(() => themeFontRows(config['themeFonts']?.value), [config]);
+  const fontRows = fontDraft ?? savedFontRows;
+
+  function handleFontsChange(rows: ThemeFontRow[]) {
+    setFontDraft(sameConfigValue(themeFontsFromRows(rows), themeFontsFromRows(savedFontRows)) && rows.length === savedFontRows.length ? null : rows);
+    setMessage(null);
+  }
 
   // Drop selection if the host disappeared from the config (e.g. concurrent edit).
   useEffect(() => {
@@ -269,19 +282,28 @@ export function BrandingPage() {
   }
 
   async function handleSave() {
-    if (Object.keys(edits).length === 0) return;
+    if (Object.keys(edits).length === 0 && fontDraft === null) return;
     // The server drops a colour that isn't hex; say so before it does.
     const badColor = Object.entries(edits).find(([key, value]) => parsePaletteKey(key) && value.trim() && !isBrandPaletteColor(value));
     if (badColor) {
       setMessage({ type: 'error', text: `"${badColor[1].trim()}" is not a colour. Use a hex value like #0b3d91.` });
       return;
     }
+    // Fonts are set for every domain at once, so only the default scope edits them.
+    const fonts = fontDraft !== null && !selectedHost ? themeFontsFromRows(fontDraft) : null;
+    if (fonts) {
+      const checked = checkThemeFonts(fonts);
+      if ('error' in checked) {
+        setMessage({ type: 'error', text: checked.error });
+        return;
+      }
+    }
     setSaving(true);
     setMessage(null);
 
     const payload = selectedHost
       ? { domainBranding: buildUpdatedDomainBranding(edits) }
-      : edits;
+      : { ...edits, ...(fonts ? { themeFonts: fonts } : {}) };
 
     const res = await apiFetch('/api/admin/config', {
       method: 'PATCH',
@@ -297,6 +319,7 @@ export function BrandingPage() {
           : 'Branding updated. Changes visible on next page load.',
       });
       setEdits({});
+      setFontDraft(null);
       await fetchConfig();
     } else {
       const data = await res.json();
@@ -401,6 +424,7 @@ export function BrandingPage() {
         delete next[key];
         return next;
       });
+      if (key === 'themeFonts') setFontDraft(null);
       await fetchConfig();
     }
   }
@@ -472,11 +496,12 @@ export function BrandingPage() {
     requestLeave(() => {
       setSelectedHost(host);
       setEdits({});
+      setFontDraft(null);
       setMessage(null);
     }, 'branding');
   }
 
-  const hasEdits = Object.keys(edits).length > 0;
+  const hasEdits = Object.keys(edits).length > 0 || fontDraft !== null;
   const wildcardScope = !!selectedHost && !EXACT_HOST_RE.test(selectedHost);
 
   useAdminUnsavedChanges('branding', hasEdits);
@@ -683,6 +708,35 @@ export function BrandingPage() {
         </SettingsSection>
 
         <SettingsSection
+          id="fonts"
+          title="Fonts"
+          description="Font files themes can use. A theme names the family, for example in --font-sans, and the webmail loads the files listed here. Each file must be on this site: a path like /fonts/brand.woff2, in .woff2, .woff, .ttf or .otf. A variable font takes a weight range like 100 900. The fonts apply to every domain."
+        >
+          {selectedHost ? (
+            <p className="text-sm text-muted-foreground">
+              Fonts are the same for every domain. Pick Default under Scope to change them.
+            </p>
+          ) : (
+            <>
+              {(config['themeFonts']?.source === 'admin' || config['themeFonts']?.source === 'env') && (
+                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  {config['themeFonts']?.source === 'admin' ? (
+                    <>
+                      <Badge tone="accent">admin</Badge>
+                      <span>Set here.</span>
+                      <RevertButton onClick={() => handleRevert('themeFonts')} />
+                    </>
+                  ) : (
+                    <span>Set by THEME_FONTS in the environment. Saving here replaces it.</span>
+                  )}
+                </div>
+              )}
+              <ThemeFontsEditor rows={fontRows} onChange={handleFontsChange} />
+            </>
+          )}
+        </SettingsSection>
+
+        <SettingsSection
           id="login-page"
           title="Login page"
           description="The layout of the sign-in page and the picture behind it. Backgrounds can be JPEG, PNG, WebP or SVG up to 5 MB; without a dark-mode picture, dark mode uses the light one."
@@ -792,7 +846,7 @@ export function BrandingPage() {
         dirty={hasEdits}
         saving={saving}
         onSave={handleSave}
-        onDiscard={() => setEdits({})}
+        onDiscard={() => { setEdits({}); setFontDraft(null); }}
         note="Takes effect on the next page load"
       />
     </div>
