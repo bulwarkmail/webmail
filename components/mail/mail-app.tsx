@@ -541,7 +541,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   useIdentitySync();
   const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
   const sendDelaySeconds = useSettingsStore((state) => state.sendDelaySeconds);
-  const { loadTrustedSendersBook, trustedSendersLoaded, loadRecentRecipients } = useContactStore(useShallow((state) => ({ loadTrustedSendersBook: state.loadTrustedSendersBook, trustedSendersLoaded: state.trustedSendersLoaded, loadRecentRecipients: state.loadRecentRecipients })));
+  const { loadTrustedSendersBook, trustedSendersLoaded, loadRecentRecipients, fetchContacts, contactsLoaded, contactsLoading } = useContactStore(useShallow((state) => ({
+    loadTrustedSendersBook: state.loadTrustedSendersBook,
+    trustedSendersLoaded: state.trustedSendersLoaded,
+    loadRecentRecipients: state.loadRecentRecipients,
+    fetchContacts: state.fetchContacts,
+    contactsLoaded: state.contactsLoaded,
+    contactsLoading: state.isLoading,
+  })));
 
   // Load trusted senders address book when feature is enabled
   useEffect(() => {
@@ -549,6 +556,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       loadTrustedSendersBook(client);
     }
   }, [trustedSendersAddressBook, client, trustedSendersLoaded, loadTrustedSendersBook]);
+
+  // A message header that carries only an address shows the name saved for
+  // it, so the mail shell loads the address book once per session. The
+  // Contacts app and the composer asked for it on their own before; a mail
+  // opened before either would otherwise show the bare address.
+  useEffect(() => {
+    if (client && !contactsLoaded && !contactsLoading && client.supportsContacts?.() !== false) void fetchContacts(client);
+  }, [client, contactsLoaded, contactsLoading, fetchContacts]);
 
   useEffect(() => {
     if (!isRateLimited || !rateLimitUntil) {
