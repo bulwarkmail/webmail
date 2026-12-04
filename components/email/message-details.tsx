@@ -71,8 +71,9 @@ export function senderCheckText(email: Email, t: Translate) {
 /**
  * The line under a message's sender: its To, CC and BCC recipients and the
  * "Show details" switch. The open message and every unfolded message of a
- * conversation show the same line (#1743). The phone layout points at the
- * recipients with an arrow and leaves BCC to the details.
+ * conversation show the same line (#1743). The phone gives To and CC a
+ * line each (the first recipient and the rest as a count), keeps them
+ * from wrapping, and puts the details behind a chevron.
  */
 export function MessageRecipientsLine({
   email,
@@ -92,11 +93,102 @@ export function MessageRecipientsLine({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+
+  // The phone never wraps a recipient over several lines: To shows two and
+  // CC two, each with a clickable count of the rest. The count and the
+  // chevron open the same details panel, which holds the full list with
+  // every address.
+  if (phone) {
+    const to = email.to ?? [];
+    const cc = email.cc ?? [];
+    const isMe = (address: string) => !!currentUserEmail && (
+      address.toLowerCase() === currentUserEmail.toLowerCase() ||
+      address.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+')
+    );
+    // The second name keeps a floor of room ("Bob" stays whole beside a
+    // long first name); the rest of the line is split by content, so a
+    // short first name leaves a long address in second place all it needs.
+    const nameNode = (r: { name?: string; email: string }, second = false) => (
+      <RecipientPopover
+        name={r.name}
+        email={r.email}
+        displayLabel={isMe(r.email) ? t('recipient_me') : undefined}
+        onViewContact={onViewContact}
+        className={cn("text-sm min-w-0 truncate", second && "min-w-[2.5rem]")}
+      />
+    );
+    const detailsToggle = (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-label={expanded ? t('hide_details') : t('show_details')}
+        title={expanded ? t('hide_details') : t('show_details')}
+        data-message-details-toggle=""
+        className="flex-shrink-0 grid place-items-center w-6 h-6 -me-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+      >
+        {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        <span className="sr-only">{expanded ? t('hide_details') : t('show_details')}</span>
+      </button>
+    );
+    return (
+      <div className={cn("flex flex-col gap-0.5 min-w-0 text-sm text-muted-foreground", className)} data-message-recipients="">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex items-center gap-1 min-w-0 flex-1 whitespace-nowrap">
+            <span className="flex items-center gap-1 min-w-0 overflow-hidden">
+              {to.length > 0 && (
+                <>
+                  <span className="flex-shrink-0">{t('recipient_to_prefix')}</span>
+                  <span className="flex items-center min-w-0">
+                    {nameNode(to[0])}
+                    {to.length > 1 && <span className="flex-shrink-0">,</span>}
+                  </span>
+                  {to.length > 1 && nameNode(to[1], true)}
+                </>
+              )}
+            </span>
+            {to.length > 2 && (
+              <button
+                type="button"
+                onClick={onToggle}
+                className="flex-shrink-0 text-primary hover:underline text-sm"
+              >
+                {t('more_count', { count: to.length - 2 })}
+              </button>
+            )}
+          </span>
+          {detailsToggle}
+        </div>
+        {cc.length > 0 && (
+          <div className="flex items-center gap-1 min-w-0 whitespace-nowrap">
+            <span className="flex items-center gap-1 min-w-0 overflow-hidden">
+              <span className="flex-shrink-0">{t('cc')}:</span>
+              <span className="flex items-center min-w-0">
+                {nameNode(cc[0])}
+                {cc.length > 1 && <span className="flex-shrink-0">,</span>}
+              </span>
+              {cc.length > 1 && nameNode(cc[1], true)}
+            </span>
+            {cc.length > 2 && (
+              <button
+                type="button"
+                onClick={onToggle}
+                className="flex-shrink-0 text-primary hover:underline text-sm"
+              >
+                {t('more_count', { count: cc.length - 2 })}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className={cn("flex items-center text-sm text-muted-foreground flex-wrap", phone ? "mt-0.5 gap-1" : "mt-1 gap-2", className)} data-message-recipients="">
+    <div className={cn("flex items-center text-sm text-muted-foreground flex-wrap", "mt-1 gap-2", className)} data-message-recipients="">
       {email.to && email.to.length > 0 && (
         <>
-          <span>{phone ? `→ ${t('recipient_to_prefix')}` : t('recipient_to_prefix')}</span>
+          <span>{t('recipient_to_prefix')}</span>
           {renderClickableRecipients(email.to, currentUserEmail, t, onViewContact)}
           {email.to.length > 2 && (
             <button
@@ -125,7 +217,7 @@ export function MessageRecipientsLine({
           )}
         </>
       )}
-      {!phone && email.bcc && email.bcc.length > 0 && (
+      {email.bcc && email.bcc.length > 0 && (
         <>
           <span className="text-muted-foreground">|</span>
           <span>{t('bcc')}:</span>
