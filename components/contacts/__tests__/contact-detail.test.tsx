@@ -210,7 +210,8 @@ describe('ContactDetail', () => {
       useAuthStore.setState({
         client: {
           fetchBlob,
-          advancedSearchEmails: vi.fn(async () => ({ emails: [] })),
+          getAccountId: () => 'acc',
+        advancedSearchEmails: vi.fn(async () => ({ emails: [] })),
           queryAllCalendarEvents: vi.fn(async () => []),
         } as never,
       });
