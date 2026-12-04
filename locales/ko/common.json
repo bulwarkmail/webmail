@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "이 서버의 슈퍼유저가 관리 대시보드를 열 수 있음",
     "help": "이 서버의 슈퍼유저는 기본 JMAP 서버의 슈퍼유저처럼 관리자 비밀번호 없이 관리 대시보드에 로그인합니다. 직접 운영하는 서버에만 켜세요."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "사용자",
+        "extensions": "추가 기능",
+        "system": "시스템"
+      },
+      "labels": {
+        "dashboard": "개요",
+        "settings": "서버",
+        "auth": "인증",
+        "branding": "브랜딩",
+        "policy": "기능 및 설정",
+        "organisation": "도메인 및 그룹",
+        "org-signatures": "서명",
+        "org-templates": "템플릿",
+        "org-security": "보안",
+        "org-sharing": "공유",
+        "org-labels": "보안 등급",
+        "org-proofreading": "교정",
+        "org-team-mailboxes": "팀 메일함",
+        "org-calendars": "캘린더",
+        "org-notices": "공지",
+        "org-devices": "기기",
+        "plugins": "플러그인",
+        "themes": "테마",
+        "marketplace": "마켓플레이스",
+        "version": "업데이트",
+        "telemetry": "사용 통계",
+        "monitoring": "모니터링",
+        "logs": "감사 로그"
+      },
+      "descriptions": {
+        "dashboard": "이 Bulwark에서 실행 중인 항목과 확인이 필요한 항목",
+        "settings": "이 Bulwark의 연결 방식과 로그인 페이지에서 제공하는 항목",
+        "auth": "OAuth, 싱글 사인온, 관리자 액세스, 세션 보안",
+        "branding": "로고, 색상, 회사 정보(필요하면 도메인별로)",
+        "policy": "사용자가 쓸 수 있는 기능, 변경할 수 있는 설정, 초기값을 전체 또는 특정 도메인이나 그룹에 지정합니다",
+        "organisation": "일부 도메인이나 그룹에 별도 설정을 주고, 사용자에게 적용되는 내용을 확인하고, 정책을 파일 하나로 관리합니다",
+        "org-signatures": "모든 메시지에 붙는 서명과 법적 고지",
+        "org-templates": "모든 사용자가 고를 수 있는 템플릿과 사용자가 직접 보관할 수 있는 항목",
+        "org-security": "조직 외부와 주고받는 메일 경고, 피싱 신고, 로그아웃 시간, 외부 연결",
+        "org-sharing": "공유 메일함의 태그, 대리인, 삭제된 항목 복구",
+        "org-labels": "사용자가 작성할 때 고르고 메시지와 함께 전달되는 사내용, 기밀 등의 보안 등급",
+        "org-proofreading": "작성 중 맞춤법 및 문법 검사: 필수, 끄기 또는 사용자 선택",
+        "org-team-mailboxes": "그룹이 공유하는 메일함의 메모와 할당",
+        "org-calendars": "모든 사용자에게 보이는 회사 캘린더, 일정 가능 여부 공유, 캘린더의 부재중 표시",
+        "org-notices": "모든 앱에 표시되는 공지와 휴지통 및 스팸함의 메일 보관 기간",
+        "org-devices": "사용자가 기기에 저장, 인쇄 또는 보관할 수 있는 항목",
+        "plugins": "모든 사용자에게 설치된 플러그인과 사용자가 직접 설치할 수 있는 항목",
+        "themes": "모든 사용자에게 설치된 테마, 기본값, 사용자가 고를 수 있는 항목",
+        "marketplace": "추가 기능 디렉터리의 플러그인과 테마",
+        "version": "실행 중인 버전과 매시간 업데이트 확인",
+        "telemetry": "익명의 일일 하트비트, 직접 켜기 전까지는 꺼져 있습니다",
+        "monitoring": "자체 도구를 위한 오류 보고, 메트릭, 상태 검사, 추적",
+        "logs": "이 패널에서 누가 언제 무엇을 변경했는지"
+      },
+      "sections": {
+        "settings": {
+          "general": "일반",
+          "login": "로그인 페이지",
+          "servers": "JMAP 서버",
+          "wopi": "문서 편집",
+          "bimi": "브랜드 로고",
+          "sender-check": "발신자 확인",
+          "logging": "로깅",
+          "sync": "설정 동기화"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "싱글 사인온",
+          "admin-access": "관리자 액세스",
+          "session": "세션 및 보안"
+        },
+        "branding": {
+          "scope": "적용 범위",
+          "images": "이미지 및 로고",
+          "pwa": "Progressive Web App",
+          "company": "회사 정보"
+        },
+        "policy": {
+          "features": "기능",
+          "push-relays": "푸시 릴레이",
+          "recipient-directory": "수신자 디렉터리",
+          "sidebar-apps": "기본 사이드바 앱",
+          "restrictions": "잠긴 설정"
+        },
+        "organisation": {
+          "scopes": "도메인 및 그룹",
+          "effective": "적용 중인 정책",
+          "policy-file": "정책 파일"
+        },
+        "org-signatures": {
+          "signature": "서명",
+          "details": "사용자 정보",
+          "disclaimer": "법적 고지"
+        },
+        "org-templates": {
+          "library": "조직 라이브러리",
+          "user-templates": "개인 및 팀 템플릿",
+          "vacation-templates": "부재중 회신"
+        },
+        "org-security": {
+          "external": "외부 메일",
+          "phishing": "피싱 신고",
+          "sessions": "세션",
+          "third-party": "타사 트래픽"
+        },
+        "org-sharing": {
+          "shared-tags": "공유 태그",
+          "delegates": "대리인",
+          "recovery": "삭제된 항목 복구"
+        },
+        "org-labels": {
+          "labels": "보안 등급"
+        },
+        "org-proofreading": {
+          "proofreading": "교정"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "팀 메일함"
+        },
+        "org-calendars": {
+          "company-calendars": "회사 캘린더",
+          "free-busy": "일정 가능 여부 공유",
+          "out-of-office": "부재중"
+        },
+        "org-notices": {
+          "announcement": "공지",
+          "retention": "휴지통 및 스팸함"
+        },
+        "org-devices": {
+          "devices": "다운로드, 인쇄 및 알림",
+          "offline": "오프라인 모드",
+          "registered": "등록된 기기"
+        },
+        "plugins": {
+          "policy": "사용자용 플러그인",
+          "approvals": "승인 요청",
+          "installed": "설치된 플러그인"
+        },
+        "themes": {
+          "installed": "설치된 테마",
+          "policy": "테마 정책",
+          "offered": "사용자에게 제공"
+        },
+        "version": {
+          "status": "상태",
+          "schedule": "일정",
+          "source": "소스"
+        },
+        "telemetry": {
+          "status": "상태",
+          "accounts": "계정 활동",
+          "endpoint": "엔드포인트",
+          "payload": "전송 데이터 미리보기"
+        },
+        "monitoring": {
+          "errors": "오류 보고",
+          "errors-today": "오늘의 오류",
+          "metrics": "메트릭",
+          "health": "상태 검사",
+          "tracing": "추적"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "비밀번호 변경",
+      "sign_out": "관리자 로그아웃",
+      "no_results": "일치하는 항목 없음",
+      "read_only_title": "구성이 읽기 전용입니다",
+      "read_only_body": "ADMIN_CONFIG_READONLY가 설정되어 있어 여기서 설정을 볼 수는 있지만 변경 사항을 저장할 수는 없습니다. 마운트된 구성 파일이나 환경에서 변경하세요.",
+      "pending_approvals": "{count, plural, other {플러그인 #개 승인 대기 중}}",
+      "loading_panel": "관리 패널 불러오는 중…",
+      "auth_failed": "관리자 인증 실패"
+    },
+    "common": {
+      "revert": "기본값으로 되돌리기",
+      "source_env": "환경에서 설정됨",
+      "source_admin": "이 패널에서 설정됨",
+      "on": "켜짐",
+      "off": "꺼짐",
+      "unsaved_changes": "저장되지 않은 변경 사항",
+      "discard": "버리기",
+      "save_changes": "변경 사항 저장"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET이 설정되지 않았거나 기본값을 사용하고 있습니다. 세션이 안전하지 않습니다.",
+      "warning_admin_password": "ADMIN_PASSWORD가 아직 환경 변수에 설정되어 있습니다. 해시가 안전하게 저장되었으니 이제 제거하세요.",
+      "accounts": "계정",
+      "active_this_week": "이번 주 활성 {count}",
+      "plugins": "플러그인",
+      "awaiting_approval": "승인 대기 {count}",
+      "themes": "테마",
+      "version": "버전",
+      "up_to_date": "최신 상태",
+      "update_available": "v{version} 사용 가능",
+      "server": "서버",
+      "application": "애플리케이션",
+      "storage": "스토리지",
+      "storage_local": "이 서버의 로컬 파일",
+      "storage_unreachable": "공유 저장소, 연결할 수 없음",
+      "storage_shared": "{count, plural, other {공유 저장소, 최근 1분 동안 인스턴스 #개가 응답함}}",
+      "jmap_server": "JMAP 서버",
+      "last_login": "마지막 관리자 로그인",
+      "never": "없음",
+      "settings_sync": "설정 동기화",
+      "settings_sync_description": "기기 간 사용자 설정 동기화",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth 인증 공급자",
+      "stalwart": "Stalwart 연동",
+      "stalwart_description": "Stalwart 메일 서버 기능",
+      "recent_activity": "최근 활동",
+      "no_activity": "아직 기록된 활동이 없습니다",
+      "all_entries": "모든 항목"
+    },
+    "org": {
+      "applies_to": "적용 대상",
+      "everyone": "모든 사람",
+      "manage_scopes": "도메인 및 그룹 관리",
+      "scope_note": "여기서 변경한 내용은 {scope}에만 적용됩니다. 이 범위에서 변경하지 않은 설정은 '모든 사람' 설정을 따릅니다.",
+      "matches_nobody": "아직 해당하는 사람 없음",
+      "everyone_value": "모든 사람:",
+      "inherited_value": "'모든 사람'에서 상속:",
+      "use_everyone": "'모든 사람' 값 사용",
+      "lock": "잠금",
+      "hide": "숨기기",
+      "restriction_hidden": "숨김",
+      "restriction_locked": "잠김",
+      "restriction_limited": "{values}(으)로 제한",
+      "restriction_free": "사용자 선택",
+      "loading": "불러오는 중",
+      "save": "저장",
+      "save_note": "사용자에게 15분 이내에 반영됩니다"
+    }
   }
 }

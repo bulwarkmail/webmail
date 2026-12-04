@@ -1,12 +1,14 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { Loader2, Lock, RotateCcw } from '@/components/icons';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { AdminLink } from '@/components/admin/admin-link';
 import { SectionNav, SettingItem } from '@/components/settings/settings-section';
-import { adminPageDef, type AdminPageId } from '@/lib/admin/admin-nav';
+import type { AdminPageId } from '@/lib/admin/admin-nav';
+import { useAdminPageHeader } from '@/components/admin/admin-nav-text';
 import type { RestrictionKeyDef } from '@/lib/admin/restriction-keys';
 import type { PolicyScope } from '@/lib/admin/policy-scopes';
 import { cn } from '@/lib/utils';
@@ -17,10 +19,10 @@ export const chipClass = (selected: boolean) => cn(
   selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-accent hover:text-accent-foreground',
 );
 
-/** "example.com, sales@example.com": what a scope matches, for labels. */
-export function scopeMatchSummary(scope: PolicyScope): string {
+/** "example.com, sales@example.com": what a scope matches, for labels. `nobody` is said for a scope that matches nothing. */
+export function scopeMatchSummary(scope: PolicyScope, nobody = 'matches nobody yet'): string {
   const parts = [...(scope.match.domains ?? []), ...(scope.match.groups ?? [])];
-  return parts.length > 0 ? parts.join(', ') : 'matches nobody yet';
+  return parts.length > 0 ? parts.join(', ') : nobody;
 }
 
 /**
@@ -28,17 +30,19 @@ export function scopeMatchSummary(scope: PolicyScope): string {
  * one domain or group scope. Chips on wide screens; they wrap at phone width.
  */
 export function ScopeBar({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.org');
+  const summary = (scope: PolicyScope) => scopeMatchSummary(scope, t('matches_nobody'));
   return (
     <div className="rounded-md border border-border bg-muted/30 p-3" data-testid="org-scope-bar">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground me-1">Applies to</span>
+        <span className="text-xs font-medium text-muted-foreground me-1">{t('applies_to')}</span>
         <button
           type="button"
           aria-pressed={draft.scopeId === EVERYONE}
           className={chipClass(draft.scopeId === EVERYONE)}
           onClick={() => draft.setScopeId(EVERYONE)}
         >
-          Everyone
+          {t('everyone')}
         </button>
         {draft.scopes.map((scope) => (
           <button
@@ -46,19 +50,19 @@ export function ScopeBar({ draft }: { draft: OrgPolicyDraft }) {
             type="button"
             aria-pressed={draft.scopeId === scope.id}
             className={chipClass(draft.scopeId === scope.id)}
-            title={scopeMatchSummary(scope)}
+            title={summary(scope)}
             onClick={() => draft.setScopeId(scope.id)}
           >
             {scope.label}
           </button>
         ))}
         <AdminLink href="/admin/organisation" className="ms-auto text-xs text-muted-foreground underline-offset-2 hover:underline">
-          Manage domains and groups
+          {t('manage_scopes')}
         </AdminLink>
       </div>
       {draft.scope && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Changes here apply to {scopeMatchSummary(draft.scope)} only. Settings this scope doesn&apos;t change come from Everyone.
+          {t('scope_note', { scope: summary(draft.scope) })}
         </p>
       )}
     </div>
@@ -72,13 +76,14 @@ export function InheritNote({ draft, own, everyone, onReset }: {
   everyone: ReactNode;
   onReset: () => void;
 }) {
+  const t = useTranslations('admin.org');
   if (!draft.scope) return null;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      {own ? <span>Everyone: {everyone}</span> : <span>From Everyone: {everyone}</span>}
+      <span>{t(own ? 'everyone_value' : 'inherited_value')} {everyone}</span>
       {own && (
         <button type="button" onClick={onReset} className="inline-flex items-center gap-1 underline-offset-2 hover:underline">
-          <RotateCcw className="h-3 w-3" /> Use Everyone&apos;s value
+          <RotateCcw className="h-3 w-3" /> {t('use_everyone')}
         </button>
       )}
     </p>
@@ -91,12 +96,13 @@ export function InheritNote({ draft, own, everyone, onReset }: {
  * restricted through this, never through a flag of its own.
  */
 export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: RestrictionKeyDef }) {
+  const t = useTranslations('admin.org');
   const { value, own, everyone } = draft.restriction(def.key);
   const current = value ?? {};
   const modes = def.modes ?? ['locked', 'hidden'];
   const set = (patch: Partial<typeof current>) => draft.setRestriction(def.key, { ...current, ...patch });
   const describe = (r: typeof current | undefined) =>
-    r?.hidden ? 'hidden' : r?.locked ? 'locked' : r?.allowedValues?.length ? `limited to ${r.allowedValues.join(', ')}` : 'users choose';
+    r?.hidden ? t('restriction_hidden') : r?.locked ? t('restriction_locked') : r?.allowedValues?.length ? t('restriction_limited', { values: r.allowedValues.join(', ') }) : t('restriction_free');
   return (
     <SettingItem label={def.label} description={def.description}>
       <div className="flex flex-col items-start gap-1 sm:items-end">
@@ -104,13 +110,13 @@ export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: Res
           {modes.includes('locked') && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input type="checkbox" className="rounded border-input" checked={!!current.locked} onChange={(e) => set({ locked: e.target.checked })} />
-              <Lock className="h-3 w-3" /> Lock
+              <Lock className="h-3 w-3" /> {t('lock')}
             </label>
           )}
           {modes.includes('hidden') && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input type="checkbox" className="rounded border-input" checked={!!current.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
-              Hide
+              {t('hide')}
             </label>
           )}
           {modes.includes('allowedValues') && def.allowedValues?.map((option) => {
@@ -150,13 +156,14 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
   /** Pages whose settings can be set per scope show the scope bar. */
   scoped?: boolean;
 }) {
-  const page = adminPageDef(pageId);
+  const t = useTranslations('admin.org');
+  const header = useAdminPageHeader(pageId);
   return (
     <div>
-      <AdminPageHeader title={page.label} description={page.description} />
+      <AdminPageHeader title={header.title} description={header.description} />
       {draft.loading ? (
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-          <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+          <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('loading')}
         </div>
       ) : (
         <div className="space-y-10">
@@ -170,8 +177,8 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
         saving={draft.saving}
         onSave={() => void draft.save()}
         onDiscard={draft.discard}
-        saveLabel="Save"
-        note="Users get the change within 15 minutes"
+        saveLabel={t('save')}
+        note={t('save_note')}
       />
     </div>
   );

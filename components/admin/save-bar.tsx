@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useBottomControls } from '@/hooks/use-bottom-controls';
@@ -13,6 +14,7 @@ interface AdminSaveBarProps {
   onSave: () => void;
   /** Drops the edits; without it the bar offers only Save. */
   onDiscard?: () => void;
+  /** Defaults to "Save changes". */
   saveLabel?: string;
   /** What the save does, e.g. "Users get the change within 15 minutes". */
   note?: ReactNode;
@@ -25,7 +27,8 @@ interface AdminSaveBarProps {
  * It registers as a bottom bar, so toasts sit above it instead of over its
  * buttons.
  */
-export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLabel = 'Save changes', note }: AdminSaveBarProps) {
+export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLabel, note }: AdminSaveBarProps) {
+  const t = useTranslations('admin.common');
   const host = useAdminShell()?.saveBarHost ?? null;
   const barRef = useBottomControls(dirty);
 
@@ -47,24 +50,24 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
     <div
       ref={barRef}
       role="region"
-      aria-label="Unsaved changes"
+      aria-label={t('unsaved_changes')}
       data-testid="admin-save-bar"
       className="border-t border-border bg-background px-4 py-3 sm:px-6"
     >
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 text-sm">
-          <span className="font-medium text-foreground">Unsaved changes</span>
+          <span className="font-medium text-foreground">{t('unsaved_changes')}</span>
           {note && <span className="text-muted-foreground"> &middot; {note}</span>}
         </div>
         <div className="flex items-center gap-2">
           {onDiscard && (
             <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
-              Discard
+              {t('discard')}
             </Button>
           )}
           <Button type="button" size="sm" onClick={onSave} disabled={saving} className="gap-2">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            {saveLabel}
+            {saveLabel ?? t('save_changes')}
           </Button>
         </div>
       </div>

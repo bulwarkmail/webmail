@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
-import { ADMIN_GROUP_LABELS } from '@/components/admin/admin-page-icons';
+import en from '@/locales/en/common.json';
 import { adminPageDef } from '@/lib/admin/admin-nav';
 
 // Usability 2026-11-04, settings-22: features, locked settings and defaults
@@ -51,10 +51,10 @@ afterEach(() => {
 describe('Features and settings', () => {
   it('sits in the Users group with the organisation pages', () => {
     const page = adminPageDef('policy');
-    expect(page.label).toBe('Features and settings');
+    expect(en.admin.nav.labels.policy).toBe('Features and settings');
     expect(page.group).toBe('organisation');
     expect(adminPageDef('organisation').group).toBe('organisation');
-    expect(ADMIN_GROUP_LABELS.organisation).toBe('Users');
+    expect(en.admin.nav.groups.organisation).toBe('Users');
   });
 
   it('turns a feature off for one group only', async () => {

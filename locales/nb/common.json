@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "Superbrukere på denne serveren kan åpne administrasjonspanelet",
     "help": "Superbrukere på denne serveren logger på administrasjonspanelet uten administratorpassordet, slik som de på hoved-JMAP-serveren. Slå det bare på for en server du drifter selv."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Brukere",
+        "extensions": "Tillegg",
+        "system": "System"
+      },
+      "labels": {
+        "dashboard": "Oversikt",
+        "settings": "Server",
+        "auth": "Autentisering",
+        "branding": "Merkevare",
+        "policy": "Funksjoner og innstillinger",
+        "organisation": "Domener og grupper",
+        "org-signatures": "Signaturer",
+        "org-templates": "Maler",
+        "org-security": "Sikkerhet",
+        "org-sharing": "Deling",
+        "org-labels": "Klassifisering",
+        "org-proofreading": "Korrektur",
+        "org-team-mailboxes": "Teampostkasser",
+        "org-calendars": "Kalendere",
+        "org-notices": "Kunngjøringer",
+        "org-devices": "Enheter",
+        "plugins": "Programtillegg",
+        "themes": "Temaer",
+        "marketplace": "Markedsplass",
+        "version": "Oppdateringer",
+        "telemetry": "Bruksstatistikk",
+        "monitoring": "Overvåking",
+        "logs": "Revisjonslogg"
+      },
+      "descriptions": {
+        "dashboard": "Hva denne Bulwark kjører, og hva som krever oppmerksomhet",
+        "settings": "Hvordan denne Bulwark kobler til, og hva påloggingssiden tilbyr",
+        "auth": "OAuth, enkel pålogging, administratortilgang og øktsikkerhet",
+        "branding": "Logoer, farger og firmaopplysninger, per domene ved behov",
+        "policy": "Hvilke funksjoner brukerne får, hvilke innstillinger de kan endre og hva de starter med, for alle eller for ett domene eller én gruppe",
+        "organisation": "Gi enkelte domener eller grupper egne innstillinger, se hva som gjelder for en bruker, og hold retningslinjene i én fil",
+        "org-signatures": "Signaturen og ansvarsfraskrivelsen som følger med hver melding",
+        "org-templates": "Maler alle brukere kan velge, og hva brukerne kan beholde av egne maler",
+        "org-security": "Advarsler om e-post til og fra utenfor organisasjonen, rapporter om nettfisking, tid før utlogging og eksterne tilkoblinger",
+        "org-sharing": "Etiketter i delte postkasser, stedfortredere og gjenoppretting av slettede elementer",
+        "org-labels": "Merker som Intern eller Konfidensiell som brukerne velger når de skriver, og som følger med meldingen",
+        "org-proofreading": "Stave- og grammatikkontroll mens brukerne skriver: påkrevd, av eller valgfritt",
+        "org-team-mailboxes": "Notater og tildeling i postkasser som en gruppe deler",
+        "org-calendars": "Firmakalendere alle brukere ser, deling av ledig/opptatt og fravær i kalenderen",
+        "org-notices": "En kunngjøring i alle appene, og hvor lenge Papirkurv og Søppelpost beholder e-post",
+        "org-devices": "Hva brukerne kan lagre, skrive ut eller beholde på enhetene sine",
+        "plugins": "Programtillegg installert for alle brukere, og hva brukerne kan installere selv",
+        "themes": "Temaer installert for alle brukere, standardvalg og hva brukerne kan velge",
+        "marketplace": "Programtillegg og temaer fra tilleggskatalogen",
+        "version": "Versjonen som kjører, og oppdateringssjekken hver time",
+        "telemetry": "Det anonyme daglige livstegnet, av med mindre du slår det på",
+        "monitoring": "Feilrapporter, måledata, helsesjekker og sporing for dine egne verktøy",
+        "logs": "Hvem som endret hva i dette panelet, og når"
+      },
+      "sections": {
+        "settings": {
+          "general": "Generelt",
+          "login": "Påloggingsside",
+          "servers": "JMAP-servere",
+          "wopi": "Dokumentredigering",
+          "bimi": "Merkelogoer",
+          "sender-check": "Avsenderkontroll",
+          "logging": "Logging",
+          "sync": "Synkronisering av innstillinger"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Enkel pålogging",
+          "admin-access": "Administratortilgang",
+          "session": "Økt og sikkerhet"
+        },
+        "branding": {
+          "scope": "Omfang",
+          "images": "Bilder og logoer",
+          "pwa": "Progressive Web App",
+          "company": "Firmaopplysninger"
+        },
+        "policy": {
+          "features": "Funksjoner",
+          "push-relays": "Push-reléer",
+          "recipient-directory": "Mottakerkatalog",
+          "sidebar-apps": "Standardapper i sidepanelet",
+          "restrictions": "Låste innstillinger"
+        },
+        "organisation": {
+          "scopes": "Domener og grupper",
+          "effective": "Gjeldende retningslinjer",
+          "policy-file": "Retningslinjefil"
+        },
+        "org-signatures": {
+          "signature": "Signatur",
+          "details": "Brukeropplysninger",
+          "disclaimer": "Ansvarsfraskrivelse"
+        },
+        "org-templates": {
+          "library": "Organisasjonens maler",
+          "user-templates": "Personlige maler og teammaler",
+          "vacation-templates": "Fraværssvar"
+        },
+        "org-security": {
+          "external": "Ekstern e-post",
+          "phishing": "Rapporter om nettfisking",
+          "sessions": "Økter",
+          "third-party": "Tredjepartstrafikk"
+        },
+        "org-sharing": {
+          "shared-tags": "Delte etiketter",
+          "delegates": "Stedfortredere",
+          "recovery": "Gjenopprett slettede elementer"
+        },
+        "org-labels": {
+          "labels": "Klassifiseringsmerker"
+        },
+        "org-proofreading": {
+          "proofreading": "Korrektur"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Teampostkasser"
+        },
+        "org-calendars": {
+          "company-calendars": "Firmakalendere",
+          "free-busy": "Deling av ledig/opptatt",
+          "out-of-office": "Fravær"
+        },
+        "org-notices": {
+          "announcement": "Kunngjøring",
+          "retention": "Papirkurv og søppelpost"
+        },
+        "org-devices": {
+          "devices": "Nedlastinger, utskrift og varsler",
+          "offline": "Frakoblet modus",
+          "registered": "Registrerte enheter"
+        },
+        "plugins": {
+          "policy": "Programtillegg for brukere",
+          "approvals": "Godkjenningsforespørsler",
+          "installed": "Installerte programtillegg"
+        },
+        "themes": {
+          "installed": "Installerte temaer",
+          "policy": "Temaregler",
+          "offered": "Tilbys brukerne"
+        },
+        "version": {
+          "status": "Status",
+          "schedule": "Tidsplan",
+          "source": "Kilde"
+        },
+        "telemetry": {
+          "status": "Status",
+          "accounts": "Kontoaktivitet",
+          "endpoint": "Endepunkt",
+          "payload": "Forhåndsvisning av data"
+        },
+        "monitoring": {
+          "errors": "Feilrapportering",
+          "errors-today": "Feil i dag",
+          "metrics": "Måledata",
+          "health": "Helsesjekker",
+          "tracing": "Sporing"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Endre passord",
+      "sign_out": "Logg ut av administrasjonen",
+      "no_results": "Ingen treff",
+      "read_only_title": "Konfigurasjonen er skrivebeskyttet",
+      "read_only_body": "ADMIN_CONFIG_READONLY er satt, så du kan se innstillingene her, men ikke lagre endringer. Endre dem i stedet i de monterte konfigurasjonsfilene eller i miljøet.",
+      "pending_approvals": "{count, plural, one {# programtillegg venter på godkjenning} other {# programtillegg venter på godkjenning}}",
+      "loading_panel": "Laster inn administrasjonspanelet…",
+      "auth_failed": "Administratorautentiseringen mislyktes"
+    },
+    "common": {
+      "revert": "Tilbakestill til standard",
+      "source_env": "Angitt i miljøet",
+      "source_admin": "Angitt i dette panelet",
+      "on": "På",
+      "off": "Av",
+      "unsaved_changes": "Ulagrede endringer",
+      "discard": "Forkast",
+      "save_changes": "Lagre endringer"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET er ikke satt eller bruker en standardverdi. Øktene er ikke sikre.",
+      "warning_admin_password": "ADMIN_PASSWORD er fortsatt satt i miljøvariablene. Fjern den nå som hashen er trygt lagret.",
+      "accounts": "Kontoer",
+      "active_this_week": "{count} aktive denne uken",
+      "plugins": "Programtillegg",
+      "awaiting_approval": "{count} venter på godkjenning",
+      "themes": "Temaer",
+      "version": "Versjon",
+      "up_to_date": "Oppdatert",
+      "update_available": "v{version} er tilgjengelig",
+      "server": "Server",
+      "application": "Applikasjon",
+      "storage": "Lagring",
+      "storage_local": "Lokale filer på denne serveren",
+      "storage_unreachable": "Delt lager, lageret kan ikke nås",
+      "storage_shared": "{count, plural, one {Delt lager, # instans meldte seg i løpet av siste minutt} other {Delt lager, # instanser meldte seg i løpet av siste minutt}}",
+      "jmap_server": "JMAP-server",
+      "last_login": "Siste administratorpålogging",
+      "never": "Aldri",
+      "settings_sync": "Synkronisering av innstillinger",
+      "settings_sync_description": "Synkroniser brukerinnstillinger på tvers av enheter",
+      "oauth": "OAuth",
+      "oauth_description": "Leverandør for OAuth-autentisering",
+      "stalwart": "Stalwart-integrasjon",
+      "stalwart_description": "Funksjoner i Stalwart-e-postserveren",
+      "recent_activity": "Nylig aktivitet",
+      "no_activity": "Ingen aktivitet registrert ennå",
+      "all_entries": "Alle oppføringer"
+    },
+    "org": {
+      "applies_to": "Gjelder for",
+      "everyone": "Alle",
+      "manage_scopes": "Administrer domener og grupper",
+      "scope_note": "Endringer her gjelder bare for {scope}. Innstillinger dette omfanget ikke endrer, kommer fra Alle.",
+      "matches_nobody": "treffer ingen ennå",
+      "everyone_value": "Alle:",
+      "inherited_value": "Fra Alle:",
+      "use_everyone": "Bruk verdien fra Alle",
+      "lock": "Lås",
+      "hide": "Skjul",
+      "restriction_hidden": "skjult",
+      "restriction_locked": "låst",
+      "restriction_limited": "begrenset til {values}",
+      "restriction_free": "brukerne velger",
+      "loading": "Laster inn",
+      "save": "Lagre",
+      "save_note": "Brukerne får endringen innen 15 minutter"
+    }
   }
 }

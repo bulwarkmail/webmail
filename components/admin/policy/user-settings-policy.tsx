@@ -30,6 +30,7 @@ import {
 } from '@/lib/admin/policy-settings';
 import { toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { cn } from '@/lib/utils';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 type PolicyChange = (change: (policy: SettingsPolicy) => SettingsPolicy) => void;
 
@@ -261,12 +262,13 @@ function LockRow({ def, policy, scopeId, onChange }: { def: RestrictionKeyDef; p
  * Edits Everyone or the domain or group scope picked at the top.
  */
 export function LockedSettingsSection({ policy, onChange }: SectionProps) {
+  const nav = useAdminNavText();
   const [scopeId, setScopeId] = useScopeId(policy);
   const categories = [...new Set(LOCKABLE.map((s) => s.category))];
   return (
     <SettingsSection
       id="restrictions"
-      title="Locked settings"
+      title={nav.section('policy', 'restrictions')}
       description="Lock a setting to the value you pick, so users can't change it, or hide it from their settings."
     >
       <ScopePicker policy={policy} scopeId={scopeId} onPick={setScopeId} />

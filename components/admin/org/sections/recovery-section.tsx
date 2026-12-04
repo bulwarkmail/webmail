@@ -4,6 +4,7 @@ import { SettingItem, SettingsSection } from '@/components/settings/settings-sec
 import { RESTRICTION_KEYS } from '@/lib/admin/restriction-keys';
 import { InheritNote, RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const RECOVERY = RESTRICTION_KEYS.find((def) => def.key === 'deletedItemsRecovery')!;
 const MAX_DAYS = 3650;
@@ -15,11 +16,12 @@ function describeDays(days: number): string {
 
 /** Organisation > Sharing > Deleted items: how far back users can recover deleted mail, and whether they can. */
 export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const { value, own, everyone } = draft.orgValue('recovery', 'days');
   return (
     <SettingsSection
       id="recovery"
-      title="Recover deleted items"
+      title={nav.section('org-sharing', 'recovery')}
       description="Users can bring back mail they deleted for good (an emptied Trash, for example) under Settings > Recover deleted items, and from a link in Trash."
     >
       <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-recovery-requirements">

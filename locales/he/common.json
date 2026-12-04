@@ -8765,5 +8765,241 @@
   "admin_access": {
     "label": "משתמשי העל של שרת זה יכולים לפתוח את לוח הניהול",
     "help": "משתמשי העל של שרת זה נכנסים ללוח הניהול בלי סיסמת המנהל, כמו משתמשי העל של שרת ה-JMAP הראשי. יש להפעיל זאת רק עבור שרת שמופעל על ידיך."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "משתמשים",
+        "extensions": "הרחבות",
+        "system": "מערכת"
+      },
+      "labels": {
+        "dashboard": "סקירה כללית",
+        "settings": "שרת",
+        "auth": "אימות",
+        "branding": "מיתוג",
+        "policy": "תכונות והגדרות",
+        "organisation": "דומיינים וקבוצות",
+        "org-signatures": "חתימות",
+        "org-templates": "תבניות",
+        "org-security": "אבטחה",
+        "org-sharing": "שיתוף",
+        "org-labels": "סיווג",
+        "org-proofreading": "הגהה",
+        "org-team-mailboxes": "תיבות דואר של צוות",
+        "org-calendars": "לוחות שנה",
+        "org-notices": "הודעות",
+        "org-devices": "מכשירים",
+        "plugins": "תוספים",
+        "themes": "ערכות נושא",
+        "marketplace": "חנות",
+        "version": "עדכונים",
+        "telemetry": "סטטיסטיקת שימוש",
+        "monitoring": "ניטור",
+        "logs": "יומן ביקורת"
+      },
+      "descriptions": {
+        "dashboard": "מה ה־Bulwark הזה מריץ ומה דורש תשומת לב",
+        "settings": "איך ה־Bulwark הזה מתחבר ומה דף הכניסה מציע",
+        "auth": "OAuth, כניסה יחידה, גישת מנהל ואבטחת הפעלות",
+        "branding": "לוגואים, צבעים ופרטי החברה, לפי דומיין אם צריך",
+        "policy": "אילו תכונות המשתמשים מקבלים, אילו הגדרות מותר להם לשנות ועם מה הם מתחילים, לכולם או לדומיין או לקבוצה אחת",
+        "organisation": "הגדרות משלהם לדומיינים או לקבוצות מסוימים, מה חל על משתמש מסוים, והמדיניות כולה בקובץ אחד",
+        "org-signatures": "החתימה וההצהרה המשפטית שכל הודעה נושאת",
+        "org-templates": "תבניות שכל משתמש יכול לבחור, ומה מותר למשתמשים לשמור משלהם",
+        "org-security": "אזהרות על דואר מחוץ לארגון ואליו, דיווחי פישינג, זמני ניתוק וחיבורים חיצוניים",
+        "org-sharing": "תגים בתיבות דואר משותפות, נציגים ושחזור פריטים שנמחקו",
+        "org-labels": "סיווגים כמו פנימי או סודי שמשתמשים בוחרים בזמן הכתיבה ושמגיעים עם ההודעה",
+        "org-proofreading": "בדיקת איות ודקדוק בזמן הכתיבה: חובה, כבויה או לבחירת המשתמש",
+        "org-team-mailboxes": "הערות והקצאה בתיבות דואר שקבוצה משתפת",
+        "org-calendars": "לוחות שנה של החברה שכל משתמש רואה, שיתוף פנוי/תפוס והיעדרות בלוח השנה",
+        "org-notices": "הודעה בכל האפליקציות, וכמה זמן האשפה והספאם שומרים דואר",
+        "org-devices": "מה מותר למשתמשים לשמור, להדפיס או להשאיר במכשירים שלהם",
+        "plugins": "תוספים שמותקנים לכל המשתמשים, ומה מותר למשתמשים להתקין בעצמם",
+        "themes": "ערכות נושא שמותקנות לכל המשתמשים, ברירות מחדל ומה מותר למשתמשים לבחור",
+        "marketplace": "תוספים וערכות נושא מספריית ההרחבות",
+        "version": "הגרסה הפועלת ובדיקת העדכונים השעתית",
+        "telemetry": "אות החיים היומי האנונימי, כבוי עד שתפעיל אותו",
+        "monitoring": "דוחות שגיאות, מדדים, בדיקות תקינות ומעקב עבור הכלים שלך",
+        "logs": "מי שינה מה בלוח הזה, ומתי"
+      },
+      "sections": {
+        "settings": {
+          "general": "כללי",
+          "login": "דף הכניסה",
+          "servers": "שרתי JMAP",
+          "wopi": "עריכת מסמכים",
+          "bimi": "לוגואים של מותגים",
+          "sender-check": "בדיקת שולח",
+          "logging": "רישום",
+          "sync": "סנכרון הגדרות"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "כניסה יחידה",
+          "admin-access": "גישת מנהל",
+          "session": "הפעלה ואבטחה"
+        },
+        "branding": {
+          "scope": "היקף",
+          "images": "תמונות ולוגואים",
+          "pwa": "Progressive Web App",
+          "company": "פרטי החברה"
+        },
+        "policy": {
+          "features": "תכונות",
+          "push-relays": "ממסרי Push",
+          "recipient-directory": "ספריית נמענים",
+          "sidebar-apps": "אפליקציות ברירת מחדל בסרגל הצד",
+          "restrictions": "הגדרות נעולות"
+        },
+        "organisation": {
+          "scopes": "דומיינים וקבוצות",
+          "effective": "מדיניות בפועל",
+          "policy-file": "קובץ מדיניות"
+        },
+        "org-signatures": {
+          "signature": "חתימה",
+          "details": "פרטי משתמש",
+          "disclaimer": "הצהרה משפטית"
+        },
+        "org-templates": {
+          "library": "ספריית הארגון",
+          "user-templates": "תבניות אישיות ותבניות צוות",
+          "vacation-templates": "תשובות היעדרות"
+        },
+        "org-security": {
+          "external": "דואר חיצוני",
+          "phishing": "דיווחי פישינג",
+          "sessions": "הפעלות",
+          "third-party": "תעבורה לצד שלישי"
+        },
+        "org-sharing": {
+          "shared-tags": "תגים משותפים",
+          "delegates": "נציגים",
+          "recovery": "שחזור פריטים שנמחקו"
+        },
+        "org-labels": {
+          "labels": "סיווגים"
+        },
+        "org-proofreading": {
+          "proofreading": "הגהה"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "תיבות דואר של צוות"
+        },
+        "org-calendars": {
+          "company-calendars": "לוחות שנה של החברה",
+          "free-busy": "שיתוף פנוי/תפוס",
+          "out-of-office": "היעדרות"
+        },
+        "org-notices": {
+          "announcement": "הודעה",
+          "retention": "אשפה וספאם"
+        },
+        "org-devices": {
+          "devices": "הורדות, הדפסה והתראות",
+          "offline": "מצב לא מקוון",
+          "registered": "מכשירים רשומים"
+        },
+        "plugins": {
+          "policy": "תוספים למשתמשים",
+          "approvals": "בקשות אישור",
+          "installed": "תוספים מותקנים"
+        },
+        "themes": {
+          "installed": "ערכות נושא מותקנות",
+          "policy": "מדיניות ערכות נושא",
+          "offered": "מוצעות למשתמשים"
+        },
+        "version": {
+          "status": "מצב",
+          "schedule": "תזמון",
+          "source": "מקור"
+        },
+        "telemetry": {
+          "status": "מצב",
+          "accounts": "פעילות חשבונות",
+          "endpoint": "נקודת קצה",
+          "payload": "תצוגה מקדימה של הנתונים"
+        },
+        "monitoring": {
+          "errors": "דיווח שגיאות",
+          "errors-today": "שגיאות היום",
+          "metrics": "מדדים",
+          "health": "בדיקות תקינות",
+          "tracing": "מעקב"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "שינוי סיסמה",
+      "sign_out": "יציאה מהניהול",
+      "no_results": "אין תוצאות",
+      "read_only_title": "התצורה לקריאה בלבד",
+      "read_only_body": "ADMIN_CONFIG_READONLY מוגדר, כך שאפשר לראות כאן את ההגדרות אבל לא לשמור שינויים. שנה אותן בקובצי התצורה המחוברים או בסביבה.",
+      "pending_approvals": "{count, plural, one {# תוסף ממתין לאישור} two {# תוספים ממתינים לאישור} other {# תוספים ממתינים לאישור}}",
+      "loading_panel": "טוען את לוח הניהול…",
+      "auth_failed": "אימות המנהל נכשל"
+    },
+    "common": {
+      "revert": "חזרה לברירת המחדל",
+      "source_env": "מוגדר בסביבה",
+      "source_admin": "מוגדר בלוח הזה",
+      "on": "פועל",
+      "off": "כבוי",
+      "unsaved_changes": "שינויים שלא נשמרו",
+      "discard": "ביטול השינויים",
+      "save_changes": "שמירת השינויים"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET לא מוגדר או משתמש בערך ברירת מחדל. ההפעלות אינן מאובטחות.",
+      "warning_admin_password": "ADMIN_PASSWORD עדיין מוגדר במשתני הסביבה. הסר אותו, הגיבוב כבר שמור באופן מאובטח.",
+      "accounts": "חשבונות",
+      "active_this_week": "{count} פעילים השבוע",
+      "plugins": "תוספים",
+      "awaiting_approval": "{count} ממתינים לאישור",
+      "themes": "ערכות נושא",
+      "version": "גרסה",
+      "up_to_date": "מעודכן",
+      "update_available": "v{version} זמינה",
+      "server": "שרת",
+      "application": "אפליקציה",
+      "storage": "אחסון",
+      "storage_local": "קבצים מקומיים בשרת הזה",
+      "storage_unreachable": "אחסון משותף, לא זמין",
+      "storage_shared": "{count, plural, one {אחסון משותף, # מופע דיווח בדקה האחרונה} two {אחסון משותף, # מופעים דיווחו בדקה האחרונה} other {אחסון משותף, # מופעים דיווחו בדקה האחרונה}}",
+      "jmap_server": "שרת JMAP",
+      "last_login": "כניסת מנהל אחרונה",
+      "never": "אף פעם",
+      "settings_sync": "סנכרון הגדרות",
+      "settings_sync_description": "סנכרון הגדרות המשתמשים בין מכשירים",
+      "oauth": "OAuth",
+      "oauth_description": "ספק אימות OAuth",
+      "stalwart": "שילוב Stalwart",
+      "stalwart_description": "תכונות שרת הדואר Stalwart",
+      "recent_activity": "פעילות אחרונה",
+      "no_activity": "עדיין לא נרשמה פעילות",
+      "all_entries": "כל הרשומות"
+    },
+    "org": {
+      "applies_to": "חל על",
+      "everyone": "כולם",
+      "manage_scopes": "ניהול דומיינים וקבוצות",
+      "scope_note": "השינויים כאן חלים על {scope} בלבד. הגדרות שההיקף הזה לא משנה מגיעות מ״כולם״.",
+      "matches_nobody": "עדיין לא תואם לאף אחד",
+      "everyone_value": "כולם:",
+      "inherited_value": "מ״כולם״:",
+      "use_everyone": "שימוש בערך של ״כולם״",
+      "lock": "נעל",
+      "hide": "הסתר",
+      "restriction_hidden": "מוסתר",
+      "restriction_locked": "נעול",
+      "restriction_limited": "מוגבל ל־{values}",
+      "restriction_free": "המשתמשים בוחרים",
+      "loading": "טוען",
+      "save": "שמירה",
+      "save_note": "המשתמשים יקבלו את השינוי תוך 15 דקות"
+    }
   }
 }

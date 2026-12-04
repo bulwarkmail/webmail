@@ -10,13 +10,14 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import type { AuditEntry } from '@/lib/admin/types';
 import { formatAuditDetail } from '@/lib/admin/audit-format';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { apiFetch } from '@/lib/browser-navigation';
 import { cn } from '@/lib/utils';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
-const PAGE = adminPageDef('logs');
 
 export function LogsPage() {
+  const nav = useAdminNavText();
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -53,8 +54,8 @@ export function LogsPage() {
   return (
     <div>
       <AdminPageHeader
-        title={PAGE.label}
-        description={<>{PAGE.description} &middot; {total} total entries</>}
+        title={nav.page('logs')}
+        description={<>{nav.description('logs')} &middot; {total} total entries</>}
         actions={(
           <>
             <select

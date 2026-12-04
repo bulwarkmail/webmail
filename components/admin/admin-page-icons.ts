@@ -29,7 +29,7 @@ import {
   Users,
   type AppIcon,
 } from '@/components/icons';
-import type { AdminPageDef, AdminPageId } from '@/lib/admin/admin-nav';
+import type { AdminPageId } from '@/lib/admin/admin-nav';
 
 export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
   dashboard: LayoutDashboard,
@@ -59,12 +59,3 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
 
 /** In sidebar order; `top` has no heading. */
 export const ADMIN_GROUPS = ['top', 'organisation', 'extensions', 'system'] as const;
-
-export const ADMIN_GROUP_LABELS: Record<AdminPageDef['group'], string | null> = {
-  top: null,
-  // Everything about what users get: features, settings, and the
-  // organisation pages, each with the same "Applies to" picker.
-  organisation: 'Users',
-  extensions: 'Extensions',
-  system: 'System',
-};

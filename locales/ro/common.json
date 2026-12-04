@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "Superutilizatorii acestui server pot deschide panoul de administrare",
     "help": "Superutilizatorii acestui server se conectează la panoul de administrare fără parola de administrator, la fel ca cei ai serverului JMAP principal. Activați această opțiune doar pentru un server pe care îl administrați dumneavoastră."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Utilizatori",
+        "extensions": "Suplimente",
+        "system": "Sistem"
+      },
+      "labels": {
+        "dashboard": "Prezentare generală",
+        "settings": "Server",
+        "auth": "Autentificare",
+        "branding": "Identitate vizuală",
+        "policy": "Funcții și setări",
+        "organisation": "Domenii și grupuri",
+        "org-signatures": "Semnături",
+        "org-templates": "Șabloane",
+        "org-security": "Securitate",
+        "org-sharing": "Partajare",
+        "org-labels": "Clasificare",
+        "org-proofreading": "Corectură",
+        "org-team-mailboxes": "Căsuțe de echipă",
+        "org-calendars": "Calendare",
+        "org-notices": "Anunțuri",
+        "org-devices": "Dispozitive",
+        "plugins": "Pluginuri",
+        "themes": "Teme",
+        "marketplace": "Marketplace",
+        "version": "Actualizări",
+        "telemetry": "Statistici de utilizare",
+        "monitoring": "Monitorizare",
+        "logs": "Jurnal de audit"
+      },
+      "descriptions": {
+        "dashboard": "Ce rulează acest Bulwark și ce necesită atenție",
+        "settings": "Cum se conectează acest Bulwark și ce oferă pagina de conectare",
+        "auth": "OAuth, autentificare unică, acces de administrator și securitatea sesiunii",
+        "branding": "Logouri, culori și datele companiei, pe domeniu dacă e nevoie",
+        "policy": "Ce funcții primesc utilizatorii, ce setări pot modifica și cu ce pornesc, pentru toți sau pentru un domeniu sau grup",
+        "organisation": "Setări proprii pentru anumite domenii sau grupuri, ce se aplică unui utilizator și politica într-un singur fișier",
+        "org-signatures": "Semnătura și declinarea de responsabilitate pe care le poartă fiecare mesaj",
+        "org-templates": "Șabloane pe care le poate alege orice utilizator și ce șabloane proprii pot păstra utilizatorii",
+        "org-security": "Avertismente pentru e-mailurile din și către afara organizației, raportări de phishing, timpi de deconectare și conexiuni externe",
+        "org-sharing": "Etichete în căsuțele partajate, delegați și recuperarea elementelor șterse",
+        "org-labels": "Etichete precum Intern sau Confidențial, pe care utilizatorii le aleg când scriu și care ajung odată cu mesajul",
+        "org-proofreading": "Verificarea ortografiei și gramaticii în timpul scrierii: obligatorie, dezactivată sau la alegerea utilizatorului",
+        "org-team-mailboxes": "Note și atribuiri în căsuțele pe care le partajează un grup",
+        "org-calendars": "Calendare ale companiei vizibile pentru toți utilizatorii, partajarea disponibilității și absența în calendar",
+        "org-notices": "Un anunț în toate aplicațiile și cât timp păstrează Coșul de gunoi și Spamul mesajele",
+        "org-devices": "Ce pot salva, imprima sau păstra utilizatorii pe dispozitivele lor",
+        "plugins": "Pluginuri instalate pentru toți utilizatorii și ce pot instala utilizatorii singuri",
+        "themes": "Teme instalate pentru toți utilizatorii, valori implicite și ce pot alege utilizatorii",
+        "marketplace": "Pluginuri și teme din catalogul de suplimente",
+        "version": "Versiunea care rulează și verificarea orară a actualizărilor",
+        "telemetry": "Semnalul zilnic anonim, dezactivat până când îl activați",
+        "monitoring": "Rapoarte de erori, metrici, verificări de stare și urmărire pentru propriile dvs. instrumente",
+        "logs": "Cine a modificat ce în acest panou și când"
+      },
+      "sections": {
+        "settings": {
+          "general": "General",
+          "login": "Pagina de conectare",
+          "servers": "Servere JMAP",
+          "wopi": "Editarea documentelor",
+          "bimi": "Logouri de marcă",
+          "sender-check": "Verificarea expeditorului",
+          "logging": "Jurnalizare",
+          "sync": "Sincronizarea setărilor"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Autentificare unică",
+          "admin-access": "Acces de administrator",
+          "session": "Sesiune și securitate"
+        },
+        "branding": {
+          "scope": "Domeniu de aplicare",
+          "images": "Imagini și logouri",
+          "pwa": "Aplicație web progresivă (PWA)",
+          "company": "Datele companiei"
+        },
+        "policy": {
+          "features": "Funcții",
+          "push-relays": "Relee push",
+          "recipient-directory": "Director de destinatari",
+          "sidebar-apps": "Aplicații implicite în bara laterală",
+          "restrictions": "Setări blocate"
+        },
+        "organisation": {
+          "scopes": "Domenii și grupuri",
+          "effective": "Politica aplicată",
+          "policy-file": "Fișierul de politică"
+        },
+        "org-signatures": {
+          "signature": "Semnătură",
+          "details": "Datele utilizatorului",
+          "disclaimer": "Declinarea responsabilității"
+        },
+        "org-templates": {
+          "library": "Șabloanele organizației",
+          "user-templates": "Șabloane personale și de echipă",
+          "vacation-templates": "Răspunsuri de absență"
+        },
+        "org-security": {
+          "external": "E-mailuri externe",
+          "phishing": "Raportări de phishing",
+          "sessions": "Sesiuni",
+          "third-party": "Trafic către terți"
+        },
+        "org-sharing": {
+          "shared-tags": "Etichete partajate",
+          "delegates": "Delegați",
+          "recovery": "Recuperarea elementelor șterse"
+        },
+        "org-labels": {
+          "labels": "Etichete de clasificare"
+        },
+        "org-proofreading": {
+          "proofreading": "Corectură"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Căsuțe de echipă"
+        },
+        "org-calendars": {
+          "company-calendars": "Calendarele companiei",
+          "free-busy": "Partajarea disponibilității",
+          "out-of-office": "Absență"
+        },
+        "org-notices": {
+          "announcement": "Anunț",
+          "retention": "Coș de gunoi și Spam"
+        },
+        "org-devices": {
+          "devices": "Descărcări, imprimare și notificări",
+          "offline": "Mod offline",
+          "registered": "Dispozitive înregistrate"
+        },
+        "plugins": {
+          "policy": "Pluginuri pentru utilizatori",
+          "approvals": "Cereri de aprobare",
+          "installed": "Pluginuri instalate"
+        },
+        "themes": {
+          "installed": "Teme instalate",
+          "policy": "Politica temelor",
+          "offered": "Oferite utilizatorilor"
+        },
+        "version": {
+          "status": "Stare",
+          "schedule": "Program",
+          "source": "Sursă"
+        },
+        "telemetry": {
+          "status": "Stare",
+          "accounts": "Activitatea conturilor",
+          "endpoint": "Endpoint",
+          "payload": "Previzualizarea datelor"
+        },
+        "monitoring": {
+          "errors": "Raportarea erorilor",
+          "errors-today": "Erori astăzi",
+          "metrics": "Metrici",
+          "health": "Verificări de stare",
+          "tracing": "Urmărire"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Schimbă parola",
+      "sign_out": "Deconectare de la administrare",
+      "no_results": "Niciun rezultat",
+      "read_only_title": "Configurația este doar pentru citire",
+      "read_only_body": "ADMIN_CONFIG_READONLY este setat, așa că puteți vedea setările aici, dar nu puteți salva modificări. Modificați-le în schimb în fișierele de configurare montate sau în mediu.",
+      "pending_approvals": "{count, plural, one {# plugin așteaptă aprobarea} few {# pluginuri așteaptă aprobarea} other {# de pluginuri așteaptă aprobarea}}",
+      "loading_panel": "Se încarcă panoul de administrare…",
+      "auth_failed": "Autentificarea de administrator a eșuat"
+    },
+    "common": {
+      "revert": "Resetare la valoarea implicită",
+      "source_env": "Setat în mediu",
+      "source_admin": "Setat în acest panou",
+      "on": "Activat",
+      "off": "Dezactivat",
+      "unsaved_changes": "Modificări nesalvate",
+      "discard": "Renunță",
+      "save_changes": "Salvează modificările"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
+      "warning_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
+      "accounts": "Conturi",
+      "active_this_week": "Active săptămâna aceasta: {count}",
+      "plugins": "Pluginuri",
+      "awaiting_approval": "În așteptarea aprobării: {count}",
+      "themes": "Teme",
+      "version": "Versiune",
+      "up_to_date": "La zi",
+      "update_available": "v{version} disponibilă",
+      "server": "Server",
+      "application": "Aplicație",
+      "storage": "Stocare",
+      "storage_local": "Fișiere locale pe acest server",
+      "storage_unreachable": "Stocare partajată, inaccesibilă",
+      "storage_shared": "{count, plural, one {Stocare partajată, # instanță s-a raportat în ultimul minut} few {Stocare partajată, # instanțe s-au raportat în ultimul minut} other {Stocare partajată, # de instanțe s-au raportat în ultimul minut}}",
+      "jmap_server": "Server JMAP",
+      "last_login": "Ultima conectare a administratorului",
+      "never": "Niciodată",
+      "settings_sync": "Sincronizarea setărilor",
+      "settings_sync_description": "Sincronizați setările utilizatorilor între dispozitive",
+      "oauth": "OAuth",
+      "oauth_description": "Furnizor de autentificare OAuth",
+      "stalwart": "Integrare Stalwart",
+      "stalwart_description": "Funcțiile serverului de e-mail Stalwart",
+      "recent_activity": "Activitate recentă",
+      "no_activity": "Nicio activitate înregistrată încă",
+      "all_entries": "Toate intrările"
+    },
+    "org": {
+      "applies_to": "Se aplică la",
+      "everyone": "Toți",
+      "manage_scopes": "Gestionează domeniile și grupurile",
+      "scope_note": "Modificările de aici se aplică doar pentru {scope}. Setările pe care acest domeniu sau grup nu le modifică vin de la Toți.",
+      "matches_nobody": "nu include încă pe nimeni",
+      "everyone_value": "Toți:",
+      "inherited_value": "De la Toți:",
+      "use_everyone": "Folosește valoarea de la Toți",
+      "lock": "Blochează",
+      "hide": "Ascunde",
+      "restriction_hidden": "ascuns",
+      "restriction_locked": "blocat",
+      "restriction_limited": "limitat la {values}",
+      "restriction_free": "utilizatorii aleg",
+      "loading": "Se încarcă",
+      "save": "Salvare",
+      "save_note": "Utilizatorii primesc modificarea în cel mult 15 minute"
+    }
   }
 }

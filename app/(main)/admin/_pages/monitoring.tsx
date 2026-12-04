@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/browser-navigation';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { SettingsSection, SectionNav } from '@/components/settings/settings-section';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -11,6 +11,7 @@ import { AdminSaveBar } from '@/components/admin/save-bar';
 import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigTextItem, ConfigNote } from '@/components/admin/config-items';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface ConfigEntry {
   value?: unknown;
@@ -35,11 +36,11 @@ interface MonitoringState {
   tracing?: { configured: boolean; active: boolean; endpointHost: string | null };
 }
 
-const PAGE = adminPageDef('monitoring');
 const KEYS = ['errorReportingDsn', 'errorReportingSampleRate', 'errorReportingEnvironment'] as const;
 const DOCS = 'https://bulwarkmail.org/docs/deployment/monitoring';
 
 export function MonitoringPage() {
+  const nav = useAdminNavText();
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [state, setState] = useState<MonitoringState | null>(null);
   const [edits, setEdits] = useState<Record<string, unknown>>({});
@@ -113,7 +114,7 @@ export function MonitoringPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+        <AdminPageHeader title={nav.page('monitoring')} description={nav.description('monitoring')} />
         <AdminBodySkeleton status="Loading" />
       </div>
     );
@@ -123,11 +124,11 @@ export function MonitoringPage() {
 
   return (
     <div>
-      <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+      <AdminPageHeader title={nav.page('monitoring')} description={nav.description('monitoring')} />
       <div className="space-y-10">
         <SectionNav />
 
-        <SettingsSection id="errors" title="Error reporting">
+        <SettingsSection id="errors" title={nav.section('monitoring', 'errors')}>
           <ConfigNote>
             Send errors from browsers and from this server to your own error tracker: Bugsink, GlitchTip or
             Sentry. Off while the address is empty. Message text, addresses, file names, tokens and URLs are
@@ -138,7 +139,7 @@ export function MonitoringPage() {
           <ConfigTextItem label="Environment" configKey="errorReportingEnvironment" value={currentValue('errorReportingEnvironment')} source={config.errorReportingEnvironment?.source} onChange={handleChange} onRevert={handleRevert} placeholder="production" />
         </SettingsSection>
 
-        <SettingsSection id="errors-today" title="Errors today">
+        <SettingsSection id="errors-today" title={nav.section('monitoring', 'errors-today')}>
           {!state?.collecting ? (
             <ConfigNote>
               Not counting errors. Counting starts when an error reporting address is set, the metrics
@@ -167,7 +168,7 @@ export function MonitoringPage() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="metrics" title="Metrics">
+        <SettingsSection id="metrics" title={nav.section('monitoring', 'metrics')}>
           <p className="text-sm">
             {state?.metrics?.enabled
               ? <>On. Prometheus scrapes <code className="font-mono">/api/metrics</code> on each replica with the token as a bearer token.</>
@@ -179,14 +180,14 @@ export function MonitoringPage() {
           </ConfigNote>
         </SettingsSection>
 
-        <SettingsSection id="health" title="Health checks">
+        <SettingsSection id="health" title={nav.section('monitoring', 'health')}>
           <ul className="space-y-1 text-sm">
             <li><code className="font-mono">/api/health/live</code>: the process answers. For liveness probes and the Docker health check.</li>
             <li><code className="font-mono">/api/health/ready</code>: config loaded, data dirs writable, Stalwart reachable. For readiness probes.</li>
           </ul>
         </SettingsSection>
 
-        <SettingsSection id="tracing" title="Tracing">
+        <SettingsSection id="tracing" title={nav.section('monitoring', 'tracing')}>
           <p className="text-sm">
             {state?.tracing?.active
               ? <>On. Spans go to <code className="font-mono">{state.tracing.endpointHost ?? 'the OTLP endpoint'}</code> over OTLP/HTTP.</>

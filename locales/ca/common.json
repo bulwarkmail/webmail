@@ -8764,5 +8764,241 @@
   "admin_access": {
     "label": "Els superusuaris d’aquest servidor poden obrir el tauler d’administració",
     "help": "Els superusuaris d’aquest servidor inicien la sessió al tauler d’administració sense la contrasenya d’administrador, com els del servidor JMAP principal. Activa-ho només per a un servidor que gestionis tu mateix."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Usuaris",
+        "extensions": "Extensions",
+        "system": "Sistema"
+      },
+      "labels": {
+        "dashboard": "Resum",
+        "settings": "Servidor",
+        "auth": "Autenticació",
+        "branding": "Marca",
+        "policy": "Funcions i configuració",
+        "organisation": "Dominis i grups",
+        "org-signatures": "Signatures",
+        "org-templates": "Plantilles",
+        "org-security": "Seguretat",
+        "org-sharing": "Compartició",
+        "org-labels": "Classificació",
+        "org-proofreading": "Correcció",
+        "org-team-mailboxes": "Bústies d'equip",
+        "org-calendars": "Calendaris",
+        "org-notices": "Avisos",
+        "org-devices": "Dispositius",
+        "plugins": "Connectors",
+        "themes": "Temes",
+        "marketplace": "Mercat",
+        "version": "Actualitzacions",
+        "telemetry": "Estadístiques d'ús",
+        "monitoring": "Monitoratge",
+        "logs": "Registre d'auditoria"
+      },
+      "descriptions": {
+        "dashboard": "Què executa aquest Bulwark i què requereix atenció",
+        "settings": "Com es connecta aquest Bulwark i què ofereix la pàgina d'inici de sessió",
+        "auth": "OAuth, inici de sessió únic, accés d'administració i seguretat de la sessió",
+        "branding": "Logotips, colors i dades de l'empresa, per domini si cal",
+        "policy": "Quines funcions tenen els usuaris, quins paràmetres poden canviar i amb què comencen, per a tothom o per a un domini o grup",
+        "organisation": "Doneu a alguns dominis o grups la seva pròpia configuració, vegeu què s'aplica a un usuari i manteniu la política en un sol fitxer",
+        "org-signatures": "La signatura i l'avís legal que porta cada missatge",
+        "org-templates": "Plantilles que tots els usuaris poden triar i què poden conservar els usuaris pel seu compte",
+        "org-security": "Avisos sobre el correu des de fora i cap a fora de l'organització, informes de pesca de credencials, temps de tancament de sessió i connexions externes",
+        "org-sharing": "Etiquetes a les bústies compartides, delegats i recuperació d'elements suprimits",
+        "org-labels": "Etiquetes com Intern o Confidencial que els usuaris trien en escriure i que arriben amb el missatge",
+        "org-proofreading": "Revisió d'ortografia i gramàtica mentre els usuaris escriuen: obligatòria, desactivada o a la seva elecció",
+        "org-team-mailboxes": "Notes i assignacions a les bústies que comparteix un grup",
+        "org-calendars": "Calendaris d'empresa que veuen tots els usuaris, compartició de disponibilitat i absències al calendari",
+        "org-notices": "Un avís a totes les aplicacions i quant de temps guarden el correu la Paperera i el Correu brossa",
+        "org-devices": "Què poden desar, imprimir o conservar els usuaris als seus dispositius",
+        "plugins": "Connectors instal·lats per a tots els usuaris i què poden instal·lar els usuaris pel seu compte",
+        "themes": "Temes instal·lats per a tots els usuaris, valors predeterminats i què poden triar els usuaris",
+        "marketplace": "Connectors i temes del directori d'extensions",
+        "version": "La versió en execució i la comprovació d'actualitzacions cada hora",
+        "telemetry": "El senyal diari anònim, desactivat si no l'activeu",
+        "monitoring": "Informes d'errors, mètriques, comprovacions d'estat i traçabilitat per a les vostres eines",
+        "logs": "Qui ha canviat què en aquest tauler i quan"
+      },
+      "sections": {
+        "settings": {
+          "general": "General",
+          "login": "Pàgina d'inici de sessió",
+          "servers": "Servidors JMAP",
+          "wopi": "Edició de documents",
+          "bimi": "Logotips de marca",
+          "sender-check": "Comprovació del remitent",
+          "logging": "Registre",
+          "sync": "Sincronització de la configuració"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Inici de sessió únic",
+          "admin-access": "Accés d'administració",
+          "session": "Sessió i seguretat"
+        },
+        "branding": {
+          "scope": "Àmbit",
+          "images": "Imatges i logotips",
+          "pwa": "Progressive Web App",
+          "company": "Dades de l'empresa"
+        },
+        "policy": {
+          "features": "Funcions",
+          "push-relays": "Repetidors push",
+          "recipient-directory": "Directori de destinataris",
+          "sidebar-apps": "Aplicacions predeterminades de la barra lateral",
+          "restrictions": "Paràmetres bloquejats"
+        },
+        "organisation": {
+          "scopes": "Dominis i grups",
+          "effective": "Política efectiva",
+          "policy-file": "Fitxer de política"
+        },
+        "org-signatures": {
+          "signature": "Signatura",
+          "details": "Dades de l'usuari",
+          "disclaimer": "Avís legal"
+        },
+        "org-templates": {
+          "library": "Biblioteca de l'organització",
+          "user-templates": "Plantilles personals i d'equip",
+          "vacation-templates": "Respostes d'absència"
+        },
+        "org-security": {
+          "external": "Correu extern",
+          "phishing": "Informes de pesca de credencials",
+          "sessions": "Sessions",
+          "third-party": "Trànsit de tercers"
+        },
+        "org-sharing": {
+          "shared-tags": "Etiquetes compartides",
+          "delegates": "Delegats",
+          "recovery": "Recupera elements suprimits"
+        },
+        "org-labels": {
+          "labels": "Etiquetes de classificació"
+        },
+        "org-proofreading": {
+          "proofreading": "Correcció"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Bústies d'equip"
+        },
+        "org-calendars": {
+          "company-calendars": "Calendaris d'empresa",
+          "free-busy": "Compartició de disponibilitat",
+          "out-of-office": "Absència"
+        },
+        "org-notices": {
+          "announcement": "Avís",
+          "retention": "Paperera i Correu brossa"
+        },
+        "org-devices": {
+          "devices": "Baixades, impressió i notificacions",
+          "offline": "Mode sense connexió",
+          "registered": "Dispositius registrats"
+        },
+        "plugins": {
+          "policy": "Connectors per als usuaris",
+          "approvals": "Sol·licituds d'aprovació",
+          "installed": "Connectors instal·lats"
+        },
+        "themes": {
+          "installed": "Temes instal·lats",
+          "policy": "Política de temes",
+          "offered": "Oferts als usuaris"
+        },
+        "version": {
+          "status": "Estat",
+          "schedule": "Programació",
+          "source": "Origen"
+        },
+        "telemetry": {
+          "status": "Estat",
+          "accounts": "Activitat dels comptes",
+          "endpoint": "Punt final",
+          "payload": "Previsualització de les dades"
+        },
+        "monitoring": {
+          "errors": "Informes d'errors",
+          "errors-today": "Errors d'avui",
+          "metrics": "Mètriques",
+          "health": "Comprovacions d'estat",
+          "tracing": "Traçabilitat"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Canvia la contrasenya",
+      "sign_out": "Tanca la sessió d'administració",
+      "no_results": "No hi ha coincidències",
+      "read_only_title": "La configuració és de només lectura",
+      "read_only_body": "ADMIN_CONFIG_READONLY està definit, de manera que podeu veure la configuració aquí però no desar canvis. Canvieu-la als fitxers de configuració muntats o a l'entorn.",
+      "pending_approvals": "{count, plural, one {# connector pendent d'aprovació} other {# connectors pendents d'aprovació}}",
+      "loading_panel": "S'està carregant el tauler d'administració…",
+      "auth_failed": "Ha fallat l'autenticació d'administració"
+    },
+    "common": {
+      "revert": "Restableix el valor per defecte",
+      "source_env": "Definit a l'entorn",
+      "source_admin": "Definit en aquest tauler",
+      "on": "Activat",
+      "off": "Desactivat",
+      "unsaved_changes": "Canvis sense desar",
+      "discard": "Descarta",
+      "save_changes": "Desa els canvis"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET no està definit o fa servir un valor per defecte. Les sessions no són segures.",
+      "warning_admin_password": "ADMIN_PASSWORD encara està definit a les variables d'entorn. Suprimiu-lo, el hash ja està desat de manera segura.",
+      "accounts": "Comptes",
+      "active_this_week": "{count} actius aquesta setmana",
+      "plugins": "Connectors",
+      "awaiting_approval": "{count} pendents d'aprovació",
+      "themes": "Temes",
+      "version": "Versió",
+      "up_to_date": "Actualitzat",
+      "update_available": "v{version} disponible",
+      "server": "Servidor",
+      "application": "Aplicació",
+      "storage": "Emmagatzematge",
+      "storage_local": "Fitxers locals en aquest servidor",
+      "storage_unreachable": "Magatzem compartit, no accessible",
+      "storage_shared": "{count, plural, one {Magatzem compartit, # instància s'ha registrat durant l'últim minut} other {Magatzem compartit, # instàncies s'han registrat durant l'últim minut}}",
+      "jmap_server": "Servidor JMAP",
+      "last_login": "Últim inici de sessió d'administració",
+      "never": "Mai",
+      "settings_sync": "Sincronització de la configuració",
+      "settings_sync_description": "Sincronitza la configuració dels usuaris entre dispositius",
+      "oauth": "OAuth",
+      "oauth_description": "Proveïdor d'autenticació OAuth",
+      "stalwart": "Integració amb Stalwart",
+      "stalwart_description": "Funcions del servidor de correu Stalwart",
+      "recent_activity": "Activitat recent",
+      "no_activity": "Encara no s'ha registrat cap activitat",
+      "all_entries": "Totes les entrades"
+    },
+    "org": {
+      "applies_to": "S'aplica a",
+      "everyone": "Tothom",
+      "manage_scopes": "Gestiona dominis i grups",
+      "scope_note": "Els canvis d'aquí només s'apliquen a {scope}. La configuració que aquest àmbit no canvia ve de Tothom.",
+      "matches_nobody": "encara no inclou ningú",
+      "everyone_value": "Tothom:",
+      "inherited_value": "De Tothom:",
+      "use_everyone": "Fes servir el valor de Tothom",
+      "lock": "Bloqueja",
+      "hide": "Amaga",
+      "restriction_hidden": "amagat",
+      "restriction_locked": "bloquejat",
+      "restriction_limited": "limitat a {values}",
+      "restriction_free": "ho trien els usuaris",
+      "loading": "S'està carregant",
+      "save": "Desa",
+      "save_note": "Els usuaris reben el canvi en 15 minuts"
+    }
   }
 }
