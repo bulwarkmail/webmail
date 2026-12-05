@@ -20,8 +20,9 @@ import { purgeStoreFiles } from '@/lib/store/client/purge';
  * `locale-storage`, the Files view settings) and `template-storage`. With
  * settings sync off they exist only here, so deleting them would destroy
  * the user's own work rather than a cache. With sync on, the settings store
- * resets settings and templates itself (forgetSyncedSettings). Also
- * `webmail_usernames`, the login form's suggestions.
+ * resets settings, templates and the picked theme itself
+ * (forgetSyncedSettings). Also `webmail_usernames`, the login form's
+ * suggestions.
  */
 const SIGNED_OUT_STORAGE_KEYS = [
   'email-snapshot',

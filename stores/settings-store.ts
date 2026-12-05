@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { densityVarsFor, isDensity, type Density } from '@/lib/density';
 import { persist } from 'zustand/middleware';
-import { useThemeStore } from './theme-store';
+import { syncedThemePick, useThemeStore } from './theme-store';
 import { useLocaleStore } from './locale-store';
 import { usePolicyStore } from './policy-store';
 import type { SettingsPolicy, SettingRestriction } from '@/lib/admin/types';
@@ -285,6 +285,24 @@ function clearLocalStamps(): void {
 }
 
 const SYNC_DEBOUNCE_MS = 2000;
+
+/** The picked theme in a settings blob; null when the blob doesn't carry one. */
+function readThemePick(settings: unknown): { activeThemeId: string | null; themeChoiceMade: boolean } | null {
+  if (!isPlainRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
+  const id = settings.activeThemeId;
+  return {
+    activeThemeId: typeof id === 'string' && id.length > 0 && id.length <= 200 ? id : null,
+    themeChoiceMade: settings.themeChoiceMade,
+  };
+}
+
+/**
+ * A theme picked here before the account's settings kept the pick: the
+ * server copy doesn't know it yet, and a sign-out would lose it.
+ */
+function themePickAhead(settings: unknown): boolean {
+  return readThemePick(settings) === null && syncedThemePick().themeChoiceMade;
+}
 // Browsers refuse a keepalive request body over 64 KiB.
 const KEEPALIVE_MAX_BYTES = 60 * 1024;
 
@@ -1868,6 +1886,9 @@ export const useSettingsStore = create<SettingsState>()(
         try {
           set(defaults as Partial<SettingsState>);
           templateSyncBridge?.applySyncedState([], {}, { merge: false });
+          // The theme the account picked is in its settings too: the sign-in
+          // page and the next account get the operator's theme.
+          useThemeStore.getState().resetThemePick();
           // A new account starts from this instance's defaults (#1248).
           applyAdminPolicyPatch();
         } finally {
@@ -2113,6 +2134,8 @@ export const useSettingsStore = create<SettingsState>()(
           // Cross-store settings
           theme: useThemeStore.getState().theme,
           themeChosen: useThemeStore.getState().themeChosen,
+          // The picked theme: activeThemeId and themeChoiceMade.
+          ...syncedThemePick(),
           locale: useLocaleStore.getState().locale,
           ...(calendarViewSyncBridge ? { calendarView: calendarViewSyncBridge.get() } : {}),
           // Omitted entirely (rather than emitted empty) if the bridge has
@@ -2440,6 +2463,14 @@ export const useSettingsStore = create<SettingsState>()(
             takeOverStamp('theme');
             takeOverStamp('themeChosen');
           }
+          // The picked theme. A blob from before it was kept there has no
+          // themeChoiceMade and leaves the theme of this browser as it is.
+          const themePick = readThemePick(settings);
+          if (themePick && !keepsLocal('activeThemeId')) {
+            useThemeStore.getState().applySyncedThemePick(themePick);
+            takeOverStamp('activeThemeId');
+            takeOverStamp('themeChoiceMade');
+          }
           if (settings.locale && !keepsLocal('locale')) {
             useLocaleStore.getState().setLocale(settings.locale);
             takeOverStamp('locale');
@@ -2471,6 +2502,7 @@ export const useSettingsStore = create<SettingsState>()(
           // only a file import the user picked is an import.
           if (!opts?.serverAccountId) {
             if (settings.theme) imported.push('theme');
+            if (themePick) imported.push('activeThemeId');
             if (settings.locale) imported.push('locale');
             if (settings.templates !== undefined) imported.push('templates');
             void settingsHooks.onSettingsImport.emit({ keys: imported });
@@ -2674,7 +2706,7 @@ export const useSettingsStore = create<SettingsState>()(
             if (heldByOther) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
             writeSettingsOwner(accountId);
             forgetSignedOutChoices();
-            pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges();
+            pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
             return false;
           }
           if (settings && typeof settings === 'object') {
@@ -2694,7 +2726,7 @@ export const useSettingsStore = create<SettingsState>()(
             writeSettingsOwner(accountId);
             forgetSignedOutChoices();
             // Changes kept over the server copy go up now.
-            pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges();
+            pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
             syncLog('Settings loaded from server successfully');
             void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
             // The per-account preferred sender identity (#507) is re-applied by
@@ -3168,6 +3200,15 @@ if (typeof window !== 'undefined') {
   useThemeStore.subscribe((state, prev) => {
     if (stampsPaused() || !state.themeChosen) return;
     if (state.theme !== prev.theme || state.themeChosen !== prev.themeChosen) markLocalChange(['theme', 'themeChosen']);
+  });
+  // The theme the user picks. One the operator puts in place is no pick.
+  useThemeStore.subscribe((state, prev) => {
+    if (stampsPaused()) return;
+    const pick = syncedThemePick(state);
+    const before = syncedThemePick(prev);
+    if (pick.activeThemeId !== before.activeThemeId || pick.themeChoiceMade !== before.themeChoiceMade) {
+      markLocalChange(['activeThemeId', 'themeChoiceMade']);
+    }
   });
   useLocaleStore.subscribe((state, prev) => {
     if (stampsPaused() || state.locale === prev.locale) return;

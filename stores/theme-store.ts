@@ -59,6 +59,13 @@ interface ThemeState {
    * do, the theme policy's defaultThemeId applies.
    */
   themeChoiceMade: boolean;
+  /**
+   * The theme the account's settings name that this browser can't show yet:
+   * an admin theme still being downloaded, or one installed from a file in
+   * another browser. It becomes the active theme once it is installed here,
+   * and stays the account's pick until the user picks another.
+   */
+  awaitedThemeId: string | null;
 
   /** `chosen: false` sets a mode the user did not pick (a synced one they never chose). */
   setTheme: (theme: Theme, opts?: { chosen?: boolean }) => void;
@@ -78,6 +85,14 @@ interface ThemeState {
   uninstallTheme: (id: string) => void;
   /** `chosen: false` switches without counting it as the user's pick (an admin forcing or disabling a theme). */
   activateTheme: (id: string | null, opts?: { chosen?: boolean }) => void;
+  /** Takes over the pick the account's settings carry (a server copy, a settings file). */
+  applySyncedThemePick: (pick: SyncedThemePick) => void;
+  /**
+   * Forgets the pick, so the operator's theme shows again: for the sign-in
+   * page and the next person at this browser, once the pick is in the
+   * account's settings.
+   */
+  resetThemePick: () => void;
   syncServerThemes: () => Promise<void>;
   /**
    * Before signing in (#1846): installs the admin theme the policy names
@@ -87,7 +102,32 @@ interface ThemeState {
   syncSignInTheme: () => Promise<void>;
 }
 
-type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'installedThemes'>;
+type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId' | 'installedThemes'>;
+
+/** The user's theme pick as the account's settings keep it (stores/settings-store.ts). */
+export interface SyncedThemePick {
+  /** null is Default. Means nothing while `themeChoiceMade` is false. */
+  activeThemeId: string | null;
+  themeChoiceMade: boolean;
+}
+
+/**
+ * The pick of `state` for the account's settings. A theme the operator put
+ * in place (the policy's default, a forced one) is no pick, and a pick this
+ * browser is still waiting for goes back up as it came.
+ */
+export function syncedThemePick(
+  state: Pick<ThemeState, 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId'> = useThemeStore.getState(),
+): SyncedThemePick {
+  if (state.awaitedThemeId) return { activeThemeId: state.awaitedThemeId, themeChoiceMade: true };
+  return { activeThemeId: state.themeChoiceMade ? state.activeThemeId : null, themeChoiceMade: state.themeChoiceMade };
+}
+
+/** Installed here and not switched off by the theme policy. */
+function isThemeUsable(id: string, installedThemes: InstalledTheme[]): boolean {
+  const theme = installedThemes.find((t) => t.id === id);
+  return !!theme && !usePolicyStore.getState().isThemeDisabled(id, !!theme.builtIn);
+}
 
 const getSystemTheme = (): 'light' | 'dark' => {
   if (typeof window === 'undefined') return 'light';
@@ -129,6 +169,7 @@ export const useThemeStore = create<ThemeState>()(
       installedThemes: [...BUILTIN_THEMES],
       activeThemeId: null,
       themeChoiceMade: false,
+      awaitedThemeId: null,
 
       setTheme: (requested, opts) => {
         const themeChosen = opts?.chosen ?? true;
@@ -342,6 +383,7 @@ export const useThemeStore = create<ThemeState>()(
         if (preview) await pluginStorage.savePreview(manifest.id, preview);
 
         set({ installedThemes: [...installedThemes, theme] });
+        activateAwaitedTheme();
         return { success: true, warnings: [...result.warnings, ...sanitized.warnings] };
       },
 
@@ -371,7 +413,8 @@ export const useThemeStore = create<ThemeState>()(
 
       activateTheme: (id: string | null, opts) => {
         const { installedThemes, resolvedTheme } = get();
-        const themeChoiceMade = (opts?.chosen ?? true) || get().themeChoiceMade;
+        const chosen = opts?.chosen ?? true;
+        const themeChoiceMade = chosen || get().themeChoiceMade;
         const forcedThemeId = getForcedThemeId(installedThemes);
 
         if (forcedThemeId && id !== forcedThemeId) {
@@ -383,10 +426,14 @@ export const useThemeStore = create<ThemeState>()(
           return;
         }
 
+        // A pick replaces the one this browser was still waiting for, in the
+        // same step: in between, the state would read as "no pick".
+        const awaitedThemeId = chosen ? null : get().awaitedThemeId;
+
         if (id === null) {
           removeThemeCSS();
           removeThemeSkinCSS();
-          set({ activeThemeId: null, themeChoiceMade });
+          set({ activeThemeId: null, themeChoiceMade, awaitedThemeId });
           return;
         }
 
@@ -406,12 +453,47 @@ export const useThemeStore = create<ThemeState>()(
               ),
             }));
           });
-          set({ activeThemeId: id, themeChoiceMade });
+          set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
           return;
         }
 
         applyCustomThemeCSS(theme, resolvedTheme);
-        set({ activeThemeId: id, themeChoiceMade });
+        set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
+      },
+
+      applySyncedThemePick: ({ activeThemeId: id, themeChoiceMade }) => {
+        if (!themeChoiceMade) {
+          get().resetThemePick();
+          return;
+        }
+        // Not here yet, or a forced theme is in its place: the pick waits.
+        const forcedThemeId = getForcedThemeId(get().installedThemes);
+        if (id !== null && (!isThemeUsable(id, get().installedThemes) || (forcedThemeId && forcedThemeId !== id))) {
+          set({ awaitedThemeId: id });
+          return;
+        }
+        if (get().themeChoiceMade && get().activeThemeId === id) {
+          set({ awaitedThemeId: null });
+          return;
+        }
+        get().activateTheme(id);
+      },
+
+      resetThemePick: () => {
+        set({ themeChoiceMade: false, awaitedThemeId: null });
+        const { installedThemes, activeThemeId } = get();
+        if (getForcedThemeId(installedThemes)) return;
+        const defaultId = usePolicyStore.getState().policy.themePolicy?.defaultThemeId;
+        if (defaultId && installedThemes.some((t) => t.id === defaultId)) {
+          get().applyThemePolicyDefault();
+          return;
+        }
+        // No default, or an admin theme the next server sync brings.
+        if (activeThemeId) {
+          removeThemeCSS();
+          removeThemeSkinCSS();
+          set({ activeThemeId: null });
+        }
       },
 
       syncServerThemes: async () => {
@@ -472,6 +554,7 @@ export const useThemeStore = create<ThemeState>()(
         themeChosen: state.themeChosen,
         activeThemeId: state.activeThemeId,
         themeChoiceMade: state.themeChoiceMade,
+        awaitedThemeId: state.awaitedThemeId,
         // Store theme metadata but NOT full CSS / skin (those go in IndexedDB)
         installedThemes: state.installedThemes.map(t => ({
           ...t,
@@ -589,6 +672,16 @@ function applyCustomThemeCSS(theme: InstalledTheme, resolvedTheme: 'light' | 'da
     .catch(() => {
       // Hook failures are tracked by the hook bus; nothing to do here.
     });
+}
+
+/** The account's pick got installed here in the meantime: it becomes the active theme. */
+function activateAwaitedTheme(): void {
+  const { awaitedThemeId, installedThemes, activateTheme } = useThemeStore.getState();
+  if (!awaitedThemeId || !isThemeUsable(awaitedThemeId, installedThemes)) return;
+  // While a theme is forced the pick keeps waiting.
+  const forcedThemeId = getForcedThemeId(installedThemes);
+  if (forcedThemeId && forcedThemeId !== awaitedThemeId) return;
+  activateTheme(awaitedThemeId);
 }
 
 /**
@@ -727,6 +820,8 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
   set(state => ({
     installedThemes: dedupeInstalledThemes(state.installedThemes),
   }));
+
+  activateAwaitedTheme();
 
   const forcedThemeId = getForcedThemeId(get().installedThemes);
   if (forcedThemeId && get().activeThemeId !== forcedThemeId) {
