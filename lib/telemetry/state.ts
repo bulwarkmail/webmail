@@ -103,8 +103,18 @@ function readFailed(err: unknown): TelemetryStateFile {
   return { ...DEFAULTS };
 }
 
+// Once per process: the read that hits this runs on every page load.
+let warnedDefaultNotStored = false;
+function warnDefaultNotStored(err: unknown): void {
+  if (warnedDefaultNotStored) return;
+  warnedDefaultNotStored = true;
+  logger.warn('telemetry: the telemetry folder is not writable, the default state was not stored', {
+    error: err instanceof Error ? err.message : String(err),
+  });
+}
+
 /**
- * The state with its stored version (null when it couldn't be read), for a
+ * The state with its stored version (null when it couldn't be read or stored), for a
  * compare-and-set. Throws StoreUnavailableError when the shared store is down.
  */
 export async function loadStateVersioned(): Promise<{ state: TelemetryStateFile; version: string | null }> {
@@ -127,7 +137,17 @@ export async function loadStateVersioned(): Promise<{ state: TelemetryStateFile;
   // instance id and (lack of) consent are stable across restarts. The admin
   // can opt in later via the UI or the BULWARK_TELEMETRY env var.
   const fresh: TelemetryStateFile = { ...DEFAULTS };
-  const written = await docs.put(STATE_DOC, serialize(fresh), { ifVersion: null });
+  let written;
+  try {
+    written = await docs.put(STATE_DOC, serialize(fresh), { ifVersion: null });
+  } catch (err) {
+    if (isStoreUnavailable(err)) throw err;
+    // A telemetry folder this process can't write to (a volume owned by
+    // another user) must not fail the read: /api/config asks for the consent
+    // on every page load. The defaults are what the file would have said.
+    warnDefaultNotStored(err);
+    return { state: fresh, version: null };
+  }
   if (written.ok) return { state: fresh, version: written.version };
   // Another replica created it first.
   return written.current

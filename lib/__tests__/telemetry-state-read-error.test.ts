@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/admin/third-party-mode', () => ({ isNoThirdPartyTrafficOn: async () => false }));
 
+// A telemetry folder the process may not write to, as in a container run as
+// a user the folder doesn't belong to: every write is refused with EACCES.
+const disk = vi.hoisted(() => ({ readOnly: false }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs/promises')>();
+  const writeFile: typeof real.writeFile = async (file, ...rest) => {
+    if (disk.readOnly) {
+      throw Object.assign(new Error(`EACCES: permission denied, open '${String(file)}'`), { code: 'EACCES', errno: -13, syscall: 'open' });
+    }
+    return real.writeFile(file, ...rest);
+  };
+  return { ...real, default: { ...real, writeFile }, writeFile };
+});
+
 let dir: string;
 
 beforeEach(() => {
@@ -20,6 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  disk.readOnly = false;
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -54,5 +69,24 @@ describe('telemetry state that cannot be read', () => {
     const { loadState } = await import('@/lib/telemetry/state');
     expect((await loadState()).consent).toBe('off');
     expect(JSON.parse(readFileSync(path.join(dir, 'state.json'), 'utf8')).consent).toBe('off');
+  });
+
+  // The login page's /api/config asks for the consent on every load; a
+  // refused write answered it with a 500 and "The webmail is not set up
+  // correctly".
+  it('answers with the defaults when the folder is not writable', async () => {
+    const { effectiveConsent, effectiveErrorsConsent, loadStateVersioned } = await import('@/lib/telemetry/state');
+    vi.stubEnv('BULWARK_TELEMETRY', 'off');
+    disk.readOnly = true;
+
+    expect(await loadStateVersioned()).toMatchObject({ state: { consent: 'off' }, version: null });
+    expect(await effectiveConsent()).toMatchObject({ consent: 'off', source: 'env' });
+    expect((await effectiveErrorsConsent()).consent).toBe('off');
+    expect(existsSync(path.join(dir, 'state.json'))).toBe(false);
+
+    // Writable again (the volume's owner was fixed): the state is stored.
+    disk.readOnly = false;
+    expect((await loadStateVersioned()).version).not.toBeNull();
+    expect(existsSync(path.join(dir, 'state.json'))).toBe(true);
   });
 });
