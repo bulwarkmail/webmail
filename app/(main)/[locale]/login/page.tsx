@@ -2029,7 +2029,13 @@ function LoginPageContent() {
                       setTotpCode("");
                       setAccessToken("");
                       clearError();
-                      if (oauthOnly && !passwordFallbackMode) setSsoForAccount(account.id);
+                      if (oauthOnly && !passwordFallbackMode) {
+                        // A kept password account has a password form to
+                        // return to; only an account that signed in at the
+                        // provider has to go through SSO again.
+                        if (account.authMode === 'oauth' || !passwordFallbackAvailable) setSsoForAccount(account.id);
+                        else setPasswordFallbackMode(true);
+                      }
                     }}>{tSidebar("sign_in_again")}</Button>
                     <Button type="button" variant="ghost" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} aria-label={t("remove_account_from_list", { username: account.username })} onClick={() => {
                       useAuthStore.getState().removeAccount(account.id);
