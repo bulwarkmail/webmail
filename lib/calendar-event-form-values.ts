@@ -4,6 +4,7 @@ import { formatTimedDuration, parseDurationParts } from "@/lib/calendar-duration
 import { addToWall, compareWall, zoneWallDurationMs } from "@/lib/event-time-zone";
 import { fromWallClock, type WallClock } from "@/lib/timezone";
 import { endInstant } from "@/lib/calendar-zoned-time";
+import { contactKeywordNames } from "@/lib/contacts/keywords";
 
 /**
  * When an event's start is edited, the end moves with it to keep the SAME
@@ -64,7 +65,7 @@ export function defaultShowAs(allDay: boolean): CalendarEvent["freeBusyStatus"] 
  * confirmed, so its status doesn't count. Pure, for testing.
  */
 export function usesMoreOptions(
-  seed: Pick<CalendarEvent, "freeBusyStatus" | "showWithoutTime" | "privacy" | "status" | "color"> | null | undefined,
+  seed: Pick<CalendarEvent, "freeBusyStatus" | "showWithoutTime" | "privacy" | "status" | "color" | "keywords"> | null | undefined,
   options: { isCopy?: boolean; attachmentCount?: number } = {},
 ): boolean {
   if (!seed) return false;
@@ -72,6 +73,7 @@ export function usesMoreOptions(
   if (seed.privacy && seed.privacy !== "public") return true;
   if (!options.isCopy && seed.status && seed.status !== "confirmed") return true;
   if (seed.color) return true;
+  if (contactKeywordNames(seed.keywords ?? undefined).length > 0) return true;
   return (options.attachmentCount ?? 0) > 0;
 }
 

@@ -544,7 +544,23 @@ export class CalendarSteps {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     return this.#withCalendarTimeZone((timeZone) => this.#listCalendarEvents(accountId, calendarIds, timeZone));
   }
-  async #listCalendarEvents(accountId: string, calendarIds: string[] | undefined, timeZone: string | undefined): Promise<CalendarEvent[]> {
+  /** The categories (keywords) the account's events have, each once (#1820). */
+  async getCalendarEventKeywords(targetAccountId?: string): Promise<string[]> {
+    const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const events = await this.#withCalendarTimeZone((timeZone) =>
+      this.#listCalendarEvents(accountId, undefined, timeZone, [...CALENDAR_EVENT_IDENTITY_PROPERTIES, 'keywords']));
+    const names = new Set<string>();
+    for (const event of events) {
+      for (const [name, on] of Object.entries(event.keywords ?? {})) if (on && name.trim()) names.add(name);
+    }
+    return [...names];
+  }
+  async #listCalendarEvents(
+    accountId: string,
+    calendarIds: string[] | undefined,
+    timeZone: string | undefined,
+    properties: readonly string[] = CALENDAR_EVENT_IDENTITY_PROPERTIES,
+  ): Promise<CalendarEvent[]> {
     // Page through the query to collect ALL ids. Callers (import UID
     // deduplication, clear-calendar, subscription refresh) rely on this being
     // the complete list; a single capped query silently hid everything past
@@ -574,7 +590,7 @@ export class CalendarSteps {
 
     if (ids.length === 0) return [];
 
-    const allEvents = await this.#fetchCalendarEventsById(accountId, ids, CALENDAR_EVENT_IDENTITY_PROPERTIES, { timeZone });
+    const allEvents = await this.#fetchCalendarEventsById(accountId, ids, properties, { timeZone });
     return (allEvents as unknown as CalendarEvent[])
       .filter((event) => !isTaskLikeObject(event as unknown as ScannedCalendarObject))
       .map((event) => normalizeCalendarEventLike(event));

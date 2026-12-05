@@ -57,6 +57,14 @@ export class DemoCalendars extends DemoDomain {
     return events;
   }
 
+  async getCalendarEventKeywords(): Promise<string[]> {
+    const names = new Set<string>();
+    for (const event of this.data.calendarEvents) {
+      for (const [name, on] of Object.entries(event.keywords ?? {})) if (on && name.trim()) names.add(name);
+    }
+    return [...names];
+  }
+
   async getCalendarEvent(id: string): Promise<CalendarEvent | null> {
     return this.data.calendarEvents.find(e => e.id === id) ?? null;
   }

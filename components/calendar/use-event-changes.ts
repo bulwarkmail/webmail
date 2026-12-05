@@ -18,7 +18,7 @@ export function useEventDiscard(
     setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, startDate, setStartDate,
     startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, allDay, setAllDay,
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status,
-    setStatus, color, setColor }: ReturnType<typeof useEventFields>,
+    setStatus, color, setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft }: ReturnType<typeof useEventFields>,
   { calendarId, setCalendarId }: ReturnType<typeof useEventCalendar>,
   { recurrence, setRecurrence, customRule, setCustomRule, setShowRecurrenceEditor }: ReturnType<typeof useRecurrenceField>,
   { useDefaultAlerts, setUseDefaultAlerts, preservedAlerts, setPreservedAlerts, alertRows,
@@ -31,10 +31,10 @@ export function useEventDiscard(
   const formState = useMemo(() => ({
     title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations,
-    freeBusyStatus, privacy, status, color, removedAttachments, pendingAttachments: pendingAttachments.map((p) => p.id),
+    freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments: pendingAttachments.map((p) => p.id),
   }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations,
-    freeBusyStatus, privacy, status, color, removedAttachments, pendingAttachments]);
+    freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments]);
   const [initialForm] = useState(formState);
   const isDirty = mode === "edit" && JSON.stringify(formState) !== JSON.stringify(initialForm);
   const { askingRef, requestClose, whenDiscarded, discardDialogProps } = useEditorDiscard(isDirty, onClose, onDirtyChange);
@@ -49,9 +49,10 @@ export function useEventDiscard(
     setUseDefaultAlerts(f.useDefaultAlerts); setAlertRows(f.alertRows); setPreservedAlerts(f.preservedAlerts); setRefreshDefaults(false);
     setAttendees(f.attendees); setSendInvitations(f.sendInvitations);
     setFreeBusyStatus(f.freeBusyStatus); setPrivacy(f.privacy); setStatus(f.status); setColor(f.color); showAsPickedRef.current = false;
+    setKeywordsStr(f.keywordsStr); setCategoryDraft("");
   }, [
-    initialForm, setAlertRows, setAllDay, setAttendees, setCalendarId, setColor, setCustomRule,
-    setDescription, setEndDate, setEndTime, setFreeBusyStatus, setLocation,
+    initialForm, setAlertRows, setAllDay, setAttendees, setCalendarId, setCategoryDraft, setColor, setCustomRule,
+    setDescription, setEndDate, setEndTime, setFreeBusyStatus, setKeywordsStr, setLocation,
     setPendingAttachments, setPreservedAlerts, setPrivacy, setRecurrence, setRefreshDefaults,
     setRemovedAttachments, setSendInvitations, setShowRecurrenceEditor, setShowZonePicker,
     setStartDate, setStartTime, setStatus, setTimeZone, setTitle, setUseDefaultAlerts,

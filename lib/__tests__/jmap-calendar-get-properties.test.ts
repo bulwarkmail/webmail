@@ -116,6 +116,21 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete']);
   });
 
+  it(`lists the categories of every event, each once, without those of tasks, on Stalwart ${version}`, async () => {
+    server = installStalwartCalendarMock(fetchSpy, {
+      version,
+      objects: {
+        b: { ...SERIES, keywords: { Arbeit: true, Privat: true } },
+        d: { ...SINGLE, keywords: { Privat: true, '': true } },
+        t: { ...TASK, keywords: { Steuer: true } },
+      },
+      occurrences: OCCURRENCES,
+    });
+
+    expect(await client.getCalendarEventKeywords()).toEqual(['Arbeit', 'Privat']);
+    expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete', 'keywords']);
+  });
+
   it(`loads tasks on Stalwart ${version}`, async () => {
     const tasks = await client.getCalendarTasks();
 
