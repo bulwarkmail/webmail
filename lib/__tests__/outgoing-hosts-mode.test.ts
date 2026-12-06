@@ -63,6 +63,12 @@ const probes: Record<string, () => Promise<boolean>> = {
     await checkOnce();
     return fetchedHosts().includes('version.telemetry.bulwarkmail.org');
   },
+  license: async () => {
+    // Activating with a code is the one call that needs no licence installed.
+    const { activateWithCode } = await import('@/lib/license');
+    await activateWithCode('BW-TEST-TEST-TEST');
+    return fetchedHosts().includes('license.bulwarkmail.org');
+  },
   'push-relay': async () => {
     const { resolvePushRelayOptions, resolveDefaultRelayUrl } = await import('@/lib/push-relays');
     return resolvePushRelayOptions({}).some((o) => isBuiltInHost(o.url)) || isBuiltInHost(resolveDefaultRelayUrl({}));
@@ -107,6 +113,7 @@ beforeAll(() => {
   process.env.ADMIN_CONFIG_DIR = dir;
   process.env.TELEMETRY_DATA_DIR = path.join(dir, 'telemetry');
   process.env.VERSION_CHECK_DATA_DIR = path.join(dir, 'version');
+  process.env.LICENSE_DATA_DIR = path.join(dir, 'license');
   delete process.env.NO_THIRD_PARTY_TRAFFIC;
 });
 afterAll(() => {
@@ -115,6 +122,7 @@ afterAll(() => {
   delete process.env.ADMIN_CONFIG_DIR;
   delete process.env.TELEMETRY_DATA_DIR;
   delete process.env.VERSION_CHECK_DATA_DIR;
+  delete process.env.LICENSE_DATA_DIR;
 });
 beforeEach(() => {
   fetchMock.mockClear();

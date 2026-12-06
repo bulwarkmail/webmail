@@ -168,13 +168,41 @@ export async function buildPayload(): Promise<AnyTelemetryPayload> {
   return { ...base, schema: '2', errors: errorsForPayload(await readErrors()) };
 }
 
-async function buildPayloadV1(): Promise<TelemetryPayload> {
-  const instance_id = await getInstanceId();
+/** What this instance runs, without an id or any count of people. */
+export interface InstanceFacts {
+  version: string;
+  build: string | null;
+  platform: Platform;
+  node_version: string;
+  os_family: OsFamily;
+  stalwart_version: string | null;
+  features: TelemetryFeatures;
+  extensions_installed: number;
+  themes_installed: number;
+}
+
+/** Shared by the anonymous heartbeat and a licensed instance's usage report (lib/license/report.ts). */
+export async function instanceFacts(): Promise<InstanceFacts> {
   const { version, build } = readPackage();
   const features = await readFeatures();
-  const accounts = await getLoginCounts();
   const exts = await countExtensions();
-  const stalwart_version = stalwartVersion();
+  return {
+    version,
+    build,
+    platform: detectPlatform(),
+    node_version: process.versions.node,
+    os_family: detectOs(),
+    stalwart_version: stalwartVersion(),
+    features,
+    extensions_installed: exts.extensions,
+    themes_installed: exts.themes,
+  };
+}
+
+async function buildPayloadV1(): Promise<TelemetryPayload> {
+  const instance_id = await getInstanceId();
+  const facts = await instanceFacts();
+  const accounts = await getLoginCounts();
   const uptime_days = Math.min(
     365,
     Math.floor((Date.now() - processStartedAt) / 86_400_000),
@@ -184,18 +212,18 @@ async function buildPayloadV1(): Promise<TelemetryPayload> {
     schema: '1',
     instance_id,
     ts: new Date().toISOString(),
-    version,
-    build,
-    platform: detectPlatform(),
-    node_version: process.versions.node,
-    os_family: detectOs(),
-    stalwart_version,
-    features,
+    version: facts.version,
+    build: facts.build,
+    platform: facts.platform,
+    node_version: facts.node_version,
+    os_family: facts.os_family,
+    stalwart_version: facts.stalwart_version,
+    features: facts.features,
     counts: {
       accounts: bucketCount(accounts.total),
       accounts_active_7d: bucketCount(accounts.active7d),
-      extensions_installed: exts.extensions,
-      themes_installed: exts.themes,
+      extensions_installed: facts.extensions_installed,
+      themes_installed: facts.themes_installed,
     },
     uptime_days,
   };

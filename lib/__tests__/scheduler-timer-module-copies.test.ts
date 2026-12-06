@@ -17,6 +17,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'bw-scheduler-copies-'));
   vi.stubEnv('TELEMETRY_DATA_DIR', path.join(dir, 'telemetry'));
   vi.stubEnv('VERSION_CHECK_DATA_DIR', path.join(dir, 'version-check'));
+  vi.stubEnv('LICENSE_DATA_DIR', path.join(dir, 'license'));
   vi.stubEnv('BULWARK_TELEMETRY', 'on');
   vi.stubEnv('BULWARK_UPDATE_CHECK', '');
   vi.stubEnv('BULWARK_UPDATE_CHECK_URL', 'https://version.example/');
@@ -51,6 +52,18 @@ describe('scheduler timers across module copies', () => {
   it('version check: the same', async () => {
     const instrumentation = await copy(() => import('@/lib/version-check/sender'));
     const route = await copy(() => import('@/lib/version-check/sender'));
+
+    await instrumentation.startScheduler();
+    expect(vi.getTimerCount()).toBe(1);
+    await route.startScheduler();
+    expect(vi.getTimerCount()).toBe(1);
+    await route.stopScheduler();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('licence sync: the same', async () => {
+    const instrumentation = await copy(() => import('@/lib/license/scheduler'));
+    const route = await copy(() => import('@/lib/license/scheduler'));
 
     await instrumentation.startScheduler();
     expect(vi.getTimerCount()).toBe(1);

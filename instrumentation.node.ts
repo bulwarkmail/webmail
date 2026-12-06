@@ -131,6 +131,10 @@ migrateLegacyAdminLayout()
     // BULWARK_UPDATE_CHECK=off or override the endpoint with
     // BULWARK_UPDATE_CHECK_URL.
     const versionCheck = await import("./lib/version-check");
+    // Daily exchange with the licence server, only while a licence is
+    // installed: renewal and the usage report. Off with
+    // BULWARK_LICENSE_SYNC=off. See https://bulwarkmail.org/docs/licensing
+    const license = await import("./lib/license");
     // All run on one replica of the deployment, the scheduler leader
     // (#1066); a single instance always leads.
     const { startSchedulerLeader } = await import("./lib/scheduler-leader");
@@ -138,6 +142,10 @@ migrateLegacyAdminLayout()
       { name: "telemetry", start: startScheduler, stop: stopScheduler },
       { name: "telemetry-errors", start: instantErrors.startInstantErrors, stop: instantErrors.stopInstantErrors },
       { name: "version-check", start: versionCheck.startScheduler, stop: versionCheck.stopScheduler },
+      // A desktop app is one person's mail client, not a server someone licenses.
+      ...(process.env.NEXT_PUBLIC_BULWARK_DESKTOP === "1"
+        ? []
+        : [{ name: "license", start: license.startScheduler, stop: license.stopScheduler }]),
     ]);
     if (process.env.NEXT_PUBLIC_BULWARK_DESKTOP === "1") {
       (await import("./lib/desktop/server-links")).installDesktopServerLinks();
