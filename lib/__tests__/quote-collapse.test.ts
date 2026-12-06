@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { setupQuoteCollapse, collapsePlainTextQuotes, QUOTE_TOGGLE_ATTR, QUOTE_COLLAPSED_ATTR, QUOTE_LABEL_ATTR } from '@/lib/quote-collapse';
+import { setupQuoteCollapse, collapsePlainTextQuotes, groupNativeReplyQuote, QUOTE_TOGGLE_ATTR, QUOTE_COLLAPSED_ATTR, QUOTE_LABEL_ATTR } from '@/lib/quote-collapse';
 import { plainTextToSafeHtml, sanitizeEmailHtml, sanitizePlainTextRenderedHtml } from '@/lib/email-sanitization';
 
 const labels = { show: 'Show quoted text', hide: 'Hide quoted text' };
@@ -100,6 +100,40 @@ describe('setupQuoteCollapse', () => {
     expect(setupQuoteCollapse(document, labels)).toBe(true);
     expect(display(document.querySelector<HTMLElement>('[data-quoted-html]')!)).toBe('none');
   });
+
+  it('folds a native reply attribution and the quoted original together, leaving the signature visible', () => {
+    const reply = `<p id="reply">La mia risposta.</p>
+      <p data-reply-quote-start="true" id="attribution">Il 2 novembre Mario ha scritto:</p>
+      <div data-quoted-html="" id="original">Il messaggio precedente.</div>
+      <p id="signature">La mia firma.</p>`;
+    document.body.innerHTML = sanitizeEmailHtml(groupNativeReplyQuote(reply));
+    const attribution = document.getElementById('attribution')!;
+    const original = document.getElementById('original')!;
+    const text = document.body.textContent;
+    expect(setupQuoteCollapse(document, labels)).toBe(true);
+    expect(checkbox().checked).toBe(true);
+    expect(attribution).toBeVisible();
+    expect(original).toBeVisible();
+
+    toggle()!.click();
+    expect(attribution).not.toBeVisible();
+    expect(original).not.toBeVisible();
+    expect(document.getElementById('reply')).toBeVisible();
+    expect(document.getElementById('signature')).toBeVisible();
+
+    toggle()!.click();
+    expect(attribution).toBeVisible();
+    expect(original).toBeVisible();
+    toggle()!.remove();
+    expect(document.body.textContent).toBe(text);
+  });
+
+  it.each(['Some authored text', '<p>Some authored text</p>'])(
+    'does not move the header past intervening content (%s)', (between) => {
+      const html = `<p data-reply-quote-start="true">On Monday, Bob wrote:</p>${between}<div data-quoted-html>Original</div>`;
+      expect(groupNativeReplyQuote(html)).toBe(html);
+    },
+  );
 
   it('collapses everything after an Outlook divRplyFwdMsg separator', () => {
     document.body.innerHTML = `

@@ -56,6 +56,31 @@ const SEPARATOR_SELECTORS = [
 
 const ALL_SELECTORS = [...CONTAINER_SELECTORS, ...SEPARATOR_SELECTORS].join(',');
 
+/** Give the reader's existing toggle one container for the attribution and quote. */
+export function groupNativeReplyQuote(html: string): string {
+  if (typeof document === 'undefined' || !html.includes('data-reply-quote-start') || !html.includes('data-quoted-html')) return html;
+
+  // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const doc = template.content.ownerDocument;
+  const range = doc.createRange();
+  for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
+    const attribution = quote.previousElementSibling!;
+    if (attribution.closest('[data-quoted-html]')) continue;
+    range.setStartAfter(attribution);
+    range.setEndBefore(quote);
+    if (range.toString().trim()) continue; // An adjacent element can still have authored text before it.
+    const group = doc.createElement('div');
+    group.setAttribute('data-quoted-html', '');
+    range.setStartBefore(attribution);
+    range.setEndAfter(quote);
+    range.surroundContents(group);
+    return template.innerHTML;
+  }
+  return html;
+}
+
 /** Marks the injected toggle label (also the idempotence guard). */
 export const QUOTE_TOGGLE_ATTR = 'data-quote-toggle';
 /** Marks the elements the toggle folds; hidden while its checkbox is unchecked. */
