@@ -11,6 +11,8 @@ export const PERMISSIONS = [] as const;
 export interface AreaHostFeaturesL {
   /** api.email.query: a mail search with the total, paging, read state, tags and a count mode. */
   mailQuery?: boolean;
+  /** api.email.getListView: the message list on screen, with its folder, search and ticked rows. */
+  listView?: boolean;
 }
 
 /** Most messages one api.email.query call returns. */
@@ -73,4 +75,59 @@ export interface MailQueryResult {
   position: number;
   /** Whether more matches follow this page. */
   hasMore: boolean;
+}
+
+/** Most rows of the list api.email.getListView hands over, and most ticked rows. */
+export const MAX_LIST_VIEW_ROWS = 40;
+export const MAX_LIST_VIEW_SELECTION = 50;
+
+/** The search or filter in effect in the list (only the fields that are set). */
+export interface MailListSearch {
+  /** The words in the search field. */
+  text?: string;
+  from?: string;
+  to?: string;
+  subject?: string;
+  body?: string;
+  /** Dates as the user picked them, YYYY-MM-DD. */
+  after?: string;
+  before?: string;
+  unread?: boolean;
+  starred?: boolean;
+  hasAttachment?: boolean;
+  /** Only messages without a tag. */
+  untagged?: boolean;
+  /** The name of a plugin's own search. */
+  plugin?: string;
+  /** The search looks in every folder, not only the open one. */
+  allFolders: boolean;
+}
+
+/**
+ * What api.email.getListView answers: the message list on screen. `view`:
+ * one folder, a search, a tag's messages, or the unified inbox of several
+ * accounts. Rows of another connected login are left out (this login can't
+ * read them) but counted in `total`.
+ */
+export interface MailListView {
+  view: 'folder' | 'search' | 'tag' | 'unified';
+  /** The open folder; null in a tag view and the unified inbox. */
+  folder: { id: string; name: string; role: string | null; accountId?: string } | null;
+  /** The tag whose messages are listed. */
+  tag?: { id: string; label: string };
+  search: MailListSearch | null;
+  /** How many messages the list has in all, as far as the app knows. */
+  total: number;
+  /** Whether more rows can be loaded below the ones in the app. */
+  hasMore: boolean;
+  /** The first rows in the user's order, at most 40, without bodies. */
+  rows: EmailSummary[];
+  /** The ticked rows, at most 50. */
+  selection: EmailSummary[];
+  /** How many rows are ticked, also past the 50 in `selection`. */
+  selectedTotal: number;
+  /** The message open in the reader, if any. */
+  openEmailId: string | null;
+  /** The signed-in account's id: rows with another `accountId` are shared or team mail. */
+  ownAccountId: string;
 }
