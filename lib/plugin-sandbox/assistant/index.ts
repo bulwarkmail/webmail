@@ -6,10 +6,11 @@ import * as b from './b';
 import * as c from './c';
 import * as d from './d';
 import * as f from './f';
+import * as l from './l';
 import type { AssistantHostFeatures } from './types';
 
 export { NOT_MINE };
-const AREAS = [b, c, d, f];
+const AREAS = [b, c, d, f, l];
 
 /** Method → permission of every area, joined into PERM_PER_METHOD. */
 export const ASSISTANT_PERMS: Readonly<Record<string, Permission | null>> = Object.assign({}, ...AREAS.map((a) => a.PERMS));

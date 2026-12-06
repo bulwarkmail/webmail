@@ -104,7 +104,7 @@ function mailboxToView(mailbox: Mailbox): MailboxView {
   };
 }
 
-async function knownMailboxes(client: IJMAPClient): Promise<Mailbox[]> {
+export async function knownMailboxes(client: IJMAPClient): Promise<Mailbox[]> {
   const { mailboxes } = useEmailStore.getState();
   return mailboxes.length > 0 ? mailboxes : client.getMailboxes();
 }
