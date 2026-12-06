@@ -30,6 +30,7 @@ export interface MessagePrintWindowOptions {
 export function printMessageInWindow(fields: MessagePrintFields | readonly MessagePrintFields[], options: MessagePrintWindowOptions): void {
   const messages = 'subject' in fields ? [fields] : fields;
   if (!messages.length) return;
+  const multipleMessages = messages.length > 1;
   const { labels, title = messages[0].subject } = options;
   const printWatermark = options.watermark ? watermarkForPrint(options.watermark) : null;
   const sections = messages.map((fields) => {
@@ -44,7 +45,7 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
   </div>
 </div>
 <div class="body pr-message-body${fields.plain ? ' plain' : ''}">${fields.bodyHtml}</div>`;
-    return messages.length > 1 ? `<section class="pr-message" dir="auto">${body}</section>` : body;
+    return multipleMessages ? `<section class="pr-message" dir="auto">${body}</section>` : body;
   }).join('\n');
 
   // What a theme and a plugin print style add; nothing when neither is set.
@@ -83,9 +84,9 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)}</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 40px; color: #000; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 40px; color: #000; }${multipleMessages ? `
   .pr-message + .pr-message { border-top: 1px solid var(--print-rule-color, #ccc); margin-top: 24px; padding-top: 24px; }
-  .pr-message .header { break-inside: avoid; break-after: avoid; }
+  .pr-message .header { break-inside: avoid; break-after: avoid; }` : ''}
   .header { border-bottom: 1px solid #ccc; padding-bottom: 16px; margin-bottom: 16px; }
   .subject { font-size: 20px; font-weight: bold; margin-bottom: 12px; }
   .meta { font-size: 13px; color: #555; line-height: 1.6; }
