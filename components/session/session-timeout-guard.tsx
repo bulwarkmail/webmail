@@ -149,9 +149,16 @@ export function SessionTimeoutGuard() {
     // Said first, in case another tab's sign-out takes this one to the login page meanwhile.
     rememberSessionEnd(endReason(kind, current, false));
     const flushed = await flushComposers(DRAFT_FLUSH_TIMEOUT_MS);
-    if (flushed.failed > 0 || flushed.timedOut) rememberSessionEnd(endReason(kind, current, true));
+    const draftsUnsaved = flushed.failed > 0 || flushed.timedOut;
+    if (draftsUnsaved) rememberSessionEnd(endReason(kind, current, true));
     // Nobody asked: the mail hides until the next sign-in, and unsent messages with it.
-    await useAuthStore.getState().logoutAll({ endProviderSession: false, keepLocalData: true, sessionLimit: true });
+    await useAuthStore.getState().logoutAll({
+      endProviderSession: false,
+      keepLocalData: true,
+      sessionLimit: true,
+      reason: kind,
+      ...(draftsUnsaved ? { draftsUnsaved: true } : {}),
+    });
   }, []);
 
   // The clock, while there is a limit to count.
