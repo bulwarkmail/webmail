@@ -161,6 +161,17 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     return () => { cancelled = true; };
   }, [load]);
 
+  // A link to one section (/admin/plugins/<id>#settings, as a plugin's
+  // api.admin.openConfigPage makes): the sections are only there once the
+  // plugin has loaded, long after the browser looked for the address's anchor.
+  const loadedId = entry?.id;
+  useEffect(() => {
+    if (!loadedId) return;
+    const section = window.location.hash.slice(1);
+    if (!/^[a-z][a-z0-9-]*$/.test(section)) return;
+    document.querySelector(`[data-settings-section="${section}"]`)?.scrollIntoView?.({ block: 'start' });
+  }, [loadedId]);
+
   const schema = entry?.configSchema;
   const hasSchema = !!schema && Object.keys(schema).length > 0;
 
