@@ -1,0 +1,91 @@
+// A Bulwark licence, the state an instance keeps about it, and what the
+// instance and the licence server send each other. A licence never switches
+// a feature off: it records what the operator bought (support, the LTS
+// line, early security notices) and for how many users.
+// Documented at https://bulwarkmail.org/docs/licensing
+
+/** What a licence can include. A licence may name others; those are kept and shown as they are. */
+export type KnownEntitlement = 'advisories' | 'lts' | 'support' | 'listing';
+
+export interface License {
+  /** Format version of the payload. */
+  v: 1;
+  /** `lic_` and 8 to 40 letters or digits. */
+  id: string;
+  /** Who bought it, as it is shown to the admin. */
+  customer: string;
+  /** `community`, `standard`, or a plan added later. */
+  plan: string;
+  /** Licensed users (accounts that signed in within 90 days). Null when the plan doesn't count them. */
+  seats: number | null;
+  /** The host names the licence was bought for. Empty: any. */
+  hosts: string[];
+  entitlements: string[];
+  issuedAt: string;
+  validFrom: string;
+  /** The paid period plus the server's grace days. */
+  validUntil: string;
+}
+
+export type LicenseVerifyFailure = 'format' | 'unknown-key' | 'signature' | 'payload';
+
+export type LicenseVerifyResult =
+  | { ok: true; license: License; kid: string; /** Signed by a key from BULWARK_LICENSE_PUBLIC_KEYS, not a built-in one. */ testKey: boolean }
+  | { ok: false; reason: LicenseVerifyFailure };
+
+export type LicenseValidity = 'active' | 'expired' | 'not-yet-valid';
+
+/** A short line from the licence server for the admin, such as a planned security release. */
+export interface LicenseNotice {
+  id: string;
+  kind: 'security-release' | 'info';
+  text: string;
+  /** For a planned release: the day it comes out (YYYY-MM-DD). */
+  date: string | null;
+  url: string | null;
+}
+
+export type SyncSetting = 'on' | 'off';
+
+export interface LicenseStateFile {
+  /** The licence as issued (`BWL1.…`), or null. */
+  license: string | null;
+  /**
+   * A random id for this installation, made for licensing only. It is not
+   * the telemetry instance id, so the anonymous heartbeat can't be matched
+   * to a customer.
+   */
+  installationId: string | null;
+  /** The daily exchange with the licence server: renewal and the usage report. */
+  sync: SyncSetting;
+  installedAt: string | null;
+  lastSyncAt: string | null;
+  lastSyncOk: boolean | null;
+  lastSyncError: string | null;
+  nextScheduledAt: string | null;
+  /** From the last successful sync. */
+  notices: LicenseNotice[];
+  /** Set when the licence server says the subscription ended. */
+  cancelled: boolean;
+}
+
+/** What a licensed instance reports with its daily sync. Exact numbers, unlike the anonymous heartbeat. */
+export interface LicenseReport {
+  schema: 1;
+  ts: string;
+  version: string;
+  build: string | null;
+  platform: string;
+  node_version: string;
+  os_family: string;
+  stalwart_version: string | null;
+  features: Record<string, boolean>;
+  users: { total_90d: number; active_7d: number };
+  extensions_installed: number;
+  themes_installed: number;
+}
+
+export const DEFAULT_LICENSE_SERVER = 'https://license.bulwarkmail.org';
+
+/** Days before the end of a licence from which the admin page says so. */
+export const EXPIRY_NOTICE_DAYS = 30;
