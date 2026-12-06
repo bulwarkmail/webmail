@@ -9,6 +9,7 @@ areas can be built side by side without editing the same lines:
 | c | More actions: invitations, filters, batches, out-of-office, settings | `c.types.ts`, `c.ts`, `c.runtime.ts` |
 | d | Files: find, read, attach, save, create | `d.types.ts`, `d.ts`, `d.runtime.ts` |
 | f | The panel in every view | `f.types.ts`, `f.ts`, `f.runtime.ts` |
+| g | Tasks: delete with undo | `g.types.ts`, `g.ts`, `g.runtime.ts` |
 
 Each area fills its own three files:
 
