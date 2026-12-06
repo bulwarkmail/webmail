@@ -13,6 +13,12 @@ export interface AreaHostFeaturesG {
    * tasks.delete resolves to nothing.
    */
   taskUndo?: boolean;
+  /**
+   * ui.openTask works from any page: where the calendar is not on screen
+   * the tab moves to the task view and the task opens there. Missing
+   * (false) on webmails before it, where the call resolves to false then.
+   */
+  openTaskAnywhere?: boolean;
 }
 
 /** What tasks.delete returns now: a token for tasks.undoDelete, or null when the task can't be put back as it was. */

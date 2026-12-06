@@ -46,6 +46,16 @@ export function requestOpenTask(plugin: InstalledPlugin, taskId: unknown): boole
   return handler(id);
 }
 
+/**
+ * Opens a task through the calendar on screen, without a plugin's request:
+ * for the host's own follow-up after it moved the tab to the task view.
+ * False while no calendar is mounted or it has not loaded the task.
+ */
+export function openLoadedTask(taskId: string): boolean {
+  const handler = handlers.at(-1);
+  return handler ? handler(taskId) : false;
+}
+
 /** Test helper. */
 export function resetOpenTask(): void {
   handlers.length = 0;
