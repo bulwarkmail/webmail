@@ -1066,9 +1066,12 @@ function buildCoreApi(manifest: PluginManifest) {
       /**
        * Opens one of the user's tasks (an id from tasks.list) in Bulwark's
        * task editor, as a click on it in the calendar's task list does: for
-       * a plugin drawing the task view (calendar-task-view). Resolves to
-       * false when the calendar is not on screen or has not loaded the task.
-       * Needs ui:tasks or tasks:read; at most 20 a minute.
+       * a plugin drawing the task view (calendar-task-view). Where the
+       * calendar is not on screen, or has not loaded the task, the tab moves
+       * to the task view and the task opens there (webmails that say
+       * `openTaskAnywhere` in api.host.features; older ones resolve to false
+       * then). Resolves to false when the task view can't be opened or does
+       * not have the task. Needs ui:tasks or tasks:read; at most 20 a minute.
        */
       openTask: (taskId: string) => callApi('ui.openTask', [taskId]) as Promise<boolean>,
       /**

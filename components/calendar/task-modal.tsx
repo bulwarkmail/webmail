@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { IconButton } from "@/components/ui/icon-button";
-import { X, Trash2, CalendarDays, Bell, Flag, Repeat, Pencil, Subtask } from "@/components/icons";
+import { X, Trash2, CalendarDays, Bell, Flag, Repeat, Pencil, Subtask, Mail, ExternalLink } from "@/components/icons";
+import { taskLinkEntries } from "@/lib/task-links";
+import { goInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { findParentTask, subtaskRelatedTo } from "@/lib/task-subtasks";
 import { format, parseISO } from "date-fns";
 import { RecurrenceEditor, buildRecurrenceSummary, isSimpleRecurrenceRule } from "./recurrence-editor";
@@ -115,6 +117,7 @@ export function TaskModal({
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
+  const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
   const [dueDate, setDueDate] = useState(task?.due ? format(parseISO(task.due), "yyyy-MM-dd") : "");
   const [dueTime, setDueTime] = useState(task?.due && !task.showWithoutTime ? format(parseISO(task.due), "HH:mm") : "");
   const [showTime, setShowTime] = useState(task?.due ? !task.showWithoutTime : false);
@@ -372,6 +375,27 @@ export function TaskModal({
           rows={3}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden resize-none"
         />
+
+        {/* What the task links to: the message it was made from, a web page. */}
+        {links.length > 0 && (
+          <ul data-testid="task-links" className="space-y-1">
+            {links.map((link) => (
+              <li key={link.id} className="flex min-w-0 items-center gap-1.5 text-xs">
+                {link.mailPath
+                  ? <Mail className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                  : <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
+                <a
+                  href={link.href}
+                  {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  onClick={link.mailPath ? (e) => { e.preventDefault(); goInApp(link.mailPath as string, link.href); } : undefined}
+                  className="truncate text-primary hover:underline underline-offset-2"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {task && onAddSubtask && writableCalendars.some((c) => task.calendarIds?.[c.id]) && (
           <Button variant="ghost" size="sm" className="-ms-2" onClick={() => onAddSubtask(task)} data-testid="task-add-subtask">
