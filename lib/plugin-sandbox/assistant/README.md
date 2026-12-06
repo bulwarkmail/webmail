@@ -9,7 +9,7 @@ areas can be built side by side without editing the same lines:
 | c | More actions: invitations, filters, batches, out-of-office, settings | `c.types.ts`, `c.ts`, `c.runtime.ts` |
 | d | Files: find, read, attach, save, create | `d.types.ts`, `d.ts`, `d.runtime.ts` |
 | f | The panel in every view | `f.types.ts`, `f.ts`, `f.runtime.ts` |
-| l | Lookups: the mail search with totals, paging and a count mode | `l.types.ts`, `l.ts`, `l.runtime.ts` |
+| l | Lookups: the mail search with totals, paging and a count mode; the message list on screen | `l.types.ts`, `l.ts`, `l.runtime.ts` |
 
 Each area fills its own three files:
 
