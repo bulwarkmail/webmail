@@ -9,8 +9,11 @@ import type { InstalledPlugin } from '../../plugin-types';
 import { openLoadedTask, requestOpenTask } from '../open-task';
 import { requestCalendarView } from '../calendar-navigation';
 
-/** How long the task view may take to load the task after the tab moved there. */
-export const OPEN_TASK_WAIT_MS = 8000;
+/**
+ * How long the task view may take to load the task after the tab moved
+ * there: the calendar's code and the task list both come over the network.
+ */
+export const OPEN_TASK_WAIT_MS = 20_000;
 const OPEN_TASK_POLL_MS = 150;
 
 /**
