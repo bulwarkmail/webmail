@@ -64,6 +64,7 @@ export {
   IconCalendarX as CalendarX,
   IconCamera as Camera,
   IconCar as Car,
+  IconCertificate as Certificate,
   IconCheck as Check,
   IconChecks as CheckCheck,
   IconCircleCheck as CheckCircle,

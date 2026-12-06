@@ -25,6 +25,7 @@ import { MarketplacePage } from '../_pages/marketplace';
 import { MarketplaceDetailPage } from '../_pages/marketplace-detail';
 import { ExtensionDetailPage } from '../_pages/extension-detail';
 import { VersionPage } from '../_pages/version';
+import { LicensePage } from '../_pages/license';
 import { TelemetryPage } from '../_pages/telemetry';
 import { MonitoringPage } from '../_pages/monitoring';
 import { LogsPage } from '../_pages/logs';
@@ -68,6 +69,7 @@ export default function AdminPage() {
     case 'themes': return detail ? <ExtensionDetailPage key={detail} kind="theme" id={detail} /> : <ThemesPage />;
     case 'marketplace': return detail ? <MarketplaceDetailPage key={detail} slug={detail} /> : <MarketplacePage />;
     case 'version': return <VersionPage />;
+    case 'license': return <LicensePage />;
     case 'telemetry': return <TelemetryPage />;
     case 'monitoring': return <MonitoringPage />;
     case 'logs': return <LogsPage />;
