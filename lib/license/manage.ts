@@ -31,6 +31,7 @@ export async function installLicense(input: string): Promise<InstallResult> {
     state.license = text;
     state.installedAt = now;
     state.cancelled = false;
+    state.renews = false;
     state.notices = [];
     state.lastSyncError = null;
   });
@@ -53,6 +54,7 @@ export async function removeLicense(): Promise<void> {
     state.license = null;
     state.installedAt = null;
     state.cancelled = false;
+    state.renews = false;
     state.notices = [];
     state.lastSyncAt = null;
     state.lastSyncOk = null;
@@ -110,13 +112,14 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
     }
   }
 
-  const { notices, cancelled } = answer;
+  const { notices, cancelled, renews } = answer;
   const installed = state.license;
   await updateState((next) => {
     // Only over the licence this sync started from: one installed meanwhile stays.
     if (renewedText && next.license === installed) next.license = renewedText;
     next.notices = notices;
     next.cancelled = cancelled;
+    next.renews = renews;
     next.lastSyncAt = now;
     next.lastSyncOk = true;
     next.lastSyncError = null;

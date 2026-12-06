@@ -74,7 +74,8 @@ interface OverviewWarning {
 }
 
 /**
- * What about an installed licence needs the admin: it expired or is about to,
+ * What about an installed licence needs the admin: it expired or is about to
+ * (and no renewal is on its way),
  * more users signed in than it covers, or the last sync failed. Null without
  * a licence and when all is well. A licence never switches a feature off, and
  * the line says so.
@@ -85,7 +86,7 @@ export function licenceAttention(data: Pick<LicenseAdminStatus, 'license' | 'use
   const parts: string[] = [];
   if (license.validity === 'expired') {
     parts.push(t('licence_expired'));
-  } else if (license.validity === 'active' && license.daysLeft <= EXPIRY_NOTICE_DAYS) {
+  } else if (license.validity === 'active' && license.daysLeft <= EXPIRY_NOTICE_DAYS && !license.renews) {
     parts.push(t('licence_ends_in', { count: license.daysLeft }));
   }
   if (data.users.over > 0) parts.push(t('licence_over', { count: data.users.over }));

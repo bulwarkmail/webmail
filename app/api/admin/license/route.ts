@@ -102,6 +102,8 @@ export async function GET(request: NextRequest) {
           testKey: installed.testKey,
           hostCovered: licenseCoversHost(license, pickRequestHost(request)),
           cancelled: state.cancelled,
+          // Only while the renewed licence can arrive: with the sync off or failing, the date in the file is what counts.
+          renews: state.renews && sync.enabled && state.lastSyncOk === true,
         }
         : null,
       invalid: !!state.license && !installed,

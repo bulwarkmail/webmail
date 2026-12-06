@@ -31,6 +31,7 @@ function installed(over: Partial<InstalledLicenseView> = {}): InstalledLicenseVi
     testKey: false,
     hostCovered: true,
     cancelled: false,
+    renews: false,
     ...over,
   };
 }
@@ -271,6 +272,8 @@ describe('with a licence', () => {
     ['30 days before the end', { daysLeft: 30 }, 'Ends in 30 days'],
     ['the last day', { daysLeft: 1 }, 'Ends in 1 day'],
     ['31 days before the end', { daysLeft: 31 }, 'Active'],
+    ['a subscription paid monthly, which renews by itself', { daysLeft: 20, renews: true }, 'Active'],
+    ['a renewing subscription that was cancelled', { daysLeft: 20, renews: true, cancelled: true }, 'Subscription ended'],
     ['a cancelled subscription', { cancelled: true }, 'Subscription ended'],
     ['a licence that starts later', { validity: 'not-yet-valid' as const }, 'Not valid yet'],
     ['a cancelled subscription after its end', { cancelled: true, validity: 'expired' as const, daysLeft: -1 }, 'Expired'],

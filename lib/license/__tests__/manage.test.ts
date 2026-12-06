@@ -177,6 +177,27 @@ describe('syncOnce', () => {
     expect(state.lastSyncError).toBe('getaddrinfo ENOTFOUND license.test');
   });
 
+  it('notes that the subscription renews by itself, and forgets it when the server stops saying so', async () => {
+    const { installLicense, syncOnce } = await import('../manage');
+    await installLicense(signLicense(signer));
+    expect(stateFile().renews).toBe(false);
+    answer = () => ({ json: { renews: true } });
+    await syncOnce();
+    expect(stateFile().renews).toBe(true);
+    answer = () => ({ json: {} });
+    await syncOnce();
+    expect(stateFile().renews).toBe(false);
+  });
+
+  it('starts a newly installed licence without the note', async () => {
+    const { installLicense, syncOnce } = await import('../manage');
+    await installLicense(signLicense(signer));
+    answer = () => ({ json: { renews: true } });
+    await syncOnce();
+    await installLicense(signLicense(signer));
+    expect(stateFile().renews).toBe(false);
+  });
+
   it('marks a cancelled subscription', async () => {
     const { installLicense, syncOnce } = await import('../manage');
     await installLicense(signLicense(signer));

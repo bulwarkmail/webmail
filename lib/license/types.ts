@@ -67,6 +67,8 @@ export interface LicenseStateFile {
   notices: LicenseNotice[];
   /** Set when the licence server says the subscription ended. */
   cancelled: boolean;
+  /** From the last successful sync: the subscription pays for its next period by itself. */
+  renews: boolean;
 }
 
 /** What a licensed instance reports with its daily sync. Exact numbers, unlike the anonymous heartbeat. */
@@ -96,6 +98,13 @@ export interface InstalledLicenseView extends License {
   hostCovered: boolean;
   /** The licence server said the subscription ended and won't renew. */
   cancelled: boolean;
+  /**
+   * The subscription pays for its next period by itself and this server
+   * fetches the renewed licence: the last sync worked and said so. The end
+   * date then moves on without the admin, so it is not worth a warning. A
+   * licence paid monthly would otherwise always be about to end.
+   */
+  renews: boolean;
 }
 
 /** What GET /api/admin/license answers. */

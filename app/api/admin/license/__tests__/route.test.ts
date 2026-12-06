@@ -128,7 +128,7 @@ describe('GET /api/admin/license', () => {
     expect(body.license).toMatchObject({
       id: 'lic_Abcdef0123456789', customer: 'Example GmbH', plan: 'standard', seats: 250,
       hosts: ['mail.example.org'], entitlements: ['advisories', 'lts', 'support'],
-      validity: 'active', daysLeft: 200, testKey: true, hostCovered: true, cancelled: false,
+      validity: 'active', daysLeft: 200, testKey: true, hostCovered: true, cancelled: false, renews: false,
     });
     expect(body.users).toEqual({ total: 263, active7d: 180, seats: 250, over: 13 });
     expect(body.sync.lastSyncOk).toBe(true);
@@ -143,6 +143,25 @@ describe('GET /api/admin/license', () => {
     await install();
     expect((await get('webmail.other.example')).body.license?.hostCovered).toBe(false);
     expect((await get('MAIL.example.org:8443')).body.license?.hostCovered).toBe(true);
+  });
+
+  it('says the licence renews by itself only while the licence server says so and the sync gets through', async () => {
+    await install();
+    expect((await get()).body.license?.renews).toBe(false);
+
+    answer = () => ({ json: { renews: true } });
+    expect((await post({ action: 'sync-now' })).status).toBe(200);
+    expect((await get()).body.license?.renews).toBe(true);
+
+    // The renewed licence can't arrive with the sync off, so the date in the installed one counts again.
+    expect((await post({ action: 'set-sync', enabled: false })).status).toBe(200);
+    expect((await get()).body.license?.renews).toBe(false);
+    expect((await post({ action: 'set-sync', enabled: true })).status).toBe(200);
+    expect((await get()).body.license?.renews).toBe(true);
+
+    answer = () => new Error('getaddrinfo ENOTFOUND license.test');
+    await post({ action: 'sync-now' });
+    expect((await get()).body.license?.renews).toBe(false);
   });
 
   it('reports an expired licence as expired, with the days since it ended', async () => {

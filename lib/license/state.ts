@@ -39,6 +39,7 @@ const DEFAULTS: LicenseStateFile = {
   nextScheduledAt: null,
   notices: [],
   cancelled: false,
+  renews: false,
 };
 
 function parse(data: Buffer): LicenseStateFile {

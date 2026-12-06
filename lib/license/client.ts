@@ -102,6 +102,8 @@ export interface SyncAnswer {
   notices: LicenseNotice[];
   /** The subscription ended and won't renew. */
   cancelled: boolean;
+  /** The subscription pays for its next period by itself. */
+  renews: boolean;
 }
 
 /** The daily exchange: hand in the current licence (and the report), get the current one back. */
@@ -117,6 +119,7 @@ export async function requestSync(
     license: typeof res.data.license === 'string' ? res.data.license : null,
     notices: parseNotices(res.data.notices),
     cancelled: res.data.cancelled === true,
+    renews: res.data.renews === true,
   };
 }
 

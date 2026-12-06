@@ -21,7 +21,7 @@ function licence(over: Partial<InstalledLicenseView> = {}): InstalledLicenseView
     v: 1, id: 'lic_Abcdef0123456789', customer: 'Example GmbH', plan: 'standard', seats: 250,
     hosts: [], entitlements: ['advisories', 'support'],
     issuedAt: '2026-12-01T00:00:00.000Z', validFrom: '2026-12-01T00:00:00.000Z', validUntil: '2027-12-15T00:00:00.000Z',
-    validity: 'active', daysLeft: 200, testKey: false, hostCovered: true, cancelled: false,
+    validity: 'active', daysLeft: 200, testKey: false, hostCovered: true, cancelled: false, renews: false,
     ...over,
   };
 }
@@ -53,6 +53,13 @@ describe('licenceAttention (admin overview)', () => {
   it('names a licence that ends within 30 days', () => {
     expect(licenceAttention(state({ license: licence({ daysLeft: 30 }) }), t)).toBe('Licence: ends in 30 days. Nothing is switched off.');
     expect(licenceAttention(state({ license: licence({ daysLeft: 1 }) }), t)).toBe('Licence: ends in 1 day. Nothing is switched off.');
+  });
+
+  it('says nothing about the end of a licence that renews by itself, as one paid monthly does all month', () => {
+    expect(licenceAttention(state({ license: licence({ daysLeft: 20, renews: true }) }), t)).toBeNull();
+    // Once it did run out, it is said whatever the last sync promised.
+    expect(licenceAttention(state({ license: licence({ validity: 'expired', daysLeft: -1, renews: true }) }), t))
+      .toBe('Licence: expired. Nothing is switched off.');
   });
 
   it('names more users than licensed', () => {

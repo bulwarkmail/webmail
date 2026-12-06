@@ -49,7 +49,7 @@ export function licenceStatus(license: InstalledLicenseView): { label: string; t
   if (license.validity === 'expired') return { label: 'Expired', tone: 'danger' };
   if (license.validity === 'not-yet-valid') return { label: 'Not valid yet', tone: 'warning' };
   if (license.cancelled) return { label: 'Subscription ended', tone: 'warning' };
-  if (license.daysLeft <= EXPIRY_NOTICE_DAYS) {
+  if (license.daysLeft <= EXPIRY_NOTICE_DAYS && !license.renews) {
     return { label: `Ends in ${license.daysLeft} ${license.daysLeft === 1 ? 'day' : 'days'}`, tone: 'warning' };
   }
   return { label: 'Active', tone: 'success' };
