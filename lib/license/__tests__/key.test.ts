@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  daysLeft, extractLicenseText, keysFromEnv, licenseCoversHost, licenseValidity, usersOverSeats, verifyLicense,
+  BUILT_IN_KEYS, daysLeft, extractLicenseText, keysFromEnv, licenseCoversHost, licenseValidity, usersOverSeats, verifyLicense,
 } from '../key';
 import { licensePayload, makeSigner, signLicense, signPayload } from './helpers';
 
@@ -76,6 +76,21 @@ describe('verifyLicense', () => {
   it('takes a plan that does not count users', () => {
     const result = verifyLicense(signLicense(signer, { plan: 'community', seats: null }), builtIn);
     expect(result.ok && result.license.seats).toBeNull();
+  });
+});
+
+describe('BUILT_IN_KEYS', () => {
+  it('holds usable Ed25519 keys with distinct ids', () => {
+    expect(BUILT_IN_KEYS.length).toBeGreaterThan(0);
+    expect(new Set(BUILT_IN_KEYS.map((k) => k.kid)).size).toBe(BUILT_IN_KEYS.length);
+    // keysFromEnv keeps only entries whose key decodes to a 32-byte Ed25519 key.
+    const usable = keysFromEnv(BUILT_IN_KEYS.map((k) => `${k.kid}:${k.publicKey}`).join(','));
+    expect(usable).toEqual([...BUILT_IN_KEYS]);
+  });
+
+  it('does not verify a licence signed by another key under a built-in key id', () => {
+    const other = makeSigner(BUILT_IN_KEYS[0].kid);
+    expect(verifyLicense(signLicense(other), { extra: [] })).toEqual({ ok: false, reason: 'signature' });
   });
 });
 

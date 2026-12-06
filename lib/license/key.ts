@@ -26,7 +26,9 @@ export interface TrustedKey {
  * The licence server's signing keys. Several can be listed, so a key can be
  * replaced while licences signed with the old one stay valid.
  */
-export const BUILT_IN_KEYS: readonly TrustedKey[] = [];
+export const BUILT_IN_KEYS: readonly TrustedKey[] = [
+  { kid: '2026-1', publicKey: 'a9IQI0idXu9+xGcWfzywuVh9ODOvXgEgy7WIT07Whyo=' },
+];
 
 const KID = /^[A-Za-z0-9_-]{1,32}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;

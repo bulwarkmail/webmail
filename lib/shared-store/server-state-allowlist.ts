@@ -83,7 +83,6 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/trusted-authserv.ts#trusted', class: 'per-process', why: 'browser-side copy of /api/config; the server only uses its parse helpers' },
   { site: 'lib/timezone.ts#validityCache', class: 'cache', why: 'time zone name checks, immutable' },
   { site: 'lib/timezone.ts#canonicalCache', class: 'cache', why: 'canonical time zone names, immutable' },
-  { site: 'lib/license/key.ts#BUILT_IN_KEYS', class: 'per-process', why: 'a constant: the public keys of the licence server, compiled in' },
   { site: 'lib/timezone.ts#wallClockFormatterCache', class: 'cache', why: 'Intl formatters' },
   { site: 'lib/utils.ts#dateFormatters', class: 'cache', why: 'Intl formatters' },
   { site: 'lib/utils.ts#formattedDates', class: 'cache', why: 'list dates by message time, settings and minute; capped at 2000' },
