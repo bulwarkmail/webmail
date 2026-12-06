@@ -3,22 +3,28 @@
 // total, read state, stars, tags, a recipient in any field, a whole shared
 // account, folders to leave out and a count mode. It builds its filter the
 // way the app's advanced search does and reads the page through the same
-// list query.
+// list query. api.email.getListView is the message list on screen: its
+// folder, the search or filter in effect, its first rows and the ticked ones.
 
 import type { InstalledPlugin, Permission } from '../../plugin-types';
 import type { Mailbox } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import { NOT_MINE } from './not-mine';
-import { MAX_MAIL_QUERY_EXCLUDED, MAX_MAIL_QUERY_RESULTS } from './l.types';
-import type { AreaHostFeaturesL, MailQueryResult } from './l.types';
+import { MAX_LIST_VIEW_ROWS, MAX_LIST_VIEW_SELECTION, MAX_MAIL_QUERY_EXCLUDED, MAX_MAIL_QUERY_RESULTS } from './l.types';
+import type { AreaHostFeaturesL, MailListSearch, MailListView, MailQueryResult } from './l.types';
 import { knownMailboxes } from '../host-api-mail';
 import { readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate } from '../host-api-input';
-import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, textFilter } from '@/lib/jmap/search-utils';
+import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, isFilterEmpty, textFilter } from '@/lib/jmap/search-utils';
+import type { Email } from '../../jmap/types';
+import { isAllFoldersSearchScope } from '@/lib/search-scope-folders';
+import { resolveEmailBlobContext, resolveSelectedEmails, useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { emailSummary } from '@/lib/plugin-projection';
 
 /** Method → permission, joined into PERM_PER_METHOD. */
 export const PERMS: Readonly<Record<string, Permission | null>> = {
   'email.query': 'email:read',
+  'email.getListView': 'email:read',
 };
 
 /** Mail queries a plugin may make per minute (an assistant's answer makes a handful). */
@@ -157,15 +163,77 @@ function renamed(filter: Record<string, unknown>, field: 'to' | 'cc' | 'bcc'): R
   return { [field]: filter.to };
 }
 
+/** List views a plugin may read per minute. */
+export const MAX_LIST_VIEWS_PER_MINUTE = 60;
+
+/**
+ * The message list on screen: where it is (a folder, a search, a tag, the
+ * unified inbox), the search or filter in effect, its first rows in the
+ * user's order and the ticked rows. Read from what the app has loaded: no
+ * request to the server. Rows of another connected login are left out, as
+ * in the reader panel's listSelection.
+ */
+export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
+  const method = 'email.getListView';
+  if (!withinRate(method, plugin.id, MAX_LIST_VIEWS_PER_MINUTE)) throw new Error(`${method}: too many reads, try again in a minute`);
+  const client = sessionClient(method);
+  const state = useEmailStore.getState();
+  const own = client.getAccountId();
+  const summaries = (emails: Email[], max: number) => {
+    const out = [];
+    for (const email of emails) {
+      if (out.length >= max) break;
+      const owner = resolveEmailBlobContext(email, client);
+      if (owner.client !== client) continue;
+      out.push(emailSummary(email, owner.accountId ?? email.sourceAccountId ?? own));
+    }
+    return out;
+  };
+  const f = state.searchFilters;
+  const searching = !!state.searchQuery.trim() || !isFilterEmpty(f);
+  const search: MailListSearch | null = searching ? {
+    ...(state.searchQuery.trim() ? { text: state.searchQuery.trim() } : {}),
+    ...(f.from ? { from: f.from } : {}),
+    ...(f.to ? { to: f.to } : {}),
+    ...(f.subject ? { subject: f.subject } : {}),
+    ...(f.body ? { body: f.body } : {}),
+    ...(f.dateAfter ? { after: f.dateAfter } : {}),
+    ...(f.dateBefore ? { before: f.dateBefore } : {}),
+    ...(f.isUnread !== null ? { unread: f.isUnread } : {}),
+    ...(f.isStarred !== null ? { starred: f.isStarred } : {}),
+    ...(f.hasAttachment !== null ? { hasAttachment: f.hasAttachment } : {}),
+    ...(f.untagged ? { untagged: true } : {}),
+    ...(f.pluginFilter ? { plugin: f.pluginFilter.label } : {}),
+    allFolders: !state.isUnifiedView && isAllFoldersSearchScope(state.searchMailboxId),
+  } : null;
+  const tagId = state.selectedKeyword;
+  const view: MailListView['view'] = state.isUnifiedView ? 'unified' : tagId ? 'tag' : search ? 'search' : 'folder';
+  const mailbox = view === 'unified' || view === 'tag' ? undefined : state.mailboxes.find((m) => m.id === state.selectedMailbox);
+  return {
+    view,
+    folder: mailbox ? { id: mailbox.id, name: mailbox.name, role: mailbox.role ?? null, ...(accountOf(mailbox) ? { accountId: accountOf(mailbox) } : {}) } : null,
+    ...(tagId ? { tag: { id: tagId, label: useSettingsStore.getState().emailKeywords.find((k) => k.id === tagId)?.label ?? tagId } } : {}),
+    search,
+    total: Math.max(state.totalEmails || 0, state.emails.length),
+    hasMore: state.hasMoreEmails === true,
+    rows: summaries(state.emails, MAX_LIST_VIEW_ROWS),
+    selection: summaries(resolveSelectedEmails(state), MAX_LIST_VIEW_SELECTION),
+    selectedTotal: state.selectedEmailKeys.size,
+    openEmailId: state.selectedEmail?.id ?? null,
+    ownAccountId: own,
+  };
+}
+
 /** Runs a method of this area; NOT_MINE for any other. */
 export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
   switch (method) {
     case 'email.query': return doEmailQuery(plugin, args[0]);
+    case 'email.getListView': return doEmailGetListView(plugin);
     default: return NOT_MINE;
   }
 }
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesL {
-  return { mailQuery: true };
+  return { mailQuery: true, listView: true };
 }
