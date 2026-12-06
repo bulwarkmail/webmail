@@ -83,6 +83,9 @@ describe('api.email.query', () => {
   it('never says a total below what the page shows', async () => {
     client.getEmails.mockResolvedValueOnce({ emails: [mail('a'), mail('b')], hasMore: false, total: 0 });
     expect((await query({ text: 'x', position: 10 })).total).toBe(12);
+    // A page past the last match keeps the server's total.
+    client.getEmails.mockResolvedValueOnce({ emails: [], hasMore: false, total: 12 });
+    expect((await query({ text: 'x', position: 50 })).total).toBe(12);
   });
 
   it('filters unread and read mail', async () => {

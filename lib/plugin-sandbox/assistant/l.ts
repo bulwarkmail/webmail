@@ -142,7 +142,8 @@ export async function doEmailQuery(plugin: InstalledPlugin, options: unknown): P
   return {
     emails: page.emails.map((email) => emailSummary(email, accountId)),
     // A server that doesn't count answers 0 with a full page: never less than what is here.
-    total: Math.max(page.total, position + page.emails.length),
+    // An empty page past the end proves nothing.
+    total: page.emails.length ? Math.max(page.total, position + page.emails.length) : page.total,
     position,
     hasMore: page.hasMore,
   };
