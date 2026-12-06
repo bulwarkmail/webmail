@@ -342,6 +342,11 @@ describe('lite build helpers', () => {
     expect(unexpectedApiStrings(['/api/brand-new-thing', '/api/config'])).toEqual(['/api/brand-new-thing']);
     expect(LITE_API_STRING_ALLOWLIST).toContain('/api/config');
   });
+
+  it('lets the admin session question of a plugin through: plugins are off in Lite', () => {
+    expect(unexpectedApiStrings(['/api/admin/session'])).toEqual([]);
+    expect(unexpectedApiStrings(['/api/admin/sessions-list'])).toEqual(['/api/admin/sessions-list']);
+  });
 });
 
 describe('the local store in an export', () => {
