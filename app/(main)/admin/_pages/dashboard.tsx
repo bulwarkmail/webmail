@@ -13,6 +13,7 @@ import { formatAuditDetail } from '@/lib/admin/audit-format';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus } from '@/lib/version-check/types';
+import { EXPIRY_NOTICE_DAYS, type LicenseAdminStatus } from '@/lib/license/types';
 import { cn } from '@/lib/utils';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
@@ -66,6 +67,33 @@ export function versionSummary(version: VersionData | null, t: Translate): { tex
   return { text: t('update_available', { version: latest }), tone: severity === 'security' || severity === 'deprecated' ? 'danger' : 'warning' };
 }
 
+/** A line at the top of the overview, with the admin page that deals with it. */
+interface OverviewWarning {
+  text: string;
+  link?: { href: string; label: string };
+}
+
+/**
+ * What about an installed licence needs the admin: it expired or is about to,
+ * more users signed in than it covers, or the last sync failed. Null without
+ * a licence and when all is well. A licence never switches a feature off, and
+ * the line says so.
+ */
+export function licenceAttention(data: Pick<LicenseAdminStatus, 'license' | 'users' | 'sync'> | null, t: Translate): string | null {
+  const license = data?.license;
+  if (!data || !license) return null;
+  const parts: string[] = [];
+  if (license.validity === 'expired') {
+    parts.push(t('licence_expired'));
+  } else if (license.validity === 'active' && license.daysLeft <= EXPIRY_NOTICE_DAYS) {
+    parts.push(t('licence_ends_in', { count: license.daysLeft }));
+  }
+  if (data.users.over > 0) parts.push(t('licence_over', { count: data.users.over }));
+  // A failure from before the sync was switched off is no longer news.
+  if (data.sync.enabled && data.sync.lastSyncOk === false) parts.push(t('licence_sync_failed'));
+  if (parts.length === 0) return null;
+  return t('licence_attention', { parts: parts.join(', ') });
+}
 
 export function DashboardPage() {
   const nav = useAdminNavText();
@@ -74,7 +102,7 @@ export function DashboardPage() {
   const [recentActivity, setRecentActivity] = useState<AuditEntry[]>([]);
   const [config, setConfig] = useState<ConfigData | null>(null);
   const [, setConfigSources] = useState<Record<string, { value?: unknown; source: string; hasValue?: boolean }> | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [warnings, setWarnings] = useState<OverviewWarning[]>([]);
   const [pluginCount, setPluginCount] = useState(0);
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const [themeCount, setThemeCount] = useState(0);
@@ -87,7 +115,7 @@ export function DashboardPage() {
   }, []);
 
   async function fetchDashboardData() {
-    const [statusRes, auditRes, configRes, adminConfigRes, pluginRes, approvalsRes, themeRes, telemetryRes, versionRes, instancesRes] = await Promise.all([
+    const [statusRes, auditRes, configRes, adminConfigRes, pluginRes, approvalsRes, themeRes, telemetryRes, versionRes, instancesRes, licenseRes] = await Promise.all([
       apiFetch('/api/admin/auth'),
       apiFetch('/api/admin/audit?limit=10'),
       apiFetch('/api/config'),
@@ -98,6 +126,7 @@ export function DashboardPage() {
       apiFetch('/api/admin/telemetry').catch(() => null),
       apiFetch('/api/admin/version').catch(() => null),
       apiFetch('/api/admin/instances').catch(() => null),
+      apiFetch('/api/admin/license').catch(() => null),
     ]);
 
     if (statusRes.ok) setStatus(await statusRes.json());
@@ -139,7 +168,7 @@ export function DashboardPage() {
       if (data?.mode === 'local' || data?.mode === 'redis') setInstances(data);
     }
 
-    const w: string[] = [];
+    const w: OverviewWarning[] = [];
     if (adminConfigRes.ok) {
       const sources = await adminConfigRes.json();
       setConfigSources(sources);
@@ -147,12 +176,16 @@ export function DashboardPage() {
       // Server redacts the raw value for sensitive keys; rely on hasValue,
       // which is false when unset or matching a known placeholder default.
       if (!sessionSecret?.hasValue) {
-        w.push(t('warning_session_secret'));
+        w.push({ text: t('warning_session_secret') });
       }
       const adminPassword = sources?.adminPassword;
       if (adminPassword?.value && adminPassword.source === 'env') {
-        w.push(t('warning_admin_password'));
+        w.push({ text: t('warning_admin_password') });
       }
+    }
+    if (licenseRes?.ok) {
+      const licence = licenceAttention(await licenseRes.json().catch(() => null), t);
+      if (licence) w.push({ text: licence, link: { href: adminPath('license'), label: t('open_licence') } });
     }
     setWarnings(w);
   }
@@ -170,10 +203,18 @@ export function DashboardPage() {
       <div className="space-y-10">
         {warnings.length > 0 && (
           <div className="space-y-3">
-            {warnings.map((msg, i) => (
-              <div key={i} className="flex items-start gap-3 rounded-lg border border-warning/20 bg-warning/10 p-4">
+            {warnings.map((warning, i) => (
+              <div key={i} data-testid="overview-warning" className="flex items-start gap-3 rounded-lg border border-warning/20 bg-warning/10 p-4">
                 <AlertTriangle className="w-5 h-5 text-warning mt-0.5 shrink-0" />
-                <p className="text-sm text-warning">{msg}</p>
+                <p className="text-sm text-warning">
+                  {warning.text}
+                  {warning.link && (
+                    <>
+                      {' '}
+                      <AdminLink href={warning.link.href} className="font-medium underline">{warning.link.label}</AdminLink>
+                    </>
+                  )}
+                </p>
               </div>
             ))}
           </div>

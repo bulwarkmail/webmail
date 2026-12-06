@@ -8997,7 +8997,13 @@
       "stalwart_description": "Stalwart mail server features",
       "recent_activity": "Recent activity",
       "no_activity": "No activity recorded yet",
-      "all_entries": "All entries"
+      "all_entries": "All entries",
+      "licence_attention": "Licence: {parts}. Nothing is switched off.",
+      "licence_expired": "expired",
+      "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
+      "licence_over": "{count, plural, one {# user more than licensed} other {# users more than licensed}}",
+      "licence_sync_failed": "the last sync failed",
+      "open_licence": "Open Licence"
     },
     "org": {
       "applies_to": "Applies to",
