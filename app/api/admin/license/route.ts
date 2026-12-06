@@ -1,0 +1,274 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
+import { auditLog } from '@/lib/admin/audit';
+import { pickRequestHost } from '@/lib/admin/domain-branding';
+import { logger } from '@/lib/logger';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
+import { getLoginCounts } from '@/lib/telemetry/login-tracker';
+import { isValidEmail } from '@/lib/validation';
+import {
+  activateWithCode,
+  buildReport,
+  daysLeft,
+  effectiveSync,
+  hasEntitlement,
+  installLicense,
+  licenseCoversHost,
+  licenseServerUrl,
+  licenseValidity,
+  loadState,
+  removeLicense,
+  sendSupportRequest,
+  syncOnce,
+  updateState,
+  usersOverSeats,
+  verifyLicense,
+  type License,
+  type LicenseStateFile,
+} from '@/lib/license';
+import { MAX_LICENSE_LENGTH } from '@/lib/license/key';
+import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
+import type { LicenseAdminStatus } from '@/lib/license/types';
+
+// The licence page of the admin panel. A licence is a support subscription:
+// nothing here switches a feature on or off. The licence text never leaves
+// the server again once it is stored, and never reaches the audit log.
+
+const ACTIVATION_CODE = /^[A-Z0-9][A-Z0-9-]{6,38}[A-Z0-9]$/;
+const MAX_SUBJECT = 200;
+const MAX_MESSAGE = 10_000;
+
+const NO_SERVER_CONTACT = 'This server does not contact the licence server.';
+const SYNC_LOCKED = {
+  env: 'The daily sync is switched off by the BULWARK_LICENSE_SYNC environment variable.',
+  'no-third-party': 'The daily sync is off while NO_THIRD_PARTY_TRAFFIC is on.',
+} as const;
+
+function json(body: unknown, status = 200): NextResponse {
+  return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function fail(error: string, status: number): NextResponse {
+  return json({ error }, status);
+}
+
+/** The installed licence, when it verifies. */
+function installedLicense(state: LicenseStateFile): { license: License; testKey: boolean } | null {
+  if (!state.license) return null;
+  const verified = verifyLicense(state.license);
+  return verified.ok ? { license: verified.license, testKey: verified.testKey } : null;
+}
+
+/** Whose licence an audit entry is about. Never the licence text. */
+function who(license: License | null | undefined): Record<string, unknown> {
+  return license ? { licenseId: license.id, plan: license.plan, customer: license.customer } : { licenseId: null };
+}
+
+/** The first exchange with a fresh licence. It may fail (no network, sync off): the licence stays installed. */
+async function syncAfterInstall(): Promise<boolean> {
+  try {
+    return (await syncOnce({ reason: 'installed' })).ok;
+  } catch (err) {
+    logger.warn('license: first sync failed', { error: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
+}
+
+/**
+ * GET /api/admin/license
+ * The installed licence, the user count against it, the sync state and what
+ * the next sync would report.
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await requireAdminAuth(request);
+    if ('error' in auth) return auth.error;
+
+    const state = await loadState();
+    const installed = installedLicense(state);
+    const [counts, sync, reportPreview] = await Promise.all([
+      getLoginCounts(),
+      effectiveSync(state),
+      buildReport(),
+    ]);
+    const license = installed?.license ?? null;
+
+    const status: LicenseAdminStatus = {
+      license: installed && license
+        ? {
+          ...license,
+          validity: licenseValidity(license),
+          daysLeft: daysLeft(license),
+          testKey: installed.testKey,
+          hostCovered: licenseCoversHost(license, pickRequestHost(request)),
+          cancelled: state.cancelled,
+        }
+        : null,
+      invalid: !!state.license && !installed,
+      users: {
+        total: counts.total,
+        active7d: counts.active7d,
+        seats: license?.seats ?? null,
+        over: license ? usersOverSeats(license, counts.total) : 0,
+      },
+      sync: {
+        enabled: sync.enabled,
+        source: sync.source,
+        setting: state.sync,
+        lastSyncAt: state.lastSyncAt,
+        lastSyncOk: state.lastSyncOk,
+        lastSyncError: state.lastSyncError,
+        nextScheduledAt: state.nextScheduledAt,
+      },
+      notices: license ? state.notices : [],
+      serverUrl: licenseServerUrl(),
+      reportPreview,
+    };
+    return json(status);
+  } catch (err) {
+    logger.error('license GET error', { error: err instanceof Error ? err.message : 'unknown' });
+    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    if (unavailable) return unavailable;
+    return fail('Internal server error', 500);
+  }
+}
+
+/**
+ * POST /api/admin/license
+ *   install  : { action, license: string }   an uploaded licence file
+ *   activate : { action, code: string }      the code from the shop
+ *   remove   : { action }
+ *   set-sync : { action, enabled: boolean }  the daily sync
+ *   sync-now : { action }
+ *   support  : { action, subject, message, replyTo, includeDiagnostics }
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const auth = await requireAdminAuth(request);
+    if ('error' in auth) return auth.error;
+    const ip = getClientIP(request);
+
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== 'object' || typeof body.action !== 'string') {
+      return fail('action required', 400);
+    }
+
+    if (body.action === 'install') {
+      if (typeof body.license !== 'string' || !body.license.trim()) return fail('A licence is required.', 400);
+      if (body.license.length > MAX_LICENSE_LENGTH) return fail('This file is too large to be a Bulwark licence.', 400);
+      const result = await installLicense(body.license);
+      if (!result.ok) {
+        await auditLog('license.install', { ok: false, reason: result.reason ?? null }, ip);
+        return fail(result.error, 400);
+      }
+      const synced = await syncAfterInstall();
+      await auditLog('license.install', { ...who(result.license), testKey: result.testKey, synced }, ip);
+      return json({ ok: true, synced });
+    }
+
+    if (body.action === 'activate') {
+      const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+      if (!ACTIVATION_CODE.test(code)) return fail('This does not look like an activation code.', 400);
+      const sync = await effectiveSync();
+      if (!sync.enabled && sync.source !== 'file') {
+        return fail(`${NO_SERVER_CONTACT} Upload the licence file instead.`, 409);
+      }
+      const result = await activateWithCode(code);
+      if (!result.ok) {
+        // Whatever the licence server answered, the code stays out of the log.
+        const error = result.error.split(code).join('[code]');
+        await auditLog('license.activate', { ok: false, error, status: result.status ?? null }, ip);
+        // A licence that doesn't verify is a 400 like an uploaded one; anything else came from the licence server.
+        return fail(error, result.reason ? 400 : 502);
+      }
+      const synced = await syncAfterInstall();
+      await auditLog('license.activate', { ...who(result.license), testKey: result.testKey, synced }, ip);
+      return json({ ok: true, synced });
+    }
+
+    if (body.action === 'remove') {
+      const before = installedLicense(await loadState());
+      await removeLicense();
+      await auditLog('license.remove', who(before?.license), ip);
+      return json({ ok: true });
+    }
+
+    if (body.action === 'set-sync') {
+      if (typeof body.enabled !== 'boolean') return fail('enabled must be true or false', 400);
+      const sync = await effectiveSync();
+      if (sync.source !== 'file') return fail(SYNC_LOCKED[sync.source], 409);
+      const setting = body.enabled ? 'on' : 'off';
+      let before: string | undefined;
+      const state = await updateState((current) => {
+        before = current.sync;
+        current.sync = setting;
+      });
+      await auditLog('license.set-sync', { ...who(installedLicense(state)?.license), from: before, to: setting }, ip);
+      return json({ ok: true });
+    }
+
+    if (body.action === 'sync-now') {
+      const result = await syncOnce({ reason: 'admin-manual' });
+      const installed = installedLicense(await loadState());
+      await auditLog(
+        'license.sync-now',
+        { ...who(installed?.license), ok: result.ok, renewed: result.renewed ?? false, error: result.error ?? null },
+        ip,
+      );
+      if (result.ok) return json({ ok: true, renewed: result.renewed ?? false });
+      if (result.error === NO_LICENSE_ERROR) return fail('No licence is installed.', 400);
+      if (result.error === SYNC_OFF_ERROR) return fail('The daily sync is switched off.', 409);
+      if (!installed) return fail('The installed licence does not verify. Upload the licence file again.', 400);
+      return fail(result.error ?? 'The licence server could not be reached.', 502);
+    }
+
+    if (body.action === 'support') {
+      const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      const replyTo = typeof body.replyTo === 'string' ? body.replyTo.trim() : '';
+      if (!subject || subject.length > MAX_SUBJECT || /[\r\n]/.test(subject)) {
+        return fail(`The subject must be one line of 1 to ${MAX_SUBJECT} characters.`, 400);
+      }
+      if (!message || message.length > MAX_MESSAGE) {
+        return fail(`The message must have 1 to ${MAX_MESSAGE} characters.`, 400);
+      }
+      if (!isValidEmail(replyTo)) return fail('The reply address is not an email address.', 400);
+      if (body.includeDiagnostics !== undefined && typeof body.includeDiagnostics !== 'boolean') {
+        return fail('includeDiagnostics must be true or false', 400);
+      }
+      const includeDiagnostics = body.includeDiagnostics === true;
+
+      const state = await loadState();
+      const installed = installedLicense(state);
+      if (!installed) return fail('No licence is installed.', 400);
+      if (!hasEntitlement(installed.license, 'support')) return fail('This licence does not include support.', 403);
+      const sync = await effectiveSync(state);
+      if (!sync.enabled && sync.source !== 'file') {
+        return fail(`${NO_SERVER_CONTACT} Write to the support address from your contract instead.`, 409);
+      }
+
+      const result = await sendSupportRequest({ subject, message, replyTo, includeDiagnostics });
+      // Who asked and whether it went out. What they wrote stays between them and support.
+      await auditLog(
+        'license.support',
+        {
+          ...who(installed.license),
+          ok: result.ok,
+          reference: result.ok ? result.reference : null,
+          includeDiagnostics,
+          ...(result.ok ? {} : { status: result.status ?? null }),
+        },
+        ip,
+      );
+      if (!result.ok) return fail(result.error, 502);
+      return json({ ok: true, reference: result.reference });
+    }
+
+    return fail('unknown action', 400);
+  } catch (err) {
+    logger.error('license POST error', { error: err instanceof Error ? err.message : 'unknown' });
+    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    if (unavailable) return unavailable;
+    return fail('Internal server error', 500);
+  }
+}

@@ -85,6 +85,49 @@ export interface LicenseReport {
   themes_installed: number;
 }
 
+/** The installed licence as the admin page gets it. Never the licence text itself. */
+export interface InstalledLicenseView extends License {
+  validity: LicenseValidity;
+  /** Whole days until it ends; 0 or less once it has. */
+  daysLeft: number;
+  /** Signed by a key from BULWARK_LICENSE_PUBLIC_KEYS. */
+  testKey: boolean;
+  /** Whether the host the admin opened the panel on is one of the licensed hosts. */
+  hostCovered: boolean;
+  /** The licence server said the subscription ended and won't renew. */
+  cancelled: boolean;
+}
+
+/** What GET /api/admin/license answers. */
+export interface LicenseAdminStatus {
+  license: InstalledLicenseView | null;
+  /** A licence is stored, but it no longer verifies (damaged, or its key is not known to this version). */
+  invalid: boolean;
+  users: {
+    /** Accounts that signed in within the last 90 days. */
+    total: number;
+    active7d: number;
+    /** The licensed number; null without a licence or when the plan doesn't count. */
+    seats: number | null;
+    /** How many users are over the licensed number. */
+    over: number;
+  };
+  sync: {
+    enabled: boolean;
+    source: 'no-third-party' | 'env' | 'file';
+    /** What the admin chose, whatever the environment says. */
+    setting: SyncSetting;
+    lastSyncAt: string | null;
+    lastSyncOk: boolean | null;
+    lastSyncError: string | null;
+    nextScheduledAt: string | null;
+  };
+  notices: LicenseNotice[];
+  serverUrl: string;
+  /** What the next daily sync would report. */
+  reportPreview: LicenseReport;
+}
+
 export const DEFAULT_LICENSE_SERVER = 'https://license.bulwarkmail.org';
 
 /** Days before the end of a licence from which the admin page says so. */
