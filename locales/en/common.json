@@ -8108,7 +8108,11 @@
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there."
+      "shared_note": "Uses the signature of {address}. Edit it there.",
+      "edit": "Edit",
+      "done": "Done",
+      "filter": "Filter addresses",
+      "empty": "No signature"
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",

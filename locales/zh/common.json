@@ -8108,7 +8108,11 @@
       "use_label": "签名",
       "own": "自己的签名",
       "same_as": "与 {address} 相同",
-      "shared_note": "使用 {address} 的签名。请在那里编辑。"
+      "shared_note": "使用 {address} 的签名。请在那里编辑。",
+      "edit": "编辑",
+      "done": "完成",
+      "filter": "筛选地址",
+      "empty": "无签名"
     },
     "search": {
       "addresses": "身份 别名 发件人 发件人地址 发件地址 identity alias sender",

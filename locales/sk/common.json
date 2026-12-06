@@ -8108,7 +8108,11 @@
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
+      "edit": "Upraviť",
+      "done": "Hotovo",
+      "filter": "Filtrovať adresy",
+      "empty": "Bez podpisu"
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",

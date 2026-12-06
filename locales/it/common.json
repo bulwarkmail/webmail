@@ -8108,7 +8108,11 @@
       "use_label": "Firma",
       "own": "La sua firma",
       "same_as": "Uguale a {address}",
-      "shared_note": "Usa la firma di {address}. Modificala lì."
+      "shared_note": "Usa la firma di {address}. Modificala lì.",
+      "edit": "Modifica",
+      "done": "Fatto",
+      "filter": "Filtra indirizzi",
+      "empty": "Nessuna firma"
     },
     "search": {
       "addresses": "identità alias mittente indirizzo del mittente indirizzo da identity sender",

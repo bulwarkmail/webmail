@@ -8116,7 +8116,11 @@
       "use_label": "Signatur",
       "own": "Si eiga signatur",
       "same_as": "Same som {address}",
-      "shared_note": "Brukar signaturen til {address}. Rediger han der."
+      "shared_note": "Brukar signaturen til {address}. Rediger han der.",
+      "edit": "Rediger",
+      "done": "Ferdig",
+      "filter": "Filtrer adresser",
+      "empty": "Ingen signatur"
     },
     "search": {
       "addresses": "identitet identitetar alias alias avsendar avsendar adresse frå adresse frå namn",

@@ -8108,7 +8108,11 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
+      "edit": "Rediger",
+      "done": "Færdig",
+      "filter": "Filtrer adresser",
+      "empty": "Ingen signatur"
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",

@@ -8108,7 +8108,11 @@
       "use_label": "서명",
       "own": "이 주소의 서명",
       "same_as": "{address}와 같음",
-      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요."
+      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요.",
+      "edit": "편집",
+      "done": "완료",
+      "filter": "주소 필터",
+      "empty": "서명 없음"
     },
     "search": {
       "addresses": "ID 아이덴티티 별칭 보낸 사람 보낸 사람 주소 발신 주소 identity alias sender",

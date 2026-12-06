@@ -8108,7 +8108,11 @@
       "use_label": "İmza",
       "own": "Kendi imzası",
       "same_as": "{address} ile aynı",
-      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin."
+      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin.",
+      "edit": "Düzenle",
+      "done": "Bitti",
+      "filter": "Adresleri filtrele",
+      "empty": "İmza yok"
     },
     "search": {
       "addresses": "kimlik kimlikler takma ad gönderen gönderen adresi kimden adresi identity alias sender",

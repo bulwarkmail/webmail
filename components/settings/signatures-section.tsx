@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Identity } from '@/lib/jmap/types';
 import { SettingsSection } from './settings-section';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { SignatureEditor, SIGNATURE_MAX_BYTES, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
 import { LockedSignature, SharedSignatureNote } from '@/components/identity/identity-form';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
@@ -25,25 +27,82 @@ function addressLabel(identity: Pick<Identity, 'name' | 'email'>): string {
   return identity.name ? `${identity.name} <${toUnicodeEmail(identity.email)}>` : toUnicodeEmail(identity.email);
 }
 
+/** From this many addresses on, each address is a row that opens its editor on demand. */
+export const SIGNATURE_ROWS_FROM = 4;
+
+/** From this many addresses on, a filter field sits above the rows. */
+export const SIGNATURE_FILTER_FROM = 10;
+
+/** One line of a signature for its row: tags dropped, rendered as text. */
+function signaturePreview(signature: { htmlSignature?: string | null; textSignature?: string | null }): string {
+  const text = signature.textSignature?.trim() || (signature.htmlSignature ?? '').replace(/<[^>]*>/g, ' ');
+  return text.replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+
 /**
  * Settings > Composing > Signatures: every address you send from with its
  * signature editor right there, saved as you type (settings-p2-3). Gmail
  * and Outlook keep the signature on the compose settings; it used to sit
  * four clicks deep in the address editor. An address can also use another
  * address's signature (#1190, lib/shared-signatures.ts).
+ *
+ * An editor per address made the page slow with many aliases: from
+ * SIGNATURE_ROWS_FROM addresses on, each address is a row with a preview,
+ * and "Edit" mounts the editor of that row alone, one row at a time.
  */
 export function SignaturesSection() {
   const t = useTranslations('uxs2_ident.signatures');
   const identities = useIdentityStore((s) => s.identities);
+  const loginId = useAccountStore((s) => s.activeAccountId);
+  const signatureSources = useSettingsStore((s) => s.signatureSources);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+
+  // Each address's source once per render, in place of a lookup per pair of addresses.
+  const sourceById = useMemo(() => {
+    const map = new Map<string, Identity | null>();
+    for (const identity of identities) {
+      map.set(identity.id, signatureSourceOf(signatureSources, loginId, identity.id, identities));
+    }
+    return map;
+  }, [identities, signatureSources, loginId]);
+  // Addresses with a signature of their own: the ones another address can use.
+  const owners = useMemo(() => identities.filter((identity) => !sourceById.get(identity.id)), [identities, sourceById]);
+
+  const rows = identities.length >= SIGNATURE_ROWS_FROM;
+  const query = filter.trim().toLowerCase();
+  const shown = rows && query
+    ? identities.filter((identity) => identity.email.toLowerCase().includes(query)
+      || toUnicodeEmail(identity.email).toLowerCase().includes(query)
+      || (identity.name ?? '').toLowerCase().includes(query))
+    : identities;
 
   return (
     <SettingsSection id="signatures" title={t('title')} description={t('description')}>
       {identities.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('no_addresses')}</p>
       ) : (
-        <div className="space-y-6">
-          {identities.map((identity) => (
-            <AddressSignature key={identity.id} identity={identity} identities={identities} />
+        <div className={rows ? 'space-y-2' : 'space-y-6'}>
+          {identities.length >= SIGNATURE_FILTER_FROM && (
+            <Input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t('filter')}
+              aria-label={t('filter')}
+              data-testid="signature-filter"
+            />
+          )}
+          {shown.map((identity) => (
+            <AddressSignature
+              key={identity.id}
+              identity={identity}
+              identities={identities}
+              source={sourceById.get(identity.id) ?? null}
+              owners={owners}
+              collapsed={rows && openId !== identity.id}
+              onToggle={rows ? () => setOpenId((id) => (id === identity.id ? null : identity.id)) : undefined}
+            />
           ))}
         </div>
       )}
@@ -53,11 +112,21 @@ export function SignaturesSection() {
 
 type SaveStatus = 'idle' | 'saved' | 'error';
 
-function AddressSignature({ identity, identities }: { identity: Identity; identities: Identity[] }) {
+function AddressSignature({ identity, identities, source, owners, collapsed, onToggle }: {
+  identity: Identity;
+  identities: Identity[];
+  /** The address whose signature this one uses, or null for its own. */
+  source: Identity | null;
+  /** The addresses with a signature of their own. */
+  owners: Identity[];
+  /** A row with a preview; the editor mounts once the row opens. */
+  collapsed: boolean;
+  /** Opens or closes the row; absent when every address shows its editor. */
+  onToggle?: () => void;
+}) {
   const t = useTranslations('uxs2_ident.signatures');
   const client = useAuthStore((s) => s.client);
   const loginId = useAccountStore((s) => s.activeAccountId);
-  const signatureSources = useSettingsStore((s) => s.signatureSources);
   // The admin's `signature` restriction, as in the address editor.
   const org = useOrgSignatureSetup({ name: identity.name, email: identity.email });
   const hidden = org.restriction.hidden;
@@ -65,10 +134,8 @@ function AddressSignature({ identity, identities }: { identity: Identity; identi
   const [status, setStatus] = useState<SaveStatus>('idle');
   const pickId = useId();
 
-  const source = signatureSourceOf(signatureSources, loginId, identity.id, identities);
   // Another address's signature, to use instead of its own: one that has its own.
-  const sources = identities.filter((other) => other.id !== identity.id
-    && !signatureSourceOf(signatureSources, loginId, other.id, identities));
+  const sources = collapsed ? [] : owners.filter((other) => other.id !== identity.id);
   const canShare = !!loginId && !locked && sources.length > 0;
 
   const pickSource = async (sourceId: string) => {
@@ -92,12 +159,48 @@ function AddressSignature({ identity, identities }: { identity: Identity; identi
 
   if (hidden) return null;
 
+  if (collapsed) {
+    const preview = locked
+      ? signaturePreview(org.signature ? { htmlSignature: org.signature.html, textSignature: org.signature.text } : identity)
+      : source ? t('same_as', { address: addressLabel(source) }) : signaturePreview(identity);
+    return (
+      <div
+        data-testid="address-signature"
+        data-address={identity.email}
+        className="flex items-center gap-3 rounded-md border border-border px-3 py-2"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-foreground truncate" dir="auto">{addressLabel(identity)}</p>
+          <p className="text-xs text-muted-foreground truncate" dir="auto" data-testid="signature-preview">
+            {preview || t('empty')}
+          </p>
+          {status === 'saved' && <p className="text-xs text-muted-foreground" role="status">{t('saved')}</p>}
+          {status === 'error' && <p className="text-xs text-destructive" role="status">{t('error')}</p>}
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={onToggle} aria-expanded={false} data-testid="signature-edit">
+          {t('edit')}
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div data-testid="address-signature" data-address={identity.email}>
-      {identities.length > 1 && (
-        <p className="text-sm font-medium text-foreground mb-2 wrap-anywhere" dir="auto">
-          {addressLabel(identity)}
-        </p>
+    <div
+      data-testid="address-signature"
+      data-address={identity.email}
+      className={onToggle ? 'rounded-md border border-border px-3 py-2' : undefined}
+    >
+      {(identities.length > 1 || onToggle) && (
+        <div className="mb-2 flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm font-medium text-foreground wrap-anywhere" dir="auto">
+            {addressLabel(identity)}
+          </p>
+          {onToggle && (
+            <Button type="button" variant="outline" size="sm" onClick={onToggle} aria-expanded data-testid="signature-edit">
+              {t('done')}
+            </Button>
+          )}
+        </div>
       )}
       {canShare && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
