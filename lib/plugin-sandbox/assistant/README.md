@@ -10,6 +10,7 @@ areas can be built side by side without editing the same lines:
 | d | Files: find, read, attach, save, create | `d.types.ts`, `d.ts`, `d.runtime.ts` |
 | f | The panel in every view | `f.types.ts`, `f.ts`, `f.runtime.ts` |
 | g | Tasks: delete with undo | `g.types.ts`, `g.ts`, `g.runtime.ts` |
+| l | Lookups: the mail search with totals, paging and a count mode | `l.types.ts`, `l.ts`, `l.runtime.ts` |
 
 Each area fills its own three files:
 
