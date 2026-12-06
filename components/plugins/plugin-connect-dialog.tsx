@@ -69,11 +69,16 @@ export function PluginConnectDialog() {
   // Tab stays in the dialog, the first field takes the focus (Cancel when
   // there is none: an app password is only agreed to), and the focus goes
   // back to where it was when the dialog closes. (Escape is the listener
-  // above.)
+  // above.) A server the plugin suggested is filled in already, so the
+  // field after it takes the focus: the key the user came to type.
   const panelRef = useFocusTrap({
     isActive: !!request,
     restoreFocus: true,
-    initialFocus: () => panelRef.current?.querySelector<HTMLElement>('input:not(:disabled)') ?? cancelRef.current,
+    initialFocus: () => {
+      const fields = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('input:not(:disabled)') ?? []);
+      const serverFilled = !!request?.suggestedOrigin && !request.spec.origin && request.mode !== 'appPassword';
+      return (serverFilled ? fields[1] : undefined) ?? fields[0] ?? cancelRef.current;
+    },
   });
 
   if (!request) return null;

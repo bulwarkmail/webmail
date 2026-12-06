@@ -162,6 +162,41 @@ describe('connect dialog', () => {
     opener.remove();
   });
 
+  // A plugin that suggests the server (the AI assistant's "Change key") sends
+  // the user here to type the key: that field takes the focus, not the
+  // address that is filled in already.
+  it('puts the focus in the first field still to type when the server is suggested', async () => {
+    render(<PluginConnectDialog />);
+    let result: Promise<ConnectResult>;
+    act(() => {
+      result = requestConnect({
+        pluginId: 'ai-assistant', pluginName: 'AI Assistant', credentialId: 'own-openai', mode: 'password',
+        spec: { label: 'Your OpenAI-compatible API key', scope: 'user', inject: { type: 'bearer' } },
+        suggestedOrigin: 'https://api.openai.com/v1',
+      });
+    });
+    const server = screen.getByText('server').parentElement!.querySelector('input')!;
+    const secret = screen.getByText('secret').parentElement!.querySelector('input')!;
+    await waitFor(() => expect(server).toHaveValue('https://api.openai.com/v1'));
+    expect(secret).toHaveFocus();
+    expect(secret).toHaveAttribute('type', 'password');
+    expect(secret).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    await expect(result!).resolves.toEqual({ connected: false });
+
+    // Only the server to approve (a sign-in flow): it keeps the focus.
+    act(() => {
+      result = requestConnect({
+        pluginId: 'nextcloud', pluginName: 'Nextcloud', credentialId: 'cloud', mode: 'signin',
+        spec: { label: 'Nextcloud', scope: 'user', inject: { type: 'basic' } },
+        suggestedOrigin: 'https://cloud.example.org',
+      });
+    });
+    expect(screen.getByText('server').parentElement!.querySelector('input')!).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    await result!;
+  });
+
   it('shows the server error and stays open', async () => {
     apiFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'The server address must start with https://' }), { status: 400 }));
     render(<PluginConnectDialog />);
