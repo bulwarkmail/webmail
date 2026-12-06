@@ -568,6 +568,7 @@
     "read": "Lasīts",
     "move": "Pārvietot",
     "print": "Drukāt",
+    "print_all": "Drukāt visu",
     "view_source": "Skatīt avota kodu",
     "fullscreen": "Pilnekrāna režīms",
     "exit_fullscreen": "Iziet no pilnekrāna režīma",

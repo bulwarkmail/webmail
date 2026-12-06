@@ -568,6 +568,7 @@
     "read": "Lest",
     "move": "Flytt",
     "print": "Skriv ut",
+    "print_all": "Skriv ut alle",
     "view_source": "Vis meldingskilde",
     "fullscreen": "Fullskjerm",
     "exit_fullscreen": "Avslutt fullskjerm",

@@ -568,6 +568,7 @@
     "read": "Letto",
     "move": "Sposta",
     "print": "Stampa",
+    "print_all": "Stampa tutto",
     "view_source": "Visualizza sorgente",
     "fullscreen": "Schermo intero",
     "exit_fullscreen": "Esci da schermo intero",

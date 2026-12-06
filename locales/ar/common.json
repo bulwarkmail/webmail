@@ -568,6 +568,7 @@
     "read": "مقروءة",
     "move": "نقل",
     "print": "طباعة",
+    "print_all": "طباعة الكل",
     "view_source": "عرض المصدر",
     "fullscreen": "ملء الشاشة",
     "exit_fullscreen": "الخروج من ملء الشاشة",

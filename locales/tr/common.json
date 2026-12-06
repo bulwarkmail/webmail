@@ -568,6 +568,7 @@
     "read": "Okundu",
     "move": "Taşı",
     "print": "Yazdır",
+    "print_all": "Tümünü yazdır",
     "view_source": "Kaynağı görüntüle",
     "fullscreen": "Tam ekran",
     "exit_fullscreen": "Tam ekrandan çık",

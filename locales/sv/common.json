@@ -568,6 +568,7 @@
     "read": "Läst",
     "move": "Flytta",
     "print": "Skriv ut",
+    "print_all": "Skriv ut alla",
     "view_source": "Visa källa",
     "fullscreen": "Helskärm",
     "exit_fullscreen": "Lämna helskärm",

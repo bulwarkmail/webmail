@@ -568,6 +568,7 @@
     "read": "Loetud",
     "move": "Teisalda",
     "print": "Prindi",
+    "print_all": "Prindi kõik",
     "view_source": "Vaata lähtekoodi",
     "fullscreen": "Täisekraan",
     "exit_fullscreen": "Välju täisekraanist",

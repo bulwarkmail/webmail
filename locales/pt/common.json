@@ -568,6 +568,7 @@
     "read": "Lido",
     "move": "Mover",
     "print": "Imprimir",
+    "print_all": "Imprimir tudo",
     "view_source": "Ver detalhes da mensagem",
     "fullscreen": "Tela cheia",
     "exit_fullscreen": "Sair da tela cheia",

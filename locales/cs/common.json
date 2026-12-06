@@ -568,6 +568,7 @@
     "read": "Přečtené",
     "move": "Přesunout",
     "print": "Tisk",
+    "print_all": "Vytisknout vše",
     "view_source": "Zobrazit zdrojový kód",
     "fullscreen": "Celá obrazovka",
     "exit_fullscreen": "Ukončit režim celé obrazovky",

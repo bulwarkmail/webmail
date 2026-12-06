@@ -568,6 +568,7 @@
     "read": "已讀",
     "move": "移動",
     "print": "列印",
+    "print_all": "列印全部",
     "view_source": "檢視原始碼",
     "fullscreen": "全螢幕",
     "exit_fullscreen": "離開全螢幕",

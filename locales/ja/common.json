@@ -568,6 +568,7 @@
     "read": "既読",
     "move": "移動",
     "print": "印刷",
+    "print_all": "すべて印刷",
     "view_source": "ソースを表示",
     "fullscreen": "全画面表示",
     "exit_fullscreen": "全画面表示を終了",

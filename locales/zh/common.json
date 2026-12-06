@@ -568,6 +568,7 @@
     "read": "已读",
     "move": "移动",
     "print": "打印",
+    "print_all": "打印全部",
     "view_source": "查看源码",
     "fullscreen": "全屏",
     "exit_fullscreen": "退出全屏",

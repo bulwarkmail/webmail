@@ -568,6 +568,7 @@
     "read": "읽음",
     "move": "이동",
     "print": "인쇄",
+    "print_all": "모두 인쇄",
     "view_source": "원본 보기",
     "fullscreen": "전체 화면",
     "exit_fullscreen": "전체 화면 종료",

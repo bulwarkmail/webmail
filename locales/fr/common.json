@@ -568,6 +568,7 @@
     "read": "Lu",
     "move": "Déplacer",
     "print": "Imprimer",
+    "print_all": "Tout imprimer",
     "view_source": "Voir la source",
     "fullscreen": "Plein écran",
     "exit_fullscreen": "Quitter le plein écran",
