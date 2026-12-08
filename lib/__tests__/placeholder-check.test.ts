@@ -90,6 +90,7 @@ describe('findUnfilledPlaceholders', () => {
     ['ru', '[Ваше имя]'],
     ['ru', '[Укажите дату]'],
     ['sk', '[Vaše meno]'],
+    ['sl', '[Vaše ime]'],
     ['sv', '[Ditt namn]'],
     ['sv', '[Infoga datum]'],
     ['tr', '[Adınız]'],
