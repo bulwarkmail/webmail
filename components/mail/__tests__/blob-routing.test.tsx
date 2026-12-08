@@ -13,7 +13,6 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { useUIStore } from '@/stores/ui-store';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { useToastStore } from '@/stores/toast-store';
-import { useContactStore } from '@/stores/contact-store';
 import { ToastContainer } from '@/components/ui/toast';
 
 const { device, captureComposer } = vi.hoisted(() => ({ device: { mobile: false }, captureComposer: vi.fn() }));
@@ -128,9 +127,6 @@ const asClient = (c: ReturnType<typeof makeClient>) => c as unknown as IJMAPClie
 beforeEach(() => {
   device.mobile = false;
   useUIStore.setState({ isMobile: false });
-  // The mail shell loads the address book on mount. This test counts every
-  // fetch, so a loaded book keeps the count to the downloads themselves.
-  useContactStore.setState({ contactsLoaded: true, contacts: [], isLoading: false });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });

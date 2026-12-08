@@ -260,9 +260,13 @@ export function RecipientPopover({ name, email, displayLabel, label, onViewConta
   // name saved for it, as a mail app reading its address book does. The
   // header's own name always wins, and a contact name never overrides
   // "me" or another explicit label.
-  const contacts = useContactStore((s) => s.contacts);
-  const contact = name || displayLabel ? null : findContactByAddress(contacts, email);
-  const shownName = displayLabel || name || (contact ? getContactNameOnly(contact) : '');
+  // The name, not the card: the header renders again only when that changes.
+  const savedName = useContactStore((s) => {
+    if (name || displayLabel) return '';
+    const contact = findContactByAddress(s.contacts, email);
+    return contact ? getContactNameOnly(contact) : '';
+  });
+  const shownName = displayLabel || name || savedName;
 
   const handleToggle = () => {
     if (anchor) {

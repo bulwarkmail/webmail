@@ -7,7 +7,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useToastStore } from '@/stores/toast-store';
-import { useContactStore } from '@/stores/contact-store';
 import { JMAPClient } from '@/lib/jmap/client';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -125,9 +124,6 @@ beforeEach(() => {
   useSettingsStore.setState({disableThreading:true,markAsReadDelay:-1,enableUnifiedMailbox:false,
     interfaceLayout:'default',mailLayout:'split',emailKeywords:[{id:'work',label:'Work',color:'blue'}]} as never);
   useToastStore.setState({toasts:[]}); clearUndoHistory();
-  // The mail shell loads the address book on mount; this test counts every
-  // request, so a loaded book keeps the count to the bulk read itself.
-  useContactStore.setState({ contactsLoaded: true, contacts: [], isLoading: false });
   usePluginStore.setState({initializePlugins:vi.fn().mockResolvedValue(undefined)});
   useThemeStore.setState({syncServerThemes:vi.fn().mockResolvedValue(undefined)});
   usePolicyStore.setState({loaded:true,partial:false,fetching:false,fetchPolicy:vi.fn().mockResolvedValue(undefined),refreshIfPartial:vi.fn().mockResolvedValue(undefined)});
