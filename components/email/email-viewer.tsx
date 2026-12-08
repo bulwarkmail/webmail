@@ -29,7 +29,7 @@ import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
 import { collectReferencedCids, isEmbeddedInBody, isReportPart, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { collapsePlainTextQuotes, setupQuoteCollapse } from "@/lib/quote-collapse";
+import { collapsePlainTextQuotes, groupNativeReplyQuote, setupQuoteCollapse } from "@/lib/quote-collapse";
 import { measureEmailFrameHeight } from "@/lib/email-frame-height";
 import { createFrameSizer } from "@/lib/email-frame-sizer";
 import { forwardFrameKeys } from "@/lib/email-frame-keys";
@@ -3242,7 +3242,7 @@ export function EmailViewer({
         // Sanitize (no dark mode color transforms - emails render true-to-life
         // in the iframe) and enforce the external-content policy.
         const { html: cleanHtml, blockedExternalContent } =
-          sanitizeEmailBodyForIframe(htmlContent, shouldBlockExternal, remoteProxyBase);
+          sanitizeEmailBodyForIframe(groupNativeReplyQuote(htmlContent), shouldBlockExternal, remoteProxyBase);
 
         return {
           html: cleanHtml,
@@ -3319,7 +3319,7 @@ export function EmailViewer({
     // banner, and the strict iframe CSP via `externalBlocked` (#797).
     const renderHtml = (html: string) => {
       const { html: cleanHtml, blockedExternalContent } =
-        sanitizeEmailBodyForIframe(html, shouldBlockExternal, remoteProxyBase);
+        sanitizeEmailBodyForIframe(groupNativeReplyQuote(html), shouldBlockExternal, remoteProxyBase);
       return {
         html: cleanHtml,
         isHtml: true,
