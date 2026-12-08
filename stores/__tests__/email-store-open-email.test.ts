@@ -24,13 +24,14 @@ describe('opening a message from the list', () => {
   let offClose: () => void;
 
   beforeEach(() => {
-    opened.length = 0;
-    closed.length = 0;
     const openReg = emailHooks.onEmailOpen.register('test', ((view: { id: string; text?: string }) => { opened.push(`${view.id}:${view.text ?? ''}`); }) as never);
     const closeReg = emailHooks.onEmailClose.register('test', ((e: { emailId: string }) => { closed.push(e.emailId); }) as never);
     offOpen = () => openReg.dispose();
     offClose = () => closeReg.dispose();
     useEmailStore.setState({ selectedEmail: full('a'), isLoadingEmail: false });
+    // Only what the test does: putting 'a' on screen is heard too.
+    opened.length = 0;
+    closed.length = 0;
   });
   afterEach(() => { offOpen(); offClose(); });
 
