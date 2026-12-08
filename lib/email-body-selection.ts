@@ -34,6 +34,16 @@ export function getRenderableHtmlBody(
   return htmlContent;
 }
 
+/** Read the first text/plain body part, optionally excluding a part also listed in htmlBody. */
+export function getPlainTextBody(
+  email: Pick<Email, 'htmlBody' | 'textBody' | 'bodyValues'>, distinctFromHtml = false,
+): string | null {
+  const part = email.textBody?.[0];
+  if (!part?.partId || (part.type || 'text/plain').toLowerCase() !== 'text/plain') return null;
+  if (distinctFromHtml && part.partId === email.htmlBody?.[0]?.partId) return null;
+  return email.bodyValues?.[part.partId]?.value ?? null;
+}
+
 /**
  * The plain-text body of a draft being re-opened, taken from the parts the
  * server lists as the body and from nothing else.

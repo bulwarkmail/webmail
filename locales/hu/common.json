@@ -568,6 +568,7 @@
     "read": "Olvasott",
     "move": "Áthelyezés",
     "print": "Nyomtatás",
+    "print_all": "Összes nyomtatása",
     "view_source": "Forrás megtekintése",
     "fullscreen": "Teljes képernyő",
     "exit_fullscreen": "Kilépés a teljes képernyőből",

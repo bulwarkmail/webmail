@@ -11,7 +11,7 @@ import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sideb
 import { stripBidiControls } from "@/lib/bidi";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import { emailListDate } from "@/lib/email-date";
-import { getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
@@ -958,10 +958,7 @@ export function ConversationEmailBody({
   const mailViewMode = useSettingsStore((state) => state.mailViewMode);
   const shownContent = useMemo(() => {
     if (mailViewMode !== 'plain' || !formattedContent.isHtml) return formattedContent;
-    const textPart = !pluginBody.html ? email.textBody?.[0] : undefined;
-    let text = textPart?.partId && textPart.partId !== email.htmlBody?.[0]?.partId && (textPart.type || 'text/plain').toLowerCase() === 'text/plain'
-      ? email.bodyValues?.[textPart.partId]?.value ?? null
-      : null;
+    let text = !pluginBody.html ? getPlainTextBody(email, true) : null;
     if (!text?.trim()) text = htmlToReadableText(formattedContent.html);
     return {
       html: collapsePlainTextQuotes(plainTextToSafeHtml(text, 'text-primary hover:underline'), {

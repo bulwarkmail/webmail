@@ -7,7 +7,7 @@ import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHME
 import { HELD_LINK_CSS, holdFrameLinks, releaseFrameLinks } from "@/lib/email-frame-links";
 import { gateMessageLink } from "@/lib/link-gate-holder";
 import { TRANSPARENT_BLOCKED_PIXEL, applyNewTabToAnchor, emailIframeCsp, isExternalResourceUrl, isOpenableLinkHref, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
-import { getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { mailLanguage } from "@/lib/mail-language";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { pauseAnimatedImages } from "@/lib/animated-images";
@@ -24,6 +24,8 @@ import { ConversationMessageMenu, useConversationMessageSource } from "./convers
 import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversationMessageId, printConversationMessage, printLabels } from "./conversation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { printMessageInWindow } from "./message-print-window";
+import { prepareConversationPrint } from "./print-conversation";
+import { canPrint } from "@/lib/device-policy";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
@@ -53,7 +55,7 @@ import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
-import { useCopyToAccount, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
+import { openEmailPrintWindow, useCopyToAccount, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchBodySelection, watchElementSelection } from "./reader-selection-menu";
@@ -3359,13 +3361,7 @@ export function EmailViewer({
   const hasHtmlBody = decodedEmailContent.isHtml;
   // The decoded body as plain text: the text part, else the HTML converted.
   const readableText = useCallback(() => {
-    let text: string | null = null;
-    if (decodedEmailContent === emailContent && email) {
-      const textPart = email.textBody?.[0];
-      if (textPart?.partId && textPart.partId !== email.htmlBody?.[0]?.partId && (textPart.type || 'text/plain').toLowerCase() === 'text/plain') {
-        text = email.bodyValues?.[textPart.partId]?.value ?? null;
-      }
-    }
+    const text = decodedEmailContent === emailContent && email ? getPlainTextBody(email, true) : null;
     return text?.trim() ? text : htmlToReadableText(decodedEmailContent.html);
   }, [decodedEmailContent, emailContent, email]);
   const effectiveEmailContent = useMemo(() => {
@@ -4276,20 +4272,17 @@ export function EmailViewer({
 
   // What a printout of the message shows, for the Print action's window and
   // for the page's print copy (Ctrl+P). Text fields are unescaped.
-  const messagePrintFields = (): MessagePrintFields | null => {
-    if (!email) return null;
-    return buildMessagePrintFields({
-      email,
-      html: effectiveEmailContent.html,
-      isHtml: effectiveEmailContent.isHtml,
-      attachments: effectiveAttachments,
-      invitation: invitationPrint,
-      timeFormat,
-      noSubject: t('no_subject'),
-      unknownSender: t('unknown_sender'),
-    });
-  };
+  const printFieldOptions = () => ({ timeFormat, noSubject: t('no_subject'), unknownSender: t('unknown_sender') });
+  const messagePrintFields = (email: Email): MessagePrintFields => buildMessagePrintFields({
+    email,
+    html: effectiveEmailContent.html,
+    isHtml: effectiveEmailContent.isHtml,
+    attachments: effectiveAttachments,
+    invitation: invitationPrint,
+    ...printFieldOptions(),
+  });
 
+  const printOptions = { externalBlocked: effectiveEmailContent.externalBlocked, remoteProxyBase, watermark };
   // Print only the email content in a new window. A print asked for from
   // the list's row menu brings its own window, opened in that click.
   const handlePrint = (openedWindow?: Window) => {
@@ -4298,15 +4291,75 @@ export function EmailViewer({
       openedWindow?.close();
       return;
     }
-    const fields = messagePrintFields();
-    if (!fields) return;
-    printMessageInWindow(fields, {
-      externalBlocked: effectiveEmailContent.externalBlocked,
-      remoteProxyBase,
-      watermark,
+    printMessageInWindow(messagePrintFields(email), {
+      ...printOptions,
       openedWindow,
       labels: printLabels(t),
     });
+  };
+
+  const conversationToPrint = mvViewer && mvOpenIndex >= 0 && mvConversation && mvConversation.length > 1
+    ? mvConversation : null;
+  const [preparingConversationPrint, setPreparingConversationPrint] = useQuietState(false);
+  const conversationPrintWindow = useRef<Window | null>(null);
+  // The print document has one CSP. A message's one-off allowance can't
+  // enable remote content for the rest of the conversation.
+  const conversationPrintPolicy = useRef(printOptions);
+  conversationPrintPolicy.current = {
+    ...printOptions,
+    externalBlocked: printOptions.externalBlocked || externalContentPolicy !== 'allow',
+  };
+  const printEmailKey = email ? emailKeyFor(email) : null;
+  useEffect(() => {
+    setPreparingConversationPrint(false);
+    return () => {
+      conversationPrintWindow.current?.close();
+      conversationPrintWindow.current = null;
+    };
+  }, [printEmailKey, messageSource?.client, messageSource?.accountId, setPreparingConversationPrint]);
+
+  const handlePrintSubject = async () => {
+    if (mvConversationPending || isLoading) return;
+    if (!conversationToPrint) return handlePrint();
+    if (!email || devices.noPrint || conversationPrintWindow.current) return;
+    const subject = messageSource?.clientAccountId ?? email;
+    const win = openEmailPrintWindow(subject);
+    if (!win) return;
+    conversationPrintWindow.current = win;
+    setPreparingConversationPrint(true);
+    try {
+      const fields = messagePrintFields(email);
+      const { externalBlocked, remoteProxyBase } = conversationPrintPolicy.current;
+      const messages = await prepareConversationPrint({
+        messages: conversationToPrint, openMessage: email, openFields: fields, source: messageSource,
+        externalBlocked, remoteProxyBase, plainView, hideInlineImages: hideInlineImageAttachments,
+        ...printFieldOptions(),
+        linksOffText: { title: tPhishing('link_off'), note: tPhishing('link_off_note') },
+      });
+      if (conversationPrintWindow.current !== win || win.closed) return;
+      if (!canPrint(subject)) {
+        win.close();
+        return;
+      }
+      const latestPolicy = conversationPrintPolicy.current;
+      printMessageInWindow(messages, {
+        ...latestPolicy,
+        externalBlocked: externalBlocked || latestPolicy.externalBlocked || remoteProxyBase !== latestPolicy.remoteProxyBase,
+        title: fields.subject,
+        openedWindow: win,
+        labels: printLabels(t),
+      });
+    } catch {
+      if (conversationPrintWindow.current === win && !win.closed) {
+        win.close();
+        toast.error(tNotifications('error_loading'));
+      }
+    } finally {
+      if (conversationPrintWindow.current === win) {
+        conversationPrintWindow.current = null;
+        setPreparingConversationPrint(false);
+      }
+    }
   };
 
   // Print from the list's row menu: the window waits for this message's body.
@@ -4342,7 +4395,7 @@ export function EmailViewer({
   const printCopyFields = focusedPrint
     ? (focusedPrint.noPrint ? null : focusedPrint.fields)
     : printShown && !devices.noPrint && !isLoading && !!email?.bodyValues
-      ? messagePrintFields()
+      ? messagePrintFields(email)
       : null;
 
   // Detect List-Unsubscribe header for newsletter banners
@@ -5529,12 +5582,13 @@ export function EmailViewer({
                 {!devices.noPrint && (
                 <button
                   type="button"
-                  onClick={() => handlePrint()}
-                  className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                  title={t('print')}
-                  aria-label={t('print')}
+                  onClick={() => void handlePrintSubject()}
+                  disabled={isLoading || mvConversationPending || preparingConversationPrint}
+                  className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors disabled:opacity-50"
+                  title={t(conversationToPrint ? 'print_all' : 'print')}
+                  aria-label={t(conversationToPrint ? 'print_all' : 'print')}
                 >
-                  <Printer className="w-5 h-5" />
+                  {preparingConversationPrint ? <Loader2 className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />}
                 </button>
                 )}
                 {onOpenInWindow && (

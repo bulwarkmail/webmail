@@ -14,30 +14,39 @@ export interface MessagePrintWindowOptions {
   watermark?: string | null;
   /** A window opened in the click that asked (the list's row menu); else one is opened here. */
   openedWindow?: Window;
+  title?: string;
   /** The reader's labels: From, To, Cc, Date, Attachments. */
   labels: { from: string; to: string; cc: string; date: string; attachments: string };
 }
 
 /**
- * Prints one message in a window of its own: the reader's Print action, and
- * Print in a conversation message's ⋮. Header (subject, from, to, cc, date,
- * attachments) and body, without the app around it.
+ * Prints the reader's message or conversation in one window, with each
+ * message's header, attachments and body in the order supplied.
  *
  * The theme's --print-* variables and the user's plugin print style (CSS
  * scoped to [data-print-theme], a letterhead) come along; with neither the
  * page is the one this action always printed.
  */
-export function printMessageInWindow(fields: MessagePrintFields, options: MessagePrintWindowOptions): void {
-  const { labels } = options;
+export function printMessageInWindow(fields: MessagePrintFields | readonly MessagePrintFields[], options: MessagePrintWindowOptions): void {
+  const messages = 'subject' in fields ? [fields] : fields;
+  if (!messages.length) return;
+  const multipleMessages = messages.length > 1;
+  const { labels, title = messages[0].subject } = options;
   const printWatermark = options.watermark ? watermarkForPrint(options.watermark) : null;
-  const date = fields.date;
-  const toList = escapeHtml(fields.to);
-  const ccList = escapeHtml(fields.cc);
-  const attachmentList = escapeHtml(fields.attachments);
-  const subjectText = fields.subject;
-  const senderText = fields.sender;
-  const plainBody = fields.plain;
-  const printableBody = fields.bodyHtml;
+  const sections = messages.map((fields) => {
+    const body = `<div class="header pr-header">
+  <div class="subject pr-title">${escapeHtml(fields.subject)}</div>
+  <div class="meta pr-message-meta">
+    <div><strong>${escapeHtml(labels.from)}:</strong> ${escapeHtml(fields.sender)}</div>
+    ${fields.to ? `<div><strong>${escapeHtml(labels.to)}:</strong> ${escapeHtml(fields.to)}</div>` : ''}
+    ${fields.cc ? `<div><strong>${escapeHtml(labels.cc)}:</strong> ${escapeHtml(fields.cc)}</div>` : ''}
+    ${fields.date ? `<div><strong>${escapeHtml(labels.date)}:</strong> ${escapeHtml(fields.date)}</div>` : ''}
+    ${fields.attachments ? `<div data-print-attachments><strong>${escapeHtml(labels.attachments)}:</strong> ${escapeHtml(fields.attachments)}</div>` : ''}
+  </div>
+</div>
+<div class="body pr-message-body${fields.plain ? ' plain' : ''}">${fields.bodyHtml}</div>`;
+    return multipleMessages ? `<section class="pr-message" dir="auto">${body}</section>` : body;
+  }).join('\n');
 
   // What a theme and a plugin print style add; nothing when neither is set.
   const themeVars = readPrintThemeVars();
@@ -73,9 +82,11 @@ export function printMessageInWindow(fields: MessagePrintFields, options: Messag
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${emailIframeCsp(options.externalBlocked, [], options.remoteProxyBase ?? null)}">
 <meta name="referrer" content="no-referrer">
-<title>${escapeHtml(subjectText)}</title>
+<title>${escapeHtml(title)}</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 40px; color: #000; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 40px; color: #000; }${multipleMessages ? `
+  .pr-message + .pr-message { border-top: 1px solid var(--print-rule-color, #ccc); margin-top: 24px; padding-top: 24px; }
+  .pr-message .header { break-inside: avoid; break-after: avoid; }` : ''}
   .header { border-bottom: 1px solid #ccc; padding-bottom: 16px; margin-bottom: 16px; }
   .subject { font-size: 20px; font-weight: bold; margin-bottom: 12px; }
   .meta { font-size: 13px; color: #555; line-height: 1.6; }
@@ -97,19 +108,9 @@ export function printMessageInWindow(fields: MessagePrintFields, options: Messag
 </style>${themeCss ? `<style data-print-theme-css>\n  ${themeCss}\n</style>` : ''}${printWatermark ? printWatermark.style : ''}</head><body dir="auto"${printTheme ? ` data-print-theme="${escapeHtml(printTheme.key)}"` : ''}>
 ${printWatermark ? printWatermark.html : ''}
 ${printTheme?.header ? `<div class="pr-letterhead-header" data-print-letterhead="header">${escapeHtml(printTheme.header)}</div>` : ''}
-<div class="header pr-header">
-  <div class="subject pr-title">${escapeHtml(subjectText)}</div>
-  <div class="meta pr-message-meta">
-    <div><strong>${escapeHtml(labels.from)}:</strong> ${escapeHtml(senderText)}</div>
-    ${toList ? `<div><strong>${escapeHtml(labels.to)}:</strong> ${toList}</div>` : ''}
-    ${ccList ? `<div><strong>${escapeHtml(labels.cc)}:</strong> ${ccList}</div>` : ''}
-    ${date ? `<div><strong>${escapeHtml(labels.date)}:</strong> ${escapeHtml(date)}</div>` : ''}
-    ${attachmentList ? `<div data-print-attachments><strong>${escapeHtml(labels.attachments)}:</strong> ${attachmentList}</div>` : ''}
-  </div>
-</div>
-<div class="body pr-message-body${plainBody ? ' plain' : ''}">${printableBody}</div>
+${sections}
 ${printTheme?.footer ? `<div class="pr-letterhead-footer" data-print-letterhead="footer">${escapeHtml(printTheme.footer)}</div>` : ''}
 </body></html>`);
   printWindow.document.close();
-  void printPrintWindow(printWindow, subjectText);
+  void printPrintWindow(printWindow, title);
 }

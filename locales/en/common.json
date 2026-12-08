@@ -568,6 +568,7 @@
     "read": "Read",
     "move": "Move",
     "print": "Print",
+    "print_all": "Print all",
     "view_source": "View source",
     "fullscreen": "Fullscreen",
     "exit_fullscreen": "Exit fullscreen",

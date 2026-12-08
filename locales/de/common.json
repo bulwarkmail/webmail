@@ -568,6 +568,7 @@
     "read": "Gelesen",
     "move": "Verschieben",
     "print": "Drucken",
+    "print_all": "Alle drucken",
     "view_source": "Quelltext anzeigen",
     "fullscreen": "Vollbild",
     "exit_fullscreen": "Vollbild beenden",

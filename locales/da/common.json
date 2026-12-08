@@ -568,6 +568,7 @@
     "read": "Læst",
     "move": "Flyt",
     "print": "Udskriv",
+    "print_all": "Udskriv alle",
     "view_source": "Vis kilde",
     "fullscreen": "Fuld skærm",
     "exit_fullscreen": "Afslut fuld skærm",

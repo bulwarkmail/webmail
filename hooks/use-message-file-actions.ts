@@ -119,15 +119,18 @@ export const usePrintRequestStore = create<{
   setRequest: (request) => set({ request }),
 }));
 
+/** Reserve the print window in the click, before the reader has loaded its content. */
+export function openEmailPrintWindow(subject?: DeviceSubject): Window | null {
+  const win = canPrint(subject) ? openPrintWindow() : null;
+  // See the reader's print: no opener for a document the sender shaped.
+  if (win) win.opener = null;
+  return win;
+}
+
 /** Opens the print window now (in the click) and asks the reader to fill it. */
 export function requestPrint(key: string, subject?: DeviceSubject): boolean {
-  // Not under the device policy "No printing".
-  if (!canPrint(subject)) return false;
-  // In the desktop app a hidden window, shown in the app's own print preview.
-  const win = openPrintWindow();
+  const win = openEmailPrintWindow(subject);
   if (!win) return false;
-  // See the reader's print: no opener for a document the sender shaped.
-  win.opener = null;
   const previous = usePrintRequestStore.getState().request;
   if (previous && previous.win !== win && !previous.win.closed) previous.win.close();
   usePrintRequestStore.getState().setRequest({ key, win });

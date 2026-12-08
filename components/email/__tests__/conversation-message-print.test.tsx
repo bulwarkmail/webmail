@@ -73,6 +73,7 @@ function capturePopup() {
   const popup = {
     opener: window as Window | null,
     document: { write: (html: string) => { written += html; }, close: () => {} },
+    close: vi.fn(),
     focus: vi.fn(),
     print: vi.fn(),
   };
@@ -97,9 +98,75 @@ afterEach(() => {
   noExport.value = false;
   noExport.noPrint = false;
   noExport.exportOnlyFor = null;
+  useSettingsStore.setState({ mailViewMode: 'html' });
   act(() => { window.dispatchEvent(new Event('afterprint')); });
   delete (HTMLElement.prototype as unknown as { checkVisibility?: unknown }).checkVisibility;
   vi.restoreAllMocks();
+});
+
+describe('printing the whole conversation from Mountain View', () => {
+  function renderConversation(getThreadEmails: IJMAPClient['getThreadEmails']) {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' });
+    const open = newest();
+    const folded = mail(1, 'First body', { bodyValues: undefined, preview: 'A teaser' });
+    const onMarkConversationEmailRead = vi.fn();
+    const client = { getThreadEmails, getAccountId: () => 'login' } as unknown as IJMAPClient;
+    const view = render(
+      <EmailViewer
+        email={open}
+        blobSource={{ client, accountId: 'owner' }}
+        mailboxes={mailboxes}
+        selectedMailbox="inbox"
+        mvConversation={[folded, open]}
+        onMarkConversationEmailRead={onMarkConversationEmailRead}
+      />,
+    );
+    return { ...view, onMarkConversationEmailRead };
+  }
+
+  it('prints all bodies once in conversation order, including a folded message', async () => {
+    const getThreadEmails = vi.fn().mockResolvedValue([newest(), mail(1, 'First body')]);
+    const { container, onMarkConversationEmailRead } = renderConversation(getThreadEmails);
+    const { popup, html } = capturePopup();
+    fireEvent.click(screen.getByRole('button', { name: 'print_all' }));
+
+    expect(window.open).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(popup.print).toHaveBeenCalledTimes(1));
+    expect(getThreadEmails).toHaveBeenCalledExactlyOnceWith('t1', 'owner');
+    expect(html()).toContain('First body');
+    expect(html()).toContain('Newest body');
+    expect(html().indexOf('First body')).toBeLessThan(html().indexOf('Newest body'));
+    expect(html()).not.toContain('A teaser');
+    expect(onMarkConversationEmailRead).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-mv-conversation-card][data-email-id="m1"]')).toBeInTheDocument();
+  });
+
+  it('closes the reserved popup instead of printing a partial conversation', async () => {
+    const getThreadEmails = vi.fn().mockResolvedValue([newest()]);
+    renderConversation(getThreadEmails);
+    const { popup, html } = capturePopup();
+    fireEvent.click(screen.getByRole('button', { name: 'print_all' }));
+
+    await waitFor(() => expect(popup.close).toHaveBeenCalledTimes(1));
+    expect(popup.print).not.toHaveBeenCalled();
+    expect(html()).toBe('');
+  });
+
+  it('uses the plain-text reader preference for a folded HTML-only message', async () => {
+    useSettingsStore.setState({ mailViewMode: 'plain' });
+    const part = { partId: '1', blobId: 'html-1', size: 33, type: 'text/html' };
+    const rich = mail(1, 'First body', {
+      htmlBody: [part], textBody: [part],
+      bodyValues: { '1': { value: '<p><strong>First body</strong></p>', isTruncated: false, isEncodingProblem: false } },
+    });
+    renderConversation(vi.fn().mockResolvedValue([newest(), rich]));
+    const { popup, html } = capturePopup();
+    fireEvent.click(screen.getByRole('button', { name: 'print_all' }));
+
+    await waitFor(() => expect(popup.print).toHaveBeenCalledTimes(1));
+    expect(html()).toContain('pr-message-body plain">First body');
+    expect(html()).not.toContain('<strong>First body</strong>');
+  });
 });
 
 describe('printing one message of a conversation', () => {
