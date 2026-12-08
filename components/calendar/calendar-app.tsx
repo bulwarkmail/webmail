@@ -1477,7 +1477,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
           // false: a plugin stopped it and said why; the form stays open.
           if (!(await updateEvent(client, editEvent.id, data, sendSchedulingMessages))) return;
           if (data.start) {
-            focusCalendarOnEvent({ start: data.start });
+            // An all-day event keeps the hours in view (#1970).
+            focusCalendarOnEvent({ start: data.start, showWithoutTime: data.showWithoutTime ?? editEvent.showWithoutTime });
           }
           toast.success(t("notifications.event_updated"));
         } else {
