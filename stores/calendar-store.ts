@@ -1604,11 +1604,17 @@ export const useCalendarStore = create<CalendarStore>()(
           }
           // Remap namespaced calendarIds back to original IDs
           const cleanUpdates = sanitizeOutgoingCalendarEventData(withInstanceTimeZone(storeEvent, { ...updates }));
+          // The store id each raw id came from. Raw ids repeat across accounts
+          // (every Stalwart account's default calendar is "b"), so the store
+          // keeps its own ids, not the raw ones (#1970).
+          const storeCalendarIds = new Map<string, string>();
           if (cleanUpdates.calendarIds) {
             const remapped: Record<string, boolean> = {};
             for (const [calId, v] of Object.entries(cleanUpdates.calendarIds)) {
               const cal = get().calendars.find(c => c.id === calId);
-              remapped[cal?.originalId || calId] = v;
+              const rawId = cal?.originalId || calId;
+              remapped[rawId] = v;
+              storeCalendarIds.set(rawId, calId);
             }
             cleanUpdates.calendarIds = remapped;
           }
@@ -1652,6 +1658,13 @@ export const useCalendarStore = create<CalendarStore>()(
               client, realId, serverUpdates, sendSchedulingMessages, targetAccountId,
               options?.keepSequence ? { keepSequence: true } : undefined,
             );
+          }
+          if (localUpdates.calendarIds) {
+            localUpdates = {
+              ...localUpdates,
+              calendarIds: Object.fromEntries(Object.entries(localUpdates.calendarIds)
+                .map(([rawId, v]) => [storeCalendarIds.get(rawId) ?? rawId, v])),
+            };
           }
           // The event as it is after the change, before a refetch reshuffles
           // occurrence ids: for a single-occurrence edit this is that occurrence.
