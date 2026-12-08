@@ -1302,6 +1302,7 @@
       "link_address": "Adres linku",
       "link_text": "Tekst",
       "link_invalid": "Adres nie może zawierać spacji",
+      "link_unsupported": "Ten adres nie może być linkiem. W przypadku pliku lub folderu sieciowego wpisz ścieżkę jako tekst.",
       "table": "Tabela",
       "format_painter": "Malarz formatów",
       "clear_formatting": "Wyczyść formatowanie",

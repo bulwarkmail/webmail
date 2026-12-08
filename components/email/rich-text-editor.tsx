@@ -38,16 +38,11 @@ import { MentionChipCard, setMentionRecipients } from "@/components/email/mentio
 import { mentionSuggestions, type MentionCandidate, type MentionContact } from "@/lib/recipient-mentions";
 import { cn } from "@/lib/utils";
 import { getMarkRange } from "@tiptap/core";
-import { LinkDialog } from "@/components/email/link-dialog";
+import { LinkDialog, withLinkScheme } from "@/components/email/link-dialog";
 import { ImageUrlDialog } from "@/components/email/image-url-dialog";
 import { ImageAltDialog } from "@/components/email/image-alt-dialog";
 
-/** A typed address without a scheme ("example.com") becomes a web link. */
-export function withLinkScheme(value: string): string {
-  return /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("#") || value.startsWith("/")
-    ? value
-    : `https://${value}`;
-}
+export { withLinkScheme };
 import { useSettingsStore } from "@/stores/settings-store";
 import { createTextCheckExtension, type TextCheckOptions } from "@/components/email/proofreading/text-check-extension";
 import { useTranslations } from "next-intl";

@@ -1302,6 +1302,7 @@
       "link_address": "Linkadres",
       "link_text": "Tekst",
       "link_invalid": "Het adres mag geen spaties bevatten",
+      "link_unsupported": "Dit adres kan geen link zijn. Schrijf voor een bestand of netwerkmap het pad als tekst.",
       "table": "Tabel",
       "format_painter": "Opmaak overbrengen",
       "clear_formatting": "Opmaak wissen",

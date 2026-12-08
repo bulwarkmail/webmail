@@ -1302,6 +1302,7 @@
       "link_address": "Adresa linkului",
       "link_text": "Text",
       "link_invalid": "Adresa nu poate conține spații",
+      "link_unsupported": "Această adresă nu poate fi un link. Pentru un fișier sau un folder din rețea, scrie calea ca text.",
       "table": "Tabel",
       "format_painter": "Copiază formatarea",
       "clear_formatting": "Șterge formatarea",

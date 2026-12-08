@@ -122,6 +122,24 @@ describe('Insert link', () => {
     expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
   });
 
+  // #1989: a Windows path made a link with an empty href, without a word.
+  it.each(['R:\\Folder\\Plan.xlsx', '\\\\server\\share\\Folder', 'javascript:alert(1)'])(
+    'says %s cannot be a link instead of inserting an empty one',
+    async (address) => {
+      const editor = await setup('<p>docs here</p>');
+      act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
+
+      fireEvent.click(screen.getByTitle('link'));
+      fireEvent.change(screen.getByRole('textbox', { name: 'link' }), { target: { value: address } });
+      expect(screen.getByRole('alert')).toHaveTextContent('link_unsupported');
+      expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+      fireEvent.submit(screen.getByRole('textbox', { name: 'link' }).closest('form')!);
+
+      screen.getByRole('dialog', { name: 'insert_link' });
+      expect(editor.getHTML()).not.toContain('<a');
+    },
+  );
+
   it('keeps addresses that name their scheme', () => {
     expect(withLinkScheme('mailto:a@example.org')).toBe('mailto:a@example.org');
     expect(withLinkScheme('http://example.org')).toBe('http://example.org');

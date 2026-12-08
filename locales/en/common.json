@@ -1304,6 +1304,7 @@
       "link_address": "Link address",
       "link_text": "Text",
       "link_invalid": "The address can't contain spaces",
+      "link_unsupported": "This address can't be a link. For a file or network folder, write the path as text.",
       "table": "Table",
       "format_painter": "Format painter",
       "clear_formatting": "Clear formatting",

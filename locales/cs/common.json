@@ -1302,6 +1302,7 @@
       "link_address": "Adresa odkazu",
       "link_text": "Text",
       "link_invalid": "Adresa nesmí obsahovat mezery",
+      "link_unsupported": "Tato adresa nemůže být odkazem. U souboru nebo síťové složky napište cestu jako text.",
       "table": "Tabulka",
       "format_painter": "Kopírovat formát",
       "clear_formatting": "Vymazat formátování",

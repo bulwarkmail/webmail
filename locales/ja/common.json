@@ -1302,6 +1302,7 @@
       "link_address": "リンク先のアドレス",
       "link_text": "テキスト",
       "link_invalid": "アドレスに空白は使えません",
+      "link_unsupported": "このアドレスはリンクにできません。ファイルやネットワークフォルダーは、パスをテキストで書いてください。",
       "table": "表",
       "format_painter": "書式のコピー/貼り付け",
       "clear_formatting": "書式をクリア",

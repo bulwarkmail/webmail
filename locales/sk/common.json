@@ -1302,6 +1302,7 @@
       "link_address": "Adresa odkazu",
       "link_text": "Text",
       "link_invalid": "Adresa nesmie obsahovať medzery",
+      "link_unsupported": "Táto adresa nemôže byť odkazom. Pri súbore alebo sieťovom priečinku napíšte cestu ako text.",
       "table": "Tabuľka",
       "format_painter": "Kopírovať formát",
       "clear_formatting": "Vymazať formátovanie",

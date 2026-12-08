@@ -1302,6 +1302,7 @@
       "link_address": "Lenkeadresse",
       "link_text": "Tekst",
       "link_invalid": "Adressen kan ikke inneholde mellomrom",
+      "link_unsupported": "Denne adressen kan ikke være en lenke. For en fil eller nettverksmappe skriver du banen som tekst.",
       "table": "Tabell",
       "format_painter": "Kopier formatering",
       "clear_formatting": "Fjern formatering",

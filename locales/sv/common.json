@@ -1319,6 +1319,7 @@
       "link_address": "Länkadress",
       "link_text": "Text",
       "link_invalid": "Adressen får inte innehålla mellanslag",
+      "link_unsupported": "Den här adressen kan inte vara en länk. För en fil eller nätverksmapp skriver du sökvägen som text.",
       "table": "Tabell",
       "format_painter": "Formatspridare",
       "clear_formatting": "Rensa formatering",

@@ -1302,6 +1302,7 @@
       "link_address": "Hivatkozás címe",
       "link_text": "Szöveg",
       "link_invalid": "A cím nem tartalmazhat szóközt",
+      "link_unsupported": "Ez a cím nem lehet hivatkozás. Fájlhoz vagy hálózati mappához írja be az elérési utat szövegként.",
       "table": "Táblázat",
       "format_painter": "Formátum másolása",
       "clear_formatting": "Formázás törlése",

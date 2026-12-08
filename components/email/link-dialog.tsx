@@ -5,6 +5,25 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { isAllowedUri } from "@tiptap/extension-link";
+
+/** A typed address without a scheme ("example.com") becomes a web link. */
+export function withLinkScheme(value: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("#") || value.startsWith("/")
+    ? value
+    : `https://${value}`;
+}
+
+/**
+ * Whether the editor's link takes the address as Save hands it over. It
+ * drops a scheme it doesn't know and keeps an empty href (#1989). A Windows
+ * path (R:\folder, \\server\share) would read as a scheme "R:" or, with
+ * https:// put in front, as a web address.
+ */
+export function isLinkableAddress(address: string): boolean {
+  if (/^(?:[a-z]:[\\/]|\\\\)/i.test(address)) return false;
+  return !!isAllowedUri(withLinkScheme(address));
+}
 
 export interface LinkDialogProps {
   isOpen: boolean;
@@ -43,7 +62,9 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
   // Addresses copied from file shares often keep their spaces: send them as
   // %20, as a browser does. Tabs and line breaks still can't be in a link.
   const address = href.trim().replace(/ +/g, (run) => "%20".repeat(run.length));
-  const error = /\s/.test(address) ? t("link_invalid") : null;
+  const error = /\s/.test(address)
+    ? t("link_invalid")
+    : address && !isLinkableAddress(address) ? t("link_unsupported") : null;
   const canSubmit = address.length > 0 && !error;
   const errorId = `${id}-error`;
 

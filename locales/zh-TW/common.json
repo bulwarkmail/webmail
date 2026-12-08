@@ -1302,6 +1302,7 @@
       "link_address": "連結網址",
       "link_text": "文字",
       "link_invalid": "網址中不能包含空格",
+      "link_unsupported": "這個網址無法設為連結。若是檔案或網路資料夾，請將路徑寫成文字。",
       "table": "表格",
       "format_painter": "複製格式",
       "clear_formatting": "清除格式",

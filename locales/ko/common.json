@@ -1302,6 +1302,7 @@
       "link_address": "링크 주소",
       "link_text": "텍스트",
       "link_invalid": "주소에 공백을 넣을 수 없어요",
+      "link_unsupported": "이 주소는 링크로 만들 수 없어요. 파일이나 네트워크 폴더는 경로를 텍스트로 적어 주세요.",
       "table": "표",
       "format_painter": "서식 복사",
       "clear_formatting": "서식 지우기",

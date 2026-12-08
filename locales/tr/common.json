@@ -1302,6 +1302,7 @@
       "link_address": "Bağlantı adresi",
       "link_text": "Metin",
       "link_invalid": "Adres boşluk içeremez",
+      "link_unsupported": "Bu adres bağlantı olamaz. Bir dosya veya ağ klasörü için yolu metin olarak yazın.",
       "table": "Tablo",
       "format_painter": "Biçim boyacısı",
       "clear_formatting": "Biçimlendirmeyi temizle",

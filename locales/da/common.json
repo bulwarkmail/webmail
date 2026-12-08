@@ -1302,6 +1302,7 @@
       "link_address": "Linkadresse",
       "link_text": "Tekst",
       "link_invalid": "Adressen må ikke indeholde mellemrum",
+      "link_unsupported": "Denne adresse kan ikke være et link. Skriv stien som tekst for en fil eller netværksmappe.",
       "table": "Tabel",
       "format_painter": "Kopiér formatering",
       "clear_formatting": "Ryd formatering",

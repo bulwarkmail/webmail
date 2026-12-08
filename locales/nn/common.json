@@ -1312,6 +1312,7 @@
       "link_address": "Lenkjeadresse",
       "link_text": "Tekst",
       "link_invalid": "Adressa kan ikkje innehalde mellomrom",
+      "link_unsupported": "Denne adressa kan ikkje vere ei lenkje. For ei fil eller ei nettverksmappe skriv du stien som tekst.",
       "table": "Tabell",
       "format_painter": "Kopier formatering",
       "clear_formatting": "Fjern formatering",

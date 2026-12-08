@@ -1302,6 +1302,7 @@
       "link_address": "Lingi aadress",
       "link_text": "Tekst",
       "link_invalid": "Aadressis ei tohi olla tühikuid",
+      "link_unsupported": "See aadress ei saa olla link. Faili või võrgukausta puhul kirjuta tee tekstina.",
       "table": "Tabel",
       "format_painter": "Vormingu kopeerimine",
       "clear_formatting": "Eemalda vormindus",

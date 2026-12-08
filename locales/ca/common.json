@@ -1302,6 +1302,7 @@
       "link_address": "Adreça de l'enllaç",
       "link_text": "Text",
       "link_invalid": "L'adreça no pot tenir espais",
+      "link_unsupported": "Aquesta adreça no pot ser un enllaç. Per a un fitxer o una carpeta de xarxa, escriu el camí com a text.",
       "table": "Taula",
       "format_painter": "Copia el format",
       "clear_formatting": "Neteja el format",

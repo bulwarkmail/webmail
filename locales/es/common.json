@@ -1302,6 +1302,7 @@
       "link_address": "Dirección del enlace",
       "link_text": "Texto",
       "link_invalid": "La dirección no puede contener espacios",
+      "link_unsupported": "Esta dirección no puede ser un enlace. Para un archivo o una carpeta de red, escribe la ruta como texto.",
       "table": "Tabla",
       "format_painter": "Copiar formato",
       "clear_formatting": "Borrar formato",

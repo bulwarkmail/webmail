@@ -1302,6 +1302,7 @@
       "link_address": "Saites adrese",
       "link_text": "Teksts",
       "link_invalid": "Adresē nedrīkst būt atstarpju",
+      "link_unsupported": "Šī adrese nevar būt saite. Failam vai tīkla mapei ieraksti ceļu kā tekstu.",
       "table": "Tabula",
       "format_painter": "Kopēt formatējumu",
       "clear_formatting": "Notīrīt formatējumu",
