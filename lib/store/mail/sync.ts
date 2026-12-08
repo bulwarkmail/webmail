@@ -365,7 +365,9 @@ async function backfillBodies(ctx: SyncContext, jmap: string): Promise<void> {
 // ---- Identities and quotas ----
 
 const IDENTITY_USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail', 'urn:ietf:params:jmap:submission'];
-const QUOTA_USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:quota'];
+// The mail capability too: a server lists only the quota types of the
+// capabilities named (RFC 9425), so without it the mail quota is left out.
+const QUOTA_USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:quota', 'urn:ietf:params:jmap:mail'];
 
 async function fullIdentities(ctx: SyncContext, jmap: string): Promise<void> {
   const response = await ctx.transport.request([['Identity/get', { accountId: jmap, ids: null }, 'i']], IDENTITY_USING);

@@ -109,7 +109,9 @@ export class FilesRemote {
     const session = this.session();
     const jmap = this.jmap();
     if (!session.capabilities[QUOTA_CAPABILITY] || !session.accounts[jmap]?.accountCapabilities?.[QUOTA_CAPABILITY]) return null;
-    const response = await this.transport.request([['Quota/get', { accountId: jmap, ids: null }, 'q']], ['urn:ietf:params:jmap:core', QUOTA_CAPABILITY]);
+    // With the Files capability: a server lists only the quota types of the
+    // capabilities named (RFC 9425), so without it FileNode is left out.
+    const response = await this.transport.request([['Quota/get', { accountId: jmap, ids: null }, 'q']], ['urn:ietf:params:jmap:core', QUOTA_CAPABILITY, FILES_CAPABILITY]);
     const quota = toFilesQuota((responseFor(response, 'q')[1].list ?? []) as JMAPQuota[]);
     return quota && quota.total > 0 ? quota : null;
   }

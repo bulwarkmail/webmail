@@ -93,4 +93,13 @@ describe('a pass that finds nothing new', () => {
     const answer = await engine.answer([['Quota/get', { accountId: JMAP_ACCOUNT, ids: null }, 'q']]);
     expect(answer?.methodResponses[0][1].list).toEqual([{ id: 'q', used: 20, hardLimit: 100 }]);
   });
+
+  it('keeps the mail quota of a server that lists only the types asked for (#1999)', async () => {
+    const server = new FakeJmapMail();
+    server.quotas.push({ id: 'q', resourceType: 'octets', scope: 'account', used: 10, hardLimit: 100, types: ['Email', 'FileNode'] });
+    const engine = open(openMemoryStore(), server, FULL_SESSION);
+    await engine.requestSync();
+    const answer = await engine.answer([['Quota/get', { accountId: JMAP_ACCOUNT, ids: null }, 'q']]);
+    expect(answer?.methodResponses[0][1].list).toMatchObject([{ id: 'q', used: 10, types: ['Email'] }]);
+  });
 });

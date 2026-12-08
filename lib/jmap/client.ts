@@ -2773,7 +2773,9 @@ export class JMAPClient implements IJMAPClient {
         ["Quota/get", {
           accountId: this.accountId,
         }, "0"]
-      ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:quota"]);
+        // A server lists only the quota types of the capabilities named
+        // here (RFC 9425, Stalwart 1.2.3+): the mail one, or no mail quota.
+      ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:quota", "urn:ietf:params:jmap:mail"]);
 
       if (response.methodResponses?.[0]?.[0] === "Quota/get") {
         return toStorageQuota((response.methodResponses[0][1].list || []) as JMAPQuota[]);

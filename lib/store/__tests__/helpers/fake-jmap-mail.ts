@@ -6,7 +6,7 @@
  * a canceled submission still shows in EmailSubmission/query.
  */
 
-import { FakeJmap, type FakeEmail } from './fake-jmap';
+import { FakeJmap, quotasForUsing, type FakeEmail } from './fake-jmap';
 
 export interface FakeSubmission {
   id: string;
@@ -96,7 +96,7 @@ export class FakeJmapMail extends FakeJmap {
           destroyed: [],
         };
       case 'Quota/get':
-        return { accountId: args.accountId, list: this.quotas, notFound: [] };
+        return { accountId: args.accountId, list: quotasForUsing(this.quotas, this.using), notFound: [] };
       case 'Email/query': {
         const matched = [...this.emails.values()]
           .filter((email) => this.matches(email, args.filter as Filter | undefined))

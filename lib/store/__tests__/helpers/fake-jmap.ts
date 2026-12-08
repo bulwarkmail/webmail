@@ -71,6 +71,31 @@ export interface FakeOptions {
   mailboxes?: Array<Record<string, unknown> & { id: string }>;
 }
 
+/** The capability that names each data type a quota can apply to (RFC 9425 `types`). */
+const TYPE_CAPABILITY: Record<string, string> = {
+  Email: 'urn:ietf:params:jmap:mail',
+  Mailbox: 'urn:ietf:params:jmap:mail',
+  SieveScript: 'urn:ietf:params:jmap:sieve',
+  FileNode: 'urn:ietf:params:jmap:filenode',
+  CalendarEvent: 'urn:ietf:params:jmap:calendars',
+  ContactCard: 'urn:ietf:params:jmap:contacts',
+};
+
+/**
+ * Quota/get's list as RFC 9425 has a server answer it (Stalwart 1.2.3+):
+ * only the types whose capability the request named in `using`, and no
+ * quota left without one. A quota that names no types is kept.
+ */
+export function quotasForUsing(quotas: Record<string, unknown>[], using: string[] | undefined): Record<string, unknown>[] {
+  const named = new Set(using ?? []);
+  return quotas.flatMap((quota) => {
+    const types = quota.types as string[] | undefined;
+    if (!types?.length) return [quota];
+    const kept = types.filter((type) => named.has(TYPE_CAPABILITY[type]));
+    return kept.length ? [{ ...quota, types: kept }] : [];
+  });
+}
+
 export class FakeJmap implements JmapTransport {
   readonly emails = new Map<string, FakeEmail>();
   readonly mailboxes = new Map<string, Record<string, unknown> & { id: string }>();
@@ -252,7 +277,11 @@ export class FakeJmap implements JmapTransport {
     }
   }
 
-  async request(calls: MethodCall[]): Promise<JmapResponse> {
+  /** The `using` of the request being answered. */
+  protected using: string[] | undefined;
+
+  async request(calls: MethodCall[], using?: string[]): Promise<JmapResponse> {
+    this.using = using;
     this.requests += 1;
     this.beforeRequest?.(this.requests);
     if (this.offline) throw new TransportError('network', 'Failed to fetch');

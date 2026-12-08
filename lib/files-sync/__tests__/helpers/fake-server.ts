@@ -11,7 +11,7 @@
 
 import { TransportError, type StoreSession } from '@/lib/store/engine/transport';
 import { FakeFiles, FILES, FILES_SESSION, type FakeFilesOptions, type FakeNode } from '@/lib/store/__tests__/helpers/fake-files';
-import { JMAP_ACCOUNT } from '@/lib/store/__tests__/helpers/fake-jmap';
+import { JMAP_ACCOUNT, quotasForUsing } from '@/lib/store/__tests__/helpers/fake-jmap';
 import { FilesRemote } from '../../remote';
 
 export { JMAP_ACCOUNT };
@@ -168,7 +168,7 @@ export class FakeServer extends FakeFiles {
   protected override handle(name: string, args: Record<string, unknown>): Record<string, unknown> {
     if (name === 'Quota/get') {
       this.quotaCalls += 1;
-      return { accountId: args.accountId, state: 'n', list: this.quotaList, notFound: [] };
+      return { accountId: args.accountId, state: 'n', list: quotasForUsing(this.quotaList, this.using), notFound: [] };
     }
     if (name !== 'FileNode/set') return super.handle(name, args);
     this.sets.push(args);
