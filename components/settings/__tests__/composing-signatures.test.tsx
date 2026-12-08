@@ -153,6 +153,14 @@ describe('Composing > Signatures, many addresses', () => {
     expect(within(rowOf('user7@alias.test')).getByTestId('signature-preview').textContent).toBe('Sig 7');
   });
 
+  it('previews a formatted signature as text', () => {
+    const ids = many(50);
+    ids[3] = { ...ids[3], textSignature: null, htmlSignature: '<style>p { color: red }</style><p>Tom &amp; Jerry&nbsp;Ltd</p>' };
+    useIdentityStore.setState({ identities: ids });
+    render(<ComposingSettings />);
+    expect(within(rowOf('user3@alias.test')).getByTestId('signature-preview').textContent).toBe('Tom & Jerry Ltd');
+  });
+
   it('opens the editor of the row asked for, and that one alone', () => {
     render(<ComposingSettings />);
     fireEvent.click(within(rowOf('user7@alias.test')).getByTestId('signature-edit'));

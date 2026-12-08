@@ -10,6 +10,7 @@ import { SignatureEditor, SIGNATURE_MAX_BYTES, signatureBytes, type SignatureCha
 import { LockedSignature, SharedSignatureNote } from '@/components/identity/identity-form';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { htmlToPlainText } from '@/lib/html-to-text';
 import { toUnicodeEmail } from '@/lib/idn';
 import { copySignatureToUsers, setSignatureSource, signatureFieldsOf, signatureSourceOf } from '@/lib/shared-signatures';
 import { useAuthStore } from '@/stores/auth-store';
@@ -33,9 +34,10 @@ export const SIGNATURE_ROWS_FROM = 4;
 /** From this many addresses on, a filter field sits above the rows. */
 export const SIGNATURE_FILTER_FROM = 10;
 
-/** One line of a signature for its row: tags dropped, rendered as text. */
+/** One line of a signature for its row, as text: entities decoded, style blocks left out. */
 function signaturePreview(signature: { htmlSignature?: string | null; textSignature?: string | null }): string {
-  const text = signature.textSignature?.trim() || (signature.htmlSignature ?? '').replace(/<[^>]*>/g, ' ');
+  const html = signature.htmlSignature?.trim();
+  const text = signature.textSignature?.trim() || (html ? htmlToPlainText(html) : '');
   return text.replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 
