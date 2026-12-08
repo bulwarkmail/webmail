@@ -8112,7 +8112,11 @@
       "use_label": "Paraksts",
       "own": "Savs paraksts",
       "same_as": "Tāds pats kā {address}",
-      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur."
+      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur.",
+      "edit": "Rediģēt",
+      "done": "Gatavs",
+      "filter": "Filtrēt adreses",
+      "empty": "Nav paraksta"
     },
     "search": {
       "addresses": "identitāte identitātes aizstājvārds sūtītājs sūtītāja adrese no adrese identity alias sender",

@@ -8124,7 +8124,11 @@
       "use_label": "Chữ ký",
       "own": "Chữ ký riêng",
       "same_as": "Giống {address}",
-      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó."
+      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó.",
+      "edit": "Sửa",
+      "done": "Xong",
+      "filter": "Lọc địa chỉ",
+      "empty": "Không có chữ ký"
     },
     "search": {
       "addresses": "danh tính bí danh người gửi địa chỉ người gửi địa chỉ gửi từ identity alias sender",

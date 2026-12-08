@@ -8112,7 +8112,11 @@
       "use_label": "Signatur",
       "own": "Eigene Signatur",
       "same_as": "Wie {address}",
-      "shared_note": "Nutzt die Signatur von {address}. Bearbeiten Sie sie dort."
+      "shared_note": "Nutzt die Signatur von {address}. Bearbeiten Sie sie dort.",
+      "edit": "Bearbeiten",
+      "done": "Fertig",
+      "filter": "Adressen filtern",
+      "empty": "Keine Signatur"
     },
     "search": {
       "addresses": "Identität Identitäten Alias Aliasse Absender Absenderadresse Von-Adresse Absendername identity alias sender",

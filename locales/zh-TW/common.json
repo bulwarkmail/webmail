@@ -8112,7 +8112,11 @@
       "use_label": "簽名",
       "own": "自己的簽名",
       "same_as": "與 {address} 相同",
-      "shared_note": "使用 {address} 的簽名。請在那裡編輯。"
+      "shared_note": "使用 {address} 的簽名。請在那裡編輯。",
+      "edit": "編輯",
+      "done": "完成",
+      "filter": "篩選地址",
+      "empty": "無簽名"
     },
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",

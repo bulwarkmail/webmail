@@ -8112,7 +8112,11 @@
       "use_label": "Aláírás",
       "own": "Saját aláírás",
       "same_as": "Ugyanaz, mint: {address}",
-      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti."
+      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti.",
+      "edit": "Szerkesztés",
+      "done": "Kész",
+      "filter": "Címek szűrése",
+      "empty": "Nincs aláírás"
     },
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",

@@ -8112,7 +8112,11 @@
       "use_label": "署名",
       "own": "このアドレス専用の署名",
       "same_as": "{address} と同じ",
-      "shared_note": "{address} の署名を使っています。編集はそちらで行います。"
+      "shared_note": "{address} の署名を使っています。編集はそちらで行います。",
+      "edit": "編集",
+      "done": "完了",
+      "filter": "アドレスを絞り込む",
+      "empty": "署名なし"
     },
     "search": {
       "addresses": "ID アイデンティティ エイリアス 差出人 差出人アドレス 送信元アドレス identity alias sender",

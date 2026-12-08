@@ -8127,7 +8127,11 @@
       "use_label": "Signatur",
       "own": "Egen signatur",
       "same_as": "Samma som {address}",
-      "shared_note": "Använder signaturen för {address}. Redigera den där."
+      "shared_note": "Använder signaturen för {address}. Redigera den där.",
+      "edit": "Redigera",
+      "done": "Klar",
+      "filter": "Filtrera adresser",
+      "empty": "Ingen signatur"
     },
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",

@@ -8112,7 +8112,11 @@
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
+      "edit": "Bewerken",
+      "done": "Klaar",
+      "filter": "Adressen filteren",
+      "empty": "Geen handtekening"
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",

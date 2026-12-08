@@ -8112,7 +8112,11 @@
       "use_label": "Podpis",
       "own": "Własny podpis",
       "same_as": "Taki sam jak {address}",
-      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam."
+      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam.",
+      "edit": "Edytuj",
+      "done": "Gotowe",
+      "filter": "Filtruj adresy",
+      "empty": "Brak podpisu"
     },
     "search": {
       "addresses": "tożsamość tożsamości alias nadawca adres nadawcy adres od identity sender",

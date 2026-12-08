@@ -133,3 +133,60 @@ describe('Composing > Signatures, one signature for several addresses', () => {
     expect(screen.queryByTestId('signature-source')).toBeNull();
   });
 });
+
+// Many aliases: an editor per address made the page slow. From four
+// addresses on, each is a row with a preview; "Edit" opens one editor.
+describe('Composing > Signatures, many addresses', () => {
+  const many = (count: number) => Array.from({ length: count }, (_, n) => identity(`id${n}`, `user${n}@alias.test`, `Sig ${n}`));
+  const rowOf = (email: string) => screen.getAllByTestId('address-signature').find((el) => el.getAttribute('data-address') === email)!;
+  // The signature editors alone: the page holds other text fields too.
+  const editors = () => screen.queryAllByTestId('address-signature').flatMap((el) => within(el).queryAllByRole('textbox'));
+
+  beforeEach(() => {
+    useIdentityStore.setState({ identities: many(50) });
+  });
+
+  it('lists every address as a row with its preview and mounts zero editors', () => {
+    render(<ComposingSettings />);
+    expect(screen.getAllByTestId('address-signature')).toHaveLength(50);
+    expect(editors()).toHaveLength(0);
+    expect(within(rowOf('user7@alias.test')).getByTestId('signature-preview').textContent).toBe('Sig 7');
+  });
+
+  it('opens the editor of the row asked for, and that one alone', () => {
+    render(<ComposingSettings />);
+    fireEvent.click(within(rowOf('user7@alias.test')).getByTestId('signature-edit'));
+    expect(editors()).toHaveLength(1);
+    expect(within(rowOf('user7@alias.test')).getByRole('textbox')).toHaveValue('Sig 7');
+  });
+
+  it('saves the open row when another row opens', async () => {
+    render(<ComposingSettings />);
+    fireEvent.click(within(rowOf('user7@alias.test')).getByTestId('signature-edit'));
+    fireEvent.change(within(rowOf('user7@alias.test')).getByRole('textbox'), { target: { value: 'Sam at seven' } });
+    await act(async () => { fireEvent.click(within(rowOf('user9@alias.test')).getByTestId('signature-edit')); });
+    expect(updateIdentity).toHaveBeenCalledWith('id7', { htmlSignature: null, textSignature: 'Sam at seven' });
+    expect(editors()).toHaveLength(1);
+    expect(within(rowOf('user9@alias.test')).getByRole('textbox')).toHaveValue('Sig 9');
+  });
+
+  it('closes the open row with Done', () => {
+    render(<ComposingSettings />);
+    fireEvent.click(within(rowOf('user7@alias.test')).getByTestId('signature-edit'));
+    fireEvent.click(within(rowOf('user7@alias.test')).getByTestId('signature-edit'));
+    expect(editors()).toHaveLength(0);
+  });
+
+  it('filters the rows by address', () => {
+    render(<ComposingSettings />);
+    fireEvent.change(screen.getByTestId('signature-filter'), { target: { value: 'user12@' } });
+    expect(screen.getAllByTestId('address-signature').map((el) => el.getAttribute('data-address'))).toEqual(['user12@alias.test']);
+  });
+
+  it('keeps an editor per address up to three addresses, without a filter', () => {
+    useIdentityStore.setState({ identities: many(3) });
+    render(<ComposingSettings />);
+    expect(editors()).toHaveLength(3);
+    expect(screen.queryByTestId('signature-filter')).toBeNull();
+  });
+});

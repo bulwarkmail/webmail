@@ -8113,7 +8113,11 @@
       "use_label": "חתימה",
       "own": "חתימה משלה",
       "same_as": "כמו {address}",
-      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם."
+      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם.",
+      "edit": "עריכה",
+      "done": "סיום",
+      "filter": "סינון כתובות",
+      "empty": "ללא חתימה"
     },
     "search": {
       "addresses": "זהות זהויות כינוי שולח כתובת השולח כתובת מאת identity alias sender",
