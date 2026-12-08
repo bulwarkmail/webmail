@@ -903,6 +903,81 @@ describe('JMAPClient resilience', () => {
     });
   });
 
+  // #2003: Firefox resolves the stream's fetch only with its first data, the
+  // ping 30s in. The 30s deadline of an ordinary request cut it off just
+  // before, and a failed open left the client on the 3s poll for good.
+  describe('opening the push stream (#2003)', () => {
+    const isSSE = (init?: RequestInit) =>
+      (init?.headers as Record<string, string> | undefined)?.['Accept'] === 'text/event-stream';
+    const statePoll = () => Promise.resolve(mockFetchResponse(200, {
+      methodResponses: [
+        ['Mailbox/get', { state: 'm1', list: [] }, 'mbx:acct-1'],
+        ['Email/get', { state: 'e1', list: [] }, 'eml:acct-1'],
+      ],
+    }));
+    const statePollCount = () =>
+      fetchSpy.mock.calls.filter((call: unknown[]) => {
+        const body = (call[1] as RequestInit | undefined)?.body;
+        return typeof body === 'string' && body.includes('Mailbox/get');
+      }).length;
+    const sseCount = () => fetchSpy.mock.calls.filter((call: unknown[]) => isSSE(call[1] as RequestInit | undefined)).length;
+    /** A stream response that arrives `afterMs` after the request, unless aborted first. */
+    const lateStream = (init: RequestInit | undefined, afterMs: number) => new Promise<Response>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(new Response(new ReadableStream<Uint8Array>(), { status: 200 })), afterMs);
+      init?.signal?.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new DOMException('The operation was aborted.', 'AbortError'));
+      });
+    });
+
+    it('waits for a stream whose response comes with the first ping', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false });
+      const client = await createConnectedClient();
+      const signals: AbortSignal[] = [];
+      fetchSpy.mockImplementation(((_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!isSSE(init)) return statePoll();
+        if (init?.signal) signals.push(init.signal);
+        return lateStream(init, 30_500);
+      }) as never);
+
+      client.setupPushNotifications();
+      await vi.advanceTimersByTimeAsync(40_000);
+
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+      // Live push: no 3s poll (only the baseline prime once the stream is up).
+      expect(statePollCount()).toBeLessThanOrEqual(1);
+      client.closePushNotifications();
+    });
+
+    it('opens the stream again after a failed open, and stops polling once it is up', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false });
+      const client = await createConnectedClient();
+      let failing = true;
+      fetchSpy.mockImplementation(((_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!isSSE(init)) return statePoll();
+        return failing ? Promise.reject(new TypeError('Failed to fetch')) : lateStream(init, 0);
+      }) as never);
+
+      client.setupPushNotifications();
+      await vi.advanceTimersByTimeAsync(2_000);
+      // The open and its one replay failed: polling stands in.
+      expect(sseCount()).toBe(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(statePollCount()).toBeGreaterThan(0);
+
+      failing = false;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(sseCount()).toBeGreaterThan(2);
+      expect(client.hasSSEStream()).toBe(true);
+
+      fetchSpy.mockClear();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(statePollCount()).toBe(0);
+      client.closePushNotifications();
+    });
+  });
+
   describe('fetchBlobAsObjectUrl', () => {
     it('fetches blob with authentication and returns an object URL', async () => {
       const client = await createConnectedClient();

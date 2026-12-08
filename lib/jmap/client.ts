@@ -12137,6 +12137,14 @@ export class JMAPClient implements IJMAPClient {
   private static readonly SECONDARY_POLL_INTERVAL = 20_000;
   private static readonly SSE_RECONNECT_DELAY = 3_000;
   private static readonly SSE_PING_TIMEOUT = 90_000; // 3x the 30s ping interval
+  // How long the stream's response may take. Firefox hands it over only with
+  // the first data, the ping after 30s, so the 30s of an ordinary request
+  // cut it off just before (#2003).
+  private static readonly SSE_CONNECT_TIMEOUT = JMAPClient.SSE_PING_TIMEOUT;
+  // A stream that failed to open is tried again after 3s, 6s, 12s ... up to this.
+  private static readonly SSE_RETRY_MAX_DELAY = 300_000;
+  // Failed opens in a row, for the retry's backoff.
+  private sseConnectFailures = 0;
   // The 30s ping interval the stream is opened with, plus slack for a late one.
   private static readonly SSE_LIVE_WINDOW = 45_000;
 
@@ -12237,11 +12245,18 @@ export class JMAPClient implements IJMAPClient {
     this.authenticatedFetch(url, {
       headers: { 'Accept': 'text/event-stream' },
       signal: controller.signal,
-    }).then(response => {
+    }, { timeoutMs: JMAPClient.SSE_CONNECT_TIMEOUT }).then(response => {
       if (controller.signal.aborted) return;
       if (!response.ok || !response.body) {
         this.fallbackToPolling();
+        this.retrySSELater();
         return;
+      }
+      this.sseConnectFailures = 0;
+      // The stream is back: the poll that stood in for it stops.
+      if (this.pollingInterval) {
+        clearInterval(this.pollingInterval);
+        this.pollingInterval = null;
       }
       this.readSSEStream(response.body, controller);
       // A reopened stream does not replay missed events. Reuse the guarded,
@@ -12257,8 +12272,25 @@ export class JMAPClient implements IJMAPClient {
         this.scheduleSSEReconnect();
         return;
       }
+      // Poll meanwhile, and try the stream again rather than poll for good.
       this.fallbackToPolling();
+      this.retrySSELater();
     });
+  }
+
+  /** Open the stream again after a failed open, with a growing delay. */
+  private retrySSELater(): void {
+    if (this.intentionallyDisconnected || !this.sseWanted) return;
+    const delay = Math.min(JMAPClient.SSE_RECONNECT_DELAY * 2 ** this.sseConnectFailures, JMAPClient.SSE_RETRY_MAX_DELAY);
+    this.sseConnectFailures += 1;
+    if (this.sseReconnectTimeout) clearTimeout(this.sseReconnectTimeout);
+    this.sseReconnectTimeout = setTimeout(() => {
+      this.sseReconnectTimeout = null;
+      // Closed meanwhile, or opened again by another path (back online).
+      if (this.intentionallyDisconnected || !this.sseWanted || this.sseAbortController) return;
+      const url = this.getEventSourceUrl();
+      if (url) this.connectSSE(url);
+    }, delay);
   }
 
   private async readSSEStream(body: ReadableStream<Uint8Array>, controller: AbortController): Promise<void> {
