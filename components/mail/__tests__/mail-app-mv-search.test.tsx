@@ -155,3 +155,12 @@ describe('searching in Mountain View while a message is open', () => {
     expect(selectedId()).toBe('m1');
   });
 });
+
+// #2007: the navigation takes the width saved in the default layout, so it
+// gets the same handle to change it.
+describe('the Mountain View navigation width', () => {
+  it('can be resized as in the default layout', async () => {
+    render(<MailApp />);
+    expect(await screen.findByRole('separator', { name: 'resize_sidebar' })).toBeInTheDocument();
+  });
+});

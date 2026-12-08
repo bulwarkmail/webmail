@@ -6833,9 +6833,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           </ErrorBoundary>
         </div>
 
-        {/* Sidebar resize handle (desktop only, hidden when collapsed, and
-            absent under Mountain View, whose navigation has a fixed width) */}
-        {!isMobile && !sidebarCollapsed && !inlineApp && !fullscreenReading && !mvShell && (
+        {/* Sidebar resize handle (desktop only, hidden when collapsed). Mountain
+            View's navigation takes the same saved width, so it resizes the
+            same way (#2007). */}
+        {!isMobile && !sidebarCollapsed && !inlineApp && !fullscreenReading && (
           <StableResizeHandle
             pane="sidebar"
             value={sidebarWidth}
