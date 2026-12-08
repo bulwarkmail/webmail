@@ -79,6 +79,39 @@ describe('eventToICS', () => {
     expect(unfold(ics).split('\r\n').filter((l) => l.startsWith('ATTENDEE'))).toEqual(['ATTENDEE;CN=John;PARTSTAT=ACCEPTED:mailto:john@example.com']);
   });
 
+  it('writes the role of an optional, chairing or informed attendee (#1986)', () => {
+    const ics = eventToICS(event({
+      organizerCalendarAddress: 'mailto:alice@example.com',
+      participants: {
+        o: { '@type': 'Participant', calendarAddress: 'mailto:alice@example.com', roles: { owner: true } },
+        r: { '@type': 'Participant', calendarAddress: 'mailto:req@example.com', roles: { attendee: true } },
+        p: { '@type': 'Participant', calendarAddress: 'mailto:opt@example.com', roles: { attendee: true, optional: true } },
+        c: { '@type': 'Participant', calendarAddress: 'mailto:chair@example.com', roles: { attendee: true, chair: true } },
+        i: { '@type': 'Participant', calendarAddress: 'mailto:info@example.com', roles: { informational: true } },
+      } as unknown as CalendarEvent['participants'],
+    }));
+
+    expect(unfold(ics).split('\r\n').filter((l) => l.startsWith('ATTENDEE'))).toEqual([
+      'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:req@example.com',
+      'ATTENDEE;ROLE=OPT-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:opt@example.com',
+      'ATTENDEE;ROLE=CHAIR;PARTSTAT=NEEDS-ACTION:mailto:chair@example.com',
+      'ATTENDEE;ROLE=NON-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:info@example.com',
+    ]);
+  });
+
+  it('writes one URL, the link out of a pasted invitation (#1986)', () => {
+    const urls = (virtualLocations: Record<string, { uri: string }>) => unfold(eventToICS(event({
+      virtualLocations: virtualLocations as unknown as CalendarEvent['virtualLocations'],
+    }))).split('\r\n').filter((l) => l.startsWith('URL'));
+
+    expect(urls({
+      a: { uri: 'Microsoft Teams meeting\nJoin: https://teams.microsoft.com/meet/123?p=abc.\nMeeting ID: 123 Passcode: abc' },
+      b: { uri: 'https://example.org/second' },
+    })).toEqual(['URL:https://teams.microsoft.com/meet/123?p=abc']);
+    expect(urls({ a: { uri: 'Room 4, ask at the desk' }, b: { uri: 'https://meet.jit.si/standup' } })).toEqual(['URL:https://meet.jit.si/standup']);
+    expect(urls({ a: { uri: 'Room 4, ask at the desk' } })).toEqual([]);
+  });
+
   it('writes METHOD:REQUEST for a forwarded invitation, PUBLISH otherwise', () => {
     expect(line(eventToICS(event()), 'METHOD:')).toBe('METHOD:PUBLISH');
     expect(line(eventToICS(event(), { method: 'REQUEST' }), 'METHOD:')).toBe('METHOD:REQUEST');

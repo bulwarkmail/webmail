@@ -25,6 +25,24 @@ function foldLine(line: string): string {
   return chunks.join("\r\n");
 }
 
+/** The URI a video link holds: the value itself, else the first web link in pasted text. */
+function uriIn(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^[a-z][a-z0-9+.-]*:[^\s]+$/i.test(trimmed)) return trimmed;
+  const link = /https?:\/\/[^\s<>"']+/i.exec(trimmed)?.[0];
+  // Trailing punctuation belongs to the sentence, not the link.
+  return link ? link.replace(/[).,;:!?\]]+$/, "") : null;
+}
+
+// RFC 8984 §4.4.6 roles as RFC 5545 ROLE. REQ-PARTICIPANT is the default
+// and goes unsaid.
+function attendeeRole(p: CalendarParticipant): string {
+  if (p.roles?.chair) return ";ROLE=CHAIR";
+  if (p.roles?.optional) return ";ROLE=OPT-PARTICIPANT";
+  if (p.roles?.informational) return ";ROLE=NON-PARTICIPANT";
+  return "";
+}
+
 // RFC 5545 §3.3.11 - escape backslash, semicolon, comma, and newline in TEXT values.
 function escapeText(value: string): string {
   return value
@@ -178,11 +196,12 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
     const first = Object.values(event.locations)[0];
     if (first?.name) lines.push(`LOCATION:${escapeText(first.name)}`);
   }
-  if (event.virtualLocations) {
-    for (const loc of Object.values(event.virtualLocations)) {
-      if (loc.uri) lines.push(`URL:${loc.uri}`);
-    }
-  }
+  // URL takes one URI (RFC 5545 §3.8.4.6) and occurs once. The editor's
+  // video link may hold a whole pasted invitation: its link goes out.
+  const url = Object.values(event.virtualLocations ?? {})
+    .map((loc) => (loc?.uri ? uriIn(loc.uri) : null))
+    .find((uri) => uri !== null);
+  if (url) lines.push(`URL:${url}`);
 
   if (event.participants) {
     // The organizer: the owner participant, else the event's organizer
@@ -208,7 +227,7 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
         ? `;PARTSTAT=${p.participationStatus.toUpperCase()}`
         : ";PARTSTAT=NEEDS-ACTION";
       const rsvp = p.expectReply ? ";RSVP=TRUE" : "";
-      lines.push(`ATTENDEE${cn}${partstat}${rsvp}:mailto:${email}`);
+      lines.push(`ATTENDEE${cn}${attendeeRole(p)}${partstat}${rsvp}:mailto:${email}`);
     }
   }
 
