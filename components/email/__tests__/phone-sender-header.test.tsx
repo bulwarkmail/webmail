@@ -139,4 +139,12 @@ describe('the phone sender header', () => {
     expect(time.title).toContain('2026');
     expect(time.textContent?.length).toBeLessThan(20);
   });
+
+  // A tablet shows the date in the subject row (sm and up), so the sender
+  // row leaves it out there instead of showing it twice.
+  it('leaves the date to the subject row from sm up', () => {
+    const { header } = renderViewer(mail());
+    const time = header.querySelector('[data-mobile-sender-date]') as HTMLElement;
+    expect(time.classList.contains('sm:hidden')).toBe(true);
+  });
 });

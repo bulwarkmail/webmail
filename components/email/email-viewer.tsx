@@ -5851,11 +5851,13 @@ export function EmailViewer({
                 </div>
                 {/* The time today, the weekday this week, the date before:
                     short enough to share the top row with the name. The
-                    full date is on hover. */}
+                    full date is on hover. From sm up the subject row
+                    shows the date. */}
                 <time
                   dateTime={emailListDate(email)}
                   title={formatDateTime(emailListDate(email), timeFormat, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', second: '2-digit', timeZoneName: 'short' })}
-                  className="flex-shrink-0 text-xs text-muted-foreground whitespace-nowrap"
+                  className="sm:hidden flex-shrink-0 text-xs text-muted-foreground whitespace-nowrap"
+                  data-mobile-sender-date=""
                 >
                   {formatDate(emailListDate(email))}
                 </time>
