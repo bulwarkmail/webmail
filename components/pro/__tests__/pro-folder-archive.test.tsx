@@ -309,6 +309,13 @@ it('takes its Undo restore point from the full reader message rather than the fo
   expect(client.restoreEmails).toHaveBeenCalledWith([{ id: 'e1', mailboxIds: { inbox: true, label: true }, seen: true }], 'owner');
 });
 
+it('puts its Undo on the deck with the subject and the message it moved', async () => {
+  await show(); await open(); await archive(); await act(async () => removal.resolve()); closed();
+  const card = useToastStore.getState().toasts.find(t => t.action);
+  expect(card?.message).toBe('Subject e1');
+  expect(undoHistory()[0].keys).toEqual([expect.stringMatching(/^mailboxes:.*e1/)]);
+});
+
 it('releases a failed Archive attempt for a deliberate retry', async () => {
   useSettingsStore.setState({ markAsReadDelay: -1 });
   await show(); await open(); await archive(); await act(async () => removal.reject(new Error('refused')));
