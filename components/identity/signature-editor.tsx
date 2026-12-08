@@ -9,11 +9,6 @@ import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useSettingsStore } from '@/stores/settings-store';
 import { cn } from '@/lib/utils';
 
-/** Stalwart's JMAP Identity/set caps each signature field at 2047 UTF-8 bytes. */
-export const SIGNATURE_MAX_BYTES = 2047;
-/** The size shows from here on, so it is there before the limit is reached. */
-const SHOW_SIZE_FROM = Math.floor(SIGNATURE_MAX_BYTES * 0.9);
-
 const utf8Encoder = new TextEncoder();
 const utf8ByteLength = (value: string) => utf8Encoder.encode(value).length;
 
@@ -32,7 +27,9 @@ function hasSignatureContent(html: string): boolean {
 /**
  * The bytes the larger of the two fields takes as a save sends them: the
  * sanitized HTML and the plain text. A plain-text-only signature sends its
- * text alone.
+ * text alone. The server's limit is not known up front (Stalwart: 2047 bytes
+ * up to 1.2.1, set by the admin from 1.2.2); a save it refuses tells the
+ * editor the size that was too long (#2032).
  */
 export function signatureBytes(html: string, text: string, plainOnly: boolean): number {
   const textBytes = utf8ByteLength(text);
@@ -52,11 +49,13 @@ export interface SignatureChange {
  * settings on) swaps in the HTML source. Someone who writes plain text only
  * (Composing) gets a plain text box, which leaves a stored HTML version alone.
  */
-export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note }: {
+export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note, refusedBytes }: {
   html: string;
   text: string;
   plainOnly: boolean;
   disabled?: boolean;
+  /** The size the server refused a save at; as long or longer is too long. */
+  refusedBytes?: number | null;
   onChange: (change: SignatureChange) => void;
   /** A line under the field (the organisation's default signature). */
   note?: ReactNode;
@@ -69,8 +68,8 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
   const sourceId = useId();
 
   const bytes = signatureBytes(html, text, plainOnly);
-  const tooLong = bytes > SIGNATURE_MAX_BYTES;
-  const sizeShown = bytes >= SHOW_SIZE_FROM;
+  const tooLong = refusedBytes != null && bytes >= refusedBytes;
+  const sizeShown = tooLong;
 
   const editHtml = (value: string) => {
     const kept = hasSignatureContent(value) ? value : '';
@@ -158,11 +157,9 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
           data-testid="signature-size"
           role="status"
           aria-live="polite"
-          className={cn('text-xs mt-1 tabular-nums', tooLong ? 'text-destructive' : 'text-amber-600 dark:text-amber-400')}
+          className="text-xs mt-1 tabular-nums text-destructive"
         >
-          {tooLong
-            ? t('signature_too_long', { bytes, max: SIGNATURE_MAX_BYTES })
-            : t('signature_size', { bytes, max: SIGNATURE_MAX_BYTES })}
+          {t('signature_refused', { bytes })}
         </p>
       )}
       {note}

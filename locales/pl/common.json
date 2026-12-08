@@ -1565,8 +1565,7 @@
     "edit_as_html": "Edytuj jako HTML",
     "edit_formatted": "Wróć do edytora z formatowaniem",
     "html_source_label": "Podpis w HTML",
-    "signature_size": "Użyto {bytes} z {max} bajtów",
-    "signature_too_long": "Za długi dla serwera ({bytes} z {max} bajtów). Skróć go."
+    "signature_refused": "Serwer nie przyjął tak długiego podpisu ({bytes} bajtów). Skróć go."
   },
   "retention_notice": {
     "line": "Wiadomości są tu usuwane {count, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} po przeniesieniu."

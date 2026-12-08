@@ -1565,8 +1565,7 @@
     "edit_as_html": "Upraviť ako HTML",
     "edit_formatted": "Späť do editora s formátovaním",
     "html_source_label": "Podpis ako HTML",
-    "signature_size": "Využitých {bytes} z {max} bajtov",
-    "signature_too_long": "Pre server príliš dlhý ({bytes} z {max} bajtov). Skráťte ho."
+    "signature_refused": "Server taký dlhý podpis neprijal ({bytes} bajtov). Skráťte ho."
   },
   "retention_notice": {
     "line": "Správy tu sa vymažú {count, plural, one {# deň} few {# dni} many {# dňa} other {# dní}} po presunutí sem."

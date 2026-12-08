@@ -1573,8 +1573,7 @@
     "edit_as_html": "Rediger som HTML",
     "edit_formatted": "Tilbake til formateringsredigeringa",
     "html_source_label": "Signatur som HTML",
-    "signature_size": "{bytes} av {max} byte brukte",
-    "signature_too_long": "For lang for tenaren ({bytes} av {max} byte). Gjer han kortare."
+    "signature_refused": "Tenaren tok ikkje imot ein så lang signatur ({bytes} byte). Gjer han kortare."
   },
   "retention_notice": {
     "line": "Meldingar her vert sletta {count, plural, one {# dag} other {# dagar}} etter at dei vart flytta hit."

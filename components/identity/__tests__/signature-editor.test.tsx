@@ -4,10 +4,11 @@ import React from 'react';
 import { IdentityForm } from '../identity-form';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Identity } from '@/lib/jmap/types';
+import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 
 // The signature in the identity editor: one field with the composer's
 // formatting editor, its plain-text part generated, "Edit as HTML" only with
-// advanced settings on, a size line only near the server's limit, and a
+// advanced settings on, a size line once the server refused a size, and a
 // plain text box for someone who writes plain text only.
 
 // The editor hands the form its HTML as typed.
@@ -65,20 +66,35 @@ describe('the signature field', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ htmlSignature: '<p>Ann <i>Lee</i></p>', textSignature: expect.stringMatching(/^Ann\s+Lee$/) });
   });
 
-  it('shows the size only near the server limit, and will not save a signature that is too long', async () => {
+  // #2032: Stalwart 1.2.2 takes up to 100 KB by default and the admin sets it; a
+  // fixed 2047-byte limit refused signatures the server would keep.
+  it('saves a signature longer than 2047 bytes, with no size line', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<IdentityForm identity={ANN} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.change(editor(), { target: { value: '<p>Ann</p>' } });
+    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(5000)}</p>` } });
     expect(screen.queryByTestId('signature-size')).toBeNull();
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  });
 
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(1900)}</p>` } });
-    expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_size/);
+  it('says so when the server refuses the size, and sends that size no more', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(new SignatureRefusedError('Field could not be set.')).mockResolvedValue(undefined);
+    render(<IdentityForm identity={ANN} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(3000)}</p>` } });
+    submit();
+    await waitFor(() => expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_refused/));
 
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(2100)}</p>` } });
-    expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_too_long/);
+    // Longer still: not sent again.
+    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(3100)}</p>` } });
     submit();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    // Shorter: the line goes and the save goes through.
+    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(1000)}</p>` } });
+    expect(screen.queryByTestId('signature-size')).toBeNull();
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
   });
 
   it('is a plain text box for someone who writes plain text only, and keeps the HTML version', async () => {

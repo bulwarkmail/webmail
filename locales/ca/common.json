@@ -1565,8 +1565,7 @@
     "edit_as_html": "Edita com a HTML",
     "edit_formatted": "Torna a l'editor amb format",
     "html_source_label": "Signatura en HTML",
-    "signature_size": "{bytes} de {max} bytes utilitzats",
-    "signature_too_long": "Massa llarga per al servidor ({bytes} de {max} bytes). Escurça-la."
+    "signature_refused": "El servidor no ha acceptat una signatura tan llarga ({bytes} bytes). Escurça-la."
   },
   "retention_notice": {
     "line": "Els missatges d'aquí s'eliminen {count, plural, one {# dia} other {# dies}} després de moure'ls aquí."

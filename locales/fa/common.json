@@ -1565,8 +1565,7 @@
     "edit_as_html": "ویرایش به‌صورت HTML",
     "edit_formatted": "بازگشت به ویرایشگر قالب‌بندی",
     "html_source_label": "امضا به‌صورت HTML",
-    "signature_size": "{bytes} از {max} بایت استفاده شده",
-    "signature_too_long": "برای سرور بیش از حد طولانی است ({bytes} از {max} بایت). کوتاه‌ترش کنید."
+    "signature_refused": "سرور امضایی به این طول را نپذیرفت ({bytes} بایت). کوتاه‌ترش کنید."
   },
   "retention_notice": {
     "line": "پیام‌های اینجا {count, plural, one {# روز} other {# روز}} پس از انتقال به اینجا حذف می‌شوند."

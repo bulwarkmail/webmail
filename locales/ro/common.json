@@ -1565,8 +1565,7 @@
     "edit_as_html": "Editați ca HTML",
     "edit_formatted": "Înapoi la editorul cu formatare",
     "html_source_label": "Semnătură HTML",
-    "signature_size": "{bytes} din {max} octeți folosiți",
-    "signature_too_long": "Prea lungă pentru server ({bytes} din {max} octeți). Scurtați-o."
+    "signature_refused": "Serverul nu a acceptat o semnătură atât de lungă ({bytes} octeți). Scurtați-o."
   },
   "retention_notice": {
     "line": "Mesajele de aici sunt șterse la {count, plural, one {# zi} few {# zile} other {# de zile}} după ce au fost mutate aici."

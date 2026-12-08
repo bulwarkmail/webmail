@@ -6,7 +6,8 @@ import type { Identity } from '@/lib/jmap/types';
 import { SettingsSection } from './settings-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { SignatureEditor, SIGNATURE_MAX_BYTES, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
+import { SignatureEditor, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
+import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { LockedSignature, SharedSignatureNote } from '@/components/identity/identity-form';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
@@ -253,14 +254,19 @@ function OwnSignatureEditor({ identity, onStatus }: { identity: Identity; onStat
   draftRef.current = draft;
   const savedRef = useRef(draft);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The size the server refused this signature at (#2032).
+  const [refusedBytes, setRefusedBytes] = useState<number | null>(null);
+  const mountedRef = useRef(true);
 
   const flush = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const next = draftRef.current;
     const last = savedRef.current;
     if (next.html === last.html && next.text === last.text) return;
-    // Too long: the editor says so under the field, and nothing is cut off.
-    if (signatureBytes(next.html, next.text, plainTextMode) > SIGNATURE_MAX_BYTES) return;
+    // As long as one the server refused: the editor says so under the field,
+    // and nothing is cut off.
+    const bytes = signatureBytes(next.html, next.text, plainTextMode);
+    if (refusedBytes != null && bytes >= refusedBytes) return;
     if (!client) return;
     // JMAP clears a field with null, as the address editor sends it.
     const updates = {
@@ -276,16 +282,28 @@ function OwnSignatureEditor({ identity, onStatus }: { identity: Identity; onStat
       await copySignatureToUsers(client, identity, updates);
       useAuthStore.getState().syncIdentities();
       onStatus('saved');
-    } catch {
+    } catch (error) {
       savedRef.current = last;
+      if (error instanceof SignatureRefusedError) {
+        setRefusedBytes(bytes);
+        // Open, the editor names the size; a row closed meanwhile says it wasn't saved.
+        onStatus(mountedRef.current ? 'idle' : 'error');
+        return;
+      }
       onStatus('error');
     }
-  }, [client, identity, plainTextMode, onStatus]);
+  }, [client, identity, plainTextMode, onStatus, refusedBytes]);
 
   // Leaving the page saves what is still waiting for its pause.
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  useEffect(() => () => { void flushRef.current(); }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      void flushRef.current();
+    };
+  }, []);
 
   const onChange = (change: SignatureChange) => {
     setDraft((prev) => {
@@ -308,6 +326,7 @@ function OwnSignatureEditor({ identity, onStatus }: { identity: Identity; onStat
         html={draft.html}
         text={draft.text}
         plainOnly={plainTextMode}
+        refusedBytes={refusedBytes}
         onChange={onChange}
       />
     </div>

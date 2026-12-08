@@ -12,7 +12,8 @@ import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { OrgLockedNote } from '@/components/settings/org-locked-note';
 import { toUnicodeEmail } from '@/lib/idn';
 import { useSettingsStore } from '@/stores/settings-store';
-import { SignatureEditor, SIGNATURE_MAX_BYTES, signatureBytes } from './signature-editor';
+import { SignatureRefusedError } from '@/lib/jmap/signature-error';
+import { SignatureEditor, signatureBytes } from './signature-editor';
 
 interface IdentityFormData {
   name: string;
@@ -63,6 +64,9 @@ export function IdentityForm({ identity, onSave, onCancel, onDirtyChange, signat
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The size the server refused the signature at (#2032).
+  const [refusedBytes, setRefusedBytes] = useState<number | null>(null);
+  const currentSignatureBytes = () => signatureBytes(formData.htmlSignature ?? '', formData.textSignature ?? '', plainTextMode);
 
   // The admin's `signature` restriction: locked shows the signature this
   // address sends with, read-only; hidden shows no signature editor.
@@ -119,8 +123,8 @@ export function IdentityForm({ identity, onSave, onCancel, onDirtyChange, signat
       }
     }
 
-    // Too long for the server: the field says so under it; nothing is cut off.
-    if (signatureEditable && signatureBytes(formData.htmlSignature ?? '', formData.textSignature ?? '', plainTextMode) > SIGNATURE_MAX_BYTES) {
+    // As long as one the server refused: the field says so under it; nothing is cut off.
+    if (signatureEditable && refusedBytes != null && currentSignatureBytes() >= refusedBytes) {
       newErrors.signature = 'too_long';
     }
 
@@ -154,7 +158,13 @@ export function IdentityForm({ identity, onSave, onCancel, onDirtyChange, signat
         delete sanitizedData.htmlSignature;
       }
 
-      await onSave(sanitizedData);
+      try {
+        await onSave(sanitizedData);
+      } catch (error) {
+        if (!(error instanceof SignatureRefusedError)) throw error;
+        setRefusedBytes(currentSignatureBytes());
+        setErrors((prev) => ({ ...prev, signature: 'too_long' }));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -309,6 +319,7 @@ export function IdentityForm({ identity, onSave, onCancel, onDirtyChange, signat
           text={formData.textSignature ?? ''}
           plainOnly={plainTextMode}
           disabled={isSubmitting}
+          refusedBytes={refusedBytes}
           onChange={(next) => setFormData({ ...formData, ...next })}
           note={org.signature ? (
             <p className="text-xs text-muted-foreground mt-1" data-testid="identity-org-signature-default">

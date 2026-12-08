@@ -1577,8 +1577,7 @@
     "edit_as_html": "Sửa dưới dạng HTML",
     "edit_formatted": "Quay lại trình soạn thảo có định dạng",
     "html_source_label": "Chữ ký dạng HTML",
-    "signature_size": "Đã dùng {bytes}/{max} byte",
-    "signature_too_long": "Quá dài đối với máy chủ ({bytes}/{max} byte). Hãy rút ngắn."
+    "signature_refused": "Máy chủ không nhận chữ ký dài như vậy ({bytes} byte). Hãy rút ngắn."
   },
   "retention_notice": {
     "line": "Thư ở đây sẽ bị xóa {count, plural, other {# ngày}} sau khi được chuyển vào đây."

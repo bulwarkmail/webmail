@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { SignatureRefusedError } from '../jmap/signature-error';
 
 const mockIdentity = {
   id: 'id-1',
@@ -267,6 +268,33 @@ describe('JMAPClient identity methods', () => {
 
       await expect(client.updateIdentity('id-1', { name: 'X' }))
         .rejects.toThrow('Server error');
+    });
+
+    // #2032: Stalwart refuses a signature over its limit this way; the editor
+    // learns the limit from it.
+    it('throws SignatureRefusedError when the server refuses a signature field', async () => {
+      const client = createClient();
+      mockFetch({
+        methodResponses: [['Identity/set', {
+          notUpdated: { 'id-1': { type: 'invalidProperties', properties: ['htmlSignature'], description: 'Field could not be set.' } },
+        }, '0']],
+      });
+
+      await expect(client.updateIdentity('id-1', { htmlSignature: 'x'.repeat(3000) }))
+        .rejects.toBeInstanceOf(SignatureRefusedError);
+    });
+
+    it('keeps other invalid properties a plain error', async () => {
+      const client = createClient();
+      mockFetch({
+        methodResponses: [['Identity/set', {
+          notUpdated: { 'id-1': { type: 'invalidProperties', properties: ['name'], description: 'Field could not be set.' } },
+        }, '0']],
+      });
+
+      const error = await client.updateIdentity('id-1', { name: 'X' }).catch((e: unknown) => e);
+      expect(error).not.toBeInstanceOf(SignatureRefusedError);
+      expect((error as Error).message).toBe('Field could not be set.');
     });
 
     it('should throw on unexpected response', async () => {

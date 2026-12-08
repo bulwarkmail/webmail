@@ -1565,8 +1565,7 @@
     "edit_as_html": "تحرير بتنسيق HTML",
     "edit_formatted": "العودة إلى محرر التنسيق",
     "html_source_label": "التوقيع بتنسيق HTML",
-    "signature_size": "مستخدم {bytes} من {max} بايت",
-    "signature_too_long": "طويل جدًا بالنسبة للخادم ({bytes} من {max} بايت). اجعله أقصر."
+    "signature_refused": "لم يقبل الخادم توقيعًا بهذا الطول ({bytes} بايت). اجعله أقصر."
   },
   "retention_notice": {
     "line": "تُحذف الرسائل هنا بعد {count, plural, one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من نقلها إلى هنا."

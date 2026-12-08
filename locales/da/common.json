@@ -1565,8 +1565,7 @@
     "edit_as_html": "Rediger som HTML",
     "edit_formatted": "Tilbage til editoren med formatering",
     "html_source_label": "Signatur som HTML",
-    "signature_size": "{bytes} af {max} byte brugt",
-    "signature_too_long": "For lang til serveren ({bytes} af {max} byte). Gør den kortere."
+    "signature_refused": "Serveren tog ikke imod en så lang signatur ({bytes} byte). Gør den kortere."
   },
   "retention_notice": {
     "line": "Beskeder her slettes {count, plural, one {# dag} other {# dage}} efter, at de blev flyttet hertil."

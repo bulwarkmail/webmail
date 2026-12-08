@@ -1565,8 +1565,7 @@
     "edit_as_html": "以 HTML 编辑",
     "edit_formatted": "返回格式编辑器",
     "html_source_label": "HTML 签名",
-    "signature_size": "已用 {bytes} / {max} 字节",
-    "signature_too_long": "对服务器来说太长（{bytes} / {max} 字节）。请缩短。"
+    "signature_refused": "服务器不接受这么长的签名（{bytes} 字节）。请缩短。"
   },
   "retention_notice": {
     "line": "此处的邮件会在移入 {count, plural, other {# 天}} 后删除。"

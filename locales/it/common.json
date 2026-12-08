@@ -1565,8 +1565,7 @@
     "edit_as_html": "Modifica come HTML",
     "edit_formatted": "Torna all'editor con formattazione",
     "html_source_label": "Firma in HTML",
-    "signature_size": "{bytes} di {max} byte usati",
-    "signature_too_long": "Troppo lunga per il server ({bytes} di {max} byte). Accorciala."
+    "signature_refused": "Il server non ha accettato una firma così lunga ({bytes} byte). Accorciala."
   },
   "retention_notice": {
     "line": "I messaggi qui vengono eliminati {count, plural, one {# giorno} other {# giorni}} dopo essere stati spostati qui."

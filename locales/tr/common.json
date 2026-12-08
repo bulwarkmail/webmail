@@ -1565,8 +1565,7 @@
     "edit_as_html": "HTML olarak düzenle",
     "edit_formatted": "Biçimlendirme düzenleyicisine dön",
     "html_source_label": "HTML imza",
-    "signature_size": "{max} bayttan {bytes} bayt kullanıldı",
-    "signature_too_long": "Sunucu için çok uzun ({max} bayttan {bytes} bayt). Kısaltın."
+    "signature_refused": "Sunucu bu uzunlukta bir imzayı kabul etmedi ({bytes} bayt). Kısaltın."
   },
   "retention_notice": {
     "line": "Buradaki iletiler buraya taşındıktan {count, plural, one {# gün} other {# gün}} sonra silinir."

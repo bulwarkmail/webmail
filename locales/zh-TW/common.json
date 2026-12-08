@@ -1565,8 +1565,7 @@
     "edit_as_html": "以 HTML 編輯",
     "edit_formatted": "返回格式編輯器",
     "html_source_label": "HTML 簽名",
-    "signature_size": "已用 {bytes} / {max} 位元組",
-    "signature_too_long": "對伺服器來說太長（{bytes} / {max} 位元組）。請縮短。"
+    "signature_refused": "伺服器不接受這麼長的簽名（{bytes} 位元組）。請縮短。"
   },
   "retention_notice": {
     "line": "此處的郵件會在移入 {count, plural, other {# 天}} 後刪除。"

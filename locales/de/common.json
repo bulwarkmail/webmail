@@ -1565,8 +1565,7 @@
     "edit_as_html": "Als HTML bearbeiten",
     "edit_formatted": "Zurück zum Editor mit Formatierung",
     "html_source_label": "Signatur als HTML",
-    "signature_size": "{bytes} von {max} Byte belegt",
-    "signature_too_long": "Zu lang für den Server ({bytes} von {max} Byte). Kürzen Sie die Signatur."
+    "signature_refused": "Der Server hat eine so lange Signatur nicht angenommen ({bytes} Byte). Kürzen Sie die Signatur."
   },
   "retention_notice": {
     "line": "Nachrichten hier werden {count, plural, one {# Tag} other {# Tage}} nach dem Verschieben hierher gelöscht."

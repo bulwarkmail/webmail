@@ -1565,8 +1565,7 @@
     "edit_as_html": "Изменить как HTML",
     "edit_formatted": "Вернуться к редактору с форматированием",
     "html_source_label": "Подпись в HTML",
-    "signature_size": "Использовано {bytes} из {max} байт",
-    "signature_too_long": "Слишком длинная для сервера ({bytes} из {max} байт). Сократите её."
+    "signature_refused": "Сервер не принял такую длинную подпись ({bytes} байт). Сократите её."
   },
   "retention_notice": {
     "line": "Письма здесь удаляются через {count, plural, one {# день} few {# дня} many {# дней} other {# дня}} после перемещения сюда."

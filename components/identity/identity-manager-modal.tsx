@@ -25,6 +25,7 @@ function useRefreshIdentities() {
 }
 import type { Identity, EmailAddress } from '@/lib/jmap/types';
 import { toast } from '@/stores/toast-store';
+import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { toUnicodeEmail } from '@/lib/idn';
@@ -146,6 +147,8 @@ export function IdentityManagerModal({ isOpen, onClose }: IdentityManagerModalPr
       setIsCreating(false);
       toast.success(tAddr('added'));
     } catch (error) {
+      // The form says so under the signature.
+      if (error instanceof SignatureRefusedError) throw error;
       const message = error instanceof Error ? error.message : t('validation_errors.unknown_error');
       toast.error(tNotif('identity_create_failed', { error: message }));
       throw error;
@@ -176,6 +179,7 @@ export function IdentityManagerModal({ isOpen, onClose }: IdentityManagerModalPr
       setEditingId(null);
       toast.success(tAddr('saved'));
     } catch (error) {
+      if (error instanceof SignatureRefusedError) throw error;
       const message = error instanceof Error ? error.message : t('validation_errors.unknown_error');
       toast.error(tNotif('identity_update_failed', { error: message }));
       throw error;

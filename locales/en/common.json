@@ -1565,8 +1565,7 @@
     "edit_as_html": "Edit as HTML",
     "edit_formatted": "Back to the formatting editor",
     "html_source_label": "Signature as HTML",
-    "signature_size": "{bytes} of {max} bytes used",
-    "signature_too_long": "Too long for the server ({bytes} of {max} bytes). Make it shorter."
+    "signature_refused": "The server didn't accept a signature this long ({bytes} bytes). Make it shorter."
   },
   "retention_notice": {
     "line": "Messages here are deleted {count, plural, one {# day} other {# days}} after they were moved here."

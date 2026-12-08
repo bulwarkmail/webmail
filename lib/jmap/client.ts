@@ -1,5 +1,6 @@
 import { recordJmapCall, reportJmapFailure } from "@/lib/error-reporting/client";
 import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { throwIfSignatureRefused } from './signature-error';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
 import { desktopJmapBase, desktopJmapOrigin, isDesktopProxiedServer, withDesktopBlobType } from '@/lib/desktop/jmap-route';
 import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath,escapeMetadataPathSegment, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
@@ -5583,6 +5584,7 @@ export class JMAPClient implements IJMAPClient {
 
       if (result.notCreated?.["new-identity"]) {
         const error = result.notCreated["new-identity"];
+        throwIfSignatureRefused(error);
         if (error.type === "forbidden") {
           throw new Error("You are not authorized to send from this email address");
         }
@@ -5624,6 +5626,7 @@ export class JMAPClient implements IJMAPClient {
 
       if (result.notUpdated?.[identityId]) {
         const error = result.notUpdated[identityId];
+        throwIfSignatureRefused(error);
         if (error.type === "notFound") {
           throw new Error("Identity not found (may have been deleted)");
         }

@@ -1565,8 +1565,7 @@
     "edit_as_html": "Muuda HTML-ina",
     "edit_formatted": "Tagasi vormindusega redaktorisse",
     "html_source_label": "Allkiri HTML-ina",
-    "signature_size": "Kasutatud {bytes} / {max} baiti",
-    "signature_too_long": "Serveri jaoks liiga pikk ({bytes} / {max} baiti). Tee lühemaks."
+    "signature_refused": "Server ei võtnud nii pikka allkirja vastu ({bytes} baiti). Tee see lühemaks."
   },
   "retention_notice": {
     "line": "Siin olevad kirjad kustutatakse {count, plural, one {# päev} other {# päeva}} pärast siia teisaldamist."

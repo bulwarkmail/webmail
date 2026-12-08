@@ -1565,8 +1565,7 @@
     "edit_as_html": "Rediģēt kā HTML",
     "edit_formatted": "Atpakaļ uz formatēšanas redaktoru",
     "html_source_label": "Paraksts kā HTML",
-    "signature_size": "Izmantoti {bytes} no {max} baitiem",
-    "signature_too_long": "Serverim par garu ({bytes} no {max} baitiem). Saīsiniet to."
+    "signature_refused": "Serveris nepieņēma tik garu parakstu ({bytes} baiti). Saīsiniet to."
   },
   "retention_notice": {
     "line": "Šeit esošie ziņojumi tiek dzēsti {count, plural, zero {# dienas} one {# dienu} other {# dienas}} pēc to pārvietošanas šeit."

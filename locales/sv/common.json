@@ -1580,8 +1580,7 @@
     "edit_as_html": "Redigera som HTML",
     "edit_formatted": "Tillbaka till formateringsredigeraren",
     "html_source_label": "Signatur som HTML",
-    "signature_size": "{bytes} av {max} byte används",
-    "signature_too_long": "För långt för servern ({bytes} av {max} byte). Gör det kortare."
+    "signature_refused": "Servern tog inte emot en så lång signatur ({bytes} byte). Gör den kortare."
   },
   "retention_notice": {
     "line": "Meddelanden här raderas {count, plural, one {# dag} other {# dagar}} efter att de flyttats hit."

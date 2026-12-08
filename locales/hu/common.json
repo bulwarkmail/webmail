@@ -1565,8 +1565,7 @@
     "edit_as_html": "Szerkesztés HTML-ként",
     "edit_formatted": "Vissza a formázó szerkesztőhöz",
     "html_source_label": "Aláírás HTML-ként",
-    "signature_size": "{bytes} / {max} bájt felhasználva",
-    "signature_too_long": "Túl hosszú a szervernek ({bytes} / {max} bájt). Rövidítse le."
+    "signature_refused": "A szerver nem fogadott el ilyen hosszú aláírást ({bytes} bájt). Rövidítse le."
   },
   "retention_notice": {
     "line": "Az itt lévő üzenetek az ide helyezésük után {count, plural, one {# nappal} other {# nappal}} törlődnek."

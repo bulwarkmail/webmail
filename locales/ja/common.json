@@ -1565,8 +1565,7 @@
     "edit_as_html": "HTML で編集",
     "edit_formatted": "書式エディターに戻る",
     "html_source_label": "HTML の署名",
-    "signature_size": "{max} バイト中 {bytes} バイト使用",
-    "signature_too_long": "サーバーには長すぎます（{max} バイト中 {bytes} バイト）。短くしてください。"
+    "signature_refused": "サーバーはこの長さの署名を受け付けませんでした（{bytes} バイト）。短くしてください。"
   },
   "retention_notice": {
     "line": "ここにあるメッセージは、移動されてから{count, plural, other {#日}}後に削除されます。"

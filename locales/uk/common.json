@@ -1565,8 +1565,7 @@
     "edit_as_html": "Редагувати як HTML",
     "edit_formatted": "Повернутися до редактора з форматуванням",
     "html_source_label": "Підпис у HTML",
-    "signature_size": "Використано {bytes} з {max} байт",
-    "signature_too_long": "Задовгий для сервера ({bytes} з {max} байт). Скоротіть його."
+    "signature_refused": "Сервер не прийняв такий довгий підпис ({bytes} байт). Скоротіть його."
   },
   "retention_notice": {
     "line": "Листи тут видаляються через {count, plural, one {# день} few {# дні} many {# днів} other {# дня}} після переміщення сюди."

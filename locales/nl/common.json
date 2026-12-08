@@ -1565,8 +1565,7 @@
     "edit_as_html": "Bewerken als HTML",
     "edit_formatted": "Terug naar de editor met opmaak",
     "html_source_label": "Handtekening als HTML",
-    "signature_size": "{bytes} van {max} bytes gebruikt",
-    "signature_too_long": "Te lang voor de server ({bytes} van {max} bytes). Maak hem korter."
+    "signature_refused": "De server nam een handtekening van deze lengte niet aan ({bytes} bytes). Maak hem korter."
   },
   "retention_notice": {
     "line": "Berichten hier worden {count, plural, one {# dag} other {# dagen}} nadat ze hierheen zijn verplaatst verwijderd."

@@ -1565,8 +1565,7 @@
     "edit_as_html": "HTML хэлбэрээр засах",
     "edit_formatted": "Хэлбэржүүлэх засварлагч руу буцах",
     "html_source_label": "HTML гарын үсэг",
-    "signature_size": "{max} байтаас {bytes} байт ашигласан",
-    "signature_too_long": "Серверт хэт урт байна ({max} байтаас {bytes} байт). Богиносгоно уу."
+    "signature_refused": "Сервер ийм урт гарын үсгийг хүлээж аваагүй ({bytes} байт). Богиносгоно уу."
   },
   "retention_notice": {
     "line": "Энд байгаа захиа энд шилжүүлснээс хойш {count, plural, other {# хоногийн}} дараа устна."

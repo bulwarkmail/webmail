@@ -1509,8 +1509,7 @@
     "edit_as_html": "עריכה כ־HTML",
     "edit_formatted": "חזרה לעורך העיצוב",
     "html_source_label": "חתימה כ־HTML",
-    "signature_size": "בשימוש {bytes} מתוך {max} בתים",
-    "signature_too_long": "ארוכה מדי עבור השרת ({bytes} מתוך {max} בתים). קצרו אותה."
+    "signature_refused": "השרת לא קיבל חתימה ארוכה כל כך ({bytes} בתים). קצרו אותה."
   },
   "retention_notice": {
     "line": "ההודעות כאן נמחקות {count, plural, one {יום אחד} two {יומיים} other {# ימים}} אחרי שהועברו לכאן."

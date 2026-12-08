@@ -1565,8 +1565,7 @@
     "edit_as_html": "Modifier en HTML",
     "edit_formatted": "Revenir à l'éditeur avec mise en forme",
     "html_source_label": "Signature en HTML",
-    "signature_size": "{bytes} octets utilisés sur {max}",
-    "signature_too_long": "Trop longue pour le serveur ({bytes} octets sur {max}). Raccourcissez-la."
+    "signature_refused": "Le serveur n'a pas accepté une signature aussi longue ({bytes} octets). Raccourcissez-la."
   },
   "retention_notice": {
     "line": "Les messages ici sont supprimés {count, plural, one {# jour} other {# jours}} après y avoir été déplacés."

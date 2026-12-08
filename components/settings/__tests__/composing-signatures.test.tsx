@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useAccountStore } from '@/stores/account-store';
 import type { Identity } from '@/lib/jmap/types';
+import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 
 // settings-p2-3: the signature was four clicks deep (Composing > "Email
 // addresses" > Account > Manage identities > Edit identity). Composing now
@@ -71,11 +72,23 @@ describe('Composing > Signatures', () => {
     expect(updateIdentity).toHaveBeenCalledWith('work', { htmlSignature: null, textSignature: 'Sam Lee' });
   });
 
-  it('does not save a signature over the server limit', async () => {
+  // #2032: the server's limit is learnt from its refusal, not fixed at 2047 bytes.
+  it('saves a long signature, and sends no longer one once the server refused a size', async () => {
+    updateIdentity.mockRejectedValueOnce(new SignatureRefusedError('Field could not be set.'));
     render(<ComposingSettings />);
-    fireEvent.change(editorOf('sam@work.test'), { target: { value: 'x'.repeat(2100) } });
+    fireEvent.change(editorOf('sam@work.test'), { target: { value: 'x'.repeat(3000) } });
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-    expect(updateIdentity).not.toHaveBeenCalled();
+    expect(updateIdentity).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_refused/);
+
+    fireEvent.change(editorOf('sam@work.test'), { target: { value: 'x'.repeat(3001) } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(updateIdentity).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(editorOf('sam@work.test'), { target: { value: 'x'.repeat(2500) } });
+    expect(screen.queryByTestId('signature-size')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(updateIdentity).toHaveBeenLastCalledWith('work', { htmlSignature: null, textSignature: 'x'.repeat(2500) });
   });
 
   it('shows one editor without an address line when there is one address', () => {

@@ -1565,8 +1565,7 @@
     "edit_as_html": "Editar como HTML",
     "edit_formatted": "Volver al editor con formato",
     "html_source_label": "Firma en HTML",
-    "signature_size": "{bytes} de {max} bytes usados",
-    "signature_too_long": "Demasiado larga para el servidor ({bytes} de {max} bytes). Acórtala."
+    "signature_refused": "El servidor no aceptó una firma tan larga ({bytes} bytes). Acórtala."
   },
   "retention_notice": {
     "line": "Los mensajes de aquí se eliminan {count, plural, one {# día} other {# días}} después de moverlos aquí."

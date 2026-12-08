@@ -1577,8 +1577,7 @@
     "edit_as_html": "Επεξεργασία ως HTML",
     "edit_formatted": "Επιστροφή στο πρόγραμμα επεξεργασίας μορφοποίησης",
     "html_source_label": "Υπογραφή ως HTML",
-    "signature_size": "Χρησιμοποιούνται {bytes} byte {max}",
-    "signature_too_long": "Πολύ μεγάλο για τον διακομιστή ({bytes} από {max} byte). Κάντε το πιο σύντομο."
+    "signature_refused": "Ο διακομιστής δεν δέχτηκε τόσο μεγάλη υπογραφή ({bytes} byte). Κάντε την πιο σύντομη."
   },
   "retention_notice": {
     "line": "Τα μηνύματα εδώ διαγράφονται {count, plural, one {# ημέρα} other {# ημέρες}} μετά τη μετακίνησή τους εδώ."
