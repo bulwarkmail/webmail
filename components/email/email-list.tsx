@@ -1199,15 +1199,21 @@ export function EmailList({
     }
   };
 
+  // The parent may pass a new onLoadMoreScheduled on every render (MailApp
+  // passes an inline one), and each new handleLoadMore restarts the wait for
+  // the next page below: renders for unrelated changes, a folder count pushed
+  // by the server say, would put the next page off for as long as they kept
+  // coming.
+  const { onLoadMoreScheduled: loadMoreScheduled } = useStableHandlers({ onLoadMoreScheduled });
   const handleLoadMore = useCallback(() => {
     if (isScheduledView) {
-      onLoadMoreScheduled?.();
+      loadMoreScheduled?.();
       return;
     }
     if (client && hasMoreEmails && !isLoadingMore && !isLoading) {
       loadMoreEmails(client);
     }
-  }, [client, hasMoreEmails, isLoadingMore, isLoading, isScheduledView, loadMoreEmails, onLoadMoreScheduled]);
+  }, [client, hasMoreEmails, isLoadingMore, isLoading, isScheduledView, loadMoreEmails, loadMoreScheduled]);
 
   // The messages of a thread as the list knows them, for onThreadExpand.
   const threadMembers = useCallback((threadKey: string): Email[] => (
@@ -1316,17 +1322,26 @@ export function EmailList({
   };
   const lastVirtualItemIndex = virtualItems[virtualItems.length - 1]?.index;
   const loadMoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // An empty list has no last row to reach. Rows deleted, moved or filed
+  // away one at a time, here or on another device, can empty it while the
+  // server still holds more, so it then asks for the next page itself. Once
+  // each time it runs empty: a page whose rows a plugin hides all would leave
+  // it empty, and it would ask for that page again and again.
+  const loadWhenEmptiedRef = useRef(false);
 
   // A folded "Everything else", or a folded last date group, has nothing
   // below to load into.
   const lastDateSection = dateSections?.[dateSections.length - 1];
   const loadsMore = !(sections && restCollapsed) && !(lastDateSection && collapsedDateGroups.has(lastDateSection.key));
   useEffect(() => {
-    if (lastVirtualItemIndex === undefined || !loadsMore) return;
-    if (lastVirtualItemIndex >= items.length - 5) {
+    if (items.length > 0) loadWhenEmptiedRef.current = true;
+    if (!loadsMore) return;
+    const emptied = items.length === 0 && loadWhenEmptiedRef.current;
+    if (emptied || (lastVirtualItemIndex !== undefined && lastVirtualItemIndex >= items.length - 5)) {
       // Clear any pending timer so we don't stack calls
       if (loadMoreTimerRef.current) clearTimeout(loadMoreTimerRef.current);
       loadMoreTimerRef.current = setTimeout(() => {
+        if (emptied) loadWhenEmptiedRef.current = false;
         handleLoadMore();
         loadMoreTimerRef.current = null;
       }, 150);
