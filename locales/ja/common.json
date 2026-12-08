@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "適用範囲",
           "images": "画像とロゴ",
+          "fonts": "フォント",
           "pwa": "Progressive Web App",
           "company": "会社情報"
         },

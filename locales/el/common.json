@@ -8869,6 +8869,7 @@
         "branding": {
           "scope": "Εμβέλεια",
           "images": "Εικόνες και λογότυπα",
+          "fonts": "Γραμματοσειρές",
           "pwa": "Progressive Web App",
           "company": "Στοιχεία εταιρείας"
         },

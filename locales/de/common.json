@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Geltungsbereich",
           "images": "Bilder und Logos",
+          "fonts": "Schriftarten",
           "pwa": "Progressive Web App",
           "company": "Firmenangaben"
         },

@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Rozsah",
           "images": "Obrázky a logá",
+          "fonts": "Písma",
           "pwa": "Progressive Web App",
           "company": "Údaje o firme"
         },

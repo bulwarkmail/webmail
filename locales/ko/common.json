@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "적용 범위",
           "images": "이미지 및 로고",
+          "fonts": "글꼴",
           "pwa": "Progressive Web App",
           "company": "회사 정보"
         },

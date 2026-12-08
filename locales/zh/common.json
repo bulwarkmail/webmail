@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "范围",
           "images": "图片与徽标",
+          "fonts": "字体",
           "pwa": "Progressive Web App",
           "company": "公司信息"
         },

@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "مجال التطبيق",
           "images": "الصور والشعارات",
+          "fonts": "الخطوط",
           "pwa": "Progressive Web App",
           "company": "بيانات الشركة"
         },

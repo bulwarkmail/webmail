@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Escopo",
           "images": "Imagens e logotipos",
+          "fonts": "Fontes",
           "pwa": "Progressive Web App",
           "company": "Dados da empresa"
         },

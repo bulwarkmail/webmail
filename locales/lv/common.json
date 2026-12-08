@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Tvērums",
           "images": "Attēli un logotipi",
+          "fonts": "Fonti",
           "pwa": "Progressive Web App",
           "company": "Uzņēmuma informācija"
         },

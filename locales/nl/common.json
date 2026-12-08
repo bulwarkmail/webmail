@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Bereik",
           "images": "Afbeeldingen en logo's",
+          "fonts": "Lettertypen",
           "pwa": "Progressive Web App",
           "company": "Bedrijfsgegevens"
         },

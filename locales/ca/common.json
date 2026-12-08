@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Àmbit",
           "images": "Imatges i logotips",
+          "fonts": "Tipus de lletra",
           "pwa": "Progressive Web App",
           "company": "Dades de l'empresa"
         },

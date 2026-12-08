@@ -8865,6 +8865,7 @@
         "branding": {
           "scope": "ขอบเขต",
           "images": "รูปภาพและโลโก้",
+          "fonts": "แบบอักษร",
           "pwa": "Progressive Web App",
           "company": "ข้อมูลบริษัท"
         },

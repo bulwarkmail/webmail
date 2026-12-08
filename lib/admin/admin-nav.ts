@@ -111,6 +111,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
     sections: [
       { id: 'scope', keywords: 'domain host wildcard default' },
       { id: 'images', keywords: 'favicon app logo login logo light dark upload' },
+      { id: 'fonts', keywords: 'font face typeface family woff woff2 ttf otf theme' },
       { id: 'pwa', keywords: 'pwa icon screenshot short name description theme colour background colour install' },
       { id: 'company', keywords: 'company name imprint privacy policy website url' },
     ],

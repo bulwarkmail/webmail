@@ -710,7 +710,7 @@ export function BrandingPage() {
 
         <SettingsSection
           id="fonts"
-          title="Fonts"
+          title={nav.section('branding', 'fonts')}
           description="Font files themes can use. A theme names the family, for example in --font-sans, and the webmail loads the files listed here. Each file must be on this site: a path like /fonts/brand.woff2, in .woff2, .woff, .ttf or .otf. A variable font takes a weight range like 100 900. The fonts apply to every domain."
         >
           {selectedHost ? (

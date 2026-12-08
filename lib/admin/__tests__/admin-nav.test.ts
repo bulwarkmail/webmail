@@ -72,4 +72,15 @@ describe('admin page URLs', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
+
+  it('has a name in the catalog for every page and section, which the sidebar and the page heading read', () => {
+    const nav = JSON.parse(readFileSync(join(process.cwd(), 'locales/en/common.json'), 'utf8')).admin.nav;
+    for (const page of ADMIN_PAGES) {
+      expect(nav.labels[page.id], page.id).toEqual(expect.any(String));
+      expect(nav.descriptions[page.id], page.id).toEqual(expect.any(String));
+      for (const section of page.sections) {
+        expect(nav.sections[page.id]?.[section.id], `${page.id}.${section.id}`).toEqual(expect.any(String));
+      }
+    }
+  });
 });

@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Хамрах хүрээ",
           "images": "Зураг ба лого",
+          "fonts": "Фонтууд",
           "pwa": "Progressive Web App",
           "company": "Компанийн мэдээлэл"
         },

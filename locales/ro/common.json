@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Domeniu de aplicare",
           "images": "Imagini și logouri",
+          "fonts": "Fonturi",
           "pwa": "Aplicație web progresivă (PWA)",
           "company": "Datele companiei"
         },

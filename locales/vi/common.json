@@ -8869,6 +8869,7 @@
         "branding": {
           "scope": "Phạm vi",
           "images": "Hình ảnh và logo",
+          "fonts": "Phông chữ",
           "pwa": "Progressive Web App",
           "company": "Thông tin công ty"
         },

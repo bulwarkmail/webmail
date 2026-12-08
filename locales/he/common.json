@@ -8858,6 +8858,7 @@
         "branding": {
           "scope": "היקף",
           "images": "תמונות ולוגואים",
+          "fonts": "גופנים",
           "pwa": "Progressive Web App",
           "company": "פרטי החברה"
         },

@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Hatókör",
           "images": "Képek és logók",
+          "fonts": "Betűtípusok",
           "pwa": "Progressive Web App",
           "company": "Cégadatok"
         },

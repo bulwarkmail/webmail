@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Kapsam",
           "images": "Görseller ve logolar",
+          "fonts": "Yazı tipleri",
           "pwa": "Progressive Web App",
           "company": "Şirket bilgileri"
         },

@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Ulatus",
           "images": "Pildid ja logod",
+          "fonts": "Fondid",
           "pwa": "Progressive Web App",
           "company": "Ettevõtte andmed"
         },

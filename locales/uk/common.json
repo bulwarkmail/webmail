@@ -8857,6 +8857,7 @@
         "branding": {
           "scope": "Область",
           "images": "Зображення та логотипи",
+          "fonts": "Шрифти",
           "pwa": "Progressive Web App",
           "company": "Дані компанії"
         },

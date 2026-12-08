@@ -8872,6 +8872,7 @@
         "branding": {
           "scope": "Omfång",
           "images": "Bilder och logotyper",
+          "fonts": "Typsnitt",
           "pwa": "Progressive Web App",
           "company": "Företagsuppgifter"
         },

@@ -8865,6 +8865,7 @@
         "branding": {
           "scope": "Omfang",
           "images": "Bilete og logoar",
+          "fonts": "Skrifttypar",
           "pwa": "Progressive Web App",
           "company": "Firmaopplysningar"
         },
