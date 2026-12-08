@@ -241,6 +241,8 @@
     "mail": "Mail",
     "nav_label": "Navigation",
     "add_app": "Apps",
+    "more_apps": "More",
+    "more_apps_marked": "More, with new items",
     "scheduled": "Scheduled",
     "unified_all_unread": "All unread",
     "unified_all_starred": "All starred",

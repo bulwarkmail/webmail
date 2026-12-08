@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Mail, CalendarEvent, ListTodo, Users, Folder, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare } from "@/components/icons";
+import { Mail, CalendarEvent, ListTodo, Users, Folder, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, MoreHorizontal } from "@/components/icons";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { AccountSwitcher } from "./account-switcher";
 import { iconForName } from "@/components/icons";
@@ -29,7 +29,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
-import { interceptLeave } from "@/lib/leave-guard";
+import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
 import { Avatar } from "@/components/ui/avatar";
 import { toUnicodeEmail } from "@/lib/idn";
 import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
@@ -40,7 +40,8 @@ import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
 import { writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
-import { SidebarAppBadge, useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
+import { SidebarAppBadge, useSidebarAppBadges, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
+import { useRailOverflow } from "@/hooks/use-rail-overflow";
 
 /** The built-in apps and Settings, as the rail and its host name them. */
 export type RailItemId = 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings';
@@ -52,6 +53,20 @@ interface NavItem {
   href: string;
   hidden?: boolean;
   badge?: number;
+}
+
+/** An entry of the rail that does not fit its height, as the More menu shows it (#1932). */
+interface MoreEntry {
+  key: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  /** Its count or mark, at the row's end. */
+  badge?: string;
+  /** It is the open page's entry. */
+  current: boolean;
+  /** Its badge is a count (not a state such as signed out): More shows a dot. */
+  counted: boolean;
+  open: () => void;
 }
 
 /**
@@ -371,6 +386,26 @@ export function NavigationRail({
 
   const visibleItems = navItems.filter((item) => !item.hidden);
 
+  // The vertical rail's upper part, in its fixed order: what does not fit its
+  // height goes into More, at its end (#1932).
+  const railKeys = [
+    ...visibleItems.map((item) => `app:${item.id}`),
+    ...pluginPages.map((page) => `page:${page.pluginId}/${page.id}`),
+    ...(visibleSidebarApps.length > 0 ? ["separator"] : []),
+    ...visibleSidebarApps.map((app) => `sidebar-app:${app.id}`),
+    ...(sidebarAppsEnabled && onManageApps ? ["add-app"] : []),
+  ];
+  const { navRef: railNavRef, shown: railShown } = useRailOverflow(railKeys, orientation === "vertical", collapsed);
+  const onRail = (key: string) => railShown === null || railKeys.indexOf(key) < railShown;
+  const moreMenu = useContextMenu<null>();
+  const moreMenuOpen = moreMenu.contextMenu.isOpen;
+  // More gone (the rail grew): its menu goes with it, not to come back later.
+  const moreShown = railShown !== null;
+  const closeMoreMenu = moreMenu.closeContextMenu;
+  useEffect(() => {
+    if (!moreShown) closeMoreMenu();
+  }, [moreShown, closeMoreMenu]);
+
   // Leave the next page load's skeleton a note of what this rail shows
   // (lib/boot-skeleton/hints.ts). Only once a session is up: before that the
   // rail is still missing the apps the server offers.
@@ -627,6 +662,80 @@ export function NavigationRail({
 
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 
+  // The entries that do not fit, as More's menu lists them: their counts and
+  // marks under the same style, each going where its entry goes.
+  const countText = (count: number) => (count > 99 ? "99+" : String(count));
+  const menuCount = (count: number) => (unreadCountStyle === 'dot' ? "•" : countText(count));
+  const menuMark = (mark: SidebarAppBadgeView["mark"]) => {
+    if (!mark) return undefined;
+    if ('state' in mark) return `${mark.last !== null ? countText(mark.last) : ""}${mark.symbol}`;
+    return 'dot' in mark ? "•" : countText(mark.number);
+  };
+  const openSidebarApp = (app: (typeof visibleSidebarApps)[number]) => {
+    if (activeAppId === app.id) {
+      onCloseInlineApp?.();
+    } else if (app.openMode === 'tab') {
+      window.open(app.url, '_blank', 'noopener,noreferrer');
+    } else {
+      onInlineApp?.(app.id, app.url, app.name);
+    }
+  };
+  const moreEntries: MoreEntry[] = [];
+  for (const item of visibleItems) {
+    if (onRail(`app:${item.id}`)) continue;
+    moreEntries.push({
+      key: `app:${item.id}`,
+      icon: item.icon,
+      label: t(item.labelKey),
+      badge: badgeShown(item) ? menuCount(item.badge!) : undefined,
+      counted: badgeShown(item),
+      current: getIsActive(item.href, item.id),
+      // As the entry's link: a host that does not take it lets it navigate.
+      open: () => leaveWhenAllowed(() => {
+        if (onNavigate) {
+          if (onNavigate(item.id as RailItemId) === false) router.push(item.href);
+          return;
+        }
+        if (activeAppId) onCloseInlineApp?.();
+        router.push(item.href);
+      }),
+    });
+  }
+  for (const page of pluginPages) {
+    if (onRail(`page:${page.pluginId}/${page.id}`)) continue;
+    moreEntries.push({
+      key: `page:${page.pluginId}/${page.id}`,
+      icon: iconForName(page.icon) ?? Puzzle,
+      label: page.title,
+      badge: pageBadgeShown(page) ? menuCount(page.badge!) : undefined,
+      counted: pageBadgeShown(page),
+      current: !activeAppId && isPluginPageActive(pathname, page),
+      open: () => leaveWhenAllowed(() => {
+        if (activeAppId) onCloseInlineApp?.();
+        router.push(pluginPageHref(page));
+      }),
+    });
+  }
+  for (const app of visibleSidebarApps) {
+    if (onRail(`sidebar-app:${app.id}`)) continue;
+    moreEntries.push({
+      key: `sidebar-app:${app.id}`,
+      icon: ({ className }) => <SidebarAppIcon app={app} className={className} />,
+      label: app.name,
+      badge: menuMark(appBadge(app).mark),
+      counted: (() => { const mark = appBadge(app).mark; return !!mark && !('state' in mark); })(),
+      current: activeAppId === app.id,
+      open: () => openSidebarApp(app),
+    });
+  }
+  if (sidebarAppsEnabled && onManageApps && !onRail("add-app")) {
+    moreEntries.push({ key: "add-app", icon: Plus, label: t("add_app"), current: false, counted: false, open: onManageApps });
+  }
+  // A dot on More while an entry in it shows a count; More drawn as the
+  // current entry while the open page's entry is in it.
+  const moreMarked = moreEntries.some((entry) => entry.counted);
+  const moreCurrent = moreEntries.some((entry) => entry.current);
+
   return (
     <div
       // The whole column, logo included: on macOS it makes room for the traffic
@@ -654,6 +763,7 @@ export function NavigationRail({
       })()}
 
       <nav
+        ref={railNavRef}
         className={cn(
           "flex flex-col flex-1 min-h-0 overflow-y-auto scroll-hidden [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible",
           collapsed ? "items-center gap-1 py-3 px-1" : "gap-0.5 py-2 px-2",
@@ -667,6 +777,7 @@ export function NavigationRail({
               type="button"
               onClick={handleRailCompose}
               data-rail-compose=""
+              data-rail-fixed=""
               data-tour="compose-button"
               className={cn(
                 "flex items-center gap-2.5 shrink-0 rounded-xl bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors duration-150",
@@ -681,6 +792,7 @@ export function NavigationRail({
             </button>
             <div
               aria-hidden="true"
+              data-rail-fixed=""
               className={cn("border-t shrink-0", collapsed ? "w-8 mx-auto my-1" : "mx-2 my-1")}
               style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }}
             />
@@ -691,8 +803,9 @@ export function NavigationRail({
             type="button"
             onClick={onOpenSearch}
             data-tour="nav-search"
+            data-rail-fixed=""
             className={cn(
-              "relative flex items-center gap-2.5 rounded-md transition-colors duration-150 cursor-pointer",
+              "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150 cursor-pointer",
               collapsed ? "justify-center w-10 h-10" : "px-2.5 text-sm",
               "tap:min-h-[44px]",
               "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -704,7 +817,7 @@ export function NavigationRail({
             {!collapsed && <span className="truncate">{tGlobalSearch("title")}</span>}
           </button>
         )}
-        {visibleItems.map((item) => {
+        {visibleItems.filter((item) => onRail(`app:${item.id}`)).map((item) => {
           const isActive = getIsActive(item.href, item.id);
           const Icon = item.icon;
           return (
@@ -714,8 +827,9 @@ export function NavigationRail({
               href={item.href}
               onClick={handleNavClick(item.id as RailItemId)}
               data-tour={`nav-${item.id}`}
+              data-rail-entry={`app:${item.id}`}
               className={cn(
-                "relative flex items-center gap-2.5 rounded-md transition-colors duration-150",
+                "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
                 collapsed
                   ? "justify-center w-10 h-10"
                   : "px-2.5 text-sm",
@@ -749,7 +863,7 @@ export function NavigationRail({
         })}
 
         {/* Plugin pages, after the built-in apps */}
-        {pluginPages.map((page) => {
+        {pluginPages.filter((page) => onRail(`page:${page.pluginId}/${page.id}`)).map((page) => {
           const isActive = !activeAppId && isPluginPageActive(pathname, page);
           const PageIcon = iconForName(page.icon) ?? Puzzle;
           return (
@@ -759,8 +873,9 @@ export function NavigationRail({
               href={pluginPageHref(page)}
               onClick={(e) => { if (interceptLeave(e)) return; if (activeAppId) onCloseInlineApp?.(); }}
               data-plugin-page-link={`${page.pluginId}/${page.id}`}
+              data-rail-entry={`page:${page.pluginId}/${page.id}`}
               className={cn(
-                "relative flex items-center gap-2.5 rounded-md transition-colors duration-150",
+                "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
                 collapsed
                   ? "justify-center w-10 h-10"
                   : "px-2.5 text-sm",
@@ -794,31 +909,26 @@ export function NavigationRail({
         })}
 
         {/* Custom sidebar apps */}
-        {visibleSidebarApps.length > 0 && (
+        {/* Not as the last entry before More */}
+        {visibleSidebarApps.length > 0 && onRail(`sidebar-app:${visibleSidebarApps[0].id}`) && (
           <div
+            data-rail-entry="separator"
             className={cn(
-              "border-t",
+              "border-t shrink-0",
               collapsed ? "w-8 mx-auto my-1 pt-1" : "mx-2 my-0.5 pt-0.5"
             )}
             style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }}
           />
         )}
-        {visibleSidebarApps.map((app) => {
+        {visibleSidebarApps.filter((app) => onRail(`sidebar-app:${app.id}`)).map((app) => {
           const isActive = activeAppId === app.id;
           return (
             <button
               key={app.id}
-              onClick={() => {
-                if (isActive) {
-                  onCloseInlineApp?.();
-                } else if (app.openMode === 'tab') {
-                  window.open(app.url, '_blank', 'noopener,noreferrer');
-                } else {
-                  onInlineApp?.(app.id, app.url, app.name);
-                }
-              }}
+              onClick={() => openSidebarApp(app)}
+              data-rail-entry={`sidebar-app:${app.id}`}
               className={cn(
-                "relative flex items-center gap-2.5 rounded-md transition-colors duration-150",
+                "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
                 collapsed
                   ? "justify-center w-10 h-10"
                   : "px-2.5 text-sm",
@@ -839,11 +949,12 @@ export function NavigationRail({
         })}
 
         {/* Manage apps button */}
-        {sidebarAppsEnabled && onManageApps && (
+        {sidebarAppsEnabled && onManageApps && onRail("add-app") && (
           <button
             onClick={onManageApps}
+            data-rail-entry="add-app"
             className={cn(
-              "relative flex items-center gap-2.5 rounded-md transition-colors duration-150",
+              "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed
                 ? "justify-center w-10 h-10"
                 : "px-2.5 text-sm",
@@ -857,7 +968,60 @@ export function NavigationRail({
             {!collapsed && <span className="truncate">{t("add_app")}</span>}
           </button>
         )}
+
+        {/* What does not fit the rail's height (#1932) */}
+        {moreEntries.length > 0 && (
+          <button
+            type="button"
+            data-rail-more=""
+            data-tour="nav-more"
+            onClick={(ev) => (moreMenuOpen ? moreMenu.closeContextMenu() : moreMenu.openContextMenuFrom(ev.currentTarget, null, "beside"))}
+            className={cn(
+              "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
+              collapsed
+                ? "justify-center w-10 h-10"
+                : "px-2.5 text-sm",
+              "tap:min-h-[44px]",
+              moreCurrent
+                ? "bg-primary/10 text-primary font-medium"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+            aria-haspopup="menu"
+            aria-expanded={moreMenuOpen}
+            aria-current={moreCurrent ? "page" : undefined}
+            aria-label={moreMarked ? t("more_apps_marked") : t("more_apps")}
+            title={collapsed ? t("more_apps") : undefined}
+            style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
+          >
+            <MoreHorizontal className={cn("w-[18px] h-[18px] flex-shrink-0", moreCurrent && "text-primary")} />
+            {!collapsed && <span className="truncate">{t("more_apps")}</span>}
+            {moreMarked && (
+              <span aria-hidden="true" data-testid="rail-more-dot" className={cn(
+                "absolute w-2.5 h-2.5 rounded-full bg-red-500",
+                collapsed ? "top-1 end-1" : "end-2.5"
+              )} />
+            )}
+          </button>
+        )}
       </nav>
+      <ContextMenu
+        ref={moreMenu.menuRef}
+        isOpen={moreMenuOpen}
+        position={moreMenu.contextMenu.position}
+        onClose={moreMenu.closeContextMenu}
+        label={t("more_apps")}
+      >
+        {moreEntries.map((entry) => (
+          <ContextMenuItem
+            key={entry.key}
+            icon={entry.icon}
+            label={entry.label}
+            badge={entry.badge}
+            current={entry.current}
+            onClick={() => { moreMenu.closeContextMenu(); entry.open(); }}
+          />
+        ))}
+      </ContextMenu>
 
       <PluginSlot name="navigation-rail-bottom" />
 

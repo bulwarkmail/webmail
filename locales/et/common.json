@@ -241,6 +241,8 @@
     "mail": "Kirjad",
     "nav_label": "Navigeerimine",
     "add_app": "Rakendused",
+    "more_apps": "Veel",
+    "more_apps_marked": "Veel, uute kirjetega",
     "scheduled": "Ajastatud",
     "unified_all_unread": "Kõik lugemata",
     "unified_all_starred": "Kõik tähega tähistatud",

@@ -241,6 +241,8 @@
     "mail": "郵件",
     "nav_label": "導覽",
     "add_app": "應用程式",
+    "more_apps": "更多",
+    "more_apps_marked": "更多，有新內容",
     "scheduled": "排程寄送",
     "unified_all_unread": "全部未讀",
     "unified_all_starred": "全部已加星號",

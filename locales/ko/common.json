@@ -236,6 +236,8 @@
     "mail": "메일",
     "nav_label": "내비게이션",
     "add_app": "앱",
+    "more_apps": "더 보기",
+    "more_apps_marked": "더 보기, 새 항목 있음",
     "shared": "공유됨",
     "shared_account_hidden": "사이드바에서 숨겼습니다. 설정 › 레이아웃에서 다시 표시할 수 있습니다.",
     "notifications_muted": "알림 꺼짐",

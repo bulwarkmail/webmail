@@ -236,6 +236,8 @@
     "mail": "邮件",
     "nav_label": "导航",
     "add_app": "应用",
+    "more_apps": "更多",
+    "more_apps_marked": "更多，有新内容",
     "shared": "共享",
     "shared_account_hidden": "已从侧边栏隐藏。可在 设置 › 布局 中重新显示。",
     "notifications_muted": "通知已静音",

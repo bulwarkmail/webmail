@@ -236,6 +236,8 @@
     "mail": "Posta",
     "nav_label": "Navigazione",
     "add_app": "App",
+    "more_apps": "Altro",
+    "more_apps_marked": "Altro, con nuovi elementi",
     "shared": "Condiviso",
     "shared_account_hidden": "Nascosto dalla barra laterale. Puoi mostrarlo di nuovo in Impostazioni › Layout.",
     "notifications_muted": "Notifiche disattivate",

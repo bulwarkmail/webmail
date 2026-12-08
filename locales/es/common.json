@@ -236,6 +236,8 @@
     "mail": "Correo",
     "nav_label": "Navegación",
     "add_app": "Apps",
+    "more_apps": "Más",
+    "more_apps_marked": "Más, con elementos nuevos",
     "shared": "Compartido",
     "shared_account_hidden": "Oculta en la barra lateral. Vuelve a mostrarla en Configuración › Diseño.",
     "notifications_muted": "Notificaciones silenciadas",

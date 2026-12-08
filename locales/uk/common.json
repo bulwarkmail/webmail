@@ -236,6 +236,8 @@
     "mail": "Пошта",
     "nav_label": "Навігація",
     "add_app": "програми",
+    "more_apps": "Ще",
+    "more_apps_marked": "Ще, є нове",
     "shared": "Спільні",
     "shared_account_hidden": "Приховано з бічної панелі. Повернути можна в Налаштування › Макет.",
     "notifications_muted": "Сповіщення вимкнено",

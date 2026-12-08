@@ -241,6 +241,8 @@
     "mail": "E-post",
     "nav_label": "Navigasjon",
     "add_app": "Appar",
+    "more_apps": "Meir",
+    "more_apps_marked": "Meir, med nye element",
     "scheduled": "Planlagt",
     "unified_all_unread": "Alle ulesne",
     "unified_all_starred": "Alle stjernemerkte",
