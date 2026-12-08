@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isEmbedded, listenFromParent, notifyParent } from "@/lib/iframe-bridge";
 import { getPathPrefix, getLocaleFromPath } from "@/lib/browser-navigation";
@@ -59,19 +59,14 @@ export function EmbeddedBridgeProvider({ children }: { children: React.ReactNode
     notifyParent("navigation", { path: pathname });
   }, [embeddedMode, pathname]);
 
-  // The account whose count was last seen. After an account switch the first
-  // count is the previous account's store snapshot: it is skipped, and the
-  // next change (the new account's own mailboxes) is sent.
-  const countedFor = useRef<string | null>(null);
-
   // Inbox unread count for the embedding page's badges: once on load, then on
-  // every change (debounced).
+  // every change (debounced). An account switch empties the email store
+  // before the name changes, or puts the new account's mailboxes in together
+  // with it (stores/auth-store.ts switchAccount), so a count never goes out
+  // under the other account's name.
   useEffect(() => {
     if (!embeddedMode || !isEmbedded() || !parentOrigin) return;
-    if (!username) return;
-    const switched = countedFor.current !== null && countedFor.current !== username;
-    countedFor.current = username;
-    if (inboxUnread === null || switched) return;
+    if (!username || inboxUnread === null) return;
     const timer = setTimeout(() => {
       notifyParent("unread", { mailbox: username, count: inboxUnread });
     }, UNREAD_DEBOUNCE_MS);

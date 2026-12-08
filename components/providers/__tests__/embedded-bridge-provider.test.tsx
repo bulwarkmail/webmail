@@ -81,18 +81,39 @@ describe('EmbeddedBridgeProvider reports', () => {
     expect(sent('unread')).toHaveLength(0);
   });
 
-  it("skips the previous account's count right after a switch", () => {
+  it('posts the new account\'s count after a switch to an account kept on screen', () => {
     mount();
     act(() => { vi.advanceTimersByTime(500); });
     expect(sent('unread')).toHaveLength(1);
 
+    // switchAccount restores the other account's mailboxes and its name in one go.
+    act(() => {
+      useEmailStore.setState({ mailboxes: [inbox(7)] });
+      useAuthStore.setState({ username: 'bob@example.com' });
+    });
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(sent('unread')).toEqual([
+      ['unread', { mailbox: 'ann@example.com', count: 3 }],
+      ['unread', { mailbox: 'bob@example.com', count: 7 }],
+    ]);
+  });
+
+  it('posts the new account\'s count after a switch that loads its mailboxes', () => {
+    mount();
+    act(() => { vi.advanceTimersByTime(500); });
+
+    // switchAccount empties the stores first, then names the account, then loads.
+    act(() => { useEmailStore.setState({ mailboxes: [] }); });
     act(() => { useAuthStore.setState({ username: 'bob@example.com' }); });
     act(() => { vi.advanceTimersByTime(1000); });
     expect(sent('unread')).toHaveLength(1);
 
     act(() => { useEmailStore.setState({ mailboxes: [inbox(7)] }); });
     act(() => { vi.advanceTimersByTime(500); });
-    expect(sent('unread')[1]).toEqual(['unread', { mailbox: 'bob@example.com', count: 7 }]);
+    expect(sent('unread')).toEqual([
+      ['unread', { mailbox: 'ann@example.com', count: 3 }],
+      ['unread', { mailbox: 'bob@example.com', count: 7 }],
+    ]);
   });
 
   it('posts nothing when not embedded, or without embedded mode or a parent origin', () => {
