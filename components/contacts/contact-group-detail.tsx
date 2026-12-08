@@ -15,6 +15,8 @@ import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-
 interface ContactGroupDetailProps {
   group: ContactCard;
   members: ContactCard[];
+  /** Members named by a mailto: address only, with no card (#1971). */
+  addressMembers?: string[];
   onEdit: () => void;
   onDelete: () => void;
   onRemoveMember: (memberId: string) => void;
@@ -30,6 +32,7 @@ interface ContactGroupDetailProps {
 export function ContactGroupDetail({
   group,
   members,
+  addressMembers = [],
   onEdit,
   onDelete,
   onRemoveMember,
@@ -44,7 +47,7 @@ export function ContactGroupDetail({
   const groupName = getContactDisplayName(group);
   // Delete sits in a ⋮, as on a contact's page (R6).
   const menu = useContextMenu<null>();
-  const hasEmailMembers = members.some((m) => getContactPrimaryEmail(m).trim());
+  const hasEmailMembers = addressMembers.length > 0 || members.some((m) => getContactPrimaryEmail(m).trim());
 
   return (
     <div className={cn("flex flex-col h-full overflow-y-auto", className)}>
@@ -57,7 +60,7 @@ export function ContactGroupDetail({
             <div>
               <h2 className={cn("font-semibold", isMobile ? "text-lg" : "text-xl")}>{groupName}</h2>
               <p className="text-sm text-muted-foreground">
-                {t("groups.member_count", { count: members.length })}
+                {t("groups.member_count", { count: members.length + addressMembers.length })}
               </p>
             </div>
           </div>
@@ -109,7 +112,7 @@ export function ContactGroupDetail({
         <h3 className="text-sm font-medium text-muted-foreground mb-3">
           {t("groups.members_label")}
         </h3>
-        {members.length === 0 ? (
+        {members.length === 0 && addressMembers.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4 text-center">
             {t("groups.no_members")}
           </p>
@@ -145,6 +148,12 @@ export function ContactGroupDetail({
                 </div>
               );
             })}
+            {addressMembers.map((address) => (
+              <div key={address} className="flex items-center gap-3 px-3 py-2.5">
+                <Avatar email={address} size="sm" />
+                <div dir="ltr" className="flex-1 min-w-0 text-sm truncate rtl:text-right">{address}</div>
+              </div>
+            ))}
           </div>
         )}
       </div>

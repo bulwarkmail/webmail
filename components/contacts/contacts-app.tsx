@@ -146,6 +146,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
     updateLocalContact,
     deleteLocalContact,
     getGroupMembers,
+    getGroupAddressMembers,
     createGroup,
     updateGroup,
     addMembersToGroup,
@@ -927,16 +928,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
     // the string hand-off) instead of one entry per member - the chip expands
     // into the members when the message is sent. Dedupe by email,
     // case-insensitively; members without an email are skipped.
-    const seen = new Set<string>();
-    const members: Array<{ name?: string; email: string }> = [];
-    for (const member of getGroupMembers(groupId)) {
-      const email = getContactPrimaryEmail(member).trim();
-      const key = email.toLowerCase();
-      if (!email || seen.has(key)) continue;
-      seen.add(key);
-      const name = getContactDisplayName(member);
-      members.push({ name: name && name !== email ? name : undefined, email });
-    }
+    const members = useContactStore.getState().getGroupRecipients(groupId);
     if (members.length === 0) {
       toast.error(t("groups.no_member_emails"));
       return;
@@ -948,7 +940,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
       group: { members },
     };
     openComposeInApp([formatRecipientEntry(chip)], field);
-  }, [getGroupMembers, t, openComposeInApp]);
+  }, [t, openComposeInApp]);
 
   const handleComposeDirectory = useCallback((entries: DirectoryEntry[]) => {
     if (entries.length === 0) return;
@@ -1180,6 +1172,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
           <ContactGroupDetail
             group={selectedGroup}
             members={selectedGroupMembers}
+            addressMembers={getGroupAddressMembers(selectedGroup.id)}
             onEdit={handleEditGroup}
             onDelete={handleDeleteGroup}
             onRemoveMember={handleRemoveGroupMember}

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { X, Users } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
-import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
+import { useContactStore } from "@/stores/contact-store";
 
 interface Participant {
   name: string;
@@ -98,16 +98,13 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   const addParticipant = useCallback((p: ParticipantSuggestion) => {
     if (!p.group && (!EMAIL_REGEX.test(p.email) || participants.some(e => e.email.toLowerCase() === p.email.toLowerCase()))) return;
     const candidates = p.group
-      ? useContactStore.getState().getGroupMembers(p.group.id).map(contact => ({
-        name: getContactDisplayName(contact),
-        email: getContactPrimaryEmail(contact).trim(),
-      }))
+      ? useContactStore.getState().getGroupRecipients(p.group.id)
       : [p];
     const existing = new Set(participants.map(participant => participant.email.toLowerCase()));
     for (const candidate of candidates) {
       if (!EMAIL_REGEX.test(candidate.email) || existing.has(candidate.email.toLowerCase())) continue;
       existing.add(candidate.email.toLowerCase());
-      onAdd({ name: candidate.name, email: candidate.email });
+      onAdd({ name: candidate.name ?? "", email: candidate.email });
     }
     setQuery("");
     setSuggestions([]);

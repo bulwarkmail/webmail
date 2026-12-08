@@ -124,7 +124,7 @@ vi.mock('@/stores/contact-store', () => {
     // Matches anywhere, as the real one does.
     getAutocomplete: (query: string) => addressBook.entries.filter((e) =>
       `${e.name} ${e.email}`.toLowerCase().includes(query.toLowerCase())),
-    getGroupMembers: () => [],
+    getGroupRecipients: () => [],
     addToTrustedSendersBook: async () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>

@@ -132,7 +132,7 @@ import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
 import { replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
 import { accountRowText } from "@/lib/account-utils";
-import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
+import { useContactStore } from "@/stores/contact-store";
 import { renderTemplateWithPlugins, notifyTemplateApplied } from "@/stores/template-store";
 import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
@@ -2124,7 +2124,7 @@ export function EmailComposer({
     bodyCarriesSignature;
 
   const getAutocomplete = useContactStore((s) => s.getAutocomplete);
-  const getGroupMembers = useContactStore((s) => s.getGroupMembers);
+  const getGroupRecipients = useContactStore((s) => s.getGroupRecipients);
   const searchRecipients = useContactStore((s) => s.searchRecipients);
   // Whether a Sent mailbox is known so the on-demand server search is worth
   // offering (falls back to hiding the "search the server" row otherwise).
@@ -2756,16 +2756,7 @@ export function EmailComposer({
       // Insert the group as a single chip carrying a snapshot of its members
       // (deduped, members without an address skipped). The chip is expanded
       // into the members when the message is sent or saved as a draft.
-      const seen = new Set<string>();
-      const members: Array<{ name?: string; email: string }> = [];
-      for (const m of getGroupMembers(suggestion.group.id)) {
-        const email = getContactPrimaryEmail(m).trim();
-        const key = email.toLowerCase();
-        if (!email || seen.has(key)) continue;
-        seen.add(key);
-        const name = getContactDisplayName(m);
-        members.push({ name: name && name !== email ? name : undefined, email });
-      }
+      const members = getGroupRecipients(suggestion.group.id);
       if (members.length > 0) {
         setter(prev => [...prev, { name: suggestion.name, email: '', group: { members } }]);
       }

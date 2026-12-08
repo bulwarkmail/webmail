@@ -340,6 +340,29 @@ export function getContactPrimaryEmail(contact: ContactCard): string {
   return Object.values(contact.emails)[0]?.address || '';
 }
 
+/**
+ * The address a group member key names, when it is a mailto: URI rather than
+ * a card's uid. Groups from CardDAV clients and migrated distribution lists
+ * name members that way (RFC 6350 §6.6.5), and Stalwart keeps it verbatim.
+ */
+export function memberKeyAddress(key: string): string | null {
+  if (!/^mailto:/i.test(key)) return null;
+  let address = key.slice('mailto:'.length).split('?')[0];
+  try {
+    address = decodeURIComponent(address);
+  } catch {
+    // Not %-encoded as it should be: the address as written.
+  }
+  address = address.trim();
+  return address.includes('@') ? address : null;
+}
+
+/** One recipient of a group: a card member's name and address, or a bare address. */
+export interface GroupRecipient {
+  name?: string;
+  email: string;
+}
+
 // Some JMAP servers (notably Stalwart, see issue #307) emit photo data URIs
 // without a mediatype, like `data:base64,...` or `data:;base64,...`. Per
 // RFC 2397 the missing/empty mediatype defaults to `text/plain`, so browsers
@@ -696,6 +719,13 @@ interface ContactStore {
   getGroups: () => ContactCard[];
   getIndividuals: () => ContactCard[];
   getGroupMembers: (groupId: string) => ContactCard[];
+  /**
+   * Whom mail to the group reaches: its card members with an address, then
+   * the members it names by a mailto: address only, deduplicated.
+   */
+  getGroupRecipients: (groupId: string) => GroupRecipient[];
+  /** Addresses the group names by mailto: only, with no card member of that address. */
+  getGroupAddressMembers: (groupId: string) => string[];
   /**
    * Created in the login of its members; members of two logins are refused
    * (MixedGroupAccountsError). `localAccountId`: the login for a group
@@ -1251,8 +1281,7 @@ export const useContactStore = create<ContactStore>()(
             const groupName = getContactDisplayName(contact);
             const rank = matchRank(lower, groupName);
             if (rank >= 0) {
-              const memberCount = get().getGroupMembers(contact.id)
-                .filter(m => getContactPrimaryEmail(m).trim()).length;
+              const memberCount = get().getGroupRecipients(contact.id).length;
               if (memberCount > 0) {
                 add({ name: groupName, email: '', group: { id: contact.id, memberCount } }, rank);
               }
@@ -1350,6 +1379,39 @@ export const useContactStore = create<ContactStore>()(
           }
           return false;
         });
+      },
+
+      getGroupAddressMembers: (groupId) => {
+        const group = get().contacts.find(c => c.id === groupId);
+        if (!group?.members) return [];
+        const known = new Set(get().getGroupMembers(groupId)
+          .flatMap(m => Object.values(m.emails ?? {}).map(e => e.address?.trim().toLowerCase()).filter(Boolean)));
+        const addresses: string[] = [];
+        for (const [key, included] of Object.entries(group.members)) {
+          const address = included ? memberKeyAddress(key) : null;
+          if (!address || known.has(address.toLowerCase())) continue;
+          known.add(address.toLowerCase());
+          addresses.push(address);
+        }
+        return addresses;
+      },
+
+      getGroupRecipients: (groupId) => {
+        const seen = new Set<string>();
+        const recipients: GroupRecipient[] = [];
+        for (const member of get().getGroupMembers(groupId)) {
+          const email = getContactPrimaryEmail(member).trim();
+          if (!email || seen.has(email.toLowerCase())) continue;
+          seen.add(email.toLowerCase());
+          const name = getContactDisplayName(member);
+          recipients.push({ name: name && name !== email ? name : undefined, email });
+        }
+        for (const email of get().getGroupAddressMembers(groupId)) {
+          if (seen.has(email.toLowerCase())) continue;
+          seen.add(email.toLowerCase());
+          recipients.push({ email });
+        }
+        return recipients;
       },
 
       createGroup: async (client, name, memberIds, localAccountId) => {
