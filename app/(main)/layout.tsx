@@ -18,6 +18,7 @@ import {
 } from "@/lib/admin/domain-branding";
 import { withBasePath } from "@/lib/browser-navigation";
 import { loginBackdropAttributes, loginBackdropCss, resolveLoginBackdrop, type LoginBackdrop } from "@/lib/login-backdrop";
+import { parseThemeFonts, themeFontsCss } from "@/lib/theme-fonts";
 import { locales, defaultLocale } from "@/i18n/routing";
 import { IS_LITE, LITE_MOUNT_GLOBAL } from "@/lib/lite";
 import { accessibilityBootScript } from "@/lib/accessibility-settings";
@@ -313,6 +314,7 @@ export default async function RootLayout({
   let paletteCss = "";
   let backdropCss = "";
   let backdropAttrs: Record<string, string> = {};
+  let fontsCss = "";
   if (IS_LITE) {
     // Static export: no request, no nonce, no admin config.
     parentOrigin = process.env.NEXT_PUBLIC_PARENT_ORIGIN || "";
@@ -331,6 +333,8 @@ export default async function RootLayout({
     const backdrop = await loginBackdrop();
     backdropCss = loginBackdropCss(backdrop, withBasePath);
     backdropAttrs = loginBackdropAttributes(backdrop);
+    // Fonts the admin listed for themes (#1277), for every page and the login.
+    fontsCss = themeFontsCss(parseThemeFonts(configManager.get<unknown>("themeFonts", [])), withBasePath);
   }
   const appName = await brandedAppName();
 
@@ -348,6 +352,9 @@ export default async function RootLayout({
         )}
         {backdropCss && (
           <style id="login-backdrop" nonce={nonce} dangerouslySetInnerHTML={{ __html: backdropCss }} />
+        )}
+        {fontsCss && (
+          <style id="theme-fonts" nonce={nonce} dangerouslySetInnerHTML={{ __html: fontsCss }} />
         )}
         <script
           nonce={nonce}

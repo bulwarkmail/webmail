@@ -384,6 +384,11 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   loginBackgroundDarkUrl: { envVar: 'LOGIN_BACKGROUND_DARK_URL', type: 'url', defaultValue: '' },
   loginBackgroundDim: { envVar: 'LOGIN_BACKGROUND_DIM', type: 'string', defaultValue: '' },
   loginBackgroundBlur: { envVar: 'LOGIN_BACKGROUND_BLUR', type: 'string', defaultValue: '' },
+  // Font files on this site that themes can name by family (#1277): a JSON
+  // list of { family, src, weight?, style?, unicodeRange? }. The root layout
+  // writes their @font-face rules (lib/theme-fonts.ts); theme CSS itself still
+  // can't load files.
+  themeFonts: { envVar: 'THEME_FONTS', type: 'json', defaultValue: [] },
   loginShowHeading: { envVar: 'LOGIN_SHOW_HEADING', type: 'boolean', defaultValue: true },
   loginShowSubtitle: { envVar: 'LOGIN_SHOW_SUBTITLE', type: 'boolean', defaultValue: true },
   // Hide the manual "I have a 2FA code" toggle on the login form. Deployments
