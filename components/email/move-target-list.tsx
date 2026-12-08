@@ -213,6 +213,9 @@ export function MoveFolderList({
               aria-label={t("filter_placeholder")}
               className={cn("focus-inset w-full min-w-0 rounded-md border border-border bg-transparent ps-8 pe-2 text-sm", panel ? "h-10" : "h-8")}
               data-testid="move-filter"
+              // Empty, it doesn't keep its submenu open when another entry of
+              // the menu is hovered, though it has the focus (context-menu.tsx).
+              data-menu-filter=""
             />
           </div>
         </div>
