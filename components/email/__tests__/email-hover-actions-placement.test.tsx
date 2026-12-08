@@ -28,8 +28,14 @@ beforeEach(() => {
 describe('row quick action placement', () => {
   it('stays on the first line of a Mountain View row', () => {
     const el = toolbar(true);
-    expect(el.className).toContain('h-10');
-    expect(el.className).not.toContain('bottom-0');
+    // As tall as the row's line at every density (28 to 48px), inside the
+    // row's outline (#2018).
+    expect(el.style.height).toBe('calc(var(--list-item-height, 40px) - 2 * var(--focus-ring-width, 2px))');
+    expect(el.style.bottom).toBe('');
+    // The round buttons fill that line instead of a fixed 36px.
+    const button = screen.getByTestId('hover-action-delete');
+    expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(['h-full', 'max-h-10', 'aspect-square']));
+    expect(button.className.split(/\s+/)).not.toContain('p-2');
   });
 
   it('spans the whole row otherwise', () => {
@@ -38,7 +44,7 @@ describe('row quick action placement', () => {
     expect(el.style.bottom).toBe('var(--focus-ring-width, 2px)');
     expect(el.style.top).toBe('var(--focus-ring-width, 2px)');
     expect(el.getAttribute('style')).toMatch(/inset-inline-end: var\(--focus-ring-width, 2px\)/);
-    expect(el.className).not.toContain('h-10');
+    expect(el.style.height).toBe('');
   });
 });
 
