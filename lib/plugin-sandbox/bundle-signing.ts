@@ -30,6 +30,10 @@
 // under one strict rule everywhere. It works without `crypto.subtle` too
 // (plain http on a LAN or Tailscale host, #636), so a bundle is still only
 // ever loaded after a successful verification.
+//
+// A build can pin the keys (pinned-signing-keys.ts). The key document then
+// counts only when the keys it gives are pinned; otherwise getPluginSigningKeys
+// throws SigningKeyNotPinnedError and no managed bundle verifies.
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
@@ -37,6 +41,7 @@ import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import type { BundleSignature } from './protocol';
 import { parseStatement, sha256Hex, statementMismatch, type ExpectedPlugin } from './bundle-statement';
 import { errorMessage } from '@/lib/error-message';
+import { keyDocumentProblem, pinnedSigningKeys } from './pinned-signing-keys';
 
 const ED25519_PUBLIC_KEY_LENGTH = 32;
 
@@ -58,6 +63,17 @@ class PluginSigningKeysUnavailableError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'PluginSigningKeysUnavailableError';
+  }
+}
+
+/**
+ * The build pins its signing keys and the server's key document gives others
+ * (pinned-signing-keys.ts). Told apart by name, like ShapeUncheckedError.
+ */
+class SigningKeyNotPinnedError extends PluginSigningKeysUnavailableError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SigningKeyNotPinnedError';
   }
 }
 
@@ -97,7 +113,7 @@ async function parseKeyDocument(data: unknown): Promise<PluginSigningKeys> {
   return { ed25519, hybrid, hybridRequired };
 }
 
-async function fetchKeys(): Promise<PluginSigningKeys | null> {
+async function fetchServerKeys(): Promise<PluginSigningKeys | null> {
   let res: Response;
   try {
     res = await apiFetch('/api/plugin-signing-pubkey', { credentials: 'same-origin' });
@@ -114,10 +130,19 @@ async function fetchKeys(): Promise<PluginSigningKeys | null> {
   return parseKeyDocument(await res.json().catch(() => null));
 }
 
+async function fetchKeys(): Promise<PluginSigningKeys | null> {
+  const keys = await fetchServerKeys();
+  const pin = pinnedSigningKeys();
+  const problem = pin && keyDocumentProblem(keys, pin);
+  if (problem) throw new SigningKeyNotPinnedError(`Refusing the server's plugin signing keys: ${problem}`);
+  return keys;
+}
+
 /**
  * The host's keys; null when the server has no key document (it signs
  * nothing). Throws PluginSigningKeysUnavailableError when the document can't
- * be had; that is tried again on the next call. Cached for the page.
+ * be had, and SigningKeyNotPinnedError when the build pins other keys; that is
+ * tried again on the next call. Cached for the page.
  */
 export function getPluginSigningKeys(): Promise<PluginSigningKeys | null> {
   keysPromise ??= fetchKeys().catch((err: unknown) => {

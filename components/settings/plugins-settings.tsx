@@ -14,7 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import type { InstalledPlugin } from '@/lib/plugin-types';
-import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_UNCHECKED_ERRORS } from '@/lib/plugin-types';
 import { effectiveSettings } from '@/lib/plugin-settings';
 import type { PluginField } from '@/lib/plugin-setting-fields';
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
@@ -31,7 +31,7 @@ import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/fo
 import { pluginFieldGroups, type Translate } from './plugin-fields';
 
 /** Errors the store records as codes, so they can be shown translated. */
-const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approval-denied', 'approval-pending', 'auto-disabled', PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR]);
+const ERROR_CODES = new Set<string>(['user-plugins-off', 'approval-unavailable', 'approval-denied', 'approval-pending', 'auto-disabled', PLUGIN_SERVER_REFUSED_ERROR, ...Object.values(PLUGIN_UNCHECKED_ERRORS)]);
 
 /** The Settings page of one plugin: `plugin:<id>`. */
 export function pluginSettingsTab(pluginId: string): `plugin:${string}` {

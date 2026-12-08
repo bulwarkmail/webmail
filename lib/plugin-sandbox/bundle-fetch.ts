@@ -98,10 +98,12 @@ export interface ManagedBundleRef extends ExpectedPlugin {
  * or the check itself failed. `state`: `key-gone` when the plugin was verified
  * under a hybrid key the server no longer lists; `key-changed` when the server
  * lists another hybrid key and has no signature under it for this plugin yet
- * (a key rotation before the plugins are signed again). Told apart by name,
- * not instanceof (one class per bundle copy).
+ * (a key rotation before the plugins are signed again); `key-not-pinned`
+ * when the build pins its signing keys and the server gives others
+ * (pinned-signing-keys.ts). Told apart by name, not instanceof (one class per
+ * bundle copy).
  */
-export type UncheckedState = 'unchecked' | 'key-gone' | 'key-changed';
+export type UncheckedState = 'unchecked' | 'key-gone' | 'key-changed' | 'key-not-pinned';
 
 export class ShapeUncheckedError extends Error {
   constructor(message: string, readonly state: UncheckedState = 'unchecked', options?: { cause?: unknown }) {
@@ -146,7 +148,8 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
   try {
     keys = await getPluginSigningKeys();
   } catch (err) {
-    throw new ShapeUncheckedError(errorMessage(err), 'unchecked', { cause: err });
+    const notPinned = (err as { name?: unknown } | null)?.name === 'SigningKeyNotPinnedError';
+    throw new ShapeUncheckedError(errorMessage(err), notPinned ? 'key-not-pinned' : 'unchecked', { cause: err });
   }
   if (!keys || !keys.hybridRequired) {
     if (known) throw new ShapeUncheckedError('the server no longer lists the hybrid signing key this plugin was verified under', 'key-gone');
@@ -201,12 +204,12 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
  */
 export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<string> {
   const pluginId = plugin.id;
-  const refuse = (reason: string) => new Error(`Refusing the bundle for plugin "${pluginId}": ${reason}`);
+  const refuse = (reason: string, cause?: unknown) => new Error(`Refusing the bundle for plugin "${pluginId}": ${reason}`, { cause });
   let keys;
   try {
     keys = await getPluginSigningKeys();
   } catch (err) {
-    throw refuse(errorMessage(err));
+    throw refuse(errorMessage(err), err);
   }
   // The signature document is asked for beside the bundle, not after it.
   const document = keys?.hybridRequired

@@ -7294,6 +7294,7 @@
       "error_signature_unchecked": "Die Signatur dieses Plugins konnte nicht geprüft werden. Es läuft wieder, wenn die App das nächste Mal startet und die Prüfung funktioniert.",
       "error_signing_key_gone": "Der Server führt den Schlüssel, mit dem dieses Plugin signiert wurde, nicht mehr, deshalb läuft es nicht. Ihr Administrator kann es entfernen und neu installieren.",
       "error_signing_key_changed": "Der Signaturschlüssel des Servers hat sich geändert. Dieses Plugin startet wieder, sobald Ihr Administrator es signiert hat.",
+      "error_signing_key_not_pinned": "Der Server signiert Plugins mit einem Schlüssel, dem dieser Webmail-Client nicht vertraut, daher bleibt das Plugin aus. Wenden Sie sich an Ihren Administrator.",
       "accounts_heading": "Verbundene Konten",
       "account_on": "{label} auf {host}",
       "account_waiting": "{label} auf {host} (Anmeldung nicht abgeschlossen)",

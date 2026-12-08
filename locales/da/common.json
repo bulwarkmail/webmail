@@ -7290,6 +7290,7 @@
       "error_signature_unchecked": "Pluginnets signatur kunne ikke kontrolleres. Det kører igen, næste gang appen åbnes, når kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke længere den nøgle, som dette plugin blev signeret med, så det kører ikke. Din administrator kan fjerne det og installere det igen.",
       "error_signing_key_changed": "Serverens signeringsnøgle er ændret. Dette plugin starter igen, når din administrator har signeret det.",
+      "error_signing_key_not_pinned": "Serveren signerer plugins med en nøgle, som denne webmail ikke stoler på, så pluginet forbliver slået fra. Kontakt din administrator.",
       "accounts_heading": "Forbundne konti",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (login ikke afsluttet)",

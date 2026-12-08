@@ -7295,6 +7295,7 @@
       "error_signature_unchecked": "Không kiểm tra được chữ ký của plugin này. Plugin sẽ chạy lại vào lần mở ứng dụng tiếp theo, khi việc kiểm tra hoạt động.",
       "error_signing_key_gone": "Máy chủ không còn liệt kê khóa đã dùng để ký plugin này nên nó không chạy. Quản trị viên của bạn có thể gỡ và cài lại plugin.",
       "error_signing_key_changed": "Khóa ký của máy chủ đã thay đổi. Plugin này sẽ chạy lại khi quản trị viên của bạn đã ký nó.",
+      "error_signing_key_not_pinned": "Máy chủ ký các plugin bằng một khóa mà webmail này không tin cậy, nên plugin vẫn tắt. Hãy liên hệ quản trị viên.",
       "accounts_heading": "Tài khoản được kết nối",
       "account_on": "{label} trên {host}",
       "account_waiting": "{label} trên {host} (đăng nhập chưa hoàn tất)",

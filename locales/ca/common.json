@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "No s'ha pogut comprovar la signatura d'aquest connector. Tornarà a funcionar la propera vegada que obriu l'aplicació, quan la comprovació funcioni.",
       "error_signing_key_gone": "El servidor ja no inclou la clau amb què es va signar aquest connector, per això no s'executa. El vostre administrador pot treure'l i tornar-lo a instal·lar.",
       "error_signing_key_changed": "La clau de signatura del servidor ha canviat. Aquest connector es tornarà a iniciar quan el vostre administrador l'hagi signat.",
+      "error_signing_key_not_pinned": "El servidor signa els connectors amb una clau en què aquest webmail no confia, així que el connector continua desactivat. Consulteu l'administrador.",
       "accounts_heading": "Comptes connectats",
       "account_on": "{label} a {host}",
       "account_waiting": "{label} a {host} (inici de sessió sense acabar)",

@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "Podpis tohoto pluginu se nepodařilo ověřit. Znovu poběží, až příště otevřete aplikaci a ověření bude fungovat.",
       "error_signing_key_gone": "Server už neuvádí klíč, kterým byl tento plugin podepsán, takže neběží. Váš správce ho může odebrat a nainstalovat znovu.",
       "error_signing_key_changed": "Podpisový klíč serveru se změnil. Tento plugin se znovu spustí, jakmile ho váš správce podepíše.",
+      "error_signing_key_not_pinned": "Server podepisuje pluginy klíčem, kterému tento webmail nedůvěřuje, proto plugin zůstává vypnutý. Obraťte se na správce.",
       "accounts_heading": "Připojené účty",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (přihlášení nedokončeno)",

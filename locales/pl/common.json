@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "Nie udało się sprawdzić podpisu tej wtyczki. Zadziała znowu, gdy następnym razem otworzysz aplikację, a sprawdzanie będzie działać.",
       "error_signing_key_gone": "Serwer nie wymienia już klucza, którym podpisano tę wtyczkę, więc nie działa. Administrator może ją usunąć i zainstalować ponownie.",
       "error_signing_key_changed": "Klucz podpisu serwera się zmienił. Ta wtyczka uruchomi się ponownie, gdy administrator ją podpisze.",
+      "error_signing_key_not_pinned": "Serwer podpisuje wtyczki kluczem, któremu ta poczta nie ufa, więc wtyczka pozostaje wyłączona. Skontaktuj się z administratorem.",
       "accounts_heading": "Połączone konta",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (logowanie niedokończone)",

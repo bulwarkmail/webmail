@@ -7290,6 +7290,7 @@
       "error_signature_unchecked": "Signaturen til dette tillegget kunne ikke kontrolleres. Det kjører igjen neste gang appen åpnes, så snart kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke lenger nøkkelen dette tillegget ble signert med, så det kjører ikke. Administratoren din kan fjerne det og installere det på nytt.",
       "error_signing_key_changed": "Signeringsnøkkelen til serveren er endret. Dette tillegget starter igjen når administratoren din har signert det.",
+      "error_signing_key_not_pinned": "Serveren signerer programtillegg med en nøkkel som denne webposten ikke stoler på, så tillegget forblir av. Kontakt administratoren din.",
       "accounts_heading": "Tilkoblede kontoer",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (pålogging ikke fullført)",

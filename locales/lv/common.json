@@ -7292,6 +7292,7 @@
       "error_signature_unchecked": "Šī spraudņa parakstu neizdevās pārbaudīt. Tas atkal darbosies nākamreiz, kad atvērsiet lietotni, tiklīdz pārbaude darbosies.",
       "error_signing_key_gone": "Serveris vairs nenorāda atslēgu, ar kuru šis spraudnis tika parakstīts, tāpēc tas nedarbojas. Jūsu administrators var to noņemt un instalēt no jauna.",
       "error_signing_key_changed": "Servera parakstīšanas atslēga ir mainījusies. Šis spraudnis atkal startēs, tiklīdz jūsu administrators to būs parakstījis.",
+      "error_signing_key_not_pinned": "Serveris paraksta spraudņus ar atslēgu, kurai šis tīmekļa pasts neuzticas, tāpēc spraudnis paliek izslēgts. Sazinieties ar administratoru.",
       "accounts_heading": "Savienotie konti",
       "account_on": "{label} serverī {host}",
       "account_waiting": "{label} serverī {host} (pierakstīšanās nav pabeigta)",

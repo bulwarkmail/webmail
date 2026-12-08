@@ -122,6 +122,32 @@ describe('loadSandboxedPlugin for a plugin the server refused', () => {
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-gone' });
     await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-changed' }));
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-changed' });
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-not-pinned' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-not-pinned' });
+    expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
+  });
+});
+
+// The copy in IndexedDB may predate the pin (pinned-signing-keys.ts).
+describe('loadSandboxedPlugin in a build that pins its signing keys', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('runs a managed plugin from a verified download, not from IndexedDB', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', Buffer.alloc(32, 7).toString('base64'));
+    mocks.getCode.mockResolvedValue(CODE);
+    mocks.downloadManagedBundle.mockResolvedValue(CODE);
+    await loadSandboxedPlugin(plugin());
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'running' });
+    expect(mocks.getCode).not.toHaveBeenCalled();
+    expect(mocks.downloadManagedBundle).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the translated card error when the server key is not pinned', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', Buffer.alloc(32, 7).toString('base64'));
+    const cause = Object.assign(new Error('the server signs plugins with a key this webmail does not pin'), { name: 'SigningKeyNotPinnedError' });
+    mocks.downloadManagedBundle.mockRejectedValue(new Error('Refusing the bundle', { cause }));
+    await loadSandboxedPlugin(plugin());
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-not-pinned' });
     expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
   });
 });

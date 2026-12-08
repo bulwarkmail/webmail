@@ -15,11 +15,15 @@
 // While an update rolls out over several instances, the frame's document, its
 // code and the signatures the page fetched can come from different versions.
 // The frame then refuses with a message that says so, instead of running.
+//
+// A build that pins its signing keys (pinned-signing-keys.ts) runs a bundle
+// only under a pinned key, whatever key the document names.
 
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import { FRAME_BUNDLE_SIGNATURE_PREFIX, type BundleSignature } from './protocol';
 import { parseStatement, sha256Hex } from './bundle-statement';
+import { frameKeyPinned, pinnedSigningKeys } from './pinned-signing-keys';
 
 const NONE_GIVEN = 'A frame on the plugin origin only runs a bundle the server signed for it, and none was given';
 const MIXED_VERSIONS = 'This plugin frame and the server it came from are of different Bulwark versions, as while an update rolls out. Reload the page once the update is done';
@@ -49,6 +53,10 @@ export async function assertBundleSigned(code: string, signatures: BundleSignatu
   if (!key || !signatures?.length) throw new Error(NONE_GIVEN);
   if (key.alg !== ALG_MLDSA65_ED25519 && key.alg !== ALG_ED25519) {
     throw new Error(`This frame does not know the signature algorithm "${key.alg.slice(0, 40)}" its server uses`);
+  }
+  const pin = pinnedSigningKeys();
+  if (pin && !frameKeyPinned(key.alg, key.publicKey, pin)) {
+    throw new Error('The server signs plugins with a key this webmail does not pin');
   }
   const given = signatures.find((s) => s && s.alg === key.alg);
   if (typeof given?.signature !== 'string') {

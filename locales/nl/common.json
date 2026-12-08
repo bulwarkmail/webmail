@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "De handtekening van deze plug-in kon niet worden gecontroleerd. Hij draait weer zodra de app de volgende keer opent en de controle werkt.",
       "error_signing_key_gone": "De server vermeldt de sleutel waarmee deze plug-in is ondertekend niet meer, dus hij draait niet. Je beheerder kan hem verwijderen en opnieuw installeren.",
       "error_signing_key_changed": "De ondertekeningssleutel van de server is gewijzigd. Deze plug-in start weer zodra je beheerder hem heeft ondertekend.",
+      "error_signing_key_not_pinned": "De server ondertekent plug-ins met een sleutel die deze webmail niet vertrouwt, dus de plug-in blijft uit. Vraag het je beheerder.",
       "accounts_heading": "Gekoppelde accounts",
       "account_on": "{label} op {host}",
       "account_waiting": "{label} op {host} (inloggen niet afgerond)",

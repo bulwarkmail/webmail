@@ -7295,6 +7295,7 @@
       "error_signature_unchecked": "Couldn't check this plugin's signature. It runs again the next time the app starts, once the check works.",
       "error_signing_key_gone": "The server no longer lists the key this plugin was signed with, so it doesn't run. Your administrator can remove it and install it again.",
       "error_signing_key_changed": "The server's signing key changed. This plugin starts again once your administrator has signed it.",
+      "error_signing_key_not_pinned": "The server signs plugins with a key this webmail doesn't trust, so the plugin stays off. Ask your administrator.",
       "accounts_heading": "Connected accounts",
       "account_on": "{label} on {host}",
       "account_waiting": "{label} on {host} (sign-in not finished)",

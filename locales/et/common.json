@@ -7290,6 +7290,7 @@
       "error_signature_unchecked": "Selle pistikprogrammi allkirja ei õnnestunud kontrollida. See töötab uuesti, kui avad rakenduse järgmine kord ja kontroll töötab.",
       "error_signing_key_gone": "Server ei loetle enam võtit, millega see pistikprogramm allkirjastati, seega see ei tööta. Sinu administraator saab selle eemaldada ja uuesti paigaldada.",
       "error_signing_key_changed": "Serveri allkirjastamisvõti muutus. See pistikprogramm käivitub uuesti, kui sinu administraator on selle allkirjastanud.",
+      "error_signing_key_not_pinned": "Server allkirjastab pistikprogramme võtmega, mida see veebipost ei usalda, seega jääb pistikprogramm välja. Pöörduge administraatori poole.",
       "accounts_heading": "Ühendatud kontod",
       "account_on": "{label} serveris {host}",
       "account_waiting": "{label} serveris {host} (sisselogimine pole lõpetatud)",

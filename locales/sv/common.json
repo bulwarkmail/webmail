@@ -7298,6 +7298,7 @@
       "error_signature_unchecked": "Insticksprogrammets signatur kunde inte kontrolleras. Det körs igen nästa gång appen öppnas, så snart kontrollen fungerar.",
       "error_signing_key_gone": "Servern listar inte längre nyckeln som det här insticksprogrammet signerades med, så det körs inte. Din administratör kan ta bort det och installera det igen.",
       "error_signing_key_changed": "Serverns signeringsnyckel har ändrats. Det här insticksprogrammet startar igen när din administratör har signerat det.",
+      "error_signing_key_not_pinned": "Servern signerar tillägg med en nyckel som den här webbmejlen inte litar på, så tillägget förblir avstängt. Kontakta din administratör.",
       "accounts_heading": "Anslutna konton",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (inloggningen är inte klar)",

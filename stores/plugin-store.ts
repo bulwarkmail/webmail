@@ -6,7 +6,7 @@ import { cancelConnectFor, forgetCredentialsOfAllAccounts } from '@/lib/plugin-s
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
-import { PLUGIN_ADMIN_OFF_ERROR, PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_ADMIN_OFF_ERROR, PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_UNCHECKED_ERRORS } from '@/lib/plugin-types';
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -1228,7 +1228,7 @@ async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedS
   } catch (err) {
     console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${errorMessage(err)}`);
     const state = (err as { name?: unknown } | null)?.name === 'ShapeUncheckedError' ? (err as { state?: UncheckedState }).state : undefined;
-    return { kind: 'unchecked', state: state === 'key-gone' || state === 'key-changed' ? state : 'unchecked' };
+    return { kind: 'unchecked', state: state === 'key-gone' || state === 'key-changed' || state === 'key-not-pinned' ? state : 'unchecked' };
   }
 }
 
@@ -1253,14 +1253,9 @@ function holdUncheckedPlugin(
   deactivatePlugin(local.id);
   set(state => ({
     plugins: state.plugins.map(p => (p.id === local.id
-      ? { ...p, signatureUnchecked: why, status: 'error' as const, error: uncheckedError(why) }
+      ? { ...p, signatureUnchecked: why, status: 'error' as const, error: PLUGIN_UNCHECKED_ERRORS[why] }
       : p)),
   }));
-}
-
-/** The card's code for a plugin this page couldn't check (plugins.settings.error_*). */
-function uncheckedError(why: UncheckedState): string {
-  return why === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR : why === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR;
 }
 
 /** Stops a plugin the server's last answer refuses; its record, data and bundle stay. */
