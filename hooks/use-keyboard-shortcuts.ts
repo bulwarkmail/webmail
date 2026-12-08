@@ -74,9 +74,9 @@ export interface UseKeyboardShortcutsOptions {
    */
   singleKeyShortcuts?: boolean;
   /**
-   * Where the arrow keys move the selection: only while the focus is in the
-   * message list, so they still scroll the reading pane or move a resize
-   * handle elsewhere on the page.
+   * Where the arrow keys and Ctrl/Cmd+A act: only while the focus is in the
+   * message list, so elsewhere they still scroll the reading pane, move a
+   * resize handle or select the page's text.
    */
   listSelector?: string;
   emails: Email[];
@@ -147,9 +147,10 @@ export function useKeyboardShortcuts({
       if (event.ctrlKey || event.metaKey) {
         switch (key) {
           case "a":
-            // Ctrl/Cmd + A: Select all. With nothing to select here (a Pro
-            // message tab) it stays the browser's select-all.
-            if (!h.onSelectAll) return;
+            // Ctrl/Cmd + A: Select all, from the message list only. With
+            // nothing to select here (a Pro message tab), or from the reading
+            // pane, it stays the browser's select-all (#1993).
+            if (!h.onSelectAll || !isEventInside(event, listSelector)) return;
             event.preventDefault();
             run("select-all", h.onSelectAll);
             return;
