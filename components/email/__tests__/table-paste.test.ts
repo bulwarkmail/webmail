@@ -74,6 +74,24 @@ describe('inlineClipboardStyles', () => {
     // Legacy align=right maps to a style the schema's align parser reads.
     expect(cells[3].style.textAlign).toBe('right');
   });
+  // #2008: Excel sets no bottom padding, and the composer's 6px filled it in.
+  it("gives the sides a pasted cell leaves out the sheet's cellpadding, not the composer's", () => {
+    const doc = new DOMParser().parseFromString(inlineClipboardStyles(EXCEL_HTML), 'text/html');
+    const cell = doc.querySelector('td')!;
+    expect(cell.style.paddingTop).toBe('1px');
+    expect(cell.style.paddingRight).toBe('1px');
+    expect(cell.style.paddingBottom).toBe('0px');
+    expect(cell.style.paddingLeft).toBe('0px');
+
+    // Without a cellpadding: the browser's 1px. A cell with no padding of its own keeps the default.
+    const plain = new DOMParser().parseFromString(inlineClipboardStyles(
+      '<style>.a{padding-top:2px}</style><table><tr><td class="a">x</td><td>y</td></tr></table>',
+    ), 'text/html');
+    const [a, b] = Array.from(plain.querySelectorAll('td'));
+    expect(a.style.paddingBottom).toBe('1px');
+    expect(b.getAttribute('style') ?? '').not.toMatch(/padding/);
+  });
+
   it('drops declarations outside the property whitelist and dangerous values', () => {
     const html = inlineClipboardStyles(
       `<html><head><style>

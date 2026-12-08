@@ -473,7 +473,31 @@ function applyContentLayout(doc: Document) {
     // The spreadsheet's own grid lines are replaced by the composer's.
     stripStyleProperties(cell, /^border/i);
     stripNoWrap(cell);
+    completePadding(cell);
   }
+}
+
+const PADDING_SIDES = ["top", "right", "bottom", "left"] as const;
+
+/**
+ * A cell that sets the padding of some sides (Excel: top, right and left,
+ * 1px) had the side it leaves out take the composer's default 6px, which
+ * made every row taller than in the sheet (#2008). In the sheet that side
+ * is the table's cellpadding (Excel writes 0), or the browser's 1px.
+ */
+function completePadding(cell: Element) {
+  const style = cell.getAttribute("style");
+  if (!style) return;
+  const properties = style
+    .split(";")
+    .map((d) => d.slice(0, d.indexOf(":")).trim().toLowerCase())
+    .filter(Boolean);
+  if (properties.includes("padding")) return;
+  const missing = PADDING_SIDES.filter((side) => !properties.includes(`padding-${side}`));
+  if (missing.length === 0 || missing.length === PADDING_SIDES.length) return;
+  const cellpadding = cell.closest("table")?.getAttribute("cellpadding")?.trim() ?? "";
+  const fallback = /^\d{1,3}$/.test(cellpadding) ? Number(cellpadding) : 1;
+  setStyleDeclarations(cell, missing.map((side) => `padding-${side}: ${fallback}px`));
 }
 
 /**
