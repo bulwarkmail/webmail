@@ -62,6 +62,25 @@ function clientOf(client: IJMAPClient, localAccountId: string | null): IJMAPClie
   return owner;
 }
 
+/**
+ * Reads the current server copy of a task, routing multi-login ids through
+ * the owning login's client and re-prefixing the result. Falls back to
+ * `fallback` when the client does not support `getCalendarTask` or the server
+ * returns null.
+ */
+export async function readFreshTask(
+  client: IJMAPClient,
+  masterId: string,
+  fallback: CalendarTask,
+): Promise<CalendarTask> {
+  const target = splitLoginId(masterId);
+  const targetClient = clientOf(client, target.localAccountId);
+  const fresh = await targetClient.getCalendarTask?.(target.raw);
+  return fresh
+    ? (target.localAccountId ? prefixTask(fresh, target.localAccountId) : fresh)
+    : fallback;
+}
+
 export type TaskViewFilter = 'all' | 'pending' | 'completed' | 'overdue';
 
 /**
@@ -279,11 +298,8 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     // overrides the list doesn't have yet, and writing the whole map from the
     // list's copy would wipe them.
     const isOccurrence = !!(task.recurrenceId && task.seriesId);
-    const freshMaster = isOccurrence || localMaster.recurrenceRules?.length
-      ? await targetClient.getCalendarTask?.(target.raw)
-      : null;
-    const master = freshMaster
-      ? (target.localAccountId ? prefixTask(freshMaster, target.localAccountId) : freshMaster)
+    const master = isOccurrence || localMaster.recurrenceRules?.length
+      ? await readFreshTask(client, masterId, localMaster)
       : localMaster;
     // Ticking off a series completes one occurrence, the first still open,
     // wherever it is ticked; the series keeps its dates, so the done date
