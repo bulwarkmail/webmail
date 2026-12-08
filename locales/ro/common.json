@@ -2296,6 +2296,10 @@
         "label": "Afișați întotdeauna e-mailurile în modul luminos",
         "description": "Afișați e-mailurile și textul pe care îl scrieți pe fundal luminos, chiar și când aplicația este în modul întunecat"
       },
+      "always_collapse_quotes": {
+        "label": "Restrângeți întotdeauna textul citat",
+        "description": "Ascunde textul citat în spatele •••, chiar și atunci când este urmat de un răspuns sau de o semnătură. Când este dezactivat, se restrânge doar un citat de la sfârșitul mesajului."
+      },
       "external_content": {
         "label": "Conținut extern",
         "description": "Cum se gestionează imaginile și conținutul extern",

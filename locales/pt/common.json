@@ -2293,6 +2293,10 @@
         "label": "Mostrar e-mails sempre em modo claro",
         "description": "Mostrar os e-mails, e o texto que você escreve, em fundo claro mesmo quando o aplicativo está em modo escuro"
       },
+      "always_collapse_quotes": {
+        "label": "Sempre recolher o texto citado",
+        "description": "Oculta o texto citado atrás de •••, mesmo quando há uma resposta ou assinatura depois dele. Quando desativado, só uma citação no fim da mensagem é recolhida."
+      },
       "external_content": {
         "label": "Conteúdo externo",
         "description": "Como lidar com imagens e conteúdo externo",

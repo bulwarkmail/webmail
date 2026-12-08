@@ -2296,6 +2296,10 @@
         "label": "Always show emails in light mode",
         "description": "Show emails, and the text you write, on a light background even when the app is in dark mode"
       },
+      "always_collapse_quotes": {
+        "label": "Always collapse quoted text",
+        "description": "Hides quoted text behind ••• even when a reply or signature follows it. When off, only a quote at the end of a message starts collapsed."
+      },
       "external_content": {
         "label": "External content",
         "description": "How to handle images and external content",

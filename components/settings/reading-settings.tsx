@@ -39,6 +39,7 @@ export function ReadingSettings() {
     attachmentImagePreviewsEnabled,
     messageSpacing,
     emailAlwaysLightMode,
+    alwaysCollapseQuotes,
     updateSetting,
   } = useSettingsStore();
 
@@ -127,6 +128,16 @@ export function ReadingSettings() {
             onChange={(checked) => updateSetting('emailAlwaysLightMode', checked)}
           />
         </SettingItem>
+
+        {!isSettingHidden('alwaysCollapseQuotes') && (
+        <SettingItem label={t('always_collapse_quotes.label')} description={t('always_collapse_quotes.description')} locked={isSettingLocked('alwaysCollapseQuotes')}>
+          <ToggleSwitch
+            checked={alwaysCollapseQuotes}
+            onChange={(checked) => updateSetting('alwaysCollapseQuotes', checked)}
+            testId="settings-always-collapse-quotes"
+          />
+        </SettingItem>
+        )}
 
         <PrivacyLinkRow topic="images" />
       </SettingsSection>

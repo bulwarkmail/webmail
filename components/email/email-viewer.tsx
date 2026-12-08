@@ -1641,6 +1641,8 @@ export function EmailViewer({
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const readReceiptResponse = useSettingsStore((state) => state.readReceiptResponse);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
+  // "Always collapse quoted text" (Settings > Reading).
+  const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const attachmentImagePreviewsEnabled = useSettingsStore((state) => state.attachmentImagePreviewsEnabled);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   // The one-time code of a sign-in mail, read from the body as shown here, so
@@ -3266,7 +3268,7 @@ export function EmailViewer({
           html: collapsePlainTextQuotes(plainTextToSafeHtml(textContent), {
             show: t('show_quoted_text'),
             hide: t('hide_quoted_text'),
-          }),
+          }, { always: alwaysCollapseQuotes }),
           isHtml: false,
           hasStyleTag: false,
           externalBlocked: false,
@@ -3301,7 +3303,7 @@ export function EmailViewer({
     // "Load images" / "Trust sender" buttons (both flip allowExternalContent)
     // intentionally trigger a fresh srcDoc - `shouldBlockExternal` carries that
     // change in, and re-reads the trust selectors on the way.
-  }, [email, shouldBlockExternal, remoteProxyBase, cidBlobUrls, t]);
+  }, [email, shouldBlockExternal, remoteProxyBase, cidBlobUrls, t, alwaysCollapseQuotes]);
 
   // Override email content with S/MIME decrypted content when available
   const decodedEmailContent = useMemo(() => {
@@ -3309,7 +3311,7 @@ export function EmailViewer({
       collapsePlainTextQuotes(plainTextToSafeHtml(text), {
         show: t('show_quoted_text'),
         hide: t('hide_quoted_text'),
-      });
+      }, { always: alwaysCollapseQuotes });
     // Bodies that bypass `emailContent` (plugin-decrypted, TNEF, unwrapped
     // message/rfc822) are still email content the user never asked to trust, so
     // they get the same external-resource treatment - blocking walk, blocked
@@ -3346,7 +3348,7 @@ export function EmailViewer({
       return { html: plainToHtml(embeddedEmailText), isHtml: false, hasStyleTag: false, externalBlocked: false };
     }
     return emailContent;
-  }, [cidBlobUrls, emailContent, shouldBlockExternal, remoteProxyBase, pluginRenderedHtml, pluginRenderedText, tnefHtml, tnefText, embeddedEmailHtml, embeddedEmailText, t]);
+  }, [cidBlobUrls, emailContent, shouldBlockExternal, remoteProxyBase, pluginRenderedHtml, pluginRenderedText, tnefHtml, tnefText, embeddedEmailHtml, embeddedEmailText, t, alwaysCollapseQuotes]);
   // The sanitizer held back external content of the body shown (the banner).
   const hasBlockedContent = decodedEmailContent.blockedContent === true;
 
@@ -3367,13 +3369,13 @@ export function EmailViewer({
   }, [decodedEmailContent, emailContent, email]);
   const effectiveEmailContent = useMemo(() => {
     const shown = !plainView || !decodedEmailContent.isHtml ? decodedEmailContent : {
-      html: collapsePlainTextQuotes(plainTextToSafeHtml(readableText()), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }),
+      html: collapsePlainTextQuotes(plainTextToSafeHtml(readableText()), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }),
       isHtml: false,
       hasStyleTag: false,
       externalBlocked: false,
     };
     return phishingMarked ? { ...shown, html: turnOffLinks(shown.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : shown;
-  }, [plainView, decodedEmailContent, readableText, t, phishingMarked, tPhishing]);
+  }, [plainView, decodedEmailContent, readableText, t, phishingMarked, tPhishing, alwaysCollapseQuotes]);
   // Reader view: the message full screen in the app's own look.
   const [readerViewOpen, setReaderViewOpen] = useQuietState(false);
   // Reading mask: dims the body except a band that follows pointer and caret.
@@ -4045,7 +4047,7 @@ export function EmailViewer({
         setupQuoteCollapse(doc, {
           show: t('show_quoted_text'),
           hide: t('hide_quoted_text'),
-        }, () => applyHeight(true));
+        }, () => applyHeight(true), { always: useSettingsStore.getState().alwaysCollapseQuotes });
 
         // Text size and minimum size (Settings > Accessibility), before the
         // height wiring so the first measurement is already at the new size.

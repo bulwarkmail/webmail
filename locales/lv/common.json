@@ -2293,6 +2293,10 @@
         "label": "Vienmēr rādīt vēstules gaišajā režīmā",
         "description": "Rādīt vēstules un rakstīto tekstu uz gaiša fona, pat ja lietotne ir tumšajā režīmā"
       },
+      "always_collapse_quotes": {
+        "label": "Vienmēr sakļaut citēto tekstu",
+        "description": "Paslēpj citēto tekstu aiz ••• arī tad, ja tam seko atbilde vai paraksts. Ja izslēgts, tiek sakļauts tikai citāts ziņas beigās."
+      },
       "external_content": {
         "label": "Ārējais saturs",
         "description": "Kā apstrādāt attēlus un ārējo saturu",

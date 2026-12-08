@@ -2293,6 +2293,10 @@
         "label": "Mostrar correos siempre en modo claro",
         "description": "Mostrar los correos, y el texto que escribes, sobre fondo claro aunque la aplicación esté en modo oscuro"
       },
+      "always_collapse_quotes": {
+        "label": "Contraer siempre el texto citado",
+        "description": "Oculta el texto citado tras •••, aunque le siga una respuesta o una firma. Si está desactivado, solo se contrae una cita al final del mensaje."
+      },
       "external_content": {
         "label": "Contenido Externo",
         "description": "Cómo manejar imágenes y contenido externo",

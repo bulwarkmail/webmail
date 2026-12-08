@@ -2308,6 +2308,10 @@
         "label": "Luôn hiển thị thư ở chế độ sáng",
         "description": "Hiển thị thư và văn bản bạn đang viết trên nền sáng ngay cả khi ứng dụng ở chế độ tối"
       },
+      "always_collapse_quotes": {
+        "label": "Luôn thu gọn văn bản trích dẫn",
+        "description": "Ẩn văn bản trích dẫn sau ••• ngay cả khi có câu trả lời hoặc chữ ký ở phía sau. Khi tắt, chỉ phần trích dẫn ở cuối thư được thu gọn."
+      },
       "external_content": {
         "label": "Nội dung bên ngoài",
         "description": "Cách xử lý hình ảnh và nội dung bên ngoài",

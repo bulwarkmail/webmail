@@ -4,7 +4,8 @@
  * When a reply carries the original message as a trailing quote, hide it by
  * default and inject a Gmail-style "•••" pill that toggles it. An explicit
  * quote container followed by other content starts expanded, with a manual
- * toggle, so interleaved replies stay visible on open. Runs against
+ * toggle, so interleaved replies stay visible on open; with "Always collapse
+ * quoted text" (Settings > Reading) it starts folded too. Runs against
  * the live iframe DOM from the parent frame AFTER sanitization, so the
  * injected toggle is not subject to the sanitizer.
  *
@@ -81,6 +82,14 @@ export interface QuoteCollapseLabels {
   show: string;
   /** Accessible label/tooltip while expanded, e.g. "Hide quoted text". */
   hide: string;
+}
+
+export interface QuoteCollapseOptions {
+  /**
+   * "Always collapse quoted text" (Settings > Reading): a quote with a reply
+   * or signature after it starts folded as well.
+   */
+  always?: boolean;
 }
 
 /** True when any text node outside `marker` on the given side of it has visible content. */
@@ -221,8 +230,8 @@ function findQuote(body: HTMLElement): FoundQuote | null {
 /**
  * Detect a quoted original in `doc` and add a "•••" toggle button. Trailing
  * quotes collapse by default; explicit containers followed by other content
- * start expanded and only fold on the user's click. No-op when no marker is
- * found, when the quote IS the whole message, or when a bare-blockquote
+ * start expanded and only fold on the user's click, unless `options.always`
+ * folds them from the start. No-op when no marker is found, when the quote IS the whole message, or when a bare-blockquote
  * fallback has content after it and its boundary is less certain.
  *
  * `onToggle` runs after each user toggle so the reader can resize its frame,
@@ -230,13 +239,19 @@ function findQuote(body: HTMLElement): FoundQuote | null {
  * It does not run in Safari (see above), so the reader must not rely on it.
  * Idempotent per document. Returns true when a quote toggle was initialized.
  */
-export function setupQuoteCollapse(doc: Document, labels: QuoteCollapseLabels, onToggle?: () => void): boolean {
+export function setupQuoteCollapse(
+  doc: Document,
+  labels: QuoteCollapseLabels,
+  onToggle?: () => void,
+  options: QuoteCollapseOptions = {},
+): boolean {
   const body = doc.body;
   if (!body || body.querySelector(`[${QUOTE_TOGGLE_ATTR}]`)) return false;
 
   const quote = findQuote(body);
   if (!quote) return false;
-  const { marker, range: hidden, startsExpanded: initiallyExpanded } = quote;
+  const { marker, range: hidden } = quote;
+  const initiallyExpanded = quote.startsExpanded && !options.always;
 
   const toggle = doc.createElement('label');
   toggle.setAttribute(QUOTE_TOGGLE_ATTR, '');
@@ -305,39 +320,53 @@ const escapeAttr = (s: string) =>
  * and a trailing "-- " signature block after it. No-op when real content
  * follows the run (bottom-posted/interleaved reply), when there is no content
  * before it, or when there are no quote lines at all.
+ *
+ * With `options.always`, text after a run no longer keeps it open: every run
+ * that has content before it is folded, each behind a toggle of its own.
  */
-export function collapsePlainTextQuotes(safeHtml: string, labels: QuoteCollapseLabels): string {
+export function collapsePlainTextQuotes(
+  safeHtml: string,
+  labels: QuoteCollapseLabels,
+  options: QuoteCollapseOptions = {},
+): string {
   const lines = safeHtml.split('\n');
   const isQuote = (l: string) => /^\s*&gt;/.test(l);
+  const blank = (l: string) => l.trim() === '';
 
-  let end = -1;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (isQuote(lines[i])) { end = i; break; }
+  // Runs of quote lines as [first, last]. Blank lines BETWEEN quote lines are
+  // part of a run, so it starts and ends on a quote line.
+  const runs: Array<[number, number]> = [];
+  let gapIsBlank = true;
+  for (let i = 0; i < lines.length; i++) {
+    if (!isQuote(lines[i])) {
+      if (!blank(lines[i])) gapIsBlank = false;
+      continue;
+    }
+    const last = runs[runs.length - 1];
+    if (last && gapIsBlank) last[1] = i;
+    else runs.push([i, i]);
+    gapIsBlank = true;
   }
-  if (end === -1) return safeHtml;
+  if (runs.length === 0) return safeHtml;
 
-  // Everything after the run must be blank or a "-- " signature block.
-  let inSignature = false;
-  for (let i = end + 1; i < lines.length; i++) {
-    if (inSignature || lines[i].trim() === '') continue;
-    if (/^--\s*$/.test(lines[i].trim())) { inSignature = true; continue; }
-    return safeHtml;
+  let folded = runs;
+  if (!options.always) {
+    // Only the last run, and everything after it must be blank or a "-- "
+    // signature block.
+    folded = runs.slice(-1);
+    let inSignature = false;
+    for (let i = folded[0][1] + 1; i < lines.length; i++) {
+      if (inSignature || blank(lines[i])) continue;
+      if (/^--\s*$/.test(lines[i].trim())) { inSignature = true; continue; }
+      return safeHtml;
+    }
   }
 
-  // Walk back to the start of the run; blank lines BETWEEN quote lines are
-  // part of it (start only ever lands on a quote line).
-  let start = end;
-  for (let i = end - 1; i >= 0; i--) {
-    if (isQuote(lines[i])) start = i;
-    else if (lines[i].trim() !== '') break;
-  }
+  // Never collapse the entire message down to just the toggle: a run with
+  // nothing before it stays open.
+  if (lines.slice(0, folded[0][0]).every(blank)) folded = folded.slice(1);
+  if (folded.length === 0) return safeHtml;
 
-  // Never collapse the entire message down to just the toggle.
-  if (!lines.slice(0, start).some((l) => l.trim() !== '')) return safeHtml;
-
-  const before = lines.slice(0, start).join('\n');
-  const quoted = lines.slice(start, end + 1).join('\n');
-  const after = lines.slice(end + 1).join('\n');
   // Same pill look as the HTML-path toggle button; list-style:none hides the
   // native disclosure triangle.
   const summary =
@@ -345,7 +374,14 @@ export function collapsePlainTextQuotes(safeHtml: string, labels: QuoteCollapseL
     'list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;' +
     'background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;' +
     `letter-spacing:2px;cursor:pointer;">•••</summary>`;
-  return `${before}\n<details>${summary}${quoted}</details>${after ? '\n' + after : ''}`;
+  const out: string[] = [];
+  let pos = 0;
+  for (const [start, end] of folded) {
+    out.push(...lines.slice(pos, start), `<details>${summary}${lines.slice(start, end + 1).join('\n')}</details>`);
+    pos = end + 1;
+  }
+  const after = lines.slice(pos).join('\n');
+  return out.join('\n') + (after ? '\n' + after : '');
 }
 
 // ─── Without the quote (a message saved as a template) ───────

@@ -2293,6 +2293,10 @@
         "label": "E-mails altijd in lichte modus weergeven",
         "description": "E-mails, en de tekst die je schrijft, op een lichte achtergrond tonen, ook als de app in donkere modus staat"
       },
+      "always_collapse_quotes": {
+        "label": "Geciteerde tekst altijd inklappen",
+        "description": "Verbergt geciteerde tekst achter •••, ook als er een antwoord of handtekening op volgt. Staat dit uit, dan wordt alleen een citaat aan het einde van een bericht ingeklapt."
+      },
       "external_content": {
         "label": "Externe inhoud",
         "description": "Hoe afbeeldingen en externe inhoud moeten worden verwerkt",

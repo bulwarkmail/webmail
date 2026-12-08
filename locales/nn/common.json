@@ -2304,6 +2304,10 @@
         "label": "Vis alltid e-post i lys modus",
         "description": "Vis e-post, og teksten du skriv, på lys bakgrunn òg når appen er i mørk modus"
       },
+      "always_collapse_quotes": {
+        "label": "Slå alltid saman sitert tekst",
+        "description": "Gøymer sitert tekst bak •••, også når det kjem eit svar eller ein signatur etter han. Når dette er av, blir berre eit sitat på slutten av ei melding slått saman."
+      },
       "external_content": {
         "label": "Eksternt innhald",
         "description": "Korleis bilete og eksternt innhald skal handsamast",

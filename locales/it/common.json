@@ -2293,6 +2293,10 @@
         "label": "Mostra sempre le email in modalità chiara",
         "description": "Mostra le email, e il testo che scrivi, su sfondo chiaro anche quando l'app è in modalità scura"
       },
+      "always_collapse_quotes": {
+        "label": "Comprimi sempre il testo citato",
+        "description": "Nasconde il testo citato dietro •••, anche quando è seguito da una risposta o da una firma. Se disattivato, viene compressa solo una citazione alla fine del messaggio."
+      },
       "external_content": {
         "label": "Contenuti esterni",
         "description": "Come gestire immagini e contenuti esterni",

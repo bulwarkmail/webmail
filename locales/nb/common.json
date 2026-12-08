@@ -2296,6 +2296,10 @@
         "label": "Vis alltid e-poster i lysmodus",
         "description": "Vis e-post, og teksten du skriver, på lys bakgrunn selv når appen bruker mørk modus"
       },
+      "always_collapse_quotes": {
+        "label": "Slå alltid sammen sitert tekst",
+        "description": "Skjuler sitert tekst bak •••, også når det kommer et svar eller en signatur etter den. Når dette er av, slås bare et sitat på slutten av en melding sammen."
+      },
       "external_content": {
         "label": "Eksternt innhold",
         "description": "Hvordan håndtere bilder og eksternt innhold",

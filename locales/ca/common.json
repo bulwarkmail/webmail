@@ -2296,6 +2296,10 @@
         "label": "Mostra sempre els correus en mode clar",
         "description": "Mostra els correus, i el text que escrius, sobre un fons clar encara que l'aplicació estigui en mode fosc"
       },
+      "always_collapse_quotes": {
+        "label": "Replega sempre el text citat",
+        "description": "Amaga el text citat darrere de •••, encara que el segueixi una resposta o una signatura. Si està desactivat, només es replega una citació al final del missatge."
+      },
       "external_content": {
         "label": "Contingut extern",
         "description": "Com gestionar les imatges i el contingut extern",

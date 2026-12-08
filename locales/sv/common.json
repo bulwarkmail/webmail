@@ -2311,6 +2311,10 @@
         "label": "Visa alltid e-post i ljust läge",
         "description": "Visa e-post, och texten du skriver, på en ljus bakgrund även när appen är i mörkt läge"
       },
+      "always_collapse_quotes": {
+        "label": "Komprimera alltid citerad text",
+        "description": "Döljer citerad text bakom •••, även när ett svar eller en signatur följer efter den. När det är av komprimeras bara ett citat i slutet av ett meddelande."
+      },
       "external_content": {
         "label": "Externt innehåll",
         "description": "Hur bilder och externt innehåll ska hanteras",

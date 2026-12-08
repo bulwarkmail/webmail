@@ -2293,6 +2293,10 @@
         "label": "Toujours afficher les e-mails en mode clair",
         "description": "Afficher les e-mails, et le texte que vous écrivez, sur fond clair même lorsque l'application est en mode sombre"
       },
+      "always_collapse_quotes": {
+        "label": "Toujours réduire le texte cité",
+        "description": "Masque le texte cité derrière •••, même lorsqu'une réponse ou une signature le suit. Si l'option est désactivée, seule une citation en fin de message est réduite."
+      },
       "external_content": {
         "label": "Contenu externe",
         "description": "Comment gérer les images et le contenu externe",

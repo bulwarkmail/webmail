@@ -2296,6 +2296,10 @@
         "label": "E-mailek mindig világos módban",
         "description": "Az e-mailek és az Ön által írt szöveg megjelenítése világos háttéren akkor is, ha az alkalmazás sötét módban van"
       },
+      "always_collapse_quotes": {
+        "label": "Idézett szöveg összecsukása mindig",
+        "description": "Az idézett szöveget a ••• mögé rejti akkor is, ha válasz vagy aláírás követi. Kikapcsolva csak az üzenet végén álló idézet csukódik össze."
+      },
       "external_content": {
         "label": "Külső tartalom",
         "description": "Képek és külső tartalmak kezelése",

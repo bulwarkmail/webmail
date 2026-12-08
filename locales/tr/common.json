@@ -2293,6 +2293,10 @@
         "label": "E-postaları Her Zaman Açık Modda Göster",
         "description": "Uygulama koyu moddayken bile e-postaları ve yazdığınız metni açık arka planda göster"
       },
+      "always_collapse_quotes": {
+        "label": "Alıntılanan metni her zaman daralt",
+        "description": "Alıntılanan metni, ardından bir yanıt veya imza gelse bile ••• arkasına gizler. Kapalıyken yalnızca iletinin sonundaki alıntı daraltılır."
+      },
       "external_content": {
         "label": "Harici İçerik",
         "description": "Görsel ve harici içerikle nasıl başa çıkılacağı",

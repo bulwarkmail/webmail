@@ -2293,6 +2293,10 @@
         "label": "始终以浅色模式显示邮件",
         "description": "即使应用处于深色模式，也在浅色背景上显示邮件和你正在撰写的文字"
       },
+      "always_collapse_quotes": {
+        "label": "始终折叠引用文本",
+        "description": "即使引用文本后面还有回复或签名，也将其隐藏在 ••• 后面。关闭时，只折叠邮件末尾的引用。"
+      },
       "external_content": {
         "label": "外部内容",
         "description": "如何处理图像和外部内容",

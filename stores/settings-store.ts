@@ -1170,6 +1170,10 @@ interface SettingsState extends AccessibilitySettings {
   // attachment list shown above the message body.
   hideInlineImageAttachments: boolean;
 
+  // Fold the quoted original of a message behind ••• even when a reply or a
+  // signature follows it; off, only a quote at the end starts folded.
+  alwaysCollapseQuotes: boolean;
+
   // Render image attachments as thumbnail cards (preview the actual image
   // contents inside the chip) instead of generic file icons.
   attachmentImagePreviewsEnabled: boolean;
@@ -1533,6 +1537,7 @@ const DEFAULT_SETTINGS = {
   sharedSentRecipientSuggestions: false,
 
   hideInlineImageAttachments: true,
+  alwaysCollapseQuotes: false,
   attachmentImagePreviewsEnabled: true,
 
   // Sidebar Apps
@@ -2115,6 +2120,7 @@ export const useSettingsStore = create<SettingsState>()(
           mentionAddsRecipientTo: state.mentionAddsRecipientTo,
           sharedSentRecipientSuggestions: state.sharedSentRecipientSuggestions,
           hideInlineImageAttachments: state.hideInlineImageAttachments,
+          alwaysCollapseQuotes: state.alwaysCollapseQuotes,
           attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
           sidebarApps: state.sidebarApps,
           keepAppsLoaded: state.keepAppsLoaded,

@@ -2296,6 +2296,10 @@
         "label": "Vis altid e-mails i lys tilstand",
         "description": "Vis e-mails og den tekst, du skriver, på lys baggrund, selv når appen er i mørk tilstand"
       },
+      "always_collapse_quotes": {
+        "label": "Fold altid citeret tekst sammen",
+        "description": "Skjuler citeret tekst bag •••, også når der følger et svar eller en signatur efter den. Når indstillingen er slået fra, foldes kun et citat i slutningen af en besked sammen."
+      },
       "external_content": {
         "label": "Eksternt indhold",
         "description": "Hvordan billeder og eksternt indhold håndteres",

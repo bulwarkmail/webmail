@@ -2293,6 +2293,10 @@
         "label": "Zawsze wyświetlaj wiadomości w trybie jasnym",
         "description": "Pokazuj wiadomości i pisany tekst na jasnym tle, nawet gdy aplikacja jest w trybie ciemnym"
       },
+      "always_collapse_quotes": {
+        "label": "Zawsze zwijaj cytowany tekst",
+        "description": "Ukrywa cytowany tekst za •••, także gdy następuje po nim odpowiedź lub podpis. Gdy wyłączone, zwijany jest tylko cytat na końcu wiadomości."
+      },
       "external_content": {
         "label": "Treści zewnętrzne",
         "description": "Jak obsługiwać obrazy i treści zewnętrzne",

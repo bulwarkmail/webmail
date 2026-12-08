@@ -746,6 +746,8 @@ export function ConversationEmailBody({
   const watermark = useWatermarkText(email);
   const wopiStatus = useWopiStatus(true);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
+  // "Always collapse quoted text" (Settings > Reading).
+  const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const emailAlwaysLightMode = useSettingsStore((state) => state.emailAlwaysLightMode);
   const plainTextFont = useSettingsStore((state) => state.plainTextFont);
   const reading = useMailReading({ wide: onCard });
@@ -870,7 +872,7 @@ export function ConversationEmailBody({
         html: collapsePlainTextQuotes(plainTextToSafeHtml(pluginBody.text, 'text-primary hover:underline'), {
           show: t('email_viewer.show_quoted_text'),
           hide: t('email_viewer.hide_quoted_text'),
-        }),
+        }, { always: alwaysCollapseQuotes }),
         isHtml: false,
       };
     }
@@ -928,7 +930,7 @@ export function ConversationEmailBody({
           html: collapsePlainTextQuotes(plainTextToSafeHtml(text, 'text-primary hover:underline'), {
             show: t('email_viewer.show_quoted_text'),
             hide: t('email_viewer.hide_quoted_text'),
-          }),
+          }, { always: alwaysCollapseQuotes }),
           isHtml: false,
         };
       }
@@ -947,7 +949,7 @@ export function ConversationEmailBody({
   // `hasBlockedContent` is only read to skip a redundant setState; as a
   // dependency it would re-run the sanitizer once the banner shows.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, allowExternal, remoteProxyBase, cidBlobUrls, pluginBody, t]);
+  }, [email, allowExternal, remoteProxyBase, cidBlobUrls, pluginBody, t, alwaysCollapseQuotes]);
 
   // "Show mail as plain text" (Settings > Accessibility): the message's own
   // text/plain part, or a readable conversion of the HTML.
@@ -963,10 +965,10 @@ export function ConversationEmailBody({
       html: collapsePlainTextQuotes(plainTextToSafeHtml(text, 'text-primary hover:underline'), {
         show: t('email_viewer.show_quoted_text'),
         hide: t('email_viewer.hide_quoted_text'),
-      }),
+      }, { always: alwaysCollapseQuotes }),
       isHtml: false,
     };
-  }, [mailViewMode, formattedContent, pluginBody.html, email, t]);
+  }, [mailViewMode, formattedContent, pluginBody.html, email, t, alwaysCollapseQuotes]);
   const emailContent = useMemo(
     () => (phishingMarked ? { ...shownContent, html: turnOffLinks(shownContent.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : shownContent),
     [shownContent, phishingMarked, tPhishing],
@@ -1070,7 +1072,7 @@ export function ConversationEmailBody({
       setupQuoteCollapse(doc, {
         show: t('email_viewer.show_quoted_text'),
         hide: t('email_viewer.hide_quoted_text'),
-      }, () => resize());
+      }, () => resize(), { always: useSettingsStore.getState().alwaysCollapseQuotes });
       // Text size and minimum size, before the first resize.
       applyMailTextSize(doc, {
         factor: reading.textFactor,

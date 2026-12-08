@@ -2293,6 +2293,10 @@
         "label": "E-Mails immer im Hellmodus anzeigen",
         "description": "E-Mails und den Text, den Sie schreiben, auf hellem Hintergrund zeigen, auch wenn die App im Dunkelmodus ist"
       },
+      "always_collapse_quotes": {
+        "label": "Zitierten Text immer einklappen",
+        "description": "Verbirgt zitierten Text hinter •••, auch wenn danach eine Antwort oder Signatur folgt. Ist die Option aus, wird nur ein Zitat am Ende einer Nachricht eingeklappt."
+      },
       "external_content": {
         "label": "Externe Inhalte",
         "description": "Wie mit Bildern und externen Inhalten umgegangen werden soll",

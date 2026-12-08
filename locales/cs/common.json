@@ -2293,6 +2293,10 @@
         "label": "Vždy zobrazovat zprávy ve světlém režimu",
         "description": "Zobrazovat e-maily i text, který píšete, na světlém pozadí, i když je aplikace v tmavém režimu"
       },
+      "always_collapse_quotes": {
+        "label": "Vždy sbalit citovaný text",
+        "description": "Skryje citovaný text za •••, i když za ním následuje odpověď nebo podpis. Je-li vypnuto, sbalí se jen citace na konci zprávy."
+      },
       "external_content": {
         "label": "Externí obsah",
         "description": "Jak zacházet s obrázky a externím obsahem",
