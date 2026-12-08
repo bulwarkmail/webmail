@@ -35,6 +35,7 @@ describe('contact upcoming events (#1616)', () => {
   beforeEach(() => {
     useAuthStore.setState({
       client: {
+        getAccountId: () => 'acc',
         advancedSearchEmails: vi.fn(async () => ({ emails: [] })),
         queryAllCalendarEvents: vi.fn(async () => [event]),
       } as never,

@@ -5,7 +5,8 @@ import { useTranslations, useFormatter } from "next-intl";
 import { Loader2 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore } from "@/stores/email-store";
+import { useEmailStore, buildUnifiedAccountClients, buildTagViewAccountClients, unifiedScopeOptions } from "@/stores/email-store";
+import { advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Avatar } from "@/components/ui/avatar";
@@ -93,11 +94,21 @@ export function ContactActivity({ contact }: ContactActivityProps) {
   const router = useRouter();
   const client = useAuthStore((s) => s.client);
   const selectEmail = useEmailStore((s) => s.selectEmail);
+  // Shared/group mailboxes load after the contact card can open: re-run the
+  // search when they arrive so their messages are not missed.
+  const mailboxCount = useEmailStore((s) => s.mailboxes.length);
+  // The same accounts the unified mailbox merges (Settings › Account › Multiple
+  // accounts): re-run when those choices change.
+  const includeGroupInUnified = useSettingsStore((s) => s.includeGroupInUnified);
+  const unifiedExcluded = useSettingsStore((s) => s.unifiedExcludedSharedAccounts);
+  const unifiedCrossAccount = useSettingsStore((s) => s.unifiedCrossAccount);
   const setSelectedEventId = useCalendarStore((s) => s.setSelectedEventId);
   const setSelectedDate = useCalendarStore((s) => s.setSelectedDate);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
 
   const [emails, setEmails] = useState<Email[] | null>(null);
+  // Label of the shared/other account a listed message comes from, by JMAP account id.
+  const [otherAccountLabels, setOtherAccountLabels] = useState<Record<string, string>>({});
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [emailsLoading, setEmailsLoading] = useState(false);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -115,11 +126,37 @@ export function ContactActivity({ contact }: ContactActivityProps) {
     let cancelled = false;
     setEmailsLoading(true);
     setEmailsError(false);
-    client
-      .advancedSearchEmails(buildEmailFilter(addresses), undefined, EMAIL_LIMIT, 0)
+    // Search the accounts the unified mailbox merges: the own account plus the
+    // shared/group mailboxes the user keeps in it ("Include group mailboxes",
+    // and the per-mailbox list), so mail with this contact that sits in a
+    // shared mailbox shows up too, and a mailbox left out of the unified
+    // mailbox stays out here as well.
+    buildUnifiedAccountClients(unifiedScopeOptions())
+      .then((unified) => {
+        // No login registered for the unified scope (e.g. a single session):
+        // fall back to the own account, as before.
+        const accounts = unified.length > 0
+          ? unified
+          : buildTagViewAccountClients(client).filter((a) => !a.isShared);
+        const own = accounts.find((a) => !a.isShared && a.client === client);
+        // Messages are stamped with their account's `accountId`; label every
+        // account but the one being viewed.
+        const labels: Record<string, string> = {};
+        for (const a of accounts) {
+          if (a !== own) labels[a.accountId] = a.accountLabel;
+        }
+        if (!cancelled) setOtherAccountLabels(labels);
+        return advancedSearchAcrossAccounts(accounts, buildEmailFilter(addresses), EMAIL_LIMIT, 0);
+      })
       .then((res) => {
         if (cancelled) return;
-        setEmails(res.emails);
+        // Every account failed: report it; a partial failure still shows the rest.
+        if (res.emails.length === 0 && res.errors.size > 0) {
+          setEmailsError(true);
+          setEmails([]);
+          return;
+        }
+        setEmails(res.emails.slice(0, EMAIL_LIMIT));
       })
       .catch(() => {
         if (cancelled) return;
@@ -132,7 +169,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
     return () => {
       cancelled = true;
     };
-  }, [client, addressKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client, addressKey, mailboxCount, includeGroupInUnified, unifiedExcluded, unifiedCrossAccount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!client || addresses.length === 0) {
@@ -249,6 +286,11 @@ export function ContactActivity({ contact }: ContactActivityProps) {
                     <div className="text-sm truncate">
                       {email.subject || t("no_subject")}
                     </div>
+                    {email.accountId && otherAccountLabels[email.accountId] && (
+                      <p className="text-xs text-muted-foreground truncate" data-testid="contact-email-account">
+                        {otherAccountLabels[email.accountId]}
+                      </p>
+                    )}
                     {cleanMailListPreview(email.preview) && (
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
                         {cleanMailListPreview(email.preview)}
