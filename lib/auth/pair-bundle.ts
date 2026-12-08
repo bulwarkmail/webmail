@@ -29,13 +29,16 @@ export function sealPhoneRefreshToken(value: SealedRefresh): string {
   return encryptPayload(
     { r: value.refreshToken, s: value.serverId, c: value.clientId, e: value.tokenEndpoint, t: value.trusted },
     'pair-refresh',
-  );
+  )
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 export function openPhoneRefreshToken(sealed: string): SealedRefresh | null {
   let data: Record<string, unknown> | null;
   try {
-    data = decryptPayload(sealed, 'pair-refresh');
+    data = decryptPayload(sealed.replace(/[ -]/g, '+').replace(/_/g, '/'), 'pair-refresh');
   } catch {
     return null;
   }

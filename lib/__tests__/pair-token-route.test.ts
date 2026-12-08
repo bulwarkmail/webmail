@@ -279,6 +279,32 @@ describe('pair/token renewal', () => {
     await refreshWith(untrusted);
     expect(upstreamParams(publicFetch)).not.toHaveProperty('client_secret');
   });
+
+  it('accepts a legacy base64 refresh token sent with unencoded plus signs and re-seals it URL-safely', async () => {
+    const fields = {
+      r: SEALED.refreshToken,
+      s: SEALED.serverId,
+      c: SEALED.clientId,
+      e: SEALED.tokenEndpoint,
+      t: SEALED.trusted,
+    };
+    let legacy = '';
+    for (let i = 0; i < 64 && !legacy.includes('+'); i++) {
+      legacy = encryptPayload(fields, 'pair-refresh');
+    }
+    expect(legacy).toContain('+');
+    const rawBody = `grant_type=refresh_token&refresh_token=${encodeURIComponent(legacy).replace(/%2B/g, '+')}&client_id=${encodeURIComponent(SEALED.clientId)}`;
+    const res = await POST(new NextRequest('https://webmail.example/api/auth/pair/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: rawBody,
+    }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(upstreamParams().refresh_token).toBe(SEALED.refreshToken);
+    expect(body.refresh_token).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(openPhoneRefreshToken(body.refresh_token)).toEqual(SEALED);
+  });
 });
 
 describe('pair/token trust at renewal time', () => {
