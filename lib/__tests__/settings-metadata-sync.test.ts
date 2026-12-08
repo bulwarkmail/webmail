@@ -185,4 +185,8 @@ describe('METADATA_SETTING_NAMES', () => {
     expect(new Set(METADATA_SETTING_NAMES).size).toBe(METADATA_SETTING_NAMES.length);
     for (const name of METADATA_SETTING_NAMES) expect(name).toMatch(/^[A-Za-z][A-Za-z0-9]*$/);
   });
+
+  it('syncs the reading width the app offers on tablets (bulwarkmail/native#183)', () => {
+    expect(METADATA_SETTING_NAMES).toContain('readingWidth');
+  });
 });
