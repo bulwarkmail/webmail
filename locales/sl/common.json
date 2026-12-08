@@ -241,6 +241,8 @@
     "mail": "Pošta",
     "nav_label": "Krmarjenje",
     "add_app": "Aplikacije",
+    "more_apps": "Več",
+    "more_apps_marked": "Več, z novimi elementi",
     "scheduled": "Načrtovano",
     "unified_all_unread": "Vse neprebrano",
     "unified_all_starred": "Vse z zvezdico",
@@ -8778,5 +8780,242 @@
   "admin_access": {
     "label": "Superuporabniki tega strežnika lahko odprejo skrbniško nadzorno ploščo",
     "help": "Superuporabniki tega strežnika se prijavijo v skrbniško nadzorno ploščo brez skrbniškega gesla, tako kot tisti z glavnega strežnika JMAP. To vklopite samo za strežnik, ki ga upravljate sami."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Uporabniki",
+        "extensions": "Razširitve",
+        "system": "Sistem"
+      },
+      "labels": {
+        "dashboard": "Pregled",
+        "settings": "Strežnik",
+        "auth": "Preverjanje pristnosti",
+        "branding": "Blagovna znamka",
+        "policy": "Funkcije in nastavitve",
+        "organisation": "Domene in skupine",
+        "org-signatures": "Podpisi",
+        "org-templates": "Predloge",
+        "org-security": "Varnost",
+        "org-sharing": "Deljenje",
+        "org-labels": "Klasifikacija",
+        "org-proofreading": "Lektoriranje",
+        "org-team-mailboxes": "Skupinski poštni predali",
+        "org-calendars": "Koledarji",
+        "org-notices": "Obvestila",
+        "org-devices": "Naprave",
+        "plugins": "Vtičniki",
+        "themes": "Teme",
+        "marketplace": "Tržnica",
+        "version": "Posodobitve",
+        "telemetry": "Statistika uporabe",
+        "monitoring": "Nadzor",
+        "logs": "Revizijski dnevnik"
+      },
+      "descriptions": {
+        "dashboard": "Kaj ta Bulwark izvaja in kaj potrebuje pozornost",
+        "settings": "Kako se ta Bulwark povezuje in kaj ponuja stran za prijavo",
+        "auth": "OAuth, enotna prijava, skrbniški dostop in varnost sej",
+        "branding": "Logotipi, barve in podatki o podjetju, po potrebi za vsako domeno posebej",
+        "policy": "Katere funkcije dobijo uporabniki, katere nastavitve lahko spreminjajo in s čim začnejo, za vse ali za eno domeno ali skupino",
+        "organisation": "Nekaterim domenam ali skupinam dajte lastne nastavitve, preverite, kaj velja za uporabnika, in hranite pravilnik v eni datoteki",
+        "org-signatures": "Podpis in pravno obvestilo, ki ju nosi vsako sporočilo",
+        "org-templates": "Predloge, ki jih lahko izbere vsak uporabnik, in kaj lahko uporabniki obdržijo svojega",
+        "org-security": "Opozorila o pošti od zunaj in navzven, prijave lažnega predstavljanja, časi odjave in zunanje povezave",
+        "org-sharing": "Oznake v skupnih poštnih predalih, pooblaščenci in obnova izbrisanih elementov",
+        "org-labels": "Oznake, kot sta Interno ali Zaupno, ki jih uporabniki izberejo pri pisanju in ki prispejo s sporočilom",
+        "org-proofreading": "Preverjanje črkovanja in slovnice med pisanjem: obvezno, izklopljeno ali po izbiri uporabnika",
+        "org-team-mailboxes": "Opombe in dodeljevanje v poštnih predalih, ki si jih deli skupina",
+        "org-calendars": "Koledarji podjetja, ki jih vidi vsak uporabnik, deljenje prostih in zasedenih terminov ter odsotnost v koledarju",
+        "org-notices": "Obvestilo v vseh aplikacijah in kako dolgo Koš in Neželeno hranita pošto",
+        "org-devices": "Kaj lahko uporabniki shranijo, natisnejo ali hranijo na svojih napravah",
+        "plugins": "Vtičniki, nameščeni za vse uporabnike, in kaj lahko uporabniki namestijo sami",
+        "themes": "Teme, nameščene za vse uporabnike, privzete teme in kaj lahko uporabniki izberejo",
+        "marketplace": "Vtičniki in teme iz imenika razširitev",
+        "version": "Različica, ki se izvaja, in preverjanje posodobitev vsako uro",
+        "telemetry": "Anonimni dnevni signal delovanja, izklopljen, dokler ga ne vklopite",
+        "monitoring": "Poročila o napakah, metrike, preverjanja stanja in sledenje za vaša orodja",
+        "logs": "Kdo je kaj spremenil na tej plošči in kdaj"
+      },
+      "sections": {
+        "settings": {
+          "general": "Splošno",
+          "login": "Stran za prijavo",
+          "servers": "Strežniki JMAP",
+          "wopi": "Urejanje dokumentov",
+          "bimi": "Logotipi blagovnih znamk",
+          "sender-check": "Preverjanje pošiljatelja",
+          "logging": "Beleženje",
+          "sync": "Sinhronizacija nastavitev"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Enotna prijava",
+          "admin-access": "Skrbniški dostop",
+          "session": "Seja in varnost"
+        },
+        "branding": {
+          "scope": "Obseg",
+          "images": "Slike in logotipi",
+          "fonts": "Pisave",
+          "pwa": "Progresivna spletna aplikacija",
+          "company": "Podatki o podjetju"
+        },
+        "policy": {
+          "features": "Funkcije",
+          "push-relays": "Posredovalniki obvestil",
+          "recipient-directory": "Imenik prejemnikov",
+          "sidebar-apps": "Privzete aplikacije v stranski vrstici",
+          "restrictions": "Zaklenjene nastavitve"
+        },
+        "organisation": {
+          "scopes": "Domene in skupine",
+          "effective": "Veljavni pravilnik",
+          "policy-file": "Datoteka pravilnika"
+        },
+        "org-signatures": {
+          "signature": "Podpis",
+          "details": "Podatki o uporabniku",
+          "disclaimer": "Pravno obvestilo"
+        },
+        "org-templates": {
+          "library": "Knjižnica organizacije",
+          "user-templates": "Osebne in skupinske predloge",
+          "vacation-templates": "Odgovori o odsotnosti"
+        },
+        "org-security": {
+          "external": "Zunanja pošta",
+          "phishing": "Prijave lažnega predstavljanja",
+          "sessions": "Seje",
+          "third-party": "Promet tretjih oseb"
+        },
+        "org-sharing": {
+          "shared-tags": "Skupne oznake",
+          "delegates": "Pooblaščenci",
+          "recovery": "Obnovi izbrisane elemente"
+        },
+        "org-labels": {
+          "labels": "Klasifikacijske oznake"
+        },
+        "org-proofreading": {
+          "proofreading": "Lektoriranje"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Skupinski poštni predali"
+        },
+        "org-calendars": {
+          "company-calendars": "Koledarji podjetja",
+          "free-busy": "Deljenje prostih in zasedenih terminov",
+          "out-of-office": "Odsotnost"
+        },
+        "org-notices": {
+          "announcement": "Obvestilo",
+          "retention": "Koš in Neželeno"
+        },
+        "org-devices": {
+          "devices": "Prenosi, tiskanje in obvestila",
+          "offline": "Način brez povezave",
+          "registered": "Registrirane naprave"
+        },
+        "plugins": {
+          "policy": "Vtičniki za uporabnike",
+          "approvals": "Zahteve za odobritev",
+          "installed": "Nameščeni vtičniki"
+        },
+        "themes": {
+          "installed": "Nameščene teme",
+          "policy": "Pravilnik za teme",
+          "offered": "Ponujeno uporabnikom"
+        },
+        "version": {
+          "status": "Stanje",
+          "schedule": "Urnik",
+          "source": "Vir"
+        },
+        "telemetry": {
+          "status": "Stanje",
+          "accounts": "Dejavnost računov",
+          "endpoint": "Končna točka",
+          "payload": "Predogled poslanih podatkov"
+        },
+        "monitoring": {
+          "errors": "Poročanje o napakah",
+          "errors-today": "Današnje napake",
+          "metrics": "Metrike",
+          "health": "Preverjanja stanja",
+          "tracing": "Sledenje"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Spremeni geslo",
+      "sign_out": "Odjava iz skrbništva",
+      "no_results": "Ni zadetkov",
+      "read_only_title": "Konfiguracija je samo za branje",
+      "read_only_body": "ADMIN_CONFIG_READONLY je nastavljen, zato si lahko nastavitve tukaj ogledate, ne morete pa shraniti sprememb. Spremenite jih v vpetih konfiguracijskih datotekah ali v okolju.",
+      "pending_approvals": "{count, plural, one {# vtičnik čaka na odobritev} two {# vtičnika čakata na odobritev} few {# vtičniki čakajo na odobritev} other {# vtičnikov čaka na odobritev}}",
+      "loading_panel": "Nalaganje skrbniške plošče…",
+      "auth_failed": "Skrbniška prijava ni uspela"
+    },
+    "common": {
+      "revert": "Ponastavi na privzeto",
+      "source_env": "Nastavljeno v okolju",
+      "source_admin": "Nastavljeno na tej plošči",
+      "on": "Vklopljeno",
+      "off": "Izklopljeno",
+      "unsaved_changes": "Neshranjene spremembe",
+      "discard": "Zavrzi",
+      "save_changes": "Shrani spremembe"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET ni nastavljen ali ima privzeto vrednost. Seje niso varne.",
+      "warning_admin_password": "ADMIN_PASSWORD je še vedno nastavljen v spremenljivkah okolja. Odstranite ga, saj je zgoščena vrednost zdaj varno shranjena.",
+      "accounts": "Računi",
+      "active_this_week": "Aktivnih ta teden: {count}",
+      "plugins": "Vtičniki",
+      "awaiting_approval": "Čaka na odobritev: {count}",
+      "themes": "Teme",
+      "version": "Različica",
+      "up_to_date": "Posodobljeno",
+      "update_available": "Na voljo je v{version}",
+      "server": "Strežnik",
+      "application": "Aplikacija",
+      "storage": "Shramba",
+      "storage_local": "Lokalne datoteke na tem strežniku",
+      "storage_unreachable": "Skupna shramba, ni dosegljiva",
+      "storage_shared": "{count, plural, one {Skupna shramba, # instanca se je javila v zadnji minuti} two {Skupna shramba, # instanci sta se javili v zadnji minuti} few {Skupna shramba, # instance so se javile v zadnji minuti} other {Skupna shramba, # instanc se je javilo v zadnji minuti}}",
+      "jmap_server": "Strežnik JMAP",
+      "last_login": "Zadnja skrbniška prijava",
+      "never": "Nikoli",
+      "settings_sync": "Sinhronizacija nastavitev",
+      "settings_sync_description": "Sinhronizacija uporabniških nastavitev med napravami",
+      "oauth": "OAuth",
+      "oauth_description": "Ponudnik preverjanja pristnosti OAuth",
+      "stalwart": "Povezava s Stalwartom",
+      "stalwart_description": "Funkcije poštnega strežnika Stalwart",
+      "recent_activity": "Nedavna dejavnost",
+      "no_activity": "Dejavnost še ni zabeležena",
+      "all_entries": "Vsi vnosi"
+    },
+    "org": {
+      "applies_to": "Velja za",
+      "everyone": "Vsi",
+      "manage_scopes": "Upravljaj domene in skupine",
+      "scope_note": "Spremembe tukaj veljajo samo za {scope}. Nastavitve, ki jih ta obseg ne spremeni, pridejo iz obsega Vsi.",
+      "matches_nobody": "še ne ustreza nikomur",
+      "everyone_value": "Vsi:",
+      "inherited_value": "Iz obsega Vsi:",
+      "use_everyone": "Uporabi vrednost obsega Vsi",
+      "lock": "Zakleni",
+      "hide": "Skrij",
+      "restriction_hidden": "skrito",
+      "restriction_locked": "zaklenjeno",
+      "restriction_limited": "omejeno na {values}",
+      "restriction_free": "uporabniki izberejo",
+      "loading": "Nalaganje",
+      "save": "Shrani",
+      "save_note": "Uporabniki dobijo spremembo v 15 minutah"
+    }
   }
 }
