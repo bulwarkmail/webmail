@@ -211,7 +211,7 @@ describe('ContactDetail', () => {
         client: {
           fetchBlob,
           getAccountId: () => 'acc',
-        advancedSearchEmails: vi.fn(async () => ({ emails: [] })),
+          advancedSearchEmails: vi.fn(async () => ({ emails: [] })),
           queryAllCalendarEvents: vi.fn(async () => []),
         } as never,
       });
