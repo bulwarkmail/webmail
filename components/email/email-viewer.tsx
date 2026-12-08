@@ -5804,6 +5804,7 @@ export function EmailViewer({
           className={cn("desk:hidden bg-background border-b border-border px-4", mvOpenIndex >= 0 && "cursor-pointer", mvOpenIndex >= 0 && mvBefore.length > 0 && "border-t")}
           style={{ paddingBlock: 'var(--density-header-py)' }}
           data-mv-open-header-mobile={mvOpenIndex >= 0 ? "" : undefined}
+          data-mobile-sender-header=""
           data-plugin-list-avoid=""
           onClick={mvOpenIndex >= 0 ? (e) => {
             if (ignoreConversationHeaderClick(e.target, e.currentTarget)) return;
@@ -5827,25 +5828,83 @@ export function EmailViewer({
               />
             </button>
             <div className="flex-1 min-w-0">
-              {/* Row 1: Sender name + badges */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {sender?.email ? (
-                  <RecipientPopover
-                    name={sender?.name}
-                    email={sender.email}
-                    onViewContact={handleViewContactSidebar}
-                    className="text-sm font-semibold text-start"
-                  />
-                ) : (
-                  <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
+              {/* Row 1: Sender name + badges, the date at the end. The date
+                  sits inside this column so the recipient lines below get
+                  the full width. */}
+              <div className="flex items-start gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
+                  {sender?.email ? (
+                    <RecipientPopover
+                      name={sender?.name}
+                      email={sender.email}
+                      onViewContact={handleViewContactSidebar}
+                      className="text-sm font-semibold text-start"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
+                  )}
+                  <BrandVerifiedBadge domain={brandDomain} />
+                  <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
+                  <ReceivedLabelChip email={email} />
+                  <ImportanceChip email={email} />
+                  <EmailIdentityBadge email={email} identities={identities} />
+                </div>
+                {/* The time today, the weekday this week, the date before:
+                    short enough to share the top row with the name. The
+                    full date is on hover. */}
+                <time
+                  dateTime={emailListDate(email)}
+                  title={formatDateTime(emailListDate(email), timeFormat, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', second: '2-digit', timeZoneName: 'short' })}
+                  className="flex-shrink-0 text-xs text-muted-foreground whitespace-nowrap"
+                >
+                  {formatDate(emailListDate(email))}
+                </time>
+                {/* Mountain View phone: reply from the top of the message,
+                    not only from the row under a long body (#1475). It
+                    shares the name row, so the recipient lines keep the
+                    full width. */}
+                {mvMobileViewer && !isDraft && !isScheduled && (
+                  <span className="flex items-center -my-2 -me-2 flex-shrink-0" data-mv-mobile-sender-actions="">
+                    <button
+                      type="button"
+                      onClick={() => onReply?.()}
+                      className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      title={withShortcut(t('reply'), 'reply')}
+                      aria-label={t('reply')}
+                    >
+                      <Reply className="w-5 h-5" />
+                    </button>
+                    {onReplyAll && (
+                      <button
+                        type="button"
+                        onClick={() => onReplyAll?.()}
+                        className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                        title={withShortcut(t('reply_all'), 'reply_all')}
+                        aria-label={t('reply_all')}
+                      >
+                        <ReplyAll className="w-5 h-5" />
+                      </button>
+                    )}
+                  </span>
                 )}
-                <BrandVerifiedBadge domain={brandDomain} />
-                <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
-                <ReceivedLabelChip email={email} />
-                <ImportanceChip email={email} />
-                <EmailIdentityBadge email={email} identities={identities} />
-                {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
+              </div>
+              {/* To and CC: a line each, never wrapped, with the full list
+                  behind the chevron. */}
+              <MessageRecipientsLine
+                email={email}
+                currentUserEmail={currentUserEmail}
+                onViewContact={handleViewContactSidebar}
+                expanded={showFullHeaders}
+                onToggle={() => setShowFullHeaders(!showFullHeaders)}
+                phone
+                className="mt-1"
+              />
+              {/* The unsubscribe offer sits on its own quiet line, where it
+                  can't push the sender's name or the date around. */}
+              {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
+                <div className="mt-1 text-xs text-muted-foreground" data-mobile-unsubscribe="">
                   <UnsubscribeBanner
+                    phone
                     listUnsubscribe={listHeaders.listUnsubscribe}
                     senderEmail={email?.from?.[0]?.email || ''}
                     onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
@@ -5856,56 +5915,9 @@ export function EmailViewer({
                       localStorage.setItem('dismissed-unsub-banners', JSON.stringify([...newSet]));
                     }}
                   />
-                )}
-              </div>
-              {/* Email address under name - Mountain View keeps it in the details */}
-              {!mvMobileViewer && sender?.email && sender?.name && (
-                <div className="text-xs text-muted-foreground mt-0.5 truncate">{sender.email}</div>
+                </div>
               )}
-              {/* Row 2: Recipients */}
-              <MessageRecipientsLine
-                email={email}
-                currentUserEmail={currentUserEmail}
-                onViewContact={handleViewContactSidebar}
-                expanded={showFullHeaders}
-                onToggle={() => setShowFullHeaders(!showFullHeaders)}
-                phone
-              />
             </div>
-            {/* Date/time on the right (mobile); the size is in the details */}
-            <div className="sm:hidden flex-shrink-0 text-end ms-2">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                {mvMobileViewer
-                  ? formatDate(emailListDate(email))
-                  : formatDateTime(emailListDate(email), timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-              </span>
-            </div>
-            {/* Mountain View phone: reply from the top of the message, not
-                only from the row under a long body (#1475). */}
-            {mvMobileViewer && !isDraft && !isScheduled && (
-              <span className="flex items-center -my-2 -me-2 flex-shrink-0" data-mv-mobile-sender-actions="">
-                <button
-                  type="button"
-                  onClick={() => onReply?.()}
-                  className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                  title={withShortcut(t('reply'), 'reply')}
-                  aria-label={t('reply')}
-                >
-                  <Reply className="w-5 h-5" />
-                </button>
-                {onReplyAll && (
-                  <button
-                    type="button"
-                    onClick={() => onReplyAll?.()}
-                    className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                    title={withShortcut(t('reply_all'), 'reply_all')}
-                    aria-label={t('reply_all')}
-                  >
-                    <ReplyAll className="w-5 h-5" />
-                  </button>
-                )}
-              </span>
-            )}
           </div>
         </div>
 
