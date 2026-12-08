@@ -26,6 +26,7 @@ interface MiniCalendarProps {
   events?: CalendarEvent[];
   firstDayOfWeek?: number;
   showWeekNumbers?: boolean;
+  showPluginMarks?: boolean;
 }
 
 const dayKey = (date: Date) => format(date, "yyyy-MM-dd");
@@ -38,6 +39,7 @@ export function MiniCalendar({
   events = [],
   firstDayOfWeek = 1,
   showWeekNumbers = false,
+  showPluginMarks = true,
 }: MiniCalendarProps) {
   const t = useTranslations("calendar");
   const {
@@ -194,6 +196,7 @@ export function MiniCalendar({
           <ChevronLeft />
         </IconButton>
         <button
+          type="button"
           onClick={handleHeaderClick}
           disabled={pickerView === "years"}
           title={pickerView !== "years" ? t("mini_calendar_change") : undefined}
@@ -297,7 +300,7 @@ export function MiniCalendar({
                           {hasEvent && !selected && !today && (
                             <span aria-hidden="true" className="absolute top-[calc(50%+0.55em)] left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
                           )}
-                          <PluginDayLabel surface="mini-calendar-marks" date={key} />
+                          {showPluginMarks && <PluginDayLabel surface="mini-calendar-marks" date={key} />}
                         </span>
                       </button>
                     </td>

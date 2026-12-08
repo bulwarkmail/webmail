@@ -130,7 +130,7 @@ describe('Duplicate opens an unsaved copy in the editor', () => {
   it('saves nothing until Save, and the form holds the copy at the same date and time', async () => {
     await duplicateFromMenu();
     expect((screen.getByLabelText('form.title') as HTMLInputElement).value).toBe('Standup');
-    expect((screen.getByLabelText('form.start_date') as HTMLInputElement).value).toBe('2026-10-12');
+    expect(screen.getByLabelText('form.start_date')).toHaveValue('10/12/2026');
     expect((screen.getByLabelText('form.start_time') as HTMLInputElement).value).toBe('10:00');
     expect(store.createEvent).not.toHaveBeenCalled();
 

@@ -734,12 +734,9 @@ describe('CalendarApp creating in the month view', () => {
     fireEvent.pointerUp(thursday, { ...mouse, clientX: 450, clientY: 80 });
     const quick = await screen.findByRole('dialog', { name: 'quick_create.aria_label' });
     fireEvent.click(within(quick).getByRole('button', { name: 'quick_create.more_options' }));
-    const dates = await waitFor(() => {
-      const found = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="date"]')).map((input) => input.value);
-      expect(found.length).toBeGreaterThan(1);
-      return found;
-    });
-    expect(dates.slice(0, 2)).toEqual(['2026-10-15', '2026-10-16']);
+    const editor = within(await screen.findByRole('dialog', { name: 'events.create' }));
+    expect(editor.getByLabelText('form.start_date')).toHaveValue('10/15/2026');
+    expect(editor.getByLabelText('form.end_date')).toHaveValue('10/16/2026');
   });
 
   it('offers no new event in the month view without a calendar that can take one', () => {
