@@ -26,6 +26,7 @@ vi.mock('@/hooks/use-config', () => ({
     oauthEnabled: true,
     oauthOnly: true,
     oauthClientId: 'webmail',
+    oauthPasswordFallbackEnabled: true,
     autoSsoEnabled: false,
   }),
 }));
@@ -65,6 +66,30 @@ afterEach(() => {
 });
 
 describe('"Sign in again" with OAUTH_ONLY', () => {
+  it('returns a kept password account to the password form', async () => {
+    const basic = {
+      ...kept,
+      id: 'pat@example.org@mail.example.org',
+      label: 'pat@example.org',
+      username: 'pat@example.org',
+      email: 'pat@example.org',
+      authMode: 'basic',
+    };
+    useAccountStore.setState({ accounts: [basic] } as never);
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: null } as never);
+    render(<LoginPage />);
+    await screen.findByRole('button', { name: /sign_in_sso/ }, { timeout: 10000 });
+
+    const list = await screen.findByTestId('pending-accounts');
+    fireEvent.click(list.querySelector('[data-testid="pending-account-sign-in"]')!);
+
+    await waitFor(() => expect(document.getElementById('password')).not.toBeNull(), { timeout: 10000 });
+    expect((document.getElementById('username') as HTMLInputElement).value).toBe('pat@example.org');
+    // The password account never goes near the provider.
+    expect(sessionStorage.getItem('oauth_state')).toBeNull();
+    expect(sessionStorage.getItem('oauth_reauthenticate_account')).toBeNull();
+  }, 30_000);
+
   it('starts SSO for the kept account', async () => {
     useAccountStore.setState({ accounts: [kept] } as never);
     useAuthStore.setState({ isAuthenticated: false, activeAccountId: null } as never);
