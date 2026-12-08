@@ -13,7 +13,9 @@ const deck = (front: number, behind: number[], over: Partial<Toast> = {}): Toast
   behind: behind.map((n) => card(n)), ...over,
 });
 
-const cardsBehind = () => Array.from(document.querySelectorAll<HTMLElement>('[data-deck-card]'));
+// The cards behind the front one, nearest first (the page holds them oldest first).
+const cardsBehind = () => Array.from(document.querySelectorAll<HTMLElement>('[data-deck-card]'))
+  .sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
 const front = () => document.querySelector<HTMLElement>('[data-deck-front]')!;
 
 type Motion = { el: Element; keyframes: Keyframe[] };
@@ -289,6 +291,23 @@ describe('the undo deck', () => {
     expect(undoSecond).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(front().querySelector('button'));
     vi.useRealTimers();
+  });
+
+  it('lets Shift+Tab climb the fanned-out deck from the front card, each Undo named by its message', () => {
+    render(<ToastContainer toasts={[deck(3, [2, 1])]} onClose={vi.fn()} />);
+    act(() => { front().querySelector('button')!.focus(); });
+
+    // Tab order is page order: the oldest card first, the front card last.
+    const wrap = front().parentElement!;
+    const undos = Array.from(wrap.querySelectorAll('button')).filter((b) => b.textContent === 'Undo');
+    const owner = (b: Element) => b.closest('[data-deck-front]') ? 'front' : b.closest('[data-deck-card]')!.textContent;
+    expect(undos.map(owner)).toEqual([
+      expect.stringContaining('Subject 1'),
+      expect.stringContaining('Subject 2'),
+      'front',
+    ]);
+    expect(screen.getByRole('group', { name: 'Archived Subject 2' })).toContainElement(undos[1]);
+    expect(screen.getByRole('group', { name: 'Archived Subject 1' })).toContainElement(undos[0]);
   });
 
   it('fans out for the keyboard after a mouse press that was dragged off the deck', () => {

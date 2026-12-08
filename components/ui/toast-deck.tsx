@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/reduced-motion";
@@ -55,13 +55,13 @@ const cardFace = cn(
   "shadow-[0_6px_16px_rgb(0,0,0,0.1)] dark:shadow-[0_6px_16px_rgb(0,0,0,0.4)]",
 );
 
-function Face({ card, onUndo }: { card: Pick<DeckCard, "title" | "message"> & { action?: DeckCard["action"] }; onUndo?: () => void }) {
+function Face({ card, onUndo, labelId }: { card: Pick<DeckCard, "title" | "message"> & { action?: DeckCard["action"] }; onUndo?: () => void; labelId?: string }) {
   return (
     <div data-deck-face="" className="flex items-start gap-2.5 overflow-hidden pt-3 pe-2.5 pb-3.5 ps-3.5">
       <CheckCircle className="w-[18px] h-[18px] flex-shrink-0 mt-px text-muted-foreground" />
       <div className="flex-1 min-w-0 pt-px">
-        <p className="text-[0.84375rem] font-medium text-foreground leading-snug truncate">{card.title}</p>
-        {card.message && <p className="text-[0.78125rem] mt-0.5 text-muted-foreground leading-snug truncate">{card.message}</p>}
+        <p id={labelId && `${labelId}-title`} className="text-[0.84375rem] font-medium text-foreground leading-snug truncate">{card.title}</p>
+        {card.message && <p id={labelId && `${labelId}-message`} className="text-[0.78125rem] mt-0.5 text-muted-foreground leading-snug truncate">{card.message}</p>}
       </div>
       {card.action && (
         <button
@@ -130,6 +130,7 @@ function BehindCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const labelId = useId();
   const placeRef = useRef({ transform, laid });
   placeRef.current = { transform, laid };
   useLayoutEffect(() => {
@@ -152,6 +153,9 @@ function BehindCard({
       ref={ref}
       data-deck-card=""
       data-expanded={open ? "true" : undefined}
+      // Each card's Undo is heard with the message it takes back.
+      role="group"
+      aria-labelledby={card.message ? `${labelId}-title ${labelId}-message` : `${labelId}-title`}
       aria-hidden={open ? undefined : "true"}
       inert={!open}
       className={cn(
@@ -165,6 +169,7 @@ function BehindCard({
       <div ref={contentRef} className={cn("h-full", open ? "opacity-100" : "opacity-0")} style={{ transition: fade(open ? FOLD_WAIT : 0) }}>
         <Face
           card={card}
+          labelId={labelId}
           onUndo={() => {
             const handOff = keyboard && ref.current?.contains(document.activeElement);
             card.action.onClick();
@@ -362,7 +367,9 @@ export function UndoDeck({
       }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeyboardIn(false); }}
     >
-      {behind.map((card, i) => (
+      {/* Oldest first, the way the fanned-out deck reads from the top, so
+          Shift+Tab from the front card reaches the card right above it. */}
+      {behind.map((card, i) => ({ card, i })).reverse().map(({ card, i }) => (
         <BehindCard
           key={card.id}
           card={card}
