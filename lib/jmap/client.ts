@@ -1698,6 +1698,38 @@ function createDelayedSubmissionEnvelope(fromEmail: string, holdForSeconds?: num
   };
 }
 
+type EnvelopeAddress = { email: string; parameters?: Record<string, string | null> | null };
+
+/**
+ * The envelope of a submission that replaces `original` (reschedule, Send
+ * now): MAIL FROM and RCPT TO keep the parameters the original asked for
+ * (RET, NOTIFY, REQUIRETLS ...), and only the hold changes (#1987).
+ */
+function rescheduledEnvelope(
+  fromEmail: string,
+  holdForSeconds: number | undefined,
+  original: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null } | undefined,
+  recipients: Array<string | EmailAddress>,
+): Record<string, unknown> | undefined {
+  const mailFromParameters: Record<string, string | null> = Object.fromEntries(
+    Object.entries(original?.mailFrom?.parameters ?? {}).filter(([key]) => !/^HOLD(?:FOR|UNTIL)$/i.test(key)),
+  );
+  if (holdForSeconds) mailFromParameters.HOLDFOR = String(holdForSeconds);
+  const rcptTo = original?.rcptTo?.length
+    ? original.rcptTo.map((rcpt) => (rcpt.parameters && Object.keys(rcpt.parameters).length > 0
+      ? { email: rcpt.email, parameters: rcpt.parameters }
+      : { email: rcpt.email }))
+    : normalizeEnvelopeRecipients(recipients);
+  if (Object.keys(mailFromParameters).length === 0 && rcptTo.length === 0) return undefined;
+  return {
+    mailFrom: {
+      email: fromEmail,
+      ...(Object.keys(mailFromParameters).length > 0 ? { parameters: mailFromParameters } : {}),
+    },
+    rcptTo,
+  };
+}
+
 type SubmissionCapability = {
   maxDelayedSend?: number;
   submissionExtensions?: unknown;
@@ -7584,7 +7616,7 @@ export class JMAPClient implements IJMAPClient {
     }
   }
 
-  private async getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { rcptTo?: Array<{ email: string }> }; sendAt?: string } | undefined> {
+  private async getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
     const response = await this.request([
       ['EmailSubmission/get', {
         accountId: accountId ?? await this.resolveSubmissionAccountId(submissionId),
@@ -7592,7 +7624,7 @@ export class JMAPClient implements IJMAPClient {
         properties: ['identityId', 'envelope', 'sendAt'],
       }, '0'],
     ]);
-    return response.methodResponses?.[0]?.[1]?.list?.[0] as { identityId?: string; envelope?: { rcptTo?: Array<{ email: string }> }; sendAt?: string } | undefined;
+    return response.methodResponses?.[0]?.[1]?.list?.[0] as { identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined;
   }
 
   /**
@@ -13389,7 +13421,7 @@ export class JMAPClient implements IJMAPClient {
       // after making room takes the time spent off it.
       const holdFor = () => until === undefined ? undefined : Math.max(1, Math.ceil((until - Date.now()) / 1000));
       const send = () => {
-        const envelope = createDelayedSubmissionEnvelope(fromEmail, holdFor(), envelopeRecipients);
+        const envelope = rescheduledEnvelope(fromEmail, holdFor(), existingEnvelope, envelopeRecipients);
         return this.request([
           ['EmailSubmission/set', {
             accountId: submissionAccountId,

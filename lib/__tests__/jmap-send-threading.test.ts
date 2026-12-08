@@ -256,7 +256,7 @@ describe('JMAPClient.rescheduleEmailSubmission (#1308)', () => {
    * turn; 'reject' means the server refuses it with invalidProperties on
    * emailId, like a server that allows one active submission per Email.
    */
-  function scriptServer(client: JMAPClient, opts: { cancel?: 'ok' | 'fail'; creates: Array<'ok' | 'reject'> }) {
+  function scriptServer(client: JMAPClient, opts: { cancel?: 'ok' | 'fail'; creates: Array<'ok' | 'reject'>; envelope?: Record<string, unknown> }) {
     enableDelayedSend(client);
     vi.spyOn(client, 'getMailboxes').mockResolvedValue([
       { id: 'mb-drafts', name: 'Drafts', role: 'drafts' },
@@ -275,7 +275,7 @@ describe('JMAPClient.rescheduleEmailSubmission (#1308)', () => {
         if (method === 'EmailSubmission/get') {
           // Only the properties asked for, as the servers answer.
           const wanted = (args.properties as string[] | undefined) ?? ['identityId', 'sendAt', 'envelope'];
-          const record: Record<string, unknown> = { id: 'sub-old', identityId: 'identity-1', sendAt: originalSendAt, envelope: { rcptTo: [{ email: 'rcpt@example.com' }] } };
+          const record: Record<string, unknown> = { id: 'sub-old', identityId: 'identity-1', sendAt: originalSendAt, envelope: opts.envelope ?? { rcptTo: [{ email: 'rcpt@example.com' }] } };
           return { methodResponses: [[method, { list: [Object.fromEntries(Object.entries(record).filter(([key]) => key === 'id' || wanted.includes(key)))] }, '0']] };
         }
         if (method === 'EmailSubmission/set' && args.update) {
@@ -335,6 +335,33 @@ describe('JMAPClient.rescheduleEmailSubmission (#1308)', () => {
     const create = submissionSets().find(c => c.args.create)?.args.create as Record<string, { identityId: string }>;
     expect(create.replacement.identityId).toBe('identity-1');
     expect(calls.find(c => c.method === 'Identity/get')?.args.ids).toEqual(['identity-1']);
+  });
+
+  // #1987: Send now dropped the delivery status notification the message asked for.
+  it('keeps the envelope parameters of the original, with only the hold changed', async () => {
+    const client = createClient();
+    const { submissionSets } = scriptServer(client, {
+      creates: ['ok'],
+      envelope: {
+        mailFrom: { email: 'user@example.com', parameters: { HOLDFOR: '30', RET: 'HDRS', REQUIRETLS: null } },
+        rcptTo: [
+          { email: 'rcpt@example.com', parameters: { NOTIFY: 'SUCCESS,FAILURE,DELAY' } },
+          { email: 'other@example.com', parameters: null },
+        ],
+      },
+    });
+
+    await client.rescheduleEmailSubmission('sub-old', 'email-1', 'identity-1', inTenMinutes());
+
+    const envelope = (submissionSets().find(c => c.args.create)?.args as unknown as { create: { replacement: { envelope: Record<string, unknown> } } }).create.replacement.envelope;
+    expect(envelope.rcptTo).toEqual([
+      { email: 'rcpt@example.com', parameters: { NOTIFY: 'SUCCESS,FAILURE,DELAY' } },
+      { email: 'other@example.com' },
+    ]);
+    const mailFrom = envelope.mailFrom as { email: string; parameters: Record<string, string | null> };
+    expect(mailFrom.email).toBe('user@example.com');
+    expect(mailFrom.parameters).toMatchObject({ RET: 'HDRS', REQUIRETLS: null });
+    expect(Number(mailFrom.parameters.HOLDFOR)).toBeGreaterThan(500);
   });
 
   it('changes nothing when the original cannot be canceled', async () => {
