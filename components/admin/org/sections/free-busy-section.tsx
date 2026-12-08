@@ -5,6 +5,7 @@ import { SettingItem, SettingsSection } from '@/components/settings/settings-sec
 import { isValidEmail } from '@/lib/validation';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/find-a-time';
 
@@ -14,6 +15,7 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/find-a-time';
  * (organisation.calendars.freeBusyGroup, '' is off).
  */
 export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const { value, own, everyone } = draft.orgValue('calendars', 'freeBusyGroup');
   const [text, setText] = useState(value);
   // The field follows the scope picked in the scope bar and a discard. Set
@@ -30,7 +32,7 @@ export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="free-busy"
-      title="Free/busy sharing"
+      title={nav.section('org-calendars', 'free-busy')}
       description="Suggest times and the attendee list only see busy times in calendars shared with the organiser. Name a group everyone is in, and Bulwark shares each user's busy times (not their events) with it."
     >
       <SettingItem

@@ -18,7 +18,8 @@ import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { ADMIN_PAGES, adminPath, type AdminPageDef, type AdminPageId, type AdminSectionDef } from '@/lib/admin/admin-nav';
 import { AdminSessionLinksSkeleton, AdminSkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
-import { ADMIN_GROUPS, ADMIN_GROUP_LABELS, ADMIN_PAGE_ICONS as PAGE_ICONS } from './admin-page-icons';
+import { ADMIN_GROUPS, ADMIN_PAGE_ICONS as PAGE_ICONS } from './admin-page-icons';
+import { useAdminNavText } from './admin-nav-text';
 import { cn } from '@/lib/utils';
 import { AdminLink } from './admin-link';
 import { AdminShellContext } from './shell-context';
@@ -50,6 +51,9 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const tShell = useTranslations('shell');
   const tSettings = useTranslations('settings');
   const tSidebar = useTranslations('sidebar');
+  const tAdmin = useTranslations('admin.shell');
+  const nav = useAdminNavText();
+  const sessionLabels = { changePassword: tAdmin('change_password'), signOut: tAdmin('sign_out') };
   const location = useAdminLocation();
   const { label: loadingLabel, labels: railLabels } = useSkeletonLabels();
   const isDesktop = useIsDesktop();
@@ -79,7 +83,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const activeDef = location.page ? ADMIN_PAGES.find((p) => p.id === location.page) ?? null : null;
   // "<Page> - Admin - <app>", so the tab and the window list say which
   // admin page is open (WCAG 2.4.2).
-  const pageName = onChangePassword ? 'Change password' : ADMIN_PAGES.find((p) => p.id === activePage)?.label;
+  const pageName = onChangePassword ? tAdmin('change_password') : activePage ? nav.page(activePage) : undefined;
   useDocumentTitle(pageName ? `${pageName} - ${tSidebar('admin')}` : tSidebar('admin'), { showAccount: false });
 
   // Match the navigation rail: red for security/deprecated, amber for normal.
@@ -139,18 +143,18 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     const words = trimmed.split(/\s+/);
     const hits = (text: string) => words.every((w) => text.includes(w));
     return ADMIN_PAGES.flatMap((page) => {
-      const sections = page.sections.filter((s) => hits(`${s.title} ${s.keywords ?? ''}`.toLowerCase()));
-      const pageHit = hits(`${page.label} ${page.description} ${page.keywords}`.toLowerCase());
+      const sections = page.sections.filter((s) => hits(`${nav.section(page.id, s.id)} ${s.keywords ?? ''}`.toLowerCase()));
+      const pageHit = hits(`${nav.page(page.id)} ${nav.description(page.id)} ${page.keywords}`.toLowerCase());
       if (!pageHit && sections.length === 0) return [];
       return [{ page, sections: sections.slice(0, 5) }];
     });
-  }, [trimmed]);
+  }, [trimmed, nav]);
 
   const groups = useMemo(() => (
     ADMIN_GROUPS
-      .map((group) => ({ group, label: ADMIN_GROUP_LABELS[group], items: matches.filter((m) => m.page.group === group) }))
+      .map((group) => ({ group, label: nav.group(group), items: matches.filter((m) => m.page.group === group) }))
       .filter((g) => g.items.length > 0)
-  ), [matches]);
+  ), [matches, nav]);
 
   const goTo = (page: AdminPageId, section?: string) => {
     requestLeave(() => {
@@ -166,7 +170,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const badgeFor = (id: AdminPageId): ReactNode => {
     if (id === 'plugins' && pendingApprovals > 0) {
       return (
-        <span className="ms-auto inline-flex min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[0.625rem] font-semibold leading-[1.125rem] text-white" title={`${pendingApprovals} plugin${pendingApprovals === 1 ? '' : 's'} waiting for approval`}>
+        <span className="ms-auto inline-flex min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[0.625rem] font-semibold leading-[1.125rem] text-white" title={tAdmin('pending_approvals', { count: pendingApprovals })}>
           {pendingApprovals}
         </span>
       );
@@ -213,7 +217,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   );
 
   const noResults = (
-    <div className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing matches</div>
+    <div className="px-3 py-6 text-center text-sm text-muted-foreground">{tAdmin('no_results')}</div>
   );
 
   // The admin session is its own: a password admin signs out of the panel,
@@ -234,7 +238,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
         )}
       >
         <KeyRound className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
-        Change password
+        {tAdmin('change_password')}
       </AdminLink>
       <button
         type="button"
@@ -245,18 +249,15 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
         )}
       >
         <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
-        Sign out of admin
+        {tAdmin('sign_out')}
       </button>
     </>
   );
 
   const readOnlyBanner = configReadOnly && authenticated && (
     <div role="status" className="mb-6 rounded-lg border border-border bg-muted px-4 py-3 text-sm">
-      <p className="font-medium text-foreground">The configuration is read-only</p>
-      <p className="mt-1 text-muted-foreground">
-        ADMIN_CONFIG_READONLY is set, so you can look at the settings here but not save changes.
-        Change them in the mounted config files or environment instead.
-      </p>
+      <p className="font-medium text-foreground">{tAdmin('read_only_title')}</p>
+      <p className="mt-1 text-muted-foreground">{tAdmin('read_only_body')}</p>
     </div>
   );
 
@@ -270,6 +271,8 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
         backLabel={tSettings('back_to_mail')}
         searchLabel={tShell('admin_search')}
         labels={railLabels}
+        names={nav}
+        sessionLabels={sessionLabels}
       />
     );
   }
@@ -278,7 +281,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const page = pageHost && (isDesktop || !showIndex) ? createPortal(children, pageHost) : null;
 
   if (!isDesktop) {
-    const title = onChangePassword ? 'Change password' : activeDef?.label ?? 'Admin';
+    const title = onChangePassword ? tAdmin('change_password') : activeDef ? nav.page(activeDef.id) : tSidebar('admin');
     const backHref = location.detail ? adminPath(location.page) : '/admin';
     return (
       <AdminShellContext.Provider value={contextValue}>
@@ -334,7 +337,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                             >
                               <span className="flex items-center gap-3">
                                 <Icon className="h-4 w-4 text-muted-foreground" />
-                                {page.label}
+                                {nav.page(page.id)}
                                 {badgeFor(page.id)}
                               </span>
                               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -346,7 +349,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                                 onClick={() => goTo(page.id, section.id)}
                                 className="flex w-full items-center pe-5 ps-12 py-2 text-start text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                               >
-                                <span className="truncate">{section.title}</span>
+                                <span className="truncate">{nav.section(page.id, section.id)}</span>
                               </button>
                             ))}
                           </div>
@@ -357,7 +360,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                 </div>
                 {(showSessionLinks || !authenticated) && (
                   <div className="border-t border-border px-2 py-2">
-                    {showSessionLinks ? sessionLinks(true) : <AdminSessionLinksSkeleton mobile />}
+                    {showSessionLinks ? sessionLinks(true) : <AdminSessionLinksSkeleton mobile labels={sessionLabels} />}
                   </div>
                 )}
                 <div className="border-t border-border px-2 py-2"><AboutFooter /></div>
@@ -429,7 +432,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                           )}
                         >
                           <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-accent-foreground' : 'text-muted-foreground')} />
-                          <span className="truncate">{page.label}</span>
+                          <span className="truncate">{nav.page(page.id)}</span>
                           {badgeFor(page.id)}
                         </AdminLink>
                         {sections.map((section) => (
@@ -439,7 +442,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                             onClick={() => goTo(page.id, section.id)}
                             className="w-full rounded-md py-1.5 pe-3 ps-9 text-start text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                           >
-                            <span className="block truncate">{section.title}</span>
+                            <span className="block truncate">{nav.section(page.id, section.id)}</span>
                           </button>
                         ))}
                       </div>
@@ -454,7 +457,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
             {/* Held in place while the session is checked, as the boot skeleton draws them. */}
             {(showSessionLinks || !authenticated) && (
               <div className="space-y-0.5 px-1 py-1">
-                {showSessionLinks ? sessionLinks(false) : <AdminSessionLinksSkeleton mobile={false} />}
+                {showSessionLinks ? sessionLinks(false) : <AdminSessionLinksSkeleton mobile={false} labels={sessionLabels} />}
               </div>
             )}
             <AboutFooter />
@@ -464,7 +467,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
         <main className="flex min-w-0 flex-1 flex-col">
           {/* Only for the window's controls: the sidebar says which page is open. */}
           <div data-window-only="" aria-hidden="true" className="h-14 box-content shrink-0 items-center border-b border-border px-6 text-sm font-semibold">
-            <span className="truncate">{pageName ?? 'Admin'}</span>
+            <span className="truncate">{pageName ?? tSidebar('admin')}</span>
           </div>
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-3xl px-6 py-6">

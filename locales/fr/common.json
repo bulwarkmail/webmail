@@ -8779,5 +8779,241 @@
   "admin_access": {
     "label": "Les superutilisateurs de ce serveur peuvent ouvrir le tableau de bord d’administration",
     "help": "Les superutilisateurs de ce serveur se connectent au tableau de bord d’administration sans le mot de passe administrateur, comme ceux du serveur JMAP principal. N’activez cette option que pour un serveur que vous gérez vous-même."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Utilisateurs",
+        "extensions": "Extensions",
+        "system": "Système"
+      },
+      "labels": {
+        "dashboard": "Vue d'ensemble",
+        "settings": "Serveur",
+        "auth": "Authentification",
+        "branding": "Image de marque",
+        "policy": "Fonctions et paramètres",
+        "organisation": "Domaines et groupes",
+        "org-signatures": "Signatures",
+        "org-templates": "Modèles",
+        "org-security": "Sécurité",
+        "org-sharing": "Partage",
+        "org-labels": "Classification",
+        "org-proofreading": "Correction",
+        "org-team-mailboxes": "Boîtes d'équipe",
+        "org-calendars": "Calendriers",
+        "org-notices": "Avis",
+        "org-devices": "Appareils",
+        "plugins": "Plugins",
+        "themes": "Thèmes",
+        "marketplace": "Catalogue",
+        "version": "Mises à jour",
+        "telemetry": "Statistiques d'usage",
+        "monitoring": "Supervision",
+        "logs": "Journal d'audit"
+      },
+      "descriptions": {
+        "dashboard": "Ce que fait tourner ce Bulwark et ce qui demande votre attention",
+        "settings": "Comment ce Bulwark se connecte et ce que propose la page de connexion",
+        "auth": "OAuth, authentification unique, accès admin et sécurité des sessions",
+        "branding": "Logos, couleurs et informations sur l'entreprise, par domaine si besoin",
+        "policy": "Les fonctions dont disposent les utilisateurs, les paramètres qu'ils peuvent modifier et leurs valeurs de départ, pour tout le monde ou pour un domaine ou un groupe",
+        "organisation": "Donner leurs propres paramètres à certains domaines ou groupes, voir ce qui s'applique à un utilisateur et garder la politique dans un seul fichier",
+        "org-signatures": "La signature et la mention légale que porte chaque message",
+        "org-templates": "Les modèles que tout utilisateur peut choisir, et ce que les utilisateurs peuvent garder pour eux",
+        "org-security": "Avertissements pour le courrier venant de l'extérieur de l'organisation ou y partant, signalements d'hameçonnage, délais de déconnexion et connexions extérieures",
+        "org-sharing": "Étiquettes dans les boîtes partagées, délégués et récupération des éléments supprimés",
+        "org-labels": "Des classifications comme Interne ou Confidentiel que les utilisateurs choisissent en écrivant et qui arrivent avec le message",
+        "org-proofreading": "Vérification de l'orthographe et de la grammaire pendant la rédaction : obligatoire, désactivée ou au choix de l'utilisateur",
+        "org-team-mailboxes": "Notes et attribution dans les boîtes qu'un groupe partage",
+        "org-calendars": "Calendriers d'entreprise visibles par tous les utilisateurs, partage des disponibilités et absence dans le calendrier",
+        "org-notices": "Une annonce dans toutes les applications, et combien de temps la Corbeille et le Spam conservent le courrier",
+        "org-devices": "Ce que les utilisateurs peuvent enregistrer, imprimer ou conserver sur leurs appareils",
+        "plugins": "Plugins installés pour tous les utilisateurs, et ce que les utilisateurs peuvent installer eux-mêmes",
+        "themes": "Thèmes installés pour tous les utilisateurs, valeurs par défaut et ce que les utilisateurs peuvent choisir",
+        "marketplace": "Plugins et thèmes du répertoire d'extensions",
+        "version": "La version en cours et la vérification horaire des mises à jour",
+        "telemetry": "Le signal quotidien anonyme, désactivé tant que vous ne l'activez pas",
+        "monitoring": "Rapports d'erreurs, métriques, contrôles de santé et traçage pour vos propres outils",
+        "logs": "Qui a modifié quoi dans ce panneau, et quand"
+      },
+      "sections": {
+        "settings": {
+          "general": "Général",
+          "login": "Page de connexion",
+          "servers": "Serveurs JMAP",
+          "wopi": "Édition de documents",
+          "bimi": "Logos de marque",
+          "sender-check": "Vérification de l'expéditeur",
+          "logging": "Journalisation",
+          "sync": "Synchronisation des paramètres"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Authentification unique",
+          "admin-access": "Accès admin",
+          "session": "Session et sécurité"
+        },
+        "branding": {
+          "scope": "Portée",
+          "images": "Images et logos",
+          "pwa": "Progressive Web App",
+          "company": "Informations sur l'entreprise"
+        },
+        "policy": {
+          "features": "Fonctions",
+          "push-relays": "Relais push",
+          "recipient-directory": "Annuaire des destinataires",
+          "sidebar-apps": "Applications par défaut de la barre latérale",
+          "restrictions": "Paramètres verrouillés"
+        },
+        "organisation": {
+          "scopes": "Domaines et groupes",
+          "effective": "Politique effective",
+          "policy-file": "Fichier de politique"
+        },
+        "org-signatures": {
+          "signature": "Signature",
+          "details": "Informations utilisateur",
+          "disclaimer": "Mention légale"
+        },
+        "org-templates": {
+          "library": "Bibliothèque de l'organisation",
+          "user-templates": "Modèles personnels et d'équipe",
+          "vacation-templates": "Réponses d'absence"
+        },
+        "org-security": {
+          "external": "Courrier externe",
+          "phishing": "Signalements d'hameçonnage",
+          "sessions": "Sessions",
+          "third-party": "Trafic vers des tiers"
+        },
+        "org-sharing": {
+          "shared-tags": "Étiquettes partagées",
+          "delegates": "Délégués",
+          "recovery": "Récupérer des éléments supprimés"
+        },
+        "org-labels": {
+          "labels": "Classifications"
+        },
+        "org-proofreading": {
+          "proofreading": "Correction"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Boîtes d'équipe"
+        },
+        "org-calendars": {
+          "company-calendars": "Calendriers d'entreprise",
+          "free-busy": "Partage des disponibilités",
+          "out-of-office": "Absence"
+        },
+        "org-notices": {
+          "announcement": "Annonce",
+          "retention": "Corbeille et spam"
+        },
+        "org-devices": {
+          "devices": "Téléchargements, impression et notifications",
+          "offline": "Mode hors ligne",
+          "registered": "Appareils enregistrés"
+        },
+        "plugins": {
+          "policy": "Plugins pour les utilisateurs",
+          "approvals": "Demandes d'approbation",
+          "installed": "Plugins installés"
+        },
+        "themes": {
+          "installed": "Thèmes installés",
+          "policy": "Politique des thèmes",
+          "offered": "Proposés aux utilisateurs"
+        },
+        "version": {
+          "status": "État",
+          "schedule": "Planification",
+          "source": "Source"
+        },
+        "telemetry": {
+          "status": "État",
+          "accounts": "Activité des comptes",
+          "endpoint": "Point de terminaison",
+          "payload": "Aperçu des données"
+        },
+        "monitoring": {
+          "errors": "Rapports d'erreurs",
+          "errors-today": "Erreurs du jour",
+          "metrics": "Métriques",
+          "health": "Contrôles de santé",
+          "tracing": "Traçage"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Changer le mot de passe",
+      "sign_out": "Se déconnecter de l'administration",
+      "no_results": "Aucun résultat",
+      "read_only_title": "La configuration est en lecture seule",
+      "read_only_body": "ADMIN_CONFIG_READONLY est défini : vous pouvez consulter les paramètres ici, mais pas enregistrer de modifications. Modifiez-les plutôt dans les fichiers de configuration montés ou dans l'environnement.",
+      "pending_approvals": "{count, plural, one {# plugin en attente d'approbation} other {# plugins en attente d'approbation}}",
+      "loading_panel": "Chargement de l'administration…",
+      "auth_failed": "Échec de l'authentification admin"
+    },
+    "common": {
+      "revert": "Rétablir la valeur par défaut",
+      "source_env": "Défini dans l'environnement",
+      "source_admin": "Défini dans ce panneau",
+      "on": "Activé",
+      "off": "Désactivé",
+      "unsaved_changes": "Modifications non enregistrées",
+      "discard": "Abandonner",
+      "save_changes": "Enregistrer les modifications"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET n'est pas défini ou utilise une valeur par défaut. Les sessions ne sont pas sûres.",
+      "warning_admin_password": "ADMIN_PASSWORD est encore défini dans les variables d'environnement. Supprimez-le, le hachage est désormais stocké de façon sûre.",
+      "accounts": "Comptes",
+      "active_this_week": "Actifs cette semaine : {count}",
+      "plugins": "Plugins",
+      "awaiting_approval": "En attente d'approbation : {count}",
+      "themes": "Thèmes",
+      "version": "Version",
+      "up_to_date": "À jour",
+      "update_available": "v{version} disponible",
+      "server": "Serveur",
+      "application": "Application",
+      "storage": "Stockage",
+      "storage_local": "Fichiers locaux sur ce serveur",
+      "storage_unreachable": "Stockage partagé, injoignable",
+      "storage_shared": "{count, plural, one {Stockage partagé, # instance s'est signalée dans la dernière minute} other {Stockage partagé, # instances se sont signalées dans la dernière minute}}",
+      "jmap_server": "Serveur JMAP",
+      "last_login": "Dernière connexion admin",
+      "never": "Jamais",
+      "settings_sync": "Synchronisation des paramètres",
+      "settings_sync_description": "Synchronise les paramètres des utilisateurs entre appareils",
+      "oauth": "OAuth",
+      "oauth_description": "Fournisseur d'authentification OAuth",
+      "stalwart": "Intégration Stalwart",
+      "stalwart_description": "Fonctions du serveur de messagerie Stalwart",
+      "recent_activity": "Activité récente",
+      "no_activity": "Aucune activité enregistrée pour l'instant",
+      "all_entries": "Toutes les entrées"
+    },
+    "org": {
+      "applies_to": "S'applique à",
+      "everyone": "Tout le monde",
+      "manage_scopes": "Gérer les domaines et les groupes",
+      "scope_note": "Les modifications ici ne s'appliquent qu'à {scope}. Les paramètres que cette portée ne modifie pas viennent de Tout le monde.",
+      "matches_nobody": "ne correspond encore à personne",
+      "everyone_value": "Tout le monde :",
+      "inherited_value": "De Tout le monde :",
+      "use_everyone": "Utiliser la valeur de Tout le monde",
+      "lock": "Verrouiller",
+      "hide": "Masquer",
+      "restriction_hidden": "masqué",
+      "restriction_locked": "verrouillé",
+      "restriction_limited": "limité à {values}",
+      "restriction_free": "au choix des utilisateurs",
+      "loading": "Chargement",
+      "save": "Enregistrer",
+      "save_note": "Les utilisateurs reçoivent la modification sous 15 minutes"
+    }
   }
 }

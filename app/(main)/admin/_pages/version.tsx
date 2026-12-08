@@ -16,9 +16,10 @@ import { EmptyState } from '@/components/admin/empty-state';
 import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus, UpdateSeverity } from '@/lib/version-check/types';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface VersionAdminStatus {
   current: string;
@@ -33,7 +34,6 @@ interface VersionAdminStatus {
   status: UpdateStatus | null;
 }
 
-const PAGE = adminPageDef('version');
 
 function timeAgo(iso: string | null): string {
   if (!iso) return 'never';
@@ -64,6 +64,7 @@ function severityChip(severity: UpdateSeverity): { label: string; tone: BadgeTon
 }
 
 export function VersionPage() {
+  const nav = useAdminNavText();
   const [data, setData] = useState<VersionAdminStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
@@ -104,8 +105,8 @@ export function VersionPage() {
 
   const header = (
     <AdminPageHeader
-      title={PAGE.label}
-      description={PAGE.description}
+      title={nav.page('version')}
+      description={nav.description('version')}
       actions={(
         <Button type="button" size="sm" className="gap-2" disabled={checking || loading} onClick={() => void checkNow()}>
           {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
@@ -149,7 +150,7 @@ export function VersionPage() {
 
 
       <div className="space-y-10">
-        <SettingsSection id="status" title="Status">
+        <SettingsSection id="status" title={nav.section('version', 'status')}>
           <SettingItem label="Severity">
             <Badge tone={chip.tone} icon={<ChipIcon className="h-3 w-3" />}>{chip.label}</Badge>
           </SettingItem>
@@ -179,7 +180,7 @@ export function VersionPage() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="schedule" title="Schedule" description="Hourly polling with ±5 minute jitter.">
+        <SettingsSection id="schedule" title={nav.section('version', 'schedule')} description="Hourly polling with ±5 minute jitter.">
           <SettingItem label="Last checked">
             <span className="text-sm text-foreground">{timeAgo(data.lastCheckedAt)}</span>
           </SettingItem>
@@ -198,7 +199,7 @@ export function VersionPage() {
 
         <SettingsSection
           id="source"
-          title="Source"
+          title={nav.section('version', 'source')}
           description="Hourly check against the Bulwark version server. Severity is decided server-side and disable with BULWARK_UPDATE_CHECK=off."
         >
           <SettingItem

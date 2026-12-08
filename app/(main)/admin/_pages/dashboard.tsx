@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { SettingsSection, SettingItem } from '@/components/settings/settings-section';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -9,10 +10,11 @@ import { AdminList, AdminListRow } from '@/components/admin/list';
 import { Badge } from '@/components/admin/badge';
 import type { AuditEntry } from '@/lib/admin/types';
 import { formatAuditDetail } from '@/lib/admin/audit-format';
-import { adminPageDef, adminPath } from '@/lib/admin/admin-nav';
+import { adminPath } from '@/lib/admin/admin-nav';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus } from '@/lib/version-check/types';
 import { cn } from '@/lib/utils';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface AdminStatus {
   enabled: boolean;
@@ -41,14 +43,15 @@ interface InstancesData {
   instances: number | null;
 }
 
+/** admin.dashboard in the catalog. */
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
 /** The storage line: which store, and how many instances share it (#1066). */
-export function storageSummary(data: InstancesData | null): { value: string; description?: string } {
+export function storageSummary(data: InstancesData | null, t: Translate): { value: string; description?: string } {
   if (!data) return { value: '-' };
-  if (data.mode === 'local') return { value: 'Local files on this server' };
-  const count = data.instances === null
-    ? 'store unreachable'
-    : `${data.instances} ${data.instances === 1 ? 'instance' : 'instances'} checked in during the last minute`;
-  return { value: `Shared store, ${count}`, description: data.location };
+  if (data.mode === 'local') return { value: t('storage_local') };
+  const value = data.instances === null ? t('storage_unreachable') : t('storage_shared', { count: data.instances });
+  return { value, description: data.location };
 }
 
 /**
@@ -56,16 +59,17 @@ export function storageSummary(data: InstancesData | null): { value: string; des
  * there is something to install: latest can be older than what runs here, right
  * after a release or on a beta. A version the server doesn't know gets no line.
  */
-export function versionSummary(version: VersionData | null): { text?: string; tone: StatTone } {
+export function versionSummary(version: VersionData | null, t: Translate): { text?: string; tone: StatTone } {
   if (!version || version.status?.severity === 'unknown') return { tone: 'muted' };
   const { updateAvailable, latest, severity } = version.status ?? {};
-  if (!updateAvailable || !latest) return { text: 'Up to date', tone: 'muted' };
-  return { text: `v${latest} available`, tone: severity === 'security' || severity === 'deprecated' ? 'danger' : 'warning' };
+  if (!updateAvailable || !latest) return { text: t('up_to_date'), tone: 'muted' };
+  return { text: t('update_available', { version: latest }), tone: severity === 'security' || severity === 'deprecated' ? 'danger' : 'warning' };
 }
 
-const PAGE = adminPageDef('dashboard');
 
 export function DashboardPage() {
+  const nav = useAdminNavText();
+  const t = useTranslations('admin.dashboard');
   const [status, setStatus] = useState<AdminStatus | null>(null);
   const [recentActivity, setRecentActivity] = useState<AuditEntry[]>([]);
   const [config, setConfig] = useState<ConfigData | null>(null);
@@ -143,25 +147,25 @@ export function DashboardPage() {
       // Server redacts the raw value for sensitive keys; rely on hasValue,
       // which is false when unset or matching a known placeholder default.
       if (!sessionSecret?.hasValue) {
-        w.push('SESSION_SECRET is not set or using a default value. Sessions are insecure.');
+        w.push(t('warning_session_secret'));
       }
       const adminPassword = sources?.adminPassword;
       if (adminPassword?.value && adminPassword.source === 'env') {
-        w.push('ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.');
+        w.push(t('warning_admin_password'));
       }
     }
     setWarnings(w);
   }
 
-  const storage = storageSummary(instances);
+  const storage = storageSummary(instances, t);
   const jmapUrl = config?.jmapServerUrl || '-';
   const jmapHostname = jmapUrl !== '-' ? (() => { try { return new URL(jmapUrl).hostname; } catch { return jmapUrl; } })() : '-';
 
-  const versionSub = versionSummary(version);
+  const versionSub = versionSummary(version, t);
 
   return (
     <div>
-      <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+      <AdminPageHeader title={nav.page('dashboard')} description={nav.description('dashboard')} />
 
       <div className="space-y-10">
         {warnings.length > 0 && (
@@ -177,20 +181,20 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile
-            label="Accounts"
+            label={t('accounts')}
             value={accountCounts?.total ?? '-'}
-            sub={accountCounts ? `${accountCounts.active7d} active this week` : undefined}
+            sub={accountCounts ? t('active_this_week', { count: accountCounts.active7d }) : undefined}
           />
           <StatTile
-            label="Plugins"
+            label={t('plugins')}
             value={pluginCount}
             href={adminPath('plugins')}
-            sub={pendingApprovals > 0 ? `${pendingApprovals} awaiting approval` : undefined}
+            sub={pendingApprovals > 0 ? t('awaiting_approval', { count: pendingApprovals }) : undefined}
             subTone="warning"
           />
-          <StatTile label="Themes" value={themeCount} href={adminPath('themes')} />
+          <StatTile label={t('themes')} value={themeCount} href={adminPath('themes')} />
           <StatTile
-            label="Version"
+            label={t('version')}
             value={version?.current ?? '-'}
             href={adminPath('version')}
             sub={versionSub.text}
@@ -198,35 +202,35 @@ export function DashboardPage() {
           />
         </div>
 
-        <SettingsSection id="server" title="Server">
-          <SettingItem label="Application">
+        <SettingsSection id="server" title={t('server')}>
+          <SettingItem label={t('application')}>
             <span className="text-sm text-foreground">{config?.appName || '-'}</span>
           </SettingItem>
-          <SettingItem label="Storage" description={storage.description}>
+          <SettingItem label={t('storage')} description={storage.description}>
             <span className="text-sm text-foreground">{storage.value}</span>
           </SettingItem>
-          <SettingItem label="JMAP server" description={jmapUrl !== '-' ? jmapUrl : undefined}>
+          <SettingItem label={t('jmap_server')} description={jmapUrl !== '-' ? jmapUrl : undefined}>
             <span className="text-sm text-foreground">{jmapHostname}</span>
           </SettingItem>
-          <SettingItem label="Last admin login">
+          <SettingItem label={t('last_login')}>
             <span className="text-sm text-foreground">
-              {status?.lastLogin ? new Date(status.lastLogin).toLocaleString() : 'Never'}
+              {status?.lastLogin ? new Date(status.lastLogin).toLocaleString() : t('never')}
             </span>
           </SettingItem>
-          <SettingItem label="Settings sync" description="Synchronize user settings across devices">
+          <SettingItem label={t('settings_sync')} description={t('settings_sync_description')}>
             <OnOff on={!!config?.settingsSyncEnabled} />
           </SettingItem>
-          <SettingItem label="OAuth" description="OAuth authentication provider">
+          <SettingItem label={t('oauth')} description={t('oauth_description')}>
             <OnOff on={!!config?.oauthEnabled} />
           </SettingItem>
-          <SettingItem label="Stalwart integration" description="Stalwart mail server features">
+          <SettingItem label={t('stalwart')} description={t('stalwart_description')}>
             <OnOff on={config?.stalwartFeaturesEnabled !== false} />
           </SettingItem>
         </SettingsSection>
 
-        <SettingsSection id="activity" title="Recent activity">
+        <SettingsSection id="activity" title={t('recent_activity')}>
           {recentActivity.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">No activity recorded yet</p>
+            <p className="py-4 text-sm text-muted-foreground">{t('no_activity')}</p>
           ) : (
             <AdminList>
               {recentActivity.map((entry, i) => (
@@ -240,7 +244,7 @@ export function DashboardPage() {
             </AdminList>
           )}
           <AdminLink href={adminPath('logs')} className="inline-block text-sm font-medium text-primary hover:underline">
-            All entries
+            {t('all_entries')}
           </AdminLink>
         </SettingsSection>
       </div>
@@ -285,5 +289,6 @@ function StatTile({ label, value, sub, subTone = 'muted', href }: StatTileProps)
 }
 
 function OnOff({ on }: { on: boolean }) {
-  return <Badge tone={on ? 'success' : 'muted'}>{on ? 'On' : 'Off'}</Badge>;
+  const t = useTranslations('admin.common');
+  return <Badge tone={on ? 'success' : 'muted'}>{t(on ? 'on' : 'off')}</Badge>;
 }

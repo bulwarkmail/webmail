@@ -25,8 +25,10 @@ import { offerToTurnOnPlugins, turnOnNote } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
 import { useExtensionIcons } from './use-extension-icons';
 import type { ExtensionEntry } from './extension-detail';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 export function PluginsPage() {
+  const nav = useAdminNavText();
   const [plugins, setPlugins] = useState<ExtensionEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -216,7 +218,7 @@ export function PluginsPage() {
       <ConfirmDialog {...confirmProps} />
 
       <div className="space-y-10">
-        <SettingsSection id="policy" title="Plugins for users" description="Whether plugins run for users at all, and what users may install themselves.">
+        <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description="Whether plugins run for users at all, and what users may install themselves.">
           {!pluginsEnabled && (
             <div role="status" data-testid="plugins-off-banner" className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 p-3">
               <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
@@ -245,7 +247,7 @@ export function PluginsPage() {
 
         <SettingsSection
           id="installed"
-          title="Installed plugins"
+          title={nav.section('plugins', 'installed')}
           description={loading || plugins.length === 0 ? undefined : `${enabledCount} of ${plugins.length} on. The switch turns a plugin on or off for everyone; open one to choose whether users can turn it off.`}
         >
           {loading ? (

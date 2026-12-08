@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
-import { adminPageDef } from '@/lib/admin/admin-nav';
+
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_OAUTH_SCOPES } from '@/lib/oauth/scopes';
 import { oauthSetupSuccessMessage } from '@/lib/admin/oauth-setup-message';
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { AdminAccountsSection, type AdminAccountServerOption } from './_admin-accounts-section';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface ConfigEntry {
   // Sensitive keys (sessionSecret, oauthClientSecret) come back with
@@ -31,9 +32,9 @@ interface ConfigEntry {
   hasValue?: boolean;
 }
 
-const PAGE = adminPageDef('auth');
 
 export function AuthPage() {
+  const nav = useAdminNavText();
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [edits, setEdits] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
@@ -221,7 +222,7 @@ export function AuthPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+        <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
         <AdminBodySkeleton status="Loading" />
       </div>
     );
@@ -229,7 +230,7 @@ export function AuthPage() {
 
   return (
     <div>
-      <AdminPageHeader title={PAGE.label} description={PAGE.description} />
+      <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
 
       {/* The shared dialog: focus moved in and given back, Tab kept inside,
           Escape and an outside click close it unless setup is running. */}
@@ -370,7 +371,7 @@ export function AuthPage() {
       <div className="space-y-10">
         <SectionNav />
 
-        <SettingsSection id="oauth" title="OAuth / OpenID Connect" term="oauth">
+        <SettingsSection id="oauth" title={nav.section('auth', 'oauth')} term="oauth">
           <SettingItem
             label="Set up with Stalwart"
             description="Registers an OAuth client on the connected Stalwart server, generates a client secret, and saves the settings here. Requires your Stalwart account to have admin permissions."
@@ -409,7 +410,7 @@ export function AuthPage() {
           <ConfigTextItem label="Resource" description="RFC 8707 resource indicator sent with the authorization request, for providers that issue access tokens per API (Pocket ID, for example). The token's audience is then this resource, usually the mail server's URL. Must be an absolute URI without a fragment. Not sent when signing in to a server entry with its own provider." configKey="oauthResource" value={currentValue('oauthResource') as string} source={config.oauthResource?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://mail.example.com" wide />
         </SettingsSection>
 
-        <SettingsSection id="sso" title="Single sign-on">
+        <SettingsSection id="sso" title={nav.section('auth', 'sso')}>
           <ConfigToggleItem label="Auto SSO" description="Automatically redirect to SSO provider on load" configKey="autoSsoEnabled" value={currentValue('autoSsoEnabled') as boolean} source={config.autoSsoEnabled?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigToggleItem label="End provider session on sign-out" description="Signing out of an SSO account also signs out of the identity provider, when it advertises an end_session_endpoint or a logout URL is set below. Turn off if the provider is shared with apps that should stay signed in." configKey="oauthEndSession" value={currentValue('oauthEndSession') as boolean} source={config.oauthEndSession?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigToggleItem label="Revoke tokens on sign-out" description="Signing out asks the identity provider to revoke Bulwark's refresh token. On Stalwart 1.0 this also removes Bulwark from the user's connected applications, so the next sign-in asks for consent again. Turn off to keep the consent; the token then stays valid at the provider until it expires." configKey="oauthRevokeOnSignOut" value={currentValue('oauthRevokeOnSignOut') as boolean} source={config.oauthRevokeOnSignOut?.source} onChange={handleChange} onRevert={handleRevert} />
@@ -417,7 +418,7 @@ export function AuthPage() {
           <ConfigTextItem label="Post-logout redirect URI" description="Where the provider sends users after signing them out. Register it with the provider as a post-logout redirect URI first, or it will refuse the logout. Leave blank to stay on the provider's signed-out page. Set up with Stalwart registers and fills in this webmail's login page when it is empty." configKey="oauthPostLogoutRedirectUri" value={currentValue('oauthPostLogoutRedirectUri') as string} source={config.oauthPostLogoutRedirectUri?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://mail.example.com/en/login" wide />
         </SettingsSection>
 
-        <SettingsSection id="admin-access" title="Admin access">
+        <SettingsSection id="admin-access" title={nav.section('auth', 'admin-access')}>
           <ConfigSelectItem
             label="Stalwart admin accounts"
             description="What a Stalwart admin account grants in this dashboard. “Automatic” signs Stalwart admins in without the admin password; “Password required” keeps the shield but asks for the admin password; “Off” ignores Stalwart admin status entirely. The last two need an admin password to be configured."
@@ -442,7 +443,7 @@ export function AuthPage() {
           />
         </SettingsSection>
 
-        <SettingsSection id="session" title="Session and security">
+        <SettingsSection id="session" title={nav.section('auth', 'session')}>
           <ConfigSelectItem label="Cookie SameSite" description="When the browser sends the sign-in cookies with requests from other sites. Lax suits most setups; None is needed when Bulwark is embedded in another site, and Strict blocks links into Bulwark from elsewhere." configKey="cookieSameSite" value={currentValue('cookieSameSite') as string} source={config.cookieSameSite?.source} options={['lax', 'strict', 'none']} onChange={handleChange} onRevert={handleRevert} />
           <ConfigTextItem label="Allowed frame ancestors" configKey="allowedFrameAncestors" value={currentValue('allowedFrameAncestors') as string} source={config.allowedFrameAncestors?.source} onChange={handleChange} onRevert={handleRevert} placeholder="'none' or https://..." wide />
           <ConfigTextItem label="Parent origin" description="For embedded mode communication" configKey="parentOrigin" value={currentValue('parentOrigin') as string} source={config.parentOrigin?.source} onChange={handleChange} onRevert={handleRevert} />

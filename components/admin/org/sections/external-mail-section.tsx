@@ -11,6 +11,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { EXTERNAL_MAIL_WARNING_PLUGIN_ID } from '@/lib/plugin-sandbox/host-features';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 /** The first release of the plugin core took over from that steps back on its own. */
 export const PLUGIN_STEPS_BACK_FROM = '1.6.0';
@@ -52,6 +53,7 @@ const onOff = (v: boolean) => (v ? 'on' : 'off');
  * hand-over from the External Mail Warning plugin.
  */
 export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const senderLabel = draft.orgValue('externalMail', 'senderLabel');
   const recipientWarning = draft.orgValue('externalMail', 'recipientWarning');
   const domains = draft.orgValue('externalMail', 'domains');
@@ -104,7 +106,7 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="external"
-      title="External mail"
+      title={nav.section('org-security', 'external')}
       description="Label mail from senders outside the organisation and confirm before sending outside it. Both are off until you turn them on."
     >
       <SettingItem label="Label external senders" description="Shows an “External” chip next to the sender of mail from outside the organisation.">

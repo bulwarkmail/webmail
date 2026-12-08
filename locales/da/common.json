@@ -8779,5 +8779,241 @@
   "admin_access": {
     "label": "Superbrugere på denne server må åbne administrationspanelet",
     "help": "Superbrugere på denne server logger ind på administrationspanelet uden administratoradgangskoden, ligesom dem på JMAP-hovedserveren. Slå det kun til for en server, du selv driver."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Brugere",
+        "extensions": "Udvidelser",
+        "system": "System"
+      },
+      "labels": {
+        "dashboard": "Oversigt",
+        "settings": "Server",
+        "auth": "Godkendelse",
+        "branding": "Branding",
+        "policy": "Funktioner og indstillinger",
+        "organisation": "Domæner og grupper",
+        "org-signatures": "Signaturer",
+        "org-templates": "Skabeloner",
+        "org-security": "Sikkerhed",
+        "org-sharing": "Deling",
+        "org-labels": "Klassificering",
+        "org-proofreading": "Korrektur",
+        "org-team-mailboxes": "Teampostkasser",
+        "org-calendars": "Kalendere",
+        "org-notices": "Meddelelser",
+        "org-devices": "Enheder",
+        "plugins": "Plugins",
+        "themes": "Temaer",
+        "marketplace": "Markedsplads",
+        "version": "Opdateringer",
+        "telemetry": "Brugsstatistik",
+        "monitoring": "Overvågning",
+        "logs": "Revisionslog"
+      },
+      "descriptions": {
+        "dashboard": "Hvad denne Bulwark kører, og hvad der kræver opmærksomhed",
+        "settings": "Hvordan denne Bulwark forbinder, og hvad loginsiden tilbyder",
+        "auth": "OAuth, single sign-on, admin-adgang og sessionssikkerhed",
+        "branding": "Logoer, farver og firmaoplysninger, pr. domæne hvis nødvendigt",
+        "policy": "Hvilke funktioner brugerne får, hvilke indstillinger de må ændre, og hvad de starter med, for alle eller for et domæne eller en gruppe",
+        "organisation": "Giv nogle domæner eller grupper deres egne indstillinger, se hvad der gælder for en bruger, og hold politikken i én fil",
+        "org-signatures": "Den signatur og ansvarsfraskrivelse, som hver besked har med",
+        "org-templates": "Skabeloner, som alle brugere kan vælge, og hvad brugerne selv må beholde",
+        "org-security": "Advarsler om mail til og fra modtagere uden for organisationen, phishingrapporter, logudtider og forbindelser udadtil",
+        "org-sharing": "Tags i delte postkasser, stedfortrædere og gendannelse af slettede elementer",
+        "org-labels": "Mærkater som Intern eller Fortrolig, som brugerne vælger, når de skriver, og som følger med beskeden",
+        "org-proofreading": "Stave- og grammatikkontrol, mens brugerne skriver: påkrævet, slået fra eller efter eget valg",
+        "org-team-mailboxes": "Noter og tildeling i postkasser, som en gruppe deler",
+        "org-calendars": "Firmakalendere, som alle brugere ser, deling af ledig/optaget og fravær i kalenderen",
+        "org-notices": "En meddelelse på tværs af apps, og hvor længe Papirkurv og Spam gemmer mail",
+        "org-devices": "Hvad brugerne må gemme, udskrive eller beholde på deres enheder",
+        "plugins": "Plugins installeret for alle brugere, og hvad brugerne selv må installere",
+        "themes": "Temaer installeret for alle brugere, standarder og hvad brugerne må vælge",
+        "marketplace": "Plugins og temaer fra udvidelseskataloget",
+        "version": "Den kørende version og opdateringstjekket hver time",
+        "telemetry": "Det anonyme daglige statussignal, slået fra, medmindre du slår det til",
+        "monitoring": "Fejlrapporter, målinger, sundhedstjek og sporing til dine egne værktøjer",
+        "logs": "Hvem der ændrede hvad i dette panel, og hvornår"
+      },
+      "sections": {
+        "settings": {
+          "general": "Generelt",
+          "login": "Loginside",
+          "servers": "JMAP-servere",
+          "wopi": "Dokumentredigering",
+          "bimi": "Brandlogoer",
+          "sender-check": "Afsendertjek",
+          "logging": "Logning",
+          "sync": "Indstillingssynkronisering"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Single sign-on",
+          "admin-access": "Admin-adgang",
+          "session": "Session og sikkerhed"
+        },
+        "branding": {
+          "scope": "Omfang",
+          "images": "Billeder og logoer",
+          "pwa": "Progressive Web App",
+          "company": "Firmaoplysninger"
+        },
+        "policy": {
+          "features": "Funktioner",
+          "push-relays": "Push-relæer",
+          "recipient-directory": "Modtagerkatalog",
+          "sidebar-apps": "Standardapps i sidepanelet",
+          "restrictions": "Låste indstillinger"
+        },
+        "organisation": {
+          "scopes": "Domæner og grupper",
+          "effective": "Gældende politik",
+          "policy-file": "Politikfil"
+        },
+        "org-signatures": {
+          "signature": "Signatur",
+          "details": "Brugeroplysninger",
+          "disclaimer": "Ansvarsfraskrivelse"
+        },
+        "org-templates": {
+          "library": "Organisationens bibliotek",
+          "user-templates": "Personlige skabeloner og teamskabeloner",
+          "vacation-templates": "Fraværssvar"
+        },
+        "org-security": {
+          "external": "Ekstern mail",
+          "phishing": "Phishingrapporter",
+          "sessions": "Sessioner",
+          "third-party": "Trafik til tredjeparter"
+        },
+        "org-sharing": {
+          "shared-tags": "Delte tags",
+          "delegates": "Stedfortrædere",
+          "recovery": "Gendan slettede elementer"
+        },
+        "org-labels": {
+          "labels": "Klassificeringsmærkater"
+        },
+        "org-proofreading": {
+          "proofreading": "Korrektur"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Teampostkasser"
+        },
+        "org-calendars": {
+          "company-calendars": "Firmakalendere",
+          "free-busy": "Deling af ledig/optaget",
+          "out-of-office": "Fravær"
+        },
+        "org-notices": {
+          "announcement": "Meddelelse",
+          "retention": "Papirkurv og Spam"
+        },
+        "org-devices": {
+          "devices": "Download, udskrivning og notifikationer",
+          "offline": "Offlinetilstand",
+          "registered": "Registrerede enheder"
+        },
+        "plugins": {
+          "policy": "Plugins for brugere",
+          "approvals": "Anmodninger om godkendelse",
+          "installed": "Installerede plugins"
+        },
+        "themes": {
+          "installed": "Installerede temaer",
+          "policy": "Temapolitik",
+          "offered": "Tilbudt til brugerne"
+        },
+        "version": {
+          "status": "Status",
+          "schedule": "Tidsplan",
+          "source": "Kilde"
+        },
+        "telemetry": {
+          "status": "Status",
+          "accounts": "Kontoaktivitet",
+          "endpoint": "Endpoint",
+          "payload": "Forhåndsvisning af data"
+        },
+        "monitoring": {
+          "errors": "Fejlrapportering",
+          "errors-today": "Fejl i dag",
+          "metrics": "Målinger",
+          "health": "Sundhedstjek",
+          "tracing": "Sporing"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Skift adgangskode",
+      "sign_out": "Log ud af administrationen",
+      "no_results": "Intet matcher",
+      "read_only_title": "Konfigurationen er skrivebeskyttet",
+      "read_only_body": "ADMIN_CONFIG_READONLY er sat, så du kan se indstillingerne her, men ikke gemme ændringer. Ret dem i stedet i de monterede konfigurationsfiler eller i miljøet.",
+      "pending_approvals": "{count, plural, one {# plugin venter på godkendelse} other {# plugins venter på godkendelse}}",
+      "loading_panel": "Indlæser administrationspanelet…",
+      "auth_failed": "Admin-godkendelse mislykkedes"
+    },
+    "common": {
+      "revert": "Nulstil til standard",
+      "source_env": "Sat i miljøet",
+      "source_admin": "Sat i dette panel",
+      "on": "Til",
+      "off": "Fra",
+      "unsaved_changes": "Ikke-gemte ændringer",
+      "discard": "Kassér",
+      "save_changes": "Gem ændringer"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET er ikke sat eller bruger en standardværdi. Sessionerne er ikke sikre.",
+      "warning_admin_password": "ADMIN_PASSWORD er stadig sat i miljøvariablerne. Fjern den, nu hvor hashen er gemt sikkert.",
+      "accounts": "Konti",
+      "active_this_week": "{count} aktive i denne uge",
+      "plugins": "Plugins",
+      "awaiting_approval": "{count} venter på godkendelse",
+      "themes": "Temaer",
+      "version": "Version",
+      "up_to_date": "Opdateret",
+      "update_available": "v{version} tilgængelig",
+      "server": "Server",
+      "application": "Applikation",
+      "storage": "Lager",
+      "storage_local": "Lokale filer på denne server",
+      "storage_unreachable": "Delt lager, kan ikke nås",
+      "storage_shared": "{count, plural, one {Delt lager, # instans har meldt sig inden for det sidste minut} other {Delt lager, # instanser har meldt sig inden for det sidste minut}}",
+      "jmap_server": "JMAP-server",
+      "last_login": "Seneste admin-login",
+      "never": "Aldrig",
+      "settings_sync": "Indstillingssynkronisering",
+      "settings_sync_description": "Synkroniser brugerindstillinger på tværs af enheder",
+      "oauth": "OAuth",
+      "oauth_description": "Udbyder af OAuth-godkendelse",
+      "stalwart": "Stalwart-integration",
+      "stalwart_description": "Funktioner i Stalwart-mailserveren",
+      "recent_activity": "Seneste aktivitet",
+      "no_activity": "Ingen aktivitet registreret endnu",
+      "all_entries": "Alle poster"
+    },
+    "org": {
+      "applies_to": "Gælder for",
+      "everyone": "Alle",
+      "manage_scopes": "Administrer domæner og grupper",
+      "scope_note": "Ændringer her gælder kun for {scope}. Indstillinger, som dette omfang ikke ændrer, kommer fra Alle.",
+      "matches_nobody": "matcher ingen endnu",
+      "everyone_value": "Alle:",
+      "inherited_value": "Fra Alle:",
+      "use_everyone": "Brug værdien fra Alle",
+      "lock": "Lås",
+      "hide": "Skjul",
+      "restriction_hidden": "skjult",
+      "restriction_locked": "låst",
+      "restriction_limited": "begrænset til {values}",
+      "restriction_free": "brugerne vælger",
+      "loading": "Indlæser",
+      "save": "Gem",
+      "save_note": "Brugerne får ændringen inden for 15 minutter"
+    }
   }
 }

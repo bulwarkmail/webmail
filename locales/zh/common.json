@@ -8779,5 +8779,241 @@
   "admin_access": {
     "label": "此服务器的超级用户可以打开管理面板",
     "help": "此服务器的超级用户无需管理员密码即可登录管理面板，与主 JMAP 服务器的超级用户相同。仅对你自己运营的服务器开启。"
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "用户",
+        "extensions": "附加组件",
+        "system": "系统"
+      },
+      "labels": {
+        "dashboard": "概览",
+        "settings": "服务器",
+        "auth": "身份验证",
+        "branding": "品牌",
+        "policy": "功能与设置",
+        "organisation": "域名与群组",
+        "org-signatures": "签名",
+        "org-templates": "模板",
+        "org-security": "安全",
+        "org-sharing": "共享",
+        "org-labels": "密级",
+        "org-proofreading": "校对",
+        "org-team-mailboxes": "团队邮箱",
+        "org-calendars": "日历",
+        "org-notices": "公告",
+        "org-devices": "设备",
+        "plugins": "插件",
+        "themes": "主题",
+        "marketplace": "市场",
+        "version": "更新",
+        "telemetry": "使用统计",
+        "monitoring": "监控",
+        "logs": "审计日志"
+      },
+      "descriptions": {
+        "dashboard": "此 Bulwark 正在运行的内容以及需要关注的事项",
+        "settings": "此 Bulwark 的连接方式以及登录页提供的内容",
+        "auth": "OAuth、单点登录、管理员访问和会话安全",
+        "branding": "徽标、颜色和公司信息，可按域名分别设置",
+        "policy": "用户获得哪些功能、可以更改哪些设置以及使用什么初始值，适用于所有人或某个域名或群组",
+        "organisation": "为部分域名或群组单独设置，查看对某个用户生效的内容，并将策略保存在一个文件中",
+        "org-signatures": "每封邮件附带的签名和法律免责声明",
+        "org-templates": "所有用户都可选用的模板，以及用户可以保留哪些自己的模板",
+        "org-security": "关于与组织外部往来邮件的警告、钓鱼邮件举报、自动退出时间和外部连接",
+        "org-sharing": "共享邮箱中的标签、代理人以及恢复已删除项目",
+        "org-labels": "用户撰写时选择、并随邮件一起送达的密级标签，例如“内部”或“机密”",
+        "org-proofreading": "用户撰写时的拼写和语法检查：强制、关闭或由用户选择",
+        "org-team-mailboxes": "群组共享邮箱中的备注和分配",
+        "org-calendars": "所有用户都能看到的公司日历、忙闲共享以及日历中的外出状态",
+        "org-notices": "在所有应用中显示的公告，以及“已删除”和“垃圾邮件”保留邮件的时长",
+        "org-devices": "用户可以在设备上保存、打印或保留哪些内容",
+        "plugins": "为所有用户安装的插件，以及用户可以自行安装哪些插件",
+        "themes": "为所有用户安装的主题、默认设置以及用户可以选择的主题",
+        "marketplace": "来自扩展目录的插件和主题",
+        "version": "当前运行的版本和每小时的更新检查",
+        "telemetry": "匿名的每日心跳信号，除非您开启，否则保持关闭",
+        "monitoring": "面向您自己工具的错误报告、指标、健康检查和链路追踪",
+        "logs": "谁在此面板中更改了什么，以及何时更改"
+      },
+      "sections": {
+        "settings": {
+          "general": "常规",
+          "login": "登录页",
+          "servers": "JMAP 服务器",
+          "wopi": "文档编辑",
+          "bimi": "品牌徽标",
+          "sender-check": "发件人检查",
+          "logging": "日志记录",
+          "sync": "设置同步"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "单点登录",
+          "admin-access": "管理员访问",
+          "session": "会话与安全"
+        },
+        "branding": {
+          "scope": "范围",
+          "images": "图片与徽标",
+          "pwa": "Progressive Web App",
+          "company": "公司信息"
+        },
+        "policy": {
+          "features": "功能",
+          "push-relays": "推送中继",
+          "recipient-directory": "收件人目录",
+          "sidebar-apps": "默认侧边栏应用",
+          "restrictions": "锁定的设置"
+        },
+        "organisation": {
+          "scopes": "域名与群组",
+          "effective": "生效策略",
+          "policy-file": "策略文件"
+        },
+        "org-signatures": {
+          "signature": "签名",
+          "details": "用户信息",
+          "disclaimer": "免责声明"
+        },
+        "org-templates": {
+          "library": "组织模板库",
+          "user-templates": "个人与团队模板",
+          "vacation-templates": "外出回复"
+        },
+        "org-security": {
+          "external": "外部邮件",
+          "phishing": "钓鱼邮件举报",
+          "sessions": "会话",
+          "third-party": "第三方流量"
+        },
+        "org-sharing": {
+          "shared-tags": "共享标签",
+          "delegates": "代理人",
+          "recovery": "恢复已删除项目"
+        },
+        "org-labels": {
+          "labels": "密级标签"
+        },
+        "org-proofreading": {
+          "proofreading": "校对"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "团队邮箱"
+        },
+        "org-calendars": {
+          "company-calendars": "公司日历",
+          "free-busy": "忙闲共享",
+          "out-of-office": "外出"
+        },
+        "org-notices": {
+          "announcement": "公告",
+          "retention": "已删除和垃圾邮件"
+        },
+        "org-devices": {
+          "devices": "下载、打印与通知",
+          "offline": "离线模式",
+          "registered": "已注册的设备"
+        },
+        "plugins": {
+          "policy": "面向用户的插件",
+          "approvals": "审批请求",
+          "installed": "已安装的插件"
+        },
+        "themes": {
+          "installed": "已安装的主题",
+          "policy": "主题策略",
+          "offered": "提供给用户的主题"
+        },
+        "version": {
+          "status": "状态",
+          "schedule": "计划",
+          "source": "来源"
+        },
+        "telemetry": {
+          "status": "状态",
+          "accounts": "账户活动",
+          "endpoint": "端点",
+          "payload": "数据预览"
+        },
+        "monitoring": {
+          "errors": "错误报告",
+          "errors-today": "今日错误",
+          "metrics": "指标",
+          "health": "健康检查",
+          "tracing": "链路追踪"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "更改密码",
+      "sign_out": "退出管理",
+      "no_results": "没有匹配项",
+      "read_only_title": "配置为只读",
+      "read_only_body": "已设置 ADMIN_CONFIG_READONLY，因此您可以在此查看设置，但无法保存更改。请改为在挂载的配置文件或环境中进行更改。",
+      "pending_approvals": "{count, plural, other {# 个插件等待审批}}",
+      "loading_panel": "正在加载管理面板…",
+      "auth_failed": "管理员身份验证失败"
+    },
+    "common": {
+      "revert": "恢复默认值",
+      "source_env": "在环境中设置",
+      "source_admin": "在此面板中设置",
+      "on": "开",
+      "off": "关",
+      "unsaved_changes": "未保存的更改",
+      "discard": "放弃",
+      "save_changes": "保存更改"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET 未设置或正在使用默认值。会话不安全。",
+      "warning_admin_password": "ADMIN_PASSWORD 仍在环境变量中设置。哈希已安全存储，请将其删除。",
+      "accounts": "账户",
+      "active_this_week": "本周活跃 {count} 个",
+      "plugins": "插件",
+      "awaiting_approval": "{count} 个等待审批",
+      "themes": "主题",
+      "version": "版本",
+      "up_to_date": "已是最新",
+      "update_available": "v{version} 可用",
+      "server": "服务器",
+      "application": "应用",
+      "storage": "存储",
+      "storage_local": "此服务器上的本地文件",
+      "storage_unreachable": "共享存储，无法访问",
+      "storage_shared": "{count, plural, other {共享存储，过去一分钟内有 # 个实例报到}}",
+      "jmap_server": "JMAP 服务器",
+      "last_login": "上次管理员登录",
+      "never": "从未",
+      "settings_sync": "设置同步",
+      "settings_sync_description": "跨设备同步用户设置",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth 身份验证提供商",
+      "stalwart": "Stalwart 集成",
+      "stalwart_description": "Stalwart 邮件服务器功能",
+      "recent_activity": "最近活动",
+      "no_activity": "尚无活动记录",
+      "all_entries": "全部条目"
+    },
+    "org": {
+      "applies_to": "适用于",
+      "everyone": "所有人",
+      "manage_scopes": "管理域名与群组",
+      "scope_note": "此处的更改仅适用于 {scope}。此范围未更改的设置来自“所有人”。",
+      "matches_nobody": "尚未匹配任何人",
+      "everyone_value": "所有人：",
+      "inherited_value": "来自“所有人”：",
+      "use_everyone": "使用“所有人”的值",
+      "lock": "锁定",
+      "hide": "隐藏",
+      "restriction_hidden": "已隐藏",
+      "restriction_locked": "已锁定",
+      "restriction_limited": "仅限 {values}",
+      "restriction_free": "由用户选择",
+      "loading": "正在加载",
+      "save": "保存",
+      "save_note": "用户将在 15 分钟内收到更改"
+    }
   }
 }

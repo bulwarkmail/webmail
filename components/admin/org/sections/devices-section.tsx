@@ -4,6 +4,7 @@ import { AlertTriangle } from '@/components/icons';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/device-policies';
 
@@ -77,10 +78,11 @@ const onOff = (on: boolean) => (on ? 'on' : 'off');
  * Ctrl+P) the strictest account signed in decides.
  */
 export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   return (
     <SettingsSection
       id="devices"
-      title="Downloads, printing and notifications"
+      title={nav.section('org-devices', 'devices')}
       description="Make it harder to copy mail out of Bulwark on the devices people use. Each switch is off until you turn it on."
     >
       <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200" data-testid="org-devices-warning">

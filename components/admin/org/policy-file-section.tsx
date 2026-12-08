@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { KeyChanges, PolicyChangeSummary } from '@/lib/admin/policy-diff';
 import type { OrgPolicyDraft } from './use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 /** "contrast, fontSize and 3 more": which keys, so an admin can tell what the file does. */
 function names(keys: string[]): string {
@@ -40,6 +41,7 @@ function summaryLines(summary: PolicyChangeSummary): string[] {
  * An import shows what it changes before it replaces anything.
  */
 export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{ name: string; text: string; summary: PolicyChangeSummary } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +100,7 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
   return (
     <SettingsSection
       id="policy-file"
-      title="Policy file"
+      title={nav.section('organisation', 'policy-file')}
       description="Everything on the pages under Users is one file, policy.json. Export it to keep it in git or copy it to another Bulwark or a Lite build; importing replaces the current policy."
     >
       <div className="flex flex-wrap gap-2">

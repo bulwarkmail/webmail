@@ -8794,5 +8794,241 @@
   "admin_access": {
     "label": "Den här serverns superanvändare kan öppna adminpanelen",
     "help": "Superanvändare på den här servern loggar in på adminpanelen utan adminlösenordet, precis som på huvud-JMAP-servern. Slå bara på detta för en server som du själv kör."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Användare",
+        "extensions": "Tillägg",
+        "system": "System"
+      },
+      "labels": {
+        "dashboard": "Översikt",
+        "settings": "Server",
+        "auth": "Autentisering",
+        "branding": "Varumärke",
+        "policy": "Funktioner och inställningar",
+        "organisation": "Domäner och grupper",
+        "org-signatures": "Signaturer",
+        "org-templates": "Mallar",
+        "org-security": "Säkerhet",
+        "org-sharing": "Delning",
+        "org-labels": "Klassificering",
+        "org-proofreading": "Korrekturläsning",
+        "org-team-mailboxes": "Teambrevlådor",
+        "org-calendars": "Kalendrar",
+        "org-notices": "Meddelanden",
+        "org-devices": "Enheter",
+        "plugins": "Insticksprogram",
+        "themes": "Teman",
+        "marketplace": "Marknadsplats",
+        "version": "Uppdateringar",
+        "telemetry": "Användningsstatistik",
+        "monitoring": "Övervakning",
+        "logs": "Granskningslogg"
+      },
+      "descriptions": {
+        "dashboard": "Vad den här Bulwark kör och vad som behöver åtgärdas",
+        "settings": "Hur den här Bulwark ansluter och vad inloggningssidan erbjuder",
+        "auth": "OAuth, enkel inloggning, adminåtkomst och sessionssäkerhet",
+        "branding": "Logotyper, färger och företagsuppgifter, per domän vid behov",
+        "policy": "Vilka funktioner användarna får, vilka inställningar de får ändra och vad de börjar med, för alla eller för en domän eller grupp",
+        "organisation": "Ge vissa domäner eller grupper egna inställningar, se vad som gäller för en användare och samla policyn i en fil",
+        "org-signatures": "Signaturen och den juridiska ansvarsfriskrivningen som varje meddelande har med sig",
+        "org-templates": "Mallar som alla användare kan välja, och vad användarna får behålla av sina egna",
+        "org-security": "Varningar för e-post från och till adresser utanför organisationen, nätfiskerapporter, utloggningstider och externa anslutningar",
+        "org-sharing": "Etiketter i delade brevlådor, ombud och återställning av borttagna objekt",
+        "org-labels": "Etiketter som Internt eller Konfidentiellt som användarna väljer när de skriver och som följer med meddelandet",
+        "org-proofreading": "Stavnings- och grammatikkontroll medan användarna skriver: obligatorisk, avstängd eller valfri",
+        "org-team-mailboxes": "Anteckningar och tilldelning i brevlådor som en grupp delar",
+        "org-calendars": "Företagskalendrar som alla användare ser, delning av ledig/upptagen och frånvaro i kalendern",
+        "org-notices": "Ett meddelande i alla appar, och hur länge Papperskorg och Skräppost sparar e-post",
+        "org-devices": "Vad användarna får spara, skriva ut eller behålla på sina enheter",
+        "plugins": "Insticksprogram som är installerade för alla användare, och vad användarna själva får installera",
+        "themes": "Teman som är installerade för alla användare, standardval och vad användarna får välja",
+        "marketplace": "Insticksprogram och teman från tilläggskatalogen",
+        "version": "Den version som körs och den timvisa uppdateringskontrollen",
+        "telemetry": "Den anonyma dagliga statussignalen, avstängd tills du slår på den",
+        "monitoring": "Felrapporter, mätvärden, hälsokontroller och spårning för dina egna verktyg",
+        "logs": "Vem som ändrade vad i den här panelen, och när"
+      },
+      "sections": {
+        "settings": {
+          "general": "Allmänt",
+          "login": "Inloggningssida",
+          "servers": "JMAP-servrar",
+          "wopi": "Dokumentredigering",
+          "bimi": "Varumärkeslogotyper",
+          "sender-check": "Avsändarkontroll",
+          "logging": "Loggning",
+          "sync": "Inställningssynk"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Enkel inloggning",
+          "admin-access": "Adminåtkomst",
+          "session": "Session och säkerhet"
+        },
+        "branding": {
+          "scope": "Omfång",
+          "images": "Bilder och logotyper",
+          "pwa": "Progressive Web App",
+          "company": "Företagsuppgifter"
+        },
+        "policy": {
+          "features": "Funktioner",
+          "push-relays": "Pushreläer",
+          "recipient-directory": "Mottagarkatalog",
+          "sidebar-apps": "Standardappar i sidofältet",
+          "restrictions": "Låsta inställningar"
+        },
+        "organisation": {
+          "scopes": "Domäner och grupper",
+          "effective": "Gällande policy",
+          "policy-file": "Policyfil"
+        },
+        "org-signatures": {
+          "signature": "Signatur",
+          "details": "Användaruppgifter",
+          "disclaimer": "Ansvarsfriskrivning"
+        },
+        "org-templates": {
+          "library": "Organisationens bibliotek",
+          "user-templates": "Personliga mallar och teammallar",
+          "vacation-templates": "Frånvarosvar"
+        },
+        "org-security": {
+          "external": "Extern e-post",
+          "phishing": "Nätfiskerapporter",
+          "sessions": "Sessioner",
+          "third-party": "Trafik till tredje part"
+        },
+        "org-sharing": {
+          "shared-tags": "Delade etiketter",
+          "delegates": "Ombud",
+          "recovery": "Återställ borttagna objekt"
+        },
+        "org-labels": {
+          "labels": "Klassificeringsetiketter"
+        },
+        "org-proofreading": {
+          "proofreading": "Korrekturläsning"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Teambrevlådor"
+        },
+        "org-calendars": {
+          "company-calendars": "Företagskalendrar",
+          "free-busy": "Delning av ledig/upptagen",
+          "out-of-office": "Frånvaro"
+        },
+        "org-notices": {
+          "announcement": "Meddelande",
+          "retention": "Papperskorg och skräppost"
+        },
+        "org-devices": {
+          "devices": "Nedladdningar, utskrift och aviseringar",
+          "offline": "Offlineläge",
+          "registered": "Registrerade enheter"
+        },
+        "plugins": {
+          "policy": "Insticksprogram för användare",
+          "approvals": "Begäranden om godkännande",
+          "installed": "Installerade insticksprogram"
+        },
+        "themes": {
+          "installed": "Installerade teman",
+          "policy": "Temapolicy",
+          "offered": "Erbjuds användarna"
+        },
+        "version": {
+          "status": "Status",
+          "schedule": "Schema",
+          "source": "Källa"
+        },
+        "telemetry": {
+          "status": "Status",
+          "accounts": "Kontoaktivitet",
+          "endpoint": "Slutpunkt",
+          "payload": "Förhandsvisning av data"
+        },
+        "monitoring": {
+          "errors": "Felrapportering",
+          "errors-today": "Fel i dag",
+          "metrics": "Mätvärden",
+          "health": "Hälsokontroller",
+          "tracing": "Spårning"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Byt lösenord",
+      "sign_out": "Logga ut från admin",
+      "no_results": "Inga träffar",
+      "read_only_title": "Konfigurationen är skrivskyddad",
+      "read_only_body": "ADMIN_CONFIG_READONLY är satt, så du kan se inställningarna här men inte spara ändringar. Ändra dem i stället i de monterade konfigurationsfilerna eller i miljön.",
+      "pending_approvals": "{count, plural, one {# insticksprogram väntar på godkännande} other {# insticksprogram väntar på godkännande}}",
+      "loading_panel": "Läser in adminpanelen…",
+      "auth_failed": "Admininloggningen misslyckades"
+    },
+    "common": {
+      "revert": "Återställ till standard",
+      "source_env": "Satt i miljön",
+      "source_admin": "Satt i den här panelen",
+      "on": "På",
+      "off": "Av",
+      "unsaved_changes": "Osparade ändringar",
+      "discard": "Ignorera",
+      "save_changes": "Spara ändringar"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET är inte satt eller använder ett standardvärde. Sessionerna är osäkra.",
+      "warning_admin_password": "ADMIN_PASSWORD är fortfarande satt i miljövariablerna. Ta bort det nu när hashen är säkert lagrad.",
+      "accounts": "Konton",
+      "active_this_week": "Aktiva den här veckan: {count}",
+      "plugins": "Insticksprogram",
+      "awaiting_approval": "Väntar på godkännande: {count}",
+      "themes": "Teman",
+      "version": "Version",
+      "up_to_date": "Aktuell",
+      "update_available": "v{version} finns",
+      "server": "Server",
+      "application": "Applikation",
+      "storage": "Lagring",
+      "storage_local": "Lokala filer på den här servern",
+      "storage_unreachable": "Delad lagring, inte nåbar",
+      "storage_shared": "{count, plural, one {Delad lagring, # instans har rapporterat in den senaste minuten} other {Delad lagring, # instanser har rapporterat in den senaste minuten}}",
+      "jmap_server": "JMAP-server",
+      "last_login": "Senaste admininloggning",
+      "never": "Aldrig",
+      "settings_sync": "Inställningssynk",
+      "settings_sync_description": "Synkronisera användarinställningar mellan enheter",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth-autentiseringsleverantör",
+      "stalwart": "Stalwart-integration",
+      "stalwart_description": "Funktioner i Stalwart-e-postservern",
+      "recent_activity": "Senaste aktivitet",
+      "no_activity": "Ingen aktivitet registrerad än",
+      "all_entries": "Alla poster"
+    },
+    "org": {
+      "applies_to": "Gäller för",
+      "everyone": "Alla",
+      "manage_scopes": "Hantera domäner och grupper",
+      "scope_note": "Ändringar här gäller bara för {scope}. Inställningar som det här omfånget inte ändrar kommer från Alla.",
+      "matches_nobody": "matchar ingen än",
+      "everyone_value": "Alla:",
+      "inherited_value": "Från Alla:",
+      "use_everyone": "Använd värdet från Alla",
+      "lock": "Lås",
+      "hide": "Dölj",
+      "restriction_hidden": "dold",
+      "restriction_locked": "låst",
+      "restriction_limited": "begränsad till {values}",
+      "restriction_free": "användarna väljer",
+      "loading": "Läser in",
+      "save": "Spara",
+      "save_note": "Användarna får ändringen inom 15 minuter"
+    }
   }
 }

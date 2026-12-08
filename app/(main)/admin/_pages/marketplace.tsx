@@ -8,7 +8,7 @@ import {
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions } from '@/lib/version-compare';
 import type { MarketplaceListing } from '@/lib/admin/marketplace-directory';
-import { adminPageDef, adminPath } from '@/lib/admin/admin-nav';
+import { adminPath } from '@/lib/admin/admin-nav';
 import { cn } from '@/lib/utils';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,7 @@ import {
 } from '@/lib/admin/extension-grants';
 import { offerToTurnOnPlugins, pluginsOffForUsers, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const CURRENT_APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0';
 
@@ -84,7 +85,6 @@ const SORTS: Array<{ value: Sort; label: string }> = [
   { value: 'name', label: 'Name' },
 ];
 
-const PAGE = adminPageDef('marketplace');
 
 export const detailHref = (slug: string, version?: string | null) =>
   `${adminPath('marketplace', slug)}${version ? `?version=${encodeURIComponent(version)}` : ''}`;
@@ -276,6 +276,7 @@ export async function installVersion(
 }
 
 export function MarketplacePage() {
+  const nav = useAdminNavText();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
   const [extensions, setExtensions] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -419,8 +420,8 @@ export function MarketplacePage() {
   return (
     <div>
       <AdminPageHeader
-        title={PAGE.label}
-        description={PAGE.description}
+        title={nav.page('marketplace')}
+        description={nav.description('marketplace')}
         actions={(
           <>
             {channel === 'beta' && (

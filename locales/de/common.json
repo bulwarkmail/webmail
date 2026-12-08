@@ -8779,5 +8779,241 @@
   "admin_access": {
     "label": "Superuser dieses Servers dürfen das Admin-Dashboard öffnen",
     "help": "Superuser dieses Servers melden sich ohne das Admin-Passwort im Admin-Dashboard an, wie die des Haupt-JMAP-Servers. Schalten Sie dies nur für einen Server ein, den Sie selbst betreiben."
+  },
+  "admin": {
+    "nav": {
+      "groups": {
+        "organisation": "Benutzer",
+        "extensions": "Erweiterungen",
+        "system": "System"
+      },
+      "labels": {
+        "dashboard": "Übersicht",
+        "settings": "Server",
+        "auth": "Anmeldung",
+        "branding": "Branding",
+        "policy": "Funktionen und Vorgaben",
+        "organisation": "Domains und Gruppen",
+        "org-signatures": "Signaturen",
+        "org-templates": "Vorlagen",
+        "org-security": "Sicherheit",
+        "org-sharing": "Freigaben",
+        "org-labels": "Klassifizierung",
+        "org-proofreading": "Korrekturlesen",
+        "org-team-mailboxes": "Team-Postfächer",
+        "org-calendars": "Kalender",
+        "org-notices": "Hinweise",
+        "org-devices": "Geräte",
+        "plugins": "Plugins",
+        "themes": "Designs",
+        "marketplace": "Marktplatz",
+        "version": "Updates",
+        "telemetry": "Nutzungsstatistik",
+        "monitoring": "Monitoring",
+        "logs": "Protokoll"
+      },
+      "descriptions": {
+        "dashboard": "Was dieses Bulwark ausführt und was Aufmerksamkeit braucht",
+        "settings": "Wie sich dieses Bulwark verbindet und was die Anmeldeseite anbietet",
+        "auth": "OAuth, Single Sign-on, Admin-Zugang und Sitzungssicherheit",
+        "branding": "Logos, Farben und Firmenangaben, bei Bedarf je Domain",
+        "policy": "Welche Funktionen Benutzer bekommen, welche Einstellungen sie ändern dürfen und womit sie starten, für alle oder für eine Domain oder Gruppe",
+        "organisation": "Eigene Einstellungen für einzelne Domains oder Gruppen, sehen, was für einen Benutzer gilt, und die Richtlinie in einer Datei halten",
+        "org-signatures": "Die Signatur und der rechtliche Hinweis, die jede Nachricht trägt",
+        "org-templates": "Vorlagen, die alle Benutzer wählen können, und was Benutzer selbst behalten dürfen",
+        "org-security": "Warnungen bei Mails von und an Empfänger außerhalb der Organisation, Phishing-Meldungen, Abmeldezeiten und Verbindungen nach außen",
+        "org-sharing": "Schlagwörter in geteilten Postfächern, Stellvertretungen und das Wiederherstellen gelöschter Elemente",
+        "org-labels": "Kennzeichnungen wie Intern oder Vertraulich, die Benutzer beim Schreiben wählen und die mit der Nachricht ankommen",
+        "org-proofreading": "Rechtschreib- und Grammatikprüfung beim Schreiben: Pflicht, aus oder nach Wahl der Benutzer",
+        "org-team-mailboxes": "Notizen und Zuweisungen in Postfächern, die eine Gruppe teilt",
+        "org-calendars": "Firmenkalender, die alle Benutzer sehen, Frei/Gebucht-Freigabe und Abwesenheit im Kalender",
+        "org-notices": "Eine Ankündigung in allen Apps und wie lange Papierkorb und Spam Mails behalten",
+        "org-devices": "Was Benutzer auf ihren Geräten speichern, drucken oder behalten dürfen",
+        "plugins": "Plugins, die für alle Benutzer installiert sind, und was Benutzer selbst installieren dürfen",
+        "themes": "Designs, die für alle Benutzer installiert sind, Voreinstellungen und was Benutzer wählen dürfen",
+        "marketplace": "Plugins und Designs aus dem Erweiterungsverzeichnis",
+        "version": "Die laufende Version und die stündliche Update-Prüfung",
+        "telemetry": "Der anonyme tägliche Statusbericht, aus, solange Sie ihn nicht einschalten",
+        "monitoring": "Fehlerberichte, Metriken, Health-Checks und Tracing für Ihre eigenen Werkzeuge",
+        "logs": "Wer was in dieser Administration geändert hat und wann"
+      },
+      "sections": {
+        "settings": {
+          "general": "Allgemein",
+          "login": "Anmeldeseite",
+          "servers": "JMAP-Server",
+          "wopi": "Dokumentbearbeitung",
+          "bimi": "Markenlogos",
+          "sender-check": "Absenderprüfung",
+          "logging": "Protokollierung",
+          "sync": "Einstellungen synchronisieren"
+        },
+        "auth": {
+          "oauth": "OAuth / OpenID Connect",
+          "sso": "Single Sign-on",
+          "admin-access": "Admin-Zugang",
+          "session": "Sitzung und Sicherheit"
+        },
+        "branding": {
+          "scope": "Geltungsbereich",
+          "images": "Bilder und Logos",
+          "pwa": "Progressive Web App",
+          "company": "Firmenangaben"
+        },
+        "policy": {
+          "features": "Funktionen",
+          "push-relays": "Push-Relays",
+          "recipient-directory": "Empfängerverzeichnis",
+          "sidebar-apps": "Standard-Apps in der Seitenleiste",
+          "restrictions": "Gesperrte Einstellungen"
+        },
+        "organisation": {
+          "scopes": "Domains und Gruppen",
+          "effective": "Geltende Richtlinie",
+          "policy-file": "Richtliniendatei"
+        },
+        "org-signatures": {
+          "signature": "Signatur",
+          "details": "Benutzerangaben",
+          "disclaimer": "Rechtlicher Hinweis"
+        },
+        "org-templates": {
+          "library": "Vorlagen der Organisation",
+          "user-templates": "Persönliche und Team-Vorlagen",
+          "vacation-templates": "Abwesenheitsantworten"
+        },
+        "org-security": {
+          "external": "Externe Mails",
+          "phishing": "Phishing-Meldungen",
+          "sessions": "Sitzungen",
+          "third-party": "Verbindungen zu Drittanbietern"
+        },
+        "org-sharing": {
+          "shared-tags": "Geteilte Schlagwörter",
+          "delegates": "Stellvertretungen",
+          "recovery": "Gelöschte Elemente wiederherstellen"
+        },
+        "org-labels": {
+          "labels": "Klassifizierungen"
+        },
+        "org-proofreading": {
+          "proofreading": "Korrekturlesen"
+        },
+        "org-team-mailboxes": {
+          "team-mailboxes": "Team-Postfächer"
+        },
+        "org-calendars": {
+          "company-calendars": "Firmenkalender",
+          "free-busy": "Frei/Gebucht-Freigabe",
+          "out-of-office": "Abwesenheit"
+        },
+        "org-notices": {
+          "announcement": "Ankündigung",
+          "retention": "Papierkorb und Spam"
+        },
+        "org-devices": {
+          "devices": "Downloads, Drucken und Benachrichtigungen",
+          "offline": "Offline-Modus",
+          "registered": "Registrierte Geräte"
+        },
+        "plugins": {
+          "policy": "Plugins für Benutzer",
+          "approvals": "Freigabeanfragen",
+          "installed": "Installierte Plugins"
+        },
+        "themes": {
+          "installed": "Installierte Designs",
+          "policy": "Design-Richtlinie",
+          "offered": "Für Benutzer angeboten"
+        },
+        "version": {
+          "status": "Status",
+          "schedule": "Zeitplan",
+          "source": "Quelle"
+        },
+        "telemetry": {
+          "status": "Status",
+          "accounts": "Kontoaktivität",
+          "endpoint": "Endpunkt",
+          "payload": "Vorschau der Daten"
+        },
+        "monitoring": {
+          "errors": "Fehlerberichte",
+          "errors-today": "Fehler heute",
+          "metrics": "Metriken",
+          "health": "Health-Checks",
+          "tracing": "Tracing"
+        }
+      }
+    },
+    "shell": {
+      "change_password": "Passwort ändern",
+      "sign_out": "Admin-Sitzung beenden",
+      "no_results": "Keine Treffer",
+      "read_only_title": "Die Konfiguration ist schreibgeschützt",
+      "read_only_body": "ADMIN_CONFIG_READONLY ist gesetzt. Sie können die Einstellungen hier ansehen, aber keine Änderungen speichern. Ändern Sie sie stattdessen in den eingebundenen Konfigurationsdateien oder in der Umgebung.",
+      "pending_approvals": "{count, plural, one {# Plugin wartet auf Freigabe} other {# Plugins warten auf Freigabe}}",
+      "loading_panel": "Administration wird geladen…",
+      "auth_failed": "Anmeldung an der Administration fehlgeschlagen"
+    },
+    "common": {
+      "revert": "Auf Standard zurücksetzen",
+      "source_env": "In der Umgebung gesetzt",
+      "source_admin": "In dieser Administration gesetzt",
+      "on": "An",
+      "off": "Aus",
+      "unsaved_changes": "Ungespeicherte Änderungen",
+      "discard": "Verwerfen",
+      "save_changes": "Änderungen speichern"
+    },
+    "dashboard": {
+      "warning_session_secret": "SESSION_SECRET ist nicht gesetzt oder hat einen Standardwert. Sitzungen sind unsicher.",
+      "warning_admin_password": "ADMIN_PASSWORD ist noch in den Umgebungsvariablen gesetzt. Entfernen Sie es, der Hash ist inzwischen sicher gespeichert.",
+      "accounts": "Konten",
+      "active_this_week": "{count} diese Woche aktiv",
+      "plugins": "Plugins",
+      "awaiting_approval": "{count} warten auf Freigabe",
+      "themes": "Designs",
+      "version": "Version",
+      "up_to_date": "Aktuell",
+      "update_available": "v{version} verfügbar",
+      "server": "Server",
+      "application": "Anwendung",
+      "storage": "Speicher",
+      "storage_local": "Lokale Dateien auf diesem Server",
+      "storage_unreachable": "Gemeinsamer Speicher, nicht erreichbar",
+      "storage_shared": "{count, plural, one {Gemeinsamer Speicher, # Instanz hat sich in der letzten Minute gemeldet} other {Gemeinsamer Speicher, # Instanzen haben sich in der letzten Minute gemeldet}}",
+      "jmap_server": "JMAP-Server",
+      "last_login": "Letzte Admin-Anmeldung",
+      "never": "Nie",
+      "settings_sync": "Einstellungen synchronisieren",
+      "settings_sync_description": "Benutzereinstellungen geräteübergreifend synchronisieren",
+      "oauth": "OAuth",
+      "oauth_description": "OAuth-Anbieter für die Anmeldung",
+      "stalwart": "Stalwart-Anbindung",
+      "stalwart_description": "Funktionen des Stalwart-Mailservers",
+      "recent_activity": "Letzte Aktivität",
+      "no_activity": "Noch keine Aktivität aufgezeichnet",
+      "all_entries": "Alle Einträge"
+    },
+    "org": {
+      "applies_to": "Gilt für",
+      "everyone": "Alle",
+      "manage_scopes": "Domains und Gruppen verwalten",
+      "scope_note": "Änderungen hier gelten nur für {scope}. Einstellungen, die dieser Bereich nicht ändert, kommen von Alle.",
+      "matches_nobody": "trifft noch niemanden",
+      "everyone_value": "Alle:",
+      "inherited_value": "Von Alle:",
+      "use_everyone": "Wert von Alle übernehmen",
+      "lock": "Sperren",
+      "hide": "Ausblenden",
+      "restriction_hidden": "ausgeblendet",
+      "restriction_locked": "gesperrt",
+      "restriction_limited": "beschränkt auf {values}",
+      "restriction_free": "Benutzer wählen selbst",
+      "loading": "Lädt",
+      "save": "Speichern",
+      "save_note": "Benutzer erhalten die Änderung innerhalb von 15 Minuten"
+    }
   }
 }

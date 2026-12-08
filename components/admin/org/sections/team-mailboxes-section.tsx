@@ -3,6 +3,7 @@
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/team-mailboxes';
 
@@ -12,11 +13,12 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/team-mailboxe
  * applies to that group's mailbox only (lib/team-mailboxes/policy.ts).
  */
 export function TeamMailboxesSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const { value, own, everyone } = draft.orgValue('teamMailboxes', 'enabled');
   return (
     <SettingsSection
       id="team-mailboxes"
-      title="Team mailboxes"
+      title={nav.section('org-team-mailboxes', 'team-mailboxes')}
       description="For mailboxes a group shares, such as info@ or support@."
     >
       <SettingItem

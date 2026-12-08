@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { RotateCcw } from '@/components/icons';
 import { SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import type { GlossaryId } from '@/components/ui/term';
@@ -21,21 +22,24 @@ export const inputClass =
   'disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
 
 export function SourceBadge({ source, label }: { source?: string; label?: string }) {
+  const t = useTranslations('admin.common');
   if (!source || source === 'default') return null;
   return (
-    <Badge tone={source === 'admin' ? 'accent' : 'muted'} title={source === 'env' ? 'Set in the environment' : 'Set in this panel'}>
+    <Badge tone={source === 'admin' ? 'accent' : 'muted'} title={t(source === 'env' ? 'source_env' : 'source_admin')}>
       {label ?? source}
     </Badge>
   );
 }
 
-export function RevertButton({ onClick, title = 'Revert to default' }: { onClick: () => void; title?: string }) {
+export function RevertButton({ onClick, title }: { onClick: () => void; title?: string }) {
+  const t = useTranslations('admin.common');
+  const label = title ?? t('revert');
   return (
     <button
       type="button"
       onClick={onClick}
-      title={title}
-      aria-label={title}
+      title={label}
+      aria-label={label}
       className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
     >
       <RotateCcw className="h-3.5 w-3.5" />

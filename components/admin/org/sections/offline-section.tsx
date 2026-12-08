@@ -3,6 +3,7 @@
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/offline-mode';
 
@@ -48,13 +49,14 @@ const describeCap = (value: number, unit: string) => (value > 0 ? `${value} ${un
  * itself to them, which the text says.
  */
 export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const forbid = draft.orgValue('devices', 'noOffline');
   const noAttachments = draft.orgValue('devices', 'noOfflineAttachments');
   const wipeOnRefused = draft.orgValue('devices', 'wipeOnForcedSignOut');
   return (
     <SettingsSection
       id="offline"
-      title="Offline mode"
+      title={nav.section('org-devices', 'offline')}
       description="People can keep mail on a device to read and write it without a connection. In browsers it is off until someone turns on “Keep mail on this device” in Settings > Offline. In the Bulwark desktop app it is on unless you forbid it here."
     >
       <SettingItem

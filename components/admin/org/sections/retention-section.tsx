@@ -3,6 +3,7 @@
 import { SettingItem, SettingsSection } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const MAX_DAYS = 3650;
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/announcements#how-long-trash-and-junk-keep-mail';
@@ -45,12 +46,13 @@ function DaysInput({ id, label, value, onChange }: { id: string; label: string; 
  * server's value as a normal user, so the admin types it.
  */
 export function RetentionSection({ draft }: { draft: OrgPolicyDraft }) {
+  const nav = useAdminNavText();
   const trash = draft.orgValue('retention', 'trashDays');
   const junk = draft.orgValue('retention', 'junkDays');
   return (
     <SettingsSection
       id="retention"
-      title="Trash and Junk"
+      title={nav.section('org-notices', 'retention')}
       description="One quiet line in Trash and in Junk: “Messages here are deleted 30 days after they were moved here.” Empty shows no line."
     >
       <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-retention-stalwart">
