@@ -269,6 +269,10 @@ export const useAccountStore = create<AccountState>()(
       },
 
       updateAccount: (accountId, updates) => {
+        // Nothing new: keep the list as it is. Everything keyed on it (the Pro
+        // interface's calendars) reloaded on each 30s connection check (#2004).
+        const current = get().accounts.find((a) => a.id === accountId);
+        if (!current || (Object.keys(updates) as (keyof AccountEntry)[]).every((key) => Object.is(current[key], updates[key]))) return;
         set((s) => ({
           accounts: s.accounts.map((a) =>
             a.id === accountId ? { ...a, ...updates } : a
