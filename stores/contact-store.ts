@@ -283,6 +283,30 @@ export function getContactDisplayName(contact: ContactCard): string {
   return '';
 }
 
+/**
+ * The card an address belongs to, matched case-insensitively. A message
+ * header that carries the address alone uses the card's name, as a desktop
+ * mail app reading its address book does.
+ */
+export function findContactByAddress(contacts: ContactCard[] | null | undefined, address: string): ContactCard | null {
+  const wanted = address.trim().toLowerCase();
+  if (!wanted || !contacts) return null;
+  return contacts.find((contact) =>
+    !!contact.emails && Object.values(contact.emails).some((e) => e.address.toLowerCase() === wanted),
+  ) ?? null;
+}
+
+/**
+ * The card's name on its own, '' when the card carries none: the address
+ * `getContactDisplayName` falls back to is not a name to show in a header.
+ */
+export function getContactNameOnly(contact: ContactCard): string {
+  const shown = getContactDisplayName(contact);
+  if (!shown) return '';
+  const emails = contact.emails ? Object.values(contact.emails) : [];
+  return emails.some((e) => e.address.toLowerCase() === shown.toLowerCase()) ? '' : shown;
+}
+
 // Name used to order (and letter-group) the contact list. With `byLastName`
 // the surname leads ("Smith, Alice") so family members sit together (#963).
 // Contacts without a structured surname fall back to the last word of

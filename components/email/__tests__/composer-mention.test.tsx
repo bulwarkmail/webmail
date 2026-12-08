@@ -131,7 +131,14 @@ vi.mock('@/stores/contact-store', () => {
     typeof sel === 'function' ? sel(state) : state;
   hook.getState = () => state;
   hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useContactStore: hook };
+  return {
+    useContactStore: hook,
+    // The real helpers; an empty address book never reaches the second.
+    findContactByAddress: (contacts: typeof state.contacts, email: string) =>
+      contacts.find((c: { emails?: Record<string, { address: string }> }) =>
+        Object.values(c.emails ?? {}).some((e) => e.address.toLowerCase() === email.toLowerCase())) ?? null,
+    getContactNameOnly: () => '',
+  };
 });
 
 vi.mock('@/stores/template-store', () => {
