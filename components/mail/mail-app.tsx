@@ -474,7 +474,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     client: NonNullable<EmailBlobContext['client']>; accountId?: string;
     threadId: string; emailId: string; startedAt: number; promise: Promise<Email[] | null>;
   } | null>(null);
-  const mvConversationOpenSeqRef = useRef(0);
   // The open that put a message on screen together with its conversation (or
   // with none, a message alone in its thread). The effect below then has
   // nothing to fetch, and resetting and setting it again would draw the whole
@@ -2603,7 +2602,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
           ]);
           if (conversation !== undefined) {
-            setMvConversationResult(conversation ? { emails: conversation, source, threadId: email.threadId } : null);
+            setMvConversationResult((prev) => conversation ? { emails: withLoadedBodies(conversation, email.threadId)(prev), source, threadId: email.threadId } : null);
             mvConversationSettledRef.current = {
               emailId: email.id, threadId: email.threadId, client: source.client, accountId: source.accountId,
             };
@@ -5839,7 +5838,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
 
   useEffect(() => {
-    ++mvConversationOpenSeqRef.current;
     const settled = mvConversationSettledRef.current;
     mvConversationSettledRef.current = null;
     if (!mvConversationThreadId || !client || !mvConversationRef) {
@@ -5851,7 +5849,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       && settled.client === mvBlobSource.client && settled.accountId === mvBlobSource.accountId) {
       // The open already has the conversation on screen with the message.
       setMvConversationLoading(null);
-      return () => { ++mvConversationOpenSeqRef.current; };
+      return;
     }
     let cancelled = false;
     setMvConversationResult(null);
@@ -5863,7 +5861,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       } : null);
       setMvConversationLoading(null);
     });
-    return () => { cancelled = true; ++mvConversationOpenSeqRef.current; };
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message, not on every list refresh
   }, [mvConversationThreadId, mvConversationRef?.id, mvBlobSource.client, mvBlobSource.accountId, client]);
 
@@ -5969,10 +5967,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setReplyDraft(kept));
   };
 
-  const patchMvConversation = (id: string, patch: (e: Email) => Email) =>
-    setMvConversationResult(prev => prev ? {
-      ...prev, emails: prev.emails.map(e => e.id === id ? patch(e) : e),
-    } : null);
+  // Only the conversation the message is in: another may be on screen by now.
+  const patchMvConversation = (target: Email, patch: (e: Email) => Email) =>
+    setMvConversationResult(prev => prev && prev.threadId === target.threadId ? {
+      ...prev, emails: prev.emails.map(e => e.id === target.id ? patch(e) : e),
+    } : prev);
+  // The conversation an open fetched, with the bodies its cards loaded while
+  // the open was on its way: those cards ask only once. (#2010)
+  const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
+    if (!prev || prev.threadId !== threadId) return emails;
+    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [e.id, e]));
+    return emails.map((e) => (e.bodyValues ? e : loaded.get(e.id) ?? e));
+  };
 
   // An unfolded conversation message needs its body: the thread fetch above
   // only carries list properties.
@@ -5980,9 +5986,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!client) return null;
     const { threadClient, accountId } = mvConversationRoute(target, client);
     if (!threadClient) return null;
-    const openSeq = mvConversationOpenSeqRef.current;
     const fetched = await threadClient.getEmail(target.id, accountId);
-    if (!fetched || openSeq !== mvConversationOpenSeqRef.current) return null;
+    if (!fetched) return null;
     const full: Email = {
       ...fetched,
       accountId: target.accountId,
@@ -5990,7 +5995,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       sourceClientAccountId: target.sourceClientAccountId,
       sourceAccountId: target.sourceAccountId,
     };
-    patchMvConversation(target.id, (e) => ({ ...full, keywords: e.keywords }));
+    patchMvConversation(target, (e) => ({ ...full, keywords: e.keywords }));
     return full;
   };
 
@@ -6016,7 +6021,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         await threadClient.markAsRead(target.id, true, accountId);
         void emailHooks.onEmailReadStateChange.emit({ emailIds: [target.id], read: true });
       }
-      patchMvConversation(target.id, (e) => ({ ...e, keywords: { ...e.keywords, $seen: true } }));
+      patchMvConversation(target, (e) => ({ ...e, keywords: { ...e.keywords, $seen: true } }));
     } catch (error) {
       console.error('Failed to mark conversation message read:', error);
     }
@@ -6344,8 +6349,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             return new Error('the login of the message went away');
           }
           if (conversation !== undefined) {
-            setMvConversationResult(conversation ? {
-              emails: conversation, source, threadId: fullEmail.threadId,
+            setMvConversationResult((prev) => conversation ? {
+              emails: withLoadedBodies(conversation, fullEmail.threadId)(prev), source, threadId: fullEmail.threadId,
             } : null);
             mvConversationSettledRef.current = {
               emailId: fullEmail.id, threadId: fullEmail.threadId, client: source.client, accountId: source.accountId,
