@@ -2213,11 +2213,16 @@ export class JMAPClient implements IJMAPClient {
       }
     }
 
+    // A redirected answer may have lost the Authorization header on the way
+    // (Safari, see fetchSessionResponse): it says nothing about the
+    // credentials, either way. Counted as accepted, it reset every refusal
+    // in WebKit, which then never signed out (#1966).
+    if (response.redirected) return response;
     if (response.status !== 401) {
       this.authAcceptedAt = Date.now();
       this.refusedSince = 0;
       this.refusedHolds = 0;
-    } else if (reauthRefused && !response.redirected) {
+    } else if (reauthRefused) {
       await this.noteCredentialsRefused(response);
     }
     return response;
@@ -2312,13 +2317,7 @@ export class JMAPClient implements IJMAPClient {
     // A proxy in front of the session URL answers the header-less redirected
     // request with 401 instead of Stalwart's silent 200 - the credentials are
     // fine, Safari just dropped them. Retry the final URL directly. (#892)
-    if (response.redirected && response.status === 401) {
-      return fetch(response.url, withJmapCredentials({
-        method: 'GET',
-        cache: 'no-store',
-        headers: { 'Authorization': this.authHeader },
-      }));
-    }
+    if (response.redirected && response.status === 401) return this.resendSessionRequest(response.url);
     if (!response.ok || !response.redirected) return response;
 
     const peek = await response.clone().json().catch(() => null);
@@ -2326,11 +2325,26 @@ export class JMAPClient implements IJMAPClient {
     const hasUsername = typeof peek?.username === 'string' && peek.username.length > 0;
     if (hasAccounts || hasUsername) return response;
 
-    return fetch(response.url, withJmapCredentials({
+    return this.resendSessionRequest(response.url);
+  }
+
+  /**
+   * The session request again, straight to the URL the redirect ended at. It
+   * is a sign-in like any other: when the server answers it with 429 (Stalwart
+   * banning the address), nothing goes out until the wait is over (#1966).
+   */
+  private async resendSessionRequest(url: string): Promise<Response> {
+    const response = await fetch(url, withJmapCredentials({
       method: 'GET',
       cache: 'no-store',
       headers: { 'Authorization': this.authHeader },
     }));
+    if (response.status === 429) {
+      const retryAfterMs = JMAPClient.parseRetryAfter(response);
+      this.setRateLimited(retryAfterMs);
+      throw new RateLimitError(retryAfterMs, response.headers.get('Retry-After'));
+    }
+    return response;
   }
 
   private async refreshSession(): Promise<void> {
