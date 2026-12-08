@@ -3,7 +3,8 @@
 import { useCallback } from "react";
 import { emailListDate } from "@/lib/email-date";
 import { useTranslations } from "next-intl";
-import { cleanPreview, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Email } from "@/lib/jmap/types";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
@@ -115,6 +116,7 @@ export function ThreadEmailItem({
 
   const senderName = sender?.name || sender?.email?.split('@')[0] || t('unknown_sender');
   const selectLabel = tBatch('select_row', { sender: senderName, subject: email.subject || t('no_subject') });
+  const preview = cleanMailListPreview(email.preview);
   const a11y = rowA11yProps({
     rowKey: emailKeyFor(email),
     label: rowLabel([
@@ -126,7 +128,7 @@ export function ThreadEmailItem({
       isForwarded && tStatus('forwarded'),
       email.hasAttachment && tStatus('has_attachment'),
       // The row shows the message's text where the subject would be.
-      cleanPreview(email.preview),
+      preview,
     ]),
     selected: !!selected,
     level: 2,
@@ -208,7 +210,7 @@ export function ThreadEmailItem({
                   </span>
                 )}
                 <span className={cn("flex-1 min-w-0 truncate", isUnread ? "text-muted-foreground" : "text-muted-foreground")}>
-                  {cleanPreview(email.preview) || t('no_preview_available')}
+                  {preview || t('no_preview_available')}
                 </span>
               </div>
             </div>
@@ -361,7 +363,7 @@ export function ThreadEmailItem({
                 ? "text-muted-foreground"
                 : "text-muted-foreground"
             )}>
-              {cleanPreview(email.preview) || t('no_preview_available')}
+              {preview || t('no_preview_available')}
             </span>
 
             {/* Date */}

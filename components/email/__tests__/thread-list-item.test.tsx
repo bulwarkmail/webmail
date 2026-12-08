@@ -170,6 +170,25 @@ describe('ThreadListItem multi-message thread', () => {
     );
   }
 
+  it.each([1, 2])('shows plain text for an HTML preview in a %i-message row', (count) => {
+    useSettingsStore.setState({ showPreview: true });
+    const preview = '<!DOCTYPE html><html><body><p>Submit your meter reading.</p></body></html>';
+    renderThread(Array.from({ length: count }, (_, index) => makeEmail({ id: `e${index}`, preview })));
+
+    expect(screen.getByText('Submit your meter reading.')).toBeInTheDocument();
+    expect(screen.queryByText(/<!doctype/i)).not.toBeInTheDocument();
+  });
+
+  it('shows plain text for an HTML preview inside an expanded thread', () => {
+    renderThread([
+      makeEmail({ id: 'first', receivedAt: '2024-01-14T10:00:00Z', preview: '<p>The previous reading was received.</p>' }),
+      makeEmail({ id: 'second', preview: 'Thanks for the update.' }),
+    ], true);
+
+    expect(screen.getByText('The previous reading was received.')).toBeInTheDocument();
+    expect(screen.queryByText(/<p>/)).not.toBeInTheDocument();
+  });
+
   it('carries the tags of every message, not just the first', () => {
     // A collapsed row stands in for the whole thread, so a tag applied only to
     // a later message still has to surface.
