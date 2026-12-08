@@ -3,6 +3,7 @@ import { toastWithUndo, undoKeywordAction, undoMoveAction } from '../email-actio
 import { clearUndoHistory, recordUndo, undoHistory, undoLatest } from '../undo-history';
 import { resetUndoDeck } from '../undo-deck';
 import { useToastStore } from '@/stores/toast-store';
+import { toastHooks } from '@/lib/plugin-hooks';
 import { useEmailStore, type EmailRestoreBatch } from '@/stores/email-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -36,6 +37,20 @@ describe('the undo deck', () => {
     expect(front().action?.label).toBe('Undo');
     expect(front().behind?.map((c) => c.title)).toEqual(['Archived 11', 'Archived 10', 'Archived 9', 'Archived 8', 'Archived 7', 'Archived 6', 'Archived 5', 'Archived 4', 'Archived 3']);
     expect(undoHistory()).toHaveLength(10);
+  });
+
+  it('tells plugins about every action that lands on the deck, not just the first', async () => {
+    const shown = vi.fn();
+    const hook = toastHooks.onToastShow.register('watcher', shown);
+    try {
+      act('Archived', 'Lunch');
+      act('Deleted', 'Invoice');
+      await settle();
+      expect(shown.mock.calls.map(([t]) => [t.title, t.message])).toEqual([['Archived', 'Lunch'], ['Deleted', 'Invoice']]);
+      expect(shown.mock.calls[1][0].id).toBe(front().id);
+    } finally {
+      hook.dispose();
+    }
   });
 
   it('brings the action before forward when Undo is used, and keeps the card up', async () => {

@@ -1,6 +1,7 @@
 import { toast, toastAnnouncement, useToastStore } from "@/stores/toast-store";
 import type { ToastAction } from "@/components/ui/toast";
 import { announce } from "@/lib/announce";
+import { toastHooks } from "@/lib/plugin-hooks";
 import { onUndoGone, recordUndo, runUndo, undoHistory } from "@/lib/undo-history";
 
 export const UNDO_TOAST_DURATION = 8000;
@@ -88,6 +89,9 @@ export function showUndoCard(
     deck.cards = [...deck.cards.filter((c) => kept.has(c.entryId)), card];
     toast.update(deck.toastId, face(deck));
     announce(toastAnnouncement({ title, message, srHint: undo.hint }));
+    // Plugins that watch the app's toasts see every action, as they did
+    // when each one had a toast of its own.
+    void toastHooks.onToastShow.emit({ id: deck.toastId, type: "success", title, message: message ?? "" });
   } else {
     const fresh: Deck = { toastId: "", cards: [card] };
     const { title: t, ...rest } = face(fresh);
