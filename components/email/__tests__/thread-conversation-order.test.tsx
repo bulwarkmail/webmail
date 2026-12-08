@@ -58,3 +58,14 @@ describe('conversation message dates', () => {
     expect(item.textContent).not.toContain(formatDate('2026-10-21T10:00:00Z'));
   });
 });
+
+// A folded message shows its preview as text when the server's preview is HTML.
+describe('folded message preview', () => {
+  it('shows the text of an HTML preview, not its markup', () => {
+    const html = mail(1, { preview: '<!DOCTYPE html><html><body><p>Submit your meter reading.</p></body></html>' });
+    const { container } = renderView([mail(2), html]);
+    const item = container.querySelector('[data-thread-email-id="e1"]')!;
+    expect(item.textContent).toContain('Submit your meter reading.');
+    expect(item.textContent).not.toMatch(/<!doctype|<p>/i);
+  });
+});

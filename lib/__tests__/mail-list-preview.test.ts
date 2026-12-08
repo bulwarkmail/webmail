@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cleanMailListPreview } from '@/lib/mail-list-preview';
 
 describe('cleanMailListPreview', () => {
@@ -24,5 +24,16 @@ describe('cleanMailListPreview', () => {
     expect(cleanMailListPreview('<3 Thanks for your help')).toBe('<3 Thanks for your help');
     expect(cleanMailListPreview('<a@example.test> confirmed')).toBe('<a@example.test> confirmed');
     expect(cleanMailListPreview('\u034f \u200b.x{color:red} **Real text**')).toBe('Real text');
+  });
+
+  it('parses each HTML preview once, however often a row renders', () => {
+    const parse = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      const preview = '<p>Your parcel is on its way.</p>';
+      for (let i = 0; i < 5; i++) expect(cleanMailListPreview(preview)).toBe('Your parcel is on its way.');
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
   });
 });

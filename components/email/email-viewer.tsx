@@ -62,7 +62,8 @@ import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/p
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
 import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
 import { quickReplyEnvelope, quickReplyRecipients } from "@/lib/outgoing/quick-reply-envelope";
-import { cn, formatDate, formatDateTime, formatRelativeAgo, cleanPreview, generateUUID } from "@/lib/utils";
+import { cn, formatDate, formatDateTime, formatRelativeAgo, generateUUID } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
@@ -930,7 +931,7 @@ function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates }: 
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
-        <span className="block text-sm text-muted-foreground truncate">{cleanPreview(email.preview)}</span>
+        <span className="block text-sm text-muted-foreground truncate">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
   );

@@ -67,6 +67,7 @@ export interface HtmlToPlainTextOptions {
    * out. Without it, images are left out.
    */
   imageAlt?: (alt: string) => string;
+  /** Write a link as `text <href>`. Off, only its text is kept. Default on. */
   includeLinkTargets?: boolean;
 }
 
@@ -92,7 +93,7 @@ export function htmlToPlainText(html: string, options: HtmlToPlainTextOptions = 
   return nodesToPlainText(parseHtmlSafely(html).body.childNodes, options);
 }
 
-export function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainTextOptions): string {
+function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainTextOptions): string {
   const { paragraphSpacing = false, mailMarkup = false, includeLinkTargets = true } = options;
   const chunks: string[] = [];
 

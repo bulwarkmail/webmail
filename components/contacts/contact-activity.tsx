@@ -9,7 +9,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Avatar } from "@/components/ui/avatar";
-import { cleanPreview } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { emailDisplayDate } from "@/lib/email-date";
 import { Section } from "./contact-detail";
 import type { ContactCard, Email, CalendarEvent } from "@/lib/jmap/types";
@@ -249,9 +249,9 @@ export function ContactActivity({ contact }: ContactActivityProps) {
                     <div className="text-sm truncate">
                       {email.subject || t("no_subject")}
                     </div>
-                    {cleanPreview(email.preview) && (
+                    {cleanMailListPreview(email.preview) && (
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {cleanPreview(email.preview)}
+                        {cleanMailListPreview(email.preview)}
                       </p>
                     )}
                   </div>

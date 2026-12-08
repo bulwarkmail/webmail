@@ -39,7 +39,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatFileSize, cn, cleanPreview } from "@/lib/utils";
+import { formatDate, formatFileSize, cn } from "@/lib/utils";
+import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { IconButton } from "@/components/ui/icon-button";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import {
@@ -555,7 +556,7 @@ function EmailCard({
           </div>
           {!isExpanded && density !== 'extra-compact' && (
             <p dir="auto" className="text-sm text-muted-foreground mt-1 line-clamp-2">
-              {cleanPreview(email.preview) || t('email_viewer.no_preview_available')}
+              {cleanMailListPreview(email.preview) || t('email_viewer.no_preview_available')}
             </p>
           )}
         </div>
