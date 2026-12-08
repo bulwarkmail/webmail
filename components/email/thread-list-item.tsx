@@ -196,7 +196,8 @@ function RowChips({ email, loadAttachments, onOpenAttachment, mountainView, mvRo
   const showAttachmentChips = useSettingsStore((state) => state.showAttachmentChips && densityShowsAttachmentChips(state.density));
   const variant = mountainView || mvRow ? "mountain-view" : "default";
   const code = useListVerificationCode(email);
-  const leading = code ? <VerificationCodeChip code={code} variant={variant} /> : undefined;
+  // A compact one-line row shows its code before the subject (InlineRowCode).
+  const leading = code && !(mvRow && !showAttachmentChips) ? <VerificationCodeChip code={code} variant={variant} /> : undefined;
   // The sender column is w-32 (lg:w-40) and the row line has gap-3 after it.
   const className = cn(variant === "mountain-view" ? "mt-2" : "mt-1.5", mvRow && "-mt-0.5 pb-2.5 ps-[8.75rem] lg:ps-[10.75rem]");
   // Most rows have no attachment: no loader for them, nor an empty chip row.
@@ -207,6 +208,16 @@ function RowChips({ email, loadAttachments, onOpenAttachment, mountainView, mvRo
     return <ListAttachmentChips email={email} load={loadAttachments} onOpen={onOpenAttachment} leading={leading} variant={variant} max={variant === "mountain-view" ? 3 : 2} className={className} />;
   }
   return leading ? <div className={cn("flex", className)}>{leading}</div> : null;
+}
+
+/**
+ * A compact one-line Mountain View row has no chip line under it (no
+ * attachment chips there): its verification code sits before the subject,
+ * small enough for the row's 28 or 32px (#2031).
+ */
+function InlineRowCode({ email }: { email: Email }) {
+  const code = useListVerificationCode(email);
+  return code ? <VerificationCodeChip code={code} variant="mountain-view" className="h-6 me-2 gap-1.5 ps-2 pe-2.5 text-xs" /> : null;
 }
 
 /**
@@ -972,6 +983,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     ) : (sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown)}
                   </span>
                   <div className={cn("flex min-w-0 flex-1 items-center overflow-hidden text-sm", mvRow ? "gap-0" : "gap-2")}>
+                    {mvRow && !densityShowsAttachmentChips(density) && <InlineRowCode email={email} />}
                     {showTagChips && tagIds.length > 0 && (
                       <span className={cn(ROW_TAG_GROUP_CLASS, mvRow && "me-2")}>
                         {tagIds.map((id) => (
@@ -1787,6 +1799,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     </span>
                     )}
                     <div className={cn("flex min-w-0 flex-1 items-center overflow-hidden text-sm", mvRow ? "gap-0" : "gap-2")}>
+                      {mvRow && !densityShowsAttachmentChips(density) && <InlineRowCode email={latestEmail} />}
                       {showTagChips && tagIds.length > 0 && (
                         <span className={cn(ROW_TAG_GROUP_CLASS, mvRow && "me-2")}>
                           {tagIds.map((id) => (

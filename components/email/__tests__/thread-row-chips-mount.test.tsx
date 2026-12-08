@@ -77,3 +77,50 @@ describe('attachment chips in message rows', () => {
     }
   });
 });
+
+// #2031: a compact one-line Mountain View row has no chip line, so its code
+// sits before the subject instead of making the row two lines tall.
+describe('the verification code on a compact Mountain View row', () => {
+  const subject = 'Your verification code is 482913';
+  const conversation = () => groupEmailsByThread([
+    row('older', false, { threadId: 't-code', subject, receivedAt: new Date(Date.now() - 60_000).toISOString() }),
+    row('newer', false, { threadId: 't-code', subject, receivedAt: new Date().toISOString() }),
+  ])[0];
+  const single = () => groupEmailsByThread([row('code', false, { subject, receivedAt: new Date().toISOString() })])[0];
+
+  it.each([
+    ['compact', 'a message', single],
+    ['extra-compact', 'a message', single],
+    ['compact', 'a conversation', conversation],
+  ] as const)('sits on the subject line in %s rows of %s', async (density, _what, thread) => {
+    const { useSettingsStore } = await import('@/stores/settings-store');
+    act(() => { useSettingsStore.setState({ density, interfaceLayout: 'mountain-view', mailLayout: 'focus' } as never); });
+    try {
+      const { unmount } = render(
+        <ThreadListItem thread={thread()} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
+      );
+      const codes = screen.getAllByText('482913');
+      expect(codes).toHaveLength(1);
+      expect(codes[0].closest('div')!.textContent).toContain(subject);
+      unmount();
+    } finally {
+      act(() => { useSettingsStore.setState({ density: 'regular', interfaceLayout: 'default', mailLayout: 'split' } as never); });
+    }
+  });
+
+  it('stays on the chip line in regular rows', async () => {
+    const { useSettingsStore } = await import('@/stores/settings-store');
+    act(() => { useSettingsStore.setState({ density: 'regular', interfaceLayout: 'mountain-view', mailLayout: 'focus' } as never); });
+    try {
+      const { unmount } = render(
+        <ThreadListItem thread={single()} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
+      );
+      const codes = screen.getAllByText('482913');
+      expect(codes).toHaveLength(1);
+      expect(codes[0].closest('div')!.textContent).not.toContain(subject);
+      unmount();
+    } finally {
+      act(() => { useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split' } as never); });
+    }
+  });
+});

@@ -685,10 +685,13 @@ export function EmailList({
     if (item?.kind !== 'row') return null;
     const latest = item.thread.latestEmail;
     const emptyPreview = !cleanMailListPreview(latest.preview) && !latest.searchSnippet?.preview;
-    const hasCode = showVerificationCodes && !!listVerificationCode(latest);
+    // A compact one-line Mountain View row shows its code before the subject,
+    // not on a chip line (#2031).
+    const codeOnChipLine = !(mountainViewList && isFocusedMailLayout && !densityShowsAttachmentChips(density));
+    const hasCode = codeOnChipLine && showVerificationCodes && !!listVerificationCode(latest);
     const chips = hasCode || (showAttachmentChips && densityShowsAttachmentChips(density) && !!onOpenAttachment && listRowShowsChips(latest, loadAttachments));
     return { key: `${isFocusedMailLayout}|${density}|${fontSize}|${showPreview}|${emptyPreview}|${chips}`, emptyPreview, chips };
-  }, [density, fontSize, isFocusedMailLayout, showPreview, showVerificationCodes, showAttachmentChips, items, onOpenAttachment, loadAttachments]);
+  }, [density, fontSize, isFocusedMailLayout, mountainViewList, showPreview, showVerificationCodes, showAttachmentChips, items, onOpenAttachment, loadAttachments]);
   // The height rows of each kind measured at last. A new list (another
   // folder, a search) is placed with them, so its rows need no correction
   // when they are measured: a guess a pixel off moved every row and drew
