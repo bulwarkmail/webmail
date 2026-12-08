@@ -71,6 +71,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useCvdColor } from "@/hooks/use-cvd-color";
+import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { formatDurationDisplay } from "./event-detail-popover";
@@ -331,6 +332,7 @@ export function EventModal({
 }: EventModalProps) {
   const t = useTranslations("calendar");
   const paint = useCvdColor();
+  const noThirdParty = useNoThirdPartyTraffic();
   // Ids that tie each visible label to its field.
   const labelIdBase = useId();
   const labelFor = (key: string) => `${labelIdBase}-${key}`;
@@ -1345,7 +1347,7 @@ export function EventModal({
     const meeting = findMeetingLink(event);
     const virtualLoc = meeting?.uri ?? null;
     const locationHref = locationName
-      ? (() => { const action = locationAction(locationName, meeting); return action.kind === "url" ? action.uri : mapsUrl(action.query); })()
+      ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query); })()
       : null;
     const viewParticipants = getParticipantList(event, { resolveName: resolveContactName });
     const recurrenceLabel = getRecurrenceLabel(event, t, locale);
@@ -1477,7 +1479,7 @@ export function EventModal({
             {locationName && (
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                {/* A URL opens as a link, a postal address in the maps, as on the card. */}
+                {/* A URL opens as a link, a postal address in the maps, as on the card; no maps link while third-party traffic is off (#903). */}
                 <a href={locationHref ?? undefined} target="_blank" rel="noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline min-w-0 break-words" title={locationName}>
                   {/^https?:\/\//i.test(locationName)
                     ? (() => { try { return new URL(locationName).hostname; } catch { return locationName; } })()
