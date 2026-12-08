@@ -147,4 +147,13 @@ describe('the phone sender header', () => {
     const time = header.querySelector('[data-mobile-sender-date]') as HTMLElement;
     expect(time.classList.contains('sm:hidden')).toBe(true);
   });
+
+  // A display name alone hides who really sent the mail ('PayPal' from
+  // any address), so the address stays visible under it.
+  it('shows the sender address under the display name', () => {
+    const { header } = renderViewer(mail());
+    const address = header.querySelector('[data-mobile-sender-address]') as HTMLElement;
+    expect(address).not.toBeNull();
+    expect(address.textContent).toBe('notifications@github.com');
+  });
 });

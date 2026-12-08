@@ -5948,6 +5948,11 @@ export function EmailViewer({
                   </span>
                 )}
               </div>
+              {/* The address under the name, so a familiar name on a stranger's
+                  address stands out; Mountain View keeps it in the details. */}
+              {!mvMobileViewer && sender?.email && sender?.name && (
+                <div className="text-xs text-muted-foreground mt-0.5 truncate" data-mobile-sender-address="">{sender.email}</div>
+              )}
               {/* To and CC: a line each, never wrapped, with the full list
                   behind the chevron. */}
               <MessageRecipientsLine
