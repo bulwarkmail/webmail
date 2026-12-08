@@ -85,6 +85,7 @@ describe('"Sign in again" with OAUTH_ONLY', () => {
 
     await waitFor(() => expect(document.getElementById('password')).not.toBeNull(), { timeout: 10000 });
     expect((document.getElementById('username') as HTMLInputElement).value).toBe('pat@example.org');
+    await waitFor(() => expect(document.activeElement?.id).toBe('password'));
     // The password account never goes near the provider.
     expect(sessionStorage.getItem('oauth_state')).toBeNull();
     expect(sessionStorage.getItem('oauth_reauthenticate_account')).toBeNull();
