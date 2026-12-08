@@ -201,7 +201,7 @@ export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/admin/organisation-policy.ts', why: 'parses and normalises the company calendar feed URLs an admin entered (webcal to https)' },
   { file: 'components/admin/org/sections/company-calendars-section.tsx', why: 'checks the company calendar feed URL the admin is typing' },
   { file: 'components/calendar/ical-subscription-modal.tsx', why: "webcal:// rewritten to https:// for a feed the user enters" },
-  { file: 'components/email/rich-text-editor.tsx', why: "adds the scheme to a link address the user types in the editor" },
+  { file: 'components/email/link-dialog.tsx', why: "adds the scheme to a link address the user types in the editor" },
   { file: 'lib/admin/branding-asset.ts', why: "scheme checks of admin-configured branding URLs" },
   { file: 'lib/auth/pair-bundle.ts', why: "scheme checks of the paired server URL" },
   { file: 'lib/auth/mail-server-address.ts', why: 'adds https:// to a server address the user types on the sign-in form' },
