@@ -570,6 +570,7 @@
     "read": "Prebrano",
     "move": "Premakni",
     "print": "Natisni",
+    "print_all": "Natisni vse",
     "view_source": "Pokaži izvorno kodo",
     "fullscreen": "Celozaslonski način",
     "exit_fullscreen": "Zapri celozaslonski način",
@@ -1320,6 +1321,7 @@
       "link_address": "Naslov povezave",
       "link_text": "Besedilo",
       "link_invalid": "Naslov ne sme vsebovati presledkov",
+      "link_unsupported": "Ta naslov ne more biti povezava. Za datoteko ali omrežno mapo napišite pot kot besedilo.",
       "table": "Tabela",
       "format_painter": "Prenos oblikovanja",
       "clear_formatting": "Počisti oblikovanje",
@@ -1580,8 +1582,7 @@
     "edit_as_html": "Uredi kot HTML",
     "edit_formatted": "Nazaj v urejevalnik z oblikovanjem",
     "html_source_label": "Podpis kot HTML",
-    "signature_size": "Porabljeno {bytes} od {max} bajtov",
-    "signature_too_long": "Predolgo za strežnik ({bytes} od {max} bajtov). Skrajšajte ga."
+    "signature_refused": "Strežnik ni sprejel tako dolgega podpisa ({bytes} bajtov). Skrajšajte ga."
   },
   "retention_notice": {
     "line": "Sporočila tukaj se izbrišejo {count, plural, one {# dan} two {# dneva} few {# dni} other {# dni}} po premiku sem."
@@ -2311,6 +2312,10 @@
       "always_light_mode": {
         "label": "Sporočila vedno prikaži v svetlem načinu",
         "description": "Sporočila in besedilo, ki ga pišete, prikaži na svetlem ozadju, tudi ko je aplikacija v temnem načinu"
+      },
+      "always_collapse_quotes": {
+        "label": "Citirano besedilo vedno strni",
+        "description": "Skrije citirano besedilo za •••, tudi ko mu sledi odgovor ali podpis. Ko je izklopljeno, je strnjen samo citat na koncu sporočila."
       },
       "external_content": {
         "label": "Zunanja vsebina",
@@ -5258,6 +5263,12 @@
       "this_event": "Samo ta dogodek",
       "this_and_future": "Ta in naslednji dogodki",
       "all_events": "Vsi dogodki",
+      "edit_task_title": "Uredi ponavljajoče se opravilo",
+      "delete_task_question": "Izbrišem ponavljajoče se opravilo?",
+      "task_description": "To je ponavljajoče se opravilo. Katera opravila želite spremeniti?",
+      "this_task": "Samo to opravilo",
+      "this_and_future_tasks": "To in naslednja opravila",
+      "all_tasks": "Vsa opravila",
       "cancel": "Prekliči",
       "save": "Shrani",
       "delete": "Izbriši",
@@ -8124,7 +8135,11 @@
       "use_label": "Podpis",
       "own": "Lasten podpis",
       "same_as": "Enako kot {address}",
-      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam."
+      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam.",
+      "edit": "Uredi",
+      "done": "Končano",
+      "filter": "Filtriraj naslove",
+      "empty": "Brez podpisa"
     },
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",
