@@ -1263,6 +1263,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return true;
   };
 
+  // The shortcuts are memoised on a few values; Reply reads state that comes
+  // later, such as the reply draft found for the open message (#2022). They
+  // call the handlers of the latest render, as the reader's buttons do.
+  const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void }>({ reply: () => {}, replyAll: () => {} });
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
@@ -1309,11 +1313,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     },
     onReply: () => {
       if (isScheduledView) return;
-      if (selectedEmail) handleReply();
+      if (selectedEmail) replyHandlersRef.current.reply();
     },
     onReplyAll: () => {
       if (isScheduledView) return;
-      if (selectedEmail) handleReplyAll();
+      if (selectedEmail) replyHandlersRef.current.replyAll();
     },
     onForward: () => {
       if (isScheduledView) return;
@@ -4039,6 +4043,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       pluginOpenEmailRef.current ? pluginOpenEmailRef.current(email) : new Error('the mail page is not ready')
     ));
   }, [isEmbedded]);
+
+  replyHandlersRef.current = { reply: () => void handleReply(), replyAll: () => void handleReplyAll() };
 
   const handleForward = async () => {
     await closeOpenComposer();

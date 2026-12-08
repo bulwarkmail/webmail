@@ -219,6 +219,20 @@ describe('Reply all on a message with a reply draft (compose-p3-3)', () => {
   });
 });
 
+// #2022: r started a new reply next to the draft the Reply button opens.
+describe('the r shortcut on a message with a reply draft (#2022)', () => {
+  it('opens the draft, as the Reply button does', async () => {
+    server.drafts = [DRAFT];
+    render(<MailApp />);
+    // The draft is found after the message opened.
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'r' });
+    await waitFor(() => expect(screen.getByTestId('stub-composer')).toBeTruthy());
+    expect(composerDraft()).toBe('d1');
+  });
+});
+
 // #1937: Mountain View left the reply draft out of the conversation and
 // Reply started a second one.
 describe('a reply draft in Mountain View (#1937)', () => {
