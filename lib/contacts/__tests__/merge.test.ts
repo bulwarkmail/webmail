@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
-import { findDuplicateGroups, groupsOfContact, memberKeys, planGroupMoves, planMerge } from '../merge';
+import { findDuplicateGroups, groupsOfContact, memberKeys, membersOfGroup, planGroupMoves, planMerge } from '../merge';
 
 const card = (id: string, extra: Partial<ContactCard>): ContactCard => ({ id, addressBookIds: { b1: true }, ...extra });
 const named = (given: string, surname: string) => ({
@@ -160,5 +160,32 @@ describe('groupsOfContact', () => {
 
   it('finds none for a card in no group', () => {
     expect(groupsOfContact([group('g1', { 'urn:uuid:bob': true }), card('g2', { kind: 'group' })], anna)).toEqual([]);
+  });
+
+  it('leaves out groups of another account or login that list the same server id', () => {
+    const shared = card('B:c1', { uid: 'urn:uuid:anna1', originalId: 'c1', accountId: 'B' });
+    const own = card('g1', { kind: 'group', members: { c1: true }, accountId: 'A' });
+    const theirs = card('B:g2', { kind: 'group', members: { c1: true }, accountId: 'B' });
+    expect(groupsOfContact([own, theirs], shared).map((g) => g.id)).toEqual(['B:g2']);
+  });
+});
+
+// bulwarkmail/desktop#11: the group's page lists the cards its member page links to it.
+describe('membersOfGroup', () => {
+  it('finds the cards the group lists by uid, bare uid, id or server id', () => {
+    const cards = [
+      card('c1', { uid: 'urn:uuid:anna' }),
+      card('c2', { uid: 'ben' }),
+      card('c3', {}),
+      card('L1:c4', { originalId: 'c4', uid: 'urn:uuid:dora' }),
+      card('c5', { uid: 'urn:uuid:eve' }),
+    ];
+    const g = card('g', { kind: 'group', members: { anna: true, 'urn:uuid:ben': true, c3: true, c4: true, 'urn:uuid:eve': false } });
+    expect(membersOfGroup(g, cards).map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'L1:c4']);
+    expect(membersOfGroup(g, cards).every((c) => groupsOfContact([g], c).length === 1)).toBe(true);
+  });
+
+  it('finds no members for a group without any', () => {
+    expect(membersOfGroup(card('g', { kind: 'group' }), [card('c1', {})])).toEqual([]);
   });
 });

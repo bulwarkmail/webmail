@@ -14,6 +14,7 @@ import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/conta
 import { useAccountStore } from "@/stores/account-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { membersOfGroup } from "@/lib/contacts/merge";
 import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
 export type ContactCategory = "all" | "directory" | { groupId: string } | { addressBookId: string } | { keyword: string } | "uncategorized";
@@ -259,22 +260,7 @@ export function ContactsSidebar({
   // Resolve actual group member counts against living contacts
   const memberCountByGroup = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const group of groups) {
-      if (!group.members) {
-        counts[group.id] = 0;
-        continue;
-      }
-      const memberKeys = Object.keys(group.members).filter(k => group.members![k]);
-      const normalizedKeys = memberKeys.map(k => k.startsWith('urn:uuid:') ? k.slice(9) : k);
-      counts[group.id] = individuals.filter(c => {
-        if (memberKeys.includes(c.id) || normalizedKeys.includes(c.id)) return true;
-        if (c.uid) {
-          const bareUid = c.uid.startsWith('urn:uuid:') ? c.uid.slice(9) : c.uid;
-          return memberKeys.includes(c.uid) || normalizedKeys.includes(bareUid);
-        }
-        return false;
-      }).length;
-    }
+    for (const group of groups) counts[group.id] = membersOfGroup(group, individuals).length;
     return counts;
   }, [groups, individuals]);
 

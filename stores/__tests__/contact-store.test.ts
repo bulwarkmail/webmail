@@ -581,6 +581,18 @@ describe('contact-store', () => {
       expect(useContactStore.getState().getGroupMembers('g1')).toHaveLength(1);
     });
 
+    // bulwarkmail/desktop#11: with every login listed, card ids carry the
+    // login's prefix; a member listed by its server id is still found, once.
+    it('finds members listed by server id when the ids carry a login prefix', () => {
+      const byId = makeContact({ id: 'L1:c1', originalId: 'c1', uid: 'urn:uuid:anna', localAccountId: 'L1', accountId: 'A' });
+      const byUid = makeContact({ id: 'L1:c2', originalId: 'c2', uid: 'urn:uuid:ben', localAccountId: 'L1', accountId: 'A' });
+      const otherLogin = makeContact({ id: 'L2:A:c1', originalId: 'c1', uid: 'urn:uuid:anna', localAccountId: 'L2', accountId: 'A' });
+      const otherAccount = makeContact({ id: 'L1:B:c1', originalId: 'c1', uid: 'urn:uuid:carl', localAccountId: 'L1', accountId: 'B' });
+      const group = makeGroup({ id: 'L1:g1', originalId: 'g1', localAccountId: 'L1', accountId: 'A', members: { c1: true, 'urn:uuid:ben': true } });
+      useContactStore.setState({ contacts: [byId, byUid, otherLogin, otherAccount, group] });
+      expect(useContactStore.getState().getGroupMembers('L1:g1').map((m) => m.id)).toEqual(['L1:c1', 'L1:c2']);
+    });
+
     it('should exclude members with false value', () => {
       const m1 = makeContact({ id: 'm1' });
       const m2 = makeContact({ id: 'm2' });

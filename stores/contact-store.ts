@@ -17,7 +17,7 @@ import { PrincipalsRequestError } from '@/lib/jmap/principals-error';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
 import type { Email, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
-import { planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -1367,18 +1367,10 @@ export const useContactStore = create<ContactStore>()(
       getGroupMembers: (groupId) => {
         const { contacts } = get();
         const group = contacts.find(c => c.id === groupId);
-        if (!group?.members) return [];
-        const memberKeys = Object.keys(group.members).filter(k => group.members![k]);
-        // Normalize: strip urn:uuid: prefix for matching
-        const normalizedKeys = memberKeys.map(k => k.startsWith('urn:uuid:') ? k.slice(9) : k);
-        return contacts.filter(c => {
-          if (memberKeys.includes(c.id) || normalizedKeys.includes(c.id)) return true;
-          if (c.uid) {
-            const bareUid = c.uid.startsWith('urn:uuid:') ? c.uid.slice(9) : c.uid;
-            return memberKeys.includes(c.uid) || normalizedKeys.includes(bareUid);
-          }
-          return false;
-        });
+        // The same matching as the member's own page (groupsOfContact): a
+        // member listed by its server id is found when the card's id carries
+        // an account or login prefix (#11 in bulwarkmail/desktop).
+        return group ? membersOfGroup(group, contacts) : [];
       },
 
       getGroupAddressMembers: (groupId) => {

@@ -240,13 +240,31 @@ export function memberKeys(card: ContactCard): string[] {
 const bareUid = (key: string) => (key.startsWith('urn:uuid:') ? key.slice(9) : key);
 
 /**
+ * A group's member keys name cards of its own account and login. Cards of
+ * other accounts can share a server id with them, and with every login listed
+ * (Pro interface, desktop) the same card can be there once per login.
+ */
+function sameAccount(group: ContactCard, card: ContactCard): boolean {
+  const same = (a?: string, b?: string) => !a || !b || a === b;
+  return same(group.accountId, card.accountId) && same(group.localAccountId, card.localAccountId);
+}
+
+/**
  * The groups that list `card` as a member, by id or uid with or without
  * `urn:uuid:`, as the group's member list matches it (#1881).
  */
 export function groupsOfContact(groups: ContactCard[], card: ContactCard): ContactCard[] {
   const keys = new Set(memberKeys(card).map(bareUid));
-  return groups.filter((group) => group.id !== card.id
+  return groups.filter((group) => group.id !== card.id && sameAccount(group, card)
     && Object.entries(group.members ?? {}).some(([key, on]) => on && keys.has(bareUid(key))));
+}
+
+/** The cards `group` lists as members, matched the same way as groupsOfContact. */
+export function membersOfGroup(group: ContactCard, cards: ContactCard[]): ContactCard[] {
+  const listed = new Set(Object.entries(group.members ?? {}).filter(([, on]) => on).map(([key]) => bareUid(key)));
+  if (listed.size === 0) return [];
+  return cards.filter((card) => card.id !== group.id && sameAccount(group, card)
+    && memberKeys(card).some((key) => listed.has(bareUid(key))));
 }
 
 /**
