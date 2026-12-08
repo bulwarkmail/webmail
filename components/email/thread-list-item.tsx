@@ -487,7 +487,11 @@ interface ThreadListItemProps {
   onOpenConversation?: (thread: ThreadGroup) => void;
   /** The reading pane shows the conversation: the row opens it there and never unfolds. */
   conversationInReader?: boolean;
-  onToggleStar?: (email: Email) => void;
+  /**
+   * A conversation row passes all of its messages: starred while any of them
+   * is, its star takes the star off all of them (#1985).
+   */
+  onToggleStar?: (email: Email, conversation?: Email[]) => void;
   /** A conversation row passes all of its messages: the change covers them all (#1683). */
   onMarkAsRead?: (email: Email, read: boolean, conversation?: Email[]) => void;
   onDelete?: (email: Email) => void;
@@ -1360,7 +1364,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         case 'archive': onArchive?.(latestEmail); break;
         case 'delete': onDelete?.(latestEmail); break;
         case 'markRead': onMarkAsRead?.(latestEmail, hasUnread, thread.emails); break;
-        case 'star': onToggleStar?.(latestEmail); break;
+        case 'star': onToggleStar?.(latestEmail, thread.emails); break;
         case 'spam': onMarkAsSpam?.(latestEmail); break;
         default: break;
       }
@@ -1646,7 +1650,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                 checked={isChecked}
                 onToggleChecked={handleThreadCheckboxClick}
                 starred={!!hasStarred}
-                onToggleStar={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
+                onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                 selectLabel={selectRowLabel}
                 starLabel={tHover('star')}
               />
@@ -1940,7 +1944,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       {mvMobileRow && !(showPreview && density !== 'extra-compact' && density !== 'compact') && (
                         <MvMobileStar
                           starred={!!hasStarred}
-                          onToggle={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
+                          onToggle={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                           label={tHover('star')}
                         />
                       )}
@@ -1982,7 +1986,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       {mvMobileRow && (
                         <MvMobileStar
                           starred={!!hasStarred}
-                          onToggle={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
+                          onToggle={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                           label={tHover('star')}
                         />
                       )}
@@ -2005,8 +2009,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
             <EmailHoverActions
               email={latestEmail}
               unread={hasUnread}
+              starred={hasStarred}
               backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
-              onToggleStar={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
+              onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
               onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
               onDelete={onDelete ? () => onDelete(latestEmail) : undefined}
               onArchive={onArchive ? () => onArchive(latestEmail) : undefined}

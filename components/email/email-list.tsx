@@ -129,7 +129,8 @@ interface EmailListProps {
   onRowTick?: (email: Email) => void;
   /** `conversation`: every message of a conversation row, which the change covers. */
   onMarkAsRead?: (email: Email, read: boolean, conversation?: Email[]) => void;
-  onToggleStar?: (email: Email) => void;
+  /** `conversation`: every message of a conversation row; a starred row unstars them all (#1985). */
+  onToggleStar?: (email: Email, conversation?: Email[]) => void;
   onTogglePinned?: (email: Email) => void;
   onDelete?: (email: Email) => void;
   onArchive?: (email: Email) => void;
@@ -1913,7 +1914,8 @@ export function EmailList({
           onBatchForwardAsAttachment={onBatchForwardAsAttachment}
           unread={contextMenuConversation ? contextMenuConversation.hasUnread : undefined}
           onMarkAsRead={(read) => onMarkAsRead?.(contextMenuEmail!, read, contextMenuConversation?.emails)}
-          onToggleStar={() => onToggleStar?.(contextMenuEmail!)}
+          starred={contextMenuConversation ? contextMenuConversation.hasStarred : undefined}
+          onToggleStar={() => onToggleStar?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onTogglePinned={onTogglePinned ? () => onTogglePinned(contextMenuEmail!) : undefined}
           onDelete={() => onDelete?.(contextMenuEmail!)}
           onArchive={() => onArchive?.(contextMenuEmail!)}

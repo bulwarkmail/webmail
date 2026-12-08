@@ -131,7 +131,7 @@ import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
 import { cn, formatDateTime, generateUUID, getMailboxPath } from "@/lib/utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, conversationInList, emailKeyFor, getThreadTagIds, groupEmailsByThread, threadKeyFor } from "@/lib/thread-utils";
+import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, conversationInList, emailKeyFor, getThreadTagIds, groupEmailsByThread, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { refreshRepliedThread } from "@/lib/replied-thread";
@@ -1195,14 +1195,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!readerConversationView || disableThreading || isScheduledView) return [selectedEmail];
     return conversationInList(selectedEmail, activeEmails);
   }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, activeEmails]);
-  const toggleStarWithUndo = async (email: Email): Promise<void> => {
+  // A conversation row's star covers its whole conversation (#1985).
+  const toggleStarWithUndo = async (email: Email, conversation?: Email[]): Promise<void> => {
     if (!client) return;
-    const wasStarred = email.keywords?.$flagged === true;
-    const points = keywordRestorePoints([email], ['$flagged']);
-    if (!(await toggleStar(client, email.id, emailKeyFor(email)))) return;
+    const changing = starToggleTargets(email, conversation);
+    const wasStarred = changing[0].keywords?.$flagged === true;
+    const points = keywordRestorePoints(changing, ['$flagged']);
+    const results = await Promise.all(changing.map((e) => toggleStar(client, e.id, emailKeyFor(e))));
+    const done = points.filter((_, i) => results[i]);
+    if (done.length === 0) return;
     recordQuietUndo(
       t(wasStarred ? 'notifications.email_unstarred' : 'notifications.email_starred'),
-      undoKeywordAction(client, points, undo),
+      undoKeywordAction(client, done, undo),
     );
   };
 
@@ -7230,8 +7234,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 onMarkAsRead={async (email, read, conversation) => {
                   await markReadWithUndo(conversation ?? email, read).catch(toastUpdateFailure);
                 }}
-                onToggleStar={async (email) => {
-                  await toggleStarWithUndo(email).catch(toastUpdateFailure);
+                onToggleStar={async (email, conversation) => {
+                  await toggleStarWithUndo(email, conversation).catch(toastUpdateFailure);
                 }}
                 onTogglePinned={async (email) => {
                   await handleTogglePinned(email);

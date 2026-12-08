@@ -120,6 +120,11 @@ export interface MessageActionOptions {
    * a conversation row is unread while any of its messages is.
    */
   unread?: boolean;
+  /**
+   * Whether the row counts as starred, when that isn't the message's own state:
+   * a conversation row is starred while any of its messages is.
+   */
+  starred?: boolean;
   currentMailboxRole?: string;
   /** Folders to move to exist and the host can move. */
   canMove?: boolean;
@@ -213,7 +218,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
   const saveAsTemplate = useSaveAsTemplate(o.email);
 
   const isUnread = o.unread ?? !email.keywords?.$seen;
-  const isStarred = !!email.keywords?.$flagged;
+  const isStarred = o.starred ?? !!email.keywords?.$flagged;
   const isPinned = email.keywords?.["$pinned"] === true;
   const isDraft = email.keywords?.["$draft"] === true;
   const isScheduled = email.isScheduled === true;

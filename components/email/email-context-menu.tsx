@@ -50,6 +50,8 @@ interface EmailContextMenuProps {
   email: Email;
   /** A conversation row's unread state: unread while any of its messages is. */
   unread?: boolean;
+  /** A conversation row's star: starred while any of its messages is. */
+  starred?: boolean;
   /** A conversation row's tags: every tag any of its messages has. */
   tagIds?: string[];
   position: Position;
@@ -178,6 +180,7 @@ export function EmailContextMenu({
   position,
   isOpen,
   unread,
+  starred,
   tagIds,
   onClose,
   menuRef,
@@ -332,6 +335,7 @@ export function EmailContextMenu({
   const singleEntries = useMessageActionList({
     email,
     unread,
+    starred,
     currentMailboxRole,
     canMove: canMoveAnywhere,
     moveUnavailableHint,

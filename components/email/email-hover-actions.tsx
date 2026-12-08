@@ -27,6 +27,11 @@ interface EmailHoverActionsProps {
    * a conversation row is unread while any of its messages is.
    */
   unread?: boolean;
+  /**
+   * Whether the row counts as starred, when that isn't the message's own state:
+   * a conversation row is starred while any of its messages is.
+   */
+  starred?: boolean;
   /** A conversation row's tags: every tag any of its messages has. */
   tagIds?: string[];
   backgroundClassName?: string;
@@ -153,6 +158,7 @@ function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
 export function EmailHoverActions({
   email,
   unread,
+  starred,
   tagIds,
   backgroundClassName = "bg-muted",
   onToggleStar,
@@ -205,7 +211,7 @@ export function EmailHoverActions({
   const tagPickerOpen = tagMenu.contextMenu.isOpen;
 
   const isUnread = unread ?? !email.keywords?.$seen;
-  const isStarred = email.keywords?.$flagged;
+  const isStarred = starred ?? email.keywords?.$flagged;
   const currentTagIds = tagIds ?? getEmailTagIds(email.keywords);
   const hoverBackgroundClassName = backgroundClassName;
 

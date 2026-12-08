@@ -133,6 +133,16 @@ export function conversationInList(email: Email, listEmails: Email[]): Email[] {
 }
 
 /**
+ * The messages a star click changes. A conversation row is starred while any
+ * of its messages is, so its star takes the star off every starred one;
+ * otherwise it stars `email`, the newest (#1985).
+ */
+export function starToggleTargets(email: Email, conversation?: Email[]): Email[] {
+  const starred = (conversation ?? []).filter((e) => e.keywords?.$flagged === true);
+  return starred.length > 0 ? starred : [email];
+}
+
+/**
  * Sorts thread groups to mirror the order the email list was fetched in.
  * Threads containing a pinned email ($pinned keyword) stay on top, mirroring
  * the server-side pinned-first sort of the email list. Below that, each thread

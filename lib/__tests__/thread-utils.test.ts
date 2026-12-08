@@ -11,6 +11,7 @@ import {
   threadKeyFor,
   threadIdFromKey,
   toggleTagKeywords,
+  starToggleTargets,
 } from '../thread-utils';
 import type { Email, ThreadGroup } from '../jmap/types';
 
@@ -562,5 +563,25 @@ describe('cross-account thread identity (#1012)', () => {
       inAccount('b', { id: 'm1', threadId: 'b' }),
     ], true);
     expect(groups.map((g) => g.emails.length)).toEqual([1, 1]);
+  });
+});
+
+// #1985: a conversation row is starred while any message is.
+describe('starToggleTargets', () => {
+  const newest = makeEmail({ id: 'newest' });
+  const older = makeEmail({ id: 'older', keywords: { $seen: true, $flagged: true } });
+  const oldest = makeEmail({ id: 'oldest', keywords: { $seen: true, $flagged: true } });
+
+  it('takes the star off every starred message of a starred conversation', () => {
+    expect(starToggleTargets(newest, [newest, older, oldest]).map((e) => e.id)).toEqual(['older', 'oldest']);
+  });
+
+  it('stars the newest message of a conversation without a star', () => {
+    const plain = makeEmail({ id: 'plain' });
+    expect(starToggleTargets(newest, [newest, plain]).map((e) => e.id)).toEqual(['newest']);
+  });
+
+  it('toggles the message itself outside a conversation', () => {
+    expect(starToggleTargets(older).map((e) => e.id)).toEqual(['older']);
   });
 });

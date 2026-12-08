@@ -805,6 +805,25 @@ function getNextSelectedEmailAfterRemoval(state: { emails: Email[]; selectedEmai
 }
 
 /**
+ * The thread cache with one keyword set on the messages `target` matches,
+ * or the same map when none of them is cached.
+ */
+function withCachedKeyword(
+  cache: Map<string, Email[]>,
+  target: (email: Email) => boolean,
+  keyword: string,
+  value: boolean,
+): Map<string, Email[]> {
+  let next: Map<string, Email[]> | null = null;
+  for (const [key, members] of cache) {
+    if (!members.some(target)) continue;
+    next ??= new Map(cache);
+    next.set(key, members.map((e) => (target(e) ? { ...e, keywords: { ...e.keywords, [keyword]: value } } : e)));
+  }
+  return next ?? cache;
+}
+
+/**
  * Matches the list row a single-email action is about. Email ids repeat across
  * accounts, so in a merged view (unified inbox, tags) the bare id also matches
  * the other account's namesake: deleting one row moved or hid the other as
@@ -6503,6 +6522,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           selectedEmail: (!!state.selectedEmail && target(state.selectedEmail))
             ? { ...state.selectedEmail, keywords: { ...state.selectedEmail.keywords, $flagged: !isFlagged } }
             : state.selectedEmail,
+          // An unfolded conversation's messages show their own star (#1985).
+          threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, '$flagged', !isFlagged),
           // In the starred cross view, un-starring drops the mail out of the
           // hasKeyword:$flagged filter. Retain the row so it stays visible until the
           // view is re-opened; re-starring makes it match again, so drop retention.
