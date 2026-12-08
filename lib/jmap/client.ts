@@ -923,7 +923,21 @@ function anchorRecurringTaskStart<T extends Partial<CalendarTask>>(task: T): T {
 
 /** A task as Stalwart keeps it: dates as LocalDateTimes, a series with a start. */
 function prepareTaskDates<T extends Partial<CalendarTask>>(task: T): T {
-  return anchorRecurringTaskStart(completeBareTaskDates(task));
+  const result = anchorRecurringTaskStart(completeBareTaskDates(task));
+
+  // Timed tasks need an explicit zone for consistent due times across
+  // CalDAV and ActiveSync clients (#1974).
+  if (
+    typeof task.due === 'string' &&
+    !BARE_DATE.test(task.due) &&
+    task.showWithoutTime === false &&
+    task.timeZone === undefined
+  ) {
+    const timeZone = getUserTimeZone();
+    if (timeZone) return { ...result, timeZone };
+  }
+
+  return result;
 }
 
 /**
@@ -11205,7 +11219,14 @@ export class JMAPClient implements IJMAPClient {
     // Drop what the server sets itself; keep the uid so it stays the same task.
     const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original as Record<string, unknown>;
     // The patch may name members by path ("alerts/<id>/acknowledged").
-    const created = await this.createCalendarTask(applyPatchObject(rest, patch) as Partial<CalendarTask>, destAccountId);
+    const task = applyPatchObject(rest, patch) as Partial<CalendarTask>;
+
+    // Moving an existing task must not assign a new default time zone.
+    // Preserve floating times as well as explicitly assigned zones (#1974).
+    const created = await this.createCalendarTask(
+      { ...task, timeZone: task.timeZone ?? null },
+      destAccountId,
+    );
     await this.deleteCalendarEvent(source.id, false, source.accountId);
     return created.id;
   }
