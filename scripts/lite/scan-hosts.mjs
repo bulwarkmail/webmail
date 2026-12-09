@@ -21,6 +21,7 @@ export const LITE_BUILT_IN_HOSTS = [
   "notifications.relay.bulwarkmail.org",
   "extensions.bulwarkmail.org",
   "connector.bulwarkmail.org",
+  "license.bulwarkmail.org",
   "icons.duckduckgo.com",
   "api.mymemory.translated.net",
   "www.google.com",
