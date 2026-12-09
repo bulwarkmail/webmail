@@ -8810,6 +8810,7 @@
         "themes": "Thema's",
         "marketplace": "Marktplaats",
         "version": "Updates",
+        "license": "Licentie",
         "telemetry": "Gebruiksstatistieken",
         "monitoring": "Monitoring",
         "logs": "Auditlog"
@@ -8835,6 +8836,7 @@
         "themes": "Thema's die voor alle gebruikers zijn geïnstalleerd, standaardwaarden en wat gebruikers mogen kiezen",
         "marketplace": "Plug-ins en thema's uit de add-onmap",
         "version": "De draaiende versie en de controle op updates elk uur",
+        "license": "Een supportabonnement voor deze Bulwark, als je er een hebt",
         "telemetry": "Het anonieme dagelijkse statussignaal, uit tenzij je het aanzet",
         "monitoring": "Foutrapporten, metrics, health checks en tracing voor je eigen tools",
         "logs": "Wie wat in dit paneel heeft gewijzigd, en wanneer"
@@ -8934,6 +8936,13 @@
           "schedule": "Planning",
           "source": "Bron"
         },
+        "license": {
+          "licence": "Licentie",
+          "users": "Gebruikers",
+          "sync": "Dagelijkse synchronisatie",
+          "notices": "Meldingen",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Accountactiviteit",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Functies van de Stalwart-mailserver",
       "recent_activity": "Recente activiteit",
       "no_activity": "Nog geen activiteit vastgelegd",
-      "all_entries": "Alle items"
+      "all_entries": "Alle items",
+      "licence_attention": "Licentie: {parts}. Er wordt niets uitgeschakeld.",
+      "licence_expired": "verlopen",
+      "licence_ends_in": "{count, plural, one {loopt af over # dag} other {loopt af over # dagen}}",
+      "licence_over": "{count, plural, one {# gebruiker meer dan gelicentieerd} other {# gebruikers meer dan gelicentieerd}}",
+      "licence_sync_failed": "de laatste synchronisatie is mislukt",
+      "open_licence": "Licentie openen"
     },
     "org": {
       "applies_to": "Geldt voor",

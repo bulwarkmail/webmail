@@ -8810,6 +8810,7 @@
         "themes": "Temas",
         "marketplace": "Mercado",
         "version": "Actualizaciones",
+        "license": "Licencia",
         "telemetry": "Estadísticas de uso",
         "monitoring": "Monitorización",
         "logs": "Registro de auditoría"
@@ -8835,6 +8836,7 @@
         "themes": "Temas instalados para todos los usuarios, valores predeterminados y qué pueden elegir los usuarios",
         "marketplace": "Complementos y temas del directorio de extensiones",
         "version": "La versión en ejecución y la comprobación de actualizaciones cada hora",
+        "license": "Una suscripción de soporte para este Bulwark, si tienes una",
         "telemetry": "La señal diaria anónima, desactivada salvo que la actives",
         "monitoring": "Informes de errores, métricas, comprobaciones de estado y trazas para tus propias herramientas",
         "logs": "Quién cambió qué en este panel y cuándo"
@@ -8934,6 +8936,13 @@
           "schedule": "Programación",
           "source": "Origen"
         },
+        "license": {
+          "licence": "Licencia",
+          "users": "Usuarios",
+          "sync": "Sincronización diaria",
+          "notices": "Avisos",
+          "support": "Soporte"
+        },
         "telemetry": {
           "status": "Estado",
           "accounts": "Actividad de cuentas",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funciones del servidor de correo Stalwart",
       "recent_activity": "Actividad reciente",
       "no_activity": "Aún no hay actividad registrada",
-      "all_entries": "Todas las entradas"
+      "all_entries": "Todas las entradas",
+      "licence_attention": "Licencia: {parts}. No se desactiva nada.",
+      "licence_expired": "caducada",
+      "licence_ends_in": "{count, plural, one {termina en # día} other {termina en # días}}",
+      "licence_over": "{count, plural, one {# usuario más de los licenciados} other {# usuarios más de los licenciados}}",
+      "licence_sync_failed": "la última sincronización falló",
+      "open_licence": "Abrir licencia"
     },
     "org": {
       "applies_to": "Se aplica a",

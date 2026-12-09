@@ -8825,6 +8825,7 @@
         "themes": "Teman",
         "marketplace": "Marknadsplats",
         "version": "Uppdateringar",
+        "license": "Licens",
         "telemetry": "Användningsstatistik",
         "monitoring": "Övervakning",
         "logs": "Granskningslogg"
@@ -8850,6 +8851,7 @@
         "themes": "Teman som är installerade för alla användare, standardval och vad användarna får välja",
         "marketplace": "Insticksprogram och teman från tilläggskatalogen",
         "version": "Den version som körs och den timvisa uppdateringskontrollen",
+        "license": "Ett supportabonnemang för denna Bulwark, om du har ett",
         "telemetry": "Den anonyma dagliga statussignalen, avstängd tills du slår på den",
         "monitoring": "Felrapporter, mätvärden, hälsokontroller och spårning för dina egna verktyg",
         "logs": "Vem som ändrade vad i den här panelen, och när"
@@ -8949,6 +8951,13 @@
           "schedule": "Schema",
           "source": "Källa"
         },
+        "license": {
+          "licence": "Licens",
+          "users": "Användare",
+          "sync": "Daglig synkronisering",
+          "notices": "Meddelanden",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Kontoaktivitet",
@@ -9012,7 +9021,13 @@
       "stalwart_description": "Funktioner i Stalwart-e-postservern",
       "recent_activity": "Senaste aktivitet",
       "no_activity": "Ingen aktivitet registrerad än",
-      "all_entries": "Alla poster"
+      "all_entries": "Alla poster",
+      "licence_attention": "Licens: {parts}. Inget stängs av.",
+      "licence_expired": "utgången",
+      "licence_ends_in": "{count, plural, one {upphör om # dag} other {upphör om # dagar}}",
+      "licence_over": "{count, plural, one {# användare fler än licensierat} other {# användare fler än licensierat}}",
+      "licence_sync_failed": "den senaste synkroniseringen misslyckades",
+      "open_licence": "Öppna licens"
     },
     "org": {
       "applies_to": "Gäller för",

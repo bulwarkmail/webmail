@@ -8810,6 +8810,7 @@
         "themes": "테마",
         "marketplace": "마켓플레이스",
         "version": "업데이트",
+        "license": "라이선스",
         "telemetry": "사용 통계",
         "monitoring": "모니터링",
         "logs": "감사 로그"
@@ -8835,6 +8836,7 @@
         "themes": "모든 사용자에게 설치된 테마, 기본값, 사용자가 고를 수 있는 항목",
         "marketplace": "추가 기능 디렉터리의 플러그인과 테마",
         "version": "실행 중인 버전과 매시간 업데이트 확인",
+        "license": "이 Bulwark의 지원 구독(있는 경우)",
         "telemetry": "익명의 일일 하트비트, 직접 켜기 전까지는 꺼져 있습니다",
         "monitoring": "자체 도구를 위한 오류 보고, 메트릭, 상태 검사, 추적",
         "logs": "이 패널에서 누가 언제 무엇을 변경했는지"
@@ -8934,6 +8936,13 @@
           "schedule": "일정",
           "source": "소스"
         },
+        "license": {
+          "licence": "라이선스",
+          "users": "사용자",
+          "sync": "매일 동기화",
+          "notices": "공지",
+          "support": "지원"
+        },
         "telemetry": {
           "status": "상태",
           "accounts": "계정 활동",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart 메일 서버 기능",
       "recent_activity": "최근 활동",
       "no_activity": "아직 기록된 활동이 없습니다",
-      "all_entries": "모든 항목"
+      "all_entries": "모든 항목",
+      "licence_attention": "라이선스: {parts}. 아무것도 꺼지지 않습니다.",
+      "licence_expired": "만료됨",
+      "licence_ends_in": "{count, plural, other {#일 후 종료}}",
+      "licence_over": "{count, plural, other {라이선스보다 사용자 #명 초과}}",
+      "licence_sync_failed": "마지막 동기화 실패",
+      "open_licence": "라이선스 열기"
     },
     "org": {
       "applies_to": "적용 대상",

@@ -8810,6 +8810,7 @@
         "themes": "Thèmes",
         "marketplace": "Catalogue",
         "version": "Mises à jour",
+        "license": "Licence",
         "telemetry": "Statistiques d'usage",
         "monitoring": "Supervision",
         "logs": "Journal d'audit"
@@ -8835,6 +8836,7 @@
         "themes": "Thèmes installés pour tous les utilisateurs, valeurs par défaut et ce que les utilisateurs peuvent choisir",
         "marketplace": "Plugins et thèmes du répertoire d'extensions",
         "version": "La version en cours et la vérification horaire des mises à jour",
+        "license": "Un abonnement de support pour ce Bulwark, si vous en avez un",
         "telemetry": "Le signal quotidien anonyme, désactivé tant que vous ne l'activez pas",
         "monitoring": "Rapports d'erreurs, métriques, contrôles de santé et traçage pour vos propres outils",
         "logs": "Qui a modifié quoi dans ce panneau, et quand"
@@ -8934,6 +8936,13 @@
           "schedule": "Planification",
           "source": "Source"
         },
+        "license": {
+          "licence": "Licence",
+          "users": "Utilisateurs",
+          "sync": "Synchronisation quotidienne",
+          "notices": "Avis",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "État",
           "accounts": "Activité des comptes",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Fonctions du serveur de messagerie Stalwart",
       "recent_activity": "Activité récente",
       "no_activity": "Aucune activité enregistrée pour l'instant",
-      "all_entries": "Toutes les entrées"
+      "all_entries": "Toutes les entrées",
+      "licence_attention": "Licence : {parts}. Rien n'est désactivé.",
+      "licence_expired": "expirée",
+      "licence_ends_in": "{count, plural, one {se termine dans # jour} other {se termine dans # jours}}",
+      "licence_over": "{count, plural, one {# utilisateur de plus que la licence} other {# utilisateurs de plus que la licence}}",
+      "licence_sync_failed": "la dernière synchronisation a échoué",
+      "open_licence": "Ouvrir la licence"
     },
     "org": {
       "applies_to": "S'applique à",

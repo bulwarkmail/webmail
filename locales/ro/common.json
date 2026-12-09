@@ -8810,6 +8810,7 @@
         "themes": "Teme",
         "marketplace": "Marketplace",
         "version": "Actualizări",
+        "license": "Licență",
         "telemetry": "Statistici de utilizare",
         "monitoring": "Monitorizare",
         "logs": "Jurnal de audit"
@@ -8835,6 +8836,7 @@
         "themes": "Teme instalate pentru toți utilizatorii, valori implicite și ce pot alege utilizatorii",
         "marketplace": "Pluginuri și teme din catalogul de suplimente",
         "version": "Versiunea care rulează și verificarea orară a actualizărilor",
+        "license": "Un abonament de suport pentru acest Bulwark, dacă aveți unul",
         "telemetry": "Semnalul zilnic anonim, dezactivat până când îl activați",
         "monitoring": "Rapoarte de erori, metrici, verificări de stare și urmărire pentru propriile dvs. instrumente",
         "logs": "Cine a modificat ce în acest panou și când"
@@ -8934,6 +8936,13 @@
           "schedule": "Program",
           "source": "Sursă"
         },
+        "license": {
+          "licence": "Licență",
+          "users": "Utilizatori",
+          "sync": "Sincronizare zilnică",
+          "notices": "Notificări",
+          "support": "Suport"
+        },
         "telemetry": {
           "status": "Stare",
           "accounts": "Activitatea conturilor",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funcțiile serverului de e-mail Stalwart",
       "recent_activity": "Activitate recentă",
       "no_activity": "Nicio activitate înregistrată încă",
-      "all_entries": "Toate intrările"
+      "all_entries": "Toate intrările",
+      "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
+      "licence_expired": "expirată",
+      "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",
+      "licence_over": "{count, plural, one {# utilizator peste licență} few {# utilizatori peste licență} other {# de utilizatori peste licență}}",
+      "licence_sync_failed": "ultima sincronizare a eșuat",
+      "open_licence": "Deschide licența"
     },
     "org": {
       "applies_to": "Se aplică la",

@@ -8810,6 +8810,7 @@
         "themes": "テーマ",
         "marketplace": "マーケットプレイス",
         "version": "アップデート",
+        "license": "ライセンス",
         "telemetry": "利用統計",
         "monitoring": "監視",
         "logs": "監査ログ"
@@ -8835,6 +8836,7 @@
         "themes": "全ユーザー向けにインストールされたテーマ、既定値、ユーザーが選べるもの",
         "marketplace": "アドオンディレクトリのプラグインとテーマ",
         "version": "実行中のバージョンと1時間ごとのアップデート確認",
+        "license": "この Bulwark のサポートサブスクリプション(お持ちの場合)",
         "telemetry": "匿名の毎日のハートビート。オンにするまではオフです",
         "monitoring": "独自のツール向けのエラーレポート、メトリクス、ヘルスチェック、トレーシング",
         "logs": "このパネルで誰がいつ何を変更したか"
@@ -8934,6 +8936,13 @@
           "schedule": "スケジュール",
           "source": "取得元"
         },
+        "license": {
+          "licence": "ライセンス",
+          "users": "ユーザー",
+          "sync": "毎日の同期",
+          "notices": "お知らせ",
+          "support": "サポート"
+        },
         "telemetry": {
           "status": "状態",
           "accounts": "アカウントのアクティビティ",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart メールサーバーの機能",
       "recent_activity": "最近のアクティビティ",
       "no_activity": "まだアクティビティは記録されていません",
-      "all_entries": "すべてのエントリ"
+      "all_entries": "すべてのエントリ",
+      "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
+      "licence_expired": "期限切れ",
+      "licence_ends_in": "{count, plural, other {あと # 日で終了}}",
+      "licence_over": "{count, plural, other {ライセンス数を # ユーザー超過}}",
+      "licence_sync_failed": "前回の同期に失敗しました",
+      "open_licence": "ライセンスを開く"
     },
     "org": {
       "applies_to": "適用対象",

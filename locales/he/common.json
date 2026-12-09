@@ -8811,6 +8811,7 @@
         "themes": "ערכות נושא",
         "marketplace": "חנות",
         "version": "עדכונים",
+        "license": "רישיון",
         "telemetry": "סטטיסטיקת שימוש",
         "monitoring": "ניטור",
         "logs": "יומן ביקורת"
@@ -8836,6 +8837,7 @@
         "themes": "ערכות נושא שמותקנות לכל המשתמשים, ברירות מחדל ומה מותר למשתמשים לבחור",
         "marketplace": "תוספים וערכות נושא מספריית ההרחבות",
         "version": "הגרסה הפועלת ובדיקת העדכונים השעתית",
+        "license": "מינוי תמיכה ל-Bulwark הזה, אם יש לך",
         "telemetry": "אות החיים היומי האנונימי, כבוי עד שתפעיל אותו",
         "monitoring": "דוחות שגיאות, מדדים, בדיקות תקינות ומעקב עבור הכלים שלך",
         "logs": "מי שינה מה בלוח הזה, ומתי"
@@ -8935,6 +8937,13 @@
           "schedule": "תזמון",
           "source": "מקור"
         },
+        "license": {
+          "licence": "רישיון",
+          "users": "משתמשים",
+          "sync": "סנכרון יומי",
+          "notices": "הודעות",
+          "support": "תמיכה"
+        },
         "telemetry": {
           "status": "מצב",
           "accounts": "פעילות חשבונות",
@@ -8998,7 +9007,13 @@
       "stalwart_description": "תכונות שרת הדואר Stalwart",
       "recent_activity": "פעילות אחרונה",
       "no_activity": "עדיין לא נרשמה פעילות",
-      "all_entries": "כל הרשומות"
+      "all_entries": "כל הרשומות",
+      "licence_attention": "רישיון: {parts}. שום דבר לא מושבת.",
+      "licence_expired": "פג תוקף",
+      "licence_ends_in": "{count, plural, one {מסתיים בעוד יום אחד} two {מסתיים בעוד יומיים} other {מסתיים בעוד # ימים}}",
+      "licence_over": "{count, plural, one {משתמש אחד מעבר לרישיון} other {# משתמשים מעבר לרישיון}}",
+      "licence_sync_failed": "הסנכרון האחרון נכשל",
+      "open_licence": "פתיחת הרישיון"
     },
     "org": {
       "applies_to": "חל על",

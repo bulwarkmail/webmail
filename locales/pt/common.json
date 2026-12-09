@@ -8810,6 +8810,7 @@
         "themes": "Temas",
         "marketplace": "Marketplace",
         "version": "Atualizações",
+        "license": "Licença",
         "telemetry": "Estatísticas de uso",
         "monitoring": "Monitoramento",
         "logs": "Log de auditoria"
@@ -8835,6 +8836,7 @@
         "themes": "Temas instalados para todos os usuários, padrões e o que os usuários podem escolher",
         "marketplace": "Plugins e temas do diretório de complementos",
         "version": "A versão em execução e a verificação de atualizações a cada hora",
+        "license": "Uma subscrição de suporte para este Bulwark, se tiver uma",
         "telemetry": "O sinal diário anônimo, desativado a menos que você o ative",
         "monitoring": "Relatórios de erros, métricas, verificações de integridade e rastreamento para as suas próprias ferramentas",
         "logs": "Quem alterou o quê neste painel, e quando"
@@ -8934,6 +8936,13 @@
           "schedule": "Agendamento",
           "source": "Origem"
         },
+        "license": {
+          "licence": "Licença",
+          "users": "Utilizadores",
+          "sync": "Sincronização diária",
+          "notices": "Avisos",
+          "support": "Suporte"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Atividade das contas",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Recursos do servidor de e-mail Stalwart",
       "recent_activity": "Atividade recente",
       "no_activity": "Nenhuma atividade registrada ainda",
-      "all_entries": "Todas as entradas"
+      "all_entries": "Todas as entradas",
+      "licence_attention": "Licença: {parts}. Nada é desativado.",
+      "licence_expired": "expirada",
+      "licence_ends_in": "{count, plural, one {termina em # dia} other {termina em # dias}}",
+      "licence_over": "{count, plural, one {# utilizador acima do licenciado} other {# utilizadores acima do licenciado}}",
+      "licence_sync_failed": "a última sincronização falhou",
+      "open_licence": "Abrir licença"
     },
     "org": {
       "applies_to": "Aplica-se a",

@@ -8810,6 +8810,7 @@
         "themes": "主題",
         "marketplace": "市集",
         "version": "更新",
+        "license": "授權",
         "telemetry": "使用統計",
         "monitoring": "監控",
         "logs": "稽核記錄"
@@ -8835,6 +8836,7 @@
         "themes": "為所有使用者安裝的主題、預設值以及使用者可選擇的主題",
         "marketplace": "來自擴充功能目錄的外掛程式與主題",
         "version": "目前執行的版本與每小時的更新檢查",
+        "license": "此 Bulwark 的支援訂閱(如有)",
         "telemetry": "匿名的每日心跳訊號，除非您開啟，否則保持關閉",
         "monitoring": "供您自己的工具使用的錯誤報告、指標、健康檢查與追蹤",
         "logs": "誰在此面板中變更了什麼，以及何時變更"
@@ -8934,6 +8936,13 @@
           "schedule": "排程",
           "source": "來源"
         },
+        "license": {
+          "licence": "授權",
+          "users": "使用者",
+          "sync": "每日同步",
+          "notices": "通知",
+          "support": "支援"
+        },
         "telemetry": {
           "status": "狀態",
           "accounts": "帳號活動",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart 郵件伺服器功能",
       "recent_activity": "最近活動",
       "no_activity": "尚無活動記錄",
-      "all_entries": "所有項目"
+      "all_entries": "所有項目",
+      "licence_attention": "授權:{parts}。不會關閉任何功能。",
+      "licence_expired": "已過期",
+      "licence_ends_in": "{count, plural, other {# 天後到期}}",
+      "licence_over": "{count, plural, other {超出授權 # 位使用者}}",
+      "licence_sync_failed": "上次同步失敗",
+      "open_licence": "開啟授權"
     },
     "org": {
       "applies_to": "適用於",

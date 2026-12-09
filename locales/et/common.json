@@ -8810,6 +8810,7 @@
         "themes": "Teemad",
         "marketplace": "Turg",
         "version": "Uuendused",
+        "license": "Litsents",
         "telemetry": "Kasutusstatistika",
         "monitoring": "Seire",
         "logs": "Auditilogi"
@@ -8835,6 +8836,7 @@
         "themes": "Kõigile kasutajatele paigaldatud teemad, vaikeväärtused ja mida kasutajad tohivad valida",
         "marketplace": "Pistikprogrammid ja teemad laienduste kataloogist",
         "version": "Töötav versioon ja tunnipõhine uuenduste kontroll",
+        "license": "Selle Bulwarki tugiteenuse tellimus, kui see on olemas",
         "telemetry": "Anonüümne igapäevane olekusignaal, väljas, kuni sa selle sisse lülitad",
         "monitoring": "Veateated, mõõdikud, seisukontrollid ja jälitus sinu enda tööriistade jaoks",
         "logs": "Kes mida selles halduspaneelis muutis ja millal"
@@ -8934,6 +8936,13 @@
           "schedule": "Ajakava",
           "source": "Allikas"
         },
+        "license": {
+          "licence": "Litsents",
+          "users": "Kasutajad",
+          "sync": "Igapäevane sünkroonimine",
+          "notices": "Teated",
+          "support": "Tugi"
+        },
         "telemetry": {
           "status": "Olek",
           "accounts": "Kontode tegevus",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwarti meiliserveri funktsioonid",
       "recent_activity": "Hiljutine tegevus",
       "no_activity": "Tegevust pole veel salvestatud",
-      "all_entries": "Kõik kirjed"
+      "all_entries": "Kõik kirjed",
+      "licence_attention": "Litsents: {parts}. Midagi ei lülitata välja.",
+      "licence_expired": "aegunud",
+      "licence_ends_in": "{count, plural, one {lõpeb # päeva pärast} other {lõpeb # päeva pärast}}",
+      "licence_over": "{count, plural, one {# kasutaja rohkem kui litsentsitud} other {# kasutajat rohkem kui litsentsitud}}",
+      "licence_sync_failed": "viimane sünkroonimine ebaõnnestus",
+      "open_licence": "Ava litsents"
     },
     "org": {
       "applies_to": "Kellele kehtib",

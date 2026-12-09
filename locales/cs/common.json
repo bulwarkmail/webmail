@@ -8810,6 +8810,7 @@
         "themes": "Motivy",
         "marketplace": "Katalog",
         "version": "Aktualizace",
+        "license": "Licence",
         "telemetry": "Statistiky využití",
         "monitoring": "Monitoring",
         "logs": "Protokol auditu"
@@ -8835,6 +8836,7 @@
         "themes": "Motivy nainstalované pro všechny uživatele, výchozí hodnoty a co si uživatelé smějí vybrat",
         "marketplace": "Pluginy a motivy z katalogu rozšíření",
         "version": "Spuštěná verze a kontrola aktualizací každou hodinu",
+        "license": "Předplatné podpory pro tento Bulwark, pokud ho máte",
         "telemetry": "Anonymní denní signál, vypnutý, dokud ho nezapnete",
         "monitoring": "Hlášení chyb, metriky, kontroly stavu a trasování pro vaše vlastní nástroje",
         "logs": "Kdo co v této administraci změnil a kdy"
@@ -8934,6 +8936,13 @@
           "schedule": "Plán",
           "source": "Zdroj"
         },
+        "license": {
+          "licence": "Licence",
+          "users": "Uživatelé",
+          "sync": "Denní synchronizace",
+          "notices": "Oznámení",
+          "support": "Podpora"
+        },
         "telemetry": {
           "status": "Stav",
           "accounts": "Aktivita účtů",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funkce poštovního serveru Stalwart",
       "recent_activity": "Nedávná aktivita",
       "no_activity": "Zatím nebyla zaznamenána žádná aktivita",
-      "all_entries": "Všechny záznamy"
+      "all_entries": "Všechny záznamy",
+      "licence_attention": "Licence: {parts}. Nic se nevypíná.",
+      "licence_expired": "vypršela",
+      "licence_ends_in": "{count, plural, one {končí za # den} few {končí za # dny} many {končí za # dne} other {končí za # dní}}",
+      "licence_over": "{count, plural, one {# uživatel nad rámec licence} few {# uživatelé nad rámec licence} many {# uživatele nad rámec licence} other {# uživatelů nad rámec licence}}",
+      "licence_sync_failed": "poslední synchronizace selhala",
+      "open_licence": "Otevřít licenci"
     },
     "org": {
       "applies_to": "Platí pro",

@@ -8810,6 +8810,7 @@
         "themes": "Motywy",
         "marketplace": "Marketplace",
         "version": "Aktualizacje",
+        "license": "Licencja",
         "telemetry": "Statystyki użycia",
         "monitoring": "Monitorowanie",
         "logs": "Dziennik zmian"
@@ -8835,6 +8836,7 @@
         "themes": "Motywy zainstalowane dla wszystkich użytkowników, ustawienia domyślne i to, co użytkownicy mogą wybrać",
         "marketplace": "Wtyczki i motywy z katalogu dodatków",
         "version": "Działająca wersja i cogodzinne sprawdzanie aktualizacji",
+        "license": "Subskrypcja wsparcia dla tego Bulwarka, jeśli ją masz",
         "telemetry": "Anonimowy codzienny sygnał, wyłączony, dopóki go nie włączysz",
         "monitoring": "Raporty błędów, metryki, kontrole stanu i śledzenie dla Twoich własnych narzędzi",
         "logs": "Kto, co i kiedy zmienił w tym panelu"
@@ -8934,6 +8936,13 @@
           "schedule": "Harmonogram",
           "source": "Źródło"
         },
+        "license": {
+          "licence": "Licencja",
+          "users": "Użytkownicy",
+          "sync": "Codzienna synchronizacja",
+          "notices": "Powiadomienia",
+          "support": "Wsparcie"
+        },
         "telemetry": {
           "status": "Stan",
           "accounts": "Aktywność kont",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funkcje serwera poczty Stalwart",
       "recent_activity": "Ostatnia aktywność",
       "no_activity": "Nie zarejestrowano jeszcze żadnej aktywności",
-      "all_entries": "Wszystkie wpisy"
+      "all_entries": "Wszystkie wpisy",
+      "licence_attention": "Licencja: {parts}. Nic nie zostaje wyłączone.",
+      "licence_expired": "wygasła",
+      "licence_ends_in": "{count, plural, one {kończy się za # dzień} few {kończy się za # dni} many {kończy się za # dni} other {kończy się za # dnia}}",
+      "licence_over": "{count, plural, one {# użytkownik ponad licencję} few {# użytkowników ponad licencję} many {# użytkowników ponad licencję} other {# użytkownika ponad licencję}}",
+      "licence_sync_failed": "ostatnia synchronizacja nie powiodła się",
+      "open_licence": "Otwórz licencję"
     },
     "org": {
       "applies_to": "Dotyczy",

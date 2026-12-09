@@ -8818,6 +8818,7 @@
         "themes": "Tema",
         "marketplace": "Marknadsplass",
         "version": "Oppdateringar",
+        "license": "Lisens",
         "telemetry": "Bruksstatistikk",
         "monitoring": "Overvaking",
         "logs": "Revisjonslogg"
@@ -8843,6 +8844,7 @@
         "themes": "Tema installerte for alle brukarar, standardval og kva brukarane kan velje",
         "marketplace": "Programtillegg og tema frå tilleggskatalogen",
         "version": "Versjonen som køyrer, og oppdateringssjekken kvar time",
+        "license": "Eit supportabonnement for denne Bulwark, om du har eitt",
         "telemetry": "Det anonyme daglege livsteiknet, av med mindre du slår det på",
         "monitoring": "Feilrapportar, måledata, helsesjekkar og sporing for dine eigne verktøy",
         "logs": "Kven som endra kva i dette panelet, og når"
@@ -8942,6 +8944,13 @@
           "schedule": "Tidsplan",
           "source": "Kjelde"
         },
+        "license": {
+          "licence": "Lisens",
+          "users": "Brukarar",
+          "sync": "Dagleg synkronisering",
+          "notices": "Meldingar",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Kontoaktivitet",
@@ -9005,7 +9014,13 @@
       "stalwart_description": "Funksjonar i Stalwart-e-posttenaren",
       "recent_activity": "Nyleg aktivitet",
       "no_activity": "Ingen aktivitet registrert enno",
-      "all_entries": "Alle oppføringar"
+      "all_entries": "Alle oppføringar",
+      "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
+      "licence_expired": "utgått",
+      "licence_ends_in": "{count, plural, one {går ut om # dag} other {går ut om # dagar}}",
+      "licence_over": "{count, plural, one {# brukar fleire enn lisensiert} other {# brukarar fleire enn lisensiert}}",
+      "licence_sync_failed": "siste synkronisering mislukkast",
+      "open_licence": "Opne lisens"
     },
     "org": {
       "applies_to": "Gjeld for",

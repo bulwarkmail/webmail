@@ -8810,6 +8810,7 @@
         "themes": "Temaer",
         "marketplace": "Markedsplads",
         "version": "Opdateringer",
+        "license": "Licens",
         "telemetry": "Brugsstatistik",
         "monitoring": "Overvågning",
         "logs": "Revisionslog"
@@ -8835,6 +8836,7 @@
         "themes": "Temaer installeret for alle brugere, standarder og hvad brugerne må vælge",
         "marketplace": "Plugins og temaer fra udvidelseskataloget",
         "version": "Den kørende version og opdateringstjekket hver time",
+        "license": "Et supportabonnement til denne Bulwark, hvis du har et",
         "telemetry": "Det anonyme daglige statussignal, slået fra, medmindre du slår det til",
         "monitoring": "Fejlrapporter, målinger, sundhedstjek og sporing til dine egne værktøjer",
         "logs": "Hvem der ændrede hvad i dette panel, og hvornår"
@@ -8934,6 +8936,13 @@
           "schedule": "Tidsplan",
           "source": "Kilde"
         },
+        "license": {
+          "licence": "Licens",
+          "users": "Brugere",
+          "sync": "Daglig synkronisering",
+          "notices": "Meddelelser",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Kontoaktivitet",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funktioner i Stalwart-mailserveren",
       "recent_activity": "Seneste aktivitet",
       "no_activity": "Ingen aktivitet registreret endnu",
-      "all_entries": "Alle poster"
+      "all_entries": "Alle poster",
+      "licence_attention": "Licens: {parts}. Intet bliver slået fra.",
+      "licence_expired": "udløbet",
+      "licence_ends_in": "{count, plural, one {udløber om # dag} other {udløber om # dage}}",
+      "licence_over": "{count, plural, one {# bruger flere end licenseret} other {# brugere flere end licenseret}}",
+      "licence_sync_failed": "den seneste synkronisering mislykkedes",
+      "open_licence": "Åbn licens"
     },
     "org": {
       "applies_to": "Gælder for",

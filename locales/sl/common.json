@@ -8824,6 +8824,7 @@
         "themes": "Teme",
         "marketplace": "Tržnica",
         "version": "Posodobitve",
+        "license": "Licenca",
         "telemetry": "Statistika uporabe",
         "monitoring": "Nadzor",
         "logs": "Revizijski dnevnik"
@@ -8849,6 +8850,7 @@
         "themes": "Teme, nameščene za vse uporabnike, privzete teme in kaj lahko uporabniki izberejo",
         "marketplace": "Vtičniki in teme iz imenika razširitev",
         "version": "Različica, ki se izvaja, in preverjanje posodobitev vsako uro",
+        "license": "Naročnina na podporo za ta Bulwark, če jo imate",
         "telemetry": "Anonimni dnevni signal delovanja, izklopljen, dokler ga ne vklopite",
         "monitoring": "Poročila o napakah, metrike, preverjanja stanja in sledenje za vaša orodja",
         "logs": "Kdo je kaj spremenil na tej plošči in kdaj"
@@ -8948,6 +8950,13 @@
           "schedule": "Urnik",
           "source": "Vir"
         },
+        "license": {
+          "licence": "Licenca",
+          "users": "Uporabniki",
+          "sync": "Dnevna sinhronizacija",
+          "notices": "Obvestila",
+          "support": "Podpora"
+        },
         "telemetry": {
           "status": "Stanje",
           "accounts": "Dejavnost računov",
@@ -9011,7 +9020,13 @@
       "stalwart_description": "Funkcije poštnega strežnika Stalwart",
       "recent_activity": "Nedavna dejavnost",
       "no_activity": "Dejavnost še ni zabeležena",
-      "all_entries": "Vsi vnosi"
+      "all_entries": "Vsi vnosi",
+      "licence_attention": "Licenca: {parts}. Nič se ne izklopi.",
+      "licence_expired": "potekla",
+      "licence_ends_in": "{count, plural, one {poteče čez # dan} two {poteče čez # dneva} few {poteče čez # dni} other {poteče čez # dni}}",
+      "licence_over": "{count, plural, one {# uporabnik več, kot jih krije licenca} two {# uporabnika več, kot jih krije licenca} few {# uporabniki več, kot jih krije licenca} other {# uporabnikov več, kot jih krije licenca}}",
+      "licence_sync_failed": "zadnja sinhronizacija ni uspela",
+      "open_licence": "Odpri licenco"
     },
     "org": {
       "applies_to": "Velja za",

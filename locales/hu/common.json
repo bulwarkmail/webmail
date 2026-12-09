@@ -8810,6 +8810,7 @@
         "themes": "Témák",
         "marketplace": "Piactér",
         "version": "Frissítések",
+        "license": "Licenc",
         "telemetry": "Használati statisztika",
         "monitoring": "Felügyelet",
         "logs": "Auditnapló"
@@ -8835,6 +8836,7 @@
         "themes": "Minden felhasználónak telepített témák, alapértelmezések, és amit a felhasználók választhatnak",
         "marketplace": "Bővítmények és témák a kiegészítők katalógusából",
         "version": "A futó verzió és az óránkénti frissítéskeresés",
+        "license": "Támogatási előfizetés ehhez a Bulwarkhoz, ha van",
         "telemetry": "A névtelen napi életjel, kikapcsolva, amíg be nem kapcsolja",
         "monitoring": "Hibajelentések, metrikák, állapot-ellenőrzések és nyomkövetés a saját eszközeihez",
         "logs": "Ki mit módosított ezen a felületen, és mikor"
@@ -8934,6 +8936,13 @@
           "schedule": "Ütemezés",
           "source": "Forrás"
         },
+        "license": {
+          "licence": "Licenc",
+          "users": "Felhasználók",
+          "sync": "Napi szinkronizálás",
+          "notices": "Értesítések",
+          "support": "Támogatás"
+        },
         "telemetry": {
           "status": "Állapot",
           "accounts": "Fióktevékenység",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "A Stalwart levelezőszerver funkciói",
       "recent_activity": "Legutóbbi tevékenység",
       "no_activity": "Még nincs rögzített tevékenység",
-      "all_entries": "Összes bejegyzés"
+      "all_entries": "Összes bejegyzés",
+      "licence_attention": "Licenc: {parts}. Semmi sem kapcsol ki.",
+      "licence_expired": "lejárt",
+      "licence_ends_in": "{count, plural, one {# nap múlva lejár} other {# nap múlva lejár}}",
+      "licence_over": "{count, plural, one {# felhasználóval több a licencelteknél} other {# felhasználóval több a licencelteknél}}",
+      "licence_sync_failed": "az utolsó szinkronizálás sikertelen",
+      "open_licence": "Licenc megnyitása"
     },
     "org": {
       "applies_to": "Érvényes erre",

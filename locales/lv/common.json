@@ -8810,6 +8810,7 @@
         "themes": "Tēmas",
         "marketplace": "Katalogs",
         "version": "Atjauninājumi",
+        "license": "Licence",
         "telemetry": "Lietošanas statistika",
         "monitoring": "Uzraudzība",
         "logs": "Audita žurnāls"
@@ -8835,6 +8836,7 @@
         "themes": "Tēmas, kas instalētas visiem lietotājiem, noklusējumi un ko lietotāji drīkst izvēlēties",
         "marketplace": "Spraudņi un tēmas no papildinājumu kataloga",
         "version": "Darbojošā versija un atjauninājumu pārbaude katru stundu",
+        "license": "Atbalsta abonements šim Bulwark, ja jums tāds ir",
         "telemetry": "Anonīmais ikdienas dzīvības signāls, izslēgts, līdz jūs to ieslēdzat",
         "monitoring": "Kļūdu ziņojumi, metrikas, stāvokļa pārbaudes un trasēšana jūsu pašu rīkiem",
         "logs": "Kas, ko un kad mainīja šajā panelī"
@@ -8934,6 +8936,13 @@
           "schedule": "Grafiks",
           "source": "Avots"
         },
+        "license": {
+          "licence": "Licence",
+          "users": "Lietotāji",
+          "sync": "Ikdienas sinhronizācija",
+          "notices": "Paziņojumi",
+          "support": "Atbalsts"
+        },
         "telemetry": {
           "status": "Statuss",
           "accounts": "Kontu aktivitāte",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart pasta servera funkcijas",
       "recent_activity": "Nesenā aktivitāte",
       "no_activity": "Vēl nav reģistrētas aktivitātes",
-      "all_entries": "Visi ieraksti"
+      "all_entries": "Visi ieraksti",
+      "licence_attention": "Licence: {parts}. Nekas netiek izslēgts.",
+      "licence_expired": "beigusies",
+      "licence_ends_in": "{count, plural, zero {beidzas pēc # dienām} one {beidzas pēc # dienas} other {beidzas pēc # dienām}}",
+      "licence_over": "{count, plural, zero {# lietotāju vairāk nekā licencēts} one {# lietotājs vairāk nekā licencēts} other {# lietotāji vairāk nekā licencēts}}",
+      "licence_sync_failed": "pēdējā sinhronizācija neizdevās",
+      "open_licence": "Atvērt licenci"
     },
     "org": {
       "applies_to": "Attiecas uz",

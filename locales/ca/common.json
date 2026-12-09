@@ -8810,6 +8810,7 @@
         "themes": "Temes",
         "marketplace": "Mercat",
         "version": "Actualitzacions",
+        "license": "Llicència",
         "telemetry": "Estadístiques d'ús",
         "monitoring": "Monitoratge",
         "logs": "Registre d'auditoria"
@@ -8835,6 +8836,7 @@
         "themes": "Temes instal·lats per a tots els usuaris, valors predeterminats i què poden triar els usuaris",
         "marketplace": "Connectors i temes del directori d'extensions",
         "version": "La versió en execució i la comprovació d'actualitzacions cada hora",
+        "license": "Una subscripció de suport per a aquest Bulwark, si en teniu una",
         "telemetry": "El senyal diari anònim, desactivat si no l'activeu",
         "monitoring": "Informes d'errors, mètriques, comprovacions d'estat i traçabilitat per a les vostres eines",
         "logs": "Qui ha canviat què en aquest tauler i quan"
@@ -8934,6 +8936,13 @@
           "schedule": "Programació",
           "source": "Origen"
         },
+        "license": {
+          "licence": "Llicència",
+          "users": "Usuaris",
+          "sync": "Sincronització diària",
+          "notices": "Avisos",
+          "support": "Suport"
+        },
         "telemetry": {
           "status": "Estat",
           "accounts": "Activitat dels comptes",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funcions del servidor de correu Stalwart",
       "recent_activity": "Activitat recent",
       "no_activity": "Encara no s'ha registrat cap activitat",
-      "all_entries": "Totes les entrades"
+      "all_entries": "Totes les entrades",
+      "licence_attention": "Llicència: {parts}. No es desactiva res.",
+      "licence_expired": "caducada",
+      "licence_ends_in": "{count, plural, one {acaba d'aquí a # dia} other {acaba d'aquí a # dies}}",
+      "licence_over": "{count, plural, one {# usuari més dels llicenciats} other {# usuaris més dels llicenciats}}",
+      "licence_sync_failed": "l'última sincronització ha fallat",
+      "open_licence": "Obre la llicència"
     },
     "org": {
       "applies_to": "S'aplica a",

@@ -8822,6 +8822,7 @@
         "themes": "Chủ đề",
         "marketplace": "Chợ ứng dụng",
         "version": "Cập nhật",
+        "license": "Giấy phép",
         "telemetry": "Thống kê sử dụng",
         "monitoring": "Giám sát",
         "logs": "Nhật ký kiểm tra"
@@ -8847,6 +8848,7 @@
         "themes": "Chủ đề được cài cho mọi người dùng, mặc định và những gì người dùng được chọn",
         "marketplace": "Plugin và chủ đề từ danh mục tiện ích bổ sung",
         "version": "Phiên bản đang chạy và việc kiểm tra cập nhật hằng giờ",
+        "license": "Gói hỗ trợ cho Bulwark này, nếu bạn có",
         "telemetry": "Tín hiệu ẩn danh hằng ngày, tắt cho đến khi bạn bật",
         "monitoring": "Báo cáo lỗi, số liệu, kiểm tra tình trạng và truy vết cho công cụ của riêng bạn",
         "logs": "Ai đã thay đổi gì trong bảng này, và khi nào"
@@ -8946,6 +8948,13 @@
           "schedule": "Lịch trình",
           "source": "Nguồn"
         },
+        "license": {
+          "licence": "Giấy phép",
+          "users": "Người dùng",
+          "sync": "Đồng bộ hằng ngày",
+          "notices": "Thông báo",
+          "support": "Hỗ trợ"
+        },
         "telemetry": {
           "status": "Trạng thái",
           "accounts": "Hoạt động tài khoản",
@@ -9009,7 +9018,13 @@
       "stalwart_description": "Tính năng của máy chủ thư Stalwart",
       "recent_activity": "Hoạt động gần đây",
       "no_activity": "Chưa ghi nhận hoạt động nào",
-      "all_entries": "Tất cả mục"
+      "all_entries": "Tất cả mục",
+      "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
+      "licence_expired": "đã hết hạn",
+      "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",
+      "licence_over": "{count, plural, other {vượt quá giấy phép # người dùng}}",
+      "licence_sync_failed": "lần đồng bộ gần nhất thất bại",
+      "open_licence": "Mở giấy phép"
     },
     "org": {
       "applies_to": "Áp dụng cho",

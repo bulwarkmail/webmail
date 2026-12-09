@@ -8810,6 +8810,7 @@
         "themes": "主题",
         "marketplace": "市场",
         "version": "更新",
+        "license": "许可证",
         "telemetry": "使用统计",
         "monitoring": "监控",
         "logs": "审计日志"
@@ -8835,6 +8836,7 @@
         "themes": "为所有用户安装的主题、默认设置以及用户可以选择的主题",
         "marketplace": "来自扩展目录的插件和主题",
         "version": "当前运行的版本和每小时的更新检查",
+        "license": "此 Bulwark 的支持订阅(如有)",
         "telemetry": "匿名的每日心跳信号，除非您开启，否则保持关闭",
         "monitoring": "面向您自己工具的错误报告、指标、健康检查和链路追踪",
         "logs": "谁在此面板中更改了什么，以及何时更改"
@@ -8934,6 +8936,13 @@
           "schedule": "计划",
           "source": "来源"
         },
+        "license": {
+          "licence": "许可证",
+          "users": "用户",
+          "sync": "每日同步",
+          "notices": "通知",
+          "support": "支持"
+        },
         "telemetry": {
           "status": "状态",
           "accounts": "账户活动",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart 邮件服务器功能",
       "recent_activity": "最近活动",
       "no_activity": "尚无活动记录",
-      "all_entries": "全部条目"
+      "all_entries": "全部条目",
+      "licence_attention": "许可证:{parts}。不会关闭任何功能。",
+      "licence_expired": "已过期",
+      "licence_ends_in": "{count, plural, other {# 天后到期}}",
+      "licence_over": "{count, plural, other {超出许可 # 位用户}}",
+      "licence_sync_failed": "上次同步失败",
+      "open_licence": "打开许可证"
     },
     "org": {
       "applies_to": "适用于",

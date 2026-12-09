@@ -8810,6 +8810,7 @@
         "themes": "Motívy",
         "marketplace": "Marketplace",
         "version": "Aktualizácie",
+        "license": "Licencia",
         "telemetry": "Štatistiky použitia",
         "monitoring": "Monitorovanie",
         "logs": "Záznam auditu"
@@ -8835,6 +8836,7 @@
         "themes": "Motívy nainštalované pre všetkých používateľov, predvolené hodnoty a čo si používatelia môžu vybrať",
         "marketplace": "Doplnky a motívy z katalógu rozšírení",
         "version": "Spustená verzia a kontrola aktualizácií každú hodinu",
+        "license": "Predplatné podpory pre tento Bulwark, ak ho máte",
         "telemetry": "Anonymný denný signál, vypnutý, kým ho nezapnete",
         "monitoring": "Hlásenia chýb, metriky, kontroly stavu a trasovanie pre vaše vlastné nástroje",
         "logs": "Kto čo zmenil v tomto paneli a kedy"
@@ -8934,6 +8936,13 @@
           "schedule": "Plán",
           "source": "Zdroj"
         },
+        "license": {
+          "licence": "Licencia",
+          "users": "Používatelia",
+          "sync": "Denná synchronizácia",
+          "notices": "Oznámenia",
+          "support": "Podpora"
+        },
         "telemetry": {
           "status": "Stav",
           "accounts": "Aktivita účtov",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funkcie poštového servera Stalwart",
       "recent_activity": "Nedávna aktivita",
       "no_activity": "Zatiaľ nie je zaznamenaná žiadna aktivita",
-      "all_entries": "Všetky záznamy"
+      "all_entries": "Všetky záznamy",
+      "licence_attention": "Licencia: {parts}. Nič sa nevypína.",
+      "licence_expired": "vypršala",
+      "licence_ends_in": "{count, plural, one {končí o # deň} few {končí o # dni} many {končí o # dňa} other {končí o # dní}}",
+      "licence_over": "{count, plural, one {# používateľ nad rámec licencie} few {# používatelia nad rámec licencie} many {# používateľa nad rámec licencie} other {# používateľov nad rámec licencie}}",
+      "licence_sync_failed": "posledná synchronizácia zlyhala",
+      "open_licence": "Otvoriť licenciu"
     },
     "org": {
       "applies_to": "Platí pre",

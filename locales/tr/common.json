@@ -8810,6 +8810,7 @@
         "themes": "Temalar",
         "marketplace": "Pazar yeri",
         "version": "Güncellemeler",
+        "license": "Lisans",
         "telemetry": "Kullanım istatistikleri",
         "monitoring": "İzleme",
         "logs": "Denetim günlüğü"
@@ -8835,6 +8836,7 @@
         "themes": "Tüm kullanıcılar için yüklenen temalar, varsayılanlar ve kullanıcıların neleri seçebileceği",
         "marketplace": "Uzantı dizinindeki eklentiler ve temalar",
         "version": "Çalışan sürüm ve saatlik güncelleme denetimi",
+        "license": "Varsa bu Bulwark için bir destek aboneliği",
         "telemetry": "Anonim günlük durum sinyali, siz açmadıkça kapalı",
         "monitoring": "Kendi araçlarınız için hata raporları, metrikler, sağlık denetimleri ve izleme",
         "logs": "Bu panelde kimin neyi ne zaman değiştirdiği"
@@ -8934,6 +8936,13 @@
           "schedule": "Zamanlama",
           "source": "Kaynak"
         },
+        "license": {
+          "licence": "Lisans",
+          "users": "Kullanıcılar",
+          "sync": "Günlük eşitleme",
+          "notices": "Bildirimler",
+          "support": "Destek"
+        },
         "telemetry": {
           "status": "Durum",
           "accounts": "Hesap etkinliği",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Stalwart posta sunucusu özellikleri",
       "recent_activity": "Son etkinlik",
       "no_activity": "Henüz kaydedilmiş etkinlik yok",
-      "all_entries": "Tüm kayıtlar"
+      "all_entries": "Tüm kayıtlar",
+      "licence_attention": "Lisans: {parts}. Hiçbir şey kapatılmaz.",
+      "licence_expired": "süresi doldu",
+      "licence_ends_in": "{count, plural, one {# gün içinde bitiyor} other {# gün içinde bitiyor}}",
+      "licence_over": "{count, plural, one {lisanstan # kullanıcı fazla} other {lisanstan # kullanıcı fazla}}",
+      "licence_sync_failed": "son eşitleme başarısız oldu",
+      "open_licence": "Lisansı aç"
     },
     "org": {
       "applies_to": "Şunun için geçerli",
