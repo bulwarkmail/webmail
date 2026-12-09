@@ -397,6 +397,20 @@ function loadAllIcons(): Promise<Record<string, TablerIcon>> {
   return allIconsPromise;
 }
 
+/**
+ * Starts loading the whole set when one of these stored names is not a
+ * curated icon, so an icon named before it is drawn (a remembered plugin page
+ * in the rail) has its paths on its first render instead of a blank. Returns
+ * the load, or null when every name is curated or empty.
+ */
+export function preloadIcons(stored: Iterable<string | null | undefined>): Promise<void> | null {
+  for (const s of stored) {
+    const name = toTablerName(s);
+    if (name && !CURATED[name]) return loadAllIcons().then(() => undefined, () => undefined);
+  }
+  return null;
+}
+
 /** Every outline icon name in Tabler, for the picker's "show all" list. */
 export async function loadAllIconNames(): Promise<string[]> {
   const m = await import('@tabler/icons-react');
