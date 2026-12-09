@@ -1566,7 +1566,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     handleGridCreate(start, start, true);
   }, [handleGridCreate]);
 
-  // Days picked in the month view: an all-day event from the first to the
+  // Days picked in the calendar: an all-day event from the first to the
   // last, in the same quick editor. Not offered without a calendar that can
   // take it (read-only and subscribed ones only).
   const canCreateEvents = writableCalendars.length > 0;
@@ -1606,7 +1606,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     const title = quickDraft.title.trim();
     if (allDay) {
       setQuickDraft(null);
-      // Every day from the first to the last one picked (a drag in the month view).
+      // The editor uses the last selected day. The stored duration includes it.
       const days = Math.max(1, differenceInCalendarDays(end, start) + 1);
       await handleSaveEvent({
         uid: generateUUID(),
@@ -2462,7 +2462,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
               onContextMenuEmpty={handleContextMenuEmpty}
               onReplyEvent={handleReplyEvent}
               onCreateAtTime={handleGridCreate}
-              onCreateAllDay={handleGridCreateAllDay}
+              onCreateAllDay={canCreateEvents ? handleGridCreateAllDay : undefined}
+              onCreateRange={canCreateEvents ? handleGridCreateDays : undefined}
               firstDayOfWeek={firstDayOfWeek}
               timeFormat={timeFormat}
               isMobile={isMobile}
