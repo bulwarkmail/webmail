@@ -149,6 +149,48 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(screen.getByTestId('mailbox-favorite')).toHaveTextContent('remove_from_favorites');
   });
 
+  // #2027: the app's own Scheduled view of the login's own account.
+  const scheduledRow = () => document.querySelector<HTMLElement>('[data-mailbox-id="__scheduled__"]')!;
+
+  it('adds Scheduled from its own menu, with its count, and opens the view', () => {
+    const onMailboxSelect = vi.fn();
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={2} onMailboxSelect={onMailboxSelect} />);
+
+    fireEvent.contextMenu(scheduledRow());
+    expect(screen.getByTestId('mailbox-favorite')).toHaveTextContent('add_to_favorites');
+    fireEvent.click(screen.getByTestId('mailbox-favorite'));
+
+    expect(useSettingsStore.getState().favoriteFolders).toEqual({ 'a@h': ['__scheduled__'] });
+    expect(favorites()).toEqual(['__scheduled__']);
+    expect(favoriteRow('__scheduled__')).toHaveTextContent('scheduled');
+    expect(favoriteRow('__scheduled__')).toHaveTextContent('2');
+    // Still in its place in the tree.
+    expect(scheduledRow()).not.toBeNull();
+
+    fireEvent.click(favoriteRow('__scheduled__'));
+    expect(onMailboxSelect).toHaveBeenCalledWith('__scheduled__');
+  });
+
+  it('moves Scheduled among the favourites and removes it from its own menu', () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['budget', '__scheduled__'] } } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={1} />);
+
+    fireEvent.contextMenu(favoriteRow('__scheduled__'));
+    expect(screen.queryByTestId('mailbox-move-favorite-down')).toBeNull();
+    fireEvent.click(screen.getByTestId('mailbox-move-favorite-up'));
+    expect(favorites()).toEqual(['__scheduled__', 'budget']);
+
+    fireEvent.contextMenu(favoriteRow('__scheduled__'));
+    fireEvent.click(screen.getByTestId('mailbox-favorite'));
+    expect(favorites()).toEqual(['budget']);
+  });
+
+  it('leaves Scheduled out where the app shows no Scheduled view', () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['__scheduled__'] } } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    expect(screen.queryByTestId('section-favorites')).toBeNull();
+  });
+
   it("keeps each login's favourites apart", () => {
     useSettingsStore.setState({ favoriteFolders: { 'b@h': ['budget'] } } as never);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);

@@ -2092,7 +2092,9 @@ function SidebarImpl({
     isSharedMailAccountVisible(n.accountId, showSharedMailAccounts, hiddenSharedIds));
 
   // Favourite folders of the active login, own and shared, at any depth
-  // (#1965). One whose folder is gone stays stored but isn't listed.
+  // (#1965), and the login's own Scheduled view (#2027). One whose folder is
+  // gone, or Scheduled where the app doesn't show it, stays stored but isn't
+  // listed.
   const favoriteFolders = useSettingsStore(s => s.favoriteFolders);
   const nodesById = useMemo(() => {
     const byId = new Map<string, MailboxNode>();
@@ -2100,12 +2102,13 @@ function SidebarImpl({
     walk(mailboxTree);
     return byId;
   }, [mailboxTree]);
-  const favoriteNodes = favoriteFolderIds(favoriteFolders, activeAccountId)
+  const favoriteEntries: { id: string; node?: MailboxNode }[] = favoriteFolderIds(favoriteFolders, activeAccountId)
     .flatMap((id) => {
+      if (id === SCHEDULED_MAILBOX_ID) return showScheduledMailbox ? [{ id }] : [];
       const node = nodesById.get(id);
-      return node && !node.id.startsWith('shared-') ? [node] : [];
+      return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
-  const favoritesShown = favoriteNodes.length > 0;
+  const favoritesShown = favoriteEntries.length > 0;
   const favoritesHeadingId = useId();
 
   // Mountain View's navigation is one flat list of the few places mail
@@ -2196,9 +2199,13 @@ function SidebarImpl({
   // Scheduled row. Without an account it is the combined view (the user's own
   // tree); with one it scopes the list to that shared account's scheduled mail,
   // which lives in the shared JMAP account rather than the primary one (#874).
-  const renderScheduledRow = (key: string, account?: { accountId?: string; depth?: number }) => {
+  const renderScheduledRow = (key: string, account?: { accountId?: string; depth?: number; favorite?: boolean }) => {
     if (!showScheduledMailbox) return null;
     const accountId = account?.accountId;
+    // Only the login's own Scheduled can be a favourite (#2027).
+    const onContextMenu = !accountId && favoriteActions
+      ? (e: React.MouseEvent) => openMailboxContextMenu(e, { kind: "scheduled", favorite: account?.favorite })
+      : undefined;
     const mailboxId = accountId ? scopedScheduledMailboxId(accountId) : SCHEDULED_MAILBOX_ID;
     const count = accountId
       ? (scheduledTotalByAccount?.[accountId] ?? 0)
@@ -2217,9 +2224,11 @@ function SidebarImpl({
         total={count}
         onClick={() => onMailboxSelect?.(mailboxId)}
         isCollapsed={isCollapsed}
+        onContextMenu={onContextMenu}
         testRole="scheduled"
         testName="scheduled"
-        testMailboxId={mailboxId}
+        testMailboxId={account?.favorite ? undefined : mailboxId}
+        railKey={account?.favorite ? `favorite:${mailboxId}` : undefined}
       />
     );
   };
@@ -2716,8 +2725,8 @@ function SidebarImpl({
   };
 
   const favoriteNeighbour = (mailboxId: string, direction: 'up' | 'down') => {
-    const index = favoriteNodes.findIndex((n) => n.id === mailboxId);
-    return index < 0 ? undefined : favoriteNodes[index + (direction === 'up' ? -1 : 1)]?.id;
+    const index = favoriteEntries.findIndex((entry) => entry.id === mailboxId);
+    return index < 0 ? undefined : favoriteEntries[index + (direction === 'up' ? -1 : 1)]?.id;
   };
   const favoriteActions = activeAccountId ? {
     has: (mailboxId: string) => favoriteFolderIds(favoriteFolders, activeAccountId).includes(mailboxId),
@@ -3054,7 +3063,11 @@ function SidebarImpl({
                 </span>
               </div>
             )}
-            {favoriteNodes.map((node) => (
+            {favoriteEntries.map(({ id, node }) => !node ? (
+              <div key={id} data-testid="favorite-folder" data-favorite-id={id}>
+                {renderScheduledRow(`favorite:${id}`, { favorite: true })}
+              </div>
+            ) : (
               <FavoriteFolderRow
                 key={node.id}
                 node={node}
