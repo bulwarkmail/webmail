@@ -361,6 +361,7 @@ export function ContactsSidebar({
                 <div className="flex items-center px-3 py-1 group">
                   <button
                     onClick={() => toggleSection(sectionKey)}
+                    aria-expanded={expanded}
                     className="flex items-center gap-1 flex-1 min-w-0 text-start"
                   >
                     {expanded ? (
@@ -424,6 +425,7 @@ export function ContactsSidebar({
               <div className="flex items-center px-3 py-1 group">
                 <button
                   onClick={() => toggleSection("addressBooks")}
+                  aria-expanded={!collapsed.addressBooks}
                   className="flex items-center gap-1 flex-1 text-start"
                 >
                   {collapsed.addressBooks ? (
@@ -466,6 +468,7 @@ export function ContactsSidebar({
           <div className="mt-2">
             <button
               onClick={() => toggleSection("groups")}
+              aria-expanded={!collapsed.groups}
               className="flex items-center gap-1 px-3 py-1 w-full text-start group"
             >
               {collapsed.groups ? (
@@ -504,6 +507,7 @@ export function ContactsSidebar({
         <div className="mt-2">
           <button
             onClick={() => toggleSection("categories")}
+            aria-expanded={!collapsed.categories}
             className="flex items-center gap-1 px-3 py-1 w-full text-start group"
           >
             {collapsed.categories ? (
@@ -562,6 +566,7 @@ export function ContactsSidebar({
             <div className="flex items-center px-3 py-1 group">
               <button
                 onClick={() => toggleSection(`shared-${group.accountId}`)}
+                aria-expanded={!collapsed[`shared-${group.accountId}`]}
                 className="flex items-center gap-1 flex-1 min-w-0 text-start"
               >
                 {collapsed[`shared-${group.accountId}`] ? (
