@@ -411,8 +411,8 @@ export interface IJMAPClient {
   updateEmailKeywords(emailId: string, keywords: Record<string, boolean>, accountId?: string): Promise<void>;
   setKeyword(emailId: string, keyword: string, accountId?: string): Promise<void>;
   removeKeyword(emailId: string, keyword: string, accountId?: string): Promise<void>;
-  /** Apply one `keywords/<name>` patch fragment (true=add, null=remove) to many messages in a single Email/set. */
-  batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null>, accountId?: string): Promise<void>;
+  /** Apply `keywords/<name>` patches (true=add, null=remove) to a batch of messages. */
+  batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null> | ((id: string) => Record<string, boolean | null>), accountId?: string): Promise<void>;
   /**
    * Rewrite one keyword to another on every message that carries it, in
    * batches. Fails outright only when the server refuses the whole call;
