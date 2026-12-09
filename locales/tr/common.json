@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "1 saniyelik gecikme",
       "hover_preview_delay_2s": "2 saniyelik gecikme",
       "hover_preview_off": "Devre dışı",
+      "maps_provider": "Adresler için harita hizmeti",
+      "maps_provider_desc": "Bir etkinliğin adresini açar. Seçtiğiniz hizmet adresi alır.",
       "organizer_identity": "Davetleri şu kimlikle düzenle",
       "organizer_identity_desc": "Kişileri etkinliklere davet ederken düzenleyici olarak kullanılan takvim adresi.",
       "organizer_identity_failed": "Düzenleyici adresi değiştirilemedi",

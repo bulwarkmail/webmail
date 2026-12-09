@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "Ritardo di 1 secondo",
       "hover_preview_delay_2s": "Ritardo di 2 secondi",
       "hover_preview_off": "Disabilitato",
+      "maps_provider": "Servizio di mappe per gli indirizzi",
+      "maps_provider_desc": "Apre l'indirizzo di un evento. Il servizio scelto riceve l'indirizzo.",
       "organizer_identity": "Organizza gli inviti come",
       "organizer_identity_desc": "L'indirizzo del calendario usato come organizzatore quando inviti persone agli eventi.",
       "organizer_identity_failed": "Impossibile cambiare l'indirizzo dell'organizzatore",

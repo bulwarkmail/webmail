@@ -29,6 +29,7 @@ import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
+import { useSettingsStore } from "@/stores/settings-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { eventToView } from "@/lib/plugin-projection";
 import { ParticipantStatusBadge } from "./rsvp-buttons";
@@ -275,6 +276,7 @@ export function EventDetailPopover({
   const locationName = useMemo(() => primaryLocationName(event) ?? null, [event]);
   // Re-computes the location link once the config is known (#903).
   const noThirdParty = useNoThirdPartyTraffic();
+  const mapsProvider = useSettingsStore((s) => s.mapsProvider);
 
   // Invitations (Teams above all) leave virtualLocations empty and bury the
   // join URL in the description; surface it as the meeting link anyway.
@@ -291,9 +293,9 @@ export function EventDetailPopover({
     if (!locationName) return null;
     const action = locationAction(locationName, meeting);
     if (action.kind === "url") return action.uri;
-    // No Google Maps link while third-party traffic is off (#903).
-    return noThirdParty ? null : mapsUrl(action.query);
-  }, [locationName, meeting, noThirdParty]);
+    // No maps link while third-party traffic is off (#903).
+    return noThirdParty ? null : mapsUrl(action.query, mapsProvider);
+  }, [locationName, meeting, noThirdParty, mapsProvider]);
   const [locationCopied, setLocationCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {

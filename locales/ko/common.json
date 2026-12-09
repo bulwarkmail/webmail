@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "1초 지연",
       "hover_preview_delay_2s": "2초 지연",
       "hover_preview_off": "사용 안 함",
+      "maps_provider": "주소용 지도 서비스",
+      "maps_provider_desc": "일정의 주소를 엽니다. 선택한 서비스가 주소를 받습니다.",
       "organizer_identity": "초대 주최자 주소",
       "organizer_identity_desc": "이벤트에 사람들을 초대할 때 주최자로 사용되는 캘린더 주소입니다.",
       "organizer_identity_failed": "주최자 주소를 변경하지 못했습니다",

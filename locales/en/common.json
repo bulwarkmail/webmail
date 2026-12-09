@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "1-second delay",
       "hover_preview_delay_2s": "2-second delay",
       "hover_preview_off": "Disabled",
+      "maps_provider": "Map service for addresses",
+      "maps_provider_desc": "Opens the address of an event. The service you choose receives the address.",
       "organizer_identity": "Organize invitations as",
       "organizer_identity_desc": "The calendar address used as organizer when you invite people to events.",
       "organizer_identity_failed": "Failed to change the organizer address",

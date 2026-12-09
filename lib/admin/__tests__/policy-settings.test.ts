@@ -112,6 +112,7 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
       defaultReplyMode: ['reply', 'replyAll'],
       replyIdentityMatch: ['exact', 'domain'],
       messageDoubleClick: ['reading-pane', 'new-window'],
+      mapsProvider: ['google', 'openstreetmap', 'cartes'],
     };
     for (const def of policyKeys.filter((d) => d.type === 'enum')) {
       expect(new Set(def.allowedValues), def.key).toEqual(new Set(expected[def.key]));

@@ -4769,6 +4769,8 @@
       "hover_preview_delay_1s": "หน่วงเวลา 1 วินาที",
       "hover_preview_delay_2s": "หน่วงเวลา 2 วินาที",
       "hover_preview_off": "ปิดใช้งาน",
+      "maps_provider": "บริการแผนที่สำหรับที่อยู่",
+      "maps_provider_desc": "เปิดที่อยู่ของกิจกรรม บริการที่คุณเลือกจะได้รับที่อยู่นั้น",
       "organizer_identity": "จัดส่งคำเชิญในนาม",
       "organizer_identity_desc": "ที่อยู่ปฏิทินที่ใช้เป็นผู้จัดเมื่อคุณเชิญผู้อื่นเข้าร่วมกิจกรรม",
       "organizer_identity_failed": "เปลี่ยนที่อยู่ผู้จัดไม่สำเร็จ",

@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "1 Sekunde Verzögerung",
       "hover_preview_delay_2s": "2 Sekunden Verzögerung",
       "hover_preview_off": "Deaktiviert",
+      "maps_provider": "Kartendienst für Adressen",
+      "maps_provider_desc": "Öffnet die Adresse eines Termins. Der gewählte Dienst erhält die Adresse.",
       "organizer_identity": "Einladungen organisieren als",
       "organizer_identity_desc": "Die Kalenderadresse, die als Organisator verwendet wird, wenn Sie Personen zu Terminen einladen.",
       "organizer_identity_failed": "Organisatoradresse konnte nicht geändert werden",

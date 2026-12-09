@@ -29,6 +29,7 @@ import { locales } from '@/i18n/routing';
 import { UNREAD_SECTION_SIZES } from '@/lib/unread-first';
 import { COMPOSE_PLACEMENTS } from '@/lib/compose-placement';
 import { EVENT_LENGTHS } from '@/lib/calendar-event-length';
+import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 
 /** Which store holds the setting. */
 export type SettingsStoreName = 'settings' | 'theme' | 'locale' | 'calendar';
@@ -354,6 +355,9 @@ const ENTRIES: SettingSchemaEntry[] = [
   choice('calendarHoverPreview', 'calendar', `${CAL}hover_preview`,
     opts(`${CAL}hover_preview_`, ['instant', 'delay-500ms', 'delay-1s', 'delay-2s', 'off'],
       { 'delay-500ms': 'delay_500ms', 'delay-1s': 'delay_1s', 'delay-2s': 'delay_2s' })),
+  // Service names, not translated.
+  choice('mapsProvider', 'calendar', `${CAL}maps_provider`,
+    MAPS_PROVIDERS.map((value) => ({ value, label: null, text: MAPS_PROVIDER_NAMES[value] })), { thirdParty: true }),
   bool('showBirthdayCalendar', 'calendar', `${CAL}show_birthday_calendar`),
   bool('hideUnsubscribedCalendars', 'calendar', 'calendar.management.hide_unsubscribed.label'),
   bool('enableCalendarTasks', 'calendar', `${CAL}enable_tasks`, { gate: 'calendarTasksEnabled' }),

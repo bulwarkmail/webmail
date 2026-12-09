@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "延遲 1 秒",
       "hover_preview_delay_2s": "延遲 2 秒",
       "hover_preview_off": "停用",
+      "maps_provider": "地址使用的地圖服務",
+      "maps_provider_desc": "用於開啟活動的地址。所選服務會收到該地址。",
       "organizer_identity": "以此身分發送邀請",
       "organizer_identity_desc": "邀請他人參加活動時用作主辦者的行事曆地址。",
       "organizer_identity_failed": "無法變更主辦者地址",

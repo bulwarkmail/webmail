@@ -5365,6 +5365,8 @@
       "hover_preview_delay_1s": "1 sekundes aizture",
       "hover_preview_delay_2s": "2 sekunžu aizture",
       "hover_preview_off": "Izslēgts",
+      "maps_provider": "Karšu pakalpojums adresēm",
+      "maps_provider_desc": "Atver notikuma adresi. Izvēlētais pakalpojums saņem adresi.",
       "organizer_identity": "Organizēt ielūgumus kā",
       "organizer_identity_desc": "Kalendāra adrese, ko izmanto kā organizatoru, uzaicinot cilvēkus uz notikumiem.",
       "organizer_identity_failed": "Neizdevās mainīt organizatora adresi",

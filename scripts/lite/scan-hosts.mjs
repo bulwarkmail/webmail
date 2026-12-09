@@ -25,6 +25,8 @@ export const LITE_BUILT_IN_HOSTS = [
   "icons.duckduckgo.com",
   "api.mymemory.translated.net",
   "www.google.com",
+  "www.openstreetmap.org",
+  "cartes.app",
   "randomuser.me",
   "img.freepik.com",
   "redirector.gvt1.com",

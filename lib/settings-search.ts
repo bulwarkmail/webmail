@@ -378,6 +378,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'calendar.settings.hide_non_working_days' },
     { label: 'calendar.settings.calendar_free_scroll' },
     { label: 'calendar.settings.hover_preview' },
+    { label: 'calendar.settings.maps_provider' },
     { label: 'calendar.settings.show_birthday_calendar' },
     { label: 'calendar.settings.enable_tasks' },
     { label: 'calendar.management.title' },

@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "تأخير ثانية واحدة",
       "hover_preview_delay_2s": "تأخير ثانيتين",
       "hover_preview_off": "معطّل",
+      "maps_provider": "خدمة الخرائط للعناوين",
+      "maps_provider_desc": "تفتح عنوان الحدث. تتلقى الخدمة التي تختارها العنوان.",
       "organizer_identity": "تنظيم الدعوات باسم",
       "organizer_identity_desc": "عنوان التقويم المستخدم كمنظّم عند دعوة الآخرين إلى الأحداث.",
       "organizer_identity_failed": "فشل تغيير عنوان المنظّم",

@@ -5226,6 +5226,8 @@
       "hover_preview_delay_1s": "עיכוב של שנייה",
       "hover_preview_delay_2s": "עיכוב של 2 שניות",
       "hover_preview_off": "מושבת",
+      "maps_provider": "שירות מפות לכתובות",
+      "maps_provider_desc": "פותח את הכתובת של אירוע. השירות שתבחרו מקבל את הכתובת.",
       "organizer_identity": "ארגון הזמנות בתור",
       "organizer_identity_desc": "כתובת היומן שתשמש כמארגן כשמזמינים אנשים לאירועים.",
       "organizer_identity_failed": "שינוי כתובת המארגן נכשל",

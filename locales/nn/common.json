@@ -5374,6 +5374,8 @@
       "hover_preview_delay_1s": "1 sekund forseinking",
       "hover_preview_delay_2s": "2 sekund forseinking",
       "hover_preview_off": "Slått av",
+      "maps_provider": "Karttenesta for adresser",
+      "maps_provider_desc": "Opnar adressa til ei hending. Tenesta du vel, får adressa.",
       "organizer_identity": "Organiser invitasjonar som",
       "organizer_identity_desc": "Kalenderadressa som vert brukt som arrangør når du inviterer folk til hendingar.",
       "organizer_identity_failed": "Klarte ikkje endre arrangøradressa",

@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "Întârziere de 1 secundă",
       "hover_preview_delay_2s": "Întârziere de 2 secunde",
       "hover_preview_off": "Dezactivat",
+      "maps_provider": "Serviciu de hărți pentru adrese",
+      "maps_provider_desc": "Deschide adresa unui eveniment. Serviciul ales primește adresa.",
       "organizer_identity": "Organizează invitațiile ca",
       "organizer_identity_desc": "Adresa de calendar folosită ca organizator când inviți persoane la evenimente.",
       "organizer_identity_failed": "Nu s-a putut schimba adresa organizatorului",

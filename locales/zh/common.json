@@ -5366,6 +5366,8 @@
       "hover_preview_delay_1s": "1秒延迟",
       "hover_preview_delay_2s": "2秒延迟",
       "hover_preview_off": "关闭",
+      "maps_provider": "地址使用的地图服务",
+      "maps_provider_desc": "用于打开日程的地址。所选服务会收到该地址。",
       "organizer_identity": "以此身份组织邀请",
       "organizer_identity_desc": "邀请他人参加活动时用作组织者的日历地址。",
       "organizer_identity_failed": "无法更改组织者地址",
