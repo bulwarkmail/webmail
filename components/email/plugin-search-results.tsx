@@ -9,6 +9,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { runPluginAction } from "@/lib/plugin-sandbox/actions";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
+import { PENDING_GRACE_MS } from "@/lib/plugin-app-search-results";
 import { parseSearchSnippet } from "@/lib/search-snippet";
 import type { SearchResultEmail } from "@/lib/plugin-types";
 import type { Email } from "@/lib/jmap/types";
@@ -55,8 +56,8 @@ function isOpen(email: SearchResultEmail | undefined, open: Email | null): boole
   return (open.sourceAccountId ?? own) === (email.accountId ?? own);
 }
 
-/** ms a plugin may take before the block holds its place for the entries to come. */
-export const PENDING_GRACE_MS = 300;
+// ms a plugin may take before the block holds its place, shared with the apps' search blocks.
+export { PENDING_GRACE_MS };
 
 /**
  * Whether the block holds its place for this search: a plugin asked had not

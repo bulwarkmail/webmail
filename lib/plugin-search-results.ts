@@ -62,7 +62,8 @@ function markedText(value: unknown, max: number): string {
   return length > max ? `${out}…` : out;
 }
 
-function jmapId(value: unknown): string | null {
+/** A JMAP id, or null for anything that is not one. */
+export function jmapId(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID ? value : null;
 }
 
