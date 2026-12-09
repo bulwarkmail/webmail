@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { getMailboxPath } from "@/lib/utils";
+import { SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { canHideFolder } from "@/lib/folder-subscriptions";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
@@ -52,6 +53,9 @@ export type MailboxContextTarget =
       /** Opened on the folder's row under Favourites: it can move there (#1965). */
       favorite?: boolean }
   | { kind: "folders-section"; accountId?: string }
+  /** The app's own virtual Scheduled view of the user's own account (#2027):
+   *  it can be a favourite, and moves there when `favorite` is set. */
+  | { kind: "scheduled"; favorite?: boolean }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
   // every account's copy (empty, refresh) apply; rename/delete/share/etc. don't.
@@ -265,6 +269,38 @@ export function MailboxContextMenu({
     </>
   );
 
+  // Add to / Remove from Favourites, and on a favourite's own row Move up /
+  // Move down (#1965); for a folder and for the Scheduled view (#2027).
+  const favoriteItems = (id: string, onFavoriteRow?: boolean) => favorites && (() => {
+    const favorite = favorites.has(id);
+    return (
+      <>
+        {onFavoriteRow && favorites.canMove(id, "up") && (
+          <ContextMenuItem
+            icon={ArrowUp}
+            label={t("move_shared_account_up")}
+            onClick={() => handleAction(() => favorites.move(id, "up"))}
+            testId="mailbox-move-favorite-up"
+          />
+        )}
+        {onFavoriteRow && favorites.canMove(id, "down") && (
+          <ContextMenuItem
+            icon={ArrowDown}
+            label={t("move_shared_account_down")}
+            onClick={() => handleAction(() => favorites.move(id, "down"))}
+            testId="mailbox-move-favorite-down"
+          />
+        )}
+        <ContextMenuItem
+          icon={favorite ? StarOff : Star}
+          label={favorite ? t("remove_from_favorites") : t("add_to_favorites")}
+          onClick={() => handleAction(() => favorites.toggle(id))}
+          testId="mailbox-favorite"
+        />
+      </>
+    );
+  })();
+
   if (target.kind === "folders-section") {
     return (
       <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
@@ -294,6 +330,22 @@ export function MailboxContextMenu({
           disabled={!onRefresh || offline}
         />
         {accountItems(target.accountId)}
+      </ContextMenu>
+    );
+  }
+
+  if (target.kind === "scheduled") {
+    // A view, not a folder: nothing to rename, empty or file rules on.
+    return (
+      <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
+        <ContextMenuHeader>{tSidebar("scheduled")}</ContextMenuHeader>
+        {favoriteItems(SCHEDULED_MAILBOX_ID, target.favorite)}
+        <ContextMenuItem
+          icon={RefreshCw}
+          label={t("refresh")}
+          onClick={() => handleAction(onRefresh!)}
+          disabled={!onRefresh || offline}
+        />
       </ContextMenu>
     );
   }
@@ -379,35 +431,7 @@ export function MailboxContextMenu({
 
       <ContextMenuSeparator />
 
-      {favorites && (() => {
-        const favorite = favorites.has(mailbox.id);
-        return (
-          <>
-            {target.favorite && favorites.canMove(mailbox.id, "up") && (
-              <ContextMenuItem
-                icon={ArrowUp}
-                label={t("move_shared_account_up")}
-                onClick={() => handleAction(() => favorites.move(mailbox.id, "up"))}
-                testId="mailbox-move-favorite-up"
-              />
-            )}
-            {target.favorite && favorites.canMove(mailbox.id, "down") && (
-              <ContextMenuItem
-                icon={ArrowDown}
-                label={t("move_shared_account_down")}
-                onClick={() => handleAction(() => favorites.move(mailbox.id, "down"))}
-                testId="mailbox-move-favorite-down"
-              />
-            )}
-            <ContextMenuItem
-              icon={favorite ? StarOff : Star}
-              label={favorite ? t("remove_from_favorites") : t("add_to_favorites")}
-              onClick={() => handleAction(() => favorites.toggle(mailbox.id))}
-              testId="mailbox-favorite"
-            />
-          </>
-        );
-      })()}
+{favoriteItems(mailbox.id, target.favorite)}
 
       {/* Trash and Spam hold mail on its way out: no subfolders, no imports (mail-p3-12). */}
       {!isTrashOrJunk && (
