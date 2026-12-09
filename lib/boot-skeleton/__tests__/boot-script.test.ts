@@ -656,6 +656,23 @@ describe('boot script: rail hints', () => {
     boot('/en/settings');
     expect(attr('settings-tabs')).toBeNull();
   });
+
+  it('passes on how many plugin pages the rail listed, up to twelve', () => {
+    localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, rail: ['mail'], pluginPages: 5 }));
+    boot('/en/mail');
+    expect(attr('rail-plugins')).toBe('5');
+    localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, rail: ['mail'], pluginPages: 40 }));
+    boot('/en/mail');
+    expect(attr('rail-plugins')).toBe('12');
+  });
+
+  it('draws no plugin pages for none, or for a count that is not one', () => {
+    for (const pluginPages of [0, -2, 2.5, '3', null]) {
+      localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, rail: ['mail'], pluginPages }));
+      boot('/en/mail');
+      expect(attr('rail-plugins')).toBeNull();
+    }
+  });
 });
 
 describe('boot script: Lite', () => {

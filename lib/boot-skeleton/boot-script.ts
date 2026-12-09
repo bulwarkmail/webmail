@@ -379,6 +379,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig): void {
     ? (hints.settings as unknown[]).filter(function (t) { return has(c.tabs, t); })
     : null;
   mark('settings-tabs', settingsTabs && settingsTabs.length ? settingsTabs.join(' ') : null);
+  // How many plugin pages the rail listed after the apps: the skeleton draws
+  // as many entries, up to twelve, where the plugins' own arrive.
+  var pluginPages = hints ? hints.pluginPages : null;
+  mark('rail-plugins', typeof pluginPages === 'number' && pluginPages >= 1 && Math.floor(pluginPages) === pluginPages
+    ? String(Math.min(pluginPages, 12))
+    : null);
 
   // --- Probably signed out? --------------------------------------------
   // No redirect here: a cookie-only session (impersonation, a server hand-off)

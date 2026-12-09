@@ -6,7 +6,7 @@
  * contacts-app, files-app, settings-app), so the frame doesn't move when the
  * page takes over.
  */
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   Accessibility,
   Bell,
@@ -24,7 +24,7 @@ import {
   Users,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, SkeletonRegion, type SkeletonSurface } from "./kit";
+import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
 import { LoginSkeleton } from "./login-skeleton";
 import { ProFrameSkeleton } from "./pro-skeleton";
 import { PRO_SURFACES, type BootSurface } from "@/lib/boot-skeleton/surfaces";
@@ -52,6 +52,13 @@ const APP_HIDE: Record<"calendar" | "tasks" | "contacts" | "files", string> = {
   contacts: "boot-no-contacts:hidden",
   files: "boot-no-files:hidden",
 };
+
+/**
+ * Plugin page entries (api.ui.setPages) the skeleton can draw: as many as the
+ * last rail listed show (bulwark-boot-hints pluginPages, data-boot-rail-plugins,
+ * app/boot-skeleton.css), where the plugins' own entries arrive.
+ */
+const RAIL_PLUGIN_PAGES = 12;
 
 const APPS = [
   { id: "mail", icon: Mail },
@@ -104,6 +111,16 @@ export function RailSkeleton({
               <Icon className={cn("w-[18px] h-[18px] flex-shrink-0", active === id && "text-primary")} />
             </span>
           ))}
+          {/* The plugins' pages, after the apps; the admin panel lists none. */}
+          {active === "admin" ? null : (
+            <span className="contents">
+              {repeat(RAIL_PLUGIN_PAGES, () => (
+                <span data-sk-rail-plugin="" className={cn(item(false), "hidden")}>
+                  <Block className="w-[18px] h-[18px] rounded" />
+                </span>
+              ))}
+            </span>
+          )}
           <span className={cn(item(false), "hidden boot-rail-add-app:flex")}>
             <Plus className="w-[18px] h-[18px] flex-shrink-0" />
           </span>
@@ -157,8 +174,31 @@ export function BottomBarSkeleton({
   const items: { id: RailActive; icon: typeof Mail }[] = [
     ...APPS,
     ...(active === "admin" ? [{ id: "admin" as const, icon: Shield }] : []),
-    { id: "settings", icon: Settings },
   ];
+  // The real bar's entries (navigation-rail.tsx): 52px or wider, sharing the width.
+  const entry = "flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] grow shrink-0 basis-[52px]";
+  const tab = (id: RailActive, Icon: typeof Mail) => (
+    <span
+      key={id}
+      className={cn(
+        "flex", entry,
+        active === id ? "text-primary" : "text-muted-foreground",
+        (id === "calendar" || id === "contacts" || id === "files" || (id === "tasks" && active !== id)) && APP_HIDE[id],
+      )}
+    >
+      <span className={cn("relative", active === id && "mv:min-w-14 mv:rounded-full mv:bg-primary/15 mv:px-4 mv:py-[3px]")}>
+        <Icon className="w-5 h-5" />
+        {active === id ? (
+          <span className="mv:hidden absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
+        ) : null}
+      </span>
+      {labels?.[id] ? (
+        <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels[id]}</span>
+      ) : (
+        <Bar className="h-2 my-px" w="2rem" />
+      )}
+    </span>
+  );
   return (
     <div
       aria-hidden="true"
@@ -168,28 +208,24 @@ export function BottomBarSkeleton({
         className,
       )}
     >
-      {items.map(({ id, icon: Icon }) => (
-        <span
-          key={id}
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px]",
-            active === id ? "text-primary" : "text-muted-foreground",
-            (id === "calendar" || id === "contacts" || id === "files" || (id === "tasks" && active !== id)) && APP_HIDE[id],
-          )}
-        >
-          <span className={cn("relative", active === id && "mv:min-w-14 mv:rounded-full mv:bg-primary/15 mv:px-4 mv:py-[3px]")}>
-            <Icon className="w-5 h-5" />
-            {active === id ? (
-              <span className="mv:hidden absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
-            ) : null}
+      {/* As the real bar: the apps and the plugins' pages share a part that may
+          overflow (it takes the free width once a hint says there are plugin
+          pages, app/boot-skeleton.css); Settings stays outside it. */}
+      <div data-sk-tab-scroll="" className="flex items-center min-w-0 overflow-hidden" style={{ flex: "4 1 208px" }}>
+        {items.map(({ id, icon }) => tab(id, icon))}
+        {/* The plugins' pages, after the apps (the rail's order). */}
+        {active !== "admin" ? (
+          <span className="contents">
+            {repeat(RAIL_PLUGIN_PAGES, () => (
+              <span data-sk-rail-plugin="" className={cn("hidden text-muted-foreground", entry)}>
+                <Block className="w-5 h-5 rounded" />
+                <Bar className="h-2 my-px" w="2rem" />
+              </span>
+            ))}
           </span>
-          {labels?.[id] ? (
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels[id]}</span>
-          ) : (
-            <Bar className="h-2 my-px" w="2rem" />
-          )}
-        </span>
-      ))}
+        ) : null}
+      </div>
+      {tab("settings", Settings)}
     </div>
   );
 }

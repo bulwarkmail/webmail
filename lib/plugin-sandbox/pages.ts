@@ -55,6 +55,9 @@ export function checkBadge(value: unknown, name = 'badge'): number | undefined {
 }
 
 const byPlugin = new Map<string, RegisteredPage[]>();
+// Plugins whose entries are the pages remembered from the last page load
+// (remembered-pages.ts), drawn until the plugin itself declares its pages.
+const rememberedOnly = new Set<string>();
 const listeners = new Set<() => void>();
 let snapshot: RegisteredPage[] | null = null;
 
@@ -71,6 +74,9 @@ export function subscribePages(listener: () => void): () => void {
 }
 
 export function setPluginPages(pluginId: string, pluginName: string, pages: PluginPage[]): void {
+  // A plugin drawn from remembered pages keeps its place in the list: the
+  // Map keeps a key's first position when it is set again.
+  rememberedOnly.delete(pluginId);
   if (pages.length === 0) byPlugin.delete(pluginId);
   else byPlugin.set(pluginId, pages.map((p) => ({ ...p, pluginId, pluginName })));
   changed();
@@ -94,10 +100,39 @@ export function setPluginPageBadge(pluginId: string, pageId: unknown, badge: unk
 }
 
 export function clearPluginPages(pluginId: string): void {
+  rememberedOnly.delete(pluginId);
   if (byPlugin.delete(pluginId)) changed();
 }
 
-/** Every page, plugins in install order. Stable between changes. */
+/**
+ * Draws the pages a plugin declared at the last page load, before it has
+ * started (remembered-pages.ts). They stand in until the plugin's own
+ * `ui.setPages` replaces them, in the same place, or until they are dropped.
+ * Never over pages the plugin has already declared.
+ */
+export function showRememberedPages(pluginId: string, pluginName: string, pages: PluginPage[]): void {
+  if (pages.length === 0 || (byPlugin.has(pluginId) && !rememberedOnly.has(pluginId))) return;
+  rememberedOnly.add(pluginId);
+  byPlugin.set(pluginId, pages.map((p) => ({ ...p, pluginId, pluginName })));
+  changed();
+}
+
+/** Takes a plugin's remembered pages down; pages it declared itself stay. */
+export function dropRememberedPages(pluginId: string): void {
+  if (!rememberedOnly.delete(pluginId)) return;
+  byPlugin.delete(pluginId);
+  changed();
+}
+
+/** Whether the plugin's entries are still the remembered ones. */
+export function isRememberedOnly(pluginId: string): boolean {
+  return rememberedOnly.has(pluginId);
+}
+
+/**
+ * Every page, plugins in the order they first showed (the remembered pages in
+ * install order, then plugins as they declare). Stable between changes.
+ */
 export function allPages(): RegisteredPage[] {
   if (snapshot) return snapshot;
   snapshot = [...byPlugin.values()].flat();
@@ -111,5 +146,6 @@ export function findPage(pluginId: string, pageId: string): RegisteredPage | nul
 /** Test helper. */
 export function resetPages(): void {
   byPlugin.clear();
+  rememberedOnly.clear();
   changed();
 }

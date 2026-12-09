@@ -117,6 +117,27 @@
   }
 }
 
+/* The rail's plugin pages (components/boot-skeleton/shell.tsx): as many
+   entries as the last rail listed, up to twelve (data-boot-rail-plugins). */
+:root[data-boot-rail-plugins="1"] [data-sk-rail-plugin]:nth-child(-n+1),
+:root[data-boot-rail-plugins="2"] [data-sk-rail-plugin]:nth-child(-n+2),
+:root[data-boot-rail-plugins="3"] [data-sk-rail-plugin]:nth-child(-n+3),
+:root[data-boot-rail-plugins="4"] [data-sk-rail-plugin]:nth-child(-n+4),
+:root[data-boot-rail-plugins="5"] [data-sk-rail-plugin]:nth-child(-n+5),
+:root[data-boot-rail-plugins="6"] [data-sk-rail-plugin]:nth-child(-n+6),
+:root[data-boot-rail-plugins="7"] [data-sk-rail-plugin]:nth-child(-n+7),
+:root[data-boot-rail-plugins="8"] [data-sk-rail-plugin]:nth-child(-n+8),
+:root[data-boot-rail-plugins="9"] [data-sk-rail-plugin]:nth-child(-n+9),
+:root[data-boot-rail-plugins="10"] [data-sk-rail-plugin]:nth-child(-n+10),
+:root[data-boot-rail-plugins="11"] [data-sk-rail-plugin]:nth-child(-n+11),
+:root[data-boot-rail-plugins="12"] [data-sk-rail-plugin]:nth-child(-n+12) {
+  display: flex;
+}
+
+/* The phone bar's apps and plugin entries take the free width when there are
+   plugin pages, so Settings is 52px wide at the end, as in the real bar. */
+:root[data-boot-rail-plugins] [data-sk-tab-scroll] { flex-grow: 99; }
+
 /* pro */
 
 /* The Pro shell takes a standard page over (components/boot-skeleton/shell.tsx):

@@ -31,6 +31,8 @@ import { IS_LITE } from '@/lib/lite';
 import { PLUGIN_POLICY_REFUSED_ERROR, onDesktopPolicyChange, pluginAllowedByDesktopPolicy, pluginMayRunByDesktopPolicy, pluginUploadsAllowedByDesktopPolicy } from '@/lib/desktop/policy';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
+import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -178,8 +180,12 @@ async function loadPlugin(plugin: InstalledPlugin): Promise<void> {
   await (await pluginRuntime()).loadPlugin(plugin);
 }
 
-/** Without the runtime no plugin is running, so there is nothing to stop. */
+/**
+ * Without the runtime no plugin is running, so there is nothing to stop but
+ * the pages remembered from the last page load (remembered-pages.ts).
+ */
 function deactivatePlugin(id: string): void {
+  dropRememberedPages(id);
   runtime?.deactivatePlugin(id);
 }
 
@@ -375,6 +381,8 @@ export const usePluginStore = create<PluginStoreState>()(
       },
 
       setPluginStatus: (id: string, status: PluginStatus, error?: string) => {
+        // It won't declare its pages now: take the remembered ones down.
+        if (status === 'error' || status === 'disabled') dropRememberedPages(id);
         set(state => ({
           plugins: state.plugins.map(p =>
             p.id === id ? { ...p, status, error } : p
@@ -454,6 +462,9 @@ export const usePluginStore = create<PluginStoreState>()(
           await Promise.allSettled(enabledPlugins.filter((_, i) => allowed[i]).map(plugin => loadPlugin(plugin)));
 
           set({ initialized: true });
+          // The remembered pages of a plugin that did not start come down; a
+          // running one has a moment more to declare its own.
+          settleRememberedPages(get().plugins);
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without
           // the keystore until then, and starts again to see what it was given.
@@ -491,6 +502,10 @@ export const usePluginStore = create<PluginStoreState>()(
             state.plugins = markServerManagedPlugins(state.plugins);
             state.plugins = dedupeInstalledPlugins(state.plugins);
             state.initialized = false;
+            // The rail lists the pages each plugin declared last time from
+            // its first render, not a second later once the plugins have
+            // started (lib/plugin-sandbox/remembered-pages.ts).
+            showRememberedPagesOf(state.plugins);
           }
         };
       },
@@ -508,6 +523,7 @@ function removePluginData(id: string): void {
   removeAllPluginHooks(id);
   runtime?.forgetSlotOffers(id);
   forgetDeclaredHooks(id);
+  forgetRememberedPages(id);
   void pluginStorage.deleteCode(id).catch(() => {});
   void pluginStorage.deletePreview(id).catch(() => {});
   // Accounts the user connected for it live on the server (this mail account's).

@@ -11,7 +11,7 @@ export type RailHint = 'calendar' | 'tasks' | 'contacts' | 'files' | 'add-app' |
 let lastWritten: string | null = null;
 
 /** Replaces one part of the stored hints and keeps the others. */
-function writeHints(patch: { rail?: string[]; settings?: string[] }): void {
+function writeHints(patch: { rail?: string[]; settings?: string[]; pluginPages?: number }): void {
   let stored: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
@@ -31,6 +31,15 @@ function writeHints(patch: { rail?: string[]; settings?: string[] }): void {
 
 export function writeRailHints(items: RailHint[]): void {
   writeHints({ rail: ['mail', ...items] });
+}
+
+/**
+ * How many plugin pages the rail listed after the apps (api.ui.setPages).
+ * The boot script turns it into `data-boot-rail-plugins`, and the skeleton
+ * draws as many entries where the plugins' own arrive.
+ */
+export function writePluginPageHints(count: number): void {
+  writeHints({ pluginPages: count });
 }
 
 /**
