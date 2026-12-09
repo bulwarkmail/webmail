@@ -8810,6 +8810,7 @@
         "themes": "Themes",
         "marketplace": "Marketplace",
         "version": "Updates",
+        "license": "Licence",
         "telemetry": "Usage stats",
         "monitoring": "Monitoring",
         "logs": "Audit log"
@@ -8835,6 +8836,7 @@
         "themes": "Themes installed for every user, defaults and what users may pick",
         "marketplace": "Plugins and themes from the extension directory",
         "version": "The running version and the hourly update check",
+        "license": "A support subscription for this Bulwark, if you have one",
         "telemetry": "The anonymous daily heartbeat, off unless you turn it on",
         "monitoring": "Error reports, metrics, health checks and tracing for your own tools",
         "logs": "Who changed what in this panel, and when"
@@ -8933,6 +8935,13 @@
           "status": "Status",
           "schedule": "Schedule",
           "source": "Source"
+        },
+        "license": {
+          "licence": "Licence",
+          "users": "Users",
+          "sync": "Daily sync",
+          "notices": "Notices",
+          "support": "Support"
         },
         "telemetry": {
           "status": "Status",

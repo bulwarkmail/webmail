@@ -9,7 +9,7 @@ import type { InstalledLicenseView, LicenseAdminStatus } from '@/lib/license/typ
 vi.mock('next-intl', async () => {
   const { createTranslator: create } = await import('use-intl/core');
   const messages = (await import('@/locales/en/common.json')).default;
-  return { useTranslations: (namespace: string) => create({ locale: 'en', messages, namespace }) };
+  return { useTranslations: (namespace: 'admin.dashboard') => create({ locale: 'en', messages, namespace }) };
 });
 
 const t = createTranslator({ locale: 'en', messages: en, namespace: 'admin.dashboard' }) as unknown as (key: string, values?: Record<string, string | number>) => string;

@@ -13,7 +13,8 @@ import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
-import { adminPageDef, adminPath } from '@/lib/admin/admin-nav';
+import { adminPath } from '@/lib/admin/admin-nav';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,6 @@ import { cn } from '@/lib/utils';
 // switches a feature on or off, and every state says so where it could be
 // read otherwise (expired, more users than licensed).
 
-const PAGE = adminPageDef('license');
 const DOCS_URL = 'https://bulwarkmail.org/docs/licensing';
 
 /** The same shape the server checks; a code that fails here is never sent. */
@@ -127,6 +127,7 @@ function ExternalTextLink({ href, children }: { href: string; children: ReactNod
 const SUPPORT_EMPTY = { subject: '', message: '', replyTo: '', includeDiagnostics: true };
 
 export function LicensePage() {
+  const nav = useAdminNavText();
   const [data, setData] = useState<LicenseAdminStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -261,7 +262,7 @@ export function LicensePage() {
     setSupport(SUPPORT_EMPTY);
   }
 
-  const header = <AdminPageHeader title={PAGE.label} description={PAGE.description} />;
+  const header = <AdminPageHeader title={nav.page('license')} description={nav.description('license')} />;
 
   if (!loading && !data) {
     return (
@@ -362,7 +363,7 @@ export function LicensePage() {
           </div>
         )}
 
-        <SettingsSection id="licence" title="Licence">
+        <SettingsSection id="licence" title={nav.section('license', 'licence')}>
           {!license && (
             <>
               <ConfigNote>
@@ -515,7 +516,7 @@ export function LicensePage() {
 
         <SettingsSection
           id="users"
-          title="Users"
+          title={nav.section('license', 'users')}
           description="Accounts that signed in within the last 90 days, counted by this server. A licence is bought for this number."
         >
           <SettingItem
@@ -543,7 +544,7 @@ export function LicensePage() {
 
         <SettingsSection
           id="sync"
-          title="Daily sync"
+          title={nav.section('license', 'sync')}
           description="With a licence installed, this server contacts the licence server once a day: it hands in the licence, takes a renewed one and reports how many users it has and what it runs. This is separate from the anonymous usage stats: it is sent under your licence, with exact numbers."
         >
           <SettingItem label="Sync with the licence server once a day" description={syncDescription}>
@@ -600,7 +601,7 @@ export function LicensePage() {
         </SettingsSection>
 
         {notices.length > 0 && (
-          <SettingsSection id="notices" title="Notices" description="From Bulwark, for licence holders.">
+          <SettingsSection id="notices" title={nav.section('license', 'notices')} description="From Bulwark, for licence holders.">
             <ul className="divide-y divide-border rounded-lg border border-border">
               {notices.map((notice) => (
                 <li key={notice.id} className="space-y-1 px-4 py-3" data-testid="license-notice">
@@ -620,7 +621,7 @@ export function LicensePage() {
           </SettingsSection>
         )}
 
-        <SettingsSection id="support" title="Support">
+        <SettingsSection id="support" title={nav.section('license', 'support')}>
           {sent && (
             <ConfigNote>
               <span data-testid="license-support-sent">

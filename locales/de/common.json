@@ -8810,6 +8810,7 @@
         "themes": "Designs",
         "marketplace": "Marktplatz",
         "version": "Updates",
+        "license": "Lizenz",
         "telemetry": "Nutzungsstatistik",
         "monitoring": "Monitoring",
         "logs": "Protokoll"
@@ -8835,6 +8836,7 @@
         "themes": "Designs, die für alle Benutzer installiert sind, Voreinstellungen und was Benutzer wählen dürfen",
         "marketplace": "Plugins und Designs aus dem Erweiterungsverzeichnis",
         "version": "Die laufende Version und die stündliche Update-Prüfung",
+        "license": "Ein Support-Abo für dieses Bulwark, falls Sie eines haben",
         "telemetry": "Der anonyme tägliche Statusbericht, aus, solange Sie ihn nicht einschalten",
         "monitoring": "Fehlerberichte, Metriken, Health-Checks und Tracing für Ihre eigenen Werkzeuge",
         "logs": "Wer was in dieser Administration geändert hat und wann"
@@ -8934,6 +8936,13 @@
           "schedule": "Zeitplan",
           "source": "Quelle"
         },
+        "license": {
+          "licence": "Lizenz",
+          "users": "Benutzer",
+          "sync": "Tägliche Synchronisierung",
+          "notices": "Hinweise",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Kontoaktivität",
@@ -8997,7 +9006,13 @@
       "stalwart_description": "Funktionen des Stalwart-Mailservers",
       "recent_activity": "Letzte Aktivität",
       "no_activity": "Noch keine Aktivität aufgezeichnet",
-      "all_entries": "Alle Einträge"
+      "all_entries": "Alle Einträge",
+      "licence_attention": "Lizenz: {parts}. Es wird nichts abgeschaltet.",
+      "licence_expired": "abgelaufen",
+      "licence_ends_in": "{count, plural, one {endet in # Tag} other {endet in # Tagen}}",
+      "licence_over": "{count, plural, one {# Benutzer mehr als lizenziert} other {# Benutzer mehr als lizenziert}}",
+      "licence_sync_failed": "die letzte Synchronisierung ist fehlgeschlagen",
+      "open_licence": "Lizenz öffnen"
     },
     "org": {
       "applies_to": "Gilt für",
