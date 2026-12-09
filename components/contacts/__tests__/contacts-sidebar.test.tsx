@@ -178,6 +178,61 @@ describe('ContactsSidebar — row menus without a right-click', () => {
   });
 });
 
+// The ⋮ of an address book, group or category row says whether its menu is
+// open, as the head's "+" and the menu buttons in Files' header do.
+describe('ContactsSidebar - row menu buttons say when their menu is open', () => {
+  const carol = {
+    id: 'c1',
+    addressBookIds: {},
+    name: { full: 'Carol' },
+    keywords: { Friends: true },
+  } as unknown as ContactCard;
+
+  function renderAll() {
+    render(
+      <ContactsSidebar
+        groups={[group]}
+        individuals={[carol]}
+        addressBooks={books.slice(0, 2)}
+        activeCategory="all"
+        onSelectCategory={vi.fn()}
+        onCreateGroup={vi.fn()}
+        onCreateContact={vi.fn()}
+        onEditGroup={vi.fn()}
+        onDeleteGroup={vi.fn()}
+        onRenameKeyword={vi.fn()}
+        onDeleteKeyword={vi.fn()}
+        onSetDefaultAddressBook={vi.fn()}
+      />,
+    );
+  }
+  const dots = (name: string) => within(screen.getByText(name).closest('div')!).getByRole('button', { name: 'row_actions' });
+
+  for (const name of ['Work', 'Team', 'Friends']) {
+    it(`${name}: false at rest, true while its menu is open, false again once it closes`, () => {
+      renderAll();
+      expect(dots(name)).toHaveAttribute('aria-haspopup', 'menu');
+      expect(dots(name)).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(dots(name));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(dots(name)).toHaveAttribute('aria-expanded', 'true');
+      // Only that row's.
+      for (const other of ['Personal', 'Work', 'Team', 'Friends'].filter((n) => n !== name)) {
+        expect(dots(other)).toHaveAttribute('aria-expanded', 'false');
+      }
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(dots(name)).toHaveAttribute('aria-expanded', 'false');
+    });
+  }
+
+  it('says so when the menu was opened by a right-click too', () => {
+    renderAll();
+    fireEvent.contextMenu(screen.getByText('Work'));
+    expect(dots('Work')).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 // iOS writes an empty CATEGORIES: line, which the server keeps as "": true.
 describe('ContactsSidebar — blank categories', () => {
   it('lists no blank category and counts such a card as uncategorized', () => {

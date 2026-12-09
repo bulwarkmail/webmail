@@ -143,6 +143,7 @@ export function ContactsSidebar({
     onContextMenu: (e: React.MouseEvent) => openBookContextMenu(e, book),
     onOpenMenu: (anchor: HTMLElement) => openBookMenuFrom(anchor, book, "end"),
     menuLabel: t("row_actions", { name: shownName.addressBook(book) }),
+    menuOpen: bookContextMenu.isOpen && bookContextMenu.data?.id === book.id,
   } : {};
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
@@ -497,6 +498,7 @@ export function ContactsSidebar({
                   onContextMenu={(e) => openGroupContextMenu(e, group)}
                   onOpenMenu={(anchor) => openGroupMenuFrom(anchor, group, "end")}
                   menuLabel={t("row_actions", { name: groupName })}
+                  menuOpen={groupContextMenu.isOpen && groupContextMenu.data?.id === group.id}
                 />
               );
             })}
@@ -552,6 +554,7 @@ export function ContactsSidebar({
                     onContextMenu={hasKeywordMenu ? (e) => openKeywordContextMenu(e, keyword) : undefined}
                     onOpenMenu={hasKeywordMenu ? (anchor) => openKeywordMenuFrom(anchor, keyword, "end") : undefined}
                     menuLabel={t("row_actions", { name: keyword })}
+                    menuOpen={keywordContextMenu.isOpen && keywordContextMenu.data === keyword}
                   />
                 );
               })}
@@ -770,6 +773,8 @@ interface RowMenuProps {
   /** The ⋮, long-press and the menu key: the menu under the element. */
   onOpenMenu?: (anchor: HTMLElement) => void;
   menuLabel?: string;
+  /** Whether this row's menu is open, however it was opened: the ⋮ says so (aria-expanded). */
+  menuOpen?: boolean;
 }
 
 /**
@@ -778,7 +783,7 @@ interface RowMenuProps {
  * Shift+F10 or the Menu key (R6, R7).
  */
 function SidebarRow({
-  isActive, isDragOver, icon, label, count, extra, onSelect, onContextMenu, onOpenMenu, menuLabel, dropProps, rowProps,
+  isActive, isDragOver, icon, label, count, extra, onSelect, onContextMenu, onOpenMenu, menuLabel, menuOpen = false, dropProps, rowProps,
 }: RowMenuProps & {
   isActive: boolean;
   isDragOver?: boolean;
@@ -830,6 +835,7 @@ function SidebarRow({
         <IconButton
           label={menuLabel}
           aria-haspopup="menu"
+          aria-expanded={menuOpen}
           onClick={(e) => onOpenMenu(e.currentTarget)}
           className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
@@ -849,6 +855,7 @@ function CategoryItem({
   onContextMenu,
   onOpenMenu,
   menuLabel,
+  menuOpen,
 }: RowMenuProps & {
   keyword: string;
   count: number;
@@ -895,6 +902,7 @@ function CategoryItem({
       onContextMenu={onContextMenu}
       onOpenMenu={onOpenMenu}
       menuLabel={menuLabel}
+      menuOpen={menuOpen}
       dropProps={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
     />
   );
@@ -909,6 +917,7 @@ function AddressBookItem({
   onContextMenu,
   onOpenMenu,
   menuLabel,
+  menuOpen,
 }: RowMenuProps & {
   book: AddressBook;
   isActive: boolean;
@@ -958,6 +967,7 @@ function AddressBookItem({
       onContextMenu={onContextMenu}
       onOpenMenu={onOpenMenu}
       menuLabel={menuLabel}
+      menuOpen={menuOpen}
       dropProps={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
       rowProps={{ "data-testid": "address-book-item", "data-book-name": book.name, "data-account": book.accountName ?? "" }}
     />
