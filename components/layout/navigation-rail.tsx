@@ -275,12 +275,7 @@ export function NavigationRail({
   const pathname = usePathname();
   // Not while the page starts on "/" (see the hook).
   const prefetchLinks = usePrefetchAfterStart(pathname) ? undefined : false;
-  // Each app draws its own tab bar, so its scroll position starts over: bring
-  // the current entry back into view when it lies past the edge of a full bar.
   const tabBarScrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabBarScrollRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [pathname]);
   const [tabBarWidth, setTabBarWidth] = useState(0);
   useEffect(() => {
     const bar = tabBarScrollRef.current;
@@ -405,6 +400,24 @@ export function NavigationRail({
   useEffect(() => {
     if (!moreShown) closeMoreMenu();
   }, [moreShown, closeMoreMenu]);
+
+  // Each app draws its own tab bar, so its scroll position starts over: bring
+  // the current entry back into view when it lies past the edge of a full bar.
+  // Not only when the address changes: on a page opened from a link or a
+  // reload the plugin pages (and the apps the session offers) arrive after
+  // the bar is drawn, and the entries take their width once the bar is
+  // measured, so the current entry, a plugin page's above all, is not there
+  // yet or moves along. A page's badge changing is no reason to scroll back a
+  // bar the user scrolled: only which entries there are, in which order.
+  const tabBarEntries = [
+    ...visibleItems.map((item) => item.id),
+    ...pluginPages.map((page) => `${page.pluginId}/${page.id}`),
+    ...visibleSidebarApps.filter((app) => app.showOnMobile).map((app) => `app:${app.id}`),
+  ].join("|");
+  useEffect(() => {
+    if (orientation !== "horizontal") return;
+    tabBarScrollRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [orientation, pathname, activeAppId, tabBarEntries, tabBarWidth]);
 
   // Leave the next page load's skeleton a note of what this rail shows
   // (lib/boot-skeleton/hints.ts). Only once a session is up: before that the
