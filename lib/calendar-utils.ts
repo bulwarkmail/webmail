@@ -22,6 +22,16 @@ export interface TimedEventLayout {
   continuesAfter: boolean;
 }
 
+export function timedEventHorizontalStyle(column: number, totalColumns: number, dayColumnWidth: number) {
+  const gap = dayColumnWidth >= 128 ? 12 : 0;
+  const width = 100 / totalColumns;
+  const offset = (column / totalColumns) * 100;
+  return {
+    insetInlineStart: gap && column ? `calc(${offset}% - ${(gap * column) / totalColumns}px)` : `${offset}%`,
+    width: gap ? `calc(${width}% - ${gap / totalColumns}px)` : `${width}%`,
+  };
+}
+
 /**
  * Start of an event as a *display date*: a Date whose local getters read as
  * the wall-clock in the user's effective time zone, which is what the grid

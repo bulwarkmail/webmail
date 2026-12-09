@@ -12,7 +12,7 @@ import { QuickEventInput } from "./quick-event-input";
 import { CalendarTaskChip } from "./task-chip";
 import { AllHoursToggle, HiddenEventsIndicator } from "./display-hours-controls";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
-import { buildTimedFullDayWeekSegments, buildWeekSegmentsRaw, formatSnapTime, getEventDayBounds, getPrimaryCalendarId, isTimedEventFullDayOnDate, layoutOverlappingEvents, packWeekSegments, pendingTimedMinutes, PENDING_LAYOUT_ID } from "@/lib/calendar-utils";
+import { buildTimedFullDayWeekSegments, buildWeekSegmentsRaw, formatSnapTime, getEventDayBounds, getPrimaryCalendarId, isTimedEventFullDayOnDate, layoutOverlappingEvents, packWeekSegments, pendingTimedMinutes, PENDING_LAYOUT_ID, timedEventHorizontalStyle } from "@/lib/calendar-utils";
 import { clipToDisplayHours, indexOfDayOnOrAfter, partitionByDisplayHours, remapSegmentsToShownDays, resolveWorkingDays } from "@/lib/calendar-display-range";
 import { displayNow, isDisplayToday } from "@/lib/timezone";
 import type { CalendarEvent, Calendar, CalendarTask } from "@/lib/jmap/types";
@@ -781,15 +781,13 @@ export function CalendarWeekView({
                     const top = isResizing ? resizeVisual!.topPx : baseTop;
                     const height = isResizing ? resizeVisual!.heightPx : baseHeight;
                     const calId = getPrimaryCalendarId(ev);
-                    const leftPct = (column / totalColumns) * 100;
-                    const widthPct = (1 / totalColumns) * 100;
 
                     return (
                       <div
                         key={ev.id}
                         className="absolute z-10 group/event"
                         data-calendar-event
-                        style={{ top, height, insetInlineStart: `${leftPct}%`, width: `${widthPct}%`, paddingInline: 1 }}
+                        style={{ top, height, ...timedEventHorizontalStyle(column, totalColumns, colWidth), paddingInline: 1 }}
                       >
                         <EventCard
                           event={ev}
@@ -931,8 +929,7 @@ export function CalendarWeekView({
                           style={{
                             top: ((clip.startMinutes - hours.startMinutes) / 60) * hourHeight,
                             height: Math.max(20, ((clip.endMinutes - clip.startMinutes) / 60) * hourHeight),
-                            insetInlineStart: `${(column / totalColumns) * 100}%`,
-                            width: `${(1 / totalColumns) * 100}%`,
+                            ...timedEventHorizontalStyle(column, totalColumns, colWidth),
                             paddingInline: 2,
                           }}
                         >

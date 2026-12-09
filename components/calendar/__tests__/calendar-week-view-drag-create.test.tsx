@@ -135,7 +135,7 @@ describe('The new event beside the events it overlaps', () => {
         pendingPreview={draft}
       />,
     );
-    expect(placeholderBox().style.width).toBe('50%');
-    expect(eventBox('Lernblock').style.width).toBe('50%');
+    expect(placeholderBox().style.width).toBe('calc(50% - 6px)');
+    expect(eventBox('Lernblock').style.width).toBe('calc(50% - 6px)');
   });
 });
