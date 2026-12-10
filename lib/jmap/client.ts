@@ -8002,28 +8002,25 @@ export class JMAPClient implements IJMAPClient {
   }
 
   async activateSieveScript(scriptId: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["SieveScript/set", {
-        accountId: accountId || this.getSieveAccountId(),
-        onSuccessActivateScript: scriptId,
-      }, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    requireResult(response, "SieveScript/set", "Failed to activate sieve script");
+    await this.setActiveSieveScript({ onSuccessActivateScript: scriptId }, accountId, "Failed to activate sieve script");
   }
 
   async deactivateSieveScript(accountId?: string): Promise<void> {
     // RFC 9661 deactivates with onSuccessDeactivateScript. Stalwart (0.16 and
     // 1.0) answers onSuccessActivateScript: null without error but leaves the
     // script active, so a script could not be removed afterwards.
+    await this.setActiveSieveScript({ onSuccessDeactivateScript: true }, accountId, "Failed to deactivate sieve script");
+  }
+
+  /** A SieveScript/set made only of the activation request argument `change`. */
+  private async setActiveSieveScript(change: Record<string, unknown>, accountId: string | undefined, failure: string): Promise<void> {
     const response = await this.request([
       ["SieveScript/set", {
         accountId: accountId || this.getSieveAccountId(),
-        onSuccessDeactivateScript: true,
+        ...change,
       }, "0"]
     ], usingCapabilities(SIEVE_CAPABILITY));
-
-    requireResult(response, "SieveScript/set", "Failed to deactivate sieve script");
+    requireResult(response, "SieveScript/set", failure);
   }
 
   async validateSieveScript(content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
@@ -8241,22 +8238,18 @@ export class JMAPClient implements IJMAPClient {
    */
   async setDefaultAddressBook(addressBookId: string, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
+    await this.setDefaultIn("AddressBook/set", accountId, addressBookId, this.contactUsing(), "Failed to set default address book");
+  }
 
+  /**
+   * Makes `id` the account's default with the `onSuccessSetIsDefault` request
+   * argument: `isDefault` itself is read-only in /set.
+   */
+  private async setDefaultIn(method: string, accountId: string, id: string, using: string[], failure: string): Promise<void> {
     const response = await this.request([
-      ["AddressBook/set", {
-        accountId,
-        onSuccessSetIsDefault: addressBookId,
-      }, "0"]
-    ], this.contactUsing());
-
-    const methodName = response.methodResponses?.[0]?.[0];
-    if (methodName === "error") {
-      const error = answerAt(response)?.[1];
-      throw new Error(error?.description || error?.type || "Failed to set default address book");
-    }
-    if (methodName !== "AddressBook/set") {
-      throw new Error("Failed to set default address book");
-    }
+      [method, { accountId, onSuccessSetIsDefault: id }, "0"],
+    ], using);
+    requireResult(response, method, failure);
   }
 
   async deleteAddressBook(
@@ -8478,11 +8471,7 @@ export class JMAPClient implements IJMAPClient {
 
   /** Makes `id` the default identity (ParticipantIdentity/set onSuccessSetIsDefault). */
   async setDefaultParticipantIdentity(id: string): Promise<void> {
-    const accountId = this.getCalendarsAccountId();
-    const response = await this.request([
-      ["ParticipantIdentity/set", { accountId, onSuccessSetIsDefault: id }, "0"],
-    ], this.calendarUsing());
-    requireResult(response, "ParticipantIdentity/set", "Failed to set the default participant identity");
+    await this.setDefaultIn("ParticipantIdentity/set", this.getCalendarsAccountId(), id, this.calendarUsing(), "Failed to set the default participant identity");
   }
 
   // ── Principal/getAvailability (free/busy) ──────────────────────
@@ -8819,21 +8808,37 @@ export class JMAPClient implements IJMAPClient {
     targetAccountId?: string,
   ): Promise<void> {
     const accountId = targetAccountId || this.getCalendarsAccountId();
+    await this.setShareWith("Calendar/set", accountId, calendarId, principalId, rights, this.calendarUsing(), "Failed to update calendar share");
+  }
+
+  /**
+   * Grants (`rights`) or revokes (`null`) a principal's access to one shared
+   * object with a `shareWith/{principalId}` patch (RFC 9670). Throws unless
+   * the server confirms it.
+   */
+  private async setShareWith(
+    method: string,
+    accountId: string,
+    id: string,
+    principalId: string,
+    rights: unknown,
+    using: string[],
+    failure: string,
+  ): Promise<void> {
     const response = await this.request([
-      ["Calendar/set", {
+      [method, {
         accountId,
-        update: { [calendarId]: { [`shareWith/${principalId}`]: rights } },
+        update: { [id]: { [`shareWith/${principalId}`]: rights } },
       }, "0"],
-    ], this.calendarUsing());
+    ], using);
 
     const refused = methodErrorOf(answerAt(response));
-    if (refused) throw new Error(refused.description || "Failed to update calendar share");
+    if (refused) throw new Error(refused.description || failure);
     const result = answerAt(response)?.[1];
-    if (result?.notUpdated?.[calendarId]) {
-      const err = result.notUpdated[calendarId];
-      throw new Error(err.description || "Failed to update calendar share");
+    if (result?.notUpdated?.[id]) {
+      throw new Error(result.notUpdated[id].description || failure);
     }
-    if (!result?.updated || !(calendarId in result.updated)) {
+    if (!result?.updated || !(id in result.updated)) {
       throw new Error("Server did not confirm the share update");
     }
   }
@@ -8849,23 +8854,7 @@ export class JMAPClient implements IJMAPClient {
     targetAccountId?: string,
   ): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
-    const response = await this.request([
-      ["AddressBook/set", {
-        accountId,
-        update: { [addressBookId]: { [`shareWith/${principalId}`]: rights } },
-      }, "0"],
-    ], this.contactUsing());
-
-    const refused = methodErrorOf(answerAt(response));
-    if (refused) throw new Error(refused.description || "Failed to update address book share");
-    const result = answerAt(response)?.[1];
-    if (result?.notUpdated?.[addressBookId]) {
-      const err = result.notUpdated[addressBookId];
-      throw new Error(err.description || "Failed to update address book share");
-    }
-    if (!result?.updated || !(addressBookId in result.updated)) {
-      throw new Error("Server did not confirm the share update");
-    }
+    await this.setShareWith("AddressBook/set", accountId, addressBookId, principalId, rights, this.contactUsing(), "Failed to update address book share");
   }
 
   // ── Mailbox sharing (urn:ietf:params:jmap:mail:share) ─────────────
@@ -8914,25 +8903,10 @@ export class JMAPClient implements IJMAPClient {
     rights: MailboxRights | null,
     accountId?: string,
   ): Promise<void> {
-    const targetAccountId = accountId || this.accountId;
-    const response = await this.request([
-      ["Mailbox/set", {
-        accountId: targetAccountId,
-        update: { [mailboxId]: { [`shareWith/${principalId}`]: rights } },
-      }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY]);
-
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") {
-      throw new Error((result as { description?: string })?.description || "Failed to update folder share");
-    }
-    const setResult = result as { updated?: Record<string, unknown>; notUpdated?: Record<string, { description?: string }> };
-    if (setResult.notUpdated?.[mailboxId]) {
-      throw new Error(setResult.notUpdated[mailboxId].description || "Failed to update folder share");
-    }
-    if (!setResult.updated || !(mailboxId in setResult.updated)) {
-      throw new Error("Server did not confirm the share update");
-    }
+    await this.setShareWith(
+      "Mailbox/set", accountId || this.accountId, mailboxId, principalId, rights,
+      usingCapabilities(MAIL_CAPABILITY, JMAPClient.MAIL_SHARE_CAPABILITY), "Failed to update folder share",
+    );
   }
 
   // ── Team notes (lib/team-mailboxes) ──────────────────────────────
@@ -9861,22 +9835,7 @@ export class JMAPClient implements IJMAPClient {
    */
   async setDefaultCalendar(calendarId: string, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.getCalendarsAccountId();
-
-    const response = await this.request([
-      ["Calendar/set", {
-        accountId,
-        onSuccessSetIsDefault: calendarId
-      }, "0"]
-    ], this.calendarUsing());
-
-    const methodName = response.methodResponses?.[0]?.[0];
-    if (methodName === "error") {
-      const error = answerAt(response)?.[1];
-      throw new Error(error?.description || error?.type || "Failed to set default calendar");
-    }
-    if (methodName !== "Calendar/set") {
-      throw new Error("Failed to set default calendar");
-    }
+    await this.setDefaultIn("Calendar/set", accountId, calendarId, this.calendarUsing(), "Failed to set default calendar");
   }
 
   async deleteCalendar(calendarId: string, targetAccountId?: string): Promise<void> {
@@ -11415,25 +11374,8 @@ export class JMAPClient implements IJMAPClient {
       ? { accountId: targetAccountId, id: fileNodeId }
       : this.resolveFileNodeId(fileNodeId);
     const accountId = node.accountId;
-    const rawId = node.id as string;
     const wireRights = rights && this.isLegacyFileNodeServer(accountId) ? toLegacyRights(rights) : rights;
-    const response = await this.request([
-      ["FileNode/set", {
-        accountId,
-        update: { [rawId]: { [`shareWith/${principalId}`]: wireRights } },
-      }, "0"],
-    ], this.fileUsing());
-
-    const refused = methodErrorOf(answerAt(response));
-    if (refused) throw new Error(refused.description || "Failed to update file share");
-    const result = answerAt(response)?.[1];
-    if (result?.notUpdated?.[rawId]) {
-      const err = result.notUpdated[rawId];
-      throw new Error(err.description || "Failed to update file share");
-    }
-    if (!result?.updated || !(rawId in result.updated)) {
-      throw new Error("Server did not confirm the share update");
-    }
+    await this.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
   }
 
   /**
