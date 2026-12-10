@@ -220,6 +220,14 @@ export function FolderSettings() {
   const folderTree = buildMailboxTree(ownMailboxes);
 
   const visibleItems = flattenVisibleTree(folderTree, expandedFolders);
+  // Which action buttons any row has: a row without one keeps its slot
+  // empty, so the counter and the buttons line up from row to row.
+  const actionColumns = {
+    shown: hideUnsubscribedFolders && visibleItems.some((i) => canHideFolder(i.node)),
+    subfolder: visibleItems.some((i) => i.node.myRights?.mayCreateChild),
+    rename: visibleItems.some((i) => i.node.myRights?.mayRename),
+    remove: visibleItems.some((i) => i.node.myRights?.mayDelete && !i.node.role),
+  };
   // While dragging, the folder's subtree travels with it: hide it from the
   // list so it can't become its own drop target.
   const dragItems = activeDragId ? removeSubtree(visibleItems, activeDragId) : visibleItems;
@@ -677,7 +685,7 @@ export function FolderSettings() {
                 }
               </IconButton>
             ) : (
-              <span className="w-4.5 flex-shrink-0" />
+              <span className="w-5 flex-shrink-0" />
             )}
             <div className="relative flex-shrink-0">
               {folderIconsAllowed ? (
@@ -756,6 +764,7 @@ export function FolderSettings() {
                 {mb.isSubscribed === false ? <EyeOff /> : <Eye />}
               </IconButton>
             )}
+            {!canToggleShown(mb) && actionColumns.shown && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayCreateChild && (
               <IconButton
                 label={t('create_subfolder')}
@@ -765,6 +774,7 @@ export function FolderSettings() {
                 <FolderPlus />
               </IconButton>
             )}
+            {!mb.myRights?.mayCreateChild && actionColumns.subfolder && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayRename && (
               <IconButton
                 label={t('rename')}
@@ -774,6 +784,7 @@ export function FolderSettings() {
                 <Pencil />
               </IconButton>
             )}
+            {!mb.myRights?.mayRename && actionColumns.rename && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayDelete && !mb.role && (
               <IconButton
                 label={t('delete')}
@@ -783,6 +794,7 @@ export function FolderSettings() {
                 <Trash2 />
               </IconButton>
             )}
+            {!(mb.myRights?.mayDelete && !mb.role) && actionColumns.remove && <span aria-hidden className="w-8 flex-shrink-0" />}
           </div>
         </div>
         </SortableFolderRow>
