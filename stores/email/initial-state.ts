@@ -95,14 +95,17 @@ export function initialEmailState(): EmailStoreData {
 }
 
 /**
- * What stays when the active login changes (resetForAccountSwitch): the
+ * What stays when the active login changes (accountSwitchState): the
  * folder lists cached per login, which the multi-account sidebar shows for
- * every login; viewToken, which only ever grows, so a fetch started before the
+ * every login; the unified section's scope and badges, which span every
+ * login too and are drawn from these until the new login rebuilds them;
+ * viewToken, which only ever grows, so a fetch started before the
  * switch never takes it for its own view; and the sends in their Undo time,
  * whose submission and login they carry themselves.
  */
 const KEPT_ON_ACCOUNT_SWITCH = [
-  'accountMailboxes', 'accountSharedMailboxes', 'viewToken', 'pendingUndoSend', 'undoHolds', 'spamUndoCache',
+  'accountMailboxes', 'accountSharedMailboxes', 'unifiedScope', 'unifiedCounts', 'crossUnreadCount',
+  'viewToken', 'pendingUndoSend', 'undoHolds', 'spamUndoCache',
 ] as const;
 
 /** The store's data for a login switched to: everything a fresh store holds but KEPT_ON_ACCOUNT_SWITCH. */

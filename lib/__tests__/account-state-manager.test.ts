@@ -179,6 +179,8 @@ describe('clearAllStores and the outgoing login’s mail view', () => {
       draftThreads: new Map([['d1', 't1']]),
       isLoadingMore: true,
       accountMailboxes: { 'login-b': [makeMailbox({ id: 'b-in' })] },
+      unifiedCounts: [{ role: 'inbox', unreadEmails: 3, totalEmails: 9 }] as never,
+      crossUnreadCount: 4,
       viewToken: 7,
     });
 
@@ -198,6 +200,9 @@ describe('clearAllStores and the outgoing login’s mail view', () => {
     // Kept: the sidebar's per-login folder lists, and a token that only grows.
     expect(Object.keys(s.accountMailboxes)).toEqual(['login-b']);
     expect(s.viewToken).toBe(7);
+    // Kept: the unified rows and the "All unread" badge, which span every login.
+    expect(s.unifiedCounts).toHaveLength(1);
+    expect(s.crossUnreadCount).toBe(4);
   });
 });
 
