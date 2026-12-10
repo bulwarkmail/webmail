@@ -145,34 +145,12 @@ describe('boot script: layout settings', () => {
     expect(attr('preview')).toBeNull();
   });
 
-  it('marks where Compose sits, floating over the list unless set otherwise', () => {
+  it('marks the sidebar head without its account switcher', () => {
     boot('/en/mail');
-    expect(attr('compose')).toBe('floating');
-    settings({ composePlacement: 'rail' });
+    expect(attr('sidebar-switcher')).toBeNull();
+    settings({ sidebarAccountSwitcher: false });
     boot('/en/mail');
-    expect(attr('compose')).toBe('rail');
-    settings({ composePlacement: 'sidebar' });
-    boot('/en/mail');
-    expect(attr('compose')).toBe('sidebar');
-    settings({ composePlacement: 'somewhere' });
-    boot('/en/mail');
-    expect(attr('compose')).toBe('floating');
-    // Mountain View has its own Compose button.
-    settings({ composePlacement: 'rail', interfaceLayout: 'mountain-view' });
-    boot('/en/mail');
-    expect(attr('compose')).toBeNull();
-  });
-
-  it('marks Compose at the head of the sidebar only when it is set there and the account switcher is off', () => {
-    settings({ composePlacement: 'sidebar' });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBeNull();
-    settings({ composePlacement: 'sidebar', sidebarAccountSwitcher: false });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBe('on');
-    settings({ composePlacement: 'floating', sidebarAccountSwitcher: false });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBeNull();
+    expect(attr('sidebar-switcher')).toBe('off');
   });
 
   it('falls back to regular for an unknown density', () => {
@@ -305,6 +283,21 @@ describe('boot script: calendar', () => {
     localStorage.setItem('calendar-storage', JSON.stringify({ state: { viewMode: 'year' } }));
     boot('/en/calendar');
     expect(attr('calendar-view')).toBe('month');
+  });
+
+  it('opens a phone on its own view, Agenda by default, unless the link names one', () => {
+    desktop(false);
+    localStorage.setItem('calendar-storage', JSON.stringify({ state: { viewMode: 'week' } }));
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('agenda');
+    localStorage.setItem('calendar-phone-view', 'month');
+    boot('/en/calendar/event/E1');
+    expect(attr('calendar-view')).toBe('month');
+    boot('/en/calendar/day/2026-11-04');
+    expect(attr('calendar-view')).toBe('day');
+    desktop(true);
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('week');
   });
 
   it('counts week columns and display hours from the settings', () => {

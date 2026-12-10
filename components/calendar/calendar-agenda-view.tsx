@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useCallback } from "react";
+import { useMemo, useRef, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
-import { addDays, format, startOfDay } from "date-fns";
+import { addDays, format, parseISO, startOfDay } from "date-fns";
 import { MapPin, Users, CalendarEvent as CalendarEventIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,6 +20,7 @@ import { useReplyEmailsFor } from "@/hooks/use-reply-emails";
 import { gridReplyState } from "@/lib/calendar-reply-state";
 import { readableTextOn } from "@/lib/color-transform";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { PhoneWeekStrip } from "./phone-week-strip";
 
 /**
  * Where an agenda row's card opens. The row spans the whole list, so beside
@@ -50,6 +51,14 @@ interface CalendarAgendaViewProps extends ScrollWindowViewProps {
   currentUserEmails?: string[];
   /** Offered on an empty agenda: make the first event. */
   onCreateEvent?: () => void;
+  /**
+   * `phone`: a week strip over one list of days, each event a row with its
+   * start, a colour bar and its place; the day at the top is reported.
+   */
+  layout?: "list" | "phone";
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** A day picked in the week strip: the list goes there. */
+  onPickDay?: (day: Date) => void;
 }
 
 interface DayGroup {
@@ -94,6 +103,10 @@ export function CalendarAgendaView({
   timeFormat = "24h",
   currentUserEmails,
   onCreateEvent,
+  layout = "list",
+  weekStartsOn = 1,
+  onPickDay,
+  onVisibleDateChange,
 }: CalendarAgendaViewProps) {
   const t = useTranslations("calendar");
   const tEvent = useTranslations("ux_pim_event");
@@ -189,6 +202,46 @@ export function CalendarAgendaView({
     anchorSelector: "[data-agenda-day]",
   });
 
+  // The phone's strip and title follow the day at the top of the list.
+  const phone = layout === "phone";
+  const [topDay, setTopDay] = useState(() => focusKey);
+  useEffect(() => { setTopDay(focusKey); }, [focusKey, focus.nonce]);
+  const topFrame = useRef<number | null>(null);
+  const handleScroll = useCallback(() => {
+    if (!phone || topFrame.current !== null) return;
+    topFrame.current = requestAnimationFrame(() => {
+      topFrame.current = null;
+      const el = scrollContainerRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + 1;
+      const rows = el.querySelectorAll<HTMLElement>("[data-agenda-day]");
+      for (const row of rows) {
+        if (row.getBoundingClientRect().bottom > top) {
+          const key = row.dataset.agendaDay!;
+          setTopDay((prev) => {
+            if (prev !== key) onVisibleDateChange?.(parseISO(key));
+            return key;
+          });
+          return;
+        }
+      }
+    });
+  }, [phone, onVisibleDateChange]);
+  useEffect(() => () => {
+    if (topFrame.current !== null) cancelAnimationFrame(topFrame.current);
+  }, []);
+  const isHollow = useCallback((ev: CalendarEvent, calendar: Calendar | undefined) => {
+    const emails = replyEmailsFor(ev, calendar);
+    return ev.status === "cancelled" || isDeclinedByUser(ev, emails) || gridReplyState(ev, emails) !== null;
+  }, [replyEmailsFor]);
+  // The now line sits before today's first event that is still to start.
+  const [nowMs, setNowMs] = useState(() => displayNow().getTime());
+  useEffect(() => {
+    if (!phone) return;
+    const timer = setInterval(() => setNowMs(displayNow().getTime()), 60_000);
+    return () => clearInterval(timer);
+  }, [phone]);
+
   // Wheeling up while already at the top reaches for earlier days. Touch
   // users (and anyone whose list is too short to scroll) have the button.
   const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
@@ -212,6 +265,181 @@ export function CalendarAgendaView({
     intlFormatter.dateTime(date, { month: "short", day: "numeric", year: "numeric" });
 
   const loadingPast = isLoading && pendingSide === "start";
+
+  if (phone) {
+    const earlier = (
+      <div className="px-4 py-2 text-center text-xs text-muted-foreground">
+        {onExtendStart ? (
+          <button
+            type="button"
+            onClick={requestStart}
+            disabled={isLoading}
+            className="rounded-md px-2 py-1 hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            {loadingPast ? t("events.agenda_loading") : t("events.agenda_show_earlier")}
+          </button>
+        ) : (
+          <span>{t("events.agenda_range_start", { date: formatRangeDate(rangeStart) })}</span>
+        )}
+      </div>
+    );
+    const nowLine = (
+      <div className="flex items-center ps-[5.25rem] pe-4 py-1" aria-hidden="true" data-agenda-now="">
+        <div className="-ms-1.5 h-3 w-3 shrink-0 rounded-full bg-destructive" />
+        <div className="h-0.5 flex-1 bg-destructive" />
+      </div>
+    );
+    return (
+      <div className="flex flex-1 min-h-0 flex-col">
+        <PhoneWeekStrip
+          day={parseISO(topDay)}
+          weekStartsOn={weekStartsOn}
+          events={events}
+          calendars={calendarMap}
+          isHollow={isHollow}
+          onPickDay={(day) => onPickDay?.(day)}
+        />
+        <div
+          className="flex-1 overflow-y-auto [overflow-anchor:none] pb-24"
+          ref={scrollContainerRef}
+          onWheel={handleWheel}
+          onScroll={handleScroll}
+        >
+          {earlier}
+          {!hasEvents && !isLoading && (
+            <EmptyState
+              compact
+              icon={CalendarEventIcon}
+              title={t("events.no_events")}
+              actions={onCreateEvent ? <Button size="sm" onClick={onCreateEvent}>{t("events.new_event")}</Button> : undefined}
+            />
+          )}
+          {hasEvents && grouped.map((group, index) => {
+            const today = isDisplayToday(group.date);
+            const relative = today ? t("events.today_header") : isDisplayTomorrow(group.date) ? t("events.tomorrow_header") : null;
+            const dateText = intlFormatter.dateTime(group.date, { weekday: "long", month: "short", day: "numeric" });
+            // Today's events that are still to start come after the now line.
+            const nowAt = today
+              ? group.events.findIndex((ev) => agendaDayPart(ev, group.date).kind === "range" && getEventStartDate(ev).getTime() > nowMs)
+              : -2;
+            return (
+              <section
+                key={group.dateKey}
+                ref={index === focusIndex ? focusRowRef : undefined}
+                data-agenda-day={group.dateKey}
+                aria-label={formatDateHeader(group.date)}
+                className="pb-2"
+              >
+                <h3 className="px-4 pb-1 pt-3 text-sm">
+                  {relative ? (
+                    <>
+                      <span className={cn("font-semibold", today ? "text-primary" : "text-foreground")}>{relative}</span>
+                      <span className="ms-2 text-muted-foreground first-letter:uppercase">{dateText}</span>
+                    </>
+                  ) : (
+                    <span className="font-semibold text-foreground first-letter:uppercase">{dateText}</span>
+                  )}
+                </h3>
+                {group.events.length === 0 && (
+                  <p className="px-4 py-2 text-sm text-muted-foreground">{t("events.no_events")}</p>
+                )}
+                {group.events.map((ev, i) => {
+                  const calId = getPrimaryCalendarId(ev);
+                  const calendar = calId ? calendarMap.get(calId) : undefined;
+                  const color = paint(getEventColor(ev, calendar));
+                  const start = getEventStartDate(ev);
+                  const end = getEventEndDate(ev);
+                  const userEmails = replyEmailsFor(ev, calendar);
+                  const isInactive = ev.status === "cancelled" || isDeclinedByUser(ev, userEmails);
+                  const replyState = isInactive ? null : gridReplyState(ev, userEmails);
+                  const locationName = ev.locations ? Object.values(ev.locations)[0]?.name : null;
+                  const part = agendaDayPart(ev, group.date).kind;
+                  const reply = replyState === "needs-action" && onReplyEvent;
+                  const timeText = part === "all-day" ? t("events.all_day")
+                    : part === "until" ? tCal("agenda_until", { time: formatTime(end) })
+                    : formatTime(start);
+                  // The whole row opens the event (a button stretched over it);
+                  // Reply sits in the text above it, as wide as its word.
+                  const row = (
+                    <div
+                      className="relative flex items-stretch gap-3 px-4 py-2 hover:bg-muted/60 has-[>button:active]:bg-muted/60"
+                      onContextMenu={onContextMenuEvent ? (e) => onContextMenuEvent(e, ev) : undefined}
+                    >
+                      <button
+                        type="button"
+                        data-reply-state={replyState ?? undefined}
+                        onClick={(e) => onSelectEvent(ev, agendaAnchor(e, e.detail === 0))}
+                        aria-label={`${ev.title || t("events.no_title")}, ${timeText}`}
+                        className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      />
+                      <span className="w-14 shrink-0 pt-px text-sm leading-5 text-muted-foreground tabular-nums break-words" aria-hidden="true">
+                        {part === "range" ? <bdi dir="ltr">{timeText}</bdi> : timeText}
+                      </span>
+                      {/* The calendar colour as a bar; hollow when not answered, declined or cancelled. */}
+                      <span
+                        className="w-1 shrink-0 rounded-full"
+                        style={replyState === "tentative"
+                          ? { border: `1.5px dashed ${color}` }
+                          : isInactive || replyState
+                            ? { boxShadow: `inset 0 0 0 1.5px ${color}` }
+                            : { backgroundColor: color }}
+                        data-agenda-dot={replyState ?? (isInactive ? "inactive" : "filled")}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          dir="auto"
+                          className={cn("block truncate text-base font-medium leading-5", isInactive && "line-through text-muted-foreground")}
+                          title={ev.title || t("events.no_title")}
+                          aria-hidden="true"
+                        >
+                          {ev.title || t("events.no_title")}
+                        </span>
+                        {(locationName || replyState) && (
+                          <span className="mt-0.5 flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
+                            {reply ? (
+                              <button
+                                type="button"
+                                data-reply-marker
+                                title={tGrid("reply_to_invitation")}
+                                onClick={(e) => { e.stopPropagation(); onReplyEvent!(e.currentTarget, ev); }}
+                                className="relative z-10 shrink-0 font-medium text-blue-600 hover:underline dark:text-blue-400"
+                              >
+                                {tGrid("reply")}
+                              </button>
+                            ) : replyState && (
+                              <span className="shrink-0">{tEvent(replyState === "tentative" ? "status_tentative" : "status_needs_action")}</span>
+                            )}
+                            {locationName && <span dir="auto" className="truncate">{locationName}</span>}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                  return (
+                    <div key={ev.id}>
+                      {i === nowAt && nowLine}
+                      {row}
+                    </div>
+                  );
+                })}
+                {today && nowAt === -1 && group.events.length > 0 && nowLine}
+              </section>
+            );
+          })}
+          <div
+            ref={bottomSentinelRef}
+            data-testid="agenda-bottom-sentinel"
+            className="px-4 py-3 text-center text-xs text-muted-foreground"
+          >
+            {onExtendEnd
+              ? (isLoading && pendingSide === "end" ? t("events.agenda_loading") : " ")
+              : t("events.agenda_range_end", { date: formatRangeDate(rangeEnd) })}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

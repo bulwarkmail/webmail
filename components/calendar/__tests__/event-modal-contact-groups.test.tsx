@@ -6,7 +6,6 @@ import { useContactStore } from '@/stores/contact-store';
 import { createDemoContacts } from '@/lib/demo/fixtures/contacts';
 import { createDemoCalendars } from '@/lib/demo/fixtures/calendars';
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 beforeEach(() => useContactStore.setState({
   contacts: createDemoContacts(), contactsLoaded: true, directoryPrincipals: [], recentRecipients: [],

@@ -193,7 +193,7 @@
     "unified_trash": "All Trash",
     "unified_archive": "All Archive",
     "unified_junk": "All Junk",
-    "all_accounts": "All Accounts",
+    "all_accounts": "All accounts",
     "all_accounts_loading": "Loading accounts: {loaded} of {total}",
     "unified_mailbox": "Unified Mailbox",
     "expand": "Expand",
@@ -1152,6 +1152,8 @@
     "attach_from_device": "Upload from this device",
     "templates_menu": "Templates",
     "insert_template": "Insert template…",
+    "signature": "Signature",
+    "insert_signature": "Insert signature",
     "options": "Options",
     "tags": "Tags",
     "option_plain_text": "Plain text",
@@ -1393,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Open",
     "reply_type": "Reply type: {kind}",
-    "resize_reply": "Resize reply",
     "fields_menu": "More fields"
   },
   "confirm_dialog": {
@@ -1468,15 +1469,6 @@
     "email_tagged": "Email tagged",
     "emails_tagged": "{count} emails tagged",
     "tag_failed": "Tagging failed",
-    "identity_created": "Identity created",
-    "identity_updated": "Identity updated",
-    "identity_deleted": "Identity deleted",
-    "identity_set_primary": "Primary identity updated",
-    "identity_create_failed": "Failed to create identity: {error}",
-    "identity_update_failed": "Failed to update identity: {error}",
-    "identity_delete_failed": "Failed to delete identity: {error}",
-    "identity_unauthorized": "You are not authorized to send from this email address",
-    "identity_not_found": "Identity not found",
     "vacation_saved": "Out of office settings saved",
     "vacation_save_failed": "Failed to save out of office settings",
     "filters_saved": "Filters saved",
@@ -1801,16 +1793,8 @@
         "description": "Hide the account selector at the top of the folder sidebar. You can still switch accounts from the bottom navigation rail."
       },
       "sidebar_account_switcher": {
-        "label": "Account switcher at the top of the sidebar",
-        "description": "Show the account switcher above the folders and the round Compose button over the message list. Turn this off to put Compose above the folders instead."
-      },
-      "compose_placement": {
-        "label": "Compose button",
-        "description": "Where the Compose button sits on a computer. Phones always show it over the message list.",
-        "floating": "Over the message list",
-        "sidebar": "Top of the folder sidebar",
-        "rail": "Top of the navigation rail"
-      },
+        "label": "Account switcher at the top of the sidebar"
+      },
       "show_rail_account_list": {
         "label": "Show account avatars on the navigation rail",
         "description": "Display individual account circles at the bottom of the navigation rail for quick switching, with a sign-out button below."
@@ -2219,7 +2203,7 @@
       },
       "reply_under_message": {
         "label": "Replies under the message",
-        "description": "A reply or forward opens under its message, which stays readable above it. When off, it takes the whole reading pane, like a new message."
+        "description": "A reply or forward opens under its message, which folds to one line above it. When off, it takes the whole reading pane, like a new message."
       },
       "quick_reply": {
         "label": "Quick reply",
@@ -2287,6 +2271,10 @@
       "always_collapse_quotes": {
         "label": "Always collapse quoted text",
         "description": "Hides quoted text behind ••• even when a reply or signature follows it. When off, only a quote at the end of a message starts collapsed."
+      },
+      "show_conversation": {
+        "label": "Show the whole conversation",
+        "description": "Opens a message with the other messages of its conversation around it. When off, only the message you open is shown."
       },
       "external_content": {
         "label": "External content",
@@ -2529,9 +2517,6 @@
         "title": "Shared with me",
         "description": "Group and shared accounts you can manage. Select one to edit its filters, vacation responder, calendars, and contacts.",
         "shared_label": "Shared account"
-      },
-      "sections": {
-        "addresses": "Email addresses"
       }
     },
     "scoped": {
@@ -2764,19 +2749,9 @@
       }
     },
     "identities": {
-      "description": "Manage email addresses you can send from",
-      "identities_count": {
-        "label": "Your identities",
-        "description": "Email addresses configured for sending",
-        "count_zero": "No identities",
-        "count_one": "1 identity",
-        "count_other": "{count} identities"
-      },
-      "manage": "Manage identities",
       "sub_addressing": {
         "label": "Sub-addressing",
-        "description": "Use tags like user+tag@domain.com to organize incoming mail",
-        "learn_more": "Learn more"
+        "description": "Use tags like user+tag@domain.com to organize incoming mail"
       }
     },
     "vacation": {
@@ -3183,7 +3158,6 @@
         "stop": "Don't apply later rules"
       },
       "move_to_folder": "Select folder",
-      "copy_to_folder": "Select folder",
       "forward_to": "Forward to email address",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Keep a copy",
@@ -3191,23 +3165,15 @@
       "forward_unavailable": "This server does not allow forwarding. Forward actions in filter rules have no effect.",
       "reject_message": "Rejection message",
       "reject_placeholder": "Your email has been rejected",
-      "label_name": "Tag name",
       "label_placeholder": "Select tag",
       "header_name": "Header name",
       "condition_value": "Condition value",
       "header_placeholder": "e.g., X-Mailing-List",
       "size_bytes": "Size in bytes",
-      "system_managed": "System-managed rule",
       "opaque_warning": "This script was edited outside the visual builder. Only raw Sieve editing is available.",
       "open_sieve_editor": "Open raw Sieve editor",
       "fetch_error": "Couldn't load the filters",
-      "expanded_view": "Expanded view",
-      "show_rule_details": "Show each rule’s conditions and actions",
-      "expanded_view_description": "Show filter rules with detailed condition and action blocks",
-      "if": "If",
       "then": "Then",
-      "match_all_conditions": "all match",
-      "match_any_condition": "any matches",
       "and": "and",
       "or": "or",
       "cancel": "Cancel",
@@ -3227,11 +3193,6 @@
       "validation_action_reject": "Enter the rejection message",
       "validation_header_name": "Header names may only contain the letters A-Z, digits, hyphens and underscores",
       "validation_regex": "This regular expression is not valid",
-      "templates_section": "Start from template",
-      "template_newsletters": "Move newsletters to folder",
-      "template_receipts": "Auto-archive receipts",
-      "template_important": "Flag important emails",
-      "template_notifications": "Filter notifications",
       "sieve_editor": {
         "title": "Sieve script editor",
         "warning": "Editing the raw Sieve script may break visual rule editing. Changes made here override the visual builder.",
@@ -3246,11 +3207,11 @@
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
         "validation_failed": "Validation request failed"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# condition} other {# conditions}}",
-        "actions_count": "{count, plural, one {# action} other {# actions}}"
-      },
-      "origin_external": "External",
+      "and_more": "and {count} more",
+      "script_rule": "Written as a script",
+      "made_elsewhere": "Made in another app",
+      "show_script": "Show script",
+      "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
       "server_rules_description": "Your mail host added these. They run before your filters and can't be changed here.",
@@ -3271,7 +3232,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Date range",
       "period_start": "Start date",
       "period_end": "End date",
       "validation_period_order": "End date must be after start date",
@@ -3317,7 +3277,28 @@
         "trash_confirm": "{count, plural, one {This moves # existing message to Trash.} other {This moves # existing messages to Trash.}}",
         "trash_confirm_partial": "{count, plural, =0 {This moves every existing message the rule matches to Trash.} other {This moves #+ existing messages to Trash.}}",
         "trash_button": "Save and move to Trash",
-        "delivered_to_new_only": "This rule works on new mail only. Delivered mail doesn't keep the address it was delivered to."
+        "delivered_to_new_only": "This rule works on new mail only. Delivered mail doesn't keep the address it was delivered to.",
+        "pick_question": "What should happen to some of your new mail?",
+        "intent_move": "Move mail into a folder",
+        "intent_move_hint": "Like newsletters into Newsletters",
+        "intent_tag": "Tag mail about a topic",
+        "intent_tag_hint": "By words in the subject",
+        "intent_star": "Star mail from someone important",
+        "intent_star_hint": "So it stands out in the list",
+        "intent_read": "Mark mail as read",
+        "intent_read_hint": "It arrives without counting as new",
+        "intent_forward": "Forward mail to another address",
+        "intent_forward_hint": "With or without keeping a copy",
+        "intent_delete": "Delete mail from a sender",
+        "intent_delete_hint": "It goes to the Trash, not into the inbox",
+        "intent_other": "Something else",
+        "intent_other_hint": "Combine your own conditions and actions",
+        "what_happens": "What happens",
+        "which_mail": "Which mail",
+        "add_action": "Add an action",
+        "remove_action": "Remove {action}",
+        "more_options": "More options",
+        "back": "Back"
       }
     },
     "templates": {
@@ -3874,7 +3855,6 @@
   },
   "setup": {
     "title": "Bulwark Webmail setup",
-    "subtitle": "Configure your webmail instance from the browser.",
     "loading": "Loading…",
     "back": "Back",
     "next": "Next",
@@ -3882,18 +3862,24 @@
     "show": "Show",
     "hide": "Hide",
     "remove": "Remove",
-    "on": "On",
-    "off": "Off",
     "dismiss": "Dismiss",
     "unknown_error": "Unknown error",
     "steps": {
-      "welcome": "Welcome",
-      "server": "Server",
-      "auth": "Auth",
-      "security": "Security",
-      "logging": "Logging",
-      "branding": "Branding",
-      "review": "Review"
+      "server": "Mail server",
+      "auth": "Sign-in",
+      "password": "Admin password"
+    },
+    "more": {
+      "title": "More settings",
+      "secret_own": "Own session secret",
+      "logs": "logs as {format} at {level}",
+      "branding_default": "Bulwark branding",
+      "branding_custom": "your own branding",
+      "sync_off": "settings sync off",
+      "telemetry_on": "usage stats on",
+      "locked": "configuration locked",
+      "save_failed": "Couldn't save {section}: {reason}",
+      "secret_too_short": "The session secret needs at least {count} characters. Regenerate it or paste a longer one."
     },
     "read_only": {
       "title": "Configuration is read-only",
@@ -3935,7 +3921,6 @@
       "continue": "Continue"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Where your mail lives.",
       "app_name": "Application name",
       "url_label": "JMAP server URL",
@@ -3983,7 +3968,6 @@
       "stalwart_hint": "Adds the Security page (password, two-factor authentication and app passwords) and recovering deleted items. Safe to enable on other servers."
     },
     "auth": {
-      "title": "Authentication",
       "subtitle": "Basic auth is always available. OAuth/OIDC is optional.",
       "oauth": "Enable OAuth2 / OpenID Connect",
       "oauth_only": "OAuth-only mode (hide the password form)",
@@ -4050,39 +4034,6 @@
       "url_placeholder": "https://… or /branding/file.svg"
     },
     "review": {
-      "title": "Almost done",
-      "subtitle": "Review your settings, choose an admin password and apply.",
-      "server": "Server",
-      "app_name": "App name",
-      "jmap_server": "JMAP server",
-      "additional": "Additional servers",
-      "additional_count": "{count} configured",
-      "additional_auto_pick": "{count} configured · picked by domain",
-      "stalwart": "Stalwart features",
-      "auth": "Authentication",
-      "method": "Method",
-      "oauth_only": "OAuth only",
-      "password_oauth": "Password + OAuth",
-      "password_only": "Password only",
-      "client_id": "OAuth client ID",
-      "security": "Security",
-      "secret": "Session secret",
-      "configured": "Configured",
-      "not_set": "Not set",
-      "remember_me": "Remember me",
-      "available": "Available",
-      "disabled": "Disabled",
-      "sync": "Settings sync",
-      "needs_secret": "Needs a session secret",
-      "telemetry": "Anonymous telemetry",
-      "logging": "Logging",
-      "format": "Format",
-      "level": "Level",
-      "branding": "Branding",
-      "customizations": "Customizations",
-      "custom_assets": "Custom assets configured",
-      "defaults": "Using defaults",
-      "company": "Company name",
       "password_title": "Choose an admin password",
       "password_hint": "You'll use this to sign in at <code>{path}</code>. Minimum 8 characters.",
       "new_password": "New password",
@@ -4381,45 +4332,13 @@
     "back_to_reply": "Back to your reply"
   },
   "identities": {
-    "modal_title": "Manage sending identities",
-    "create_new": "New identity",
-    "edit_identity": "Edit identity",
-    "delete_confirm": "Delete this identity? This cannot be undone.",
-    "cannot_delete": "This identity cannot be deleted",
-    "primary_identity": "Primary",
-    "set_as_primary": "Set as primary",
-    "no_identities": "No identities found",
-    "display": {
-      "reply_to": "Reply-To:",
-      "bcc": "BCC:",
-      "signature": "Signature:",
-      "preview": "Preview:"
-    },
     "validation_errors": {
-      "invalid_emails": "Invalid emails: {emails}",
-      "unknown_error": "Unknown error"
+      "invalid_emails": "Invalid emails: {emails}"
     },
     "form": {
-      "name_label": "Display name",
-      "name_placeholder": "e.g., Work Email, Personal",
-      "name_required": "Name is required",
       "email_label": "Email address",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Email is required",
-      "email_invalid": "Please enter a valid email address",
-      "email_immutable": "Email address cannot be changed after creation",
-      "reply_to_label": "Reply-To (optional)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Auto BCC (optional)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Text signature",
-      "html_signature_label": "HTML signature",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Server limit reached",
-      "save": "Save",
-      "cancel": "Cancel",
-      "creating": "Creating...",
-      "updating": "Updating..."
+      "cancel": "Cancel"
     },
     "sub_address": {
       "button_tooltip": "Use sub-address",
@@ -4444,9 +4363,7 @@
       "identity_name": "Sent using identity: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Delete",
-    "delete_confirm_title": "Delete identity?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Added when you send",
@@ -4776,13 +4693,10 @@
     "form": {
       "create_title": "New contact",
       "edit_title": "Edit contact",
-      "section_address_book": "Address book",
       "select_address_book": "Select an address book…",
-      "section_identity": "Name and identity",
       "contact_type": "Contact type",
       "type_person": "Person",
       "type_organization": "Organization",
-      "section_work": "Work and organization",
       "prefix": "Prefix",
       "prefix_placeholder": "Dr., Mr., Mrs.",
       "given_name": "First name",
@@ -4814,8 +4728,9 @@
       "job_title_placeholder": "e.g., Software Engineer",
       "role": "Role",
       "role_placeholder": "e.g., Team Lead",
-      "addresses": "Addresses",
       "add_address": "Add address",
+      "address": "Address",
+      "save_to": "Save to",
       "street": "Street",
       "city": "City",
       "region": "State / Region",
@@ -4848,7 +4763,6 @@
       "category_add": "Add",
       "note": "Notes",
       "note_placeholder": "Add a note...",
-      "gender": "Gender",
       "gender_sex": "Sex",
       "gender_male": "Male",
       "gender_female": "Female",
@@ -4857,7 +4771,6 @@
       "gender_unknown": "Unknown",
       "gender_identity": "Gender identity",
       "gender_identity_placeholder": "Gender identity...",
-      "calendar": "Calendar",
       "calendar_uri": "Calendar URL",
       "scheduling_uri": "Scheduling URL",
       "freebusy_uri": "Free/Busy URL",
@@ -4883,7 +4796,6 @@
       "delete": "Delete",
       "upload_photo": "Upload photo",
       "remove_photo": "Remove photo",
-      "photo_hint": "JPG or PNG, up to 10 MB. Will be resized.",
       "photo_too_large": "Image is too large (max 10 MB)",
       "photo_invalid": "Invalid image file",
       "change_photo": "Change",
@@ -4941,7 +4853,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 selected} other {# selected}}",
       "select_all": "Select all",
-      "delete": "Delete",
       "delete_confirm": "Delete {count, plural, one {1 contact} other {# contacts}}?",
       "deleted": "{count, plural, one {1 contact deleted} other {# contacts deleted}}",
       "add_to_group": "Add to group",
@@ -4950,7 +4861,6 @@
       "adding_contacts": "Adding {count, plural, one {1 contact} other {# contacts}}",
       "moving_contacts": "Moving {count, plural, one {1 contact} other {# contacts}}",
       "added_to_group": "Contacts added to group",
-      "export": "Export",
       "clear": "Clear selection"
     },
     "toast": {
@@ -5127,7 +5037,6 @@
       "end_date": "End date",
       "start_time": "Start time",
       "end_time": "End time",
-      "all_day_event": "All-day event",
       "calendar_select": "Calendar",
       "show_as": "Show as",
       "show_as_busy": "Busy",
@@ -5153,11 +5062,12 @@
       "cancel": "Cancel",
       "color": "Color",
       "expand": "Expand",
-      "restore_size": "Restore"
+      "restore_size": "Restore",
+      "find_a_time": "Find a time",
+      "description_example": "Agenda, links, notes"
     },
     "participants": {
       "availability": {
-        "title": "Availability",
         "free": "Available",
         "busy": "Busy",
         "tentative": "Tentative",
@@ -5165,7 +5075,9 @@
         "unknown": "Not a user on this server",
         "error": "Couldn't check",
         "checking": "Checking…",
-        "unavailable_on_server": "Free/busy isn't available on this server"
+        "unavailable_on_server": "Free/busy isn't available on this server",
+        "busy_at": "Busy {time}",
+        "tentative_at": "Tentative {time}"
       },
       "title": "Participants",
       "add": "Add participant",
@@ -5706,7 +5618,7 @@
     "caldav_title": "Address for other apps (CalDAV)",
     "caldav_hint": "Add this address in Thunderbird, Apple Calendar or DAVx⁵ to sync your calendars.",
     "caldav_shared_by": "Shared by {name}:",
-    "freebusy_description": "Whoever you share with sees when you’re busy, not what your events are. Suggest times uses it."
+    "freebusy_description": "Whoever you share with sees when you’re busy, not what your events are. Find a time uses it."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "List",
@@ -5820,7 +5732,7 @@
     "error": "Couldn’t share your free/busy. Try again.",
     "group_label": "Group",
     "title": "Free/busy",
-    "description": "Colleagues in the group see when you’re busy, not what your events are. Suggest times uses it."
+    "description": "Colleagues in the group see when you’re busy, not what your events are. Find a time uses it."
   },
   "ux_pim_cimport": {
     "file_hint": "Click to select a vCard or CSV file",
@@ -5905,42 +5817,33 @@
     "undo_failed": "The merge could not be fully undone."
   },
   "find_time": {
-    "suggest": "Suggest times",
     "searching": "Looking for free times",
-    "slots_title": "Free for everyone Bulwark could check",
     "slot": "{day}, {start} to {end}",
     "none": "No free time in the next 10 working days.",
-    "picked": "Event moved to {slot}",
     "rate_limited": "Too many lookups in the last minute. Try again in a minute.",
     "unavailable": "Free/busy isn’t available on this server, so Bulwark can’t suggest times.",
-    "not_checked": "Not checked:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "outside your organisation",
     "reason_unknown": "busy times unknown",
     "reason_not_found": "not found on this server",
     "reason_error": "couldn’t be checked",
     "unknown_note": "Bulwark only sees busy times in calendars shared with you. For these people it can’t tell free from not shared.",
     "directory_off": "Bulwark can’t look up people on this server. Your administrator can turn on directory queries in Stalwart.",
-    "not_looked_up": "Couldn’t look up this address",
-    "found": "Free times found: {count}",
-    "optional_ignored": "Optional attendees' busy times don't count."
+    "not_looked_up": "Couldn’t look up this address"
   },
   "scheduling_assistant": {
-    "open": "Availability…",
     "title": "Availability",
-    "description": "Click the grid or drag the event to move it. Drag its end to change the length.",
-    "previous_day": "Previous day",
-    "next_day": "Next day",
     "you": "You",
-    "everyone": "All attendees",
-    "optional": "Optional",
     "event": "Event: {time}",
     "keyboard_hint": "The arrow keys move the event by 15 minutes. With Shift they change its length.",
-    "use_time": "Use this time",
     "loading": "Loading busy times…",
-    "outside_hours": "Outside working hours",
-    "everyone_free": "Everyone free",
-    "not_checked": "Unknown"
+    "you_busy": "You're busy {time}.",
+    "you_maybe": "You may be busy {time}.",
+    "person_busy": "{name} is busy {time}.",
+    "person_maybe": "{name} may be busy {time}.",
+    "all_free": "Everyone is free at this time.",
+    "free_at": "Everyone is free at <times></times>.",
+    "none_free": "No time on this day is free for everyone.",
+    "find_next": "Find the next free time"
   },
   "share_notifications": {
     "someone": "Someone",
@@ -6321,6 +6224,7 @@
     "migration_title": "Updating your files…",
     "migration_description": "Organising folders and files into their proper structure. This happens only once.",
     "new": "New",
+    "upload": "Upload",
     "my_files": "My files",
     "folders": "Folders",
     "files_heading": "Files",
@@ -6332,7 +6236,6 @@
     "sidebar_hint": "Star folders and open files to find them here.",
     "breadcrumbs": "Folder path",
     "show_path": "Show hidden folders in the path",
-    "selection_actions": "Actions for selected items",
     "selected_count": "{count, plural, one {1 selected} other {# selected}}",
     "clear_selection": "Clear selection",
     "select_all": "Select all",
@@ -7550,6 +7453,9 @@
     "title": "Command palette",
     "open": "Open the command palette",
     "placeholder": "Type a command",
+    "placeholder_folders": "Type a command or a folder",
+    "group_general": "General",
+    "in_place": "in {name}",
     "no_results": "No matching commands",
     "go_to": "Go to {name}",
     "go_to_settings_page": "Go to {name} settings",
@@ -8104,33 +8010,39 @@
     },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",
-      "label": "Your addresses",
-      "count": "{count, plural, =0 {No addresses yet} one {# address} other {# addresses}}",
-      "manage": "Edit addresses…",
-      "modal_title": "Your email addresses",
+      "title": "Addresses and signatures",
+      "offer_label": "Use for new mail",
+      "offer_hint": "Off: only used to reply to mail sent to this address.",
+      "reply_to": "Reply-to address",
+      "reply_to_placeholder": "Same as sender",
+      "bcc": "Always Bcc",
+      "bcc_placeholder": "Nobody",
+      "default_label": "Default address",
+      "default_is": "This is your default",
+      "default_set": "Make default",
+      "delete": "Delete address",
+      "delete_message": "You can no longer send from {address}.",
+      "cannot_delete": "The server keeps this address. It can't be deleted.",
+      "delete_failed": "The address could not be deleted. Try again.",
+      "add_failed": "The address could not be added. {reason}",
+      "save_failed": "The change could not be saved. Try again.",
+      "filter": "Filter addresses",
+      "none": "There is no address to send from yet.",
       "add": "Add address",
-      "edit": "Edit address",
       "added": "Address added.",
       "saved": "Address saved.",
       "deleted": "Address deleted.",
-      "delete_title": "Delete this address?",
-      "offer_new_mail": "Offer for new mail. Off: only used to reply to mail sent to this address.",
-      "offer_new_mail_named": "Offer {address} for new mail"
+      "delete_title": "Delete this address?"
     },
     "signatures": {
       "title": "Signatures",
-      "description": "Added at the end of the messages you write. Each address has its own, or uses the signature of another address.",
+      "link_description": "Each address has its own signature, on the Account page.",
       "saved": "Signature saved.",
       "error": "The signature could not be saved. Try again.",
-      "no_addresses": "There is no address to send from yet.",
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there.",
-      "edit": "Edit",
-      "done": "Done",
-      "filter": "Filter addresses",
-      "empty": "No signature"
+      "shared_note": "Uses the signature of {address}. Edit it there."
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",
@@ -8795,7 +8707,6 @@
         "system": "System"
       },
       "labels": {
-        "dashboard": "Overview",
         "settings": "Server",
         "auth": "Authentication",
         "branding": "Branding",
@@ -8821,7 +8732,6 @@
         "logs": "Audit log"
       },
       "descriptions": {
-        "dashboard": "What this Bulwark is running and what needs attention",
         "settings": "How this Bulwark connects and what the login page offers",
         "auth": "OAuth, single sign-on, admin access and session security",
         "branding": "Logos, colours and company details, per domain if needed",
@@ -8971,7 +8881,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY is set, so you can look at the settings here but not save changes. Change them in the mounted config files or environment instead.",
       "pending_approvals": "{count, plural, one {# plugin waiting for approval} other {# plugins waiting for approval}}",
       "loading_panel": "Loading admin panel…",
-      "auth_failed": "Admin authentication failed"
+      "auth_failed": "Admin authentication failed",
+      "state_not_set": "Not set",
+      "state_password": "Password",
+      "state_none": "None",
+      "state_servers": "{count, plural, one {# server} other {# servers}}",
+      "state_waiting": "{count} waiting",
+      "state_expired": "Expired",
+      "state_days_left": "{count, plural, one {# day left} other {# days left}}",
+      "state_invalid": "Invalid",
+      "attention_jmap_title": "Nobody can sign in yet",
+      "attention_jmap_body": "Enter the JMAP server URL below. It is the address of your Stalwart or other JMAP server.",
+      "state_up_to_date": "Up to date",
+      "state_update": "v{version} available",
+      "attention_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
+      "attention_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
+      "licence_attention": "Licence: {parts}. Nothing is switched off.",
+      "licence_expired": "expired",
+      "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
+      "licence_over": "{count, plural, one {# user more than licensed} other {# users more than licensed}}",
+      "licence_sync_failed": "the last sync failed"
     },
     "common": {
       "revert": "Revert to default",
@@ -8982,42 +8911,6 @@
       "unsaved_changes": "Unsaved changes",
       "discard": "Discard",
       "save_changes": "Save changes"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
-      "warning_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
-      "accounts": "Accounts",
-      "active_this_week": "{count} active this week",
-      "plugins": "Plugins",
-      "awaiting_approval": "{count} awaiting approval",
-      "themes": "Themes",
-      "version": "Version",
-      "up_to_date": "Up to date",
-      "update_available": "v{version} available",
-      "server": "Server",
-      "application": "Application",
-      "storage": "Storage",
-      "storage_local": "Local files on this server",
-      "storage_unreachable": "Shared store, store unreachable",
-      "storage_shared": "{count, plural, one {Shared store, # instance checked in during the last minute} other {Shared store, # instances checked in during the last minute}}",
-      "jmap_server": "JMAP server",
-      "last_login": "Last admin login",
-      "never": "Never",
-      "settings_sync": "Settings sync",
-      "settings_sync_description": "Synchronize user settings across devices",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth authentication provider",
-      "stalwart": "Stalwart integration",
-      "stalwart_description": "Stalwart mail server features",
-      "recent_activity": "Recent activity",
-      "no_activity": "No activity recorded yet",
-      "all_entries": "All entries",
-      "licence_attention": "Licence: {parts}. Nothing is switched off.",
-      "licence_expired": "expired",
-      "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
-      "licence_over": "{count, plural, one {# user more than licensed} other {# users more than licensed}}",
-      "licence_sync_failed": "the last sync failed",
-      "open_licence": "Open Licence"
     },
     "org": {
       "applies_to": "Applies to",

@@ -176,14 +176,8 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   var mailLayout = s.mailLayout === 'focus' || s.mailLayout === 'horizontal' ? s.mailLayout : 'split';
   if (layout === 'mountain-view' || s.simpleMode === true) mailLayout = 'focus';
   mark('mail-layout', mailLayout);
-  // Where Compose sits on a desktop (composePlacement): floating over the
-  // list, at the top of the folder sidebar or of the app rail. Mountain View
-  // has its own button in the folder column.
-  var compose = s.composePlacement === 'sidebar' || s.composePlacement === 'rail' ? s.composePlacement : 'floating';
-  mark('compose', layout === 'mountain-view' ? null : compose);
-  // In the sidebar, Compose takes the account switcher's place when that is
-  // turned off; otherwise it sits under it.
-  mark('sidebar-compose', compose === 'sidebar' && s.sidebarAccountSwitcher === false ? 'on' : null);
+  // The folder sidebar's head without its account switcher.
+  mark('sidebar-switcher', s.sidebarAccountSwitcher === false ? 'off' : null);
 
   var desktop = false;
   // The desktop layout, compact included (PHONE_BELOW in hooks/use-media-query).
@@ -286,6 +280,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
     var view = surface === 'calendar' ? seg[1] || '' : '';
     var calView = has(c.calendarViews, view) ? view : '';
     if (!calView && /^\d{4}-\d{2}-\d{2}$/.test(view)) calView = 'month';
+    if (!calView && !desktop) {
+      // A phone opens on its own view, Agenda unless another was picked
+      // there (calendar-app.tsx, readPhoneView).
+      var phoneView = readLocal('calendar-phone-view');
+      calView = has(c.calendarViews, phoneView) ? phoneView : 'agenda';
+    }
     if (!calView) {
       var stored = stateOf('calendar-storage').viewMode;
       calView = has(c.calendarViews, stored) ? stored : 'month';

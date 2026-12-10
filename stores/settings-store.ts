@@ -21,7 +21,6 @@ import { DEFAULT_FILES_SETTINGS, normalizeFilesSettings, type FilesSettings } fr
 import { orderForMailbox, sanitizeSortLevels, type MessageListOrderScope, type SortLevel } from '@/lib/message-list-order';
 import { isSearchDefaultScope, type SearchDefaultScope } from '@/lib/search-default-scope';
 import { UNREAD_SECTION_SIZE, isUnreadSectionSize } from '@/lib/unread-first';
-import { DEFAULT_COMPOSE_PLACEMENT, isComposePlacement, type ComposePlacement } from '@/lib/compose-placement';
 import { EMPTY_SIGNATURE_DETAILS, sanitizeSignatureDetails, type SignatureDetails } from '@/lib/org-signature';
 import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import {
@@ -955,9 +954,6 @@ interface SettingsState extends AccessibilitySettings {
   // the device (contact store: trustedSendersBookUnavailable).
   trustedSendersAddressBook: boolean;
 
-  // Filters
-  expandedFilterView: boolean;
-
   // Calendar
   showTimeInMonthView: boolean;
   /** Events as a light tint of their colour with a bar at the start (the Outlook look), not solid blocks. */
@@ -1051,8 +1047,6 @@ interface SettingsState extends AccessibilitySettings {
   // The account switcher at the head of the folder sidebar. Off leaves the
   // rail's avatar as the one switcher.
   sidebarAccountSwitcher: boolean;
-  // Where Compose sits on a desktop in the default layout.
-  composePlacement: ComposePlacement;
   showRailAccountList: boolean;
   proInterface: boolean;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
@@ -1173,6 +1167,11 @@ interface SettingsState extends AccessibilitySettings {
   // Fold the quoted original of a message behind ••• even when a reply or a
   // signature follows it; off, only a quote at the end starts folded.
   alwaysCollapseQuotes: boolean;
+
+  // Read a message with the rest of its conversation around it. Off, the
+  // reader shows the opened message alone and the list unfolds a conversation
+  // into its messages.
+  showConversationInReader: boolean;
 
   // Render image attachments as thumbnail cards (preview the actual image
   // contents inside the chip) instead of generic file icons.
@@ -1380,9 +1379,6 @@ const DEFAULT_SETTINGS = {
   trustedSenders: [] as string[],
   trustedSendersAddressBook: true,
 
-  // Filters
-  expandedFilterView: false,
-
   // Calendar
   showTimeInMonthView: false,
   calendarTintedEvents: false,
@@ -1446,7 +1442,6 @@ const DEFAULT_SETTINGS = {
   showToolbarLabels: true,
   hideAccountSwitcher: false,
   sidebarAccountSwitcher: true,
-  composePlacement: DEFAULT_COMPOSE_PLACEMENT,
   showRailAccountList: false,
   proInterface: false,
   showAdvancedSettings: false,
@@ -1478,7 +1473,7 @@ const DEFAULT_SETTINGS = {
   tintListRowsByTag: false,
   tintListRowsByAccount: false,
   showAccountDot: true,
-  showFolderTotalCount: true,
+  showFolderTotalCount: false,
   hideUnsubscribedFolders: false,
   showSharedMailAccounts: true,
   compactSharedMailboxes: false,
@@ -1538,6 +1533,7 @@ const DEFAULT_SETTINGS = {
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,
+  showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
 
   // Sidebar Apps
@@ -1679,7 +1675,6 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(value as string)) return false;
   if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return false;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return false;
-  if (key === 'composePlacement' && !isComposePlacement(value)) return false;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return false;
   if (key === 'messageDoubleClick' && !MESSAGE_DOUBLE_CLICK.includes(value as MessageDoubleClick)) return false;
   if (key === 'density' && !isDensity(value)) return false;
@@ -2052,7 +2047,6 @@ export const useSettingsStore = create<SettingsState>()(
           sortContactsByLastName: state.sortContactsByLastName,
           showContactsDirectory: state.showContactsDirectory,
           filesSettings: state.filesSettings,
-          expandedFilterView: state.expandedFilterView,
           showTimeInMonthView: state.showTimeInMonthView,
           calendarTintedEvents: state.calendarTintedEvents,
           calendarMonthTimedEvents: state.calendarMonthTimedEvents,
@@ -2072,7 +2066,6 @@ export const useSettingsStore = create<SettingsState>()(
           toolbarPosition: state.toolbarPosition,
           hideAccountSwitcher: state.hideAccountSwitcher,
           sidebarAccountSwitcher: state.sidebarAccountSwitcher,
-          composePlacement: state.composePlacement,
           showRailAccountList: state.showRailAccountList,
           showAdvancedSettings: state.showAdvancedSettings,
           // proInterface is intentionally omitted - it's a per-device choice
@@ -2121,6 +2114,7 @@ export const useSettingsStore = create<SettingsState>()(
           sharedSentRecipientSuggestions: state.sharedSentRecipientSuggestions,
           hideInlineImageAttachments: state.hideInlineImageAttachments,
           alwaysCollapseQuotes: state.alwaysCollapseQuotes,
+          showConversationInReader: state.showConversationInReader,
           attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
           sidebarApps: state.sidebarApps,
           keepAppsLoaded: state.keepAppsLoaded,
@@ -2388,9 +2382,6 @@ export const useSettingsStore = create<SettingsState>()(
                 return;
               }
               if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(settings[key])) {
-                return;
-              }
-              if (key === 'composePlacement' && !isComposePlacement(settings[key])) {
                 return;
               }
               if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(settings[key])) {

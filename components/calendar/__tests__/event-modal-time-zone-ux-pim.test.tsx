@@ -17,7 +17,6 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
 }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const RIGHTS = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -67,7 +66,7 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
     editor(newYork);
     expect(field('form.start_time').value).toBe('10:00');
     expect(field('form.end_time').value).toBe('11:00');
-    expect(screen.getByText(/^time_zone_line:/).textContent).toBe('time_zone_line:{"zone":"New York"}');
+    expect(screen.getByRole('button', { name: /^time_zone_line:/ }).getAttribute('aria-label')).toBe('time_zone_line:{"zone":"New York"}');
     expect(screen.getByText(/^your_time:/).textContent).toBe('your_time:{"times":"16:00–17:00"}');
   });
 
@@ -96,7 +95,6 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
   it("keeps a time that falls in the browser's daylight-saving gap", async () => {
     const onSave = editor(newYork);
     fireEvent.change(field('form.start_date'), { target: { value: '2026-03-29' } });
-    fireEvent.change(field('form.end_date'), { target: { value: '2026-03-29' } });
     fireEvent.change(field('form.start_time'), { target: { value: '02:30' } });
     fireEvent.change(field('form.end_time'), { target: { value: '03:30' } });
     const { data, state } = await save(onSave);
@@ -115,9 +113,8 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
   it('creates an event in another zone through the picker', async () => {
     const onSave = editor(null, { defaultDate: new Date(2026, 10, 12, 10, 0), defaultEndDate: new Date(2026, 10, 12, 11, 0) });
     fireEvent.change(field('form.title'), { target: { value: 'Tokyo partner sync' } });
-    // A new event is in the user's zone, behind a small link.
-    expect(screen.queryByText(/^time_zone_line/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'time_zone' }));
+    // A new event is in the user's zone: its city, muted, opens the picker.
+    fireEvent.click(screen.getByRole('button', { name: /^time_zone_line:/ }));
     await pickZone('Tokyo');
     const { data, state } = await save(onSave);
     expect(data).toMatchObject({ start: '2026-11-12T10:00:00', timeZone: 'Asia/Tokyo', duration: 'PT1H' });
@@ -127,7 +124,7 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
 
   it('tells the series save when the user picked another zone', async () => {
     const onSave = editor(newYork);
-    fireEvent.click(screen.getByText(/^time_zone_line:/));
+    fireEvent.click(screen.getByRole('button', { name: /^time_zone_line:/ }));
     await pickZone('Tokyo');
     const { data, state } = await save(onSave);
     expect(data).toMatchObject({ start: '2026-11-05T10:00:00', timeZone: 'Asia/Tokyo' });
@@ -157,8 +154,9 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
 describe('the time zone picker is the one Settings has (pim-p2-5)', () => {
   it('lists cities with their offset, common ones first, and no "Automatic"', async () => {
     editor(newYork);
-    fireEvent.click(screen.getByText(/^time_zone_line:/));
-    const options = await screen.findAllByRole('option');
+    fireEvent.click(screen.getByRole('button', { name: /^time_zone_line:/ }));
+    // The picker's own options, not those of the repeat select beside it.
+    const options = (await screen.findAllByRole('option')).filter((o) => o.tagName !== 'OPTION');
     const names = options.map((o) => o.textContent ?? '');
     // Common zones lead: UTC, then Los Angeles; no raw ids like "Africa/Abidjan" first.
     expect(names[0]).toMatch(/^UTC/);
@@ -169,7 +167,7 @@ describe('the time zone picker is the one Settings has (pim-p2-5)', () => {
 
   it('finds a zone by typing its city and saves the IANA id', async () => {
     const onSave = editor(newYork);
-    fireEvent.click(screen.getByText(/^time_zone_line:/));
+    fireEvent.click(screen.getByRole('button', { name: /^time_zone_line:/ }));
     await pickZone('Kolkata');
     const { data } = await save(onSave);
     expect(['Asia/Kolkata', 'Asia/Calcutta']).toContain(data.timeZone);
@@ -177,22 +175,22 @@ describe('the time zone picker is the one Settings has (pim-p2-5)', () => {
 
   it("shows an event's old zone id by its current city name", () => {
     editor({ ...newYork, timeZone: 'Europe/Kiev' } as CalendarEvent);
-    expect(screen.getByText(/^time_zone_line:/).textContent).toBe('time_zone_line:{"zone":"Kyiv"}');
+    expect(screen.getByRole('button', { name: /^time_zone_line:/ }).getAttribute('aria-label')).toBe('time_zone_line:{"zone":"Kyiv"}');
   });
 
-  it('gives the "Time zone" link the link colour, not the near-white primary of the dark theme (pim-p2-19)', () => {
+  it('draws the zone in the muted text of the row, not the near-white primary of the dark theme (pim-p2-19)', () => {
     editor(null, { defaultDate: new Date(2026, 10, 12, 10, 0), defaultEndDate: new Date(2026, 10, 12, 11, 0) });
-    const link = screen.getByRole('button', { name: 'time_zone' });
-    expect(link.className).toContain('dark:text-blue-400');
-    expect(link.className).not.toContain('text-primary');
+    const zone = screen.getByRole('button', { name: /^time_zone_line:/ });
+    expect(zone.closest('div')!.className).toContain('text-muted-foreground');
+    expect(zone.className).not.toContain('text-primary');
   });
 });
 
 describe('the event form order (pim-7)', () => {
-  it('asks for the time right after the title and for the description last', () => {
+  it('asks for the time right after the title, then people and place, and for the description last', () => {
     editor(null, { defaultDate: new Date(2026, 10, 12, 10, 0), defaultEndDate: new Date(2026, 10, 12, 11, 0) });
-    const order = ['form.title', 'form.all_day_event', 'form.start_date', 'form.end_time', 'recurrence.title', 'form.calendar_select',
-      'form.location', 'form.meeting_link', 'participants.title', 'alerts.title', 'form.description'];
+    const order = ['form.title', 'form.start_date', 'form.end_time', 'events.all_day', 'recurrence.title', 'participants.title',
+      'form.location', 'form.meeting_link', 'form.calendar_select', 'alerts.title', 'form.description'];
     const nodes = order.map((label) => screen.getAllByText(label).find((el) => el.closest('label')) ?? screen.getAllByText(label)[0]);
     for (let i = 1; i < nodes.length; i++) {
       const before = nodes[i - 1].compareDocumentPosition(nodes[i]) & Node.DOCUMENT_POSITION_FOLLOWING;

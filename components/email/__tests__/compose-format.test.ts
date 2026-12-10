@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
+  insertEmbeddedSignature,
+  insertPlainTextSignature,
+  plainComposeBodyHasSignature,
   plainComposeBodyToHtml,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
@@ -220,6 +223,75 @@ describe('switching identity swaps the signature', () => {
     it('leaves a body alone whose signature the user edited', () => {
       const edited = 'Hi\n\n-- \nAlice (edited)';
       expect(replacePlainTextSignature(edited, identity, other, { separator: true })).toBe(edited);
+    });
+  });
+});
+
+// Signature in the composer's bar: the signature goes where the signature
+// setting would have put it.
+describe('inserting the signature by hand', () => {
+  // As the browser writes it back out: an empty attribute as `=""`.
+  const signature = new DOMParser()
+    .parseFromString(buildEmbeddedSignatureHtml(identity, { embed: true, separator: true }), 'text/html').body.innerHTML;
+  const header = 'On Mon, Bob wrote:';
+  const quote = `${header}\n> original`;
+
+  describe('insertEmbeddedSignature', () => {
+    it('ends a message without a quote with it', () => {
+      for (const position of ['above_quote', 'below_quote'] as const) {
+        expect(insertEmbeddedSignature('<p>Hi</p>', signature, { position })).toBe(`<p>Hi</p>${signature}`);
+      }
+    });
+
+    it('goes above the quote or under it, as the signature is set', () => {
+      const body = '<p>Hi</p><blockquote>original</blockquote>';
+      expect(insertEmbeddedSignature(body, signature, { position: 'above_quote' }))
+        .toBe(`<p>Hi</p>${signature}<blockquote>original</blockquote>`);
+      expect(insertEmbeddedSignature(body, signature, { position: 'below_quote' }))
+        .toBe(`<p>Hi</p><blockquote>original</blockquote>${signature}`);
+    });
+
+    it('leaves a line to type on above it in an empty message', () => {
+      expect(insertEmbeddedSignature('', signature, { position: 'below_quote' })).toBe(`<p></p>${signature}`);
+      expect(insertEmbeddedSignature('<p></p>', signature, { position: 'below_quote' })).toBe(`<p></p>${signature}`);
+    });
+
+    it('never leaves two signatures', () => {
+      const signed = `<p>Hi</p>${signature}<blockquote>original</blockquote>`;
+      const out = insertEmbeddedSignature(signed, signature, { position: 'below_quote' });
+      expect(count(out, SIGNATURE_BLOCK_MARKER)).toBe(1);
+      expect(out).toBe(signed);
+    });
+
+    it('does nothing for an address without a signature', () => {
+      expect(insertEmbeddedSignature('<p>Hi</p>', '', { position: 'below_quote' })).toBe('<p>Hi</p>');
+    });
+  });
+
+  describe('insertPlainTextSignature', () => {
+    it('ends a new message with it', () => {
+      expect(insertPlainTextSignature('Hi\n', identity, { separator: true, position: 'below_quote' }))
+        .toBe('Hi\n\n-- \nAlice\nAcme');
+    });
+
+    it('goes above the quote header or under the quote, as the signature is set', () => {
+      expect(insertPlainTextSignature(`Hi\n\n${quote}`, identity, { separator: false, position: 'above_quote', quoteHeader: header }))
+        .toBe(`Hi\n\nAlice\nAcme\n\n${quote}`);
+      expect(insertPlainTextSignature(`Hi\n\n${quote}`, identity, { separator: false, position: 'below_quote', quoteHeader: header }))
+        .toBe(`Hi\n\n${quote}\n\nAlice\nAcme`);
+    });
+
+    it('goes to the end when the quote header is gone', () => {
+      expect(insertPlainTextSignature('Hi\n\n> original', identity, { separator: false, position: 'above_quote', quoteHeader: header }))
+        .toBe('Hi\n\n> original\n\nAlice\nAcme');
+    });
+
+    it('leaves a body alone that has the signature, above the quote too', () => {
+      const signed = `Hi\n\nAlice\nAcme\n\n${quote}`;
+      expect(plainComposeBodyHasSignature(signed, identity, header)).toBe(true);
+      expect(plainComposeBodyHasSignature(signed, identity)).toBe(false);
+      expect(plainComposeBodyHasSignature(`Hi\n\n${quote}`, identity, header)).toBe(false);
+      expect(insertPlainTextSignature(signed, identity, { separator: false, position: 'above_quote', quoteHeader: header })).toBe(signed);
     });
   });
 });

@@ -29,7 +29,7 @@ describe('ContactListItem', () => {
     hasSelection: false,
     density: 'regular' as const,
     onClick: vi.fn(),
-    onCheckboxClick: vi.fn(),
+    onCheckboxToggle: vi.fn(),
     selectedContactIds: new Set<string>(),
   };
 
@@ -68,14 +68,32 @@ describe('ContactListItem', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('does not show checkbox when hasSelection is false', () => {
-    const { container } = render(<ContactListItem contact={contact} {...baseProps} hasSelection={false} />);
-    expect(container.querySelector('button')).not.toBeInTheDocument();
+  it('keeps the checkbox in its place with a mouse, hidden until hover, so names never move', () => {
+    render(<ContactListItem contact={contact} {...baseProps} hasSelection={false} />);
+    const box = screen.getByRole('checkbox');
+    expect(box.className).toContain('opacity-0');
+    expect(box.className).toContain('group-hover:opacity-100');
   });
 
-  it('shows checkbox when hasSelection is true', () => {
-    const { container } = render(<ContactListItem contact={contact} {...baseProps} hasSelection={true} />);
-    expect(container.querySelector('button')).toBeInTheDocument();
+  it('shows the checkbox once something is selected', () => {
+    render(<ContactListItem contact={contact} {...baseProps} hasSelection={true} />);
+    expect(screen.getByRole('checkbox').className).toContain('opacity-100');
+  });
+
+  it('has no checkbox on touch until something is selected', () => {
+    const { rerender } = render(<ContactListItem contact={contact} {...baseProps} touch hasSelection={false} />);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    rerender(<ContactListItem contact={contact} {...baseProps} touch hasSelection={true} />);
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
+  });
+
+  it('ticks the row from its checkbox without opening it', () => {
+    const onClick = vi.fn();
+    const onCheckboxToggle = vi.fn();
+    render(<ContactListItem contact={contact} {...baseProps} onClick={onClick} onCheckboxToggle={onCheckboxToggle} />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(onCheckboxToggle).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('hides avatar in extra-compact density', () => {

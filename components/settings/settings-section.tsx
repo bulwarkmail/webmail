@@ -278,25 +278,30 @@ interface SettingsSectionProps {
   id?: string;
   /** A technical term in the title that gets an info button with its explanation. */
   term?: GlossaryId;
+  /** The section's own action (Add address), at the end of the heading. */
+  action?: ReactNode;
 }
 
-export function SettingsSection({ title, description, children, advanced, id, term }: SettingsSectionProps) {
+export function SettingsSection({ title, description, children, advanced, id, term, action }: SettingsSectionProps) {
   const { visible, marker } = useAdvancedVisibility(advanced);
   if (!visible) return null;
   return (
     <div data-search-label={title} data-settings-section={id} {...marker} className="space-y-4 scroll-mt-4">
-      <div>
-        <div className="flex items-center gap-2">
-          <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
-            {title}
-            {advanced && <AdvancedBadge />}
-          </h3>
-          {/* Beside the heading, so its name in the headings list stays the title. */}
-          {term && <TermInfo id={term} />}
+      <div className={action ? "flex flex-wrap items-start justify-between gap-x-4 gap-y-3" : undefined}>
+        <div className={action ? "min-w-[min(100%,20rem)] flex-1" : undefined}>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
+              {title}
+              {advanced && <AdvancedBadge />}
+            </h3>
+            {/* Beside the heading, so its name in the headings list stays the title. */}
+            {term && <TermInfo id={term} />}
+          </div>
+          {description && (
+            <p className="text-sm text-muted-foreground mt-1">{description}</p>
+          )}
         </div>
-        {description && (
-          <p className="text-sm text-muted-foreground mt-1">{description}</p>
-        )}
+        {action}
       </div>
       <div className="space-y-4">{children}</div>
     </div>

@@ -40,7 +40,7 @@ export function AccessibilityQuickPanelHost() {
   const onLoginPage = !isAuthenticated && /(^|\/)login(\/|$)/.test(pathname ?? '');
 
   useRegisterCommands(t('title'), [
-    { id: 'accessibility-panel', label: t('command'), icon: Accessibility, shortcut: 'Alt + Shift + A', keywords: [t('command_keywords')], run: () => setOpen(true) },
+    { id: 'accessibility-panel', kind: 'general', label: t('command'), icon: Accessibility, shortcut: 'Alt + Shift + A', keywords: [t('command_keywords')], run: () => setOpen(true) },
   ], isAuthenticated);
 
   useEffect(() => {

@@ -6,13 +6,19 @@ import { AUTO_TIME_ZONE } from '@/lib/timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import { getEventStartDate } from '@/lib/calendar-utils';
 
+// Show as, status, visibility, colour, invitations and files sit under More options.
+function openMoreOptions() {
+  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
+  if (more) fireEvent.click(more);
+}
+
+
 // The editor rewrote the organizer on every save of an event with attendees,
 // to the user's first address, and put every attendee back to needs-action.
 // An invitation the user saved in their own calendar became the user's, and
 // their answer was gone. It now keeps the event's organizer and the answers
 // of attendees who stay.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const calendars = [{
   id: 'cal', name: 'Personal', color: '#123456', isDefault: true,
@@ -78,6 +84,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     render(<EventModal event={invitation()} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
     fireEvent.click(screen.getByText('events.edit'));
 
+    openMoreOptions();
     expect(screen.queryByText('participants.send_invitations')).toBeNull();
     expect(screen.getByPlaceholderText('email_placeholder')).toBeDisabled();
   });
@@ -90,6 +97,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal organizer and a
     render(<EventModal event={own} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
     fireEvent.click(screen.getByText('events.edit'));
 
+    openMoreOptions();
     expect(screen.getByText('participants.send_invitations')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('email_placeholder')).toBeEnabled();
   });
@@ -282,6 +290,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal on the owner\'s
     render(<EventModal event={inShared('userc@example.org', true)} calendars={shared} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['userb@example.org']} />);
     fireEvent.click(screen.getByText('events.edit'));
 
+    openMoreOptions();
     expect(screen.getByText('participants.send_invitations')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('email_placeholder')).toBeEnabled();
   });

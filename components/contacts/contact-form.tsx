@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect, useId } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useLocale, useTranslations } from "next-intl";
-import { X, Plus, ChevronDown, ChevronRight, User, Building, MapPin, Globe, Cake, Heart, Tag, StickyNote, Mail, Phone, Calendar, UserCircle, Book, Camera, MoreVertical } from "@/components/icons";
+import { X, Plus, User, Building, Tag, Camera } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,8 @@ interface PhoneEntry {
 }
 
 const CONTEXTS = ["work", "private"];
+/** Fields the form adds with a link of their own under the essentials. */
+type Revealable = "address" | "birthday" | "note" | "nickname";
 /** The phone type select's value for a phone's own label. No feature starts with "#". */
 const PHONE_LABEL = "#label";
 /** The phone types the select offers. */
@@ -241,41 +243,6 @@ function compact<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
-function FormSection({ icon: Icon, title, children, collapsible, defaultOpen = true }: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  children: React.ReactNode;
-  collapsible?: boolean;
-  defaultOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-
-  return (
-    <section className="py-5">
-      <button
-        type="button"
-        className={cn(
-          "flex items-center gap-2 w-full text-start",
-          collapsible ? "cursor-pointer" : "cursor-default"
-        )}
-        onClick={() => collapsible && setOpen(!open)}
-        tabIndex={collapsible ? 0 : -1}
-      >
-        <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
-        <h3 className="flex-1 text-xs font-semibold text-muted-foreground">{title}</h3>
-        {collapsible && (
-          open ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
-        )}
-      </button>
-      {(open || !collapsible) && (
-        <div className="space-y-3 mt-3">
-          {children}
-        </div>
-      )}
-    </section>
-  );
-}
-
 const MAX_PHOTO_DIM = 512;
 const PHOTO_QUALITY = 0.85;
 
@@ -308,8 +275,9 @@ async function processImageFile(file: File): Promise<{ uri: string; mediaType: s
   });
 }
 
-function Select({ value, onChange, children, className, id, "aria-label": ariaLabel }: {
+function Select({ value, onChange, children, className, id, disabled, "aria-label": ariaLabel }: {
   value: string;
+  disabled?: boolean;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   children: React.ReactNode;
   className?: string;
@@ -320,6 +288,7 @@ function Select({ value, onChange, children, className, id, "aria-label": ariaLa
     <select
       id={id}
       aria-label={ariaLabel}
+      disabled={disabled}
       value={value}
       onChange={onChange}
       className={cn(
@@ -422,7 +391,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   );
 
   const [emails, setEmails] = useState<EmailEntry[]>(() => {
-    if (contact?.emails) {
+    if (contact?.emails && Object.keys(contact.emails).length > 0) {
       return Object.entries(contact.emails).map(([key, e]) => ({
         key,
         address: e.address,
@@ -433,7 +402,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   });
 
   const [phones, setPhones] = useState<PhoneEntry[]>(() => {
-    if (contact?.phones) {
+    if (contact?.phones && Object.keys(contact.phones).length > 0) {
       return Object.entries(contact.phones).map(([key, p]) => ({
         key,
         number: p.number,
@@ -442,7 +411,8 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
         label: p.label?.trim() ? p.label : "",
       }));
     }
-    return [];
+    // A new card, or one without a number, offers one: a phone is what most contacts need.
+    return [{ number: "", context: "", feature: "", label: "" }];
   });
 
   const [organization, setOrganization] = useState(
@@ -617,8 +587,30 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   const dirty = fields !== initialFields || photoEdit.kind !== "unchanged";
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   const footerRef = useBottomControls();
-  const [hasMoreFields] = useState(() => onlineServices.length > 0 || personalInfoEntries.length > 0
-    || !!(genderSex || genderIdentity) || !!(calendarUri || schedulingUri || freeBusyUri));
+  // The fields the card uses as the form opens: they show without a click,
+  // and stay while they are edited, even emptied.
+  const [initialUse] = useState(() => ({
+    nickname: !!nickname,
+    nameDetails: !!(prefix || additionalName || suffix),
+    workDetails: !!(department || role),
+    note: !!note,
+    categories: !!keywordsStr,
+    org: isOrg,
+    gender: !!(genderSex || genderIdentity),
+    calendar: !!(calendarUri || schedulingUri || freeBusyUri),
+  }));
+  // What the user asked for with the links under the fields, and "More fields".
+  const [revealed, setRevealed] = useState<ReadonlySet<Revealable>>(() => new Set());
+  const [moreOpen, setMoreOpen] = useState(false);
+  // A field the form just showed takes the cursor once it is drawn.
+  const focusAfter = useRef<string | null>(null);
+  const setFocusField = (key: string) => { focusAfter.current = key; };
+  useEffect(() => {
+    const key = focusAfter.current;
+    if (!key) return;
+    focusAfter.current = null;
+    document.getElementById(`${fieldIdBase}-${key}`)?.focus();
+  });
 
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -877,10 +869,54 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   const previewName = (isOrg ? "" : [givenName, surname].filter(Boolean).join(" ").trim()) || organization.trim();
   const previewEmail = emails.find(e => e.address.trim())?.address.trim() || "";
 
+  // What the form shows: the fields nearly every contact needs, the fields the
+  // card already uses, and what the user asked for with the links under them.
+  const showAll = moreOpen;
+  const showNickname = showAll || revealed.has("nickname") || initialUse.nickname;
+  const showNameDetails = showAll || initialUse.nameDetails;
+  const showWorkDetails = showAll || initialUse.workDetails;
+  const showAddresses = showAll || revealed.has("address") || addresses.length > 0;
+  const showAnniversaries = showAll || revealed.has("birthday") || anniversaries.length > 0;
+  const showNote = showAll || revealed.has("note") || initialUse.note;
+  const showCategories = showAll || initialUse.categories;
+  const showType = showAll || initialUse.org;
+  const showMoreLists = showAll || emails.length > 1 || phones.length > 1;
+  const showPhoneContext = showAll || initialRows.phones.some(p => !!p.context);
+  const reveal = (what: Revealable, focus: string) => {
+    setRevealed(prev => new Set(prev).add(what));
+    if (what === "address" && addresses.length === 0) setAddresses([{ street: "", locality: "", region: "", postcode: "", country: "", context: "" }]);
+    if (what === "birthday" && !anniversaries.some(a => a.kind === "birth")) setAnniversaries([...anniversaries, { date: "", kind: "birth" }]);
+    setFocusField(focus);
+  };
+  const links: { what: Revealable; label: string; shown: boolean; focus: string }[] = [
+    { what: "address", label: t("address"), shown: showAddresses, focus: "street-0" },
+    { what: "birthday", label: t("anniversary_birth"), shown: showAnniversaries, focus: `anniversary-${anniversaries.length}` },
+    { what: "note", label: t("note"), shown: showNote, focus: "note" },
+    { what: "nickname", label: t("nickname"), shown: showNickname, focus: isOrg ? "nickname" : "nickname-1" },
+  ];
+  const openLinks = links.filter(l => !l.shown);
+
   const close = (
     <IconButton label={t("close")} onClick={onCancel}>
       <X />
     </IconButton>
+  );
+  const fieldLabel = (key: string, text: React.ReactNode) => (
+    <label htmlFor={fieldId(key)} className="text-xs text-muted-foreground mb-1 block">{text}</label>
+  );
+  const contextOptions = (stored: string | undefined) => (
+    <>
+      <option value="">{t("phone_type")}</option>
+      <option value="work">{t("context_work")}</option>
+      <option value="private">{tx("context_private")}</option>
+      {storedOption(stored, CONTEXTS)}
+    </>
+  );
+  const addLink = (label: string, onClick: () => void) => (
+    <Button type="button" variant="ghost" size="sm" onClick={onClick} className="-ms-3 gap-1.5 font-normal text-primary hover:text-primary">
+      <Plus className="w-4 h-4" />
+      {label}
+    </Button>
   );
 
   return (
@@ -897,38 +933,38 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
 
       {/* Native disabled semantics cover fields, row actions and open category menus. */}
       <fieldset disabled={isSaving} className="flex-1 min-w-0 overflow-y-auto">
-        <div className="@container px-6 py-4 max-w-3xl">
+        <div className="@container px-6 py-6 max-w-3xl space-y-5">
           {error && !nameMissing && (
-            <div role="alert" className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md mb-4">
+            <div role="alert" className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
               {error}
             </div>
           )}
 
-          <div className="flex items-center gap-4 pb-4">
+          {/* The photo: a quiet circle and a link until there is one. */}
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
               disabled={photoUploading}
-              className="relative group rounded-full focus:outline-hidden disabled:opacity-60"
-              title={t("upload_photo")}
-              aria-label={t("upload_photo")}
+              className="relative group shrink-0 rounded-full focus:outline-hidden disabled:opacity-60"
+              title={previewPhoto ? t("change_photo") : t("upload_photo")}
+              // The link beside it is the named control; the circle is a larger target for the pointer.
+              tabIndex={-1}
+              aria-hidden="true"
+              data-testid="contact-photo-button"
             >
-              <Avatar
-                name={previewName || undefined}
-                email={previewEmail || undefined}
-                contactPhoto={previewPhoto}
-                // Nothing typed yet: a neutral circle, not a coloured "?".
-                fallbackColor={previewName || previewEmail ? undefined : "var(--color-muted-foreground)"}
-                size="lg"
-                className="!w-20 !h-20 !text-xl"
-              />
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-black/55 text-white flex flex-col items-center justify-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
-              >
-                <Camera className="w-5 h-5" />
-                <span className="text-[0.625rem] font-medium leading-none">{t("change_photo")}</span>
-              </span>
+              {previewPhoto ? (
+                <>
+                  <Avatar name={previewName || undefined} email={previewEmail || undefined} contactPhoto={previewPhoto} size="lg" className="!w-16 !h-16 !text-xl" />
+                  <span aria-hidden="true" className="absolute inset-0 rounded-full bg-black/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                    <Camera className="w-5 h-5" />
+                  </span>
+                </>
+              ) : (
+                <span aria-hidden="true" className="flex w-16 h-16 items-center justify-center rounded-full bg-muted text-muted-foreground group-hover:text-foreground transition-colors">
+                  <Camera className="w-6 h-6" />
+                </span>
+              )}
               <input
                 ref={photoInputRef}
                 type="file"
@@ -937,45 +973,24 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                 onChange={handlePhotoSelect}
               />
             </button>
-            <div className="flex flex-col gap-1 min-w-0 flex-1">
-              <p className="text-xs text-muted-foreground">{t("photo_hint")}</p>
+            <div className="flex flex-col items-start gap-0.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-1">
+                <Button type="button" variant="ghost" size="sm" onClick={() => photoInputRef.current?.click()} disabled={photoUploading} className="-ms-3 font-medium text-primary hover:text-primary">
+                  {previewPhoto ? t("change_photo") : t("upload_photo")}
+                </Button>
+                {previewPhoto && (
+                  <Button type="button" variant="ghost" size="sm" onClick={handlePhotoRemove} className="font-normal text-muted-foreground hover:text-destructive">
+                    {t("remove_photo")}
+                  </Button>
+                )}
+              </div>
               {photoError && (
-                <p className="text-xs text-destructive">{photoError}</p>
-              )}
-              {previewPhoto && (
-                <button
-                  type="button"
-                  onClick={handlePhotoRemove}
-                  className="inline-flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-destructive transition-colors"
-                >
-                  <X className="w-3 h-3" />
-                  {t("remove_photo")}
-                </button>
+                <p role="alert" className="text-xs text-destructive">{photoError}</p>
               )}
             </div>
           </div>
 
-          <div className="divide-y divide-border/60">
-
-          {addressBooks && addressBooks.length > 1 && (
-            <FormSection icon={Book} title={t("section_address_book")}>
-              <select
-                aria-label={t("section_address_book")}
-                value={selectedBookId}
-                onChange={(e) => setSelectedBookId(e.target.value)}
-                className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm focus:outline-hidden"
-              >
-                <option value="">{t("select_address_book")}</option>
-                {/* Under each account's address with several (pim-p2-3). A shared book says whose it is, unless its name already does. */}
-                <AccountGroupedOptions
-                  items={addressBooks}
-                  label={(book) => (book.isShared && book.accountName && !shownName.addressBook(book).includes(book.accountName) ? `${shownName.addressBook(book)} (${book.accountName})` : shownName.addressBook(book))}
-                />
-              </select>
-            </FormSection>
-          )}
-
-          <FormSection icon={User} title={t("section_identity")}>
+          {showType && (
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground">{t("contact_type")}</span>
               <div role="radiogroup" aria-label={t("contact_type")} className="inline-flex gap-0.5 rounded-md border border-input p-0.5">
@@ -1002,64 +1017,72 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                 ))}
               </div>
             </div>
-            {isOrg ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          )}
+
+          {/* The name: first and last, or the organization's. */}
+          {isOrg ? (
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <div>
+                {fieldLabel("organization-required", <>{t("organization")} <span className="text-destructive" aria-hidden="true">*</span></>)}
+                <Input id={fieldId("organization-required")} aria-required value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder={t("organization_placeholder")} autoFocus />
+              </div>
+              {showNickname && (
                 <div>
-                  <label htmlFor={fieldId("organization-required")} className="text-xs text-muted-foreground mb-1 block">
-                    {t("organization")} <span className="text-destructive" aria-hidden="true">*</span>
-                  </label>
-                  <Input id={fieldId("organization-required")} aria-required value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder={t("organization_placeholder")} autoFocus />
-                </div>
-                <div>
-                  <label htmlFor={fieldId("nickname")} className="text-xs text-muted-foreground mb-1 block">{t("nickname")}</label>
+                  {fieldLabel("nickname", t("nickname"))}
                   <Input id={fieldId("nickname")} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={t("nickname_placeholder")} />
                 </div>
-              </div>
-            ) : (
-              <>
-                {/* Two columns in a narrow pane (title and first name, last name and
-                    suffix), one row once there is room, so no name gets cut. */}
-                <div className="grid grid-cols-2 @lg:grid-cols-[auto_1fr_1fr_auto] gap-2">
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {showNameDetails && (
+                <div className="grid grid-cols-2 @md:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor={fieldId("prefix")} className="text-xs text-muted-foreground mb-1 block">{t("prefix")}</label>
-                    <Input id={fieldId("prefix")} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder={t("prefix_placeholder")} className="@lg:w-20" />
+                    {fieldLabel("prefix", t("prefix"))}
+                    <Input id={fieldId("prefix")} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder={t("prefix_placeholder")} />
                   </div>
                   <div>
-                    <label htmlFor={fieldId("given_name")} className="text-xs text-muted-foreground mb-1 block">{t("given_name")}</label>
-                    <Input id={fieldId("given_name")} value={givenName} onChange={(e) => { setGivenName(e.target.value); if (nameMissing) setError(null); }} placeholder={t("given_name")} autoFocus aria-invalid={nameMissing || undefined} aria-describedby={fieldId("name-hint")} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
-                  </div>
-                  <div>
-                    <label htmlFor={fieldId("surname")} className="text-xs text-muted-foreground mb-1 block">{t("surname")}</label>
-                    <Input id={fieldId("surname")} value={surname} onChange={(e) => { setSurname(e.target.value); if (nameMissing) setError(null); }} placeholder={t("surname")} aria-invalid={nameMissing || undefined} aria-describedby={fieldId("name-hint")} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
-                  </div>
-                  <div>
-                    <label htmlFor={fieldId("suffix")} className="text-xs text-muted-foreground mb-1 block">{t("suffix")}</label>
-                    <Input id={fieldId("suffix")} value={suffix} onChange={(e) => setSuffix(e.target.value)} placeholder={t("suffix_placeholder")} className="@lg:w-20" />
-                  </div>
-                </div>
-                {/* Either name is enough (or an organization), so neither is starred. */}
-                <p id={fieldId("name-hint")} role={nameMissing ? "alert" : undefined} className={cn("text-xs -mt-1", nameMissing ? "text-destructive" : "text-muted-foreground")}>{t("name_required")}</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor={fieldId("middle_name")} className="text-xs text-muted-foreground mb-1 block">{t("middle_name")}</label>
+                    {fieldLabel("middle_name", t("middle_name"))}
                     <Input id={fieldId("middle_name")} value={additionalName} onChange={(e) => setAdditionalName(e.target.value)} placeholder={t("middle_name")} />
                   </div>
                   <div>
-                    <label htmlFor={fieldId("nickname-1")} className="text-xs text-muted-foreground mb-1 block">{t("nickname")}</label>
-                    <Input id={fieldId("nickname-1")} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={t("nickname_placeholder")} />
+                    {fieldLabel("suffix", t("suffix"))}
+                    <Input id={fieldId("suffix")} value={suffix} onChange={(e) => setSuffix(e.target.value)} placeholder={t("suffix_placeholder")} />
                   </div>
                 </div>
-              </>
-            )}
-          </FormSection>
+              )}
+              <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+                <div>
+                  {fieldLabel("given_name", t("given_name"))}
+                  <Input id={fieldId("given_name")} value={givenName} onChange={(e) => { setGivenName(e.target.value); if (nameMissing) setError(null); }} placeholder={t("given_name")} autoFocus aria-invalid={nameMissing || undefined} aria-describedby={nameMissing ? fieldId("name-hint") : undefined} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
+                </div>
+                <div>
+                  {fieldLabel("surname", t("surname"))}
+                  <Input id={fieldId("surname")} value={surname} onChange={(e) => { setSurname(e.target.value); if (nameMissing) setError(null); }} placeholder={t("surname")} aria-invalid={nameMissing || undefined} aria-describedby={nameMissing ? fieldId("name-hint") : undefined} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
+                </div>
+              </div>
+              {/* Either name is enough (or an organization): said when neither is there. */}
+              {nameMissing && (
+                <p id={fieldId("name-hint")} role="alert" className="text-xs text-destructive">{t("name_required")}</p>
+              )}
+              {showNickname && (
+                <div className="@md:w-1/2 @md:pe-1.5">
+                  {fieldLabel("nickname-1", t("nickname"))}
+                  <Input id={fieldId("nickname-1")} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={t("nickname_placeholder")} />
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* Email */}
-          <FormSection icon={Mail} title={t("email")}>
-            <div className="space-y-2 @container">
+          {/* Email: the address with its type beside it. */}
+          <div>
+            {fieldLabel("email-0", t("email"))}
+            <div className="space-y-2">
               {emails.map((entry, i) => (
                 <div key={i}>
-                  <div className="flex flex-wrap @md:flex-nowrap items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Input
+                      id={fieldId(`email-${i}`)}
                       type="email"
                       inputMode="email"
                       value={entry.address}
@@ -1073,10 +1096,10 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                       }}
                       onBlur={() => handleEmailBlur(i, entry.address)}
                       placeholder={t("email_placeholder")}
-                      aria-label={t("email")}
+                      aria-label={i > 0 ? t("email") : undefined}
                       aria-invalid={emailErrors[i] ? true : undefined}
                       aria-describedby={emailErrors[i] ? fieldId(`email-error-${i}`) : undefined}
-                      className={cn("grow basis-full @md:basis-0", emailErrors[i] && "border-destructive focus-visible:border-destructive")}
+                      className={cn("min-w-0 flex-1", emailErrors[i] && "border-destructive focus-visible:border-destructive")}
                     />
                     <Select
                       value={entry.context}
@@ -1086,11 +1109,9 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                         setEmails(next);
                       }}
                       aria-label={t("context_label")}
+                      className="w-28 shrink-0"
                     >
-                      <option value="">-</option>
-                      <option value="work">{t("context_work")}</option>
-                      <option value="private">{tx("context_private")}</option>
-                      {storedOption(entry.key ? initialRows.emails.find(r => r.key === entry.key)?.context : undefined, CONTEXTS)}
+                      {contextOptions(entry.key ? initialRows.emails.find(r => r.key === entry.key)?.context : undefined)}
                     </Select>
                     {emails.length > 1 && (
                       <IconButton label={t("remove_entry")} onClick={() => setEmails(emails.filter((_, j) => j !== i))} className="shrink-0">
@@ -1099,133 +1120,130 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                     )}
                   </div>
                   {emailErrors[i] && (
-                    <p id={fieldId(`email-error-${i}`)} className="text-xs text-destructive mt-1 ms-1">{emailErrors[i]}</p>
+                    <p id={fieldId(`email-error-${i}`)} role="alert" className="text-xs text-destructive mt-1">{emailErrors[i]}</p>
                   )}
                 </div>
               ))}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setEmails([...emails, { address: "", context: "" }])} className="text-xs">
-                <Plus className="w-3 h-3 me-1" />
-                {t("add_email")}
-              </Button>
+              {showMoreLists && addLink(t("add_email"), () => { setEmails([...emails, { address: "", context: "" }]); setFocusField(`email-${emails.length}`); })}
             </div>
-          </FormSection>
+          </div>
 
-          {/* Phone */}
-          <FormSection icon={Phone} title={t("phone")}>
-            <div className="space-y-2 @container">
-              {/* In a narrow pane the number takes a line of its own: beside the two selects it was cut to two digits. */}
+          {/* Phone: the number with its type beside it. */}
+          <div>
+            {fieldLabel("phone-0", t("phone"))}
+            <div className="space-y-2">
               {phones.map((entry, i) => {
                 // A type or context the card had that the selects don't offer stays offered, as stored.
                 const initialPhone = entry.key ? initialRows.phones.find(r => r.key === entry.key) : undefined;
                 return (
-                <div key={i} className="flex flex-wrap @md:flex-nowrap items-center gap-2">
-                  <Input
-                    type="tel"
-                    inputMode="tel"
-                    value={entry.number}
-                    onChange={(e) => {
-                      const next = [...phones];
-                      next[i] = { ...next[i], number: e.target.value };
-                      setPhones(next);
-                    }}
-                    placeholder={t("phone_placeholder")}
-                    aria-label={t("phone")}
-                    className="grow basis-full @md:basis-0"
-                  />
-                  <Select
-                    value={entry.feature}
-                    onChange={(e) => {
-                      const next = [...phones];
-                      next[i] = { ...next[i], feature: e.target.value as PhoneEntry["feature"] };
-                      setPhones(next);
-                    }}
-                    className="w-28"
-                    aria-label={t("phone_type")}
-                  >
-                    <option value="">{t("phone_type")}</option>
-                    <option value="voice">{tx("phone_voice")}</option>
-                    <option value="mobile">{t("phone_cell")}</option>
-                    <option value="fax">{t("phone_fax")}</option>
-                    <option value="pager">{t("phone_pager")}</option>
-                    <option value="video">{t("phone_video")}</option>
-                    <option value="text">{t("phone_text")}</option>
-                    <option value={PHONE_LABEL}>{t("phone_custom")}</option>
-                    {storedOption(initialPhone?.feature, PHONE_FEATURES)}
-                  </Select>
-                  {entry.feature === PHONE_LABEL && (
+                  <div key={i} className="flex flex-wrap @md:flex-nowrap items-center gap-2">
                     <Input
-                      value={entry.label}
+                      id={fieldId(`phone-${i}`)}
+                      type="tel"
+                      inputMode="tel"
+                      value={entry.number}
                       onChange={(e) => {
                         const next = [...phones];
-                        next[i] = { ...next[i], label: e.target.value };
+                        next[i] = { ...next[i], number: e.target.value };
                         setPhones(next);
                       }}
-                      placeholder={t("phone_custom_placeholder")}
-                      aria-label={t("phone_custom_label")}
-                      className="w-32"
+                      placeholder={t("phone_placeholder")}
+                      aria-label={i > 0 ? t("phone") : undefined}
+                      className="min-w-0 flex-1 basis-40"
                     />
-                  )}
-                  <Select
-                    value={entry.context}
-                    onChange={(e) => {
-                      const next = [...phones];
-                      next[i] = { ...next[i], context: e.target.value as PhoneEntry["context"] };
-                      setPhones(next);
-                    }}
-                    aria-label={t("context_label")}
-                  >
-                    <option value="">-</option>
-                    <option value="work">{t("context_work")}</option>
-                    <option value="private">{tx("context_private")}</option>
-                    {storedOption(initialPhone?.context, CONTEXTS)}
-                  </Select>
-                  <IconButton label={t("remove_entry")} onClick={() => setPhones(phones.filter((_, j) => j !== i))} className="shrink-0">
-                    <X />
-                  </IconButton>
-                </div>
+                    <Select
+                      value={entry.feature}
+                      onChange={(e) => {
+                        const next = [...phones];
+                        next[i] = { ...next[i], feature: e.target.value as PhoneEntry["feature"] };
+                        setPhones(next);
+                      }}
+                      className="w-28 shrink-0"
+                      aria-label={t("phone_type")}
+                    >
+                      <option value="">{t("phone_type")}</option>
+                      <option value="voice">{tx("phone_voice")}</option>
+                      <option value="mobile">{t("phone_cell")}</option>
+                      <option value="fax">{t("phone_fax")}</option>
+                      <option value="pager">{t("phone_pager")}</option>
+                      <option value="video">{t("phone_video")}</option>
+                      <option value="text">{t("phone_text")}</option>
+                      <option value={PHONE_LABEL}>{t("phone_custom")}</option>
+                      {storedOption(initialPhone?.feature, PHONE_FEATURES)}
+                    </Select>
+                    {entry.feature === PHONE_LABEL && (
+                      <Input
+                        value={entry.label}
+                        onChange={(e) => {
+                          const next = [...phones];
+                          next[i] = { ...next[i], label: e.target.value };
+                          setPhones(next);
+                        }}
+                        placeholder={t("phone_custom_placeholder")}
+                        aria-label={t("phone_custom_label")}
+                        className="w-32"
+                      />
+                    )}
+                    {showPhoneContext && (
+                      <Select
+                        value={entry.context}
+                        onChange={(e) => {
+                          const next = [...phones];
+                          next[i] = { ...next[i], context: e.target.value as PhoneEntry["context"] };
+                          setPhones(next);
+                        }}
+                        aria-label={t("context_label")}
+                        className="w-28 shrink-0"
+                      >
+                        {contextOptions(initialPhone?.context)}
+                      </Select>
+                    )}
+                    {phones.length > 1 && (
+                      <IconButton label={t("remove_entry")} onClick={() => setPhones(phones.filter((_, j) => j !== i))} className="shrink-0">
+                        <X />
+                      </IconButton>
+                    )}
+                  </div>
                 );
               })}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setPhones([...phones, { number: "", context: "", feature: "", label: "" }])} className="text-xs">
-                <Plus className="w-3 h-3 me-1" />
-                {t("add_phone")}
-              </Button>
+              {showMoreLists && addLink(t("add_phone"), () => { setPhones([...phones, { number: "", context: "", feature: "", label: "" }]); setFocusField(`phone-${phones.length}`); })}
             </div>
-          </FormSection>
+          </div>
 
-          {/* Work & Organization */}
-          <FormSection icon={Building} title={t("section_work")} collapsible defaultOpen={!!((organization && !isOrg) || department || jobTitle || role)}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* In organization mode the org name is the card's identity, edited above. */}
-              {!isOrg && (
+          {/* Work: the organization (unless it is the card's name) and the job title. */}
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            {!isOrg && (
+              <div>
+                {fieldLabel("organization", t("organization"))}
+                <OrganizationInput
+                  id={fieldId("organization")}
+                  value={organization}
+                  onChange={setOrganization}
+                  names={allOrganizations ?? []}
+                  placeholder={t("organization_placeholder")}
+                />
+              </div>
+            )}
+            <div>
+              {fieldLabel("job_title", t("job_title"))}
+              <Input id={fieldId("job_title")} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder={t("job_title_placeholder")} />
+            </div>
+            {showWorkDetails && (
+              <>
                 <div>
-                  <label htmlFor={fieldId("organization")} className="text-xs text-muted-foreground mb-1 block">{t("organization")}</label>
-                  <OrganizationInput
-                    id={fieldId("organization")}
-                    value={organization}
-                    onChange={setOrganization}
-                    names={allOrganizations ?? []}
-                    placeholder={t("organization_placeholder")}
-                  />
+                  {fieldLabel("department", t("department"))}
+                  <Input id={fieldId("department")} value={department} onChange={(e) => setDepartment(e.target.value)} placeholder={t("department_placeholder")} />
                 </div>
-              )}
-              <div>
-                <label htmlFor={fieldId("department")} className="text-xs text-muted-foreground mb-1 block">{t("department")}</label>
-                <Input id={fieldId("department")} value={department} onChange={(e) => setDepartment(e.target.value)} placeholder={t("department_placeholder")} />
-              </div>
-              <div>
-                <label htmlFor={fieldId("job_title")} className="text-xs text-muted-foreground mb-1 block">{t("job_title")}</label>
-                <Input id={fieldId("job_title")} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder={t("job_title_placeholder")} />
-              </div>
-              <div>
-                <label htmlFor={fieldId("role")} className="text-xs text-muted-foreground mb-1 block">{t("role")}</label>
-                <Input id={fieldId("role")} value={role} onChange={(e) => setRole(e.target.value)} placeholder={t("role_placeholder")} />
-              </div>
-            </div>
-          </FormSection>
+                <div>
+                  {fieldLabel("role", t("role"))}
+                  <Input id={fieldId("role")} value={role} onChange={(e) => setRole(e.target.value)} placeholder={t("role_placeholder")} />
+                </div>
+              </>
+            )}
+          </div>
 
-          {/* Addresses */}
-          <FormSection icon={MapPin} title={t("addresses")} collapsible defaultOpen={addresses.length > 0}>
-            <div className="space-y-3">
+          {showAddresses && (
+            <div className="space-y-4" data-testid="contact-form-addresses">
               {addresses.map((addr, i) => {
                 const set = (name: keyof Omit<AddressEntry, "key">) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
                   const n = [...addresses];
@@ -1241,19 +1259,19 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                 const country = <Input key="country" value={addr.country} onChange={set("country")} placeholder={t("country")} aria-label={t("country")} />;
                 const context = (
                   <Select key="context" value={addr.context} onChange={set("context")} aria-label={t("context_label")}>
-                    <option value="">-</option>
-                    <option value="work">{t("context_work")}</option>
-                    <option value="private">{tx("context_private")}</option>
-                    {storedOption(addr.key ? initialRows.addresses.find(a => a.key === addr.key)?.context : undefined, CONTEXTS)}
+                    {contextOptions(addr.key ? initialRows.addresses.find(a => a.key === addr.key)?.context : undefined)}
                   </Select>
                 );
                 return (
-                  <div key={addr.key ?? `new-${i}`} data-address-layout={style.town} className="rounded-md border border-border/60 bg-muted/20 p-3 space-y-2 relative">
-                    <IconButton label={t("remove_entry")} onClick={() => setAddresses(addresses.filter((_, j) => j !== i))} className="absolute top-1 end-1">
-                      <X />
-                    </IconButton>
+                  <div key={addr.key ?? `new-${i}`} data-address-layout={style.town} className="space-y-2">
+                    <div className="flex items-center justify-between -mb-1">
+                      {fieldLabel(`street-${i}`, t("address"))}
+                      <IconButton label={t("remove_entry")} onClick={() => setAddresses(addresses.filter((_, j) => j !== i))} className="-me-2 -mt-1">
+                        <X />
+                      </IconButton>
+                    </div>
                     {/* Street and house number in one field, in the order the country writes them. */}
-                    <Input value={addr.street} onChange={set("street")} placeholder={t("street")} aria-label={t("street")} className="pe-10" />
+                    <Input id={fieldId(`street-${i}`)} value={addr.street} onChange={set("street")} placeholder={t("street")} aria-label={t("street")} />
                     {style.town === "postcode-city" ? (
                       <>
                         <div className="grid grid-cols-3 gap-2">
@@ -1282,77 +1300,76 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                   </div>
                 );
               })}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAddresses([...addresses, { street: "", locality: "", region: "", postcode: "", country: "", context: "" }])} className="text-xs">
-                <Plus className="w-3 h-3 me-1" />
-                {t("add_address")}
-              </Button>
+              {addLink(t("add_address"), () => { setAddresses([...addresses, { street: "", locality: "", region: "", postcode: "", country: "", context: "" }]); setFocusField(`street-${addresses.length}`); })}
             </div>
-          </FormSection>
+          )}
 
-          {/* Anniversaries */}
-          <FormSection icon={Cake} title={t("anniversaries")} collapsible defaultOpen={anniversaries.length > 0}>
-            <div className="space-y-2">
-              {anniversaries.map((ann, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    value={ann.date}
-                    onChange={(e) => { const n = [...anniversaries]; n[i] = { ...n[i], date: e.target.value }; setAnniversaries(n); }}
-                    aria-label={t("anniversary_date")}
-                    className="flex-1"
-                  />
-                  <Select
-                    value={ann.kind}
-                    onChange={(e) => { const n = [...anniversaries]; n[i] = { ...n[i], kind: e.target.value as AnniversaryEntry["kind"] }; setAnniversaries(n); }}
-                    aria-label={t("anniversary_kind")}
-                  >
-                    <option value="birth">{t("anniversary_birth")}</option>
-                    <option value="wedding">{t("anniversary_wedding")}</option>
-                    <option value="death">{t("anniversary_death")}</option>
-                    <option value="other">{t("anniversary_other")}</option>
-                  </Select>
-                  <IconButton label={t("remove_entry")} onClick={() => setAnniversaries(anniversaries.filter((_, j) => j !== i))} className="shrink-0">
-                    <X />
-                  </IconButton>
-                </div>
-              ))}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAnniversaries([...anniversaries, { date: "", kind: "birth" }])} className="text-xs">
-                <Plus className="w-3 h-3 me-1" />
-                {t("add_anniversary")}
-              </Button>
+          {showAnniversaries && (
+            <div>
+              {fieldLabel("anniversary-0", t("anniversaries"))}
+              <div className="space-y-2">
+                {anniversaries.map((ann, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      id={fieldId(`anniversary-${i}`)}
+                      type="date"
+                      value={ann.date}
+                      onChange={(e) => { const n = [...anniversaries]; n[i] = { ...n[i], date: e.target.value }; setAnniversaries(n); }}
+                      aria-label={t("anniversary_date")}
+                      className="flex-1"
+                    />
+                    <Select
+                      value={ann.kind}
+                      onChange={(e) => { const n = [...anniversaries]; n[i] = { ...n[i], kind: e.target.value as AnniversaryEntry["kind"] }; setAnniversaries(n); }}
+                      aria-label={t("anniversary_kind")}
+                    >
+                      <option value="birth">{t("anniversary_birth")}</option>
+                      <option value="wedding">{t("anniversary_wedding")}</option>
+                      <option value="death">{t("anniversary_death")}</option>
+                      <option value="other">{t("anniversary_other")}</option>
+                    </Select>
+                    <IconButton label={t("remove_entry")} onClick={() => setAnniversaries(anniversaries.filter((_, j) => j !== i))} className="shrink-0">
+                      <X />
+                    </IconButton>
+                  </div>
+                ))}
+                {addLink(t("add_anniversary"), () => { setAnniversaries([...anniversaries, { date: "", kind: anniversaries.length === 0 ? "birth" : "other" }]); setFocusField(`anniversary-${anniversaries.length}`); })}
+              </div>
             </div>
-          </FormSection>
+          )}
 
-          {/* Categories */}
-          <FormSection icon={Tag} title={t("categories")} collapsible defaultOpen={!!keywordsStr}>
-            <CategoryComboBox
-              keywordsStr={keywordsStr}
-              onChange={setKeywordsStr}
-              inputValue={categoryDraft}
-              onInputChange={setCategoryDraft}
-              allKeywords={allKeywords || []}
-              placeholder={t("categories_placeholder")}
-              hint={t("categories_hint")}
-              addLabel={t("category_add")}
-            />
-          </FormSection>
+          {showNote && (
+            <div>
+              {fieldLabel("note", t("note"))}
+              <textarea
+                id={fieldId("note")}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t("note_placeholder")}
+                className="w-full min-h-[100px] rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y outline-none"
+              />
+            </div>
+          )}
 
-          {/* Notes */}
-          <FormSection icon={StickyNote} title={t("note")} collapsible defaultOpen={!!note}>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t("note_placeholder")}
-              aria-label={t("note")}
-              className="w-full min-h-[100px] rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y outline-none"
-            />
-          </FormSection>
+          {showCategories && (
+            <div>
+              <span className="text-xs text-muted-foreground mb-1 block">{t("categories")}</span>
+              <CategoryComboBox
+                keywordsStr={keywordsStr}
+                onChange={setKeywordsStr}
+                inputValue={categoryDraft}
+                onInputChange={setCategoryDraft}
+                allKeywords={allKeywords || []}
+                placeholder={t("categories_placeholder")}
+                hint={t("categories_hint")}
+                addLabel={t("category_add")}
+              />
+            </div>
+          )}
 
-          {/* Fields most cards don't use, collapsed unless one has a value. */}
-          <FormSection icon={MoreVertical} title={tx("more_fields")} collapsible defaultOpen={hasMoreFields}>
-            <div className="divide-y divide-border/60 -my-5">
-            {/* Online Services */}
-            <FormSection icon={Globe} title={t("online_services")}>
+          {(showAll || onlineServices.length > 0) && (
+            <div>
+              <span className="text-xs text-muted-foreground mb-1 block">{t("online_services")}</span>
               <div className="space-y-2">
                 {onlineServices.map((svc, i) => (
                   <div key={i} className="flex items-center gap-2">
@@ -1368,31 +1385,30 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                       onChange={(e) => { const n = [...onlineServices]; n[i] = { ...n[i], service: e.target.value }; setOnlineServices(n); }}
                       placeholder={t("service_placeholder")}
                       aria-label={t("service_placeholder")}
-                      className="w-24"
+                      className="w-28"
                     />
                     <IconButton label={t("remove_entry")} onClick={() => setOnlineServices(onlineServices.filter((_, j) => j !== i))} className="shrink-0">
                       <X />
                     </IconButton>
                   </div>
                 ))}
-                <Button type="button" variant="ghost" size="sm" onClick={() => setOnlineServices([...onlineServices, { uri: "", service: "", label: "" }])} className="text-xs">
-                  <Plus className="w-3 h-3 me-1" />
-                  {t("add_online_service")}
-                </Button>
+                {addLink(t("add_online_service"), () => setOnlineServices([...onlineServices, { uri: "", service: "", label: "" }]))}
               </div>
-            </FormSection>
+            </div>
+          )}
 
-            {/* Personal Info */}
-            <FormSection icon={Heart} title={t("personal_info")}>
+          {(showAll || personalInfoEntries.length > 0) && (
+            <div>
+              <span className="text-xs text-muted-foreground mb-1 block">{t("personal_info")}</span>
               <div className="space-y-2">
                 {personalInfoEntries.map((pi, i) => (
-                  <div key={i} className="flex items-center gap-2">
+                  <div key={i} className="flex flex-wrap @md:flex-nowrap items-center gap-2">
                     <Input
                       value={pi.value}
                       onChange={(e) => { const n = [...personalInfoEntries]; n[i] = { ...n[i], value: e.target.value }; setPersonalInfoEntries(n); }}
                       placeholder={t("personal_info_placeholder")}
                       aria-label={t("personal_info")}
-                      className="flex-1"
+                      className="min-w-0 flex-1 basis-40"
                     />
                     <Select
                       value={pi.kind}
@@ -1419,60 +1435,83 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                     </IconButton>
                   </div>
                 ))}
-                <Button type="button" variant="ghost" size="sm" onClick={() => setPersonalInfoEntries([...personalInfoEntries, { value: "", kind: "hobby", level: "" }])} className="text-xs">
-                  <Plus className="w-3 h-3 me-1" />
-                  {t("add_personal_info")}
-                </Button>
+                {addLink(t("add_personal_info"), () => setPersonalInfoEntries([...personalInfoEntries, { value: "", kind: "hobby", level: "" }]))}
               </div>
-            </FormSection>
-
-            {/* Gender */}
-            <FormSection icon={UserCircle} title={t("gender")}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor={fieldId("gender_sex")} className="text-xs text-muted-foreground mb-1 block">{t("gender_sex")}</label>
-                  <Select id={fieldId("gender_sex")} value={genderSex} onChange={(e) => setGenderSex(e.target.value)} className="w-full">
-                    <option value="">-</option>
-                    <option value="masculine">{t("gender_male")}</option>
-                    <option value="feminine">{t("gender_female")}</option>
-                    <option value="other">{t("gender_other")}</option>
-                    <option value="none">{t("gender_none")}</option>
-                    <option value="unknown">{t("gender_unknown")}</option>
-                  </Select>
-                </div>
-                <div>
-                  <label htmlFor={fieldId("gender_identity")} className="text-xs text-muted-foreground mb-1 block">{t("gender_identity")}</label>
-                  <Input id={fieldId("gender_identity")} value={genderIdentity} onChange={(e) => setGenderIdentity(e.target.value)} placeholder={t("gender_identity_placeholder")} />
-                </div>
-              </div>
-            </FormSection>
-
-            {/* Calendar */}
-            <FormSection icon={Calendar} title={t("calendar")}>
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor={fieldId("calendar_uri")} className="text-xs text-muted-foreground mb-1 block">{t("calendar_uri")}</label>
-                  <Input id={fieldId("calendar_uri")} value={calendarUri} onChange={(e) => setCalendarUri(e.target.value)} placeholder="https://..." />
-                </div>
-                <div>
-                  <label htmlFor={fieldId("scheduling_uri")} className="text-xs text-muted-foreground mb-1 block">{t("scheduling_uri")}</label>
-                  <Input id={fieldId("scheduling_uri")} value={schedulingUri} onChange={(e) => setSchedulingUri(e.target.value)} placeholder="https://..." />
-                </div>
-                <div>
-                  <label htmlFor={fieldId("freebusy_uri")} className="text-xs text-muted-foreground mb-1 block">{t("freebusy_uri")}</label>
-                  <Input id={fieldId("freebusy_uri")} value={freeBusyUri} onChange={(e) => setFreeBusyUri(e.target.value)} placeholder="https://..." />
-                </div>
-              </div>
-            </FormSection>
             </div>
-          </FormSection>
+          )}
 
-          </div>
+          {(showAll || initialUse.gender) && (
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <div>
+                {fieldLabel("gender_sex", t("gender_sex"))}
+                <Select id={fieldId("gender_sex")} value={genderSex} onChange={(e) => setGenderSex(e.target.value)} className="w-full">
+                  <option value="">-</option>
+                  <option value="masculine">{t("gender_male")}</option>
+                  <option value="feminine">{t("gender_female")}</option>
+                  <option value="other">{t("gender_other")}</option>
+                  <option value="none">{t("gender_none")}</option>
+                  <option value="unknown">{t("gender_unknown")}</option>
+                </Select>
+              </div>
+              <div>
+                {fieldLabel("gender_identity", t("gender_identity"))}
+                <Input id={fieldId("gender_identity")} value={genderIdentity} onChange={(e) => setGenderIdentity(e.target.value)} placeholder={t("gender_identity_placeholder")} />
+              </div>
+            </div>
+          )}
+
+          {(showAll || initialUse.calendar) && (
+            <div className="space-y-3">
+              <div>
+                {fieldLabel("calendar_uri", t("calendar_uri"))}
+                <Input id={fieldId("calendar_uri")} value={calendarUri} onChange={(e) => setCalendarUri(e.target.value)} placeholder="https://..." />
+              </div>
+              <div>
+                {fieldLabel("scheduling_uri", t("scheduling_uri"))}
+                <Input id={fieldId("scheduling_uri")} value={schedulingUri} onChange={(e) => setSchedulingUri(e.target.value)} placeholder="https://..." />
+              </div>
+              <div>
+                {fieldLabel("freebusy_uri", t("freebusy_uri"))}
+                <Input id={fieldId("freebusy_uri")} value={freeBusyUri} onChange={(e) => setFreeBusyUri(e.target.value)} placeholder="https://..." />
+              </div>
+            </div>
+          )}
+
+          {/* What the form doesn't show yet, one click away. */}
+          {(!showAll || openLinks.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 -ms-3" data-testid="contact-form-more">
+              {openLinks.map((link) => (
+                <Button key={link.what} type="button" variant="ghost" size="sm" onClick={() => reveal(link.what, link.focus)} className="gap-1.5 font-normal text-primary hover:text-primary">
+                  <Plus className="w-4 h-4" />
+                  {link.label}
+                </Button>
+              ))}
+              {!showAll && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setMoreOpen(true)} aria-expanded={false} className="gap-1.5 font-normal text-primary hover:text-primary">
+                  <Plus className="w-4 h-4" />
+                  {tx("more_fields")}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </fieldset>
 
-      {/* Toasts sit above Save and Cancel, not on them. */}
-      <div ref={footerRef} className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border flex-shrink-0">
+      {/* Where to save beside Save; toasts sit above Save and Cancel, not on them. */}
+      <div ref={footerRef} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-3 px-6 py-4 border-t border-border flex-shrink-0">
+        {addressBooks && addressBooks.length > 1 && (
+          <div className="flex min-w-0 flex-1 items-center gap-2 basis-full sm:basis-auto">
+            <label htmlFor={fieldId("address_book")} className="shrink-0 text-sm text-muted-foreground">{t("save_to")}</label>
+            <Select id={fieldId("address_book")} value={selectedBookId} onChange={(e) => setSelectedBookId(e.target.value)} disabled={isSaving} className="min-w-0 max-w-[16rem] flex-1 sm:flex-none">
+              <option value="">{t("select_address_book")}</option>
+              {/* Under each account's address with several (pim-p2-3). A shared book says whose it is, unless its name already does. */}
+              <AccountGroupedOptions
+                items={addressBooks}
+                label={(book) => (book.isShared && book.accountName && !shownName.addressBook(book).includes(book.accountName) ? `${shownName.addressBook(book)} (${book.accountName})` : shownName.addressBook(book))}
+              />
+            </Select>
+          </div>
+        )}
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
           {t("cancel")}
         </Button>

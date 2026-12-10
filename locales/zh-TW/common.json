@@ -1151,6 +1151,8 @@
     "attach_from_device": "從此裝置上傳",
     "templates_menu": "範本",
     "insert_template": "插入範本…",
+    "signature": "簽名",
+    "insert_signature": "插入簽名",
     "options": "選項",
     "tags": "標籤",
     "option_plain_text": "純文字",
@@ -1393,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "開啟",
     "reply_type": "回覆類型：{kind}",
-    "resize_reply": "調整回覆大小",
     "fields_menu": "更多欄位"
   },
   "confirm_dialog": {
@@ -1468,15 +1469,6 @@
     "email_tagged": "郵件已加標籤",
     "emails_tagged": "{count} 封郵件已加標籤",
     "tag_failed": "加上標籤失敗",
-    "identity_created": "已建立寄件身分",
-    "identity_updated": "已更新寄件身分",
-    "identity_deleted": "已刪除寄件身分",
-    "identity_set_primary": "已更新主要寄件身分",
-    "identity_create_failed": "無法建立寄件身分：{error}",
-    "identity_update_failed": "無法更新寄件身分：{error}",
-    "identity_delete_failed": "無法刪除寄件身分：{error}",
-    "identity_unauthorized": "您沒有使用此電子郵件地址寄信的權限",
-    "identity_not_found": "找不到寄件身分",
     "vacation_saved": "外出設定已儲存",
     "vacation_save_failed": "無法儲存外出設定",
     "filters_saved": "篩選規則已儲存",
@@ -1801,16 +1793,8 @@
         "description": "隱藏信件匣側邊欄頂端的帳號選取器。您仍可從底部導覽列切換帳號。"
       },
       "sidebar_account_switcher": {
-        "label": "側邊欄頂端的帳號切換器",
-        "description": "在信件匣上方顯示帳號切換器，並在郵件列表上顯示圓形的「寫郵件」按鈕。關閉後，「寫郵件」會改為顯示在信件匣上方。"
-      },
-      "compose_placement": {
-        "label": "寫郵件按鈕",
-        "description": "在電腦上寫郵件按鈕的位置。手機上它一律位於郵件清單上方。",
-        "floating": "郵件清單上方",
-        "sidebar": "資料夾側邊欄頂端",
-        "rail": "導覽列頂端"
-      },
+        "label": "側邊欄頂端的帳號切換器"
+      },
       "show_rail_account_list": {
         "label": "在導覽列顯示帳號頭像",
         "description": "在導覽列底部顯示各帳號的圓形頭像，方便快速切換，並在下方顯示登出按鈕。"
@@ -2219,7 +2203,7 @@
       },
       "reply_under_message": {
         "label": "在郵件下方開啟回覆",
-        "description": "回覆或轉寄會在原郵件下方開啟，原郵件仍可在上方閱讀。關閉後，它會像新郵件一樣佔據整個閱讀區域。"
+        "description": "回覆或轉寄會在原郵件下方開啟，原郵件在上方摺疊為一行。關閉後，它會像新郵件一樣佔據整個閱讀區域。"
       },
       "quick_reply": {
         "label": "快速回覆",
@@ -2287,6 +2271,10 @@
       "always_collapse_quotes": {
         "label": "一律摺疊引用文字",
         "description": "即使引用文字後面還有回覆或簽名，也將其隱藏在 ••• 後面。關閉時，只摺疊郵件結尾的引用。"
+      },
+      "show_conversation": {
+        "label": "顯示整個對話",
+        "description": "開啟郵件時一併顯示同一對話中的其他郵件。關閉後，只顯示你開啟的郵件。"
       },
       "external_content": {
         "label": "外部內容",
@@ -2529,9 +2517,6 @@
         "title": "與我共用",
         "description": "您可以管理的群組與共用帳號。選取一個帳號，即可編輯其篩選規則、休假自動回覆、行事曆與聯絡人。",
         "shared_label": "共用帳號"
-      },
-      "sections": {
-        "addresses": "電子郵件地址"
       }
     },
     "scoped": {
@@ -2764,19 +2749,9 @@
       }
     },
     "identities": {
-      "description": "管理可用來寄信的電子郵件地址",
-      "identities_count": {
-        "label": "您的寄件身分",
-        "description": "已設定用來寄信的電子郵件地址",
-        "count_zero": "尚無寄件身分",
-        "count_one": "1 個寄件身分",
-        "count_other": "{count} 個寄件身分"
-      },
-      "manage": "管理寄件身分",
       "sub_addressing": {
         "label": "子地址功能",
-        "description": "使用 user+tag@domain.com 這類標籤來整理收到的郵件",
-        "learn_more": "瞭解更多"
+        "description": "使用 user+tag@domain.com 這類標籤來整理收到的郵件"
       }
     },
     "vacation": {
@@ -3183,7 +3158,6 @@
         "stop": "不再套用後面的規則"
       },
       "move_to_folder": "選取信件匣",
-      "copy_to_folder": "選取信件匣",
       "forward_to": "轉寄至電子郵件地址",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "保留副本",
@@ -3191,23 +3165,15 @@
       "forward_unavailable": "此伺服器不允許轉寄。篩選規則中的轉寄動作不會生效。",
       "reject_message": "拒絕留言",
       "reject_placeholder": "您的郵件已被拒絕",
-      "label_name": "標籤名稱",
       "label_placeholder": "選取標籤",
       "header_name": "標頭名稱",
       "condition_value": "條件值",
       "header_placeholder": "例如，X-Mailing-List",
       "size_bytes": "大小（以位元組為單位）",
-      "system_managed": "系統管理的規則",
       "opaque_warning": "此指令碼是在視覺化建構工具之外編輯的。目前只能使用原始 Sieve 編輯器。",
       "open_sieve_editor": "開啟原始 Sieve 編輯器",
       "fetch_error": "無法載入篩選規則",
-      "expanded_view": "展開檢視",
-      "show_rule_details": "顯示每條規則的條件和動作",
-      "expanded_view_description": "顯示包含詳細條件與動作區塊的篩選規則",
-      "if": "如果",
       "then": "然後",
-      "match_all_conditions": "全部符合",
-      "match_any_condition": "任一符合",
       "and": "且",
       "or": "或",
       "cancel": "取消",
@@ -3227,11 +3193,6 @@
       "validation_action_reject": "請輸入退信訊息",
       "validation_header_name": "標頭名稱只能包含字母 A-Z、數字、連字號和底線",
       "validation_regex": "此正規表示式無效",
-      "templates_section": "從範本開始",
-      "template_newsletters": "將訂閱郵件移至信件匣",
-      "template_receipts": "自動封存收據",
-      "template_important": "標示重要郵件",
-      "template_notifications": "篩選通知",
       "sieve_editor": {
         "title": "Sieve 指令碼編輯器",
         "warning": "編輯原始 Sieve 指令碼可能導致視覺化規則編輯失效。這裡的變更會覆寫視覺化建構工具。",
@@ -3246,11 +3207,11 @@
         "overwrite_message": "此指令碼已不包含您在視覺化編輯器中建立的規則。儲存後這些規則將被取代，且無法復原。",
         "validation_failed": "驗證請求失敗"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# 個條件} other {# 個條件}}",
-        "actions_count": "{count, plural, one {# 個動作} other {# 個動作}}"
-      },
-      "origin_external": "外部",
+      "and_more": "以及另外 {count} 個",
+      "script_rule": "以指令碼撰寫",
+      "made_elsewhere": "在其他應用程式中建立",
+      "show_script": "顯示指令碼",
+      "script_mode_title": "你的篩選器是一段指令碼",
       "managed_by_tooltip": "由 {source} 管理。請在該應用程式中編輯，或使用原始 Sieve 編輯器。",
       "server_rules": "伺服器規則",
       "server_rules_description": "這些規則由您的郵件服務商新增，會在您的篩選器之前執行，無法在此變更。",
@@ -3271,7 +3232,6 @@
       "suggest_cc": "副本 {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "日期範圍",
       "period_start": "開始日期",
       "period_end": "結束日期",
       "validation_period_order": "結束日期必須晚於開始日期",
@@ -3317,7 +3277,28 @@
         "trash_confirm": "{count, plural, other {這會將 # 封現有郵件移到垃圾桶。}}",
         "trash_confirm_partial": "{count, plural, =0 {這會將所有符合規則的現有郵件移到垃圾桶。} other {這會將至少 # 封現有郵件移到垃圾桶。}}",
         "trash_button": "儲存並移到垃圾桶",
-        "delivered_to_new_only": "此規則只適用於新郵件。已投遞的郵件不會保留其投遞地址。"
+        "delivered_to_new_only": "此規則只適用於新郵件。已投遞的郵件不會保留其投遞地址。",
+        "pick_question": "要如何處理部分新郵件？",
+        "intent_move": "將郵件移到資料夾",
+        "intent_move_hint": "例如把電子報移到「電子報」",
+        "intent_tag": "為某個主題的郵件加標籤",
+        "intent_tag_hint": "依主旨中的字詞",
+        "intent_star": "為重要聯絡人的郵件加星號",
+        "intent_star_hint": "讓它在清單中更醒目",
+        "intent_read": "將郵件標為已讀",
+        "intent_read_hint": "收到後不算新郵件",
+        "intent_forward": "將郵件轉寄到其他地址",
+        "intent_forward_hint": "可選擇是否保留副本",
+        "intent_delete": "刪除某位寄件者的郵件",
+        "intent_delete_hint": "進入垃圾桶，而不是收件匣",
+        "intent_other": "其他",
+        "intent_other_hint": "自由組合條件和動作",
+        "what_happens": "執行的動作",
+        "which_mail": "哪些郵件",
+        "add_action": "新增動作",
+        "remove_action": "移除{action}",
+        "more_options": "更多選項",
+        "back": "返回"
       }
     },
     "templates": {
@@ -3874,7 +3855,6 @@
   },
   "setup": {
     "title": "Bulwark Webmail 設定",
-    "subtitle": "在瀏覽器中設定你的網頁郵件執行個體。",
     "loading": "載入中…",
     "back": "返回",
     "next": "下一步",
@@ -3882,18 +3862,24 @@
     "show": "顯示",
     "hide": "隱藏",
     "remove": "移除",
-    "on": "開",
-    "off": "關",
     "dismiss": "關閉",
     "unknown_error": "未知的錯誤",
     "steps": {
-      "welcome": "歡迎",
-      "server": "伺服器",
-      "auth": "驗證",
-      "security": "安全性",
-      "logging": "記錄",
-      "branding": "品牌",
-      "review": "檢查"
+      "server": "郵件伺服器",
+      "auth": "登入",
+      "password": "管理員密碼"
+    },
+    "more": {
+      "title": "更多設定",
+      "secret_own": "自訂工作階段密鑰",
+      "logs": "日誌為 {format} 格式，等級 {level}",
+      "branding_default": "Bulwark 品牌",
+      "branding_custom": "自訂品牌",
+      "sync_off": "設定同步已關閉",
+      "telemetry_on": "使用統計已開啟",
+      "locked": "設定已鎖定",
+      "save_failed": "無法儲存{section}：{reason}",
+      "secret_too_short": "工作階段密鑰至少需要 {count} 個字元。請重新產生或貼上更長的密鑰。"
     },
     "read_only": {
       "title": "設定為唯讀",
@@ -3935,7 +3921,6 @@
       "continue": "繼續"
     },
     "server": {
-      "title": "伺服器",
       "subtitle": "你的郵件所在之處。",
       "app_name": "應用程式名稱",
       "url_label": "JMAP 伺服器 URL",
@@ -3983,7 +3968,6 @@
       "stalwart_hint": "新增「安全」頁面（密碼、雙重驗證與應用程式密碼）及復原已刪除項目。在其他伺服器上啟用也沒有問題。"
     },
     "auth": {
-      "title": "驗證",
       "subtitle": "密碼登入隨時可用。OAuth/OIDC 為選用。",
       "oauth": "啟用 OAuth2 / OpenID Connect",
       "oauth_only": "僅限 OAuth（隱藏密碼表單）",
@@ -4050,39 +4034,6 @@
       "url_placeholder": "https://… 或 /branding/file.svg"
     },
     "review": {
-      "title": "快完成了",
-      "subtitle": "檢查設定，選擇管理員密碼並套用。",
-      "server": "伺服器",
-      "app_name": "應用程式名稱",
-      "jmap_server": "JMAP 伺服器",
-      "additional": "其他伺服器",
-      "additional_count": "已設定 {count} 台",
-      "additional_auto_pick": "已設定 {count} 台 · 依網域選擇",
-      "stalwart": "Stalwart 功能",
-      "auth": "驗證",
-      "method": "方式",
-      "oauth_only": "僅 OAuth",
-      "password_oauth": "密碼 + OAuth",
-      "password_only": "僅密碼",
-      "client_id": "OAuth 用戶端 ID",
-      "security": "安全性",
-      "secret": "工作階段密鑰",
-      "configured": "已設定",
-      "not_set": "未設定",
-      "remember_me": "記住我",
-      "available": "可用",
-      "disabled": "已停用",
-      "sync": "設定同步",
-      "needs_secret": "需要工作階段密鑰",
-      "telemetry": "匿名遙測",
-      "logging": "記錄",
-      "format": "格式",
-      "level": "層級",
-      "branding": "品牌",
-      "customizations": "自訂項目",
-      "custom_assets": "已設定自訂檔案",
-      "defaults": "使用預設值",
-      "company": "公司名稱",
       "password_title": "選擇管理員密碼",
       "password_hint": "你將用它在 <code>{path}</code> 登入。至少 8 個字元。",
       "new_password": "新密碼",
@@ -4381,45 +4332,13 @@
     "back_to_reply": "返回回覆"
   },
   "identities": {
-    "modal_title": "管理寄件身分",
-    "create_new": "建立新的寄件身分",
-    "edit_identity": "編輯寄件身分",
-    "delete_confirm": "要刪除此寄件身分嗎？此動作無法復原。",
-    "cannot_delete": "無法刪除此寄件身分",
-    "primary_identity": "主要",
-    "set_as_primary": "設為主要",
-    "no_identities": "找不到寄件身分",
-    "display": {
-      "reply_to": "回覆地址：",
-      "bcc": "密件副本：",
-      "signature": "簽名檔：",
-      "preview": "預覽："
-    },
     "validation_errors": {
-      "invalid_emails": "無效電子郵件地址：{emails}",
-      "unknown_error": "未知錯誤"
+      "invalid_emails": "無效電子郵件地址：{emails}"
     },
     "form": {
-      "name_label": "顯示名稱",
-      "name_placeholder": "例如，工作信箱、個人信箱",
-      "name_required": "名稱為必填欄位",
       "email_label": "電子郵件地址",
       "email_placeholder": "your.email@example.com",
-      "email_required": "電子郵件地址為必填欄位",
-      "email_invalid": "請輸入有效的電子郵件地址",
-      "email_immutable": "寄件身分建立後，無法變更電子郵件地址",
-      "reply_to_label": "回覆地址（選填）",
-      "reply_to_placeholder": "reply@example.com",
-      "bcc_label": "自動密件副本（選填）",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "純文字簽名檔",
-      "html_signature_label": "HTML 簽名檔",
-      "signature_byte_counter": "{bytes} / {max} 位元組",
-      "signature_byte_limit_reached": "已達伺服器限制",
-      "save": "儲存寄件身分",
-      "cancel": "取消",
-      "creating": "正在建立…",
-      "updating": "正在更新…"
+      "cancel": "取消"
     },
     "sub_address": {
       "button_tooltip": "使用子地址",
@@ -4444,9 +4363,7 @@
       "identity_name": "使用寄件身分傳送：{name}",
       "identity_short": "透過 {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "刪除",
-    "delete_confirm_title": "刪除寄件身分"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "傳送時加入",
@@ -4776,13 +4693,10 @@
     "form": {
       "create_title": "新聯絡人",
       "edit_title": "編輯聯絡人",
-      "section_address_book": "通訊錄",
       "select_address_book": "通訊錄",
-      "section_identity": "姓名與身分",
       "contact_type": "聯絡人類型",
       "type_person": "個人",
       "type_organization": "組織",
-      "section_work": "工作與組織",
       "prefix": "稱謂",
       "prefix_placeholder": "博士、先生、女士",
       "given_name": "名",
@@ -4814,8 +4728,9 @@
       "job_title_placeholder": "例如，軟體工程師",
       "role": "角色",
       "role_placeholder": "例如，團隊負責人",
-      "addresses": "地址",
       "add_address": "新增地址",
+      "address": "地址",
+      "save_to": "儲存到",
       "street": "街道",
       "city": "城市",
       "region": "州／地區",
@@ -4848,7 +4763,6 @@
       "category_add": "新增",
       "note": "備註",
       "note_placeholder": "新增備註…",
-      "gender": "性別",
       "gender_sex": "性別",
       "gender_male": "男性",
       "gender_female": "女性",
@@ -4857,7 +4771,6 @@
       "gender_unknown": "未知",
       "gender_identity": "性別認同",
       "gender_identity_placeholder": "性別認同…",
-      "calendar": "行事曆",
       "calendar_uri": "行事曆 URL",
       "scheduling_uri": "排程 URL",
       "freebusy_uri": "空閒／忙碌 URL",
@@ -4883,7 +4796,6 @@
       "delete": "刪除",
       "upload_photo": "上傳照片",
       "remove_photo": "移除照片",
-      "photo_hint": "JPG 或 PNG，最大 10 MB。圖片會自動調整大小。",
       "photo_too_large": "圖片太大（上限 10 MB）",
       "photo_invalid": "圖片檔案無效",
       "change_photo": "變更",
@@ -4941,7 +4853,6 @@
     "bulk": {
       "selected": "{count, plural, one {已選取 1 項} other {已選取 # 項}}",
       "select_all": "全部選取",
-      "delete": "刪除",
       "delete_confirm": "刪除{count, plural, one {1 位聯絡人} other {# 位聯絡人}}？",
       "deleted": "{count, plural, one {已刪除 1 位聯絡人} other {已刪除 # 位聯絡人}}",
       "add_to_group": "新增至群組",
@@ -4950,7 +4861,6 @@
       "adding_contacts": "正在新增{count, plural, one {1 位聯絡人} other {# 位聯絡人}}",
       "moving_contacts": "正在移動{count, plural, one {1 位聯絡人} other {# 位聯絡人}}",
       "added_to_group": "聯絡人已新增至群組",
-      "export": "匯出",
       "clear": "清除選取"
     },
     "toast": {
@@ -5127,7 +5037,6 @@
       "end_date": "結束日期",
       "start_time": "開始時間",
       "end_time": "結束時間",
-      "all_day_event": "全天活動",
       "calendar_select": "行事曆",
       "show_as": "顯示為",
       "show_as_busy": "忙碌",
@@ -5153,11 +5062,12 @@
       "cancel": "取消",
       "color": "顏色",
       "expand": "展開",
-      "restore_size": "還原"
+      "restore_size": "還原",
+      "find_a_time": "尋找時間",
+      "description_example": "議程、連結、備註"
     },
     "participants": {
       "availability": {
-        "title": "空閒狀態",
         "free": "有空",
         "busy": "忙碌",
         "tentative": "暫定",
@@ -5165,7 +5075,9 @@
         "unknown": "不是此伺服器上的使用者",
         "error": "無法檢查",
         "checking": "檢查中…",
-        "unavailable_on_server": "此伺服器不提供空閒／忙碌資訊"
+        "unavailable_on_server": "此伺服器不提供空閒／忙碌資訊",
+        "busy_at": "忙碌 {time}",
+        "tentative_at": "暫定 {time}"
       },
       "title": "參與者",
       "add": "新增參與者",
@@ -5706,7 +5618,7 @@
     "caldav_title": "其他應用程式使用的地址 (CalDAV)",
     "caldav_hint": "在 Thunderbird、Apple 行事曆或 DAVx⁵ 中加入此地址即可同步行事曆。",
     "caldav_shared_by": "{name} 分享：",
-    "freebusy_description": "分享對象能看到你何時忙碌，看不到活動內容。「建議時間」會用到它。"
+    "freebusy_description": "分享對象能看到你何時忙碌，看不到活動內容。「尋找時間」會用到它。"
   },
   "ux_p2_pim_cal": {
     "task_list_label": "清單",
@@ -5820,7 +5732,7 @@
     "error": "無法共用你的忙碌/空閒時間，請再試一次。",
     "group_label": "群組",
     "title": "忙碌/空閒",
-    "description": "群組中的同事能看到你何時忙碌，看不到活動內容。「建議時間」會用到它。"
+    "description": "群組中的同事能看到你何時忙碌，看不到活動內容。「尋找時間」會用到它。"
   },
   "ux_pim_cimport": {
     "file_hint": "按一下以選取 vCard 或 CSV 檔案",
@@ -5905,42 +5817,33 @@
     "undo_failed": "無法完全復原合併。"
   },
   "find_time": {
-    "suggest": "建議時間",
     "searching": "正在尋找空閒時間",
-    "slots_title": "Bulwark 能查到的所有人都有空",
     "slot": "{day} {start} 至 {end}",
     "none": "未來 10 個工作天內沒有空閒時間。",
-    "picked": "活動已移到 {slot}",
     "rate_limited": "過去一分鐘內查詢過多，請一分鐘後再試。",
     "unavailable": "此伺服器不提供忙碌/空閒資訊，Bulwark 無法建議時間。",
-    "not_checked": "未檢查：",
-    "not_checked_item": "{who}：{reason}",
     "reason_external": "組織外部",
     "reason_unknown": "忙碌時間未知",
     "reason_not_found": "在此伺服器上找不到",
     "reason_error": "無法檢查",
     "unknown_note": "Bulwark 只能看到與你共用的行事曆中的忙碌時間。對這些人，它無法區分有空和未共用。",
     "directory_off": "Bulwark 無法在此伺服器上查詢使用者。管理員可以在 Stalwart 中開啟目錄查詢。",
-    "not_looked_up": "無法查詢此地址",
-    "found": "找到的空閒時間：{count}",
-    "optional_ignored": "不計入選擇性與會者的忙碌時間。"
+    "not_looked_up": "無法查詢此地址"
   },
   "scheduling_assistant": {
-    "open": "空閒狀態…",
     "title": "空閒狀態",
-    "description": "點選格線或拖曳活動即可移動。拖曳其結尾可變更時長。",
-    "previous_day": "前一天",
-    "next_day": "後一天",
     "you": "你",
-    "everyone": "所有參與者",
-    "optional": "選擇性",
     "event": "活動：{time}",
     "keyboard_hint": "方向鍵每次將活動移動 15 分鐘。按住 Shift 則變更時長。",
-    "use_time": "使用此時間",
     "loading": "正在載入忙碌時間…",
-    "outside_hours": "工作時間以外",
-    "everyone_free": "所有人都有空",
-    "not_checked": "不明"
+    "you_busy": "你在 {time} 有安排。",
+    "you_maybe": "你在 {time} 可能有安排。",
+    "person_busy": "{name} 在 {time} 有安排。",
+    "person_maybe": "{name} 在 {time} 可能有安排。",
+    "all_free": "此時所有人都有空。",
+    "free_at": "所有人都有空的時間：<times></times>",
+    "none_free": "這一天沒有所有人都有空的時間。",
+    "find_next": "尋找下一個空閒時間"
   },
   "share_notifications": {
     "someone": "有人",
@@ -6321,6 +6224,7 @@
     "migration_title": "正在更新您的檔案…",
     "migration_description": "正在將資料夾與檔案整理成正確結構。這只會執行一次。",
     "new": "新增",
+    "upload": "上傳",
     "my_files": "我的檔案",
     "folders": "資料夾",
     "files_heading": "檔案",
@@ -6332,7 +6236,6 @@
     "sidebar_hint": "將資料夾加入我的最愛或開啟檔案後，就能在這裡找到它們。",
     "breadcrumbs": "資料夾路徑",
     "show_path": "顯示路徑中隱藏的資料夾",
-    "selection_actions": "所選項目的動作",
     "selected_count": "{count, plural, other {已選取 # 個}}",
     "clear_selection": "取消選取",
     "select_all": "全選",
@@ -7550,6 +7453,9 @@
     "title": "命令面板",
     "open": "開啟命令面板",
     "placeholder": "輸入命令",
+    "placeholder_folders": "輸入指令或資料夾",
+    "group_general": "一般",
+    "in_place": "位於 {name}",
     "no_results": "沒有相符的命令",
     "go_to": "前往{name}",
     "go_to_settings_page": "前往{name}設定",
@@ -8104,33 +8010,39 @@
     },
     "addresses": {
       "description": "你可以用來寄信的地址,每個地址都有自己的名稱和簽名。",
-      "label": "你的地址",
-      "count": "{count, plural, =0 {還沒有地址} other {# 個地址}}",
-      "manage": "編輯地址…",
-      "modal_title": "你的電子郵件地址",
+      "title": "地址和簽名",
+      "offer_label": "用於新郵件",
+      "offer_hint": "關閉後：只在回覆寄到此地址的郵件時使用。",
+      "reply_to": "回覆地址",
+      "reply_to_placeholder": "與寄件者相同",
+      "bcc": "一律密件副本給",
+      "bcc_placeholder": "無",
+      "default_label": "預設地址",
+      "default_is": "這是你的預設地址",
+      "default_set": "設為預設",
+      "delete": "刪除地址",
+      "delete_message": "你將無法再從 {address} 寄信。",
+      "cannot_delete": "此地址由伺服器管理，無法刪除。",
+      "delete_failed": "無法刪除地址。請再試一次。",
+      "add_failed": "無法新增地址。{reason}",
+      "save_failed": "無法儲存變更。請再試一次。",
+      "filter": "篩選地址",
+      "none": "還沒有可以寄信的地址。",
       "add": "新增地址",
-      "edit": "編輯地址",
       "added": "已新增地址。",
       "saved": "已儲存地址。",
       "deleted": "已刪除地址。",
-      "delete_title": "要刪除這個地址嗎?",
-      "offer_new_mail": "用於新郵件。關閉後：只在回覆寄到此地址的郵件時使用。",
-      "offer_new_mail_named": "將 {address} 用於新郵件"
+      "delete_title": "要刪除這個地址嗎?"
     },
     "signatures": {
       "title": "簽名",
-      "description": "加在你所寫郵件的結尾。每個地址都有自己的簽名，或使用另一個地址的簽名。",
+      "link_description": "每個地址都有自己的簽名，在「帳號」頁面。",
       "saved": "已儲存簽名。",
       "error": "無法儲存簽名。請再試一次。",
-      "no_addresses": "還沒有可以寄信的地址。",
       "use_label": "簽名",
       "own": "自己的簽名",
       "same_as": "與 {address} 相同",
-      "shared_note": "使用 {address} 的簽名。請在那裡編輯。",
-      "edit": "編輯",
-      "done": "完成",
-      "filter": "篩選地址",
-      "empty": "無簽名"
+      "shared_note": "使用 {address} 的簽名。請在那裡編輯。"
     },
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",
@@ -8795,7 +8707,6 @@
         "system": "系統"
       },
       "labels": {
-        "dashboard": "總覽",
         "settings": "伺服器",
         "auth": "驗證",
         "branding": "品牌",
@@ -8821,7 +8732,6 @@
         "logs": "稽核記錄"
       },
       "descriptions": {
-        "dashboard": "這個 Bulwark 正在執行的內容與需要注意的事項",
         "settings": "這個 Bulwark 的連線方式與登入頁面提供的內容",
         "auth": "OAuth、單一登入、管理員存取權與工作階段安全性",
         "branding": "標誌、色彩與公司資訊，必要時可依網域分別設定",
@@ -8971,7 +8881,26 @@
       "read_only_body": "已設定 ADMIN_CONFIG_READONLY，因此您可以在此檢視設定，但無法儲存變更。請改為在掛載的設定檔或環境中變更。",
       "pending_approvals": "{count, plural, other {# 個外掛程式等待核准}}",
       "loading_panel": "正在載入管理面板…",
-      "auth_failed": "管理員驗證失敗"
+      "auth_failed": "管理員驗證失敗",
+      "state_not_set": "未設定",
+      "state_password": "密碼",
+      "state_none": "無",
+      "state_servers": "{count, plural, other {# 個伺服器}}",
+      "state_waiting": "{count} 個待核准",
+      "state_expired": "已過期",
+      "state_days_left": "{count, plural, other {剩餘 # 天}}",
+      "state_invalid": "無效",
+      "attention_jmap_title": "目前還沒有人能登入",
+      "attention_jmap_body": "請在下方輸入 JMAP 伺服器 URL。這是你的 Stalwart 或其他 JMAP 伺服器的位址。",
+      "state_up_to_date": "已是最新版本",
+      "state_update": "v{version} 可用",
+      "attention_session_secret": "SESSION_SECRET 未設定或使用預設值。工作階段不安全。",
+      "attention_admin_password": "ADMIN_PASSWORD 仍設定在環境變數中。雜湊已安全儲存，請將其移除。",
+      "licence_attention": "授權:{parts}。不會關閉任何功能。",
+      "licence_expired": "已過期",
+      "licence_ends_in": "{count, plural, other {# 天後到期}}",
+      "licence_over": "{count, plural, other {超出授權 # 位使用者}}",
+      "licence_sync_failed": "上次同步失敗"
     },
     "common": {
       "revert": "還原為預設值",
@@ -8982,42 +8911,6 @@
       "unsaved_changes": "未儲存的變更",
       "discard": "捨棄",
       "save_changes": "儲存變更"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET 未設定或使用預設值。工作階段不安全。",
-      "warning_admin_password": "ADMIN_PASSWORD 仍設定在環境變數中。雜湊已安全儲存，請將其移除。",
-      "accounts": "帳號",
-      "active_this_week": "本週活躍 {count} 個",
-      "plugins": "外掛程式",
-      "awaiting_approval": "{count} 個等待核准",
-      "themes": "主題",
-      "version": "版本",
-      "up_to_date": "已是最新版本",
-      "update_available": "v{version} 可用",
-      "server": "伺服器",
-      "application": "應用程式",
-      "storage": "儲存空間",
-      "storage_local": "此伺服器上的本機檔案",
-      "storage_unreachable": "共用儲存空間，無法連線",
-      "storage_shared": "{count, plural, other {共用儲存空間，過去一分鐘內有 # 個執行個體回報}}",
-      "jmap_server": "JMAP 伺服器",
-      "last_login": "上次管理員登入",
-      "never": "從未",
-      "settings_sync": "設定同步",
-      "settings_sync_description": "跨裝置同步使用者設定",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth 驗證提供者",
-      "stalwart": "Stalwart 整合",
-      "stalwart_description": "Stalwart 郵件伺服器功能",
-      "recent_activity": "最近活動",
-      "no_activity": "尚無活動記錄",
-      "all_entries": "所有項目",
-      "licence_attention": "授權:{parts}。不會關閉任何功能。",
-      "licence_expired": "已過期",
-      "licence_ends_in": "{count, plural, other {# 天後到期}}",
-      "licence_over": "{count, plural, other {超出授權 # 位使用者}}",
-      "licence_sync_failed": "上次同步失敗",
-      "open_licence": "開啟授權"
     },
     "org": {
       "applies_to": "適用於",

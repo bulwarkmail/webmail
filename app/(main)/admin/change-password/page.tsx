@@ -59,7 +59,7 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="max-w-md">
-      <AdminPageHeader title="Change password" description="The password for this admin panel. At least 8 characters." back={{ href: '/admin', label: 'Overview' }} />
+      <AdminPageHeader title="Change password" description="The password for this admin panel. At least 8 characters." back={{ href: '/admin', label: 'Admin' }} />
 
 
       <form onSubmit={handleSubmit} className="space-y-4">

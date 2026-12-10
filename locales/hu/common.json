@@ -1151,6 +1151,8 @@
     "attach_from_device": "Feltöltés erről az eszközről",
     "templates_menu": "Sablonok",
     "insert_template": "Sablon beszúrása…",
+    "signature": "Aláírás",
+    "insert_signature": "Aláírás beszúrása",
     "options": "Beállítások",
     "tags": "Címkék",
     "option_plain_text": "Egyszerű szöveg",
@@ -1393,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Megnyitás",
     "reply_type": "Válasz típusa: {kind}",
-    "resize_reply": "Válasz átméretezése",
     "fields_menu": "További mezők"
   },
   "confirm_dialog": {
@@ -1468,15 +1469,6 @@
     "email_tagged": "E-mail címkézve",
     "emails_tagged": "{count} e-mail címkézve",
     "tag_failed": "Címkézés sikertelen",
-    "identity_created": "Identitás létrehozva",
-    "identity_updated": "Identitás frissítve",
-    "identity_deleted": "Identitás törölve",
-    "identity_set_primary": "Elsődleges identitás frissítve",
-    "identity_create_failed": "Nem sikerült létrehozni az identitást: {error}",
-    "identity_update_failed": "Nem sikerült frissíteni az identitást: {error}",
-    "identity_delete_failed": "Nem sikerült törölni az identitást: {error}",
-    "identity_unauthorized": "Nem vagy jogosult erről az e-mail címről küldeni",
-    "identity_not_found": "Identitás nem található",
     "vacation_saved": "Távolléti beállítások elmentve",
     "vacation_save_failed": "Nem sikerült menteni a távolléti beállításokat",
     "filters_saved": "Szűrők elmentve",
@@ -1801,16 +1793,8 @@
         "description": "Fiókválasztó elrejtése a mappa oldalsáv tetején. A fiókokat továbbra is válthatod az alsó navigációs sávból."
       },
       "sidebar_account_switcher": {
-        "label": "Fiókváltó az oldalsáv tetején",
-        "description": "A fiókváltó a mappák fölött, a kerek Új levél gomb pedig az üzenetlista fölött jelenik meg. Kikapcsolva az Új levél gomb kerül a mappák fölé."
-      },
-      "compose_placement": {
-        "label": "Új levél gomb",
-        "description": "Hol van az Új levél gomb számítógépen. Telefonon mindig az üzenetlista fölött van.",
-        "floating": "Az üzenetlista fölött",
-        "sidebar": "A mappasáv tetején",
-        "rail": "A navigációs sáv tetején"
-      },
+        "label": "Fiókváltó az oldalsáv tetején"
+      },
       "show_rail_account_list": {
         "label": "Fiók avatárok mutatása a navigációs sávon",
         "description": "Egyedi fiókkörök megjelenítése a navigációs sáv alján a gyors váltáshoz, kijelentkezés gombbal alatta."
@@ -2219,7 +2203,7 @@
       },
       "reply_under_message": {
         "label": "Válaszok az üzenet alatt",
-        "description": "A válasz vagy továbbítás a saját üzenete alatt nyílik meg, amely fölötte olvasható marad. Kikapcsolva egy új üzenethez hasonlóan a teljes olvasóablakot elfoglalja."
+        "description": "A válasz vagy továbbítás a saját üzenete alatt nyílik meg, amely fölötte egy sorra csukódik össze. Kikapcsolva egy új üzenethez hasonlóan a teljes olvasóablakot elfoglalja."
       },
       "quick_reply": {
         "label": "Gyors válasz",
@@ -2287,6 +2271,10 @@
       "always_collapse_quotes": {
         "label": "Idézett szöveg összecsukása mindig",
         "description": "Az idézett szöveget a ••• mögé rejti akkor is, ha válasz vagy aláírás követi. Kikapcsolva csak az üzenet végén álló idézet csukódik össze."
+      },
+      "show_conversation": {
+        "label": "A teljes beszélgetés megjelenítése",
+        "description": "Az üzenetet a beszélgetés többi üzenetével együtt nyitja meg. Kikapcsolva csak a megnyitott üzenet látható."
       },
       "external_content": {
         "label": "Külső tartalom",
@@ -2529,9 +2517,6 @@
         "title": "Velem megosztva",
         "description": "Csoportos és megosztott fiókok, amelyeket kezelhet. Válasszon egyet a szűrői, távolléti válasza, naptárai és névjegyei szerkesztéséhez.",
         "shared_label": "Megosztott fiók"
-      },
-      "sections": {
-        "addresses": "E-mail-címek"
       }
     },
     "security": {
@@ -2760,19 +2745,9 @@
       }
     },
     "identities": {
-      "description": "Azon e-mail címek kezelése, amelyekről küldhetsz",
-      "identities_count": {
-        "label": "Azonosságaid",
-        "description": "Küldésre beállított e-mail címek",
-        "count_zero": "Nincs azonosság",
-        "count_one": "1 azonosság",
-        "count_other": "{count} azonosság"
-      },
-      "manage": "Azonosságok kezelése",
       "sub_addressing": {
         "label": "Alcímzés",
-        "description": "Címkék használata, mint pl. felhasználó+tag@domain.com a bejövő levelek rendezéséhez",
-        "learn_more": "További információk"
+        "description": "Címkék használata, mint pl. felhasználó+tag@domain.com a bejövő levelek rendezéséhez"
       }
     },
     "vacation": {
@@ -3179,7 +3154,6 @@
         "stop": "A későbbi szabályok ne fussanak"
       },
       "move_to_folder": "Mappa kiválasztása",
-      "copy_to_folder": "Mappa kiválasztása",
       "forward_to": "Továbbítás e-mail címre",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Másolat megtartása",
@@ -3187,23 +3161,15 @@
       "forward_unavailable": "Ez a kiszolgáló nem engedélyezi a továbbítást. A szűrőszabályok továbbítási műveletei nem lépnek érvénybe.",
       "reject_message": "Elutasító üzenet",
       "reject_placeholder": "Az e-mailed elutasításra került",
-      "label_name": "Címke neve",
       "label_placeholder": "Címke kiválasztása",
       "header_name": "Fejléc neve",
       "condition_value": "Feltétel értéke",
       "header_placeholder": "pl. X-Mailing-List",
       "size_bytes": "Méret bájtokban",
-      "system_managed": "Rendszer által kezelt szabály",
       "opaque_warning": "Ezt a szkriptet a vizuális szerkesztőn kívül szerkesztették. Csak nyers Sieve szerkesztés érhető el.",
       "open_sieve_editor": "Nyers Sieve szerkesztő megnyitása",
       "fetch_error": "Nem sikerült betölteni a szűrőket",
-      "expanded_view": "Részletes nézet",
-      "show_rule_details": "Minden szabály feltételeinek és műveleteinek megjelenítése",
-      "expanded_view_description": "Szűrőszabályok megjelenítése részletes feltétel- és műveletblokkokkal",
-      "if": "Ha",
       "then": "Akkor",
-      "match_all_conditions": "minden feltétel teljesül",
-      "match_any_condition": "bármelyik feltétel teljesül",
       "and": "és",
       "or": "vagy",
       "cancel": "Mégse",
@@ -3223,11 +3189,6 @@
       "validation_action_reject": "Adja meg az elutasító üzenetet",
       "validation_header_name": "A fejlécnevek csak az A-Z betűket, számjegyeket, kötőjeleket és aláhúzásjeleket tartalmazhatják",
       "validation_regex": "Ez a reguláris kifejezés érvénytelen",
-      "templates_section": "Kezdés sablonból",
-      "template_newsletters": "Hírlevelek áthelyezése mappába",
-      "template_receipts": "Nyugták automatikus archiválása",
-      "template_important": "Fontos e-mailek megjelölése",
-      "template_notifications": "Értesítések szűrése",
       "sieve_editor": {
         "title": "Sieve szkript szerkesztő",
         "warning": "A nyers Sieve szkript szerkesztése megszakíthatja a vizuális szabályszerkesztést. Az itt végzett módosítások felülírják a vizuális szerkesztőt.",
@@ -3242,11 +3203,11 @@
         "overwrite_message": "Ez a szkript már nem tartalmazza a vizuális szerkesztőben létrehozott szabályokat. Mentéskor felülírja őket, és ez nem vonható vissza.",
         "validation_failed": "Ellenőrzési kérés sikertelen"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# feltétel} other {# feltétel}}",
-        "actions_count": "{count, plural, one {# művelet} other {# művelet}}"
-      },
-      "origin_external": "Külső",
+      "and_more": "és még {count}",
+      "script_rule": "Szkriptként írva",
+      "made_elsewhere": "Másik alkalmazásban készült",
+      "show_script": "Szkript megjelenítése",
+      "script_mode_title": "A szűrőid egy szkript",
       "managed_by_tooltip": "Kezeli: {source}. Szerkeszd az alkalmazásban, vagy használd a nyers Sieve szerkesztőt.",
       "server_rules": "Szerver szabályai",
       "server_rules_description": "Ezeket a levelezési szolgáltatód adta hozzá. A szűrőid előtt futnak, és itt nem módosíthatók.",
@@ -3267,7 +3228,6 @@
       "suggest_cc": "Másolat: {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Dátumtartomány",
       "period_start": "Kezdő dátum",
       "period_end": "Befejező dátum",
       "validation_period_order": "A befejező dátumnak a kezdő dátum után kell lennie",
@@ -3313,7 +3273,28 @@
         "trash_confirm": "{count, plural, one {Ez # meglévő üzenetet helyez át a Kukába.} other {Ez # meglévő üzenetet helyez át a Kukába.}}",
         "trash_confirm_partial": "{count, plural, =0 {Ez minden meglévő üzenetet, amelyre a szabály illik, áthelyez a Kukába.} other {Ez #+ meglévő üzenetet helyez át a Kukába.}}",
         "trash_button": "Mentés és áthelyezés a Kukába",
-        "delivered_to_new_only": "Ez a szabály csak az új levelekre vonatkozik. A kézbesített levél nem őrzi meg a címet, ahová kézbesítették."
+        "delivered_to_new_only": "Ez a szabály csak az új levelekre vonatkozik. A kézbesített levél nem őrzi meg a címet, ahová kézbesítették.",
+        "pick_question": "Mi történjen az új leveleid egy részével?",
+        "intent_move": "Levelek áthelyezése mappába",
+        "intent_move_hint": "Például hírlevelek a Hírlevelek mappába",
+        "intent_tag": "Levelek címkézése téma szerint",
+        "intent_tag_hint": "A tárgy szavai alapján",
+        "intent_star": "Fontos személy leveleinek csillagozása",
+        "intent_star_hint": "Hogy kitűnjenek a listában",
+        "intent_read": "Levelek olvasottnak jelölése",
+        "intent_read_hint": "Megérkeznek, de nem számítanak újnak",
+        "intent_forward": "Levelek továbbítása másik címre",
+        "intent_forward_hint": "Másolattal vagy anélkül",
+        "intent_delete": "Egy feladó leveleinek törlése",
+        "intent_delete_hint": "A kukába kerülnek, nem a beérkezők közé",
+        "intent_other": "Valami más",
+        "intent_other_hint": "Saját feltételek és műveletek kombinálása",
+        "what_happens": "Mi történik",
+        "which_mail": "Mely levelek",
+        "add_action": "Művelet hozzáadása",
+        "remove_action": "{action} eltávolítása",
+        "more_options": "További beállítások",
+        "back": "Vissza"
       }
     },
     "templates": {
@@ -3874,7 +3855,6 @@
   },
   "setup": {
     "title": "A Bulwark Webmail beállítása",
-    "subtitle": "Állítsa be a webmail-példányát a böngészőből.",
     "loading": "Betöltés…",
     "back": "Vissza",
     "next": "Tovább",
@@ -3882,18 +3862,24 @@
     "show": "Megjelenítés",
     "hide": "Elrejtés",
     "remove": "Eltávolítás",
-    "on": "Be",
-    "off": "Ki",
     "dismiss": "Bezárás",
     "unknown_error": "Ismeretlen hiba",
     "steps": {
-      "welcome": "Üdvözöljük",
-      "server": "Szerver",
+      "server": "Levelezőszerver",
       "auth": "Bejelentkezés",
-      "security": "Biztonság",
-      "logging": "Naplózás",
-      "branding": "Arculat",
-      "review": "Áttekintés"
+      "password": "Rendszergazdai jelszó"
+    },
+    "more": {
+      "title": "További beállítások",
+      "secret_own": "Saját munkamenet-titok",
+      "logs": "naplók {format} formában, {level} szinttől",
+      "branding_default": "Bulwark arculat",
+      "branding_custom": "saját arculat",
+      "sync_off": "beállítások szinkronizálása ki",
+      "telemetry_on": "használati statisztika be",
+      "locked": "konfiguráció zárolva",
+      "save_failed": "Nem sikerült menteni: {section}: {reason}",
+      "secret_too_short": "A munkamenet-titoknak legalább {count} karakter hosszúnak kell lennie. Hozza létre újra, vagy illesszen be egy hosszabbat."
     },
     "read_only": {
       "title": "A konfiguráció csak olvasható",
@@ -3935,7 +3921,6 @@
       "continue": "Folytatás"
     },
     "server": {
-      "title": "Szerver",
       "subtitle": "Ahol a levelei vannak.",
       "app_name": "Az alkalmazás neve",
       "url_label": "A JMAP-szerver URL-je",
@@ -3983,7 +3968,6 @@
       "stalwart_hint": "Hozzáadja a Biztonság oldalt (jelszó, kétlépcsős azonosítás és alkalmazásjelszavak) és a törölt elemek visszaállítását. Más szervereken is nyugodtan bekapcsolható."
     },
     "auth": {
-      "title": "Hitelesítés",
       "subtitle": "A jelszavas bejelentkezés mindig elérhető. Az OAuth/OIDC nem kötelező.",
       "oauth": "OAuth2 / OpenID Connect bekapcsolása",
       "oauth_only": "Csak OAuth (jelszó űrlap elrejtése)",
@@ -4050,39 +4034,6 @@
       "url_placeholder": "https://… vagy /branding/fajl.svg"
     },
     "review": {
-      "title": "Majdnem kész",
-      "subtitle": "Tekintse át a beállításokat, válasszon rendszergazdai jelszót, és alkalmazza.",
-      "server": "Szerver",
-      "app_name": "Az alkalmazás neve",
-      "jmap_server": "JMAP-szerver",
-      "additional": "További szerverek",
-      "additional_count": "{count} beállítva",
-      "additional_auto_pick": "{count} beállítva · tartomány szerinti választás",
-      "stalwart": "Stalwart-funkciók",
-      "auth": "Hitelesítés",
-      "method": "Módszer",
-      "oauth_only": "Csak OAuth",
-      "password_oauth": "Jelszó + OAuth",
-      "password_only": "Csak jelszó",
-      "client_id": "OAuth-ügyfélazonosító",
-      "security": "Biztonság",
-      "secret": "Munkamenet-titok",
-      "configured": "Beállítva",
-      "not_set": "Nincs megadva",
-      "remember_me": "Emlékezzen rám",
-      "available": "Elérhető",
-      "disabled": "Kikapcsolva",
-      "sync": "Beállítások szinkronizálása",
-      "needs_secret": "Munkamenet-titok szükséges",
-      "telemetry": "Névtelen telemetria",
-      "logging": "Naplózás",
-      "format": "Formátum",
-      "level": "Szint",
-      "branding": "Arculat",
-      "customizations": "Testreszabások",
-      "custom_assets": "Saját fájlok beállítva",
-      "defaults": "Alapértelmezések",
-      "company": "A cég neve",
       "password_title": "Válasszon rendszergazdai jelszót",
       "password_hint": "Ezzel jelentkezik be itt: <code>{path}</code>. Legalább 8 karakter.",
       "new_password": "Új jelszó",
@@ -4381,45 +4332,13 @@
     "back_to_reply": "Vissza a válaszhoz"
   },
   "identities": {
-    "modal_title": "Küldő azonosságok kezelése",
-    "create_new": "Új azonosság létrehozása",
-    "edit_identity": "Azonosság szerkesztése",
-    "delete_confirm": "Törlöd ezt az azonosságot? Ez nem vonható vissza.",
-    "cannot_delete": "Ez az azonosság nem törölhető",
-    "primary_identity": "Elsődleges",
-    "set_as_primary": "Beállítás elsődlegesként",
-    "no_identities": "Nincs azonosság",
-    "display": {
-      "reply_to": "Válaszcím:",
-      "bcc": "Titkos másolat:",
-      "signature": "Aláírás:",
-      "preview": "Előnézet:"
-    },
     "validation_errors": {
-      "invalid_emails": "Érvénytelen e-mailek: {emails}",
-      "unknown_error": "Ismeretlen hiba"
+      "invalid_emails": "Érvénytelen e-mailek: {emails}"
     },
     "form": {
-      "name_label": "Megjelenített név",
-      "name_placeholder": "pl. Munkahelyi e-mail, Személyes",
-      "name_required": "Név megadása kötelező",
       "email_label": "E-mail cím",
       "email_placeholder": "your.email@example.com",
-      "email_required": "E-mail megadása kötelező",
-      "email_invalid": "Kérjük, adj meg egy érvényes e-mail címet",
-      "email_immutable": "Az e-mail cím létrehozás után nem módosítható",
-      "reply_to_label": "Válaszcím (opcionális)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automatikus titkos másolat (opcionális)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Szöveges aláírás",
-      "html_signature_label": "HTML aláírás",
-      "signature_byte_counter": "{bytes} / {max} bájt",
-      "signature_byte_limit_reached": "Szerverkorlát elérve",
-      "save": "Azonosság mentése",
-      "cancel": "Mégse",
-      "creating": "Létrehozás...",
-      "updating": "Frissítés..."
+      "cancel": "Mégse"
     },
     "sub_address": {
       "button_tooltip": "Alcím használata",
@@ -4444,9 +4363,7 @@
       "identity_name": "Küldve azonossággal: {name}",
       "identity_short": "{name} néven",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Törlés",
-    "delete_confirm_title": "Azonosság törlése"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Küldéskor kerül hozzá",
@@ -4776,13 +4693,10 @@
     "form": {
       "create_title": "Új névjegy",
       "edit_title": "Névjegy szerkesztése",
-      "section_address_book": "Címjegyzék",
       "select_address_book": "Címjegyzék",
-      "section_identity": "Név és azonosság",
       "contact_type": "Névjegy típusa",
       "type_person": "Személy",
       "type_organization": "Szervezet",
-      "section_work": "Munka és szervezet",
       "prefix": "Előtag",
       "prefix_placeholder": "Dr., Úr., Mrs.",
       "given_name": "Keresztnév",
@@ -4814,8 +4728,9 @@
       "job_title_placeholder": "pl. Szoftvermérnök",
       "role": "Szerepkör",
       "role_placeholder": "pl. Csapatvezető",
-      "addresses": "Címek",
       "add_address": "Cím hozzáadása",
+      "address": "Cím",
+      "save_to": "Mentés ide",
       "street": "Utca",
       "city": "Város",
       "region": "Megye / Régió",
@@ -4848,7 +4763,6 @@
       "category_add": "Hozzáadás",
       "note": "Megjegyzések",
       "note_placeholder": "Megjegyzés hozzáadása...",
-      "gender": "Nem",
       "gender_sex": "Nem",
       "gender_male": "Férfi",
       "gender_female": "Nő",
@@ -4857,7 +4771,6 @@
       "gender_unknown": "Ismeretlen",
       "gender_identity": "Nem identitás",
       "gender_identity_placeholder": "Nem identitás...",
-      "calendar": "Naptár",
       "calendar_uri": "Naptár URL",
       "scheduling_uri": "Ütemezési URL",
       "freebusy_uri": "Szabad/elfoglalt URL",
@@ -4883,7 +4796,6 @@
       "delete": "Törlés",
       "upload_photo": "Fotó feltöltése",
       "remove_photo": "Fotó eltávolítása",
-      "photo_hint": "JPG vagy PNG, max 10 MB. Átméretezésre kerül.",
       "photo_too_large": "A kép túl nagy (max 10 MB)",
       "photo_invalid": "Érvénytelen képfájl",
       "change_photo": "Módosítás",
@@ -4941,7 +4853,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 kijelölve} other {# kijelölve}}",
       "select_all": "Összes kijelölése",
-      "delete": "Törlés",
       "delete_confirm": "Törlöd {count, plural, one {az 1 névjegyet} other {a # névjegyet}}?",
       "deleted": "{count, plural, one {1 névjegy törölve} other {# névjegy törölve}}",
       "add_to_group": "Hozzáadás a csoporthoz",
@@ -4950,7 +4861,6 @@
       "adding_contacts": "{count, plural, one {1 névjegy} other {# névjegy}} hozzáadása",
       "moving_contacts": "{count, plural, one {1 névjegy} other {# névjegy}} áthelyezése",
       "added_to_group": "Névjegyek hozzáadva a csoporthoz",
-      "export": "Exportálás",
       "clear": "Kijelölés megszüntetése"
     },
     "toast": {
@@ -5127,7 +5037,6 @@
       "end_date": "Befejező dátum",
       "start_time": "Kezdő idő",
       "end_time": "Befejező idő",
-      "all_day_event": "Egész napos esemény",
       "calendar_select": "Naptár",
       "show_as": "Megjelenítés",
       "show_as_busy": "Foglalt",
@@ -5153,11 +5062,12 @@
       "cancel": "Mégse",
       "color": "Szín",
       "expand": "Nagyítás",
-      "restore_size": "Eredeti méret"
+      "restore_size": "Eredeti méret",
+      "find_a_time": "Időpont keresése",
+      "description_example": "Napirend, linkek, jegyzetek"
     },
     "participants": {
       "availability": {
-        "title": "Elérhetőség",
         "free": "Szabad",
         "busy": "Foglalt",
         "tentative": "Feltételes",
@@ -5165,7 +5075,9 @@
         "unknown": "Nem felhasználó ezen a kiszolgálón",
         "error": "Nem sikerült ellenőrizni",
         "checking": "Ellenőrzés…",
-        "unavailable_on_server": "A szabad/foglalt információ nem érhető el ezen a szerveren"
+        "unavailable_on_server": "A szabad/foglalt információ nem érhető el ezen a szerveren",
+        "busy_at": "Foglalt {time}",
+        "tentative_at": "Feltételes {time}"
       },
       "title": "Résztvevők",
       "add": "Résztvevő hozzáadása",
@@ -5706,7 +5618,7 @@
     "caldav_title": "Cím más alkalmazásokhoz (CalDAV)",
     "caldav_hint": "Adja meg ezt a címet a Thunderbirdben, az Apple Naptárban vagy a DAVx⁵-ben a naptárak szinkronizálásához.",
     "caldav_shared_by": "Megosztotta: {name}",
-    "freebusy_description": "Akivel megoszt, látja, mikor foglalt, de az eseményeit nem. Az Időpontok javaslata ezt használja."
+    "freebusy_description": "Akivel megoszt, látja, mikor foglalt, de az eseményeit nem. Az Időpont keresése ezt használja."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -5820,7 +5732,7 @@
     "error": "Nem sikerült megosztani a szabad/foglalt időket. Próbálja újra.",
     "group_label": "Csoport",
     "title": "Szabad/foglalt",
-    "description": "A csoport tagjai látják, mikor foglalt, de az eseményeit nem. Az Időpontok javaslata ezt használja."
+    "description": "A csoport tagjai látják, mikor foglalt, de az eseményeit nem. Az Időpont keresése ezt használja."
   },
   "ux_pim_cimport": {
     "file_hint": "Kattintson egy vCard- vagy CSV-fájl kiválasztásához",
@@ -5905,42 +5817,33 @@
     "undo_failed": "Az egyesítést nem sikerült teljesen visszavonni."
   },
   "find_time": {
-    "suggest": "Időpontok javaslata",
     "searching": "Szabad időpontok keresése",
-    "slots_title": "Szabad mindenkinek, akit a Bulwark ellenőrizni tudott",
     "slot": "{day}, {start}–{end}",
     "none": "A következő 10 munkanapon nincs szabad idő.",
-    "picked": "Az esemény áthelyezve: {slot}",
     "rate_limited": "Túl sok lekérdezés az elmúlt percben. Próbálja újra egy perc múlva.",
     "unavailable": "A szabad/foglalt adatok ezen a szerveren nem érhetők el, ezért a Bulwark nem tud időpontot javasolni.",
-    "not_checked": "Nem ellenőrzött:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "a szervezetén kívül",
     "reason_unknown": "foglalt idők ismeretlenek",
     "reason_not_found": "nem található ezen a szerveren",
     "reason_error": "nem sikerült ellenőrizni",
     "unknown_note": "A Bulwark csak az Önnel megosztott naptárakban látja a foglalt időket. Ezeknél a személyeknél nem tudja megkülönböztetni a szabadot a nem megosztottól.",
     "directory_off": "A Bulwark ezen a szerveren nem tud személyeket keresni. A rendszergazda a Stalwartban bekapcsolhatja a címtár-lekérdezéseket.",
-    "not_looked_up": "A cím nem kereshető",
-    "found": "Talált szabad időpontok: {count}",
-    "optional_ignored": "A nem kötelező résztvevők foglalt idejei nem számítanak."
+    "not_looked_up": "A cím nem kereshető"
   },
   "scheduling_assistant": {
-    "open": "Elérhetőség…",
     "title": "Elérhetőség",
-    "description": "Kattintson a rácsra, vagy húzza az eseményt az áthelyezéshez. A végét húzva módosíthatja a hosszát.",
-    "previous_day": "Előző nap",
-    "next_day": "Következő nap",
     "you": "Ön",
-    "everyone": "Minden résztvevő",
-    "optional": "Nem kötelező",
     "event": "Esemény: {time}",
     "keyboard_hint": "A nyílbillentyűk 15 perccel mozgatják az eseményt. Shifttel a hosszát módosítják.",
-    "use_time": "Ez az időpont legyen",
     "loading": "Foglalt idők betöltése…",
-    "outside_hours": "Munkaidőn kívül",
-    "everyone_free": "Mindenki szabad",
-    "not_checked": "Ismeretlen"
+    "you_busy": "{time} között Ön foglalt.",
+    "you_maybe": "{time} között Ön talán foglalt.",
+    "person_busy": "{name} {time} között foglalt.",
+    "person_maybe": "{name} {time} között talán foglalt.",
+    "all_free": "Ebben az időpontban mindenki ráér.",
+    "free_at": "Mindenki ráér: <times></times>.",
+    "none_free": "Ezen a napon nincs olyan időpont, amikor mindenki ráér.",
+    "find_next": "Következő szabad időpont keresése"
   },
   "share_notifications": {
     "someone": "Valaki",
@@ -6321,6 +6224,7 @@
     "migration_title": "Fájlok frissítése…",
     "migration_description": "A mappák és fájlok a megfelelő struktúrába rendeződnek. Ez csak egyszer történik meg.",
     "new": "Új",
+    "upload": "Feltöltés",
     "my_files": "Saját fájlok",
     "folders": "Mappák",
     "files_heading": "Fájlok",
@@ -6332,7 +6236,6 @@
     "sidebar_hint": "Csillagozz meg mappákat és nyiss meg fájlokat, hogy itt megtaláld őket.",
     "breadcrumbs": "Mappa útvonala",
     "show_path": "Rejtett mappák megjelenítése az útvonalban",
-    "selection_actions": "Műveletek a kijelölt elemekkel",
     "selected_count": "{count, plural, one {1 kijelölve} other {# kijelölve}}",
     "clear_selection": "Kijelölés megszüntetése",
     "select_all": "Összes kijelölése",
@@ -7550,6 +7453,9 @@
     "title": "Parancspaletta",
     "open": "Parancspaletta megnyitása",
     "placeholder": "Írjon be egy parancsot",
+    "placeholder_folders": "Írjon be egy parancsot vagy mappát",
+    "group_general": "Általános",
+    "in_place": "itt: {name}",
     "no_results": "Nincs egyező parancs",
     "go_to": "Ugrás ide: {name}",
     "go_to_settings_page": "Ugrás ide: {name} beállításai",
@@ -8104,33 +8010,39 @@
     },
     "addresses": {
       "description": "A címek, amelyekről küldhet, mindegyik saját névvel és aláírással.",
-      "label": "Az Ön címei",
-      "count": "{count, plural, =0 {Még nincs cím} one {# cím} other {# cím}}",
-      "manage": "Címek szerkesztése…",
-      "modal_title": "Az Ön e-mail-címei",
+      "title": "Címek és aláírások",
+      "offer_label": "Új levelekhez",
+      "offer_hint": "Ki: csak az erre a címre küldött levelek megválaszolására.",
+      "reply_to": "Válaszcím",
+      "reply_to_placeholder": "Ugyanaz, mint a feladó",
+      "bcc": "Mindig titkos másolat ide",
+      "bcc_placeholder": "Senki",
+      "default_label": "Alapértelmezett cím",
+      "default_is": "Ez az alapértelmezett címed",
+      "default_set": "Legyen alapértelmezett",
+      "delete": "Cím törlése",
+      "delete_message": "Erről a címről többé nem küldhetsz: {address}.",
+      "cannot_delete": "Ezt a címet a szerver kezeli. Nem törölhető.",
+      "delete_failed": "A címet nem sikerült törölni. Próbáld újra.",
+      "add_failed": "A címet nem sikerült hozzáadni. {reason}",
+      "save_failed": "A módosítást nem sikerült menteni. Próbáld újra.",
+      "filter": "Címek szűrése",
+      "none": "Még nincs cím, amelyről küldhetne.",
       "add": "Cím hozzáadása",
-      "edit": "Cím szerkesztése",
       "added": "Cím hozzáadva.",
       "saved": "Cím mentve.",
       "deleted": "Cím törölve.",
-      "delete_title": "Törli ezt a címet?",
-      "offer_new_mail": "Felajánlás új levelekhez. Ki: csak az erre a címre küldött levelek megválaszolására.",
-      "offer_new_mail_named": "{address} felajánlása új levelekhez"
+      "delete_title": "Törli ezt a címet?"
     },
     "signatures": {
       "title": "Aláírások",
-      "description": "Az Ön által írt üzenetek végére kerül. Minden címnek saját aláírása van, vagy egy másik cím aláírását használja.",
+      "link_description": "Minden címnek saját aláírása van, a Fiók oldalon.",
       "saved": "Aláírás mentve.",
       "error": "Az aláírást nem sikerült menteni. Próbálja újra.",
-      "no_addresses": "Még nincs cím, amelyről küldhetne.",
       "use_label": "Aláírás",
       "own": "Saját aláírás",
       "same_as": "Ugyanaz, mint: {address}",
-      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti.",
-      "edit": "Szerkesztés",
-      "done": "Kész",
-      "filter": "Címek szűrése",
-      "empty": "Nincs aláírás"
+      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti."
     },
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",
@@ -8795,7 +8707,6 @@
         "system": "Rendszer"
       },
       "labels": {
-        "dashboard": "Áttekintés",
         "settings": "Szerver",
         "auth": "Hitelesítés",
         "branding": "Arculat",
@@ -8821,7 +8732,6 @@
         "logs": "Auditnapló"
       },
       "descriptions": {
-        "dashboard": "Mit futtat ez a Bulwark, és mi igényel figyelmet",
         "settings": "Hogyan kapcsolódik ez a Bulwark, és mit kínál a bejelentkezési oldal",
         "auth": "OAuth, egyszeri bejelentkezés, adminisztrátori hozzáférés és munkamenet-biztonság",
         "branding": "Logók, színek és cégadatok, szükség esetén tartományonként",
@@ -8971,7 +8881,26 @@
       "read_only_body": "Az ADMIN_CONFIG_READONLY be van állítva, ezért itt megtekintheti a beállításokat, de nem mentheti a módosításokat. Módosítsa őket inkább a csatolt konfigurációs fájlokban vagy a környezetben.",
       "pending_approvals": "{count, plural, one {# bővítmény jóváhagyásra vár} other {# bővítmény jóváhagyásra vár}}",
       "loading_panel": "Az adminisztrációs felület betöltése…",
-      "auth_failed": "Sikertelen adminisztrátori hitelesítés"
+      "auth_failed": "Sikertelen adminisztrátori hitelesítés",
+      "state_not_set": "Nincs megadva",
+      "state_password": "Jelszó",
+      "state_none": "Nincs",
+      "state_servers": "{count, plural, one {# szerver} other {# szerver}}",
+      "state_waiting": "{count} vár",
+      "state_expired": "Lejárt",
+      "state_days_left": "{count, plural, one {# nap van hátra} other {# nap van hátra}}",
+      "state_invalid": "Érvénytelen",
+      "attention_jmap_title": "Még senki sem tud bejelentkezni",
+      "attention_jmap_body": "Adja meg alább a JMAP-szerver URL-jét. Ez a Stalwart- vagy más JMAP-szervere címe.",
+      "state_up_to_date": "Naprakész",
+      "state_update": "v{version} elérhető",
+      "attention_session_secret": "A SESSION_SECRET nincs beállítva, vagy alapértelmezett értéket használ. A munkamenetek nem biztonságosak.",
+      "attention_admin_password": "Az ADMIN_PASSWORD még be van állítva a környezeti változókban. Távolítsa el, a hash már biztonságosan tárolva van.",
+      "licence_attention": "Licenc: {parts}. Semmi sem kapcsol ki.",
+      "licence_expired": "lejárt",
+      "licence_ends_in": "{count, plural, one {# nap múlva lejár} other {# nap múlva lejár}}",
+      "licence_over": "{count, plural, one {# felhasználóval több a licencelteknél} other {# felhasználóval több a licencelteknél}}",
+      "licence_sync_failed": "az utolsó szinkronizálás sikertelen"
     },
     "common": {
       "revert": "Visszaállítás alapértelmezettre",
@@ -8982,42 +8911,6 @@
       "unsaved_changes": "Nem mentett módosítások",
       "discard": "Elvetés",
       "save_changes": "Módosítások mentése"
-    },
-    "dashboard": {
-      "warning_session_secret": "A SESSION_SECRET nincs beállítva, vagy alapértelmezett értéket használ. A munkamenetek nem biztonságosak.",
-      "warning_admin_password": "Az ADMIN_PASSWORD még be van állítva a környezeti változókban. Távolítsa el, a hash már biztonságosan tárolva van.",
-      "accounts": "Fiókok",
-      "active_this_week": "{count} aktív ezen a héten",
-      "plugins": "Bővítmények",
-      "awaiting_approval": "{count} jóváhagyásra vár",
-      "themes": "Témák",
-      "version": "Verzió",
-      "up_to_date": "Naprakész",
-      "update_available": "v{version} elérhető",
-      "server": "Szerver",
-      "application": "Alkalmazás",
-      "storage": "Tárhely",
-      "storage_local": "Helyi fájlok ezen a szerveren",
-      "storage_unreachable": "Megosztott tár, nem érhető el",
-      "storage_shared": "{count, plural, one {Megosztott tár, # példány jelentkezett az elmúlt percben} other {Megosztott tár, # példány jelentkezett az elmúlt percben}}",
-      "jmap_server": "JMAP-szerver",
-      "last_login": "Utolsó adminisztrátori bejelentkezés",
-      "never": "Soha",
-      "settings_sync": "Beállítások szinkronizálása",
-      "settings_sync_description": "Felhasználói beállítások szinkronizálása az eszközök között",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth-hitelesítésszolgáltató",
-      "stalwart": "Stalwart-integráció",
-      "stalwart_description": "A Stalwart levelezőszerver funkciói",
-      "recent_activity": "Legutóbbi tevékenység",
-      "no_activity": "Még nincs rögzített tevékenység",
-      "all_entries": "Összes bejegyzés",
-      "licence_attention": "Licenc: {parts}. Semmi sem kapcsol ki.",
-      "licence_expired": "lejárt",
-      "licence_ends_in": "{count, plural, one {# nap múlva lejár} other {# nap múlva lejár}}",
-      "licence_over": "{count, plural, one {# felhasználóval több a licencelteknél} other {# felhasználóval több a licencelteknél}}",
-      "licence_sync_failed": "az utolsó szinkronizálás sikertelen",
-      "open_licence": "Licenc megnyitása"
     },
     "org": {
       "applies_to": "Érvényes erre",

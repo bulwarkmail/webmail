@@ -466,6 +466,12 @@ export function useMailShortcuts({
       else keyboardHandlers.onFocusSearch?.();
     },
     'all-inboxes': () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox),
+    // The account menu's open account, picked while "All accounts" is shown:
+    // back to that account's own Inbox.
+    'account-inbox': () => {
+      const inbox = mailboxes.find((m) => m.role === 'inbox' && !m.isShared);
+      if (inbox) handleMailboxSelect(inbox.id);
+    },
     'show-list': () => {
       if (!isMobile) return;
       if (sidebarOpen) setSidebarOpen(false);

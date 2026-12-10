@@ -96,8 +96,30 @@ describe('several contacts ticked (pim-p3-7)', () => {
       bcc: [],
     }));
 
-    fireEvent.click(within(pane).getByTestId('contact-selection-clear'));
+    fireEvent.click(within(pane).getByTestId('selection-pane-clear'));
     expect(screen.queryByTestId('contact-selection-pane')).toBeNull();
+  });
+
+  it('carries every action for the selection in the pane, as labelled rows, and the list has none', () => {
+    renderContacts();
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'select_contact' })[0]);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'select_contact' })[1]);
+    const pane = screen.getByTestId('contact-selection-pane');
+    const rows = Array.from(pane.querySelectorAll('[data-selection-row] button')).map((b) => b.textContent);
+    expect(rows).toEqual(['contacts_bulk_add_to_group', 'merge_selected', 'context_menu.export_vcard', 'context_menu.delete']);
+    // The list over it has no buttons of its own for the selection.
+    const list = document.querySelector('[data-tour="contacts-list"]')!;
+    expect(within(list as HTMLElement).queryByText('bulk.delete')).toBeNull();
+    expect(within(list as HTMLElement).queryByText('bulk.export')).toBeNull();
+  });
+
+  it('offers merge only for contacts that can be merged', () => {
+    renderContacts();
+    const boxes = () => screen.getAllByRole('checkbox', { name: 'select_contact' });
+    fireEvent.click(boxes()[0]);
+    expect(screen.getByTestId('contact-selection-pane').querySelector('[data-testid="contact-selection-merge"]')).toBeNull();
+    fireEvent.click(boxes()[1]);
+    expect(screen.getByTestId('contact-selection-merge')).toBeInTheDocument();
   });
 
   it('offers Send email in the menu for several, with the single menu\'s words and Del', () => {

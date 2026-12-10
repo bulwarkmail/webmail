@@ -13,17 +13,25 @@ import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header
 
 const getUnifiedIcon = (role: UnifiedMailboxRole) => standardRoleIcon(role) ?? Folder;
 
+/** "All accounts" lists its folders in the order an account's system folders come in. */
+const ALL_ACCOUNTS_ORDER: UnifiedMailboxRole[] = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
+
 /**
  * The unified mailbox at the top of the folder list: each role across the
  * accounts it spans, then the cross-account views (all unread, all starred,
  * all mail) the user turned on. While logins are still coming back the header
- * counts them.
+ * counts them. The default layout's "All accounts" shows the same rows `plain`,
+ * in place of the account's folders: in folder order, with the plain folder names.
  */
 export function SidebarUnifiedSection({
-  label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
+  testId, plain = false, label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
   folderCountModes, unifiedScope, onMailboxSelect, onUnifiedContextMenu, showCrossUnread, showCrossStarred,
   showCrossAll, crossUnreadCount,
 }: {
+  /** The wrapper's data-testid. */
+  testId?: string;
+  /** Folder order and plain folder names, for "All accounts". */
+  plain?: boolean;
   label: string;
   expanded: boolean;
   onToggle: () => void;
@@ -46,8 +54,11 @@ export function SidebarUnifiedSection({
   crossUnreadCount: number | undefined;
 }) {
   const t = useTranslations('sidebar');
+  const rows = plain
+    ? [...counts].sort((a, b) => ALL_ACCOUNTS_ORDER.indexOf(a.role) - ALL_ACCOUNTS_ORDER.indexOf(b.role))
+    : counts;
   return (
-    <div>
+    <div data-testid={testId}>
       <SidebarSectionHeader
         label={label}
         expanded={expanded}
@@ -67,7 +78,7 @@ export function SidebarUnifiedSection({
       />
       {((expanded && !isCollapsed) || isCollapsed) && (
         <>
-          {counts.map((count) => {
+          {rows.map((count) => {
             const unifiedId = UNIFIED_MAILBOX_IDS[count.role];
             const Icon = getUnifiedIcon(count.role);
             const isSelected = !selectedKeyword && selectedMailbox === unifiedId;
@@ -75,7 +86,7 @@ export function SidebarUnifiedSection({
               <SidebarRow
                 key={unifiedId}
                 icon={<Icon className={getIconClass(isSelected, false, colorful, count.role)} />}
-                label={t(`unified_${count.role}`)}
+                label={plain ? t(`mailboxes.${count.role === 'junk' ? 'spam' : count.role}`) : t(`unified_${count.role}`)}
                 testRole={count.role}
                 testName={`unified-${count.role}`}
                 testMailboxId={unifiedId}

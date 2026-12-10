@@ -29,7 +29,7 @@ async function openOAuth() {
       <SetupWizardPage />
     </NextIntlClientProvider>,
   );
-  await screen.findByText(en.setup.auth.title);
+  await screen.findByRole('heading', { name: en.setup.steps.auth });
   fireEvent.click(screen.getByLabelText(en.setup.auth.oauth));
 }
 

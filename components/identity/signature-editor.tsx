@@ -49,7 +49,7 @@ export interface SignatureChange {
  * settings on) swaps in the HTML source. Someone who writes plain text only
  * (Composing) gets a plain text box, which leaves a stored HTML version alone.
  */
-export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note, refusedBytes }: {
+export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note, refusedBytes, labelAction }: {
   html: string;
   text: string;
   plainOnly: boolean;
@@ -59,6 +59,8 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
   onChange: (change: SignatureChange) => void;
   /** A line under the field (the organisation's default signature). */
   note?: ReactNode;
+  /** Beside the label at its end (the address's choice of signature). */
+  labelAction?: ReactNode;
 }) {
   const t = useTranslations('uxs_vacation');
   const showAdvanced = useSettingsStore((s) => s.showAdvancedSettings);
@@ -82,17 +84,20 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
         <span id={labelId} className="block text-sm font-medium">
           {plainOnly ? t('signature_plain_label') : t('signature_label')}
         </span>
-        {!plainOnly && (showAdvanced || source) && (
-          <button
-            type="button"
-            className="text-xs text-primary hover:underline"
-            onClick={() => setSource((on) => !on)}
-            aria-pressed={source}
-            disabled={disabled}
-          >
-            {source ? t('edit_formatted') : t('edit_as_html')}
-          </button>
-        )}
+        <div className="flex min-w-0 items-center gap-3">
+          {!plainOnly && (showAdvanced || source) && (
+            <button
+              type="button"
+              className="text-xs text-primary hover:underline"
+              onClick={() => setSource((on) => !on)}
+              aria-pressed={source}
+              disabled={disabled}
+            >
+              {source ? t('edit_formatted') : t('edit_as_html')}
+            </button>
+          )}
+          {labelAction}
+        </div>
       </div>
 
       {plainOnly ? (

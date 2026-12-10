@@ -112,44 +112,13 @@ describe('ContactList', () => {
     expect(screen.getByText('empty_search')).toBeInTheDocument();
   });
 
-  it('shows bulk action bar when contacts are selected', () => {
+  it('has no action bar of its own while contacts are selected: the pane carries the actions', () => {
     render(<ContactList {...defaultProps} selectedContactIds={new Set(['1'])} />);
-    expect(screen.getByText('bulk.delete')).toBeInTheDocument();
-    expect(screen.getByText('bulk.export')).toBeInTheDocument();
-  });
-
-  it('shows the bulk export as busy and takes no click while a vCard export runs', async () => {
-    // On Stalwart 1.0 the export first fetches every photo.
-    let deliver!: (batch: BlobBatch) => void;
-    useAuthStore.setState({
-      client: {
-        getContactsAccountId: () => 'a',
-        getBlobsAsBase64: () => new Promise<BlobBatch>((resolve) => { deliver = resolve; }),
-      } as never,
-    });
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:vcf');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    const onBulkExport = vi.fn();
-    try {
-      render(<ContactList {...defaultProps} onBulkExport={onBulkExport} selectedContactIds={new Set(['1'])} />);
-      let running!: Promise<boolean>;
-      act(() => { running = exportContacts([{ ...alice, media: { photo: { kind: 'photo', blobId: 'dbcX' } } }]); });
-
-      const busy = screen.getByText('export.exporting').closest('button')!;
-      expect(busy).toBeDisabled();
-      fireEvent.click(busy);
-      expect(onBulkExport).not.toHaveBeenCalled();
-
-      await act(async () => {
-        deliver({ data: new Map([['dbcX', '/9j/']]), failed: [] });
-        await running;
-      });
-      expect(screen.getByText('bulk.export').closest('button')).not.toBeDisabled();
-    } finally {
-      useAuthStore.setState({ client: null });
-      vi.restoreAllMocks();
-    }
+    expect(screen.queryByText('bulk.delete')).not.toBeInTheDocument();
+    expect(screen.queryByText('bulk.export')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'bulk.clear' })).not.toBeInTheDocument();
+    // One box per row and one over them: nothing else selects.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   });
 
   it.each([
@@ -219,17 +188,13 @@ describe('ContactList', () => {
     expect(window.location.href).toBe(href);
   });
 
-  it("moves a contact to another address book from its right-click menu, and the selection from the bulk bar", () => {
+  it("moves a contact to another address book from its right-click menu", () => {
     const onMoveContacts = vi.fn();
     const { unmount } = render(<ContactList {...defaultProps} onMoveContacts={onMoveContacts} />);
     fireEvent.contextMenu(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByText('address_books.move_to'));
     expect(onMoveContacts).toHaveBeenCalledWith(['1']);
     unmount();
-
-    render(<ContactList {...defaultProps} onMoveContacts={onMoveContacts} selectedContactIds={new Set(['1', '2'])} />);
-    fireEvent.click(screen.getByRole('button', { name: /address_books.move_to/ }));
-    expect(onMoveContacts).toHaveBeenLastCalledWith(['1', '2']);
   });
 
   it("moves through the list with the arrow keys and opens the contact, like Mail and Files", () => {
@@ -301,12 +266,38 @@ describe('ContactList', () => {
   });
 });
 
-describe('ContactList — bulk bar checkbox', () => {
+describe('ContactList — the select-all box', () => {
   it('shows a partly selected list as mixed, not as an empty box', () => {
     render(<ContactList {...defaultProps} selectedContactIds={new Set(['1'])} />);
     const box = screen.getByRole('checkbox', { name: 'bulk.select_all' });
     expect(box).toHaveAttribute('aria-checked', 'mixed');
-    expect(box.querySelector('.tabler-icon-square-minus')).not.toBeNull();
-    expect(box.querySelector('.tabler-icon-square')).toBeNull();
+    expect(box.querySelector('.tabler-icon-minus')).not.toBeNull();
+  });
+
+  it('selects every contact in the list from an empty box, and clears a full one', () => {
+    const onSelectAll = vi.fn();
+    const onClearSelection = vi.fn();
+    const onToggleSelection = vi.fn();
+    const { rerender } = render(<ContactList {...defaultProps} onSelectAll={onSelectAll} onClearSelection={onClearSelection} onToggleSelection={onToggleSelection} />);
+    const empty = screen.getByRole('checkbox', { name: 'bulk.select_all' });
+    expect(empty).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(empty);
+    expect(onSelectAll).toHaveBeenCalledWith(['1', '2']);
+    expect(onToggleSelection).not.toHaveBeenCalled();
+
+    rerender(<ContactList {...defaultProps} selectedContactIds={new Set(['1', '2'])} onSelectAll={onSelectAll} onClearSelection={onClearSelection} onToggleSelection={onToggleSelection} />);
+    const full = screen.getByRole('checkbox', { name: 'bulk.clear' });
+    expect(full).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(full);
+    expect(onClearSelection).toHaveBeenCalled();
+  });
+
+  it("ticks a row from its own box without opening the contact", () => {
+    const onToggleSelection = vi.fn();
+    const onSelectContact = vi.fn();
+    render(<ContactList {...defaultProps} onToggleSelection={onToggleSelection} onSelectContact={onSelectContact} />);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'select_contact' })[1]);
+    expect(onToggleSelection).toHaveBeenCalledWith('2');
+    expect(onSelectContact).not.toHaveBeenCalled();
   });
 });

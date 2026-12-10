@@ -9,19 +9,21 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { TemplateSettings } from './template-settings';
 import { ProofreadingSettings } from './proofreading-settings';
-import { PrivacyLinkRow } from './privacy-settings';
-import { SignaturesSection } from './signatures-section';
+import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './privacy-settings';
 import { X } from '@/components/icons';
 
 /**
  * The Composing page: the editor, replying, what happens before a send,
- * templates (their own tab before), the signature of each address, and a
- * pointer to where read receipts live, since people look for them here.
+ * templates (their own tab before), when signatures go in, and pointers to
+ * where each address's signature and read receipts live, since people look
+ * for them here.
  */
 export function ComposingSettings() {
   const t = useTranslations('settings.email_behavior');
   const tPage = useTranslations('settings.composing_page');
   const tWords = useTranslations('compose_words');
+  const tSignatures = useTranslations('uxs2_ident.signatures');
+  const tTabs = useTranslations('settings.tabs');
   const templatesEnabled = usePolicyStore((s) => s.isFeatureEnabled('templatesEnabled'));
   // The admin panel can lock or hide these four (restriction-keys.ts).
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
@@ -158,6 +160,14 @@ export function ComposingSettings() {
           </SettingItem>
         )}
 
+        {/* Each address's signature is on Account, with the address. */}
+        <SettingsLinkRow
+          label={tSignatures('title')}
+          description={tSignatures('link_description')}
+          button={tTabs('account')}
+          onClick={() => goToSettings('account', 'addresses')}
+        />
+
         <SettingItem label={t('signature_position.label')} description={t('signature_position.description')}>
           <Select
             value={signaturePosition}
@@ -292,8 +302,6 @@ export function ComposingSettings() {
       </SettingsSection>
 
       {templatesEnabled && <TemplateSettings />}
-
-      <SignaturesSection />
     </div>
   );
 }

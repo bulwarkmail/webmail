@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, ChevronRight, LogOut, Search, X, UserShield, Password } from '@/components/icons';
+import { AlertTriangle, ArrowLeft, ChevronRight, LogOut, Search, X, UserShield, Password } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { NavigationRail } from '@/components/layout/navigation-rail';
 import { AboutFooter } from '@/components/settings/about-data-settings';
@@ -13,8 +13,9 @@ import { useIsDesktop } from '@/hooks/use-media-query';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useAdminLocation, navigateAdmin } from '@/hooks/use-admin-navigation';
 import { useUpdateStore, selectHasUpdate } from '@/stores/update-store';
+import { adminAttention, adminLandingPage, adminPageStates, fetchAdminStatus, type AdminPageState, type AdminStatusData } from './admin-status';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
-import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
+import { getPathPrefix } from '@/lib/browser-navigation';
 import { ADMIN_PAGES, adminPath, type AdminPageDef, type AdminPageId, type AdminSectionDef } from '@/lib/admin/admin-nav';
 import { AdminSessionLinksSkeleton, AdminSkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
@@ -52,6 +53,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const tSettings = useTranslations('settings');
   const tSidebar = useTranslations('sidebar');
   const tAdmin = useTranslations('admin.shell');
+  const tCommon = useTranslations('admin.common');
   const nav = useAdminNavText();
   const sessionLabels = { changePassword: tAdmin('change_password'), signOut: tAdmin('sign_out') };
   const location = useAdminLocation();
@@ -64,7 +66,8 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [query, setQuery] = useState('');
   const [saveBarHost, setSaveBarHost] = useState<HTMLElement | null>(null);
-  const [pendingApprovals, setPendingApprovals] = useState(0);
+  // The states next to the entries and what needs the admin; null until read.
+  const [status, setStatus] = useState<AdminStatusData | null>(null);
   const [pendingSection, setPendingSection] = useState<{ page: AdminPageId; id: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -79,33 +82,48 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   }, [pageHost]);
 
   const onChangePassword = pathname === '/admin/change-password';
-  const activePage: AdminPageId | null = location.page ?? (isDesktop && !onChangePassword ? 'dashboard' : null);
+  const activePage: AdminPageId | null = location.page;
   const activeDef = location.page ? ADMIN_PAGES.find((p) => p.id === location.page) ?? null : null;
   // "<Page> - Admin - <app>", so the tab and the window list say which
   // admin page is open (WCAG 2.4.2).
   const pageName = onChangePassword ? tAdmin('change_password') : activePage ? nav.page(activePage) : undefined;
   useDocumentTitle(pageName ? `${pageName} - ${tSidebar('admin')}` : tSidebar('admin'), { showAccount: false });
 
-  // Match the navigation rail: red for security/deprecated, amber for normal.
+  // The update check, as the navigation rail reads it. A stale answer counts
+  // as no update (selectHasUpdate).
   const hasUpdate = useUpdateStore(selectHasUpdate);
-  const updateSeverity = useUpdateStore((s) => s.status?.severity);
+  const updateStatus = useUpdateStore((s) => s.status);
+  const update = updateStatus && (hasUpdate || !updateStatus.updateAvailable) ? updateStatus : null;
   const startUpdatePolling = useUpdateStore((s) => s.startPolling);
   useEffect(() => { startUpdatePolling(); }, [startUpdatePolling]);
-  const updateImportant = updateSeverity === 'security' || updateSeverity === 'deprecated';
 
+  const statusRequest = useRef(0);
   const refreshBadges = useCallback(() => {
     if (!authenticated) return;
-    apiFetch('/api/admin/plugin-approvals')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { entries?: Array<{ status: string }> } | null) => {
-        setPendingApprovals(data?.entries?.filter((e) => e.status === 'pending').length ?? 0);
-      })
-      .catch(() => {});
+    const request = ++statusRequest.current;
+    fetchAdminStatus().then((data) => {
+      if (request === statusRequest.current) setStatus(data);
+    });
   }, [authenticated]);
-  useEffect(() => { refreshBadges(); }, [refreshBadges]);
 
   // A new page starts at the top; the back button restores nothing finer.
   const scrollKey = `${location.page ?? ''}/${location.detail ?? ''}`;
+  // Read again on every page: what the admin did on the last one (a plugin
+  // installed, a server set) shows in the sidebar without a reload.
+  useEffect(() => { refreshBadges(); }, [refreshBadges, scrollKey]);
+
+  const states = useMemo(() => adminPageStates(status, update, tAdmin, tCommon), [status, update, tAdmin, tCommon]);
+  const attention = useMemo(() => adminAttention(status, tAdmin), [status, tAdmin]);
+
+  // There is no overview: on a wide screen /admin (and an old link to the
+  // overview) opens the first page that needs the admin, or the first page.
+  // Phones keep the list at /admin, with the states in it.
+  const landing = isDesktop && hydrated && location.page === null && !onChangePassword && status !== null
+    ? adminLandingPage(status, update, tAdmin)
+    : null;
+  useEffect(() => {
+    if (landing) navigateAdmin(`${adminPath(landing)}${window.location.search}${window.location.hash}`, { replace: true });
+  }, [landing]);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
@@ -165,31 +183,11 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   };
 
   const prefix = getPathPrefix();
-  const contextValue = useMemo(() => ({ saveBarHost, refreshBadges }), [saveBarHost, refreshBadges]);
+  const contextValue = useMemo(() => ({ saveBarHost, refreshBadges, attention }), [saveBarHost, refreshBadges, attention]);
 
-  const badgeFor = (id: AdminPageId): ReactNode => {
-    if (id === 'plugins' && pendingApprovals > 0) {
-      return (
-        <span className="ms-auto inline-flex min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[0.625rem] font-semibold leading-[1.125rem] text-white" title={tAdmin('pending_approvals', { count: pendingApprovals })}>
-          {pendingApprovals}
-        </span>
-      );
-    }
-    if (id === 'version' && hasUpdate) {
-      // A dot only: role="img" makes screen readers announce its label, which
-      // they skip on a plain span; the title shows it on hover.
-      // The same words as the dot on the rail's Settings entry.
-      const label = tShell(updateImportant ? 'update_important' : 'update_available');
-      return (
-        <span
-          role="img"
-          aria-label={label}
-          title={label}
-          className={cn('ms-auto h-2 w-2 rounded-full', updateImportant ? 'bg-red-500' : 'bg-amber-500')}
-        />
-      );
-    }
-    return null;
+  const stateFor = (id: AdminPageId): ReactNode => {
+    const state = states[id];
+    return state ? <PageState state={state} /> : null;
   };
 
   const searchBox = (
@@ -335,12 +333,12 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                               data-testid={`admin-page-${page.id}`}
                               className="flex w-full items-center justify-between py-3.5 pe-5 ps-5 text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                             >
-                              <span className="flex items-center gap-3">
-                                <Icon className="h-4 w-4 text-muted-foreground" />
-                                {nav.page(page.id)}
-                                {badgeFor(page.id)}
+                              <span className="flex min-w-0 items-center gap-3">
+                                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{nav.page(page.id)}</span>
                               </span>
-                              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                              {stateFor(page.id)}
+                              <ChevronRight className="ms-2 h-4 w-4 shrink-0 text-muted-foreground" />
                             </AdminLink>
                             {sections.map((section) => (
                               <button
@@ -433,7 +431,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                         >
                           <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-accent-foreground' : 'text-muted-foreground')} />
                           <span className="truncate">{nav.page(page.id)}</span>
-                          {badgeFor(page.id)}
+                          {stateFor(page.id)}
                         </AdminLink>
                         {sections.map((section) => (
                           <button
@@ -480,5 +478,27 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
       </div>
       {page}
     </AdminShellContext.Provider>
+  );
+}
+
+const STATE_TONE: Record<AdminPageState['tone'], string> = {
+  muted: 'text-muted-foreground',
+  warning: 'text-amber-700 dark:text-amber-400',
+  danger: 'text-destructive',
+};
+
+/**
+ * The state at the end of a sidebar entry: where it points, a count, or
+ * what needs doing, with the warning sign when it does.
+ */
+function PageState({ state }: { state: AdminPageState }) {
+  return (
+    <span
+      data-testid="admin-page-state"
+      className={cn('ms-auto flex min-w-0 max-w-[55%] shrink items-center gap-1 ps-2 text-xs font-normal', STATE_TONE[state.tone])}
+    >
+      {state.tone !== 'muted' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+      <span className="truncate">{state.text}</span>
+    </span>
   );
 }

@@ -1,5 +1,6 @@
 import type { InstalledTheme } from './plugin-types';
 import { flatFieldsCSS, flatFieldsSkin } from './theme-flat-fields';
+import { onyxCSS, onyxSkin } from './theme-onyx';
 
 const quiCSS = `
 :root {
@@ -979,6 +980,18 @@ export const BUILTIN_THEMES: InstalledTheme[] = [
     skin: auroraSkin,
     variants: ['light', 'dark'],
     typography: { fontSans: '"Inter", "SF Pro Display", "Segoe UI", system-ui, sans-serif' },
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-onyx',
+    name: 'Onyx',
+    version: '1.0.0',
+    author: 'Built-in',
+    description: 'Neutral black and graphite without a brand colour: unread mail is raised, read mail recedes',
+    css: onyxCSS,
+    skin: onyxSkin,
+    variants: ['light', 'dark'],
     enabled: true,
     builtIn: true,
   },

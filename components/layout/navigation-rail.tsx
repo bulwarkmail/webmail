@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Mail, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, Calendar, ListCheck, BookUser, MoreVertical, Folder } from "@/components/icons";
+import { Mail, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, Calendar, ListCheck, Users, MoreVertical, Folder } from "@/components/icons";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
@@ -118,9 +118,9 @@ interface NavigationRailProps {
    */
   onOpenSearch?: () => void;
   /**
-   * Opens the composer from the rail's Compose button, which the rail shows
-   * when Compose is set to sit there. The mail page passes it; other pages
-   * leave it out, and the button goes to the mail page and opens it there.
+   * Opens the composer from the rail's Compose button. The mail page passes
+   * it; other pages leave it out, and the button goes to the mail page and
+   * opens it there.
    */
   onCompose?: () => void;
 }
@@ -261,10 +261,11 @@ export function NavigationRail({
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
   const mountainView = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
-  // Compose at the top of the rail (Settings > Appearance > Compose button).
-  // Not on the Pro shell's rail, whose panes have their own button, or the
-  // admin panel's.
-  const composeOnRail = useSettingsStore((s) => s.composePlacement === 'rail') && !mountainView && !onNavigate && !adminActive;
+  // Compose heads the rail, and the phone's tab bar, as the first action of
+  // every page. Not under Mountain View, whose folder column has its own, on
+  // the Pro shell's rail, whose panes have their own button, or the admin
+  // panel's.
+  const composeOnRail = !mountainView && !onNavigate && !adminActive;
   const handleRailCompose = useCallback(() => {
     if (onCompose) {
       onCompose();
@@ -335,7 +336,7 @@ export function NavigationRail({
     { id: "mail", icon: Mail, labelKey: "mail", href: "/", badge: inboxUnread },
     { id: "calendar", icon: Calendar, labelKey: "calendar", href: "/calendar", hidden: !supportsCalendar || !calendarEnabled },
     { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: tasksAppHidden },
-    { id: "contacts", icon: BookUser, labelKey: "contacts", href: "/contacts", hidden: !supportsContacts || !contactsEnabled },
+    { id: "contacts", icon: Users, labelKey: "contacts", href: "/contacts", hidden: !supportsContacts || !contactsEnabled },
     { id: "files", icon: Folder, labelKey: "files", href: "/files", hidden: !supportsFiles || !filesEnabled },
   ];
 
@@ -431,6 +432,23 @@ export function NavigationRail({
         role="navigation"
         aria-label={t("nav_label")}
       >
+        {/* Compose first, outside the part that scrolls: the page's primary
+            action, filled like the rail's. */}
+        {composeOnRail && (
+          <button
+            type="button"
+            onClick={handleRailCompose}
+            data-rail-compose=""
+            data-tour="compose-button"
+            className="flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] shrink-0 w-16 text-primary"
+            aria-label={t("compose")}
+          >
+            <span className="flex items-center justify-center w-12 h-7 -my-1 rounded-full bg-primary text-primary-foreground">
+              <PenSquare className="w-5 h-5" />
+            </span>
+            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t("compose")}</span>
+          </button>
+        )}
         <div
           ref={tabBarScrollRef}
           data-mobile-navigation-scroll=""
@@ -733,31 +751,23 @@ export function NavigationRail({
         aria-label={t("nav_label")}
       >
         {composeOnRail && (
-          <>
-            <button
-              type="button"
-              onClick={handleRailCompose}
-              data-rail-compose=""
-              data-rail-fixed=""
-              data-tour="compose-button"
-              className={cn(
-                "flex items-center gap-2.5 shrink-0 rounded-xl bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors duration-150",
-                collapsed ? "justify-center w-10 h-10" : "px-2.5 h-10 text-sm font-medium",
-                "tap:min-h-[44px]",
-              )}
-              aria-label={t("compose")}
-              title={t("compose_hint")}
-            >
-              <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
-              {!collapsed && <span className="truncate">{t("compose")}</span>}
-            </button>
-            <div
-              aria-hidden="true"
-              data-rail-fixed=""
-              className={cn("border-t shrink-0", collapsed ? "w-8 mx-auto my-1" : "mx-2 my-1")}
-              style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }}
-            />
-          </>
+          <button
+            type="button"
+            onClick={handleRailCompose}
+            data-rail-compose=""
+            data-rail-fixed=""
+            data-tour="compose-button"
+            className={cn(
+              "flex items-center gap-2.5 shrink-0 mb-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors duration-150",
+              collapsed ? "justify-center w-10 h-10" : "px-2.5 h-10 text-sm font-medium",
+              "tap:min-h-[44px]",
+            )}
+            aria-label={t("compose")}
+            title={t("compose_hint")}
+          >
+            <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
+            {!collapsed && <span className="truncate">{t("compose")}</span>}
+          </button>
         )}
         {onOpenSearch && (
           <button
