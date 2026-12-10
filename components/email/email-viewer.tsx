@@ -29,7 +29,6 @@ import { canPrint } from "@/lib/device-policy";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { emailColorScheme, emailHasNativeDarkMode as htmlHasNativeDarkMode } from "@/lib/email-dark-mode";
@@ -123,7 +122,6 @@ import {
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import type { Attachment as PostalMimeAttachment } from 'postal-mime';
 import { useSettingsStore } from "@/stores/settings-store";
 import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
@@ -132,8 +130,9 @@ import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
 import { useReadReceipt } from "@/hooks/use-read-receipt";
+import { useEffectiveAttachments, type EffectiveAttachment } from "@/hooks/use-effective-attachments";
 import { openCidPartLink } from "@/lib/cid-part-link";
-import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
+import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useContactStore } from "@/stores/contact-store";
@@ -164,11 +163,11 @@ import { CalendarInvitationBanner } from "./calendar-invitation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
 import { useTour } from "@/components/tour/tour-provider";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
-import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
+import { findCalendarAttachment } from "@/lib/calendar-invitation";
 import { RecipientPopover, RecipientCardPopover, type CardAnchor } from "./recipient-popover";
 import { SenderNameLine } from "./sender-name-line";
 import { AddressText } from "./address-context-menu";
-import { imageBlobUrl, inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
+import { inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -177,7 +176,6 @@ import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
-import { isTnefAttachment } from "@/lib/tnef";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
@@ -241,13 +239,6 @@ const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
 const NO_PLUGIN_KEYS: ReadonlySet<string> = new Set();
 /** The plugin detail panel's width, as its handle keeps it. */
 const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
-// No blob URLs: one object, so resetting to none on every open is no change
-// (a new {} each time drew the whole reader once more after its body came).
-// The resets on a new message go through useQuietState for the same reason.
-const NO_URLS: Record<string, string> = {};
-/** Attachment names the user changed, by attachment id, for the message they were changed in. */
-interface AttachmentRenames { emailId: string | undefined; names: Record<string, string> }
-const NO_RENAMES: AttachmentRenames = { emailId: undefined, names: {} };
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'edit_draft', 'forward_as_attachment', 'restore', 'archive', 'delete', 'remove_from_folder',
@@ -389,19 +380,6 @@ export interface EmailViewerProps {
 function isShownOnScreen(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') return el.checkVisibility();
   return el.getClientRects().length > 0;
-}
-
-interface EffectiveAttachment {
-  id: string;
-  name: string | null;
-  type: string;
-  size: number;
-  blobId?: string;
-  cid?: string;
-  decryptedAttachment?: PostalMimeAttachment;
-  tnefData?: Uint8Array;
-  /** The user renamed it in this reader: `name` is theirs, saved as typed. */
-  renamed?: boolean;
 }
 
 /** The name a saved copy of an attachment gets in a zip or a folder. */
@@ -602,7 +580,6 @@ export function EmailViewer({
   const mailLayout = useDrawnMailLayout();
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
-  const attachmentImagePreviewsEnabled = useSettingsStore((state) => state.attachmentImagePreviewsEnabled);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   // The one-time code of a sign-in mail, read from the body as shown here, so
   // it is found even where the list's preview stops short of it.
@@ -885,7 +862,6 @@ export function EmailViewer({
   const showFullHeaders = details.open && details.emailId === shownEmailId;
   const setShowFullHeaders = (open: boolean) => setDetails({ emailId: shownEmailId, open });
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
-  const [imageThumbUrls, setImageThumbUrls] = useQuietState<Record<string, string>>(NO_URLS);
   const [allowExternalContent, setAllowExternalContent] = useState(false);
   // A locally held attachment (TNEF, decrypted, cid: part) shown in the
   // in-app preview because an installed app cannot open its blob: URL in a
@@ -1583,109 +1559,22 @@ export function EmailViewer({
   const [plainViewOverride, setPlainViewOverride] = useQuietState<boolean | null>(null);
   const plainView = plainViewOverride ?? mailViewMode === 'plain';
 
-  const effectiveAttachments = useMemo<EffectiveAttachment[]>(() => {
-    if (pluginRenderedAttachments.length > 0) {
-      const pluginCids = collectReferencedCids(hideInlineImageAttachments ? pluginRenderedHtml : null);
-      return pluginRenderedAttachments
-        // Any cid image counts as embedded here (as before), plus whatever the
-        // decrypted body references by cid (see lib/attachment-visibility.ts).
-        .filter(att => !(hideInlineImageAttachments && (
-          (att.contentId && (att.mimeType || '').startsWith('image/'))
-          || isEmbeddedInBody({ cid: att.contentId, type: att.mimeType, disposition: att.disposition }, pluginCids)
-        )))
-        .map((attachment, index) => ({
-          id: `smime-${index}-${attachment.filename || attachment.mimeType}`,
-          name: attachment.filename,
-          type: attachment.mimeType || 'application/octet-stream',
-          size: getDecodedAttachmentSize(attachment),
-          cid: attachment.contentId,
-          decryptedAttachment: attachment,
-        }));
-    }
-
-    const hasCalInvitation = calendarInvitationParsingEnabled && !!email && !!findCalendarAttachment(email);
-    // Parts the rendered body embeds via cid: must not double as chips. The
-    // scan reads the same HTML the body renders from (null when the message
-    // renders as plain text, or is shown as plain text: nothing embedded,
-    // nothing hidden), so a part only recognisable by its reference -
-    // octet-stream, no disposition, no name - is caught as well (see
-    // lib/attachment-visibility.ts).
-    const bodyCids = collectReferencedCids(hideInlineImageAttachments && email && !plainView ? getRenderableHtmlBody(email) : null);
-    const jmapAttachments = (email?.attachments ?? [])
-      // Hide winmail.dat when we have successfully extracted TNEF content or attachments
-      .filter(att => !(tnefHtml || tnefText || tnefAttachments.length > 0) || !isTnefAttachment(att.name, att.type))
-      // Keep the message/rfc822 attachment itself visible in the attachment list even
-      // when we've unwrapped it for inline preview - it's a real, downloadable
-      // attachment (e.g. "Forward as attachment" sends), not just preview scaffolding.
-      // Hide calendar MIME parts (text/calendar, application/ics) when the invitation
-      // banner is shown - prevents raw ICS files appearing as spurious attachments.
-      .filter(att => !hasCalInvitation || !isCalendarMimeType(att.type))
-      // Hide body-embedded parts, and attached copies of them, when the user
-      // has opted to keep them out of the attachment list (default on).
-      .filter(att => !(hideInlineImageAttachments && isEmbeddedInBody(att, bodyCids, email?.attachments, { plainText: plainView })))
-      // Hide machine-readable report parts (MDN read-receipts, DSN bounce
-      // reports). These are required MIME parts, not real user attachments.
-      .filter(att => !isReportPart(att.type))
-      .map((attachment, index) => ({
-        id: attachment.blobId || `${attachment.name || 'attachment'}-${index}`,
-        name: attachment.name || null,
-        type: attachment.type || 'application/octet-stream',
-        size: attachment.size,
-        blobId: attachment.blobId,
-        cid: attachment.cid,
-      }));
-
-    // Append attachments extracted from TNEF
-    const tnefExtracted: EffectiveAttachment[] = tnefAttachments.map((att, index) => ({
-      id: `tnef-${index}-${att.name}`,
-      name: att.name,
-      type: att.mimeType,
-      size: att.data.byteLength,
-      tnefData: att.data,
-    }));
-
-    // Append attachments extracted from embedded message/rfc822
-    const embeddedExtracted: EffectiveAttachment[] = embeddedEmailAttachments
-      .filter(att => !att.contentId) // Skip inline CID images
-      .map((att, index) => ({
-        id: `embedded-${index}-${att.filename || att.mimeType}`,
-        name: att.filename || null,
-        type: att.mimeType || 'application/octet-stream',
-        size: getDecodedAttachmentSize(att),
-        decryptedAttachment: att,
-      }));
-
-    return [...jmapAttachments, ...tnefExtracted, ...embeddedExtracted];
-    // The memo derives only from `email.attachments` (findCalendarAttachment
-    // scans that array) and the body parts the cid scan reads; depending on
-    // the whole `email` object would rebuild the attachment list — and its
-    // downstream layout measurement — on every email field change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.attachments, email?.htmlBody, email?.textBody, email?.bodyValues, pluginRenderedAttachments, pluginRenderedHtml, tnefHtml, tnefText, tnefAttachments, embeddedEmailAttachments, calendarInvitationParsingEnabled, hideInlineImageAttachments, plainView]);
-
-  // Renamed attachments, for saving copies under another name. Only here:
-  // the message stays as it is, and another message (or this one opened
-  // again) shows the original names.
-  const [attachmentRenames, setAttachmentRenames] = useQuietState<AttachmentRenames>(NO_RENAMES);
-  useEffect(() => { setAttachmentRenames(NO_RENAMES); }, [email?.id, setAttachmentRenames]);
+  // The attachments the reader lists, renamed ones under their new name, and
+  // thumbnails of the pictures among them.
+  const { effectiveAttachments, listedAttachments, renameAttachment, thumbUrls: imageThumbUrls } = useEffectiveAttachments({
+    email,
+    decrypted: pluginRenderedAttachments,
+    decryptedHtml: pluginRenderedHtml,
+    tnefHtml,
+    tnefText,
+    tnefAttachments,
+    embeddedAttachments: embeddedEmailAttachments,
+    plainView,
+    blobClient,
+    blobAccountId,
+  });
   const [renameTarget, setRenameTarget] = useState<EffectiveAttachment | null>(null);
-  const listedAttachments = useMemo<EffectiveAttachment[]>(() => {
-    // Not yet reset for a new message: none of its names were changed.
-    if (attachmentRenames.emailId !== email?.id) return effectiveAttachments;
-    const { names } = attachmentRenames;
-    return effectiveAttachments.map((attachment) =>
-      names[attachment.id] !== undefined ? { ...attachment, name: names[attachment.id], renamed: true } : attachment);
-  }, [effectiveAttachments, attachmentRenames, email?.id]);
-  const renameAttachment = useCallback((attachment: EffectiveAttachment, name: string) => {
-    const original = effectiveAttachments.find((a) => a.id === attachment.id);
-    setAttachmentRenames((prev) => {
-      const names = { ...(prev.emailId === email?.id ? prev.names : {}) };
-      // Back to its own name: the download template applies again.
-      if (original && name === getAttachmentDisplayName(original.name, original.type)) delete names[attachment.id];
-      else names[attachment.id] = name;
-      return { emailId: email?.id, names };
-    });
-  }, [effectiveAttachments, email?.id, setAttachmentRenames]);
+
 
   // Whether external resources must be blocked for the message on screen.
   // Shared by every body path - the message's own HTML, TNEF, unwrapped
@@ -2028,66 +1917,6 @@ export function EmailViewer({
     ),
   };
 
-  // Pre-fetch URLs for image attachments so their actual contents can be
-  // rendered as thumbnails inside the chip. Skips images larger than 10 MB.
-  // The thumbnail can be opened on its own (context menu, drag to the tab
-  // strip), so imageBlobUrl keeps a sender's SVG out of the webmail origin.
-  useEffect(() => {
-    let cancelled = false;
-    const createdUrls: string[] = [];
-
-    if (!attachmentImagePreviewsEnabled) {
-      setImageThumbUrls(NO_URLS);
-      return;
-    }
-
-    const imageAttachments = effectiveAttachments.filter(
-      (att) => (att.type || '').startsWith('image/') && att.size <= 10_000_000,
-    );
-
-    if (imageAttachments.length === 0) {
-      setImageThumbUrls(NO_URLS);
-      return;
-    }
-
-    (async () => {
-      const next: Record<string, string> = {};
-      await Promise.all(imageAttachments.map(async (att) => {
-        let url: string | undefined;
-        try {
-          if (att.blobId && blobClient) {
-            url = await imageBlobUrl(await blobClient.fetchBlob(att.blobId, att.name || 'thumb', att.type, blobAccountId), att.type);
-          } else if (att.decryptedAttachment) {
-            const bytes = getAttachmentContentBytes(att.decryptedAttachment);
-            if (!bytes || bytes.byteLength === 0) return;
-            const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
-          } else if (att.tnefData) {
-            const buffer = att.tnefData.buffer.slice(
-              att.tnefData.byteOffset,
-              att.tnefData.byteOffset + att.tnefData.byteLength,
-            ) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
-          }
-        } catch {
-          return;
-        }
-        if (!url) return;
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        createdUrls.push(url);
-        next[att.id] = url;
-      }));
-      if (!cancelled) setImageThumbUrls(next);
-    })();
-
-    return () => {
-      cancelled = true;
-      createdUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [effectiveAttachments, client, blobClient, blobAccountId, attachmentImagePreviewsEnabled, setImageThumbUrls]);
 
   // Iframe for rendering HTML emails true-to-life
   const iframeRef = useRef<HTMLIFrameElement>(null);
