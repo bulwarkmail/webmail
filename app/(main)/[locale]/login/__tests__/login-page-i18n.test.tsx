@@ -74,7 +74,11 @@ describe('login page translations', () => {
       await screen.findByLabelText('username_label', {}, { timeout: 10000 });
       expect(screen.queryByRole('button', { name: /^v\d|security_update|new_version|unsupported/ })).toBeNull();
       expect(container.textContent).not.toMatch(/99\.0\.0|version_line|release_notes/);
-      expect(container.querySelector('.login-footer')).toBeNull();
+      // Nothing of the operator's to show: the footer is the accessibility
+      // link alone, marked so a wide window leaves it out (app/login.css).
+      const bare = container.querySelector('.login-footer');
+      expect(bare).toHaveAttribute('data-narrow-only');
+      expect(Array.from(bare?.children ?? []).map((el) => el.getAttribute('data-testid'))).toEqual(['login-accessibility-link']);
       expect(fetched.mock.calls.filter(([url]) => String(url).includes('update-status'))).toEqual([]);
       unmount();
 
@@ -83,6 +87,7 @@ describe('login page translations', () => {
       const branded = render(<LoginPage />);
       await screen.findByLabelText('username_label', {}, { timeout: 10000 });
       expect(branded.container.querySelector('.login-footer')).toHaveTextContent('Acme GmbH');
+      expect(branded.container.querySelector('.login-footer')).not.toHaveAttribute('data-narrow-only');
     } finally {
       configOverrides.value = {};
       useUpdateStore.setState({ status: null });

@@ -13,6 +13,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore, consumeSignedOut, SESSION_EXPIRED_DRAFTS_UNSAVED_KEY } from "@/stores/auth-store";
 import { claimAutoSsoAttempt } from "@/lib/auto-sso-guards";
@@ -1550,10 +1551,11 @@ function LoginPageContent() {
     </div>
   );
 
-  // Under the card: the company, its links and help. Nothing set, no footer.
+  // Under the card: the company, its links and help. With none of them set,
+  // the footer is the accessibility link alone and shows in a narrow window only.
   const footerLinkClass = "text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2 transition-colors";
   const hasFooter = !!(loginCompanyName || loginImprintUrl || loginPrivacyPolicyUrl || loginWebsiteUrl) || hasHelpLinks;
-  const loginFooter = hasFooter && (
+  const loginFooter = (
     <>
       {/* Where the window is too narrow for the button in its corner
           (accessibility-quick-panel.tsx), which would lie on the form. */}
@@ -1720,7 +1722,7 @@ function LoginPageContent() {
   if (webAppPending) {
     const waiting = webAppPending;
     return (
-      <LoginFrame before={cornerControls} footer={loginFooter}>
+      <LoginFrame before={cornerControls} footer={loginFooter} footerNarrowOnly={!hasFooter}>
         <WebAppCodeEntry
           onSubmit={async (code) => {
             if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
@@ -1744,7 +1746,7 @@ function LoginPageContent() {
 
   if (demoMode && !isAddAccountMode) {
     return (
-      <LoginFrame size="wide" before={cornerControls} footer={loginFooter}>
+      <LoginFrame size="wide" before={cornerControls} footer={loginFooter} footerNarrowOnly={!hasFooter}>
         {/* Header with logo */}
         <div className="px-8 pt-12 pb-4 text-center">
           <div className="inline-flex items-center justify-center w-20 h-20 mb-6">
@@ -1830,6 +1832,7 @@ function LoginPageContent() {
         </>
       }
       footer={loginFooter}
+      footerNarrowOnly={!hasFooter}
     >
         {/* Header section with logo */}
         <div className="px-8 pt-10 pb-6 text-center">

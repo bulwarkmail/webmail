@@ -8,7 +8,8 @@
  * paint: SSO-only, demo and dev mode, a server list, the remember-me and
  * token switches, a hidden heading or subtitle and a custom logo size give a
  * card of a different height, and the operator's company name and links put
- * a footer under it. This draws the default form, which has none.
+ * a footer under it. This draws the default form, whose footer is the
+ * accessibility link alone, in a narrow window only.
  *
  * Signed-in pages draw it too, for a visitor with nothing stored that could
  * sign them back in (AppShellSkeleton, data-boot-auth="out").
@@ -84,6 +85,15 @@ export function LoginSkeleton({ label, accessibilityButton = false, className }:
               </span>
             ) : null}
           </>
+        }
+        // The accessibility link under the card, where the window is too narrow
+        // for the button in its corner. The default form has no other footer.
+        footerNarrowOnly
+        footer={
+          <span aria-hidden="true" className="md:hidden inline-flex items-center gap-1.5 px-2 py-1 text-sm">
+            <Block className="w-4 h-4 rounded" />
+            <TextLine className="w-[4.625rem]" w="100%" />
+          </span>
         }
       >
         <div className="px-8 pt-10 pb-6 text-center">
