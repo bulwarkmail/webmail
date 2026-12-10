@@ -4,7 +4,8 @@
 import { answerAt, expectResult, type ChangesResult, type ErrorPolicy, type GetResult, type SetResult } from './calls';
 import { changesOf, getObjects, setObjects } from './methods';
 import type { JmapEmailAddress } from './identities';
-import { MAIL_CAPABILITY, usingCapabilities, type JmapMethodCall } from './protocol';
+import { jmapError, jmapErrorFailedIds, type JmapError, type JmapErrorInfo } from './errors';
+import { MAIL_CAPABILITY, usingCapabilities, type JmapMethodCall, type JmapResponse } from './protocol';
 import { batched } from './request-limits';
 import type { JmapTransport, RequestOptions } from './transport';
 
@@ -302,4 +303,74 @@ export async function parseEmailBlobs<T = JmapEmail>(
 ): Promise<ParseResult<T>> {
   const response = await t.request([["Email/parse", { accountId, blobIds, ...args }, "0"]], [...MAIL_USING]);
   return expectResult(response, "Email/parse", policy);
+}
+
+/** One Email/set of `args`; the caller reads the outcome (assertEmailSetSucceeded) or the per-message maps. */
+export function sendEmailSet(t: JmapTransport, args: Record<string, unknown>, options?: RequestOptions): Promise<JmapResponse> {
+  const calls: JmapMethodCall[] = [["Email/set", args, "0"]];
+  return options ? t.request(calls, undefined, options) : t.request(calls);
+}
+
+/**
+ * Reject an Email/set response that reports a method-level error or per-id
+ * `notUpdated`/`notDestroyed` failures. `request()` only throws on HTTP
+ * errors, so without this the store removes rows the server refused. (#956)
+ * The error names the ids left unchanged (jmapErrorFailedIds): the refused
+ * ones, or every one of `ids` when the whole call was refused.
+ */
+export function assertEmailSetSucceeded(response: JmapResponse, action: string, ids?: string[]): void {
+  const [name, result] = answerAt(response) ?? [];
+  if (name === "error") {
+    const error = jmapError(`Failed to ${action}: ${result?.description || result?.type || 'unknown error'}`, result);
+    if (ids) error.jmapFailedIds = [...ids];
+    throw error;
+  }
+  const failed: Record<string, JmapErrorInfo> = {
+    ...(result?.notUpdated ?? {}),
+    ...(result?.notDestroyed ?? {}),
+  };
+  const failedIds = Object.keys(failed);
+  if (failedIds.length === 0) return;
+  const first = failed[failedIds[0]];
+  const reason = first?.description || first?.type || 'unknown error';
+  const error = jmapError(
+    failedIds.length === 1
+      ? `Failed to ${action}: ${reason}`
+      : `Failed to ${action} ${failedIds.length} email(s); first error: ${reason}`,
+    first,
+  );
+  error.jmapFailedIds = failedIds;
+  throw error;
+}
+
+/**
+ * {@link assertEmailSetSucceeded} for a write sent in batches, one response
+ * per entry of `batches`, checked once all of them were sent: one refused
+ * message must not leave the rest of a selection unchanged. Throws for the
+ * first refusal, naming what every batch left unchanged, so a caller can
+ * show the rest as done.
+ *
+ * `requestError`: the request of the batch after the last response failed
+ * outright (the connection dropped), and the write stopped there. That batch
+ * and the ones after it count as unchanged, the ones before as written.
+ */
+export function assertEmailSetBatchesSucceeded(responses: JmapResponse[], batches: string[][], action: string, requestError?: unknown): void {
+  let failure: JmapError | null = null;
+  const failedIds: string[] = [];
+  for (let i = 0; i < responses.length; i++) {
+    try {
+      assertEmailSetSucceeded(responses[i], action, batches[i]);
+    } catch (error) {
+      failure ??= error as JmapError;
+      failedIds.push(...(jmapErrorFailedIds(error) ?? batches[i]));
+    }
+  }
+  if (responses.length < batches.length) {
+    failure ??= (requestError instanceof Error ? requestError : new Error(`Failed to ${action}`)) as JmapError;
+    failedIds.push(...batches.slice(responses.length).flat());
+  }
+  if (failure) {
+    failure.jmapFailedIds = failedIds;
+    throw failure;
+  }
 }

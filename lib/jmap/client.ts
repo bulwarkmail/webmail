@@ -33,7 +33,7 @@ import { fileNodeKind, fromDraftFileNode, toDraftFileNodeCreate } from "./fileno
 import { fileNodeDepth } from "./filenode-depth";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { SchedulingDeniedError } from "./scheduling-error";
-import { jmapError, jmapErrorFailedIds, jmapErrorType, jmapSetError, type JmapError, type JmapErrorInfo } from "./core/errors";
+import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
 import { markUploadRefused, uploadRefusedError } from "./upload-errors";
 import { isServerSetKeyword } from "./server-keywords";
 import { PrincipalsRequestError } from "./principals-error";
@@ -1446,17 +1446,15 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   async markAsRead(emailId: string, read: boolean = true, accountId?: string): Promise<void> {
     const targetAccountId = accountId || this.accountId;
 
-    const response = await this.request([
-      ["Email/set", {
-        accountId: targetAccountId,
-        update: {
-          [emailId]: {
-            [keywordPointer(KEYWORD_SEEN)]: read ? true : null,
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: targetAccountId,
+      update: {
+        [emailId]: {
+          [keywordPointer(KEYWORD_SEEN)]: read ? true : null,
         },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, read ? "mark as read" : "mark as unread");
+      },
+    });
+    mail.assertEmailSetSucceeded(response, read ? "mark as read" : "mark as unread");
   }
 
   async batchMarkAsRead(emailIds: string[], read: boolean = true, accountId?: string): Promise<void> {
@@ -1468,29 +1466,25 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     for (const batch of batches) {
       const updates = Object.fromEntries(batch.map(id => [id, { [keywordPointer(KEYWORD_SEEN)]: read ? true : null }]));
       try {
-        responses.push(await this.request([
-          ["Email/set", { accountId: accountId || this.accountId, update: updates }, "0"],
-        ]));
+        responses.push(await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, update: updates }));
       } catch (error) {
         requestError = error;
         break;
       }
     }
-    this.assertEmailSetBatchesSucceeded(responses, batches, read ? "mark as read" : "mark as unread", requestError);
+    mail.assertEmailSetBatchesSucceeded(responses, batches, read ? "mark as read" : "mark as unread", requestError);
   }
 
   async toggleStar(emailId: string, starred: boolean, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        update: {
-          [emailId]: {
-            [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null,
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      update: {
+        [emailId]: {
+          [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null,
         },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, starred ? "star the email" : "unstar the email");
+      },
+    });
+    mail.assertEmailSetSucceeded(response, starred ? "star the email" : "unstar the email");
   }
 
   async updateEmailKeywords(emailId: string, keywords: Record<string, boolean>, accountId?: string): Promise<void> {
@@ -1498,45 +1492,39 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     // 4.1.1). Callers start from local copies, where marking a message unread
     // or unstarred leaves `$seen: false` / `$flagged: false` behind.
     const keywordSet = Object.fromEntries(Object.entries(keywords).filter(([, value]) => value === true));
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        update: {
-          [emailId]: {
-            keywords: keywordSet,
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      update: {
+        [emailId]: {
+          keywords: keywordSet,
         },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, "update keywords");
+      },
+    });
+    mail.assertEmailSetSucceeded(response, "update keywords");
   }
 
   async setKeyword(emailId: string, keyword: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        update: {
-          [emailId]: {
-            [keywordPointer(keyword)]: true,
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      update: {
+        [emailId]: {
+          [keywordPointer(keyword)]: true,
         },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, `set ${keyword}`);
+      },
+    });
+    mail.assertEmailSetSucceeded(response, `set ${keyword}`);
   }
 
   async removeKeyword(emailId: string, keyword: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        update: {
-          [emailId]: {
-            [keywordPointer(keyword)]: null,
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      update: {
+        [emailId]: {
+          [keywordPointer(keyword)]: null,
         },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, `remove ${keyword}`);
+      },
+    });
+    mail.assertEmailSetSucceeded(response, `remove ${keyword}`);
   }
 
   /**
@@ -1552,15 +1540,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     for (const batch of batches) {
       const update = Object.fromEntries(batch.map(id => [id, { ...patch }]));
       try {
-        responses.push(await this.request([
-          ["Email/set", { accountId: accountId || this.accountId, update }, "0"],
-        ]));
+        responses.push(await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, update }));
       } catch (error) {
         requestError = error;
         break;
       }
     }
-    this.assertEmailSetBatchesSucceeded(responses, batches, "update keywords", requestError);
+    mail.assertEmailSetBatchesSucceeded(responses, batches, "update keywords", requestError);
   }
 
   async migrateKeyword(oldKeyword: string, newKeyword: string): Promise<KeywordMigration> {
@@ -1650,12 +1636,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         };
       }
 
-      const response = await this.request([
-        ["Email/set", {
-          accountId: this.accountId,
-          update,
-        }, "0"],
-      ]);
+      const response = await mail.sendEmailSet(this.transport, {
+        accountId: this.accountId,
+        update,
+      });
 
       const [setMethod, setResult] = answerAt(response) ?? [];
       if (setMethod === "error") {
@@ -1688,91 +1672,25 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return { migrated, refused: refusals };
   }
 
-  /**
-   * Reject an Email/set response that reports a method-level error or per-id
-   * `notUpdated`/`notDestroyed` failures. `request()` only throws on HTTP
-   * errors, so without this the store removes rows the server refused. (#956)
-   * The error names the ids left unchanged (jmapErrorFailedIds): the refused
-   * ones, or every one of `ids` when the whole call was refused.
-   */
-  private assertEmailSetSucceeded(response: JmapResponse, action: string, ids?: string[]): void {
-    const [name, result] = answerAt(response) ?? [];
-    if (name === "error") {
-      const error = jmapError(`Failed to ${action}: ${result?.description || result?.type || 'unknown error'}`, result);
-      if (ids) error.jmapFailedIds = [...ids];
-      throw error;
-    }
-    const failed: Record<string, JmapErrorInfo> = {
-      ...(result?.notUpdated ?? {}),
-      ...(result?.notDestroyed ?? {}),
-    };
-    const failedIds = Object.keys(failed);
-    if (failedIds.length === 0) return;
-    const first = failed[failedIds[0]];
-    const reason = first?.description || first?.type || 'unknown error';
-    const error = jmapError(
-      failedIds.length === 1
-        ? `Failed to ${action}: ${reason}`
-        : `Failed to ${action} ${failedIds.length} email(s); first error: ${reason}`,
-      first,
-    );
-    error.jmapFailedIds = failedIds;
-    throw error;
-  }
 
-  /**
-   * {@link assertEmailSetSucceeded} for a write sent in batches, one response
-   * per entry of `batches`, checked once all of them were sent: one refused
-   * message must not leave the rest of a selection unchanged. Throws for the
-   * first refusal, naming what every batch left unchanged, so a caller can
-   * show the rest as done.
-   *
-   * `requestError`: the request of the batch after the last response failed
-   * outright (the connection dropped), and the write stopped there. That batch
-   * and the ones after it count as unchanged, the ones before as written.
-   */
-  private assertEmailSetBatchesSucceeded(responses: JmapResponse[], batches: string[][], action: string, requestError?: unknown): void {
-    let failure: JmapError | null = null;
-    const failedIds: string[] = [];
-    for (let i = 0; i < responses.length; i++) {
-      try {
-        this.assertEmailSetSucceeded(responses[i], action, batches[i]);
-      } catch (error) {
-        failure ??= error as JmapError;
-        failedIds.push(...(jmapErrorFailedIds(error) ?? batches[i]));
-      }
-    }
-    if (responses.length < batches.length) {
-      failure ??= (requestError instanceof Error ? requestError : new Error(`Failed to ${action}`)) as JmapError;
-      failedIds.push(...batches.slice(responses.length).flat());
-    }
-    if (failure) {
-      failure.jmapFailedIds = failedIds;
-      throw failure;
-    }
-  }
 
   async deleteEmail(emailId: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        destroy: [emailId],
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, 'delete email');
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      destroy: [emailId],
+    });
+    mail.assertEmailSetSucceeded(response, 'delete email');
   }
 
   async moveToTrash(emailId: string, trashMailboxId: string, accountId?: string, markAsRead?: boolean): Promise<void> {
     const targetAccountId = accountId || this.accountId;
     const patch: Record<string, unknown> = { mailboxIds: { [trashMailboxId]: true } };
     if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
-    const response = await this.request([
-      ["Email/set", {
-        accountId: targetAccountId,
-        update: { [emailId]: patch },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, 'move email to trash');
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: targetAccountId,
+      update: { [emailId]: patch },
+    });
+    mail.assertEmailSetSucceeded(response, 'move email to trash');
   }
 
   async batchDeleteEmails(emailIds: string[], accountId?: string): Promise<void> {
@@ -1783,9 +1701,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     for (const [index, batch] of batches.entries()) {
       let response: JmapResponse;
       try {
-        response = await this.request([
-          ["Email/set", { accountId: accountId || this.accountId, destroy: batch }, "0"],
-        ]);
+        response = await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, destroy: batch });
       } catch (cause) {
         // The server may have applied this batch; only later batches are unsent.
         throw new IncompleteDeleteError({ destroyedIds, notDestroyed: {}, unknownIds: batch,
@@ -1808,7 +1724,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       }
       let cause: unknown;
       try {
-        this.assertEmailSetSucceeded(response, 'delete emails');
+        mail.assertEmailSetSucceeded(response, 'delete emails');
       } catch (error) {
         cause = error;
       }
@@ -1837,15 +1753,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     for (const batch of batches) {
       const updates = Object.fromEntries(batch.map(id => [id, buildPatch()]));
       try {
-        responses.push(await this.request([
-          ["Email/set", { accountId: accountId || this.accountId, update: updates }, "0"],
-        ]));
+        responses.push(await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, update: updates }));
       } catch (error) {
         requestError = error;
         break;
       }
     }
-    this.assertEmailSetBatchesSucceeded(responses, batches, 'move emails', requestError);
+    mail.assertEmailSetBatchesSucceeded(responses, batches, 'move emails', requestError);
   }
 
   async batchArchiveEmails(
@@ -1878,7 +1792,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         Object.prototype.hasOwnProperty.call(result?.updated ?? {}, id) && !result?.notUpdated?.[id],
       ));
     }
-    this.assertEmailSetSucceeded({ methodResponses: entry ? [entry] : [] } as JmapResponse, 'archive emails');
+    mail.assertEmailSetSucceeded({ methodResponses: entry ? [entry] : [] } as JmapResponse, 'archive emails');
     if (requestedIds.some(id => !updatedIds.includes(id))) {
       throw new Error('Failed to archive emails: update was not confirmed');
     }
@@ -2029,16 +1943,14 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async moveEmail(emailId: string, toMailboxId: string, accountId?: string): Promise<void> {
     const targetAccountId = accountId || this.accountId;
-    const response = await this.request([
-      ["Email/set", {
-        accountId: targetAccountId,
-        update: {
-          [emailId]: {
-            mailboxIds: { [toMailboxId]: true },
-          },
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: targetAccountId,
+      update: {
+        [emailId]: {
+          mailboxIds: { [toMailboxId]: true },
         },
-      }, "0"],
-    ]);
+      },
+    });
 
     // A refusal of the whole call is as much a failed move as a refused message.
     const refused = methodErrorOf(answerAt(response));
@@ -2050,12 +1962,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   async addEmailToMailbox(emailId: string, mailboxId: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", {
-        accountId: accountId || this.accountId,
-        update: { [emailId]: { [`mailboxIds/${pointerToken(mailboxId)}`]: true } },
-      }, "0"],
-    ]);
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: accountId || this.accountId,
+      update: { [emailId]: { [`mailboxIds/${pointerToken(mailboxId)}`]: true } },
+    });
     assertSetSucceeded(response, 'Failed to add to folder');
   }
 
@@ -2067,9 +1977,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const patch = { [`mailboxIds/${pointerToken(mailboxId)}`]: null };
     for (const batch of batched(emailIds, this.getMaxObjectsInSet())) {
       const update = Object.fromEntries(batch.map(id => [id, { ...patch }]));
-      const response = await this.request([
-        ["Email/set", { accountId: accountId || this.accountId, update }, "0"],
-      ]);
+      const response = await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, update });
       assertSetSucceeded(response, 'Failed to remove from folder');
     }
   }
@@ -2081,9 +1989,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         mailboxIds: email.mailboxIds,
         ...(email.seen === undefined ? {} : { [keywordPointer(KEYWORD_SEEN)]: email.seen ? true : null }),
       }]));
-      const response = await this.request([
-        ["Email/set", { accountId: accountId || this.accountId, update }, "0"],
-      ]);
+      const response = await mail.sendEmailSet(this.transport, { accountId: accountId || this.accountId, update });
       assertSetSucceeded(response, 'Failed to restore emails');
     }
   }
@@ -2188,12 +2094,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         const ids: string[] = answerAt(queryResponse)?.[1]?.ids || [];
         if (ids.length === 0) break;
 
-        const setResponse = await this.request([
-          ["Email/set", {
-            accountId: targetAccountId,
-            update: Object.fromEntries(ids.map(id => [id, patch])),
-          }, "0"],
-        ]);
+        const setResponse = await mail.sendEmailSet(this.transport, {
+          accountId: targetAccountId,
+          update: Object.fromEntries(ids.map(id => [id, patch])),
+        });
         const [setName, result] = answerAt(setResponse) ?? [];
         const updated: Record<string, unknown> = (setName === "Email/set" && result?.updated) || {};
         const refused: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notUpdated) || {};
@@ -2211,11 +2115,11 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
           }
         }
         if (unconfirmed) {
-          this.assertEmailSetSucceeded(setResponse, 'move the folder contents');
+          mail.assertEmailSetSucceeded(setResponse, 'move the folder contents');
           throw new Error('Failed to move the folder contents');
         }
         try {
-          this.assertEmailSetSucceeded(setResponse, 'move the folder contents');
+          mail.assertEmailSetSucceeded(setResponse, 'move the folder contents');
         } catch (error) {
           refusal = error;
         }
@@ -2262,10 +2166,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
       // A refused update leaves the ids unread, and the next query would
       // return them again forever.
-      const setResponse = await this.request([
-        ["Email/set", { accountId: targetAccountId, update: updates }, "0"],
-      ]);
-      this.assertEmailSetSucceeded(setResponse, "mark the folder as read");
+      const setResponse = await mail.sendEmailSet(this.transport, { accountId: targetAccountId, update: updates });
+      mail.assertEmailSetSucceeded(setResponse, "mark the folder as read");
 
       totalMarked += ids.length;
       hasMore = ids.length === pageSize;
@@ -2317,10 +2219,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         const updates = Object.fromEntries(
           targetIds.map((id) => [id, { [keywordPointer(KEYWORD_SEEN)]: true }])
         );
-        const setResponse = await this.request([
-          ["Email/set", { accountId: targetAccountId, update: updates }, "0"],
-        ]);
-        this.assertEmailSetSucceeded(setResponse, "mark all as read");
+        const setResponse = await mail.sendEmailSet(this.transport, { accountId: targetAccountId, update: updates });
+        mail.assertEmailSetSucceeded(setResponse, "mark all as read");
         totalMarked += targetIds.length;
       }
 
@@ -2362,15 +2262,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       "keywords/$notjunk": null,
     };
     if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
-    for (const keyword of keywords ?? []) patch[`keywords/${keyword}`] = true;
+    for (const keyword of keywords ?? []) patch[keywordPointer(keyword)] = true;
 
-    const response = await this.request([
-      ["Email/set", {
-        accountId: targetAccountId,
-        update: { [emailId]: patch },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, "mark as spam");
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: targetAccountId,
+      update: { [emailId]: patch },
+    });
+    mail.assertEmailSetSucceeded(response, "mark as spam");
   }
 
   /** `clearKeywords`: more keywords to remove in the same patch ($phishing when a report is undone). */
@@ -2384,14 +2282,12 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       "keywords/$junk": null,
       "keywords/$notjunk": true,
     };
-    for (const keyword of clearKeywords ?? []) patch[`keywords/${keyword}`] = null;
-    const response = await this.request([
-      ["Email/set", {
-        accountId: targetAccountId,
-        update: { [emailId]: patch },
-      }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(response, "mark as not spam");
+    for (const keyword of clearKeywords ?? []) patch[keywordPointer(keyword)] = null;
+    const response = await mail.sendEmailSet(this.transport, {
+      accountId: targetAccountId,
+      update: { [emailId]: patch },
+    });
+    mail.assertEmailSetSucceeded(response, "mark as not spam");
   }
 
   async createMailbox(name: string, parentId?: string, accountId?: string, options?: { role?: string }): Promise<Mailbox> {
@@ -3104,12 +3000,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     // previous version (re-opened draft with attachments) and fails with
     // blobNotFound, the destroy still went through - deleting the last good
     // copy of the draft. Worst case now is an orphaned old version.
-    const createVersion = () => this.request([
-      ["Email/set", {
-        accountId: draftAccountId,
-        create: { [emailId]: emailData },
-      }, "0"],
-    ]);
+    const createVersion = () => mail.sendEmailSet(this.transport, {
+      accountId: draftAccountId,
+      create: { [emailId]: emailData },
+    });
     let response = await createVersion();
     // A part that died with the message it belonged to: its file is in the draft
     // under another id now. Once, with the parts the draft has.
@@ -8484,10 +8378,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     }
     if (options?.keepOriginal) return id;
 
-    const destroyResponse = await this.request([
-      ["Email/set", { accountId: fromAccountId, destroy: [emailId] }, "0"],
-    ]);
-    this.assertEmailSetSucceeded(destroyResponse, "remove the moved email from its old account");
+    const destroyResponse = await mail.sendEmailSet(this.transport, { accountId: fromAccountId, destroy: [emailId] });
+    mail.assertEmailSetSucceeded(destroyResponse, "remove the moved email from its old account");
     return id;
   }
 

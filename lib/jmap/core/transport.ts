@@ -29,8 +29,12 @@ export interface SessionLimits {
 }
 
 export interface JmapTransport {
-  /** Sends `methodCalls` in one request, naming the capabilities in `using`. */
-  request(methodCalls: JmapMethodCall[], using: string[], options?: RequestOptions): Promise<JmapResponse>;
+  /**
+   * Sends `methodCalls` in one request, naming the capabilities in `using`;
+   * without it, core and mail (and submission for Identity and
+   * EmailSubmission calls).
+   */
+  request(methodCalls: JmapMethodCall[], using?: string[], options?: RequestOptions): Promise<JmapResponse>;
   /** POSTs `body` to the account's upload URL; the server's answer as it came. */
   upload(accountId: string, body: BodyInit, contentType: string): Promise<Response>;
   /** GETs a blob from the account's download URL; the server's answer as it came. */

@@ -322,7 +322,8 @@ export class JmapCore {
     this.authHeader = basicAuthHeader(username, password);
     this.pushBudget = hooks.pushBudget ?? DEFAULT_PUSH_STREAM_BUDGET;
     this.transport = {
-      request: (methodCalls, using, options) => this.request(methodCalls, using, options),
+      // Only the arguments the caller gave, as a direct call would pass them.
+      request: (...args) => this.request(...args),
       upload: (accountId, body, contentType) => {
         const template = this.session?.uploadUrl;
         if (!template) throw new Error('Upload URL not available');
