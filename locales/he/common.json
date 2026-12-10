@@ -3937,7 +3937,14 @@
       "client_secret_hint": "השאירו ריק עבור לקוחות ציבוריים שמשתמשים ב-PKCE בלבד.",
       "client_secret_placeholder": "הדביקו את הסוד",
       "issuer": "כתובת URL של מנפיק OAuth",
-      "issuer_hint": "עבור ספקי זהות חיצוניים (Keycloak,‏ Authentik,‏ Entra ID ועוד)."
+      "issuer_hint": "עבור ספקי זהות חיצוניים (Keycloak,‏ Authentik,‏ Entra ID ועוד).",
+      "redirect_uris": "כתובות URI להפניה",
+      "redirect_uris_hint": "רשמו אותן אצל ספק הזהות. ההתחברות משתמשת בכתובת של שפת המשתמש.",
+      "redirect_uris_show_all": "הצגת כל {count}",
+      "copy": "העתקה",
+      "copy_uri": "העתקת {uri}",
+      "copied": "הועתק",
+      "copy_failed": "הדפדפן חוסם העתקה כאן. הכתובת מסומנת: הקישו Ctrl+C."
     },
     "security": {
       "title": "אבטחה והפעלות",

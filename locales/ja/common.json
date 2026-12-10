@@ -3992,7 +3992,14 @@
       "client_secret_hint": "PKCE のみを使う公開クライアントでは空欄にします。",
       "client_secret_placeholder": "シークレットを貼り付け",
       "issuer": "OAuth 発行者の URL",
-      "issuer_hint": "外部の ID プロバイダー (Keycloak、Authentik、Entra ID など) 用です。"
+      "issuer_hint": "外部の ID プロバイダー (Keycloak、Authentik、Entra ID など) 用です。",
+      "redirect_uris": "リダイレクト URI",
+      "redirect_uris_hint": "ID プロバイダーに登録してください。サインインではユーザーの言語の URI が使われます。",
+      "redirect_uris_show_all": "すべて表示（{count}）",
+      "copy": "コピー",
+      "copy_uri": "{uri} をコピー",
+      "copied": "コピーしました",
+      "copy_failed": "ここではブラウザーがコピーを許可していません。アドレスを選択しました。Ctrl+C を押してください。"
     },
     "security": {
       "title": "セキュリティとセッション",

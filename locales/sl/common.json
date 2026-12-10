@@ -4006,7 +4006,14 @@
       "client_secret_hint": "Pustite prazno za javne odjemalce, ki uporabljajo samo PKCE.",
       "client_secret_placeholder": "Prilepite skrivnost",
       "issuer": "URL izdajatelja OAuth",
-      "issuer_hint": "Za zunanje ponudnike identitet (Keycloak, Authentik, Entra ID itd.)."
+      "issuer_hint": "Za zunanje ponudnike identitet (Keycloak, Authentik, Entra ID itd.).",
+      "redirect_uris": "URI-ji za preusmeritev",
+      "redirect_uris_hint": "Registrirajte jih pri ponudniku identitete. Prijava uporabi tistega za jezik uporabnika.",
+      "redirect_uris_show_all": "Pokaži vse ({count})",
+      "copy": "Kopiraj",
+      "copy_uri": "Kopiraj {uri}",
+      "copied": "Kopirano",
+      "copy_failed": "Brskalnik tukaj ne dovoli kopiranja. Naslov je izbran: pritisnite Ctrl+C."
     },
     "security": {
       "title": "Varnost in seje",

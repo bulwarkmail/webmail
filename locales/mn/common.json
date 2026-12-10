@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Зөвхөн PKCE ашигладаг нийтийн клиентэд хоосон үлдээнэ үү.",
       "client_secret_placeholder": "Нууцыг буулгана уу",
       "issuer": "OAuth гаргагчийн URL",
-      "issuer_hint": "Гадны таних үйлчилгээ үзүүлэгчдэд (Keycloak, Authentik, Entra ID гэх мэт)."
+      "issuer_hint": "Гадны таних үйлчилгээ үзүүлэгчдэд (Keycloak, Authentik, Entra ID гэх мэт).",
+      "redirect_uris": "Чиглүүлэх URI-ууд",
+      "redirect_uris_hint": "Эдгээрийг таних үйлчилгээ үзүүлэгч дээрээ бүртгэнэ үү. Нэвтрэхэд хэрэглэгчийн хэлний URI ашиглагдана.",
+      "redirect_uris_show_all": "Бүгдийг харуулах ({count})",
+      "copy": "Хуулах",
+      "copy_uri": "{uri} хуулах",
+      "copied": "Хуулсан",
+      "copy_failed": "Хөтөч энд хуулахыг хориглож байна. Хаяг сонгогдсон: Ctrl+C дарна уу."
     },
     "security": {
       "title": "Аюулгүй байдал ба сешн",

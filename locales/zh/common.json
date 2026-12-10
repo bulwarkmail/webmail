@@ -3992,7 +3992,14 @@
       "client_secret_hint": "对于只使用 PKCE 的公共客户端，请留空。",
       "client_secret_placeholder": "粘贴密钥",
       "issuer": "OAuth 签发者 URL",
-      "issuer_hint": "用于外部身份提供商（Keycloak、Authentik、Entra ID 等）。"
+      "issuer_hint": "用于外部身份提供商（Keycloak、Authentik、Entra ID 等）。",
+      "redirect_uris": "重定向 URI",
+      "redirect_uris_hint": "请在身份提供商处注册这些 URI。登录时使用与用户语言对应的 URI。",
+      "redirect_uris_show_all": "显示全部 {count} 个",
+      "copy": "复制",
+      "copy_uri": "复制 {uri}",
+      "copied": "已复制",
+      "copy_failed": "浏览器不允许在此处复制。地址已选中：请按 Ctrl+C。"
     },
     "security": {
       "title": "安全与会话",

@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Deixeu-ho en blanc per a clients públics que només fan servir PKCE.",
       "client_secret_placeholder": "Enganxeu el secret",
       "issuer": "URL de l’emissor OAuth",
-      "issuer_hint": "Per a proveïdors d’identitat externs (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "Per a proveïdors d’identitat externs (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "URI de redirecció",
+      "redirect_uris_hint": "Registra-les al proveïdor d’identitat. L’inici de sessió fa servir la de l’idioma de l’usuari.",
+      "redirect_uris_show_all": "Mostra-les totes ({count})",
+      "copy": "Copia",
+      "copy_uri": "Copia {uri}",
+      "copied": "Copiat",
+      "copy_failed": "El navegador no permet copiar aquí. L’adreça està seleccionada: prem Ctrl+C."
     },
     "security": {
       "title": "Seguretat i sessions",

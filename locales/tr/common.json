@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Yalnızca PKCE kullanan herkese açık istemciler için boş bırakın.",
       "client_secret_placeholder": "Gizli anahtarı yapıştırın",
       "issuer": "OAuth yayıncı URL’si",
-      "issuer_hint": "Harici kimlik sağlayıcıları için (Keycloak, Authentik, Entra ID vb.)."
+      "issuer_hint": "Harici kimlik sağlayıcıları için (Keycloak, Authentik, Entra ID vb.).",
+      "redirect_uris": "Yönlendirme URI'leri",
+      "redirect_uris_hint": "Bunları kimlik sağlayıcınıza kaydedin. Oturum açma, kullanıcının dilindekini kullanır.",
+      "redirect_uris_show_all": "Tümünü göster ({count})",
+      "copy": "Kopyala",
+      "copy_uri": "{uri} adresini kopyala",
+      "copied": "Kopyalandı",
+      "copy_failed": "Tarayıcı burada kopyalamaya izin vermiyor. Adres seçili: Ctrl+C tuşlarına basın."
     },
     "security": {
       "title": "Güvenlik ve oturumlar",

@@ -3992,7 +3992,14 @@
       "client_secret_hint": "برای کلاینت‌های عمومی که فقط از PKCE استفاده می‌کنند خالی بگذارید.",
       "client_secret_placeholder": "رمز را بچسبانید",
       "issuer": "نشانی صادرکنندهٔ OAuth",
-      "issuer_hint": "برای ارائه‌دهندگان هویت بیرونی (Keycloak، Authentik، Entra ID و غیره)."
+      "issuer_hint": "برای ارائه‌دهندگان هویت بیرونی (Keycloak، Authentik، Entra ID و غیره).",
+      "redirect_uris": "نشانی‌های URI بازگشت",
+      "redirect_uris_hint": "این‌ها را نزد ارائه‌دهنده هویت ثبت کنید. ورود از نشانی مربوط به زبان کاربر استفاده می‌کند.",
+      "redirect_uris_show_all": "نمایش همه ({count})",
+      "copy": "کپی",
+      "copy_uri": "کپی {uri}",
+      "copied": "کپی شد",
+      "copy_failed": "مرورگر اینجا اجازه کپی نمی‌دهد. نشانی انتخاب شده است: Ctrl+C را بزنید."
     },
     "security": {
       "title": "امنیت و نشست‌ها",

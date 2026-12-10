@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Pozostaw puste dla klientów publicznych używających tylko PKCE.",
       "client_secret_placeholder": "Wklej sekret",
       "issuer": "Adres URL wystawcy OAuth",
-      "issuer_hint": "Dla zewnętrznych dostawców tożsamości (Keycloak, Authentik, Entra ID itp.)."
+      "issuer_hint": "Dla zewnętrznych dostawców tożsamości (Keycloak, Authentik, Entra ID itp.).",
+      "redirect_uris": "Identyfikatory URI przekierowania",
+      "redirect_uris_hint": "Zarejestruj je u dostawcy tożsamości. Logowanie używa tego dla języka użytkownika.",
+      "redirect_uris_show_all": "Pokaż wszystkie ({count})",
+      "copy": "Kopiuj",
+      "copy_uri": "Kopiuj {uri}",
+      "copied": "Skopiowano",
+      "copy_failed": "Przeglądarka nie pozwala tu kopiować. Adres jest zaznaczony: naciśnij Ctrl+C."
     },
     "security": {
       "title": "Bezpieczeństwo i sesje",

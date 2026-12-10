@@ -3992,7 +3992,14 @@
       "client_secret_hint": "اتركه فارغًا للعملاء العامين الذين يستخدمون PKCE فقط.",
       "client_secret_placeholder": "الصق السر",
       "issuer": "عنوان URL لمُصدِر OAuth",
-      "issuer_hint": "لموفّري الهوية الخارجيين (Keycloak وAuthentik وEntra ID وغيرها)."
+      "issuer_hint": "لموفّري الهوية الخارجيين (Keycloak وAuthentik وEntra ID وغيرها).",
+      "redirect_uris": "عناوين URI لإعادة التوجيه",
+      "redirect_uris_hint": "سجّلها لدى مزوّد الهوية. يستخدم تسجيل الدخول العنوان الخاص بلغة المستخدم.",
+      "redirect_uris_show_all": "عرض الكل ({count})",
+      "copy": "نسخ",
+      "copy_uri": "نسخ {uri}",
+      "copied": "تم النسخ",
+      "copy_failed": "منع المتصفح النسخ هنا. العنوان محدد: اضغط Ctrl+C."
     },
     "security": {
       "title": "الأمان والجلسات",

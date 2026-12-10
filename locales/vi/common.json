@@ -4004,7 +4004,14 @@
       "client_secret_hint": "Để trống đối với ứng dụng khách công khai chỉ sử dụng PKCE.",
       "client_secret_placeholder": "Dán bí mật",
       "issuer": "URL nhà phát hành OAuth",
-      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.)."
+      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.).",
+      "redirect_uris": "URI chuyển hướng",
+      "redirect_uris_hint": "Đăng ký các URI này tại nhà cung cấp danh tính. Đăng nhập dùng URI theo ngôn ngữ của người dùng.",
+      "redirect_uris_show_all": "Hiện tất cả ({count})",
+      "copy": "Sao chép",
+      "copy_uri": "Sao chép {uri}",
+      "copied": "Đã sao chép",
+      "copy_failed": "Trình duyệt không cho sao chép ở đây. Địa chỉ đã được chọn: nhấn Ctrl+C."
     },
     "security": {
       "title": "Bảo mật & phiên",

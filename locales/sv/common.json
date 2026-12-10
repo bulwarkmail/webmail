@@ -4007,7 +4007,14 @@
       "client_secret_hint": "Lämna tomt för publika klienter som bara använder PKCE.",
       "client_secret_placeholder": "Klistra in hemligheten",
       "issuer": "OAuth-utfärdarens URL",
-      "issuer_hint": "För externa identitetsleverantörer (Keycloak, Authentik, Entra ID m.fl.)."
+      "issuer_hint": "För externa identitetsleverantörer (Keycloak, Authentik, Entra ID m.fl.).",
+      "redirect_uris": "Omdirigerings-URI:er",
+      "redirect_uris_hint": "Registrera dem hos identitetsleverantören. Inloggningen använder den för användarens språk.",
+      "redirect_uris_show_all": "Visa alla {count}",
+      "copy": "Kopiera",
+      "copy_uri": "Kopiera {uri}",
+      "copied": "Kopierad",
+      "copy_failed": "Webbläsaren tillåter inte kopiering här. Adressen är markerad: tryck Ctrl+C."
     },
     "security": {
       "title": "Säkerhet och sessioner",

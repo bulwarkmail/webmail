@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Deixe em branco para clientes públicos que usam apenas PKCE.",
       "client_secret_placeholder": "Cole o segredo",
       "issuer": "URL do emissor OAuth",
-      "issuer_hint": "Para provedores de identidade externos (Keycloak, Authentik, Entra ID etc.)."
+      "issuer_hint": "Para provedores de identidade externos (Keycloak, Authentik, Entra ID etc.).",
+      "redirect_uris": "URIs de redirecionamento",
+      "redirect_uris_hint": "Registe-os no seu fornecedor de identidade. O início de sessão usa o do idioma do utilizador.",
+      "redirect_uris_show_all": "Mostrar todos ({count})",
+      "copy": "Copiar",
+      "copy_uri": "Copiar {uri}",
+      "copied": "Copiado",
+      "copy_failed": "O navegador não permite copiar aqui. O endereço está selecionado: prima Ctrl+C."
     },
     "security": {
       "title": "Segurança e sessões",

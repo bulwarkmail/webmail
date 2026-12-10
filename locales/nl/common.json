@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Laat leeg voor openbare clients die alleen PKCE gebruiken.",
       "client_secret_placeholder": "Plak het geheim",
       "issuer": "URL van de OAuth-uitgever",
-      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.)."
+      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.).",
+      "redirect_uris": "Omleidings-URI's",
+      "redirect_uris_hint": "Registreer ze bij je identiteitsprovider. Aanmelden gebruikt die voor de taal van de gebruiker.",
+      "redirect_uris_show_all": "Alle {count} tonen",
+      "copy": "Kopiëren",
+      "copy_uri": "{uri} kopiëren",
+      "copied": "Gekopieerd",
+      "copy_failed": "De browser staat kopiëren hier niet toe. Het adres is geselecteerd: druk op Ctrl+C."
     },
     "security": {
       "title": "Beveiliging en sessies",

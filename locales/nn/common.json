@@ -4000,7 +4000,14 @@
       "client_secret_hint": "La stå tomt for offentlege klientar som berre brukar PKCE.",
       "client_secret_placeholder": "Lim inn hemmelegheita",
       "issuer": "URL til OAuth-utstedaren",
-      "issuer_hint": "For eksterne identitetsleverandørar (Keycloak, Authentik, Entra ID osv.)."
+      "issuer_hint": "For eksterne identitetsleverandørar (Keycloak, Authentik, Entra ID osv.).",
+      "redirect_uris": "Omdirigerings-URI-ar",
+      "redirect_uris_hint": "Registrer dei hos identitetsleverandøren. Innlogginga brukar den for språket til brukaren.",
+      "redirect_uris_show_all": "Vis alle {count}",
+      "copy": "Kopier",
+      "copy_uri": "Kopier {uri}",
+      "copied": "Kopiert",
+      "copy_failed": "Nettlesaren tillèt ikkje kopiering her. Adressa er merkt: trykk Ctrl+C."
     },
     "security": {
       "title": "Tryggleik og økter",

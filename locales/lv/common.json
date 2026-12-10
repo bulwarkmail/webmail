@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Atstājiet tukšu publiskiem klientiem, kas izmanto tikai PKCE.",
       "client_secret_placeholder": "Ielīmējiet noslēpumu",
       "issuer": "OAuth izdevēja URL",
-      "issuer_hint": "Ārējiem identitātes nodrošinātājiem (Keycloak, Authentik, Entra ID u. c.)."
+      "issuer_hint": "Ārējiem identitātes nodrošinātājiem (Keycloak, Authentik, Entra ID u. c.).",
+      "redirect_uris": "Novirzīšanas URI",
+      "redirect_uris_hint": "Reģistrējiet tos identitātes nodrošinātājā. Pieteikšanās izmanto lietotāja valodai atbilstošo.",
+      "redirect_uris_show_all": "Rādīt visus {count}",
+      "copy": "Kopēt",
+      "copy_uri": "Kopēt {uri}",
+      "copied": "Nokopēts",
+      "copy_failed": "Pārlūks šeit neļauj kopēt. Adrese ir atlasīta: nospiediet Ctrl+C."
     },
     "security": {
       "title": "Drošība un sesijas",

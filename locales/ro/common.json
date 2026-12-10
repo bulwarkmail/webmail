@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Lăsați gol pentru clienții publici care folosesc doar PKCE.",
       "client_secret_placeholder": "Lipiți secretul",
       "issuer": "URL-ul emitentului OAuth",
-      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.)."
+      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.).",
+      "redirect_uris": "URI-uri de redirecționare",
+      "redirect_uris_hint": "Înregistrați-le la furnizorul de identitate. Autentificarea folosește URI-ul limbii utilizatorului.",
+      "redirect_uris_show_all": "Afișați toate cele {count}",
+      "copy": "Copiați",
+      "copy_uri": "Copiați {uri}",
+      "copied": "Copiat",
+      "copy_failed": "Browserul nu permite copierea aici. Adresa este selectată: apăsați Ctrl+C."
     },
     "security": {
       "title": "Securitate și sesiuni",

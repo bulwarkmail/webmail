@@ -3992,7 +3992,14 @@
       "client_secret_hint": "PKCE만 사용하는 공개 클라이언트라면 비워 두세요.",
       "client_secret_placeholder": "시크릿 붙여넣기",
       "issuer": "OAuth 발급자 URL",
-      "issuer_hint": "외부 ID 공급자용이에요 (Keycloak, Authentik, Entra ID 등)."
+      "issuer_hint": "외부 ID 공급자용이에요 (Keycloak, Authentik, Entra ID 등).",
+      "redirect_uris": "리디렉션 URI",
+      "redirect_uris_hint": "ID 공급자에 등록하세요. 로그인은 사용자 언어에 맞는 URI를 사용합니다.",
+      "redirect_uris_show_all": "모두 표시({count})",
+      "copy": "복사",
+      "copy_uri": "{uri} 복사",
+      "copied": "복사됨",
+      "copy_failed": "이 페이지에서는 브라우저가 복사를 막습니다. 주소가 선택되어 있으니 Ctrl+C를 누르세요."
     },
     "security": {
       "title": "보안 및 세션",

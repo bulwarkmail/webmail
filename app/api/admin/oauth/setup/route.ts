@@ -18,6 +18,7 @@ import {
   type BudgetRefund,
 } from '@/lib/auth/verify-budget';
 import { locales as ALL_LOCALES } from '@/i18n/routing';
+import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import {
   STALWART_SCOPE_FULL,
   STALWART_SCOPE_SECURITY,
@@ -158,15 +159,11 @@ function adminCredentialHeader(username: string, secret: string): string {
   return `Basic ${Buffer.from(`${username}:${secret}`, 'utf8').toString('base64')}`;
 }
 
-/**
- * The callback URIs the sign-in sends, one per locale. A build with
- * NEXT_PUBLIC_BASE_PATH serves them under that path (#1551).
- */
+/** The callback URIs the sign-in sends, one per locale. */
 function buildRedirectUris(origin: string, localeList: readonly string[]): Record<string, true> {
-  const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
   const out: Record<string, true> = {};
   for (const loc of localeList) {
-    out[`${origin}${basePath}/${loc}/auth/callback`] = true;
+    out[oauthCallbackUri(origin, loc)] = true;
   }
   return out;
 }

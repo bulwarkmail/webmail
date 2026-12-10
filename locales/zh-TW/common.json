@@ -3992,7 +3992,14 @@
       "client_secret_hint": "對於只使用 PKCE 的公開用戶端，請留空。",
       "client_secret_placeholder": "貼上密鑰",
       "issuer": "OAuth 簽發者 URL",
-      "issuer_hint": "用於外部身分識別提供者（Keycloak、Authentik、Entra ID 等）。"
+      "issuer_hint": "用於外部身分識別提供者（Keycloak、Authentik、Entra ID 等）。",
+      "redirect_uris": "重新導向 URI",
+      "redirect_uris_hint": "請在身分識別提供者註冊這些 URI。登入時會使用與使用者語言對應的 URI。",
+      "redirect_uris_show_all": "顯示全部 {count} 個",
+      "copy": "複製",
+      "copy_uri": "複製 {uri}",
+      "copied": "已複製",
+      "copy_failed": "瀏覽器不允許在此複製。位址已選取：請按 Ctrl+C。"
     },
     "security": {
       "title": "安全性與工作階段",

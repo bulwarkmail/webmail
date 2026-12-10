@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Für öffentliche Clients, die nur PKCE nutzen, leer lassen.",
       "client_secret_placeholder": "Secret einfügen",
       "issuer": "OAuth-Issuer-URL",
-      "issuer_hint": "Für externe Identitätsanbieter (Keycloak, Authentik, Entra ID usw.)."
+      "issuer_hint": "Für externe Identitätsanbieter (Keycloak, Authentik, Entra ID usw.).",
+      "redirect_uris": "Weiterleitungs-URIs",
+      "redirect_uris_hint": "Trage sie beim Identitätsanbieter ein. Die Anmeldung nutzt die für die Sprache des Nutzers.",
+      "redirect_uris_show_all": "Alle {count} anzeigen",
+      "copy": "Kopieren",
+      "copy_uri": "{uri} kopieren",
+      "copied": "Kopiert",
+      "copy_failed": "Der Browser erlaubt hier kein Kopieren. Die Adresse ist markiert: drücke Strg+C."
     },
     "security": {
       "title": "Sicherheit und Sitzungen",

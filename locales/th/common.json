@@ -7492,7 +7492,14 @@
       "client_secret_hint": "เว้นว่างไว้สำหรับไคลเอนต์สาธารณะที่ใช้ PKCE เท่านั้น",
       "client_secret_placeholder": "วางข้อมูลลับ",
       "issuer": "URL ผู้ออก OAuth",
-      "issuer_hint": "สำหรับผู้ให้บริการข้อมูลประจำตัวภายนอก (Keycloak, Authentik, Entra ID ฯลฯ)"
+      "issuer_hint": "สำหรับผู้ให้บริการข้อมูลประจำตัวภายนอก (Keycloak, Authentik, Entra ID ฯลฯ)",
+      "redirect_uris": "URI สำหรับเปลี่ยนเส้นทาง",
+      "redirect_uris_hint": "ลงทะเบียน URI เหล่านี้กับผู้ให้บริการข้อมูลประจำตัว การลงชื่อเข้าใช้จะใช้ URI ของภาษาผู้ใช้",
+      "redirect_uris_show_all": "แสดงทั้งหมด ({count})",
+      "copy": "คัดลอก",
+      "copy_uri": "คัดลอก {uri}",
+      "copied": "คัดลอกแล้ว",
+      "copy_failed": "เบราว์เซอร์ไม่อนุญาตให้คัดลอกที่นี่ ที่อยู่ถูกเลือกไว้แล้ว: กด Ctrl+C"
     },
     "security": {
       "title": "ความปลอดภัยและเซสชัน",

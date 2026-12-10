@@ -3992,7 +3992,14 @@
       "client_secret_hint": "La stå tomt for offentlige klienter som bare bruker PKCE.",
       "client_secret_placeholder": "Lim inn hemmeligheten",
       "issuer": "URL til OAuth-utsteder",
-      "issuer_hint": "For eksterne identitetsleverandører (Keycloak, Authentik, Entra ID osv.)."
+      "issuer_hint": "For eksterne identitetsleverandører (Keycloak, Authentik, Entra ID osv.).",
+      "redirect_uris": "Omdirigerings-URI-er",
+      "redirect_uris_hint": "Registrer dem hos identitetsleverandøren. Innloggingen bruker den for brukerens språk.",
+      "redirect_uris_show_all": "Vis alle {count}",
+      "copy": "Kopier",
+      "copy_uri": "Kopier {uri}",
+      "copied": "Kopiert",
+      "copy_failed": "Nettleseren tillater ikke kopiering her. Adressen er merket: trykk Ctrl+C."
     },
     "security": {
       "title": "Sikkerhet og økter",

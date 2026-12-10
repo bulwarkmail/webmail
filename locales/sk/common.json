@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Pri verejných klientoch, ktorí používajú len PKCE, nechajte prázdne.",
       "client_secret_placeholder": "Vložte tajný kľúč",
       "issuer": "URL vydavateľa OAuth",
-      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.)."
+      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.).",
+      "redirect_uris": "URI na presmerovanie",
+      "redirect_uris_hint": "Zaregistrujte ich u poskytovateľa identity. Prihlásenie použije ten pre jazyk používateľa.",
+      "redirect_uris_show_all": "Zobraziť všetkých {count}",
+      "copy": "Kopírovať",
+      "copy_uri": "Kopírovať {uri}",
+      "copied": "Skopírované",
+      "copy_failed": "Prehliadač tu kopírovanie nepovoľuje. Adresa je označená: stlačte Ctrl+C."
     },
     "security": {
       "title": "Zabezpečenie a relácie",

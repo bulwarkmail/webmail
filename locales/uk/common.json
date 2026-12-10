@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Залиште порожнім для публічних клієнтів, які використовують лише PKCE.",
       "client_secret_placeholder": "Вставте секрет",
       "issuer": "URL видавця OAuth",
-      "issuer_hint": "Для зовнішніх постачальників ідентичності (Keycloak, Authentik, Entra ID тощо)."
+      "issuer_hint": "Для зовнішніх постачальників ідентичності (Keycloak, Authentik, Entra ID тощо).",
+      "redirect_uris": "URI перенаправлення",
+      "redirect_uris_hint": "Зареєструйте їх у постачальника ідентичності. Під час входу використовується URI для мови користувача.",
+      "redirect_uris_show_all": "Показати всі ({count})",
+      "copy": "Копіювати",
+      "copy_uri": "Копіювати {uri}",
+      "copied": "Скопійовано",
+      "copy_failed": "Браузер не дозволяє копіювати тут. Адресу виділено: натисніть Ctrl+C."
     },
     "security": {
       "title": "Безпека й сеанси",

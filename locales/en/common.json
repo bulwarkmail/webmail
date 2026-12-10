@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Leave blank for public clients using PKCE only.",
       "client_secret_placeholder": "Paste the secret",
       "issuer": "OAuth issuer URL",
-      "issuer_hint": "For external identity providers (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "For external identity providers (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "Redirect URIs",
+      "redirect_uris_hint": "Register these at your identity provider. Sign-in uses the one for the user's language.",
+      "redirect_uris_show_all": "Show all {count}",
+      "copy": "Copy",
+      "copy_uri": "Copy {uri}",
+      "copied": "Copied",
+      "copy_failed": "The browser blocked copying here. The address is selected: press Ctrl+C."
     },
     "security": {
       "title": "Security & sessions",

@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Jäta tühjaks avalike klientide puhul, mis kasutavad ainult PKCE-d.",
       "client_secret_placeholder": "Kleebi saladus",
       "issuer": "OAuth-i väljastaja URL",
-      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt)."
+      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt).",
+      "redirect_uris": "Ümbersuunamise URI-d",
+      "redirect_uris_hint": "Registreeri need oma identiteedipakkuja juures. Sisselogimine kasutab kasutaja keele oma.",
+      "redirect_uris_show_all": "Näita kõiki {count}",
+      "copy": "Kopeeri",
+      "copy_uri": "Kopeeri {uri}",
+      "copied": "Kopeeritud",
+      "copy_failed": "Brauser ei luba siin kopeerida. Aadress on valitud: vajuta Ctrl+C."
     },
     "security": {
       "title": "Turvalisus ja seansid",

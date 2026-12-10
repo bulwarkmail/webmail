@@ -3992,7 +3992,14 @@
       "client_secret_hint": "Hagyja üresen a csak PKCE-t használó nyilvános ügyfeleknél.",
       "client_secret_placeholder": "Illessze be a titkot",
       "issuer": "OAuth-kibocsátó URL-je",
-      "issuer_hint": "Külső identitásszolgáltatókhoz (Keycloak, Authentik, Entra ID stb.)."
+      "issuer_hint": "Külső identitásszolgáltatókhoz (Keycloak, Authentik, Entra ID stb.).",
+      "redirect_uris": "Átirányítási URI-k",
+      "redirect_uris_hint": "Regisztrálja őket az identitásszolgáltatónál. A bejelentkezés a felhasználó nyelvéhez tartozót használja.",
+      "redirect_uris_show_all": "Mind a(z) {count} megjelenítése",
+      "copy": "Másolás",
+      "copy_uri": "{uri} másolása",
+      "copied": "Másolva",
+      "copy_failed": "A böngésző itt nem engedi a másolást. A cím ki van jelölve: nyomja meg a Ctrl+C-t."
     },
     "security": {
       "title": "Biztonság és munkamenetek",

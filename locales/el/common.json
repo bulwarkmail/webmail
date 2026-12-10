@@ -4004,7 +4004,14 @@
       "client_secret_hint": "Αφήστε κενό για δημόσιους πελάτες που χρησιμοποιούν μόνο PKCE.",
       "client_secret_placeholder": "Επικολλήστε το μυστικό",
       "issuer": "OAuth εκδότης URL",
-      "issuer_hint": "Για παρόχους εξωτερικών ταυτοτήτων (Keycloak, Authentik, Entra ID, κ.λπ.)."
+      "issuer_hint": "Για παρόχους εξωτερικών ταυτοτήτων (Keycloak, Authentik, Entra ID, κ.λπ.).",
+      "redirect_uris": "URI ανακατεύθυνσης",
+      "redirect_uris_hint": "Καταχωρίστε τα στον πάροχο ταυτότητας. Η σύνδεση χρησιμοποιεί αυτό της γλώσσας του χρήστη.",
+      "redirect_uris_show_all": "Εμφάνιση όλων ({count})",
+      "copy": "Αντιγραφή",
+      "copy_uri": "Αντιγραφή {uri}",
+      "copied": "Αντιγράφηκε",
+      "copy_failed": "Το πρόγραμμα περιήγησης δεν επιτρέπει αντιγραφή εδώ. Η διεύθυνση είναι επιλεγμένη: πατήστε Ctrl+C."
     },
     "security": {
       "title": "Ασφάλεια και συνεδρίες",
