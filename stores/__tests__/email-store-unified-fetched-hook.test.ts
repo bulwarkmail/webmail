@@ -144,3 +144,20 @@ describe('a page that waits on a slow plugin', () => {
     expect(ids()).toEqual(['e2', 'e3']);
   });
 });
+
+describe('a unified page that arrives after the user left the view', () => {
+  it('is not added to the folder opened meanwhile', async () => {
+    fetchUnifiedMock.mockResolvedValueOnce(page('u1'));
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    let answer!: (value: unknown) => void;
+    fetchUnifiedMock.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const more = useEmailStore.getState().loadMoreUnifiedEmails([]);
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    // The user opens a folder of their own.
+    useEmailStore.getState().exitUnifiedView();
+    useEmailStore.setState({ selectedMailbox: 'inbox', emails: [makeEmail('f1')] });
+    answer(page('u2'));
+    await more;
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['f1']);
+  });
+});

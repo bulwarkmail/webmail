@@ -1,3 +1,4 @@
+import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
@@ -68,6 +69,8 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     loadMoreUnifiedEmails: async (accounts) => {
       const { isLoadingMore, hasMoreEmails, emails, unifiedRole } = get();
       if (isLoadingMore || !hasMoreEmails || !unifiedRole) return;
+      // A page of a view the user has left belongs to no list (loadMoreEmails).
+      const isCurrentView = captureEmailListQuery();
 
       set({ isLoadingMore: true, error: null });
       try {
@@ -79,6 +82,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // message with a listed id is a row of its own.
         const listedKeys = new Set(get().emails.map(emailKeyFor));
         const newEmails = await prepareFetchedRows(result.emails.filter(e => !listedKeys.has(emailKeyFor(e))), get);
+        if (!isCurrentView()) return;
 
         set({
           // Against the list as it is now: a refresh may have listed some meanwhile.
@@ -89,6 +93,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           unifiedErrors: result.errors,
         });
       } catch (error) {
+        if (!isCurrentView()) return;
         console.error('Failed to load more unified emails:', error);
         set({
           error: error instanceof Error ? error.message : "Failed to load more unified emails",
