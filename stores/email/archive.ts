@@ -3,7 +3,7 @@ import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { useSettingsStore } from "@/stores/settings-store";
+import { useSettingsStore, type ArchiveMode } from "@/stores/settings-store";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
@@ -12,10 +12,10 @@ import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
 import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
-import type { BatchFailure} from "@/stores/email/source-batches";
+import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
-import type { BatchActionTarget } from "@/stores/email/types";
+import type { BatchActionTarget, EmailStore } from "@/stores/email/types";
 
 /**
  * Thrown by archive actions when no archive folder exists in the target
@@ -148,6 +148,95 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
 }
 
 /**
+ * Archives one source group of an aggregate selection into its account's own
+ * Archive, read through its own login (created when the account has none, as
+ * the folder view does: Stalwart makes no Archive) and asking the plugins
+ * about that Archive. Resolves with the messages archived, the failure (an
+ * archive that failed part way names the messages it did move) and whether
+ * a plugin stopped it.
+ */
+async function archiveBatch(batch: SourceBatch<Email>, passedClient: IJMAPClient, selectedMailbox: string | null, mode: ArchiveMode): Promise<{ archived: Email[]; failure: BatchFailure | null; stopped: boolean }> {
+  const client = sourceBatchClient(batch, passedClient);
+  let move: Parameters<typeof allowEmailMove>[0] | null = null;
+  let hookMailboxes: Mailbox[] = [];
+  try {
+    if (!client) throw new Error('Not connected');
+    // The source's folders as its login reads them now, by the server's own
+    // ids: batchArchiveEmails finds year/month folders by their parent's id
+    // there, not by the store's namespaced one.
+    const folders = async (refresh: boolean): Promise<Mailbox[]> => {
+      if (!batch.accountId) {
+        if (refresh) await refreshMailboxesForViewingAccount(passedClient);
+        return resolveActionMailboxes();
+      }
+      return (await client.getMailboxes(batch.accountId)).map((m) => (m.originalId && m.accountId ? {
+        ...m, id: m.originalId,
+        parentId: m.parentId?.startsWith(`${m.accountId}:`) ? m.parentId.slice(m.accountId.length + 1) : m.parentId,
+      } : m));
+    };
+    let mailboxes = await folders(false);
+    const archive = await ensureArchiveMailbox({
+      client, mailboxes, selectedMailboxId: selectedMailbox, accountId: batch.accountId,
+      refresh: async () => (mailboxes = await folders(true)),
+    });
+    if (!archive) return { archived: [], failure: null, stopped: true };
+    if (archive.myRights?.mayAddItems === false) throw new ArchiveMailboxNotFoundError();
+    hookMailboxes = [...mailboxes, archive];
+    move = {
+      emailIds: [...new Set(batch.ids)],
+      fromMailboxId: moveSourceMailboxId(batch.messages, hookMailboxes),
+      toMailboxId: archive.id,
+    };
+    if (!(await allowEmailMove(move, hookMailboxes))) return { archived: [], failure: null, stopped: true };
+    await client.batchArchiveEmails(
+      batch.messages.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
+      jmapIdOf(archive),
+      mode,
+      mailboxes,
+      archive.accountId,
+    );
+    emitEmailMove(move, hookMailboxes);
+    return { archived: batch.messages, failure: null, stopped: false };
+  } catch (error) {
+    const moved = new Set(error instanceof ArchiveEmailsError ? error.updatedIds : []);
+    if (move && moved.size > 0) emitEmailMove({ ...move, emailIds: move.emailIds.filter(id => moved.has(id)) }, hookMailboxes);
+    return {
+      archived: batch.messages.filter(e => moved.has(e.id)),
+      failure: { ids: batch.ids.filter(id => !moved.has(id)), error },
+      stopped: false,
+    };
+  }
+}
+
+/**
+ * The list without `rows` (by source row key, `keys`): out of the list, the
+ * selection, the viewer and expanded threads; a thread with no member left
+ * folds.
+ */
+function withoutSourceRows(state: EmailStore, rows: Email[], keys: Set<string>): Partial<EmailStore> {
+  const selectedEmailKeys = new Set(state.selectedEmailKeys);
+  for (const email of rows) selectedEmailKeys.delete(emailKeyFor(email));
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  const expandedThreadIds = new Set(state.expandedThreadIds);
+  for (const [key, members] of threadEmailsCache) {
+    const kept = members.filter(e => !keys.has(sourceRowKey(e)));
+    if (kept.length === members.length) continue;
+    if (kept.length > 0) threadEmailsCache.set(key, kept);
+    else {
+      threadEmailsCache.delete(key);
+      expandedThreadIds.delete(key);
+    }
+  }
+  return {
+    emails: state.emails.filter(e => !keys.has(sourceRowKey(e))),
+    selectedEmail: isOneOfRows(state.selectedEmail, keys) ? null : state.selectedEmail,
+    selectedEmailKeys,
+    threadEmailsCache,
+    expandedThreadIds,
+  };
+}
+
+/**
  * Batch archive in a list that mixes accounts: each login and account
  * archives into its own Archive. One Archive for the whole selection moved
  * every message by its id in that Archive's account, where the ids of the
@@ -173,60 +262,10 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
   const failures: BatchFailure[] = [];
   let stoppedByPlugin = false;
   await Promise.all(groupBySource(selected).map(async (batch) => {
-    const client = sourceBatchClient(batch, passedClient);
-    let move: Parameters<typeof allowEmailMove>[0] | null = null;
-    let hookMailboxes: Mailbox[] = [];
-    try {
-      if (!client) throw new Error('Not connected');
-      // The source's folders as its login reads them now, by the server's own
-      // ids: batchArchiveEmails finds year/month folders by their parent's id
-      // there, not by the store's namespaced one.
-      const folders = async (refresh: boolean): Promise<Mailbox[]> => {
-        if (!batch.accountId) {
-          if (refresh) await refreshMailboxesForViewingAccount(passedClient);
-          return resolveActionMailboxes();
-        }
-        return (await client.getMailboxes(batch.accountId)).map((m) => (m.originalId && m.accountId ? {
-          ...m, id: m.originalId,
-          parentId: m.parentId?.startsWith(`${m.accountId}:`) ? m.parentId.slice(m.accountId.length + 1) : m.parentId,
-        } : m));
-      };
-      let mailboxes = await folders(false);
-      const archive = await ensureArchiveMailbox({
-        client, mailboxes, selectedMailboxId: selectedMailbox, accountId: batch.accountId,
-        refresh: async () => (mailboxes = await folders(true)),
-      });
-      if (!archive) {
-        stoppedByPlugin = true;
-        return;
-      }
-      if (archive.myRights?.mayAddItems === false) throw new ArchiveMailboxNotFoundError();
-      hookMailboxes = [...mailboxes, archive];
-      move = {
-        emailIds: [...new Set(batch.ids)],
-        fromMailboxId: moveSourceMailboxId(batch.messages, hookMailboxes),
-        toMailboxId: archive.id,
-      };
-      if (!(await allowEmailMove(move, hookMailboxes))) {
-        stoppedByPlugin = true;
-        return;
-      }
-      await client.batchArchiveEmails(
-        batch.messages.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
-        jmapIdOf(archive),
-        mode,
-        mailboxes,
-        archive.accountId,
-      );
-      archived.push(...batch.messages);
-      emitEmailMove(move, hookMailboxes);
-    } catch (error) {
-      // An archive that failed part way names the messages it did move.
-      const moved = new Set(error instanceof ArchiveEmailsError ? error.updatedIds : []);
-      archived.push(...batch.messages.filter(e => moved.has(e.id)));
-      failures.push({ ids: batch.ids.filter(id => !moved.has(id)), error });
-      if (move && moved.size > 0) emitEmailMove({ ...move, emailIds: move.emailIds.filter(id => moved.has(id)) }, hookMailboxes);
-    }
+    const outcome = await archiveBatch(batch, passedClient, selectedMailbox, mode);
+    archived.push(...outcome.archived);
+    if (outcome.failure) failures.push(outcome.failure);
+    if (outcome.stopped) stoppedByPlugin = true;
   }));
   failures.push(...notFoundFailures(notFound));
 
@@ -237,30 +276,7 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
     return false;
   }
   const archivedKeys = new Set(archived.map(sourceRowKey));
-  write((state) => {
-    const selectedEmailKeys = new Set(state.selectedEmailKeys);
-    for (const email of archived) selectedEmailKeys.delete(emailKeyFor(email));
-    const threadEmailsCache = new Map(state.threadEmailsCache);
-    const expandedThreadIds = new Set(state.expandedThreadIds);
-    for (const [key, members] of threadEmailsCache) {
-      const kept = members.filter(e => !archivedKeys.has(sourceRowKey(e)));
-      if (kept.length === members.length) continue;
-      if (kept.length > 0) threadEmailsCache.set(key, kept);
-      else {
-        threadEmailsCache.delete(key);
-        expandedThreadIds.delete(key);
-      }
-    }
-    return {
-      emails: state.emails.filter(e => !archivedKeys.has(sourceRowKey(e))),
-      selectedEmail: isOneOfRows(state.selectedEmail, archivedKeys) ? null : state.selectedEmail,
-      selectedEmailKeys,
-      threadEmailsCache,
-      expandedThreadIds,
-      isLoading: false,
-      error,
-    };
-  });
+  write((state) => ({ ...withoutSourceRows(state, archived, archivedKeys), isLoading: false, error }));
 
   // A year/month archive can create new sub-folders.
   await refreshMailboxesForViewingAccount(passedClient);
