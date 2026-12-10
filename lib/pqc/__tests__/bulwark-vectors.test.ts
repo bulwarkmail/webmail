@@ -48,6 +48,11 @@ describe.each(KEMS.map((kem) => [kem.implementation, kem] as const))('Bulwark se
     expect((error as SealOpenError).unknownFormat).toBe(false);
   });
 
+  it.each(sealVectors.mustOpen.map((entry) => [entry.name, entry] as const))('must open: %s', async (_vectorName, entry) => {
+    const recipient = await sealerFor(kem).recipientFromSeed(hex(entry.seed));
+    expect(toHex(await recipient.open(entry.box as unknown as SealedBox, entry.purpose as SealPurpose))).toBe(entry.plaintext);
+  });
+
   it.each(sealVectors.leaveAlone.map((entry) => [entry.name, entry] as const))('left alone, not failed: %s', async (_vectorName, entry) => {
     const recipient = await sealerFor(kem).recipientFromSeed(hex(entry.seed));
     const error = await recipient.open(entry.box as unknown as SealedBox, entry.purpose as SealPurpose).then(() => null, (caught: unknown) => caught);
@@ -77,8 +82,8 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('Bulwar
     expect(toHex(signature.subarray(3309))).toBe(v.signature.slice(3309 * 2));
   });
 
-  it.each(v.ed25519MustFail.map((entry) => [entry.name, entry] as const))('Ed25519 half must fail: %s', async (_caseName, entry) => {
-    expect(await halves.ed25519.verify(hex(entry.publicKey), hex(entry.message), hex(entry.signature), new Uint8Array(0))).toBe(false);
+  it.each(v.ed25519.map((entry) => [entry.name, entry] as const))('Ed25519 half: %s', async (_caseName, entry) => {
+    expect(await halves.ed25519.verify(hex(entry.publicKey), hex(entry.message), hex(entry.signature), new Uint8Array(0))).toBe(entry.valid);
   });
 
   it.each(v.mustFail.filter((entry) => entry.context !== '' && !entry.context.endsWith('-v2')).map((entry) => [entry.name, entry] as const))('composite must fail: %s', async (_caseName, entry) => {
@@ -99,13 +104,18 @@ describe('the Bulwark composite vector through the public API', () => {
   });
 
   it('refuses to load a composite key whose Ed25519 half is of small order or not canonical', async () => {
-    for (const entry of v.ed25519MustFail.slice(0, 4)) {
+    for (const entry of v.ed25519.filter((e) => !e.valid && (e.name.includes('identity public key') || e.name.includes('torsion')))) {
       const key = new Uint8Array([...hex(v.publicKey).subarray(0, 1952), ...hex(entry.publicKey)]);
       expect(await isAcceptableCompositePublicKey(key)).toBe(false);
     }
   });
 
-  it.each(v.ed25519MustFail.map((entry) => [entry.name, entry] as const))('strict Ed25519 must fail: %s', async (_caseName, entry) => {
-    expect(await verifyEd25519Strict(hex(entry.publicKey), hex(entry.message), hex(entry.signature))).toBe(false);
+  it.each(v.ed25519.map((entry) => [entry.name, entry] as const))('strict Ed25519: %s', async (_caseName, entry) => {
+    expect(await verifyEd25519Strict(hex(entry.publicKey), hex(entry.message), hex(entry.signature))).toBe(entry.valid);
+  });
+
+  it('every ed25519-speccheck case is in the file and refused, and RFC 8032 tests 1 to 3 pass', () => {
+    expect(v.ed25519.filter((e) => e.name.startsWith('ed25519-speccheck case')).map((e) => e.valid)).toEqual(new Array(12).fill(false));
+    expect(v.ed25519.filter((e) => e.name.startsWith('RFC 8032')).map((e) => e.valid)).toEqual([true, true, true]);
   });
 });

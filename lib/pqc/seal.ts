@@ -30,7 +30,7 @@
  */
 
 import { buffer, concatBytes, fromBase64, subtle, toBase64, utf8 } from './bytes';
-import { ALG_XWING, isSealedBox, SEAL_VERSION, type SealedBox } from './ids';
+import { ALG_XWING, isKnownSealFormat, isSealedBox, SEAL_VERSION, type SealedBox } from './ids';
 import { loadXWing, XWING_CIPHERTEXT_BYTES, type XWingKem, type XWingPrivateKey } from './xwing';
 
 export type { SealedBox } from './ids';
@@ -93,7 +93,8 @@ export function sealerFor(kem: XWingKem) {
       publicKey,
       async open(box, purpose) {
         // The version and algorithm are in the tag as well; this only refuses early.
-        if (!isSealedBox(box)) throw new SealOpenError('Not an X-Wing sealed value', true);
+        if (!isKnownSealFormat(box)) throw new SealOpenError('Not an X-Wing sealed value', true);
+        if (!isSealedBox(box)) throw new SealOpenError('The sealed value lacks a member');
         let cipherText: Uint8Array;
         let iv: Uint8Array;
         let data: Uint8Array;

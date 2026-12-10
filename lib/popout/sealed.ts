@@ -25,7 +25,7 @@
  */
 
 import { fromBase64 as fromCanonicalBase64 } from '@/lib/pqc/bytes';
-import { ALG_P256_AESGCM, ALG_XWING, isSealedBox, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
+import { ALG_P256_AESGCM, ALG_XWING, isKnownSealFormat, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
 
 export function canSealSessions(): boolean {
   return typeof crypto !== 'undefined' && !!crypto.subtle;
@@ -138,10 +138,10 @@ export async function createSessionOpener(): Promise<SessionOpener> {
   return {
     publicKey,
     async open<T>(sealed: SealedAnswer): Promise<T> {
-      if (isSealedBox(sealed)) {
+      if (isKnownSealFormat(sealed)) {
         if (!recipient) throw new Error('No X-Wing key was offered');
         const pqc = await loadPqc();
-        return pqc.openJson<T>(recipient, sealed, PURPOSE);
+        return pqc.openJson<T>(recipient, sealed as SealedBox, PURPOSE);
       }
       // An answering window from before X-Wing.
       return openLegacySealed<T>(pair.privateKey, sealed);

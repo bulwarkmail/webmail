@@ -7,9 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeWith, generateCompositeKeyPair, signComposite, verifyComposite } from '../signature';
+import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeWith, generateCompositeKeyPair, nativeEd25519, signComposite, verifyComposite, verifyEd25519Strict } from '../signature';
 import { SIGNATURE_CONTEXTS, type SignatureContext } from '../ids';
-import { HALVES, nativeRequirement } from './implementations';
+import { HALVES, NATIVE_ED25519, nativeRequirement } from './implementations';
 
 nativeRequirement();
 
@@ -118,6 +118,17 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refuse
     expect(await scheme.verify(new Uint8Array([...publicKey, 0]), MESSAGE, signature, CTX)).toBe(false);
     expect(await scheme.verify(publicKey, MESSAGE, signature, new Uint8Array(256))).toBe(false);
   });
+});
+
+describe.runIf(NATIVE_ED25519)('signatures from the runtime\'s own Ed25519 signer', () => {
+  it('all pass the strict rule (300 random keys and messages)', async () => {
+    for (let i = 0; i < 300; i += 1) {
+      const secret = crypto.getRandomValues(new Uint8Array(32));
+      const message = crypto.getRandomValues(new Uint8Array(i % 97));
+      const signature = await nativeEd25519.sign(secret, message, new Uint8Array(0));
+      expect(await verifyEd25519Strict(await nativeEd25519.publicKey(secret), message, signature)).toBe(true);
+    }
+  }, 120_000);
 });
 
 describe('the loaded implementation', () => {

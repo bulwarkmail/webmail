@@ -64,9 +64,20 @@ export interface SealKeyOffer {
   publicKey: string;
 }
 
-export function isSealedBox(value: unknown): value is SealedBox {
+/**
+ * A value this version knows: decided on `v` and `alg` alone. A known value that lacks a member or
+ * has one of the wrong type or length is a failed open, not an unknown format. Readers ignore
+ * members they don't know.
+ */
+export function isKnownSealFormat(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const box = value as Record<string, unknown>;
-  return box.v === SEAL_VERSION && box.alg === ALG_XWING
-    && typeof box.ct === 'string' && typeof box.iv === 'string' && typeof box.data === 'string';
+  return box.v === SEAL_VERSION && box.alg === ALG_XWING;
+}
+
+/** A known value with all its members present as text. */
+export function isSealedBox(value: unknown): value is SealedBox {
+  if (!isKnownSealFormat(value)) return false;
+  const box = value as Record<string, unknown>;
+  return typeof box.ct === 'string' && typeof box.iv === 'string' && typeof box.data === 'string';
 }

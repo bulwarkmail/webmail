@@ -96,8 +96,9 @@ test("the standards' vectors, on every implementation this browser has", async (
       for (const entry of own.mustFail.filter((e: { context: string }) => e.context !== '' && !e.context.endsWith('-v2'))) {
         if (await scheme.verify(pqc.hex(entry.publicKey), pqc.hex(entry.message), pqc.hex(entry.signature), utf8(entry.context))) out.push(`Bulwark composite ${index} took: ${entry.name}`);
       }
-      for (const entry of own.ed25519MustFail) {
-        if (await mix.ed25519.verify(pqc.hex(entry.publicKey), pqc.hex(entry.message), pqc.hex(entry.signature), new Uint8Array(0))) out.push(`Ed25519 ${index} took: ${entry.name}`);
+      for (const entry of own.ed25519) {
+        const got = await mix.ed25519.verify(pqc.hex(entry.publicKey), pqc.hex(entry.message), pqc.hex(entry.signature), new Uint8Array(0));
+        if (got !== entry.valid) out.push(`Ed25519 ${index}: ${entry.name} gave ${got}`);
       }
     }
     for (const sealer of [pqc.sealers.noble, ...((await pqc.loadXWing()).implementation === "native" ? [pqc.sealers.native] : [])]) {
@@ -157,6 +158,14 @@ test("native and noble seal for and sign for each other", async ({ page, browser
       const noEd = new Uint8Array(signature);
       noEd.fill(0, 3309);
       if (await verifier.verify(publicKey, message, noEd, ctx)) out.push(`${to} accepted the ML-DSA half alone`);
+    }
+    // Every signature WebCrypto's Ed25519 makes passes the strict rule.
+    for (let i = 0; i < 100; i += 1) {
+      const secret = crypto.getRandomValues(new Uint8Array(32));
+      const message = crypto.getRandomValues(new Uint8Array(i));
+      const signature = await pqc.halves.native.ed25519.sign(secret, message, new Uint8Array(0));
+      const publicKey = await pqc.halves.native.ed25519.publicKey(secret);
+      if (!(await pqc.halves.noble.ed25519.verify(publicKey, message, signature, new Uint8Array(0)))) out.push(`native Ed25519 signature ${i} refused by the strict rule`);
     }
     return out;
   });

@@ -16,13 +16,16 @@
  * (lib/pqc/ids.ts), as UTF-8, and there is no default. RFC 10073's ctx carries
  * it into M', so a signature made for one use doesn't verify for another.
  *
- * The Ed25519 half verifies strictly (RFC 8032 section 5.1.7 with canonical
- * encodings), the same on every runtime: A and R must decode with y < p (and
- * not x = 0 with the sign bit set), neither may be of small order, S must be
- * below the group order L, and [8][S]B = [8]R + [8][k]A must hold. Runtimes'
- * own Ed25519 verifiers differ on exactly these inputs (Node 22's accepts the
+ * The Ed25519 half verifies strictly, the same on every runtime: dalek's
+ * `verify_strict` (RFC 8032 section 5.1.7 with canonical encodings, S < L, and
+ * a small-order A or R refused) plus a check that A and R lie in the
+ * prime-order subgroup (torsion-free; dalek's `is_torsion_free`). With both
+ * points torsion-free the cofactored and the cofactorless equations give the
+ * same answer, so libsodium, OpenSSL, dalek and noble agree on everything this
+ * rule accepts, and every case of ed25519-speccheck is refused. Runtimes' own
+ * Ed25519 verifiers differ on exactly these inputs (Node 22's accepts the
  * identity key, Node 26's refuses it), so this half always verifies with
- * @noble/curves under these rules, and WebCrypto only signs.
+ * @noble/curves, and WebCrypto only signs.
  *
  * WebCrypto first (Node 24.7+, Chromium 155+ for ML-DSA; Ed25519 nearly
  * everywhere), `@noble/post-quantum` and `@noble/curves` for whichever half the
@@ -162,24 +165,26 @@ export const nobleEd25519: SignatureHalf = {
 };
 
 /** A public key a composite may carry: canonical, on the curve, not of small order. */
-async function ed25519KeyAcceptable(publicKey: Uint8Array): Promise<boolean> {
+/** A point the rule takes for A or R: a canonical encoding, not of small order, in the prime-order subgroup. */
+async function ed25519PointAcceptable(encoded: Uint8Array): Promise<boolean> {
   try {
-    return !(await nobleEd()).Point.fromBytes(publicKey, false).isSmallOrder();
+    const point = (await nobleEd()).Point.fromBytes(encoded, false);
+    return !point.isSmallOrder() && point.isTorsionFree();
   } catch {
     return false;
   }
 }
 
 /**
- * The rules in the comment at the top. noble with `zip215: false` refuses non-canonical A and R,
- * S >= L and a small-order A and checks the cofactored equation; a small-order R is refused here.
+ * The rule in the comment at the top. noble with `zip215: false` refuses non-canonical A and R,
+ * S >= L and a small-order A and checks the cofactored equation; small-order R and A or R with a
+ * torsion component are refused here.
  */
 export async function verifyEd25519Strict(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array): Promise<boolean> {
   if (publicKey.length !== ED25519_BYTES || signature.length !== ED25519_SIGNATURE_BYTES) return false;
   try {
-    const ed = await nobleEd();
-    if (ed.Point.fromBytes(signature.subarray(0, ED25519_BYTES), false).isSmallOrder()) return false;
-    return ed.verify(signature, message, publicKey, { zip215: false });
+    if (!(await ed25519PointAcceptable(publicKey)) || !(await ed25519PointAcceptable(signature.subarray(0, ED25519_BYTES)))) return false;
+    return (await nobleEd()).verify(signature, message, publicKey, { zip215: false });
   } catch {
     return false;
   }
@@ -272,11 +277,12 @@ export async function compositePublicKey(secretKey: Uint8Array): Promise<Uint8Ar
 
 /**
  * Whether a composite public key may be pinned or trusted: the right length, and an Ed25519
- * half that is canonical and not of small order. Any 1952 bytes are an ML-DSA-65 public key.
+ * half that is canonical, not of small order and torsion-free. Any 1952 bytes are an ML-DSA-65
+ * public key.
  */
 export async function isAcceptableCompositePublicKey(publicKey: Uint8Array): Promise<boolean> {
   if (!isBytes(publicKey) || publicKey.length !== COMPOSITE_PUBLIC_KEY_BYTES) return false;
-  return ed25519KeyAcceptable(publicKey.subarray(MLDSA_PUBLIC_KEY_BYTES));
+  return ed25519PointAcceptable(publicKey.subarray(MLDSA_PUBLIC_KEY_BYTES));
 }
 
 /** Signs for one use. Throws for a context that isn't one of SIGNATURE_CONTEXTS. */

@@ -8,8 +8,8 @@
   "data": "AES-256-GCM(aesKey, iv 12 bytes, aad, plaintext): ciphertext || 16-byte tag",
   "box": "JSON { \"v\": 2, \"alg\": \"xwing\", \"ct\": base64(cipherText), \"iv\": base64(iv), \"data\": base64(data) }",
   "base64": "Canonical standard base64 (RFC 4648 section 4): alphabet A-Z a-z 0-9 + /, padded with =, no whitespace or line breaks, and the unused low bits of the last character before the padding are zero. A reader refuses any other text, also where a lenient decoder would give the same bytes.",
-  "open": "Refuse unless v == 2, alg == \"xwing\", ct decodes to 1120 bytes and iv to 12. A decapsulation that fails (a low-order X25519 half makes noble and WebCrypto throw) is a failed open, the same as a failed tag. Every failure is one error with nothing about the cause.",
-  "unknownFormat": "A value whose v or alg the reader does not know is not a failed open: the reader leaves it where it is (a later version may read it). Only a value of a known version that fails under a key the reader holds counts as failed and may be deleted.",
+  "open": "A value with v == 2 and alg == \"xwing\" is a known value. It opens only when ct, iv and data are present as canonical base64 strings, ct decodes to 1120 bytes, iv to 12, and the tag checks; anything else about a known value (a member missing or of the wrong type or length) is a failed open. A decapsulation that fails (a low-order X25519 half makes noble and WebCrypto throw) is a failed open, the same as a failed tag. Every failure is one error with nothing about the cause. Readers ignore members they don't know.",
+  "unknownFormat": "Whether a value is unknown is decided on v and alg alone: a value whose v is not 2 or whose alg is not \"xwing\" (or that is not an object) is not a failed open, and the reader leaves it where it is (a later version may read it). Only a known value that fails under a key the reader holds counts as failed and may be deleted.",
   "purposes": [
    "bulwark-app-lock-seal-v2",
    "bulwark-popout-seal-v2"
@@ -194,6 +194,57 @@
     "iv": "gIGCg4SFhoeIiYqL",
     "data": "mlI8fDEYIK++ShKgF26l9HIbZNhZTPE/0ztu8UJsDzqx7Hzo/PSgUmVBdd34sc0SOJsOmCbfAPRgtf0="
    }
+  },
+  {
+   "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "purpose": "bulwark-app-lock-seal-v2",
+   "name": "known v and alg, ct missing",
+   "box": {
+    "v": 2,
+    "alg": "xwing",
+    "iv": "gIGCg4SFhoeIiYqL",
+    "data": "mlI8fDEYIK++ShKgF26l9HIbZNhZTPE/0ztu8UJsDzqx7Hzo/PSgUmVBdd34sc0SOJsOmCbfAPRgtf0="
+   }
+  },
+  {
+   "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "purpose": "bulwark-app-lock-seal-v2",
+   "name": "known v and alg, iv a number",
+   "box": {
+    "v": 2,
+    "alg": "xwing",
+    "ct": "MywkjsrHdKW54otwGFZbfge1dzO45opDIISzm5Ih5JcAPShxpoX5BaB/lMm2Iwl3r+HVsBw7HoxNMr5GbYEq6UbCXi04U/xEtNp0es1NCghZ3JpUSMN1A4jFLsjBnx4fmxyJjSUz/P8xdZChWJwJeYPx3h14zvBA9QyBJ2WyxuD1P6lxTruu8M1Iy4PtwPbHj8oF1SVDn9CPtbLAzMHn2QDrIk91sTRixuTXuqv7EWKYPBHuQmmzP5faxannpr+GwnF4zyN+qHJbJ9rha61L9qXfTZX4uLBwb2agSQm8ADD0EUyCxyD4quuTIs+5XQR8WV0NBx6ycxEI2xygCKcUjiTVeykZfs7cJijQmBl/VFG93VoQb7b1ydx5hqsskTBKyxgmvejNW7xBCvBCr4b03AwZTQ5abuEbytkWC7grDSYEKuYIp+DOBkKo+sEsR3aDzuCyssqScH8jkbQzE2LJDoAUvpV+H2VfBqx28H60jMemWhSyvgvmeGXUYcJiLJHcTnMjHxINc2IfzF5FqbVeiTxhXtvYMId5hxpUFmdCOSohmAeDMXR2RE6bkxpokAdt0Rl0DC/KGfm0fVU5EI5Sai/Vs+X6aeckv2bBHJ8DoMVdv1aOyoL0JGn6I+EyZD12/9PAJhuwLeoeepxBOPHCLHQNyI1YSrVp9/i+XxqpD5NMsQMBXUvK1BpbhXsGuRdm3rJlX6ZUglAeKbEi+YYsK1P48x4Xl7k+e86ggrwcYu6nDVPcT03nRjtiYig9BoRrJ/cNBpWYwRFRTeHWYOd+AcvjC2FYLtb5gyhK/lPl2E49yWI95Q7BDFIIUEQjLunMOLahFiuSe1xcg/6tWsC7LEgsQmA8fK24CqsiSKwPy96ReG5YiFh93516COIYL3yUsewNIqYzjfmYW+uRf32zi/AvXFVO585MEb9DKHKr0rbU+jTpkLUpDIjMGStHCBkHI0xt8Mjo+7eJEqtC50FulYnj0OjJ5yOQ7Ic4llfj81YMYjYduOINRvnWtdzQ32IJ4RksMPEQnUWmaWYHJvEYgwuPAUH5wLV1j2WivPFiMr3mF2gM6J/Gwl1aHtljU7N4A/5raSapl76eAXHd2l0SM3kLKC45CL4bgO52LSRh4G4zXv0A0WACehoQFZPGEAmkSY+if3S73oXaVbWrgJLKPP8jH3TvTUFBMz7NJFj9jg9toB4wkhSr0O1ufDg+oLEcWnkjuCFAbQLeU5AWKvdN2mMlGR7usuJt8zh30pFpelT8A2HfxMlaK57JsF1rzyW6z0gv8uw4LDl/YCSATzvRPX9AyZvDZmprx3KOMnp67teCVnokIWUCwfUrsQpBHOcZK+ktn2J8YOGlXKtItXdx7YNGospedEiwb+HjwBCoJ9nKtCEibQGVjNDUB74jvsLrjl42KGibu9EZA++4nCPgjH1bJOSs2k8Va2KVeddlPmdnXdV07XeJMQs9LnaB83kLRmx3OxUh/s82V3lYNx6lLw==",
+    "iv": 12,
+    "data": "mlI8fDEYIK++ShKgF26l9HIbZNhZTPE/0ztu8UJsDzqx7Hzo/PSgUmVBdd34sc0SOJsOmCbfAPRgtf0="
+   }
+  },
+  {
+   "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "purpose": "bulwark-app-lock-seal-v2",
+   "name": "known v and alg, ct one byte short",
+   "box": {
+    "v": 2,
+    "alg": "xwing",
+    "ct": "MywkjsrHdKW54otwGFZbfge1dzO45opDIISzm5Ih5JcAPShxpoX5BaB/lMm2Iwl3r+HVsBw7HoxNMr5GbYEq6UbCXi04U/xEtNp0es1NCghZ3JpUSMN1A4jFLsjBnx4fmxyJjSUz/P8xdZChWJwJeYPx3h14zvBA9QyBJ2WyxuD1P6lxTruu8M1Iy4PtwPbHj8oF1SVDn9CPtbLAzMHn2QDrIk91sTRixuTXuqv7EWKYPBHuQmmzP5faxannpr+GwnF4zyN+qHJbJ9rha61L9qXfTZX4uLBwb2agSQm8ADD0EUyCxyD4quuTIs+5XQR8WV0NBx6ycxEI2xygCKcUjiTVeykZfs7cJijQmBl/VFG93VoQb7b1ydx5hqsskTBKyxgmvejNW7xBCvBCr4b03AwZTQ5abuEbytkWC7grDSYEKuYIp+DOBkKo+sEsR3aDzuCyssqScH8jkbQzE2LJDoAUvpV+H2VfBqx28H60jMemWhSyvgvmeGXUYcJiLJHcTnMjHxINc2IfzF5FqbVeiTxhXtvYMId5hxpUFmdCOSohmAeDMXR2RE6bkxpokAdt0Rl0DC/KGfm0fVU5EI5Sai/Vs+X6aeckv2bBHJ8DoMVdv1aOyoL0JGn6I+EyZD12/9PAJhuwLeoeepxBOPHCLHQNyI1YSrVp9/i+XxqpD5NMsQMBXUvK1BpbhXsGuRdm3rJlX6ZUglAeKbEi+YYsK1P48x4Xl7k+e86ggrwcYu6nDVPcT03nRjtiYig9BoRrJ/cNBpWYwRFRTeHWYOd+AcvjC2FYLtb5gyhK/lPl2E49yWI95Q7BDFIIUEQjLunMOLahFiuSe1xcg/6tWsC7LEgsQmA8fK24CqsiSKwPy96ReG5YiFh93516COIYL3yUsewNIqYzjfmYW+uRf32zi/AvXFVO585MEb9DKHKr0rbU+jTpkLUpDIjMGStHCBkHI0xt8Mjo+7eJEqtC50FulYnj0OjJ5yOQ7Ic4llfj81YMYjYduOINRvnWtdzQ32IJ4RksMPEQnUWmaWYHJvEYgwuPAUH5wLV1j2WivPFiMr3mF2gM6J/Gwl1aHtljU7N4A/5raSapl76eAXHd2l0SM3kLKC45CL4bgO52LSRh4G4zXv0A0WACehoQFZPGEAmkSY+if3S73oXaVbWrgJLKPP8jH3TvTUFBMz7NJFj9jg9toB4wkhSr0O1ufDg+oLEcWnkjuCFAbQLeU5AWKvdN2mMlGR7usuJt8zh30pFpelT8A2HfxMlaK57JsF1rzyW6z0gv8uw4LDl/YCSATzvRPX9AyZvDZmprx3KOMnp67teCVnokIWUCwfUrsQpBHOcZK+ktn2J8YOGlXKtItXdx7YNGospedEiwb+HjwBCoJ9nKtCEibQGVjNDUB74jvsLrjl42KGibu9EZA++4nCPgjH1bJOSs2k8Va2KVeddlPmdnXdV07XeJMQs9LnaB83kLRmx3OxUh/s82V3lYNx6l",
+    "iv": "gIGCg4SFhoeIiYqL",
+    "data": "mlI8fDEYIK++ShKgF26l9HIbZNhZTPE/0ztu8UJsDzqx7Hzo/PSgUmVBdd34sc0SOJsOmCbfAPRgtf0="
+   }
+  }
+ ],
+ "mustOpen": [
+  {
+   "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "purpose": "bulwark-app-lock-seal-v2",
+   "name": "a member readers don't know (a later key id, say) is ignored",
+   "box": {
+    "v": 2,
+    "alg": "xwing",
+    "ct": "MywkjsrHdKW54otwGFZbfge1dzO45opDIISzm5Ih5JcAPShxpoX5BaB/lMm2Iwl3r+HVsBw7HoxNMr5GbYEq6UbCXi04U/xEtNp0es1NCghZ3JpUSMN1A4jFLsjBnx4fmxyJjSUz/P8xdZChWJwJeYPx3h14zvBA9QyBJ2WyxuD1P6lxTruu8M1Iy4PtwPbHj8oF1SVDn9CPtbLAzMHn2QDrIk91sTRixuTXuqv7EWKYPBHuQmmzP5faxannpr+GwnF4zyN+qHJbJ9rha61L9qXfTZX4uLBwb2agSQm8ADD0EUyCxyD4quuTIs+5XQR8WV0NBx6ycxEI2xygCKcUjiTVeykZfs7cJijQmBl/VFG93VoQb7b1ydx5hqsskTBKyxgmvejNW7xBCvBCr4b03AwZTQ5abuEbytkWC7grDSYEKuYIp+DOBkKo+sEsR3aDzuCyssqScH8jkbQzE2LJDoAUvpV+H2VfBqx28H60jMemWhSyvgvmeGXUYcJiLJHcTnMjHxINc2IfzF5FqbVeiTxhXtvYMId5hxpUFmdCOSohmAeDMXR2RE6bkxpokAdt0Rl0DC/KGfm0fVU5EI5Sai/Vs+X6aeckv2bBHJ8DoMVdv1aOyoL0JGn6I+EyZD12/9PAJhuwLeoeepxBOPHCLHQNyI1YSrVp9/i+XxqpD5NMsQMBXUvK1BpbhXsGuRdm3rJlX6ZUglAeKbEi+YYsK1P48x4Xl7k+e86ggrwcYu6nDVPcT03nRjtiYig9BoRrJ/cNBpWYwRFRTeHWYOd+AcvjC2FYLtb5gyhK/lPl2E49yWI95Q7BDFIIUEQjLunMOLahFiuSe1xcg/6tWsC7LEgsQmA8fK24CqsiSKwPy96ReG5YiFh93516COIYL3yUsewNIqYzjfmYW+uRf32zi/AvXFVO585MEb9DKHKr0rbU+jTpkLUpDIjMGStHCBkHI0xt8Mjo+7eJEqtC50FulYnj0OjJ5yOQ7Ic4llfj81YMYjYduOINRvnWtdzQ32IJ4RksMPEQnUWmaWYHJvEYgwuPAUH5wLV1j2WivPFiMr3mF2gM6J/Gwl1aHtljU7N4A/5raSapl76eAXHd2l0SM3kLKC45CL4bgO52LSRh4G4zXv0A0WACehoQFZPGEAmkSY+if3S73oXaVbWrgJLKPP8jH3TvTUFBMz7NJFj9jg9toB4wkhSr0O1ufDg+oLEcWnkjuCFAbQLeU5AWKvdN2mMlGR7usuJt8zh30pFpelT8A2HfxMlaK57JsF1rzyW6z0gv8uw4LDl/YCSATzvRPX9AyZvDZmprx3KOMnp67teCVnokIWUCwfUrsQpBHOcZK+ktn2J8YOGlXKtItXdx7YNGospedEiwb+HjwBCoJ9nKtCEibQGVjNDUB74jvsLrjl42KGibu9EZA++4nCPgjH1bJOSs2k8Va2KVeddlPmdnXdV07XeJMQs9LnaB83kLRmx3OxUh/s82V3lYNx6lLw==",
+    "iv": "gIGCg4SFhoeIiYqL",
+    "data": "mlI8fDEYIK++ShKgF26l9HIbZNhZTPE/0ztu8UJsDzqx7Hzo/PSgUmVBdd34sc0SOJsOmCbfAPRgtf0=",
+    "kid": "k1"
+   },
+   "plaintext": "7b227375626a656374223a22517561727465726c7920706c616e222c22626f6479223a224472616674227d"
   }
  ],
  "leaveAlone": [
