@@ -40,7 +40,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
     <SettingsSection
       id="out-of-office"
       title={nav.section('org-calendars', 'out-of-office')}
-      description="When a user sets an out-of-office reply with a start and an end, Bulwark adds a busy event for that time to their default calendar, so colleagues don't book meetings with them."
+      description="An out-of-office reply with dates adds a busy event for that time to the user's calendar."
     >
       <SettingItem
         label="Out-of-office blocks the calendar"
@@ -66,12 +66,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
       </SettingItem>
       <div className={`space-y-1 ${noteClass}`} data-testid="org-ooo-notes">
         <p>
-          The event is busy, visible to everyone who sees the calendar, has no attendees and sends no invitations. If a user
-          moves or changes it, Bulwark leaves it alone. Ending the reply early ends or removes the event.
-        </p>
-        <p>
-          Bulwark follows replies set through JMAP (Bulwark, other JMAP apps). A reply another app sets up as a Sieve script of
-          its own isn&apos;t visible to Bulwark, and the event is only updated when the user opens Bulwark.{' '}
+          Only replies set in Bulwark or another JMAP app count.{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             More about out-of-office
           </a>

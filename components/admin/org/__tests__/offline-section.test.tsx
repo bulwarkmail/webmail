@@ -88,6 +88,8 @@ describe('Offline mode section', () => {
     expect(screen.getByRole('link', { name: 'How offline mode works' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/offline-mode');
     expect(document.body.textContent).toContain('Bulwark Lite reads the same policy but has no offline mode');
     expect(document.body.textContent).not.toContain('250 MB');
+    const note = screen.getByRole('link', { name: 'How offline mode works' }).closest('p')!;
+    expect((note.textContent ?? '').replace(/\s+/g, ' ').length).toBeLessThan(300);
   });
 
   it('saves the caps as numbers and takes a cleared field as no cap', async () => {

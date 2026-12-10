@@ -35,11 +35,11 @@ export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="free-busy"
       title={nav.section('org-calendars', 'free-busy')}
-      description="Suggest times and the attendee list only see busy times in calendars shared with the organiser. Name a group everyone is in, and Bulwark shares each user's busy times (not their events) with it."
+      description="Shares each user's busy times, not their events, with a group, so people can find a free time when they invite others."
     >
       <SettingItem
         label="Share free/busy with"
-        description="A group address, for example staff@example.com. Empty turns it off."
+        description="A group everyone is in. Empty turns it off."
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <input
@@ -73,16 +73,8 @@ export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
       </SettingItem>
       <div className={`space-y-1 ${noteClass}`} data-testid="org-free-busy-notes">
         <p>
-          Bulwark adds the share to each user&apos;s default calendar when they sign in. It only adds: shares users made
-          themselves stay, and a user who removes it gets it back at the next sign-in. It shows in the user&apos;s sharing list.
-        </p>
-        <p>
-          Users who only use other apps (CalDAV, phones) and never sign in to Bulwark aren&apos;t covered. Users can also
-          share their own free/busy under Settings &gt; Calendar.
-        </p>
-        <p>
-          Looking people up also needs directory queries on in Stalwart (Settings &gt; Files &amp; Sharing &gt; Sharing &gt;
-          Allow Directory Queries).{' '}
+          The share is added at each sign-in, so users who never sign in to Bulwark aren&apos;t covered. Stalwart needs Allow
+          Directory Queries on.{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How to set it up
           </a>

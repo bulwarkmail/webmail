@@ -16,60 +16,45 @@ interface DeviceField {
   key: DeviceKey;
   label: string;
   description: string;
-  /** Where it holds: on the server too, or only in the browser. */
-  enforced: 'server' | 'browser' | 'both';
 }
 
 export const DEVICE_FIELDS: DeviceField[] = [
   {
     key: 'noDownloads',
     label: 'No downloads',
-    description: 'Attachments and files open in the preview only: no Download, Download all, Open in new tab, Save to Files, dragging out or saving from the PDF viewer. Covers the Files app too, so Save to Files can’t get around it.',
-    enforced: 'both',
+    description: 'Attachments and files open in the preview only, in mail and in Files.',
   },
   {
     key: 'noExport',
     label: 'No export',
-    description: 'Hides saving a message as .eml, View source, dragging messages out, and exporting a folder or the whole account (mbox, ZIP). Importing mail stays. Contacts (vCard) and events (.ics) can still be exported.',
-    enforced: 'both',
+    description: 'No saving messages as .eml, View source or exporting folders. Contacts and events can still be exported.',
   },
   {
     key: 'noPrint',
     label: 'No printing',
-    description: 'Hides every Print button in mail, calendar and contacts. Ctrl+P and the browser’s menu print a page that says printing is turned off.',
-    enforced: 'both',
+    description: 'Hides every Print button. Ctrl+P prints a page that says printing is off.',
   },
   {
     key: 'noInstallPrompt',
     label: 'No install prompt',
-    description: 'Bulwark doesn’t offer to install itself as an app and holds back the browser’s own install banner. The browser’s menu can still install Bulwark.',
-    enforced: 'browser',
+    description: 'Bulwark doesn’t offer to install itself as an app.',
   },
   {
     key: 'noNotificationPrompt',
     label: 'No notification prompt',
-    description: 'Bulwark doesn’t offer to turn on browser notifications. People can still turn them on in Settings > Notifications.',
-    enforced: 'browser',
+    description: 'People can still turn notifications on in Settings.',
   },
   {
     key: 'pushWithoutContent',
     label: 'Push without sender and subject',
-    description: 'Browser notifications say only “New mail”. The server leaves sender, subject and text out of what it sends to the browser and the push service, also for browsers that still run an old Bulwark. The Bulwark mobile app isn’t covered yet: its notifications still show sender and subject.',
-    enforced: 'server',
+    description: 'Browser notifications say only “New mail”. The mobile app isn’t covered yet.',
   },
   {
     key: 'watermark',
     label: 'Watermark',
-    description: 'The user’s address and the date across the message, previews of attachments and files, and every printout.',
-    enforced: 'both',
+    description: 'The user’s address and the date across messages, previews and printouts.',
   },
 ];
-
-const ENFORCED: Record<DeviceField['enforced'], string> = {
-  server: 'Checked by the server.',
-  both: 'In the office editor checked by the server; elsewhere in the browser only.',
-  browser: 'In the browser only.',
-};
 
 const onOff = (on: boolean) => (on ? 'on' : 'off');
 
@@ -85,14 +70,13 @@ export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="devices"
       title={nav.section('org-devices', 'devices')}
-      description="Make it harder to copy mail out of Bulwark on the devices people use. Each switch is off until you turn it on."
+      description="Make it harder to copy mail out of Bulwark."
     >
       <div className={warningNoteClass} data-testid="org-devices-warning">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <p>
-          These settings make copying harder in Bulwark. They don&apos;t stop screenshots, other mail apps, or someone who
-          knows the browser&apos;s tools: the browser fetches mail from the mail server directly, so only the push text and
-          the office editor are checked on the server.{' '}
+          These don&apos;t stop screenshots, other mail apps or the browser&apos;s developer tools. Most are only checked
+          in the browser.{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             What each switch covers
           </a>
@@ -102,7 +86,7 @@ export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
       {DEVICE_FIELDS.map((field) => {
         const { value, own, everyone } = draft.orgValue('devices', field.key);
         return (
-          <SettingItem key={field.key} label={field.label} description={`${field.description} ${ENFORCED[field.enforced]}`}>
+          <SettingItem key={field.key} label={field.label} description={field.description}>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <ToggleSwitch checked={value} onChange={(v) => draft.setOrgValue('devices', field.key, v)} testId={`org-devices-${field.key}`} />
               <InheritNote draft={draft} own={own} everyone={onOff(everyone)} onReset={() => draft.clearOrgValue('devices', field.key)} />
@@ -111,11 +95,6 @@ export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
         );
       })}
 
-      <p className="pt-2 text-xs text-muted-foreground">
-        With several accounts signed in, each message follows its own account&apos;s settings. What isn&apos;t about one
-        message (the install prompt, Ctrl+P, the Files app) follows the strictest account. Lite has no push and no office
-        editor, so there everything is checked in the browser.
-      </p>
     </SettingsSection>
   );
 }

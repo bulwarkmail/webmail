@@ -20,21 +20,21 @@ const CAP_FIELDS: CapField[] = [
   {
     key: 'offlineMaxDays',
     label: 'Keep mail for at most',
-    description: 'Mail older than this leaves the device at its next policy fetch, and calendar events that ended before it too. People can still choose less.',
+    description: 'Older mail and past events leave the device. People can choose less.',
     unit: 'days',
     max: 3650,
   },
   {
     key: 'offlineMaxAttachmentMb',
     label: 'Largest attachment or file kept',
-    description: 'Anything bigger leaves the device and opens from the server when there is a connection. This also holds for files someone chose to keep offline.',
+    description: 'Anything bigger opens from the server when there is a connection.',
     unit: 'MB',
     max: 1024 * 1024,
   },
   {
     key: 'offlineMaxTotalMb',
     label: 'All attachments and files, per account',
-    description: 'The oldest go first when a device is over this. Message text isn’t counted: limit that with the days above.',
+    description: 'The oldest go first. Message text isn’t counted.',
     unit: 'MB',
     max: 1024 * 1024,
   },
@@ -58,11 +58,11 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="offline"
       title={nav.section('org-devices', 'offline')}
-      description="People can keep mail on a device to read and write it without a connection. In browsers it is off until someone turns on “Keep mail on this device” in Settings > Offline. In the Bulwark desktop app it is on unless you forbid it here."
+      description="Mail kept on a device to read and write without a connection. Off in browsers until people turn it on, on in the desktop app."
     >
       <SettingItem
         label="Don't let people keep mail on their devices"
-        description="Hides the switch. A device that already keeps mail deletes it, unsent messages in its outbox included, the next time it fetches the policy (when the tab is opened or focused, and every 15 minutes)."
+        description="Devices that keep mail delete it within 15 minutes, unsent messages included."
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={forbid.value} onChange={(v) => draft.setOrgValue('devices', 'noOffline', v)} testId="org-devices-noOffline" />
@@ -102,7 +102,7 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
       })}
       <SettingItem
         label="Don't keep attachments or files"
-        description="Mail stays on the device without its attachments, and files kept for offline use are removed. They open from the server when there is a connection."
+        description="Mail stays without its attachments. They open from the server."
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={noAttachments.value} onChange={(v) => draft.setOrgValue('devices', 'noOfflineAttachments', v)} testId="org-devices-noOfflineAttachments" />
@@ -111,7 +111,7 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
       </SettingItem>
       <SettingItem
         label="Delete a device's mail as soon as it's signed out with nobody asking"
-        description="That's when the server refuses its login, or the idle or session limit runs out. Off: the device signs out and hides what it keeps, unsent messages included, until the next sign-in, or for 30 days. That's what a password changed on another device needs. On: it's deleted right away, unsent messages included, and only that account's. A wipe you ask for below is immediate either way."
+        description="When the login is refused or a time limit runs out. Off: it stays hidden until the next sign-in, for up to 30 days."
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={wipeOnRefused.value} onChange={(v) => draft.setOrgValue('devices', 'wipeOnForcedSignOut', v)} testId="org-devices-wipeOnForcedSignOut" />
@@ -119,15 +119,8 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
         </div>
       </SettingItem>
       <p className="pt-2 text-xs text-muted-foreground">
-        What a device keeps: mail in every folder from the window the person picks (30 days, 90 days, a year or everything),
-        with calendar, contacts and files, encrypted on the device. In a browser the key sits in the same profile, so this doesn&apos;t stop someone
-        who copies its files: use full-disk encryption. In the desktop app the key also takes that person&apos;s login on
-        that computer. Neither stops someone using the unlocked browser or app. An app lock adds a PIN, which someone with
-        a copy can guess at their own speed, so ask for a long one. The limits above can only lower what people pick: where several
-        scopes apply, the lowest value counts, so a scope can&apos;t raise what another one lowered. The app holds itself to
-        them when it fetches the policy; the server can&apos;t check what is on a device. A sign-out someone asks for deletes everything.
-        One that nobody asked for hides it, as the switch above says. With several accounts signed in, each account follows its own settings.
-        Bulwark Lite reads the same policy but has no offline mode.{' '}
+        Kept mail is encrypted, but in a browser the key sits in the same profile: ask for full-disk encryption. A sign-out
+        someone asks for deletes everything. Bulwark Lite reads the same policy but has no offline mode.{' '}
         <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           How offline mode works
         </a>

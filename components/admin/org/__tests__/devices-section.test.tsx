@@ -19,7 +19,7 @@ vi.mock('@/lib/browser-navigation', () => ({
   getPathPrefix: () => '',
 }));
 
-import { DevicesSection } from '../sections/devices-section';
+import { DEVICE_FIELDS, DevicesSection } from '../sections/devices-section';
 import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
 
 const POLICY = {
@@ -66,5 +66,14 @@ describe('Devices section: notification prompt', () => {
     fireEvent.click(screen.getByTestId('org-devices-noNotificationPrompt'));
     expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ devices: { noNotificationPrompt: true } });
     expect(latest!.policy?.organisation?.devices.noNotificationPrompt).toBe(false);
+  });
+});
+
+describe('Devices section: help text', () => {
+  it('gives each switch one short line, without repeating where it is checked', async () => {
+    await renderSection();
+    for (const field of DEVICE_FIELDS) expect(field.description.length).toBeLessThanOrEqual(110);
+    expect(document.body.textContent).not.toContain('In the browser only');
+    expect(document.body.textContent).not.toContain('With several accounts signed in');
   });
 });
