@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, useId } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Sidebar } from "@/components/layout/sidebar";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { EmailList } from "@/components/email/email-list";
@@ -15,6 +15,7 @@ import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock } from "@/components/mail/reply-dock";
 import { useComposerSession } from "@/components/mail/use-composer-session";
 import { useMailboxNavigation } from "@/components/mail/use-mailbox-navigation";
+import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { addEcho, isUndoWindow, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
@@ -71,7 +72,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore, whenPolicySettled } from "@/stores/policy-store";
 import { isArchiveActionEnabled, useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
-import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbox";
+import { connectedAccountsGrew } from "@/lib/unified-mailbox";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
@@ -83,7 +84,7 @@ import { captureViewToken } from "@/stores/email/list-requests";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { type EmailBlobContext, type EmailWriteSource, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
-import { emptyFolderMovesToTrash, bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
@@ -93,7 +94,6 @@ import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { toast } from "@/stores/toast-store";
 import { fileReplyWithOriginal, fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
-import { currentStoreEpoch } from "@/lib/store-epoch";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
 import { findReplyDraft, threadDrafts } from "@/lib/reply-drafts";
 import { cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
@@ -164,17 +164,15 @@ import {
 } from "@/components/error";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MailFolderMenu, MailFolderMenuItems } from "@/components/email/mail-list-menus";
-import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { DragDropProvider } from "@/contexts/drag-drop-context";
-import { jmapErrorType } from "@/lib/jmap/core/errors";
 import { isFilterEmpty, activeFilterCount, DEFAULT_SEARCH_FILTERS, type SavedSearch } from "@/lib/jmap/search-utils";
 import { SearchBox, type ContactSearchField } from "@/components/search/search-box";
 import { FilterPanelHost } from "@/components/search/filter-panel-host";
 import { SearchFilterPanel, SELECT_CLASS } from "@/components/search/search-filter-panel";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
-import type { Attachment, SendEmailResult, UnifiedMailboxRole } from "@/lib/jmap/types";
+import type { Attachment, SendEmailResult } from "@/lib/jmap/types";
 import { peekListAttachments, requestListAttachments, type ListAttachmentSource, type LoadListAttachments } from "@/lib/list-attachments";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
@@ -347,7 +345,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const linkSegments = useLiteLinkSegments('mail', routeSegments);
   const t = useTranslations();
   const tSaved = useTranslations("saved_searches");
-  const locale = useLocale();
   // First-start notices wait until the welcome tips are closed: one thing at a time.
   // The page skeleton the gates below draw: the same one the server sent.
   const skeletonLabels = useSkeletonLabels();
@@ -660,12 +657,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     refreshUnifiedCounts,
     refreshCrossCounts,
     crossUnreadCount,
-    emptyMailbox,
-    emptyUnifiedMailbox,
-    markMailboxAsRead,
-    createMailbox,
-    renameMailbox,
-    deleteMailbox,
     batchDelete,
     batchArchive,
     batchMarkAsSpam,
@@ -747,12 +738,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     refreshUnifiedCounts: state.refreshUnifiedCounts,
     refreshCrossCounts: state.refreshCrossCounts,
     crossUnreadCount: state.crossUnreadCount,
-    emptyMailbox: state.emptyMailbox,
-    emptyUnifiedMailbox: state.emptyUnifiedMailbox,
-    markMailboxAsRead: state.markMailboxAsRead,
-    createMailbox: state.createMailbox,
-    renameMailbox: state.renameMailbox,
-    deleteMailbox: state.deleteMailbox,
     batchDelete: state.batchDelete,
     batchArchive: state.batchArchive,
     batchMarkAsSpam: state.batchMarkAsSpam,
@@ -4482,280 +4467,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     delayedSendSupported, buildPopulatedUnifiedAccounts,
   });
 
-  const tCtxMenu = t;
-
-  const handleMarkFolderRead = async (mailboxId: string) => {
-    if (!client) return;
-    try {
-      const count = await markMailboxAsRead(client, mailboxId);
-      if (count === null) return; // a plugin stopped it and said why
-      await fetchMailboxes(client);
-      if (selectedMailbox === mailboxId) await fetchEmails(client, mailboxId);
-      if (count > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count }));
-      } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
-      }
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
-    }
-  };
-
-  const handleMarkFolderTreeRead = async (mailboxId: string) => {
-    if (!client) return;
-    const collectIds = (rootId: string): string[] => {
-      const ids: string[] = [rootId];
-      const stack = [rootId];
-      while (stack.length > 0) {
-        const current = stack.pop()!;
-        for (const mb of mailboxes) {
-          if (mb.parentId === current) {
-            ids.push(mb.id);
-            stack.push(mb.id);
-          }
-        }
-      }
-      return ids;
-    };
-
-    try {
-      const ids = collectIds(mailboxId);
-      let total = 0;
-      let stopped = false;
-      for (const id of ids) {
-        const count = await markMailboxAsRead(client, id);
-        if (count === null) stopped = true;
-        else total += count;
-      }
-      // Every folder a plugin stopped: it said why, nothing to report.
-      if (stopped && total === 0) return;
-      await fetchMailboxes(client);
-      if (selectedMailbox && ids.includes(selectedMailbox)) await fetchEmails(client, selectedMailbox);
-      if (total > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count: total }));
-      } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
-      }
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
-    }
-  };
-
-  const handleMarkAllFoldersRead = async () => {
-    if (!client) return;
-
-    const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.mark_all_confirm_title'),
-      message: tCtxMenu('mailbox_context_menu.mark_all_confirm_message'),
-      confirmText: tCtxMenu('mailbox_context_menu.mark_all_folders_read'),
-      variant: "default",
-    });
-    if (!confirmed) return;
-
-    try {
-      const total = await useEmailStore.getState().markAllMailboxesAsRead(client);
-      if (total === null) return; // a plugin stopped it and said why
-      await fetchMailboxes(client);
-      if (selectedMailbox) await fetchEmails(client, selectedMailbox);
-      if (total > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count: total }));
-      } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
-      }
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
-    }
-  };
-
-  const handleEmptyFolderFromContextMenu = async (mailboxId: string) => {
-    if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-    if (!mailbox) return;
-
-    // "Empty Trash", with how many messages go (p2-14); any other folder
-    // by its name too (#1785).
-    const epoch = currentStoreEpoch();
-    const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
-    const prompt = emptyFolderPrompt(mailbox, emptyFolderMovesToTrash(mailbox), folderName);
-    const confirmed = await confirmDialog({
-      title: tCtxMenu(prompt.title),
-      message: tCtxMenu(prompt.message, prompt.values),
-      confirmText: tCtxMenu(prompt.confirm),
-      variant: "destructive",
-    });
-    if (!confirmed || currentStoreEpoch() !== epoch) return;
-
-    try {
-      const emptied = await emptyMailbox(client, mailboxId);
-      if (emptied && currentStoreEpoch() === epoch) toast.success(tCtxMenu('mailbox_context_menu.toast_emptied'));
-    } catch {
-      if (currentStoreEpoch() === epoch) toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty'));
-    }
-  };
-
-  const handleEmptyUnifiedMailboxFromContextMenu = async (role: UnifiedMailboxRole) => {
-    let accounts: UnifiedAccountClient[];
-    try {
-      accounts = await buildPopulatedUnifiedAccounts();
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty_all'));
-      return;
-    }
-    // The user's own logins, and the group and delegated accounts whose Trash
-    // they may delete from: the dialog names those, and the ones it keeps (#1738).
-    const { count, shared, kept } = unifiedEmptySummary(accounts, role);
-    const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
-    const message = [
-      tCtxMenu('mailbox_context_menu.empty_all_confirm_message', { count }),
-      shared.length > 0 ? tCtxMenu('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
-      kept.length > 0 ? tCtxMenu('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
-    ].filter(Boolean).join(' ');
-
-    const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.empty_all_confirm_title'),
-      message,
-      confirmText: tCtxMenu('mailbox_context_menu.empty_folder_all_accounts'),
-      variant: "destructive",
-    });
-    if (!confirmed) return;
-
-    try {
-      const { errors, emptied } = await emptyUnifiedMailbox(accounts, role);
-      if (errors.size > 0) {
-        toast.error(tCtxMenu(emptied.length > 0
-          ? 'mailbox_context_menu.toast_error_empty_all_partial'
-          : 'mailbox_context_menu.toast_error_empty_all'));
-      } else if (emptied.length > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_emptied_all'));
-      }
-      // The badge on All Trash comes from the cached folder lists, which
-      // still hold the old totals. An account that failed may have lost part
-      // of its Trash before the server refused the rest.
-      if (emptied.length > 0 || errors.size > 0) {
-        invalidateUnifiedMailboxes();
-        void buildPopulatedUnifiedAccounts().then(refreshUnifiedCounts).catch(() => {});
-      }
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty_all'));
-    }
-  };
-
-  const handleCreateSubfolderFromContextMenu = async (parentId: string) => {
-    if (!client) return;
-    const name = await promptDialog({
-      title: tCtxMenu('mail_list_extra.new_subfolder_title'),
-      message: tCtxMenu('mailbox_context_menu.prompt_new_subfolder'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: tCtxMenu('mailbox_context_menu.create'),
-    });
-    if (!name) return;
-    try {
-      if (await createMailbox(client, name, parentId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
-    }
-  };
-
-  const handleCreateFolderFromContextMenu = async (accountId?: string) => {
-    if (!client) return;
-    const name = await promptDialog({
-      title: tCtxMenu('mail_list_extra.new_folder_title'),
-      message: tCtxMenu('mailbox_context_menu.prompt_new_folder'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: tCtxMenu('mailbox_context_menu.create'),
-    });
-    if (!name) return;
-    try {
-      if (await createMailbox(client, name, undefined, accountId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
-    }
-  };
-
-  const handleRenameFolderFromContextMenu = async (mailboxId: string) => {
-    if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-    if (!mailbox) return;
-    const name = await promptDialog({
-      title: tCtxMenu('mailbox_context_menu.rename'),
-      message: tCtxMenu('mailbox_context_menu.prompt_rename'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
-      defaultValue: mailbox.name,
-      confirmText: tCtxMenu('mailbox_context_menu.rename_confirm'),
-    });
-    if (!name || name === mailbox.name) return;
-    try {
-      if (await renameMailbox(client, mailboxId, name)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_renamed'));
-    } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_rename'));
-    }
-  };
-
-  // Folder sharing (mail:share): the dialog loads the folder's shareWith on
-  // open, so only the id needs to be remembered here.
-  const [sharingMailboxId, setSharingMailboxId] = useState<string | null>(null);
-  const sharingMailbox = sharingMailboxId ? mailboxes.find(mb => mb.id === sharingMailboxId) ?? null : null;
-  const supportsMailboxSharing = !!client?.supportsMailboxSharing?.();
-  const handleShareFolderFromContextMenu = (mailboxId: string) => {
-    if (!client) return;
-    setSharingMailboxId(mailboxId);
-  };
-
-  const handleDeleteFolderFromContextMenu = async (mailboxId: string) => {
-    if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-    if (!mailbox) return;
-
-    const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.delete_confirm_title'),
-      message: tCtxMenu('mailbox_context_menu.delete_confirm_message', { name: mailbox.name }),
-      confirmText: tCtxMenu('mailbox_context_menu.delete_folder'),
-      variant: "destructive",
-    });
-    if (!confirmed) return;
-
-    try {
-      if (await deleteMailbox(client, mailboxId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
-    } catch (err: unknown) {
-      const jmapType = jmapErrorType(err);
-      if (jmapType === 'mailboxHasChild') {
-        toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete_has_children'));
-      } else if (jmapType === 'mailboxHasEmail') {
-        // The server refuses to drop a folder that still holds mail. Offer to
-        // take the messages with it (onDestroyRemoveEmails) after a second,
-        // explicit confirmation that names the count.
-        const withContents = await confirmDialog({
-          title: tCtxMenu('mailbox_context_menu.delete_with_contents_title'),
-          message: tCtxMenu('mailbox_context_menu.delete_with_contents_message', { name: mailbox.name, count: mailbox.totalEmails }),
-          confirmText: tCtxMenu('mailbox_context_menu.delete_with_contents_confirm'),
-          variant: "destructive",
-        });
-        if (!withContents) return;
-        try {
-          if (await deleteMailbox(client, mailboxId, { removeEmails: true })) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
-        } catch {
-          toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete'));
-        }
-      } else {
-        toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete'));
-      }
-    }
-  };
-
-  // The import dialog (lib/mail-import) picks the files and runs the import.
-  const handleImportEmailFromContextMenu = (mailboxId: string) => {
-    openMailImport({ mailboxId });
-  };
-
-  const handleRefreshMailboxes = async () => {
-    if (!client) return;
-    try {
-      await fetchMailboxes(client);
-      if (selectedMailbox) await fetchEmails(client, selectedMailbox);
-    } catch {
-      // silent
-    }
-  };
+  const {
+    handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolderFromContextMenu,
+    handleEmptyUnifiedMailboxFromContextMenu, handleCreateSubfolderFromContextMenu, handleCreateFolderFromContextMenu,
+    handleRenameFolderFromContextMenu, handleShareFolderFromContextMenu, handleDeleteFolderFromContextMenu,
+    handleImportEmailFromContextMenu, handleRefreshMailboxes,
+    sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
+  } = useFolderActions({ client, mailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
 
   const handleLogout = logout;
 
