@@ -346,8 +346,6 @@
     "show_popular": "인기",
     "show_all": "전체",
     "no_icons_found": "아이콘을 찾을 수 없어요",
-    "inline_badge": "인라인",
-    "tab_badge": "탭",
     "show_on_mobile": "모바일에서 보기"
   },
   "email_list": {

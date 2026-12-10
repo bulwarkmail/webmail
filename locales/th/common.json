@@ -3104,8 +3104,6 @@
     "show_popular": "ยอดนิยม",
     "show_all": "ทั้งหมด",
     "no_icons_found": "ไม่พบไอคอนที่ค้นหา",
-    "inline_badge": "ในหน้าต่าง",
-    "tab_badge": "แท็บใหม่",
     "show_on_mobile": "แสดงบนมือถือ"
   },
   "calendar_event_notifications": {

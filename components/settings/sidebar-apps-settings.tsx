@@ -199,29 +199,22 @@ function ManagedAppsSection() {
 
   return (
     <SettingsSection id="managed-apps" title={t("managed_title")} description={t("managed_description")}>
-      <div className="space-y-3">
+      <div className="divide-y divide-border">
         {managedApps.map((app) => {
           const AppIcon = iconForName(app.icon);
           return (
-            <div key={app.id} className="flex items-center gap-3 p-3 border border-border rounded-lg bg-muted/30">
-              <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center flex-shrink-0">
-                {AppIcon ? <AppIcon className="w-4 h-4" /> : null}
-              </div>
+            <div key={app.id} className="flex items-center gap-3 py-2 min-h-14">
+              {AppIcon ? <AppIcon className="w-5 h-5 shrink-0 text-muted-foreground" /> : null}
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium truncate">{app.name}</div>
                 <div dir="ltr" className="text-xs text-muted-foreground truncate rtl:text-right">{app.url}</div>
               </div>
-              <span className="text-[0.625rem] px-1.5 py-0.5 rounded-full flex-shrink-0 bg-muted text-muted-foreground inline-flex items-center gap-1">
-                <Lock className="w-2.5 h-2.5" />
-                {tApps("managed_badge")}
+              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                {app.openMode === "inline" ? tApps("open_inline") : tApps("open_new_tab")}
               </span>
-              <span className={cn(
-                "text-[0.625rem] px-1.5 py-0.5 rounded-full flex-shrink-0",
-                app.openMode === "inline"
-                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                  : "bg-muted text-muted-foreground"
-              )}>
-                {app.openMode === "inline" ? tApps("inline_badge") : tApps("tab_badge")}
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
+                <Lock className="w-3.5 h-3.5" />
+                {tApps("managed_badge")}
               </span>
             </div>
           );
@@ -327,29 +320,20 @@ export function SidebarAppsSettings() {
                 onDrop={(e) => handleDrop(e, index)}
                 onDragEnd={handleDragEnd}
                 className={cn(
-                  "flex items-center gap-3 p-3 border rounded-lg transition-colors",
-                  dragOverIndex === index
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:bg-muted/50"
+                  "flex items-center gap-3 px-2 py-2 min-h-14 rounded-md transition-colors",
+                  dragOverIndex === index ? "bg-primary/10" : "hover:bg-muted/50"
                 )}
               >
                 <div className="cursor-grab active:cursor-grabbing text-muted-foreground/50 hover:text-muted-foreground flex-shrink-0">
                   <GripVertical className="w-4 h-4" />
                 </div>
-                <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center flex-shrink-0">
-                  {AppIcon ? <AppIcon className="w-4 h-4" /> : null}
-                </div>
+                {AppIcon ? <AppIcon className="w-5 h-5 shrink-0 text-muted-foreground" /> : null}
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{app.name}</div>
                   <div dir="ltr" className="text-xs text-muted-foreground truncate rtl:text-right">{app.url}</div>
                 </div>
-                <span className={cn(
-                  "text-[0.625rem] px-1.5 py-0.5 rounded-full flex-shrink-0",
-                  app.openMode === "inline"
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                    : "bg-muted text-muted-foreground"
-                )}>
-                  {app.openMode === "inline" ? tApps("inline_badge") : tApps("tab_badge")}
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {app.openMode === "inline" ? tApps("open_inline") : tApps("open_new_tab")}
                 </span>
                 <MoveButtons index={index} count={sidebarApps.length} name={app.name} onMove={moveApp} />
                 <IconButton label={tApps("edit_app")} onClick={() => setEditingApp(app.id)} className="text-muted-foreground">
