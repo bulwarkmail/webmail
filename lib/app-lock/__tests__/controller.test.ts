@@ -454,6 +454,70 @@ describe('a vault from before the X-Wing sealing key', () => {
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
   });
 
+  it('an unlock right after a start waits for the start\'s scrub, so nothing it seals goes missing', async () => {
+    await enableAppLock(PIN);
+    await vi.waitFor(async () => expect((await readVault())!.sealingV2?.alg).toBe('xwing'));
+    await lockedAndReloaded();
+    // As after closing the browser unlocked: the values are in plain storage at the start.
+    localStorage.setItem('contact-storage', '{"state":{"contacts":[{"name":"Secret Person"}]},"version":0}');
+    // What happens to the value, in order: the scrub takes it out, the restore puts it back.
+    const writes: string[] = [];
+    const setItem = Storage.prototype.setItem;
+    const removeItem = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name: string, value: string) {
+      if (name === 'contact-storage') writes.push('put back');
+      return setItem.call(this, name, value);
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name: string) {
+      if (name === 'contact-storage') writes.push('taken out');
+      return removeItem.call(this, name);
+    });
+    let unlocking: Promise<void> | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal' || unlocking) return;
+      // The user unlocks while the start's scrub is between sealing a value and taking it out.
+      unlocking = unlockWithPin(PIN);
+      // Once the PIN opened, the rest of an unlock takes moments: one that doesn't wait for this
+      // scrub finishes within the second, one that waits stays behind it.
+      await vi.waitFor(() => expect(() => appLockKeyLayers()).not.toThrow(), { timeout: 15_000, interval: 10 });
+      await Promise.race([unlocking, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+    });
+    try {
+      asNewDocument();
+      await vi.waitFor(() => expect(unlocking).not.toBeNull());
+      await unlocking;
+    } finally {
+      setVaultPauseForTests(null);
+    }
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    vi.mocked(Storage.prototype.removeItem).mockRestore();
+    expect(isAppLockedNow()).toBe(false);
+    expect(writes.slice(0, 2)).toEqual(['taken out', 'put back']);
+    expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
+    const rows = await vaultStore<unknown[]>('rows', 'readonly', (store) => store.getAll(), `${VAULT_DB}-xwing`);
+    expect(rows).toHaveLength(0);
+  }, 20_000);
+
+  it('another window\'s unlock doesn\'t open this tab when a lock comes while it checks', async () => {
+    let answer: (status: { locked: boolean; enrolled: boolean; os: null; osEnrolled: boolean }) => void = () => {};
+    const appLock = bridge();
+    await enableAppLock(PIN);
+    resetAppLockForTests();
+    bootAppLock();
+    stopTab = startAppLock();
+    await vi.waitFor(() => expect(getAppLockPhase()).toBe('locked'));
+    appLock.status.mockImplementation(() => new Promise((resolve) => {
+      answer = resolve;
+    }));
+    new FakeChannel('bulwark:app-lock').postMessage({ type: 'unlocked' });
+    await vi.waitFor(() => expect(appLock.status).toHaveBeenCalled());
+    lockEverywhere();
+    answer({ locked: false, enrolled: true, os: null, osEnrolled: false });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(getAppLockPhase()).toBe('locked');
+    expect(isAppLockedNow()).toBe(true);
+  });
+
   it('a PIN change without the X-Wing code is refused and changes nothing', async () => {
     await enableAppLock(PIN);
     codeMissing.on = true;

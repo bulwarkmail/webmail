@@ -164,7 +164,6 @@ export const nobleEd25519: SignatureHalf = {
   verify: (publicKey, message, signature) => verifyEd25519Strict(publicKey, message, signature),
 };
 
-/** A public key a composite may carry: canonical, on the curve, not of small order. */
 /** A point the rule takes for A or R: a canonical encoding, not of small order, in the prime-order subgroup. */
 async function ed25519PointAcceptable(encoded: Uint8Array): Promise<boolean> {
   try {

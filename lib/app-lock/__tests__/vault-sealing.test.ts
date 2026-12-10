@@ -412,6 +412,18 @@ describe('a PIN change on this build', () => {
     expect(await openSealedLocal(newKey)).toEqual([['notification-center', '[1]']]);
   });
 
+  it('a lock in another tab that read the keys before a whole PIN change seals again to the new ones', async () => {
+    const oldRaw = await createVault(PIN);
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal-read' || newRaw) return;
+      newRaw = await rotateVaultKey('another-pin', oldRaw);
+    });
+    expect(await sealDraft({ subject: 'sealed across the change' })).toBe(true);
+    setVaultPauseForTests(null);
+    expect(await openSealedDrafts(await importLockKey(newRaw!))).toEqual([{ subject: 'sealed across the change' }]);
+  });
+
   it('a lock in another tab whose check comes after the write seals again to the new keys', async () => {
     const oldRaw = await createVault(PIN);
     let newRaw: Uint8Array | null = null;
@@ -741,6 +753,17 @@ describe('two tabs locking at once', () => {
     expect(copies).toHaveLength(1);
     const newest = await openSealedLocal(key);
     expect(newest).toHaveLength(1);
+  });
+});
+
+describe('a stored value sealed while a newer copy is there', () => {
+  it('leaves the newer copy: an older seal that lands late replaces nothing', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    const pqc = (await preloadSealing())!;
+    const publicKey = unb64((await readVault())!.sealingV2!.publicKey);
+    await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, PURPOSE, 'newer') as never, local: 'contact-storage', at: Date.now() + 60_000 });
+    expect(await sealLocal('contact-storage', 'older')).toBe(true);
+    expect(await openSealedLocal(key)).toEqual([['contact-storage', 'newer']]);
   });
 });
 

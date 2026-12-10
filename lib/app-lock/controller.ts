@@ -194,7 +194,7 @@ export function bootAppLock(): void {
     if (file.locked) {
       phase = 'locked';
       tellDesktopLocked();
-      void scrubBrowserStorage({ waitForCodeMs: STARTUP_CODE_WAIT_MS });
+      startScrub = scrubBrowserStorage({ waitForCodeMs: STARTUP_CODE_WAIT_MS }).catch(() => {});
     } else {
       phase = 'checking';
       void settleCheck();
@@ -235,7 +235,7 @@ function lockedFromNow(): void {
   hold ??= newHold();
   tellDesktopLocked();
   tellServiceWorker('locked');
-  void scrubBrowserStorage({ waitForCodeMs: STARTUP_CODE_WAIT_MS });
+  startScrub = scrubBrowserStorage({ waitForCodeMs: STARTUP_CODE_WAIT_MS }).catch(() => {});
   setPhase('locked');
 }
 
@@ -455,6 +455,13 @@ const STARTUP_CODE_WAIT_MS = 2_000;
  * only while this is still its number and the tab still holds its key: a lock in between stops it.
  */
 let unlockEpoch = 0;
+
+/**
+ * The scrub of the lock at a start, which may wait a moment for the sealing code. An unlock waits
+ * for it before it puts anything back: a value the scrub seals after the restore would go missing
+ * from storage until the next unlock.
+ */
+let startScrub: Promise<void> = Promise.resolve();
 
 function stillOpenWith(key: CryptoKey, epoch: number): () => boolean {
   return () => heldKey === key && unlockEpoch === epoch;
@@ -719,6 +726,8 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
     const proof = await mainProof(raw);
     const key = await importLockKey(raw);
     await proveToMain(proof);
+    // Locked again already: this unlock takes nothing.
+    if (unlockEpoch !== epoch) return;
     rememberMainProof(proof);
     heldKey = key;
   } finally {
@@ -728,6 +737,7 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   // After every await below: still this unlock, with this key (a lock in between stops it).
   const current = stillOpenWith(key, epoch);
   await askShell();
+  if (!current()) return abandonUnlock(key);
   await becomeHolder();
   if (!current()) return abandonUnlock(key);
   // Only with the code already here: an unlock never waits on the network.
@@ -737,6 +747,7 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   if (!current()) return abandonUnlock(key);
   if (!isPopoutWindow()) {
     classicalSealNotice = await classicalSealNoticeDue().catch(() => false);
+    if (!current()) return abandonUnlock(key);
     // A first lock after an upgrade from a build before X-Wing (`no-key`) isn't worth a word.
     if (!classicalSealNotice) await clearClassicalSeal().catch(() => {});
     if (!current()) return abandonUnlock(key);
@@ -749,6 +760,8 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   if (!current()) return abandonUnlock(key);
   // Before the app below starts, and before the others hear: they read it again when they do.
   if (!isPopoutWindow()) {
+    await startScrub;
+    if (!current()) return abandonUnlock(key);
     await restoreSealedStorage(key, current);
     if (!current()) return abandonUnlock(key);
     await reloadSealedStores();
@@ -1331,9 +1344,13 @@ function onMessage(message: AppLockMessage): void {
       break;
     case 'unlocked':
       if (phase === 'locked' || phase === 'checking' || phase === 'locked-stay') {
+        // A lock that comes while this looks (applyLockHere counts it) keeps the tab shut.
+        const epoch = unlockEpoch;
+        const stillUnlocked = () => unlockEpoch === epoch && !readAppLockFile().locked;
         void desktopSaysLocked().then(async (locked) => {
-          if (locked) return;
+          if (locked || !stillUnlocked()) return;
           await reloadSealedStores();
+          if (!stillUnlocked()) return;
           noteUnlocked();
           openUp();
         });

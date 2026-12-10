@@ -34,7 +34,18 @@
  * doesn't wait for it: with another tab holding it, it goes on without (see "Sealing while
  * locking"), because waiting would leave the values readable. Every write of the record is also a
  * compare-and-write in one IndexedDB transaction, which is what guards against the previous
- * release: it takes no lock and writes back whole records it read earlier.
+ * release: it takes no lock and writes back whole records it read earlier. The browser lets go of
+ * the lock when the tab holding it closes or crashes. Without Web Locks only this tab's own
+ * changes take turns, and the compare-and-write is all that orders tabs.
+ *
+ * The X-Wing code (sealing-code.ts) is never waited for under the lock. A lock of a running page
+ * seals with P-256 when it is missing; the lock at a start waits up to two seconds for it; a PIN
+ * change waits up to ten and is refused without it (SealingCodeMissingError), since it has to make
+ * new X-Wing keys and seal the waiting rows to them.
+ *
+ * Unlocking is the controller's: after every await it checks that the tab is still in the unlock it
+ * began, with the same lock key, and stops otherwise (controller.ts, stillOpenWith). Opening rows
+ * hands values over only while that holds; a refused hand-over deletes nothing.
  *
  * What the previous release does with this build's vault. It reads `sealing` alone: imports the
  * JWK (WebCrypto ignores `bxw`), seals and opens P-256 rows, rewraps the whole `sealing` blob at a
@@ -256,7 +267,7 @@ async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): 
 }
 
 /** Lets a test run code in the window between reading the vault and writing it back. */
-let pauseForTests: ((step: 'rotate' | 'rotate-written' | 'upgrade' | 'enrol' | 'seal') => Promise<void>) | null = null;
+let pauseForTests: ((step: 'rotate' | 'rotate-written' | 'upgrade' | 'enrol' | 'seal-read' | 'seal') => Promise<void>) | null = null;
 
 export function setVaultPauseForTests(pause: typeof pauseForTests): void {
   pauseForTests = pause;
@@ -899,6 +910,7 @@ async function sealRow(value: unknown, local: string | undefined, pqc: Pqc | nul
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const vault = await readVault();
     if (!vault?.sealing) return false;
+    await pauseForTests?.('seal-read');
     let store: RowStore = 'legacy';
     let id: number | null = null;
     if (vault.sealingV2 && pqc) {
