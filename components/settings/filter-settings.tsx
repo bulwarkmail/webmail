@@ -11,7 +11,7 @@ import { TermInfo } from "@/components/ui/term";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
-import { RuleEditor } from "@/components/filters/rule-editor";
+import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
 import { previewRule } from "@/lib/filters/rule-preview";
 import { SieveEditorModal } from "@/components/filters/sieve-editor-modal";
 import { useFilterStore } from "@/stores/filter-store";
@@ -74,7 +74,7 @@ function usePeriodLabel(rule: FilterRule): { range: string; status: string | nul
  * go without quotes, the folder and tag in bold, a long list of values as
  * "and 2 more".
  */
-export function RuleSummary({ rule }: { rule: FilterRule }) {
+export function RuleSummary({ rule, primary = false }: { rule: FilterRule; primary?: boolean }) {
   const t = useTranslations("settings.filters");
   const tEditor = useTranslations("settings.filters.editor");
   const { tagName } = useKeywordFormat();
@@ -118,7 +118,7 @@ export function RuleSummary({ rule }: { rule: FilterRule }) {
   const forwards = rule.actions.filter((a) => a.type === "forward").map((a) => a.value ?? "");
 
   return (
-    <p className="text-sm text-muted-foreground break-words" data-testid="rule-summary">
+    <p className={cn("text-sm break-words", primary ? "text-foreground" : "text-muted-foreground")} data-testid="rule-summary">
       {rule.conditions.map(condition).join(joiner)}
       {" "}<ArrowRight className="mx-0.5 inline w-3.5 h-3.5 rtl:-scale-x-100" aria-label={t("then")} />{" "}
       {shownActions.map((a, i) => (
@@ -589,6 +589,8 @@ export function FilterSettings() {
             {rules.map((rule, index) => {
               const readonly = isReadonlyRule(rule);
               const summarised = rule.conditions.length > 0 && rule.actions.length > 0 && rule.origin !== "opaque";
+              // A rule nobody named carries the sentence the editor made of it: the summary says the same, once.
+              const unnamed = summarised && isAutomaticRuleName(rule.name);
               const script = rule.rawBlock?.trim();
               const app = originApp(rule);
               const managedBy = app ? t("managed_by_tooltip", { source: app }) : undefined;
@@ -597,9 +599,9 @@ export function FilterSettings() {
                 : () => openEditor(rule);
               const body = (
                 <>
-                  <span className="block text-sm font-medium text-foreground truncate" dir="auto">{rule.name}</span>
+                  {!unnamed && <span className="block text-sm font-medium text-foreground truncate" dir="auto">{rule.name}</span>}
                   {summarised
-                    ? <RuleSummary rule={rule} />
+                    ? <RuleSummary rule={rule} primary={unnamed} />
                     : <span className="block text-sm text-muted-foreground">{t("script_rule")}</span>}
                   {/* On a phone under the rule, where there is no room beside it. */}
                   {readonly && <span className="block text-xs text-muted-foreground sm:hidden">{app ?? t("made_elsewhere")}</span>}

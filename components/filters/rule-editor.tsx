@@ -74,6 +74,14 @@ const BODY_COMPARATORS: FilterComparator[] = ["contains", "not_contains"];
 const DELIVERED_COMPARATORS: FilterComparator[] = ["address_is", "domain_is", "contains"];
 const PLAIN_COMPARATORS = new Set<FilterComparator>(["contains", "is", "address_is", "domain_is"]);
 
+/** Joins which mail and what happens in the name a rule gets when none was typed. */
+const AUTO_NAME_ARROW = " → ";
+
+/** Whether a rule's name is the sentence the editor made of its conditions and actions. */
+export function isAutomaticRuleName(name: string): boolean {
+  return name.includes(AUTO_NAME_ARROW);
+}
+
 function kindOf(c: FilterCondition): ConditionKind {
   if (c.field === "attachment") return c.comparator === "has_type" ? "attachment_type" : "attachment_any";
   return c.field;
@@ -228,7 +236,7 @@ export function RuleEditor({
   const [step, setStep] = useState<"pick" | "edit">(() => isEdit
     || (!!initialRule && checklistProblem(checklistFromActions(foldStopAction(initialRule.actions, initialRule.stopProcessing).actions)) === null)
     ? "edit" : "pick");
-  const [name, setName] = useState(start?.name || "");
+  const [name, setName] = useState(start?.name && !isAutomaticRuleName(start.name) ? start.name : "");
   const [matchType, setMatchType] = useState<"all" | "any">(start?.matchType || "all");
   const [conditions, setConditions] = useState<FilterCondition[]>(
     start?.conditions.length ? [...start.conditions] : [{ field: "from", comparator: "contains", value: "" }],
@@ -344,7 +352,7 @@ export function RuleEditor({
     if (checklist.keep) doing.push(t("action_types.keep"));
     if (checklist.reject.on) doing.push(t("action_types.reject"));
     if (checklist.discard) doing.push(t("action_types.discard"));
-    const joined = [conds, doing.join(", ")].filter(Boolean).join(" → ");
+    const joined = [conds, doing.join(", ")].filter(Boolean).join(AUTO_NAME_ARROW);
     return (joined || t("new_rule")).slice(0, 200);
   }, [validConditions, checklist, folderLabel, t, tEditor, tagName]);
 
