@@ -134,7 +134,6 @@ export function LogsPage() {
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">Action</th>
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">Admin</th>
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground">Details</th>
-                  <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">IP</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -146,15 +145,18 @@ export function LogsPage() {
                     <td className="px-4 py-2">
                       <Badge className="font-mono text-xs">{entry.action}</Badge>
                     </td>
-                    <td className="max-w-56 truncate px-4 py-2 text-xs text-foreground" title={formatAuditActor(entry.actor)}>
-                      {formatAuditActor(entry.actor) || '-'}
+                    {/* Who and from where share a column, so the details keep their
+                        room. A full IPv6 address wraps instead of pushing the table wide. */}
+                    <td className="max-w-56 px-4 py-2 text-xs">
+                      {formatAuditActor(entry.actor) && (
+                        <div className="truncate text-foreground" title={formatAuditActor(entry.actor)}>
+                          {formatAuditActor(entry.actor)}
+                        </div>
+                      )}
+                      <div className="break-all font-mono text-[0.6875rem] text-muted-foreground">{entry.ip}</div>
                     </td>
                     <td className="w-full max-w-0 truncate px-4 py-2 text-xs text-foreground" title={formatAuditDetail(entry.detail)}>
                       {formatAuditDetail(entry.detail) || '-'}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-muted-foreground font-mono">
-                      {/* A fixed width, so a full IPv6 address wraps instead of pushing the table wide. */}
-                      <div className="w-28 break-all">{entry.ip}</div>
                     </td>
                   </tr>
                 ))}
