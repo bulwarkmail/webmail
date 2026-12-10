@@ -1790,8 +1790,7 @@
         "description": "Ocultar el selector de cuentas en la parte superior de la barra lateral de carpetas. Aún puede cambiar de cuenta desde la barra de navegación inferior."
       },
       "sidebar_account_switcher": {
-        "label": "Selector de cuentas en la parte superior de la barra lateral",
-        "description": "Muestra el selector de cuentas encima de las carpetas y el botón redondo Redactar sobre la lista de mensajes. Desactívelo para poner Redactar encima de las carpetas."
+        "label": "Selector de cuentas en la parte superior de la barra lateral"
       },
       "show_rail_account_list": {
         "label": "Mostrar avatares de cuentas en la barra de navegación",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Dirección para otras apps (CalDAV)",
     "caldav_hint": "Añade esta dirección en Thunderbird, Calendario de Apple o DAVx⁵ para sincronizar tus calendarios.",
     "caldav_shared_by": "Compartido por {name}:",
-    "freebusy_description": "Quien reciba lo compartido ve cuándo estás ocupado, no qué eventos tienes. «Sugerir horarios» lo usa."
+    "freebusy_description": "Quien reciba lo compartido ve cuándo estás ocupado, no qué eventos tienes. «Buscar un hueco» lo usa."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -6391,7 +6390,7 @@
     "error": "No se pudo compartir tu disponibilidad. Inténtalo de nuevo.",
     "group_label": "Grupo",
     "title": "Disponibilidad",
-    "description": "Tus compañeros del grupo ven cuándo estás ocupado, no qué eventos tienes. «Sugerir horarios» lo usa."
+    "description": "Tus compañeros del grupo ven cuándo estás ocupado, no qué eventos tienes. «Buscar un hueco» lo usa."
   },
   "ux_pim_cimport": {
     "file_hint": "Haz clic para seleccionar un archivo vCard o CSV",

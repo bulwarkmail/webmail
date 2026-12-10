@@ -1790,8 +1790,7 @@
         "description": "Slēpt kontu izvēli sānu joslas augšpusē. Kontus joprojām varēsiet pārslēgt navigācijas joslā apakšā."
       },
       "sidebar_account_switcher": {
-        "label": "Kontu pārslēdzējs sānu joslas augšpusē",
-        "description": "Rāda kontu pārslēdzēju virs mapēm un apaļo pogu Rakstīt virs ziņojumu saraksta. Izslēdziet, lai poga Rakstīt būtu virs mapēm."
+        "label": "Kontu pārslēdzējs sānu joslas augšpusē"
       },
       "show_rail_account_list": {
         "label": "Rādīt kontu avatarus navigācijas joslā",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adrese citām lietotnēm (CalDAV)",
     "caldav_hint": "Pievienojiet šo adresi Thunderbird, Apple kalendārā vai DAVx⁵, lai sinhronizētu kalendārus.",
     "caldav_shared_by": "Kopīgoja {name}:",
-    "freebusy_description": "Tas, ar kuru kopīgojat, redz, kad esat aizņemts, bet ne jūsu notikumus. To izmanto “Ieteikt laikus”."
+    "freebusy_description": "Tas, ar kuru kopīgojat, redz, kad esat aizņemts, bet ne jūsu notikumus. To izmanto “Atrast laiku”."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Saraksts",
@@ -6391,7 +6390,7 @@
     "error": "Neizdevās kopīgot brīvs/aizņemts. Mēģiniet vēlreiz.",
     "group_label": "Grupa",
     "title": "Brīvs/aizņemts",
-    "description": "Grupas kolēģi redz, kad esat aizņemts, bet ne jūsu notikumus. To izmanto “Ieteikt laikus”."
+    "description": "Grupas kolēģi redz, kad esat aizņemts, bet ne jūsu notikumus. To izmanto “Atrast laiku”."
   },
   "ux_pim_cimport": {
     "file_hint": "Noklikšķiniet, lai izvēlētos vCard vai CSV failu",

@@ -1793,8 +1793,7 @@
         "description": "Skjul kontovælgeren øverst i mappesidepanelet. Du kan stadig skifte konto fra navigationslinjen nederst."
       },
       "sidebar_account_switcher": {
-        "label": "Kontoskifter øverst i sidepanelet",
-        "description": "Vis kontoskifteren over mapperne og den runde Ny besked-knap over beskedlisten. Slå det fra for at placere Ny besked over mapperne i stedet."
+        "label": "Kontoskifter øverst i sidepanelet"
       },
       "show_rail_account_list": {
         "label": "Vis kontoavatarer på navigationslinje",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adresse til andre apps (CalDAV)",
     "caldav_hint": "Tilføj denne adresse i Thunderbird, Apple Kalender eller DAVx⁵ for at synkronisere dine kalendere.",
     "caldav_shared_by": "Delt af {name}:",
-    "freebusy_description": "Dem, du deler med, ser, hvornår du er optaget, ikke hvad dine begivenheder er. Foreslå tidspunkter bruger det."
+    "freebusy_description": "Dem, du deler med, ser, hvornår du er optaget, ikke hvad dine begivenheder er. Find et tidspunkt bruger det."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -5733,7 +5732,7 @@
     "error": "Din ledig/optaget kunne ikke deles. Prøv igen.",
     "group_label": "Gruppe",
     "title": "Ledig/optaget",
-    "description": "Kolleger i gruppen ser, hvornår du er optaget, ikke hvad dine begivenheder er. Foreslå tidspunkter bruger det."
+    "description": "Kolleger i gruppen ser, hvornår du er optaget, ikke hvad dine begivenheder er. Find et tidspunkt bruger det."
   },
   "ux_pim_cimport": {
     "file_hint": "Klik for at vælge en vCard- eller CSV-fil",

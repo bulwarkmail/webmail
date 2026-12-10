@@ -1793,8 +1793,7 @@
         "description": "Amaga el selector de comptes a la part superior de la barra lateral de carpetes. Encara podreu canviar de compte des de la barra de navegació inferior."
       },
       "sidebar_account_switcher": {
-        "label": "Selector de comptes a la part superior de la barra lateral",
-        "description": "Mostra el selector de comptes damunt de les carpetes i el botó rodó Redacta damunt de la llista de missatges. Desactiveu-ho per posar Redacta damunt de les carpetes."
+        "label": "Selector de comptes a la part superior de la barra lateral"
       },
       "show_rail_account_list": {
         "label": "Mostra els avatars dels comptes a la barra de navegació",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adreça per a altres aplicacions (CalDAV)",
     "caldav_hint": "Afegiu aquesta adreça a Thunderbird, al Calendari d’Apple o a DAVx⁵ per sincronitzar els calendaris.",
     "caldav_shared_by": "Compartit per {name}:",
-    "freebusy_description": "Qui rebi la compartició veu quan esteu ocupat, no quins esdeveniments teniu. «Suggereix horaris» ho fa servir."
+    "freebusy_description": "Qui rebi la compartició veu quan esteu ocupat, no quins esdeveniments teniu. «Troba una hora» ho fa servir."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Llista",
@@ -5733,7 +5732,7 @@
     "error": "No s’ha pogut compartir la vostra disponibilitat. Torneu-ho a provar.",
     "group_label": "Grup",
     "title": "Disponibilitat",
-    "description": "Els companys del grup veuen quan esteu ocupat, no quins esdeveniments teniu. «Suggereix horaris» ho fa servir."
+    "description": "Els companys del grup veuen quan esteu ocupat, no quins esdeveniments teniu. «Troba una hora» ho fa servir."
   },
   "ux_pim_cimport": {
     "file_hint": "Feu clic per seleccionar un fitxer vCard o CSV",

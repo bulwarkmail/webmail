@@ -1790,8 +1790,7 @@
         "description": "Ukryj wybór konta u góry paska folderów. Nadal możesz przełączać konta z dolnego paska nawigacyjnego."
       },
       "sidebar_account_switcher": {
-        "label": "Przełącznik kont u góry paska bocznego",
-        "description": "Pokazuje przełącznik kont nad folderami i okrągły przycisk Napisz nad listą wiadomości. Po wyłączeniu przycisk Napisz będzie nad folderami."
+        "label": "Przełącznik kont u góry paska bocznego"
       },
       "show_rail_account_list": {
         "label": "Pokazuj awatary kont na pasku nawigacyjnym",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adres dla innych aplikacji (CalDAV)",
     "caldav_hint": "Dodaj ten adres w Thunderbirdzie, Kalendarzu Apple lub DAVx⁵, aby synchronizować kalendarze.",
     "caldav_shared_by": "Udostępnia {name}:",
-    "freebusy_description": "Osoby, którym udostępniasz, widzą, kiedy jesteś zajęty, ale nie widzą Twoich wydarzeń. Korzysta z tego funkcja proponowania terminów."
+    "freebusy_description": "Osoby, którym udostępniasz, widzą, kiedy jesteś zajęty, ale nie widzą Twoich wydarzeń. Korzysta z tego funkcja „Znajdź termin”."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -6391,7 +6390,7 @@
     "error": "Nie udało się udostępnić dostępności. Spróbuj ponownie.",
     "group_label": "Grupa",
     "title": "Dostępność",
-    "description": "Współpracownicy z grupy widzą, kiedy jesteś zajęty, ale nie widzą Twoich wydarzeń. Korzysta z tego funkcja proponowania terminów."
+    "description": "Współpracownicy z grupy widzą, kiedy jesteś zajęty, ale nie widzą Twoich wydarzeń. Korzysta z tego funkcja „Znajdź termin”."
   },
   "ux_pim_cimport": {
     "file_hint": "Kliknij, aby wybrać plik vCard lub CSV",

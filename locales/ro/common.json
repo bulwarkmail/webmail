@@ -1793,8 +1793,7 @@
         "description": "Ascundeți selectorul de conturi din partea de sus a barei laterale a folderelor. Puteți comuta între conturi în continuare din bara de navigare din partea de jos."
       },
       "sidebar_account_switcher": {
-        "label": "Comutator de conturi în partea de sus a barei laterale",
-        "description": "Afișează comutatorul de conturi deasupra folderelor și butonul rotund Compune peste lista de mesaje. Dezactivați pentru a pune Compune deasupra folderelor."
+        "label": "Comutator de conturi în partea de sus a barei laterale"
       },
       "show_rail_account_list": {
         "label": "Afișați avatarurile conturilor în bara de navigare",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adresă pentru alte aplicații (CalDAV)",
     "caldav_hint": "Adăugați această adresă în Thunderbird, Calendarul Apple sau DAVx⁵ pentru a sincroniza calendarele.",
     "caldav_shared_by": "Partajat de {name}:",
-    "freebusy_description": "Cei cu care partajați văd când sunteți ocupat, nu ce evenimente aveți. „Sugerează ore” folosește asta."
+    "freebusy_description": "Cei cu care partajați văd când sunteți ocupat, nu ce evenimente aveți. „Găsește o oră” folosește asta."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Listă",
@@ -5733,7 +5732,7 @@
     "error": "Disponibilitatea nu a putut fi partajată. Încercați din nou.",
     "group_label": "Grup",
     "title": "Disponibilitate",
-    "description": "Colegii din grup văd când sunteți ocupat, nu ce evenimente aveți. „Sugerează ore” folosește asta."
+    "description": "Colegii din grup văd când sunteți ocupat, nu ce evenimente aveți. „Găsește o oră” folosește asta."
   },
   "ux_pim_cimport": {
     "file_hint": "Faceți clic pentru a selecta un fișier vCard sau CSV",

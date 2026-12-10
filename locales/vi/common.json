@@ -1805,8 +1805,7 @@
         "description": "Ẩn bộ chọn tài khoản ở đầu thanh bên thư mục. Bạn vẫn có thể chuyển tài khoản từ thanh điều hướng phía dưới."
       },
       "sidebar_account_switcher": {
-        "label": "Bộ chuyển tài khoản ở đầu thanh bên",
-        "description": "Hiện bộ chuyển tài khoản phía trên các thư mục và nút Soạn thư hình tròn trên danh sách thư. Tắt tùy chọn này để đặt Soạn thư phía trên các thư mục."
+        "label": "Bộ chuyển tài khoản ở đầu thanh bên"
       },
       "show_rail_account_list": {
         "label": "Hiển thị ảnh đại diện tài khoản trên thanh điều hướng",
@@ -5631,7 +5630,7 @@
     "caldav_title": "Địa chỉ cho ứng dụng khác (CalDAV)",
     "caldav_hint": "Thêm địa chỉ này vào Thunderbird, Lịch Apple hoặc DAVx⁵ để đồng bộ lịch của bạn.",
     "caldav_shared_by": "Được chia sẻ bởi {name}:",
-    "freebusy_description": "Người được chia sẻ thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng gợi ý thời gian dùng thông tin này."
+    "freebusy_description": "Người được chia sẻ thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng tìm thời gian dùng thông tin này."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Danh sách",
@@ -5745,7 +5744,7 @@
     "error": "Không chia sẻ được lịch rảnh/bận. Hãy thử lại.",
     "group_label": "Nhóm",
     "title": "Rảnh/bận",
-    "description": "Đồng nghiệp trong nhóm thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng gợi ý thời gian dùng thông tin này."
+    "description": "Đồng nghiệp trong nhóm thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng tìm thời gian dùng thông tin này."
   },
   "ux_pim_cimport": {
     "file_hint": "Bấm để chọn tệp vCard hoặc CSV",

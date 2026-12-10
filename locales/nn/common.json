@@ -1801,8 +1801,7 @@
         "description": "Gøym kontovelgaren øvst i mappesidefeltet. Du kan framleis byte konto frå navigasjonsfeltet nedst."
       },
       "sidebar_account_switcher": {
-        "label": "Kontobytar øvst i sidefeltet",
-        "description": "Vis kontobytaren over mappene og den runde Skriv-knappen over meldingslista. Slå av for å setje Skriv over mappene i staden."
+        "label": "Kontobytar øvst i sidefeltet"
       },
       "show_rail_account_list": {
         "label": "Vis kontoavatarar i navigasjonsfeltet",
@@ -5627,7 +5626,7 @@
     "caldav_title": "Adresse for andre appar (CalDAV)",
     "caldav_hint": "Legg til denne adressa i Thunderbird, Apple Calendar eller DAVx⁵ for å synkronisere kalendrane dine.",
     "caldav_shared_by": "Delt av {name}:",
-    "freebusy_description": "Den du deler med, ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Føreslå tider brukar det."
+    "freebusy_description": "Den du deler med, ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Finn eit tidspunkt brukar det."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -5741,7 +5740,7 @@
     "error": "Klarte ikkje dele ledig/oppteken for deg. Prøv igjen.",
     "group_label": "Gruppe",
     "title": "Ledig/oppteken",
-    "description": "Kollegaer i gruppa ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Føreslå tider brukar det."
+    "description": "Kollegaer i gruppa ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Finn eit tidspunkt brukar det."
   },
   "ux_pim_cimport": {
     "file_hint": "Klikk for å velje ei vCard- eller CSV-fil",

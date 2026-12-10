@@ -1790,8 +1790,7 @@
         "description": "Skryje výběr účtu v horní části postranního panelu. Stále můžete přepínat účty pomocí spodního navigačního panelu."
       },
       "sidebar_account_switcher": {
-        "label": "Přepínač účtů nahoře v postranním panelu",
-        "description": "Zobrazí přepínač účtů nad složkami a kulaté tlačítko Napsat nad seznamem zpráv. Po vypnutí bude tlačítko Napsat nad složkami."
+        "label": "Přepínač účtů nahoře v postranním panelu"
       },
       "show_rail_account_list": {
         "label": "Zobrazovat avatary účtů v navigačním panelu",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adresa pro jiné aplikace (CalDAV)",
     "caldav_hint": "Přidejte tuto adresu do Thunderbirdu, Kalendáře Apple nebo DAVx⁵ a kalendáře se budou synchronizovat.",
     "caldav_shared_by": "Sdílí {name}:",
-    "freebusy_description": "Ten, s kým sdílíte, vidí, kdy jste obsazeni, ne jaké máte události. Používá to funkce Navrhnout časy."
+    "freebusy_description": "Ten, s kým sdílíte, vidí, kdy jste obsazeni, ne jaké máte události. Používá to funkce Najít čas."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Seznam",
@@ -6391,7 +6390,7 @@
     "error": "Volný čas se nepodařilo sdílet. Zkuste to znovu.",
     "group_label": "Skupina",
     "title": "Volno/obsazeno",
-    "description": "Kolegové ve skupině vidí, kdy jste obsazeni, ne jaké máte události. Používá to funkce Navrhnout časy."
+    "description": "Kolegové ve skupině vidí, kdy jste obsazeni, ne jaké máte události. Používá to funkce Najít čas."
   },
   "ux_pim_cimport": {
     "file_hint": "Klikněte a vyberte soubor vCard nebo CSV",

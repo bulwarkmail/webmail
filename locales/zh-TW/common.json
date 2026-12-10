@@ -1793,8 +1793,7 @@
         "description": "隱藏信件匣側邊欄頂端的帳號選取器。您仍可從底部導覽列切換帳號。"
       },
       "sidebar_account_switcher": {
-        "label": "側邊欄頂端的帳號切換器",
-        "description": "在信件匣上方顯示帳號切換器，並在郵件列表上顯示圓形的「寫郵件」按鈕。關閉後，「寫郵件」會改為顯示在信件匣上方。"
+        "label": "側邊欄頂端的帳號切換器"
       },
       "show_rail_account_list": {
         "label": "在導覽列顯示帳號頭像",
@@ -5619,7 +5618,7 @@
     "caldav_title": "其他應用程式使用的地址 (CalDAV)",
     "caldav_hint": "在 Thunderbird、Apple 行事曆或 DAVx⁵ 中加入此地址即可同步行事曆。",
     "caldav_shared_by": "{name} 分享：",
-    "freebusy_description": "分享對象能看到你何時忙碌，看不到活動內容。「建議時間」會用到它。"
+    "freebusy_description": "分享對象能看到你何時忙碌，看不到活動內容。「尋找時間」會用到它。"
   },
   "ux_p2_pim_cal": {
     "task_list_label": "清單",
@@ -5733,7 +5732,7 @@
     "error": "無法共用你的忙碌/空閒時間，請再試一次。",
     "group_label": "群組",
     "title": "忙碌/空閒",
-    "description": "群組中的同事能看到你何時忙碌，看不到活動內容。「建議時間」會用到它。"
+    "description": "群組中的同事能看到你何時忙碌，看不到活動內容。「尋找時間」會用到它。"
   },
   "ux_pim_cimport": {
     "file_hint": "按一下以選取 vCard 或 CSV 檔案",

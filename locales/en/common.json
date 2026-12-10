@@ -1793,8 +1793,7 @@
         "description": "Hide the account selector at the top of the folder sidebar. You can still switch accounts from the bottom navigation rail."
       },
       "sidebar_account_switcher": {
-        "label": "Account switcher at the top of the sidebar",
-        "description": "Show the account switcher above the folders and the round Compose button over the message list. Turn this off to put Compose above the folders instead."
+        "label": "Account switcher at the top of the sidebar"
       },
       "show_rail_account_list": {
         "label": "Show account avatars on the navigation rail",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Address for other apps (CalDAV)",
     "caldav_hint": "Add this address in Thunderbird, Apple Calendar or DAVx⁵ to sync your calendars.",
     "caldav_shared_by": "Shared by {name}:",
-    "freebusy_description": "Whoever you share with sees when you’re busy, not what your events are. Suggest times uses it."
+    "freebusy_description": "Whoever you share with sees when you’re busy, not what your events are. Find a time uses it."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "List",
@@ -5733,7 +5732,7 @@
     "error": "Couldn’t share your free/busy. Try again.",
     "group_label": "Group",
     "title": "Free/busy",
-    "description": "Colleagues in the group see when you’re busy, not what your events are. Suggest times uses it."
+    "description": "Colleagues in the group see when you’re busy, not what your events are. Find a time uses it."
   },
   "ux_pim_cimport": {
     "file_hint": "Click to select a vCard or CSV file",

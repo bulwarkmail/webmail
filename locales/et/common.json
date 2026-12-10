@@ -1793,8 +1793,7 @@
         "description": "Peida kontovaliku menüü kaustade külgriba ülaosast. Kontosid saab endiselt vahetada alumiselt navigeerimisribalt."
       },
       "sidebar_account_switcher": {
-        "label": "Kontovahetaja külgriba ülaosas",
-        "description": "Näita kontovahetajat kaustade kohal ja ümmargust nuppu Koosta kirjade loendi kohal. Lülita see välja, et nupp Koosta oleks hoopis kaustade kohal."
+        "label": "Kontovahetaja külgriba ülaosas"
       },
       "show_rail_account_list": {
         "label": "Näita kontode avatare navigeerimisribal",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Aadress teistele rakendustele (CalDAV)",
     "caldav_hint": "Lisa see aadress Thunderbirdi, Apple’i kalendrisse või DAVx⁵-sse, et kalendreid sünkroonida.",
     "caldav_shared_by": "Jagas {name}:",
-    "freebusy_description": "Kellega jagad, näeb, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Soovita aegu“."
+    "freebusy_description": "Kellega jagad, näeb, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Leia aeg“."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Loend",
@@ -5733,7 +5732,7 @@
     "error": "Vaba/hõivatud aega ei saanud jagada. Proovi uuesti.",
     "group_label": "Grupp",
     "title": "Vaba/hõivatud",
-    "description": "Grupi kolleegid näevad, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Soovita aegu“."
+    "description": "Grupi kolleegid näevad, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Leia aeg“."
   },
   "ux_pim_cimport": {
     "file_hint": "Klõpsake, et valida vCard- või CSV-fail",

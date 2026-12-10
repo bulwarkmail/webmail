@@ -1790,8 +1790,7 @@
         "description": "隐藏文件夹侧边栏顶部的账户选择器。您仍然可以从底部导航栏切换账户。"
       },
       "sidebar_account_switcher": {
-        "label": "侧边栏顶部的账户切换器",
-        "description": "在文件夹上方显示账户切换器，并在邮件列表上显示圆形的“写邮件”按钮。关闭后，“写邮件”会改为显示在文件夹上方。"
+        "label": "侧边栏顶部的账户切换器"
       },
       "show_rail_account_list": {
         "label": "在导航导轨上显示账户头像",
@@ -5619,7 +5618,7 @@
     "caldav_title": "其他应用使用的地址 (CalDAV)",
     "caldav_hint": "在 Thunderbird、Apple 日历或 DAVx⁵ 中添加此地址即可同步日历。",
     "caldav_shared_by": "{name} 共享：",
-    "freebusy_description": "共享对象能看到你何时忙碌，看不到活动内容。“建议时间”会用到它。"
+    "freebusy_description": "共享对象能看到你何时忙碌，看不到活动内容。“查找时间”会用到它。"
   },
   "ux_p2_pim_cal": {
     "task_list_label": "列表",
@@ -6391,7 +6390,7 @@
     "error": "无法共享你的忙闲时间，请重试。",
     "group_label": "群组",
     "title": "忙闲",
-    "description": "群组中的同事能看到你何时忙碌，看不到活动内容。“建议时间”会用到它。"
+    "description": "群组中的同事能看到你何时忙碌，看不到活动内容。“查找时间”会用到它。"
   },
   "ux_pim_cimport": {
     "file_hint": "点击选择 vCard 或 CSV 文件",

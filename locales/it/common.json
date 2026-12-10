@@ -1790,8 +1790,7 @@
         "description": "Nascondi il selettore account nella parte superiore della barra laterale delle cartelle. Puoi comunque cambiare account dalla barra di navigazione inferiore."
       },
       "sidebar_account_switcher": {
-        "label": "Selettore account in cima alla barra laterale",
-        "description": "Mostra il selettore account sopra le cartelle e il pulsante rotondo Scrivi sull'elenco dei messaggi. Disattivalo per mettere invece Scrivi sopra le cartelle."
+        "label": "Selettore account in cima alla barra laterale"
       },
       "show_rail_account_list": {
         "label": "Mostra avatar account nella barra di navigazione",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Indirizzo per altre app (CalDAV)",
     "caldav_hint": "Aggiungi questo indirizzo in Thunderbird, Calendario di Apple o DAVx⁵ per sincronizzare i calendari.",
     "caldav_shared_by": "Condiviso da {name}:",
-    "freebusy_description": "Chi riceve la condivisione vede quando sei occupato, non quali eventi hai. «Suggerisci orari» lo usa."
+    "freebusy_description": "Chi riceve la condivisione vede quando sei occupato, non quali eventi hai. «Trova un orario» lo usa."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Elenco",
@@ -6391,7 +6390,7 @@
     "error": "Impossibile condividere la tua disponibilità. Riprova.",
     "group_label": "Gruppo",
     "title": "Disponibilità",
-    "description": "I colleghi del gruppo vedono quando sei occupato, non quali eventi hai. «Suggerisci orari» lo usa."
+    "description": "I colleghi del gruppo vedono quando sei occupato, non quali eventi hai. «Trova un orario» lo usa."
   },
   "ux_pim_cimport": {
     "file_hint": "Fai clic per selezionare un file vCard o CSV",

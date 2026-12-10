@@ -1790,8 +1790,7 @@
         "description": "Masquer le sélecteur de compte en haut de la barre latérale des dossiers. Vous pouvez toujours changer de compte depuis la barre de navigation inférieure."
       },
       "sidebar_account_switcher": {
-        "label": "Sélecteur de compte en haut de la barre latérale",
-        "description": "Affiche le sélecteur de compte au-dessus des dossiers et le bouton rond Composer sur la liste des messages. Désactivez cette option pour placer Composer au-dessus des dossiers."
+        "label": "Sélecteur de compte en haut de la barre latérale"
       },
       "show_rail_account_list": {
         "label": "Afficher les avatars de compte sur la barre de navigation",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adresse pour d’autres applis (CalDAV)",
     "caldav_hint": "Ajoutez cette adresse dans Thunderbird, Calendrier d’Apple ou DAVx⁵ pour synchroniser vos calendriers.",
     "caldav_shared_by": "Partagé par {name} :",
-    "freebusy_description": "Les personnes avec qui vous partagez voient quand vous êtes occupé, pas le contenu de vos événements. « Suggérer des créneaux » s’en sert."
+    "freebusy_description": "Les personnes avec qui vous partagez voient quand vous êtes occupé, pas le contenu de vos événements. « Trouver un créneau » s’en sert."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -6391,7 +6390,7 @@
     "error": "Impossible de partager vos disponibilités. Réessayez.",
     "group_label": "Groupe",
     "title": "Disponibilités",
-    "description": "Les collègues du groupe voient quand vous êtes occupé, pas le contenu de vos événements. « Suggérer des créneaux » s’en sert."
+    "description": "Les collègues du groupe voient quand vous êtes occupé, pas le contenu de vos événements. « Trouver un créneau » s’en sert."
   },
   "ux_pim_cimport": {
     "file_hint": "Cliquez pour sélectionner un fichier vCard ou CSV",

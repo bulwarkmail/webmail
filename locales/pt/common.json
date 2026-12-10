@@ -1790,8 +1790,7 @@
         "description": "Ocultar o seletor de contas no topo da barra lateral de pastas. Você ainda pode alternar entre contas pela barra de navegação inferior."
       },
       "sidebar_account_switcher": {
-        "label": "Seletor de conta no topo da barra lateral",
-        "description": "Mostra o seletor de conta acima das pastas e o botão redondo Escrever sobre a lista de mensagens. Desative para colocar Escrever acima das pastas."
+        "label": "Seletor de conta no topo da barra lateral"
       },
       "show_rail_account_list": {
         "label": "Mostrar avatares de conta na barra de navegação",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Endereço para outros apps (CalDAV)",
     "caldav_hint": "Adicione este endereço no Thunderbird, no Calendário da Apple ou no DAVx⁵ para sincronizar os seus calendários.",
     "caldav_shared_by": "Compartilhado por {name}:",
-    "freebusy_description": "Quem recebe o compartilhamento vê quando você está ocupado, não quais são seus eventos. “Sugerir horários” usa isso."
+    "freebusy_description": "Quem recebe o compartilhamento vê quando você está ocupado, não quais são seus eventos. “Encontrar um horário” usa isso."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -6391,7 +6390,7 @@
     "error": "Não foi possível compartilhar sua disponibilidade. Tente novamente.",
     "group_label": "Grupo",
     "title": "Disponibilidade",
-    "description": "Os colegas do grupo veem quando você está ocupado, não quais são seus eventos. “Sugerir horários” usa isso."
+    "description": "Os colegas do grupo veem quando você está ocupado, não quais são seus eventos. “Encontrar um horário” usa isso."
   },
   "ux_pim_cimport": {
     "file_hint": "Clique para selecionar um arquivo vCard ou CSV",

@@ -1808,8 +1808,7 @@
         "description": "Dölj kontoväljaren högst upp i mappsidofältet. Du kan fortfarande byta konto från navigeringsraden längst ner."
       },
       "sidebar_account_switcher": {
-        "label": "Kontoväxlare högst upp i sidofältet",
-        "description": "Visa kontoväxlaren ovanför mapparna och den runda Skriv-knappen över meddelandelistan. Stäng av detta för att i stället placera Skriv ovanför mapparna."
+        "label": "Kontoväxlare högst upp i sidofältet"
       },
       "show_rail_account_list": {
         "label": "Visa kontots avatarer i navigeringsraden",
@@ -5634,7 +5633,7 @@
     "caldav_title": "Adress för andra appar (CalDAV)",
     "caldav_hint": "Lägg till den här adressen i Thunderbird, Apple Kalender eller DAVx⁵ för att synkronisera dina kalendrar.",
     "caldav_shared_by": "Delad av {name}:",
-    "freebusy_description": "Den du delar med ser när du är upptagen, inte vad dina händelser är. Föreslå tider använder det."
+    "freebusy_description": "Den du delar med ser när du är upptagen, inte vad dina händelser är. Hitta en tid använder det."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -5748,7 +5747,7 @@
     "error": "Det gick inte att dela din free/busy. Försök igen.",
     "group_label": "Grupp",
     "title": "Ledig/upptagen",
-    "description": "Kolleger i gruppen ser när du är upptagen, inte vad dina händelser är. Funktionen Föreslå tider använder uppgifterna."
+    "description": "Kolleger i gruppen ser när du är upptagen, inte vad dina händelser är. Funktionen Hitta en tid använder uppgifterna."
   },
   "ux_pim_cimport": {
     "file_hint": "Klicka för att välja en vCard- eller CSV-fil",

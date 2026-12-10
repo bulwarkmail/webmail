@@ -1807,8 +1807,7 @@
         "description": "Skrij izbirnik računa na vrhu stranske vrstice z mapami. Račun lahko še vedno zamenjate v spodnji navigacijski vrstici."
       },
       "sidebar_account_switcher": {
-        "label": "Izbirnik računa na vrhu stranske vrstice",
-        "description": "Pokaži izbirnik računa nad mapami in okrogel gumb Novo sporočilo nad seznamom sporočil. Izklopite, da bo gumb Novo sporočilo nad mapami."
+        "label": "Izbirnik računa na vrhu stranske vrstice"
       },
       "show_rail_account_list": {
         "label": "Pokaži avatarje računov v navigacijski vrstici",
@@ -5633,7 +5632,7 @@
     "caldav_title": "Naslov za druge aplikacije (CalDAV)",
     "caldav_hint": "Ta naslov dodajte v Thunderbird, Apple Calendar ali DAVx⁵, da sinhronizirate koledarje.",
     "caldav_shared_by": "Delil(a) {name}:",
-    "freebusy_description": "Osebe, s katerimi delite, vidijo, kdaj ste zasedeni, ne pa, kakšni so vaši dogodki. Uporablja se pri predlaganju terminov."
+    "freebusy_description": "Osebe, s katerimi delite, vidijo, kdaj ste zasedeni, ne pa, kakšni so vaši dogodki. Uporablja se pri iskanju termina."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Seznam",
@@ -5747,7 +5746,7 @@
     "error": "Deljenje prosto/zasedeno ni uspelo. Poskusite znova.",
     "group_label": "Skupina",
     "title": "Prosto/zasedeno",
-    "description": "Sodelavci v skupini vidijo, kdaj ste zasedeni, ne pa, kakšni so vaši dogodki. Uporablja se pri predlaganju terminov."
+    "description": "Sodelavci v skupini vidijo, kdaj ste zasedeni, ne pa, kakšni so vaši dogodki. Uporablja se pri iskanju termina."
   },
   "ux_pim_cimport": {
     "file_hint": "Kliknite, da izberete datoteko vCard ali CSV",

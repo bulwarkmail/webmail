@@ -1790,8 +1790,7 @@
         "description": "Den Kontowähler oben in der Ordner-Seitenleiste ausblenden. Sie können weiterhin über die untere Navigationsleiste zwischen Konten wechseln."
       },
       "sidebar_account_switcher": {
-        "label": "Kontoumschalter oben in der Seitenleiste",
-        "description": "Zeigt den Kontoumschalter über den Ordnern und die runde Schaltfläche „Verfassen“ über der Nachrichtenliste. Ausgeschaltet steht „Verfassen“ stattdessen über den Ordnern."
+        "label": "Kontoumschalter oben in der Seitenleiste"
       },
       "show_rail_account_list": {
         "label": "Konto-Avatare in der Navigationsleiste anzeigen",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Adresse für andere Apps (CalDAV)",
     "caldav_hint": "Tragen Sie diese Adresse in Thunderbird, Apple Kalender oder DAVx⁵ ein, um Ihre Kalender abzugleichen.",
     "caldav_shared_by": "Freigegeben von {name}:",
-    "freebusy_description": "Wer die Freigabe erhält, sieht, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeiten vorschlagen“ nutzt das."
+    "freebusy_description": "Wer die Freigabe erhält, sieht, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeit finden“ nutzt das."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -6391,7 +6390,7 @@
     "error": "Ihre Frei/Gebucht-Zeiten konnten nicht freigegeben werden. Versuchen Sie es erneut.",
     "group_label": "Gruppe",
     "title": "Frei/Gebucht",
-    "description": "Kolleginnen und Kollegen in der Gruppe sehen, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeiten vorschlagen“ nutzt das."
+    "description": "Kolleginnen und Kollegen in der Gruppe sehen, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeit finden“ nutzt das."
   },
   "ux_pim_cimport": {
     "file_hint": "Klicken Sie, um eine vCard- oder CSV-Datei auszuwählen",

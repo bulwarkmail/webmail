@@ -1790,8 +1790,7 @@
         "description": "폴더 사이드바 상단의 계정 선택기를 숨겨요. 하단 내비게이션 바에서 여전히 계정을 전환할 수 있어요."
       },
       "sidebar_account_switcher": {
-        "label": "사이드바 상단의 계정 전환기",
-        "description": "폴더 위에 계정 전환기를, 메일 목록 위에 둥근 메일 쓰기 버튼을 보여줘요. 끄면 메일 쓰기가 대신 폴더 위에 표시돼요."
+        "label": "사이드바 상단의 계정 전환기"
       },
       "show_rail_account_list": {
         "label": "내비게이션 바에 계정 아바타 표시",
@@ -5619,7 +5618,7 @@
     "caldav_title": "다른 앱용 주소 (CalDAV)",
     "caldav_hint": "Thunderbird, Apple 캘린더 또는 DAVx⁵에 이 주소를 추가하면 캘린더가 동기화됩니다.",
     "caldav_shared_by": "{name} 님이 공유:",
-    "freebusy_description": "공유받은 사람은 내가 바쁜 시간만 보고 일정 내용은 보지 못합니다. 시간 제안에 사용됩니다."
+    "freebusy_description": "공유받은 사람은 내가 바쁜 시간만 보고 일정 내용은 보지 못합니다. 시간 찾기에 사용됩니다."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "목록",
@@ -6391,7 +6390,7 @@
     "error": "일정 가능 여부를 공유하지 못했습니다. 다시 시도하세요.",
     "group_label": "그룹",
     "title": "일정 가능 여부",
-    "description": "그룹의 동료는 내가 바쁜 시간만 보고 일정 내용은 보지 못합니다. 시간 제안에 사용됩니다."
+    "description": "그룹의 동료는 내가 바쁜 시간만 보고 일정 내용은 보지 못합니다. 시간 찾기에 사용됩니다."
   },
   "ux_pim_cimport": {
     "file_hint": "클릭하여 vCard 또는 CSV 파일 선택",

@@ -1790,8 +1790,7 @@
         "description": "Klasör kenar çubuğunun üstündeki hesap seçiciyi gizleyin. Yine de alt gezinme çubuğundan hesap değiştirebilirsiniz."
       },
       "sidebar_account_switcher": {
-        "label": "Kenar çubuğunun üstünde hesap değiştirici",
-        "description": "Hesap değiştiriciyi klasörlerin üstünde, yuvarlak Yeni E-posta düğmesini ise ileti listesinin üzerinde gösterir. Kapatırsanız Yeni E-posta bunun yerine klasörlerin üstünde yer alır."
+        "label": "Kenar çubuğunun üstünde hesap değiştirici"
       },
       "show_rail_account_list": {
         "label": "Gezinme Çubuğunda Hesap Avatarlarını Göster",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Diğer uygulamalar için adres (CalDAV)",
     "caldav_hint": "Takvimlerinizi eşitlemek için bu adresi Thunderbird, Apple Takvim veya DAVx⁵ içine ekleyin.",
     "caldav_shared_by": "Paylaşan: {name}",
-    "freebusy_description": "Paylaştığınız kişiler ne zaman meşgul olduğunuzu görür, etkinliklerinizi görmez. Saat öner bunu kullanır."
+    "freebusy_description": "Paylaştığınız kişiler ne zaman meşgul olduğunuzu görür, etkinliklerinizi görmez. Zaman bul bunu kullanır."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -5733,7 +5732,7 @@
     "error": "Müsaitlik durumunuz paylaşılamadı. Yeniden deneyin.",
     "group_label": "Grup",
     "title": "Müsaitlik",
-    "description": "Gruptaki iş arkadaşlarınız ne zaman meşgul olduğunuzu görür, etkinliklerinizi görmez. Saat öner bunu kullanır."
+    "description": "Gruptaki iş arkadaşlarınız ne zaman meşgul olduğunuzu görür, etkinliklerinizi görmez. Zaman bul bunu kullanır."
   },
   "ux_pim_cimport": {
     "file_hint": "Bir vCard veya CSV dosyası seçmek için tıklayın",

@@ -1793,8 +1793,7 @@
         "description": "Fiókválasztó elrejtése a mappa oldalsáv tetején. A fiókokat továbbra is válthatod az alsó navigációs sávból."
       },
       "sidebar_account_switcher": {
-        "label": "Fiókváltó az oldalsáv tetején",
-        "description": "A fiókváltó a mappák fölött, a kerek Új levél gomb pedig az üzenetlista fölött jelenik meg. Kikapcsolva az Új levél gomb kerül a mappák fölé."
+        "label": "Fiókváltó az oldalsáv tetején"
       },
       "show_rail_account_list": {
         "label": "Fiók avatárok mutatása a navigációs sávon",
@@ -5619,7 +5618,7 @@
     "caldav_title": "Cím más alkalmazásokhoz (CalDAV)",
     "caldav_hint": "Adja meg ezt a címet a Thunderbirdben, az Apple Naptárban vagy a DAVx⁵-ben a naptárak szinkronizálásához.",
     "caldav_shared_by": "Megosztotta: {name}",
-    "freebusy_description": "Akivel megoszt, látja, mikor foglalt, de az eseményeit nem. Az Időpontok javaslata ezt használja."
+    "freebusy_description": "Akivel megoszt, látja, mikor foglalt, de az eseményeit nem. Az Időpont keresése ezt használja."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
@@ -5733,7 +5732,7 @@
     "error": "Nem sikerült megosztani a szabad/foglalt időket. Próbálja újra.",
     "group_label": "Csoport",
     "title": "Szabad/foglalt",
-    "description": "A csoport tagjai látják, mikor foglalt, de az eseményeit nem. Az Időpontok javaslata ezt használja."
+    "description": "A csoport tagjai látják, mikor foglalt, de az eseményeit nem. Az Időpont keresése ezt használja."
   },
   "ux_pim_cimport": {
     "file_hint": "Kattintson egy vCard- vagy CSV-fájl kiválasztásához",
