@@ -7,13 +7,15 @@ import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { configManager } from '@/lib/admin/config-manager';
-import { grantsAdminAccess, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
+import { grantsAdminAccess, normalizeUrl } from '@/lib/admin/jmap-servers';
 import { getStalwartAdminAccessMode, type StalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
 import { isStoreUnavailable } from '@/lib/admin/admin-store';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
+import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 /**
  * The shared store (#1066) can't be reached: the login limits can't be
@@ -100,14 +102,6 @@ async function fetchWithTimeout(url: string, init: RequestInit, trusted: boolean
   }
 }
 
-/** The instance's own mail server, as lib/stalwart/server-fetch.ts reads it. */
-function configuredServerUrl(): string {
-  return configManager.get<string>('jmapServerUrl', '')
-    || process.env.JMAP_SERVER_URL
-    || process.env.NEXT_PUBLIC_JMAP_SERVER_URL
-    || '';
-}
-
 /** Why the request counts as a Stalwart admin, or null when it doesn't. */
 type StalwartAdminVia = 'superuser' | 'account_list' | null;
 
@@ -137,7 +131,7 @@ async function checkStalwartAdmin(
   // Of those, only the instance's own server, or one the admin marked with
   // `adminAccess`, makes its superusers admins here: another listed server
   // may be run by someone else, whose superuser would get this whole console.
-  const superuserCounts = grantsAdminAccess(creds.serverUrl, configuredServerUrl(), parseJmapServers(configManager.get<unknown>('jmapServers', [])));
+  const superuserCounts = grantsAdminAccess(creds.serverUrl, configuredJmapServerUrl(), configuredJmapServers());
   // An account the admin listed counts on the server its entry names.
   const entries = readAdminAccounts(
     configManager.get<unknown>('adminAccounts', []),
@@ -247,7 +241,7 @@ async function runStalwartAdminCheck(
     }
 
     const data = await jmapRes.json() as {
-      methodResponses?: Array<[string, Record<string, unknown>, string]>;
+      methodResponses?: JmapInvocation[];
     };
     const first = data.methodResponses?.[0];
     facts.superuser = !!first && first[0] === 'x:Tenant/query';

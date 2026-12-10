@@ -9,7 +9,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
-import { parseJmapServers, findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
@@ -25,6 +25,8 @@ import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
+import { withoutTrailingSlashes } from '@/lib/http-url';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -56,7 +58,7 @@ async function attemptLogin(
 
   // Per-server OAuth credentials override the global ones when the requested
   // server entry has its own oauth block configured.
-  const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const serverList = configuredJmapServers();
   const entry = findServerById(serverList, serverId);
   const configuredClientId = entry?.oauth?.clientId
     || configManager.get<string>('oauthClientId', '')
@@ -137,10 +139,6 @@ async function attemptLogin(
   return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream);
 }
 
-function trimUrl(url: string): string {
-  return url.replace(/\/+$/, '');
-}
-
 export async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
@@ -173,13 +171,13 @@ export async function POST(request: NextRequest) {
     // JMAP endpoints) do we use the user-supplied URL - and even then it must
     // resolve to a public address. Their password belongs to that server, and
     // the browser goes on to use the token there.
-    const configuredServerUrl =
-      configManager.get<string>('jmapServerUrl', '') ||
-      process.env.JMAP_SERVER_URL ||
-      process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-      '';
+    // Unlike pinUpstreamJmapUrl (lib/stalwart/upstream.ts), which the session
+    // and context routes use: an entry picked by id wins, and a URL that
+    // matches nothing signs in at the main server while custom endpoints are
+    // off, instead of being refused.
+    const configuredServerUrl = configuredJmapServerUrl();
     const allowCustomEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
-    const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+    const serverList = configuredJmapServers();
 
     let upstreamUrl: string;
     const refusedByDevice = devicePolicyServerRefusal(serverUrl);
@@ -221,7 +219,7 @@ export async function POST(request: NextRequest) {
     const redirectUri =
       typeof bodyRedirectUri === 'string' && /^https?:\/\//.test(bodyRedirectUri)
         ? bodyRedirectUri
-        : trimUrl(upstreamUrl);
+        : withoutTrailingSlashes(upstreamUrl);
 
     return await attemptLogin(
       upstreamUrl,

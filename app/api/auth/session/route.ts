@@ -15,9 +15,8 @@ import {
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
-import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
-import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { pinUpstreamJmapUrl, upstreamRefusalResponse } from '@/lib/stalwart/upstream';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -219,27 +218,10 @@ export async function POST(request: NextRequest) {
     // we fall back to the request URL only if `allowCustomJmapEndpoint` is on
     // - and even then the URL must resolve to a public address.
     await configManager.ensureLoaded();
-    const configuredServerUrl =
-      configManager.get<string>('jmapServerUrl', '') ||
-      process.env.JMAP_SERVER_URL ||
-      process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-      '';
-    const allowCustomEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
-    const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
-    const trustedUrl = resolveTrustedJmapUrl(serverUrl, configuredServerUrl, serverList);
-
-    if (trustedUrl) {
-      upstreamUrl = trustedUrl;
-      upstreamTrusted = true;
-    } else if (allowCustomEndpoint) {
-      if (!(await isPublicHttpUrl(serverUrl))) {
-        return NextResponse.json({ error: 'Server URL is not allowed' }, { status: 400 });
-      }
-      upstreamUrl = serverUrl;
-      upstreamTrusted = false;
-    } else {
-      return NextResponse.json({ error: 'JMAP server not configured' }, { status: 500 });
-    }
+    const pinned = await pinUpstreamJmapUrl(serverUrl);
+    if ('refused' in pinned) return upstreamRefusalResponse(pinned.refused);
+    upstreamUrl = pinned.url;
+    upstreamTrusted = pinned.trusted;
 
     // Only as an extra account: needs a sign-in to another server here (#1687).
     const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username);
