@@ -60,10 +60,6 @@ vi.mock('@/stores/email-store', () => ({
     selectedEmail: null,
   }),
 }));
-vi.mock('@/stores/email/routing', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-}));
 vi.mock('@/stores/identity-store', () => ({
   useIdentityStore: selectorStore({ identities: [{ id: 'b', email: 'dso@example.org', name: 'Dso' }] }),
 }));

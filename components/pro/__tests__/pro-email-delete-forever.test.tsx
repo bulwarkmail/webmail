@@ -96,19 +96,6 @@ vi.mock('@/stores/email-store', () => ({
     get selectedMailbox() { return store.selectedMailbox; },
   }),
 }));
-vi.mock('@/stores/email/routing', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-}));
-vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
-}));
-vi.mock('@/stores/email/deletes', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  // The real rule's Trash part: deleting there destroys the mail.
-  bulkDeleteIsPermanent: (mailbox?: { role?: string }) => mailbox?.role === 'trash',
-}));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));

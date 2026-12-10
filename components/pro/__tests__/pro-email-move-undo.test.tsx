@@ -77,10 +77,6 @@ vi.mock('@/stores/email-store', () => ({
     selectedMailbox: 'inbox',
   }),
 }));
-vi.mock('@/stores/email/routing', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-}));
 vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
