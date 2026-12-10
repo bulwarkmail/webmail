@@ -259,12 +259,6 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
   return <PluginSlot name="email-details-section" className="mt-2 empty:mt-0" extraProps={props} />;
 }
 
-/**
- * A message's details: sender and recipients, the server's checks
- * (SPF, DKIM, DMARC, spam score), ids, size and mailing list. The open
- * message and every unfolded message of a conversation show this same
- * panel (#1744).
- */
 /** The small heading over each block of the details panel. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
@@ -322,6 +316,12 @@ function AuthChip({ name, result, resultLabel, extra, tooltip }: { name: string;
   );
 }
 
+/**
+ * A message's details: sender and recipients, the server's checks
+ * (SPF, DKIM, DMARC, spam score), ids, size and mailing list. The open
+ * message and every unfolded message of a conversation show this same
+ * panel (#1744).
+ */
 export function MessageDetailsPanel({
   email,
   timeFormat,
