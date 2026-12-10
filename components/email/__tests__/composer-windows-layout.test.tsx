@@ -9,8 +9,8 @@ import { EmailComposer } from '../email-composer';
 // header, Discard where Send was, the toolbar behind a button.
 
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: ({ collapseToolbarOnMobile }: { collapseToolbarOnMobile?: boolean }) =>
-    React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-collapsed': String(!!collapseToolbarOnMobile) }),
+  RichTextEditor: ({ toolbarPlacement }: { toolbarPlacement?: string }) =>
+    React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-toolbar': toolbarPlacement ?? 'top' }),
 }));
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -193,28 +193,33 @@ const DATA = {
   draftId: null,
 };
 
-const footer = () => document.querySelector<HTMLElement>('[data-composer-footer]')!;
+const bar = () => document.querySelector<HTMLElement>('[data-composer-bar]')!;
 const header = () => document.querySelector<HTMLElement>('[data-composer-header]')!;
+const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('a composer in a window of its own', () => {
-  it('has one Send, at the bottom end, with Discard as a bin right before it', () => {
+  it('has one Send, in the title row before Close, with Discard as a bin before it', () => {
     render(<EmailComposer initialData={DATA} ownWindow={{}} />);
     const sends = screen.getAllByTestId('composer-send');
     expect(sends).toHaveLength(1);
-    expect(footer()).toContainElement(sends[0]);
+    expect(header()).toContainElement(sends[0]);
     expect(sends[0].className).not.toMatch(/(^|\s)hidden(\s|$)/);
-    expect(within(header()).queryByTestId('composer-send')).toBeNull();
+    expect(follows(sends[0], screen.getByTestId('composer-close'))).toBe(true);
 
     const discard = screen.getByTestId('composer-discard');
     expect(discard.querySelector('svg')).not.toBeNull();
-    // Right before Send, in the same group.
-    expect(discard.nextElementSibling).toBe(sends[0]);
+    expect(header()).toContainElement(discard);
+    expect(follows(discard, sends[0])).toBe(true);
+    expect(document.querySelector('[data-composer-footer]')).toBeNull();
   });
 
-  it('shows the formatting toolbar, with no button to fold it away', () => {
+  it('has the tools under Subject, before the text, and the toolbar behind Formatting', () => {
     render(<EmailComposer initialData={DATA} ownWindow={{}} />);
-    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-collapsed', 'false');
-    expect(screen.queryByRole('button', { name: 'formatting' })).toBeNull();
+    expect(follows(screen.getByTestId('composer-subject'), bar())).toBe(true);
+    expect(follows(bar(), screen.getByTestId('rich-text-editor'))).toBe(true);
+    expect(within(bar()).getByRole('button', { name: /^attach/ })).toBeInTheDocument();
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
+    expect(within(bar()).getByRole('button', { name: 'formatting' })).toBeInTheDocument();
   });
 
   it('keeps the close button where the main window has it', () => {
@@ -265,10 +270,13 @@ describe('full screen', () => {
 });
 
 describe('a composer in the main window', () => {
-  it('keeps the phone layout for a phone: Send in the header there, toolbar folded', () => {
+  it('has one Send, in the title row, at every width, and the toolbar folded', () => {
     render(<EmailComposer initialData={DATA} />);
-    expect(within(header()).getByTestId('composer-send')).toBeInTheDocument();
-    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-collapsed', 'true');
+    const sends = screen.getAllByTestId('composer-send');
+    expect(sends).toHaveLength(1);
+    expect(header()).toContainElement(sends[0]);
+    expect(sends[0].className).not.toContain('md:hidden');
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
     expect(screen.getByRole('button', { name: 'formatting' })).toBeInTheDocument();
   });
 

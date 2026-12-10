@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 
-// Writing offline. The footer says "Offline" next to Send. With "Keep mail on
+// Writing offline. The title row says "Offline" next to Send. With "Keep mail on
 // this device" on, Send puts the message in the outbox as before. Without it
 // nothing can keep the message safely for later: Send says so, keeps the
 // text, and points at the setting. It used to fail with "Failed to send".
@@ -16,8 +16,7 @@ vi.mock('@/lib/offline/offline-mode', async (importOriginal) => ({
 }));
 
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: ({ collapseToolbarOnMobile }: { collapseToolbarOnMobile?: boolean }) =>
-    React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-collapsed': String(!!collapseToolbarOnMobile) }),
+  RichTextEditor: () => React.createElement('div', { 'data-testid': 'rich-text-editor' }),
 }));
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -220,7 +219,7 @@ function goOnline() {
   act(() => { window.dispatchEvent(new Event('online')); });
 }
 
-const footer = () => document.querySelector<HTMLElement>('[data-composer-footer]')!;
+const header = () => document.querySelector<HTMLElement>('[data-composer-header]')!;
 
 describe('the composer while offline', () => {
   it('says "Offline" next to Send, and stops once the network is back', () => {
@@ -228,7 +227,7 @@ describe('the composer while offline', () => {
     expect(screen.queryByTestId('composer-offline')).toBeNull();
     goOffline();
     const label = screen.getByTestId('composer-offline');
-    expect(footer()).toContainElement(label);
+    expect(header()).toContainElement(label);
     expect(label.textContent).toContain('offline');
     expect(label.textContent).toContain('offline_hint');
     goOnline();

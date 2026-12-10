@@ -7,10 +7,17 @@ import { EmailComposer } from '../email-composer';
 
 const toastError = vi.hoisted(() => vi.fn());
 
-// Shows whether the composer asked for the toolbar to be folded away.
+// Shows where the composer asked for the toolbar, and whether for the bar over a selection.
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: ({ collapseToolbarOnMobile }: { collapseToolbarOnMobile?: boolean }) =>
-    React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-collapsed': String(!!collapseToolbarOnMobile) }),
+  RichTextEditor: ({ toolbarPlacement, selectionToolbar, onShowToolbar }: { toolbarPlacement?: string; selectionToolbar?: boolean; onShowToolbar?: () => void }) =>
+    React.createElement('div', {
+      'data-testid': 'rich-text-editor',
+      'data-toolbar': toolbarPlacement ?? 'top',
+      'data-selection-toolbar': String(!!selectionToolbar),
+      // Stands for Alt+F10 in the text.
+      onKeyDown: onShowToolbar,
+      tabIndex: 0,
+    }),
 }));
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -203,19 +210,45 @@ const DATA = {
   draftId: null,
 };
 
-describe('formatting toolbar on a phone', () => {
+describe('the formatting toolbar', () => {
   beforeEach(() => {
     toastError.mockClear();
     updateSetting.mockClear();
+    localStorage.removeItem('composer-formatting-bar');
   });
 
-  it('is folded away until the Formatting button is pressed', () => {
+  it('is folded away behind Formatting, with the bar over a selection instead', () => {
     render(<EmailComposer initialData={DATA} />);
     const editor = screen.getByTestId('rich-text-editor');
-    expect(editor).toHaveAttribute('data-collapsed', 'true');
+    expect(editor).toHaveAttribute('data-toolbar', 'hidden');
+    expect(editor).toHaveAttribute('data-selection-toolbar', 'true');
 
+    const toggle = screen.getByRole('button', { name: 'formatting' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(editor).toHaveAttribute('data-toolbar', 'top');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('stays open on this device once opened, until it is folded again', () => {
+    const first = render(<EmailComposer initialData={DATA} />);
     fireEvent.click(screen.getByRole('button', { name: 'formatting' }));
+    first.unmount();
 
-    expect(editor).toHaveAttribute('data-collapsed', 'false');
+    const second = render(<EmailComposer initialData={DATA} />);
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'top');
+    fireEvent.click(screen.getByRole('button', { name: 'formatting' }));
+    second.unmount();
+
+    render(<EmailComposer initialData={DATA} />);
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
+  });
+
+  it('opens from the keyboard (Alt+F10 in the text)', () => {
+    render(<EmailComposer initialData={DATA} />);
+    const editor = screen.getByTestId('rich-text-editor');
+    expect(editor).toHaveAttribute('data-toolbar', 'hidden');
+    fireEvent.keyDown(editor, { key: 'F10', altKey: true });
+    expect(editor).toHaveAttribute('data-toolbar', 'top');
   });
 });

@@ -688,6 +688,18 @@ const OFFLINE_SEND_ERRORS: Record<string, string> = {
   SendNotStartedError: 'errors.unavailable',
 };
 
+// The formatting toolbar, opened once, stays open on this device.
+const FORMATTING_BAR_KEY = 'composer-formatting-bar';
+function readFormattingBarOpen(): boolean {
+  try { return localStorage.getItem(FORMATTING_BAR_KEY) === '1'; } catch { return false; }
+}
+function rememberFormattingBarOpen(open: boolean): void {
+  try {
+    if (open) localStorage.setItem(FORMATTING_BAR_KEY, '1');
+    else localStorage.removeItem(FORMATTING_BAR_KEY);
+  } catch { /* private mode: for this composer only */ }
+}
+
 export function EmailComposer({
   onSend,
   onSendFailed,
@@ -1384,8 +1396,13 @@ export function EmailComposer({
   // editor with the name typed so far (null: the name dialog).
   const [saveTemplateDetails, setSaveTemplateDetails] = useState<string | null>(null);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
-  // The formatting toolbar is folded away on a phone until asked for.
-  const [showFormattingOnMobile, setShowFormattingOnMobile] = useState(false);
+  // The formatting toolbar is folded away behind Formatting, with a small bar
+  // over selected text instead; opened, it stays open on this device.
+  const [showFormatting, setShowFormatting] = useState(readFormattingBarOpen);
+  const setFormattingBar = (open: boolean) => {
+    setShowFormatting(open);
+    rememberFormattingBarOpen(open);
+  };
   // Inside Mountain View's compose window the composer draws Gmail's chrome:
   // the window's title bar, and a bottom bar led by Send with the formatting
   // bar folded away behind "Aa" until asked for.
@@ -1404,7 +1421,6 @@ export function EmailComposer({
   const [replyKindSwitched, setReplyKindSwitched] = useState<'reply' | 'replyAll' | null>(null);
   // A docked reply keeps From out of the way until asked for or it isn't the usual one.
   const [showDockFrom, setShowDockFrom] = useState(false);
-  const [showDockFormatting, setShowDockFormatting] = useState(false);
   // "close" (X, Escape): save or discard. "discard" (the Discard button): the
   // user already chose, so only confirm it.
   const [closeDialogKind, setCloseDialogKind] = useState<'close' | 'discard'>('close');
@@ -2585,7 +2601,7 @@ export function EmailComposer({
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const composerMainRef = useRef<HTMLDivElement>(null);
   const composerFieldsRef = useRef<HTMLDivElement>(null);
-  // The bottom bar's tools, measured for whether their words fit (composer-bar-labels.ts).
+  // The tools row's tools, measured for whether their words fit (composer-bar-labels.ts).
   const footerToolsRef = useRef<HTMLDivElement>(null);
   const barLabelsFit = useBarLabelsFit(footerToolsRef, !dockCompact && !mvWindow);
   const toDropdownRef = useRef<HTMLDivElement>(null);
@@ -5361,7 +5377,7 @@ export function EmailComposer({
 
   // What ends the header row: the window buttons, Close last. With the right
   // panel open they end its head instead, at the far end of the composer.
-  const windowButtons = (
+  const windowTools = (
     <>
       {canMaximize && (
         <button
@@ -5376,6 +5392,11 @@ export function EmailComposer({
         </button>
       )}
       {popOutButton(cn(phoneLayout ? "hidden md:grid" : "grid", "h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"), "w-4 h-4")}
+    </>
+  );
+  const windowButtons = (
+    <>
+      {windowTools}
       {!closeBesideControls && composerCloseButton}
     </>
   );
@@ -5822,6 +5843,368 @@ export function EmailComposer({
     'compose.attach': !isSavingAndClosing,
   });
 
+  // One Send, one Discard and one Offline note per composer: in the title row,
+  // or in the bar where there is no title row (a docked reply, Mountain View's window).
+  const offlineLabel = !browserOnline ? (
+    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title={offlineHint} data-testid="composer-offline">
+      <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="max-md:sr-only">{tComposeWindows('offline')}</span>
+      <span className="sr-only">{offlineHint}</span>
+    </span>
+  ) : null;
+  const discardControl = mvWindow ? (
+    <button
+      type="button"
+      onClick={handleDiscardClick}
+      data-mv-discard=""
+      className="grid h-9 w-9 place-items-center rounded-full text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      title={t('discard')}
+      aria-label={t('discard')}
+    >
+      <Trash2 className="w-5 h-5" />
+    </button>
+  ) : (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={handleDiscardClick}
+      data-testid="composer-discard"
+      aria-label={t('discard')}
+      title={t('discard')}
+      className="shrink-0 px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 max-md:h-11 max-md:w-11"
+    >
+      <Trash2 className="w-4 h-4" aria-hidden="true" />
+      <span className="sr-only">{t('discard')}</span>
+    </Button>
+  );
+  const sendControl = composerClient?.hasDelayedSend() || hasSendMenuActions ? (
+    <div data-mv-send={mvWindow ? "" : undefined} className="relative inline-flex shrink-0">
+      <Button
+        onClick={() => sendOrSayOffline()}
+        disabled={!canSend || isSending || isSavingAndClosing}
+        title={getSendTooltip()}
+        data-testid="composer-send"
+        className="rounded-e-none border-e border-primary-foreground/20 max-md:h-11 max-md:px-3"
+      >
+        <Send className="w-4 h-4 me-2 max-md:me-1.5" />
+        {t('send')}
+      </Button>
+      <Button
+        type="button"
+        onMouseDown={(e) => { if (showSendMenu) e.stopPropagation(); }}
+        onClick={handleSendArrow}
+        disabled={!canSend || isSending || isSavingAndClosing}
+        title={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
+        aria-label={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
+        className="rounded-s-none px-2 max-md:h-11 max-md:min-w-11"
+        aria-haspopup={sendArrowSchedules ? 'dialog' : 'menu'}
+        aria-expanded={sendArrowSchedules ? undefined : showSendMenu}
+      >
+        <ChevronDown className="w-4 h-4" />
+      </Button>
+    </div>
+  ) : (
+    <Button
+      onClick={() => sendOrSayOffline()}
+      disabled={!canSend || isSending || isSavingAndClosing}
+      title={getSendTooltip()}
+      data-testid="composer-send"
+      data-mv-send={mvWindow ? "" : undefined}
+      className="shrink-0 max-md:h-11 max-md:px-4"
+    >
+      <Send className="w-4 h-4 me-2 max-md:me-1.5" />
+      {t('send')}
+    </Button>
+  );
+  const pluginRow = (pluginToolbarOffers.length > 0 || pluginAttachmentSourceOffers.length > 0) ? (
+          <div className="flex flex-wrap items-center gap-1 border-t border-border px-4 py-1.5 bg-background shrink-0" data-composer-plugin-row="">
+            <PluginSlot name="composer-toolbar" extraProps={pluginToolbarProps} />
+            {/* Lets a plugin offer an alternative attachment source (an
+                external file browser, cloud storage picker, etc). The plugin
+                calls `onAttach` once it has uploaded the chosen file to JMAP
+                itself (api.jmap.uploadBlob) and just wants it added to this
+                draft. */}
+            <PluginSlot
+              name="composer-attachment-source"
+              extraProps={pluginAttachmentSourceProps}
+            />
+          </div>
+        ) : null;
+  const offlineNotice = offlineSendNotice && !browserOnline ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-muted px-4 py-2 text-sm text-foreground" data-testid="composer-offline-notice">
+            <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">{tComposeWindows(offlineSendNotice === 'saved' ? 'offline_send_saved' : 'offline_send_unsaved')}</span>
+            {offlineAllowed(composingAccountId ?? null) && (
+              <a
+                href={appPath(buildSettingsPath('backup', 'offline'))}
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                {tOffline('settings.keep_label')}
+              </a>
+            )}
+          </div>
+        ) : null;
+  const composerBar = (
+        <div
+          data-composer-footer={mvWindow ? "" : undefined}
+          data-composer-bar={mvWindow ? undefined : ""}
+          data-toast-avoid={mvWindow ? "bottom" : undefined}
+          data-mv-compose-footer={mvWindow ? "" : undefined}
+          className={cn(
+            "@container/composer-bar flex items-center justify-between gap-2 px-4 bg-background shrink-0",
+            mvWindow
+              ? "gap-1 py-2.5 max-md:py-1.5 pb-[calc(0.625rem+env(safe-area-inset-bottom)/2)]"
+              // Under the fields: the tools for what is written below.
+              : "py-1 max-md:py-0.5",
+            !mvWindow && !dockCompact && "border-t border-border/50",
+            // One row with Send in a docked reply (labels by ComposerBarCompactContext).
+            dockCompact && "px-3",
+          )}
+        >
+          {/* Left side actions. Plugins add to them: past the room they wrap, not under Discard. */}
+          <ComposerBarLabelsFitContext.Provider value={barLabelsFit}>
+          <div ref={footerToolsRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleFileSelect}
+              className="hidden"
+              accept="*/*"
+            />
+            {recentOffered || (filesEnabled && composerClient?.supportsFiles?.()) || hasAttachMenuActions ? (
+              <ComposerToolbarMenu icon={Paperclip} label={t('attach')} testId="composer-attach-menu">
+                {(close) => <>
+                  {/* As Outlook's: the recent files first, one click attaches one and closes. */}
+                  {recentOffered && (
+                    <RecentFilesMenuSection
+                      onPick={(file) => { close(); void attachRecentFile(file); }}
+                      maxBytes={recentFileLimit()}
+                    />
+                  )}
+                  <ComposerToolbarMenuItem
+                    icon={Upload}
+                    onSelect={() => { close(); fileInputRef.current?.click(); }}
+                    testId="composer-attach-from-device"
+                  >
+                    {isDesktopApp() ? tRecent('browse') : t('attach_from_device')}
+                  </ComposerToolbarMenuItem>
+                  {filesEnabled && composerClient?.supportsFiles?.() && (
+                    <ComposerToolbarMenuItem
+                      icon={Folder}
+                      onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
+                      testId="composer-attach-from-files"
+                    >
+                      {isDesktopApp() ? tRecent('from_files') : t('attach_from_files')}
+                    </ComposerToolbarMenuItem>
+                  )}
+                  <ComposerPluginMenuItems surface="composer-attach-menu" context={composerActionContext} onSelect={close} separator />
+                </>}
+              </ComposerToolbarMenu>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => fileInputRef.current?.click()}
+                className="h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5"
+                title={t('attach')}
+                aria-label={t('attach')}
+              >
+                <Paperclip className="w-4 h-4" />
+                <span className={cn(barLabelClasses(false, barLabelsFit).label, "text-sm")}>{t('attach')}</span>
+              </Button>
+            )}
+            {!plainTextMode && mvWindow && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setMvShowFormatting((v) => !v)}
+                className={cn("h-9 w-9 max-md:h-11 max-md:w-11", mvShowFormatting && "bg-accent text-accent-foreground")}
+                data-mv-formatting-toggle=""
+                title={t('formatting')}
+                aria-label={t('formatting')}
+                aria-pressed={mvShowFormatting}
+              >
+                <Type className="w-4 h-4" />
+              </Button>
+            )}
+            {/* Plugins' formatting buttons, here while the toolbar is folded away. */}
+            {!plainTextMode && mvWindow && !mvShowFormatting && (
+              <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
+            )}
+            {templatesEnabled && (
+              <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
+                {(close) => <>
+                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); setShowTemplatePicker(true); }}>
+                    {t('insert_template')}
+                  </ComposerToolbarMenuItem>
+                  {!personalTemplatesHidden && (
+                    <ComposerToolbarMenuItem icon={Save} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
+                      {t('save_as_template')}
+                    </ComposerToolbarMenuItem>
+                  )}
+                </>}
+              </ComposerToolbarMenu>
+            )}
+            {fileTargets && fileTargets.length > 0 && (
+              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={setFileInMailboxId} />
+            )}
+            {/* Sign/encrypt controls are contributed by crypto plugins via the
+                composer-toolbar slot (rendered below). */}
+            <ComposerToolbarMenu
+              icon={SlidersHorizontal}
+              label={t('options')}
+              activeCount={[plainTextMode, requestReadReceipt, sendDsn, requireTls, priority !== 'normal'].filter(Boolean).length + pluginOptionsOn}
+              testId="composer-options-menu"
+            >
+              {(close) => <>
+                <ComposerToolbarMenuCheckItem
+                  checked={plainTextMode}
+                  onToggle={togglePlainTextMode}
+                  description={t('option_plain_text_hint')}
+                  testId="composer-format-toggle"
+                >
+                  {t('option_plain_text')}
+                </ComposerToolbarMenuCheckItem>
+                <ComposerToolbarMenuCheckItem
+                  checked={requestReadReceipt}
+                  onToggle={() => setRequestReadReceipt(v => !v)}
+                  description={t('option_read_receipt_hint')}
+                  testId="composer-read-receipt-toggle"
+                >
+                  {t('option_read_receipt')}
+                </ComposerToolbarMenuCheckItem>
+                {dsnOffered && (
+                  <ComposerToolbarMenuCheckItem
+                    checked={requestDsn}
+                    onToggle={() => setRequestDsn(v => !v)}
+                    description={t('option_dsn_hint')}
+                    testId="composer-dsn-toggle"
+                  >
+                    {t('option_dsn')}
+                  </ComposerToolbarMenuCheckItem>
+                )}
+                {/* REQUIRETLS only secures the way there, so it is an advanced
+                    option; one already ticked stays visible to untick. */}
+                {composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls) && (
+                  <ComposerToolbarMenuCheckItem
+                    checked={requireTls}
+                    onToggle={() => setRequireTls(v => !v)}
+                    description={tWords('require_tls_hint')}
+                    testId="composer-require-tls-toggle"
+                  >
+                    {tWords('require_tls')}
+                  </ComposerToolbarMenuCheckItem>
+                )}
+                {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
+                    one, say where to get it rather than offer nothing. */}
+                {(emailHooks.onComposeSend?.size ?? 0) === 0 && isFeatureEnabled('pluginsEnabled') && !ownWindow && (
+                  <ComposerToolbarMenuItem
+                    icon={Lock}
+                    muted
+                    description={tWords('encrypt_hint')}
+                    onSelect={() => { close(); router.push('/settings/addons'); }}
+                    testId="composer-encrypt-setup"
+                  >
+                    {tWords('encrypt')}
+                  </ComposerToolbarMenuItem>
+                )}
+                <div role="separator" className="my-1 h-px bg-border" />
+                <div role="group" aria-label={t('option_priority')} data-testid="composer-priority">
+                  <div className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground" aria-hidden="true">{t('option_priority')}</div>
+                  {(['high', 'normal', 'low'] as const).map((level) => (
+                    <ComposerToolbarMenuRadioItem
+                      key={level}
+                      checked={priority === level}
+                      onSelect={() => setPriority(level)}
+                      testId={`composer-priority-${level}`}
+                    >
+                      {t(`option_priority_${level}`)}
+                    </ComposerToolbarMenuRadioItem>
+                  ))}
+                </div>
+                {classification.policy.list.length > 0 && (
+                  <>
+                    <div role="separator" className="my-1 h-px bg-border" />
+                    <div role="group" aria-label={tClassification('picker_label')} data-testid="composer-options-classification">
+                      <div className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground" aria-hidden="true">{tClassification('picker_label')}</div>
+                      {[...(classification.policy.required ? [] : [null]), ...classification.policy.list].map((option) => (
+                        <ComposerToolbarMenuRadioItem
+                          key={option?.id ?? 'none'}
+                          checked={(classification.label?.id ?? null) === (option?.id ?? null)}
+                          onSelect={() => classification.setChoice(option?.id ?? null)}
+                          testId={`composer-options-label-${option?.id ?? 'none'}`}
+                        >
+                          {option?.name ?? tClassification('none')}
+                        </ComposerToolbarMenuRadioItem>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <ComposerPluginMenuItems surface="composer-options-menu" context={composerActionContext} onSelect={close} separator />
+                <ComposerPluginMenuItems surface="composer-toolbar-actions" context={composerActionContext} onSelect={close} separator onlyWhenNarrow />
+              </>}
+            </ComposerToolbarMenu>
+            <ComposerToolbarMenu
+              icon={Tag}
+              label={t('tags')}
+              activeCount={selectedTagIds.length}
+              testId="composer-tags-menu"
+            >
+              {() => (
+                <div className="w-56 max-w-[18rem]" data-testid="composer-tag-picker">
+                  <TagPicker
+                    selectedIds={selectedTagIds}
+                    onToggle={handleToggleTag}
+                    scope={tagScope}
+                  />
+                </div>
+              )}
+            </ComposerToolbarMenu>
+            {/* Last of the bar's own tools: it goes away once used, and nothing
+                of them slides under the pointer then. */}
+            {canInsertSignature && (
+              <ComposerToolbarButton
+                icon={Signature}
+                label={t('signature')}
+                title={t('insert_signature')}
+                onClick={insertSignature}
+                testId="composer-insert-signature"
+              />
+            )}
+            <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
+            <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
+          </div>
+          </ComposerBarLabelsFitContext.Provider>
+
+          {/* The end: Formatting, which opens the toolbar over the text. Without a
+              title row (a docked reply, Mountain View's window) Discard and Send too. */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Plugins' formatting buttons beside it, while the toolbar is folded away. */}
+            {!plainTextMode && !mvWindow && !showFormatting && (
+              <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
+            )}
+            {!plainTextMode && !mvWindow && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setFormattingBar(!showFormatting)}
+                className={cn("h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5", showFormatting && "bg-accent text-accent-foreground")}
+                data-formatting-toggle=""
+                title={t('formatting')}
+                aria-label={t('formatting')}
+                aria-pressed={showFormatting}
+              >
+                <Type className="w-4 h-4" aria-hidden="true" />
+                <span className={cn(barLabelClasses(dockCompact, barLabelsFit).label, "text-sm")} aria-hidden="true">{t('formatting')}</span>
+              </Button>
+            )}
+            {(mvWindow || dockCompact) && <>{offlineLabel}{discardControl}{sendControl}</>}
+          </div>
+        </div>
+  );
+
   return (
     <ComposerBarCompactContext.Provider value={dockCompact}>
     <div
@@ -5910,8 +6293,8 @@ export function EmailComposer({
         {/* A folded panel's Show button where the panel goes: the left one's at the start, the right one's before the window buttons. */}
         {leftPanelToggle && <div className="hidden md:flex -ms-2">{leftPanelToggle}</div>}
         <div className="flex-1 min-w-0 flex items-center gap-3">
-          <div className="flex items-center gap-2" data-testid="composer-save-status" data-status={saveStatus}>
-            <h3 className="font-semibold text-base">
+          <div className="flex min-w-0 items-center gap-2" data-testid="composer-save-status" data-status={saveStatus}>
+            <h3 className="min-w-0 truncate font-semibold text-base">
               {titleMode === 'reply' ? t('reply') : titleMode === 'replyAll' ? t('reply_all') : titleMode === 'forward' ? t('forward') : t('new_message')}
             </h3>
             {saveStatus === 'saving' && (
@@ -5934,51 +6317,13 @@ export function EmailComposer({
             )}
           </div>
         </div>
-        {/* Mobile: keep scheduled send reachable without consuming footer space. */}
-        {phoneLayout && (composerClient?.hasDelayedSend() || hasSendMenuActions ? (
-          <div className="relative inline-flex md:hidden">
-            <Button
-              onClick={() => sendOrSayOffline()}
-              disabled={!canSend || isSending || isSavingAndClosing}
-              title={getSendTooltip()}
-              size="sm"
-              data-testid="composer-send"
-              className="h-11 rounded-e-none border-e border-primary-foreground/20 px-3"
-            >
-              <Send className="w-4 h-4 me-1.5" />
-              {t('send')}
-            </Button>
-            <Button
-              type="button"
-              onMouseDown={(e) => { if (showSendMenu) e.stopPropagation(); }}
-              onClick={handleSendArrow}
-              disabled={!canSend || isSending || isSavingAndClosing}
-              title={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-              aria-label={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-              size="sm"
-              className="h-11 min-w-11 rounded-s-none px-2"
-              aria-haspopup={sendArrowSchedules ? 'dialog' : 'menu'}
-              aria-expanded={sendArrowSchedules ? undefined : showSendMenu}
-            >
-              <ChevronDown className="w-4 h-4" />
-            </Button>
-          </div>
-        ) : (
-          <Button
-            onClick={() => sendOrSayOffline()}
-            disabled={!canSend || isSending || isSavingAndClosing}
-            title={getSendTooltip()}
-            size="sm"
-            data-testid="composer-send"
-            className="md:hidden h-11 px-4"
-          >
-            <Send className="w-4 h-4 me-1.5" />
-            {t('send')}
-          </Button>
-        ))}
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
-        {!rightPanelOpen && windowButtons}
+        {offlineLabel}
+        {discardControl}
+        {!rightPanelOpen && windowTools}
+        {sendControl}
+        {!rightPanelOpen && !closeBesideControls && composerCloseButton}
         </div>
         {panelHead('right', 'ps-1.5 pe-4', windowButtons, 'gap-3')}
       </div>
@@ -6441,6 +6786,7 @@ export function EmailComposer({
               />
             )}
           </div>
+          {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 
       {/* The writing area: text, signature and quote read as one page, with the focus shown on it (app/accessibility.css). */}
@@ -6509,8 +6855,9 @@ export function EmailComposer({
               ariaInvalid={validationErrors.body}
               ariaDescribedBy={`${fieldIdBase}-body-error`}
               defaultTextStyle={composeStyle}
-              collapseToolbarOnMobile={phoneLayout && !showFormattingOnMobile}
-              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : dockCompact && !showDockFormatting ? 'hidden' : 'top'}
+              toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : showFormatting ? 'top' : 'hidden'}
+              selectionToolbar={!mvWindow}
+              onShowToolbar={mvWindow ? () => setMvShowFormatting(true) : () => setFormattingBar(true)}
               onEditorReady={handleEditorReady}
               mentionCandidates={recipientMentionsEnabled ? mentionCandidates : undefined}
               findMentionContacts={recipientMentionsEnabled && mentionAddsRecipientTo !== 'off' ? findMentionContacts : undefined}
@@ -6710,356 +7057,8 @@ export function EmailComposer({
           </div>
         )}
 
-        {/* Plugin buttons get their own row: the composer is often too narrow
-            for them next to Attach, Templates, Options, Discard and Send, and
-            squeezing them in pushed Send out of the window. */}
-        {(pluginToolbarOffers.length > 0 || pluginAttachmentSourceOffers.length > 0) && (
-          <div className="flex flex-wrap items-center gap-1 border-t border-border px-4 py-1.5 bg-background shrink-0" data-composer-plugin-row="">
-            <PluginSlot name="composer-toolbar" extraProps={pluginToolbarProps} />
-            {/* Lets a plugin offer an alternative attachment source (an
-                external file browser, cloud storage picker, etc). The plugin
-                calls `onAttach` once it has uploaded the chosen file to JMAP
-                itself (api.jmap.uploadBlob) and just wants it added to this
-                draft. */}
-            <PluginSlot
-              name="composer-attachment-source"
-              extraProps={pluginAttachmentSourceProps}
-            />
-          </div>
-        )}
-
-        {offlineSendNotice && !browserOnline && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-muted px-4 py-2 text-sm text-foreground" data-testid="composer-offline-notice">
-            <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0">{tComposeWindows(offlineSendNotice === 'saved' ? 'offline_send_saved' : 'offline_send_unsaved')}</span>
-            {offlineAllowed(composingAccountId ?? null) && (
-              <a
-                href={appPath(buildSettingsPath('backup', 'offline'))}
-                target="_blank"
-                rel="noopener"
-                className="font-medium text-primary underline underline-offset-2"
-              >
-                {tOffline('settings.keep_label')}
-              </a>
-            )}
-          </div>
-        )}
-
-        {/* Bottom toolbar. In Mountain View's window both halves fold into
-            one row (see [data-mv-compose-footer] in globals.css): Send first,
-            the tools after it, and Discard as a bin at the far end. */}
-        <div
-          data-composer-footer=""
-          data-toast-avoid="bottom"
-          data-mv-compose-footer={mvWindow ? "" : undefined}
-          className={cn(
-            "@container/composer-bar flex items-center justify-between px-4 py-2.5 max-md:py-1.5 bg-background shrink-0 pb-[calc(0.625rem+env(safe-area-inset-bottom)/2)]",
-            mvWindow ? "gap-1" : "border-t",
-            // One row next to Send in a docked reply (labels by ComposerBarCompactContext).
-            dockCompact && "py-1.5 pb-1.5 px-3 gap-2",
-          )}
-        >
-          {/* Left side actions. Plugins add to them: past the room they wrap, not under Discard. */}
-          <ComposerBarLabelsFitContext.Provider value={barLabelsFit}>
-          <div ref={footerToolsRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              onChange={handleFileSelect}
-              className="hidden"
-              accept="*/*"
-            />
-            {recentOffered || (filesEnabled && composerClient?.supportsFiles?.()) || hasAttachMenuActions ? (
-              <ComposerToolbarMenu icon={Paperclip} label={t('attach')} testId="composer-attach-menu">
-                {(close) => <>
-                  {/* As Outlook's: the recent files first, one click attaches one and closes. */}
-                  {recentOffered && (
-                    <RecentFilesMenuSection
-                      onPick={(file) => { close(); void attachRecentFile(file); }}
-                      maxBytes={recentFileLimit()}
-                    />
-                  )}
-                  <ComposerToolbarMenuItem
-                    icon={Upload}
-                    onSelect={() => { close(); fileInputRef.current?.click(); }}
-                    testId="composer-attach-from-device"
-                  >
-                    {isDesktopApp() ? tRecent('browse') : t('attach_from_device')}
-                  </ComposerToolbarMenuItem>
-                  {filesEnabled && composerClient?.supportsFiles?.() && (
-                    <ComposerToolbarMenuItem
-                      icon={Folder}
-                      onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
-                      testId="composer-attach-from-files"
-                    >
-                      {isDesktopApp() ? tRecent('from_files') : t('attach_from_files')}
-                    </ComposerToolbarMenuItem>
-                  )}
-                  <ComposerPluginMenuItems surface="composer-attach-menu" context={composerActionContext} onSelect={close} separator />
-                </>}
-              </ComposerToolbarMenu>
-            ) : (
-              <Button
-                variant="ghost"
-                onClick={() => fileInputRef.current?.click()}
-                className="h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5"
-                title={t('attach')}
-                aria-label={t('attach')}
-              >
-                <Paperclip className="w-4 h-4" />
-                <span className={cn(barLabelClasses(false, barLabelsFit).label, "text-sm")}>{t('attach')}</span>
-              </Button>
-            )}
-            {!plainTextMode && (mvWindow || phoneLayout) && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => mvWindow ? setMvShowFormatting((v) => !v) : dockCompact ? setShowDockFormatting((v) => !v) : setShowFormattingOnMobile((v) => !v)}
-                className={cn(
-                  "h-9 w-9 max-md:h-11 max-md:w-11",
-                  !mvWindow && !dockCompact && "md:hidden",
-                  (mvWindow ? mvShowFormatting : dockCompact ? showDockFormatting : showFormattingOnMobile) && "bg-accent text-accent-foreground",
-                )}
-                data-mv-formatting-toggle={mvWindow ? "" : undefined}
-                data-dock-formatting-toggle={dockCompact ? "" : undefined}
-                title={t('formatting')}
-                aria-label={t('formatting')}
-                aria-pressed={mvWindow ? mvShowFormatting : dockCompact ? showDockFormatting : showFormattingOnMobile}
-              >
-                <Type className="w-4 h-4" />
-              </Button>
-            )}
-            {/* Plugins' formatting buttons, here while the toolbar is folded away. */}
-            {!plainTextMode && (mvWindow || phoneLayout) && !(mvWindow ? mvShowFormatting : dockCompact ? showDockFormatting : showFormattingOnMobile) && (
-              <ComposerPluginFormatButtons
-                surface="composer-format-actions"
-                context={composerActionContext}
-                className={!mvWindow && !dockCompact ? "md:hidden" : undefined}
-              />
-            )}
-            {templatesEnabled && (
-              <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
-                {(close) => <>
-                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); setShowTemplatePicker(true); }}>
-                    {t('insert_template')}
-                  </ComposerToolbarMenuItem>
-                  {!personalTemplatesHidden && (
-                    <ComposerToolbarMenuItem icon={Save} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
-                      {t('save_as_template')}
-                    </ComposerToolbarMenuItem>
-                  )}
-                </>}
-              </ComposerToolbarMenu>
-            )}
-            {fileTargets && fileTargets.length > 0 && (
-              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={setFileInMailboxId} />
-            )}
-            {/* Sign/encrypt controls are contributed by crypto plugins via the
-                composer-toolbar slot (rendered below). */}
-            <ComposerToolbarMenu
-              icon={SlidersHorizontal}
-              label={t('options')}
-              activeCount={[plainTextMode, requestReadReceipt, sendDsn, requireTls, priority !== 'normal'].filter(Boolean).length + pluginOptionsOn}
-              testId="composer-options-menu"
-            >
-              {(close) => <>
-                <ComposerToolbarMenuCheckItem
-                  checked={plainTextMode}
-                  onToggle={togglePlainTextMode}
-                  description={t('option_plain_text_hint')}
-                  testId="composer-format-toggle"
-                >
-                  {t('option_plain_text')}
-                </ComposerToolbarMenuCheckItem>
-                <ComposerToolbarMenuCheckItem
-                  checked={requestReadReceipt}
-                  onToggle={() => setRequestReadReceipt(v => !v)}
-                  description={t('option_read_receipt_hint')}
-                  testId="composer-read-receipt-toggle"
-                >
-                  {t('option_read_receipt')}
-                </ComposerToolbarMenuCheckItem>
-                {dsnOffered && (
-                  <ComposerToolbarMenuCheckItem
-                    checked={requestDsn}
-                    onToggle={() => setRequestDsn(v => !v)}
-                    description={t('option_dsn_hint')}
-                    testId="composer-dsn-toggle"
-                  >
-                    {t('option_dsn')}
-                  </ComposerToolbarMenuCheckItem>
-                )}
-                {/* REQUIRETLS only secures the way there, so it is an advanced
-                    option; one already ticked stays visible to untick. */}
-                {composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls) && (
-                  <ComposerToolbarMenuCheckItem
-                    checked={requireTls}
-                    onToggle={() => setRequireTls(v => !v)}
-                    description={tWords('require_tls_hint')}
-                    testId="composer-require-tls-toggle"
-                  >
-                    {tWords('require_tls')}
-                  </ComposerToolbarMenuCheckItem>
-                )}
-                {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
-                    one, say where to get it rather than offer nothing. */}
-                {(emailHooks.onComposeSend?.size ?? 0) === 0 && isFeatureEnabled('pluginsEnabled') && !ownWindow && (
-                  <ComposerToolbarMenuItem
-                    icon={Lock}
-                    muted
-                    description={tWords('encrypt_hint')}
-                    onSelect={() => { close(); router.push('/settings/addons'); }}
-                    testId="composer-encrypt-setup"
-                  >
-                    {tWords('encrypt')}
-                  </ComposerToolbarMenuItem>
-                )}
-                <div role="separator" className="my-1 h-px bg-border" />
-                <div role="group" aria-label={t('option_priority')} data-testid="composer-priority">
-                  <div className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground" aria-hidden="true">{t('option_priority')}</div>
-                  {(['high', 'normal', 'low'] as const).map((level) => (
-                    <ComposerToolbarMenuRadioItem
-                      key={level}
-                      checked={priority === level}
-                      onSelect={() => setPriority(level)}
-                      testId={`composer-priority-${level}`}
-                    >
-                      {t(`option_priority_${level}`)}
-                    </ComposerToolbarMenuRadioItem>
-                  ))}
-                </div>
-                {classification.policy.list.length > 0 && (
-                  <>
-                    <div role="separator" className="my-1 h-px bg-border" />
-                    <div role="group" aria-label={tClassification('picker_label')} data-testid="composer-options-classification">
-                      <div className="px-3 pt-1 pb-0.5 text-xs font-medium text-muted-foreground" aria-hidden="true">{tClassification('picker_label')}</div>
-                      {[...(classification.policy.required ? [] : [null]), ...classification.policy.list].map((option) => (
-                        <ComposerToolbarMenuRadioItem
-                          key={option?.id ?? 'none'}
-                          checked={(classification.label?.id ?? null) === (option?.id ?? null)}
-                          onSelect={() => classification.setChoice(option?.id ?? null)}
-                          testId={`composer-options-label-${option?.id ?? 'none'}`}
-                        >
-                          {option?.name ?? tClassification('none')}
-                        </ComposerToolbarMenuRadioItem>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <ComposerPluginMenuItems surface="composer-options-menu" context={composerActionContext} onSelect={close} separator />
-                <ComposerPluginMenuItems surface="composer-toolbar-actions" context={composerActionContext} onSelect={close} separator onlyWhenNarrow />
-              </>}
-            </ComposerToolbarMenu>
-            <ComposerToolbarMenu
-              icon={Tag}
-              label={t('tags')}
-              activeCount={selectedTagIds.length}
-              testId="composer-tags-menu"
-            >
-              {() => (
-                <div className="w-56 max-w-[18rem]" data-testid="composer-tag-picker">
-                  <TagPicker
-                    selectedIds={selectedTagIds}
-                    onToggle={handleToggleTag}
-                    scope={tagScope}
-                  />
-                </div>
-              )}
-            </ComposerToolbarMenu>
-            {/* Last of the bar's own tools: it goes away once used, and nothing
-                of them slides under the pointer then. */}
-            {canInsertSignature && (
-              <ComposerToolbarButton
-                icon={Signature}
-                label={t('signature')}
-                title={t('insert_signature')}
-                onClick={insertSignature}
-                testId="composer-insert-signature"
-              />
-            )}
-            <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
-            <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
-          </div>
-          </ComposerBarLabelsFitContext.Provider>
-
-          {/* Right side - Discard + Send (desktop) */}
-          <div className="flex shrink-0 items-center gap-2">
-            {!browserOnline && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground" title={offlineHint} data-testid="composer-offline">
-                <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-                {tComposeWindows('offline')}
-                <span className="sr-only">{offlineHint}</span>
-              </span>
-            )}
-            {mvWindow ? (
-              <button
-                type="button"
-                onClick={handleDiscardClick}
-                data-mv-discard=""
-                className="grid h-9 w-9 place-items-center rounded-full text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title={t('discard')}
-                aria-label={t('discard')}
-              >
-                <Trash2 className="w-5 h-5" />
-              </button>
-            ) : (
-              // A standard button beside Send (R1), not bare text.
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={handleDiscardClick}
-                data-testid="composer-discard"
-                aria-label={t('discard')}
-                title={t('discard')}
-                className="px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 max-md:h-11 max-md:w-11"
-              >
-                {/* A bin left of Send in every composer: the word ran over the tools in a narrow one. */}
-                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                <span className="sr-only">{t('discard')}</span>
-              </Button>
-            )}
-            {composerClient?.hasDelayedSend() || hasSendMenuActions ? (
-              <div data-mv-send={mvWindow ? "" : undefined} className={cn("relative", phoneLayout ? "hidden md:inline-flex" : "inline-flex")}>
-                <Button
-                  onClick={() => sendOrSayOffline()}
-                  disabled={!canSend || isSending || isSavingAndClosing}
-                  title={getSendTooltip()}
-                  data-testid="composer-send"
-                  className="rounded-e-none border-e border-primary-foreground/20"
-                >
-                  <Send className="w-4 h-4 me-2" />
-                  {t('send')}
-                </Button>
-                <Button
-                  type="button"
-                  onMouseDown={(e) => { if (showSendMenu) e.stopPropagation(); }}
-                  onClick={handleSendArrow}
-                  disabled={!canSend || isSending || isSavingAndClosing}
-                  title={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-                  aria-label={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-                  className="rounded-s-none px-2"
-                  aria-haspopup={sendArrowSchedules ? 'dialog' : 'menu'}
-                  aria-expanded={sendArrowSchedules ? undefined : showSendMenu}
-                >
-                  <ChevronDown className="w-4 h-4" />
-                </Button>
-              </div>
-            ) : (
-              <Button
-                onClick={() => sendOrSayOffline()}
-                disabled={!canSend || isSending || isSavingAndClosing}
-                title={getSendTooltip()}
-                data-testid="composer-send"
-                data-mv-send={mvWindow ? "" : undefined}
-                className={phoneLayout ? "hidden md:inline-flex" : "inline-flex"}
-              >
-                <Send className="w-4 h-4 me-2" />
-                {t('send')}
-              </Button>
-            )}
-          </div>
-        </div>
+        {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
+        {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}
 
       {showTemplatePicker && (
         <TemplatePicker

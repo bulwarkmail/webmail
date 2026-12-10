@@ -35,7 +35,7 @@ export const MAX_COMPOSER_SIDEBAR_WIDTH = 480;
 export const COMPOSER_SIDEBAR_MIN_WINDOW = 768;
 /**
  * Narrowest the composer itself may get next to open panels: below this its
- * bottom bar (Attach, Templates, Options, Discard, Send) runs into itself.
+ * title row (Discard, Send, the window buttons) and its tools row run into themselves.
  */
 export const MIN_COMPOSER_WIDTH = 560;
 
@@ -364,8 +364,9 @@ export function ComposerPanelHead({
 }
 
 const COMPOSER_ROOT = '[data-testid="email-composer"]';
-/** The last of the composer's own fields: Subject, or To while Subject is folded away. */
-const COMPOSER_FIELDS_END = "[data-composer-subject]";
+/** The end of the composer's own rows: its tools under Subject (or under To while Subject is folded away). */
+const COMPOSER_FIELDS_END = "[data-composer-subject], [data-composer-bar]";
+/** Mountain View's window keeps a bar at the bottom. */
 const COMPOSER_FOOTER = "[data-composer-footer]";
 /** Space kept between a panel beside the composer and the window's edge. */
 const BESIDE_MARGIN = 8;
@@ -373,7 +374,7 @@ const BESIDE_MARGIN = 8;
 type OverlayPlacement =
   /** Beside the composer, outside it (over the message list), in window coordinates. */
   | { kind: "beside"; left: number; top: number; height: number }
-  /** Over the message's text: below the fields, above the bottom bar. */
+  /** Over the message's text: below the fields and tools, above a bottom bar if there is one. */
   | { kind: "over-text"; top: number; bottom: number };
 
 /**

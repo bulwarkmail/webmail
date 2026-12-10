@@ -235,15 +235,28 @@ describe('a reply docked under its message', () => {
     expect(hidden(container.querySelector('[data-composer-from]'))).toBe(true);
     const editor = screen.getByTestId('rich-text-editor');
     expect(editor).toHaveAttribute('data-toolbar', 'hidden');
-    fireEvent.click(container.querySelector('[data-dock-formatting-toggle]')!);
+    fireEvent.click(container.querySelector('[data-formatting-toggle]')!);
     expect(editor).toHaveAttribute('data-toolbar', 'top');
+    fireEvent.click(container.querySelector('[data-formatting-toggle]')!);
   });
 
-  it('shows everything in full screen', () => {
+  it('shows the fields in full screen, the toolbar still behind its button', () => {
     const { container } = render(<EmailComposer initialData={DATA} docked />);
     fireEvent.click(screen.getByRole('button', { name: 'maximize' }));
     expect(hidden(container.querySelector('[data-composer-subject]'))).toBe(false);
-    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'top');
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
+  });
+
+  it('has its tools and Send in one row under To, with no title row to hold Send', () => {
+    const { container } = render(<EmailComposer initialData={DATA} docked />);
+    const bar = container.querySelector<HTMLElement>('[data-composer-bar]')!;
+    expect(screen.getAllByTestId('composer-send')).toHaveLength(1);
+    expect(bar).toContainElement(screen.getByTestId('composer-send'));
+    expect(bar).toContainElement(screen.getByTestId('composer-discard'));
+    // Under the fields, before the text.
+    expect(screen.getByTestId('composer-to').compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.compareDocumentPosition(screen.getByTestId('rich-text-editor')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-composer-footer]')).toBeNull();
   });
 
   it('has no title row: the kind of reply, the window buttons and Close are in the To row', () => {

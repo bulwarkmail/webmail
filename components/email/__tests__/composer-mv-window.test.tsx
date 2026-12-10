@@ -246,9 +246,13 @@ describe('composer in the Mountain View compose window', () => {
     expect(onPopOut).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps its own header and a top toolbar outside the window', () => {
+  it('keeps its own header outside the window, the toolbar behind Formatting above the text', () => {
+    localStorage.removeItem('composer-formatting-bar');
     render(<EmailComposer initialData={DATA} />);
     expect(document.querySelector('[data-mv-compose-titlebar]')).toBeNull();
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-placement', 'hidden');
+    fireEvent.click(document.querySelector('[data-formatting-toggle]')!);
     expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-placement', 'top');
+    fireEvent.click(document.querySelector('[data-formatting-toggle]')!);
   });
 });

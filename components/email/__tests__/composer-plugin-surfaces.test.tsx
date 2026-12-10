@@ -403,7 +403,7 @@ describe('composer-options-menu and composer-toolbar-actions', () => {
     expect(dispatch).toHaveBeenCalledWith('smime', 'composer-options-menu', 'zones', { composerId: expect.any(String) });
   });
 
-  it('draws plugin buttons in the bottom bar like Attach, with the shortcut in the tooltip', async () => {
+  it('draws plugin buttons in the tools row like Attach, with the shortcut in the tooltip', async () => {
     act(() => setPluginActions('ai', 'Assistant', 'composer-toolbar-actions', [{ id: 'ask', label: 'Assistant', icon: 'sparkles', shortcut: 'Alt+A' }]));
     render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Assistant' });
@@ -439,6 +439,8 @@ describe('composer-options-menu and composer-toolbar-actions', () => {
 // button while the toolbar is folded away.
 describe('composer-format-actions', () => {
   const SURFACE = 'composer-format-actions';
+  // An opened toolbar stays open on the device: start each one folded.
+  beforeEach(() => { localStorage.removeItem('composer-formatting-bar'); });
 
   it('hands the formatting toolbar the plugin buttons, with the composer in the click', async () => {
     act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji', icon: 'smile' }]));
@@ -452,11 +454,10 @@ describe('composer-format-actions', () => {
   it('puts them beside Formatting in a docked reply until the toolbar is opened', async () => {
     act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji', icon: 'smile' }]));
     const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} docked />);
-    const toggle = container.querySelector('[data-dock-formatting-toggle]') as HTMLElement;
+    const toggle = container.querySelector('[data-formatting-toggle]') as HTMLElement;
     const button = screen.getByRole('button', { name: 'Emoji' });
     expect(button.parentElement).toBe(toggle.parentElement);
-    expect(follows(toggle, button)).toBe(true);
-    // A docked reply has the toggle at every width.
+    expect(follows(button, toggle)).toBe(true);
     expect(button.className).not.toContain('md:hidden');
     // Pressing it keeps the text's selection.
     expect(fireEvent.mouseDown(button)).toBe(false);
@@ -467,15 +468,17 @@ describe('composer-format-actions', () => {
     expect(screen.queryByRole('button', { name: 'Emoji' })).toBeNull();
   });
 
-  it('shows them beside Formatting on a phone only', () => {
+  it('shows them beside Formatting at every width, in every composer', () => {
     act(() => setPluginActions('emoji', 'Emoji', SURFACE, [{ id: 'pick', label: 'Emoji' }]));
-    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Emoji' }).className).toContain('md:hidden');
+    const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Emoji' });
+    expect(button.className).not.toContain('md:hidden');
+    expect(follows(button, container.querySelector('[data-formatting-toggle]')!)).toBe(true);
   });
 
   it('draws nothing beside Formatting without a plugin', () => {
     const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} docked />);
-    const toggle = container.querySelector('[data-dock-formatting-toggle]') as HTMLElement;
+    const toggle = container.querySelector('[data-formatting-toggle]') as HTMLElement;
     expect(toggle.parentElement!.querySelector('[data-plugin-action]')).toBeNull();
     expect(editorProps.current?.extraActions).toEqual([]);
   });
@@ -510,7 +513,7 @@ describe('composer-header-actions', () => {
     expect(dispatch).toHaveBeenCalledWith('akte', 'composer-header-actions', 'print', { composerId: expect.any(String) });
   });
 
-  it('hands the same composer id as the bottom bar', async () => {
+  it('hands the same composer id as the tools row', async () => {
     act(() => {
       setPluginActions('akte', 'Akte', 'composer-header-actions', [{ id: 'case', label: 'Assign a case' }]);
       setPluginActions('akte', 'Akte', 'composer-toolbar-actions', [{ id: 'bottom', label: 'Bottom' }]);
@@ -691,7 +694,7 @@ describe('composer-sidebar and composer-sidebar-right', () => {
 
   // compose-p3-4: a panel with no room lay over To, Cc and Bcc and the
   // right half of the text. With no room beside the composer either, it
-  // goes over the text only, below the fields and above the bottom bar.
+  // goes over the text only, below the fields and the tools row.
   it('lays a panel with no room anywhere over the text, below the fields', () => {
     stubWidth(700);
     offerSlots('p1', ['composer-sidebar-right']);
@@ -704,7 +707,7 @@ describe('composer-sidebar and composer-sidebar-right', () => {
       if (this.matches('[data-composer-header]')) return rect(100, 156);
       if (this.matches('[data-composer-panels]')) return rect(156, 800);
       if (this.matches('[data-composer-subject]')) return rect(260, 300);
-      if (this.matches('[data-composer-footer]')) return rect(740, 800);
+      if (this.matches('[data-composer-bar]')) return rect(300, 344);
       return original.call(this);
     };
     try {
@@ -713,9 +716,9 @@ describe('composer-sidebar and composer-sidebar-right', () => {
       fireEvent.click(document.querySelector('[data-composer-panel-toggle="right"]')!);
       expect(panel('right').dataset.composerSidebarMode).toBe('overlay');
       expect(panel('right').dataset.composerSidebarPlace).toBe('over-text');
-      // From the end of Subject (300) in the row that starts at 156; the bottom bar stays free.
-      expect(panel('right').style.top).toBe('144px');
-      expect(panel('right').style.bottom).toBe('60px');
+      // From the end of the tools under Subject (344) in the row that starts at 156, down to the bottom.
+      expect(panel('right').style.top).toBe('188px');
+      expect(panel('right').style.bottom).toBe('0px');
     } finally {
       Element.prototype.getBoundingClientRect = original;
       Object.defineProperty(window, 'innerWidth', { value: innerWidth, configurable: true, writable: true });

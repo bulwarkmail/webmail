@@ -23,7 +23,7 @@ interface ComposerToolbarMenuProps {
 
 /**
  * A labelled toolbar button that opens a menu (the ContextMenu, so it looks
- * and answers keys like every other menu, R6) above it. The label is always
+ * and answers keys like every other menu, R6) from it. The label is always
  * the accessible name; it is only hidden visually on narrow screens.
  */
 export function ComposerToolbarMenu({ icon: Icon, label, activeCount = 0, testId, children }: ComposerToolbarMenuProps) {
@@ -203,7 +203,7 @@ interface PluginItemsProps {
 }
 
 /**
- * Buttons plugins declared for the composer's bottom bar
+ * Buttons plugins declared for the composer's tools row
  * (composer-toolbar-actions), drawn like Attach and Templates. An action's
  * shortcut is shown in its tooltip; the composer binds it.
  *

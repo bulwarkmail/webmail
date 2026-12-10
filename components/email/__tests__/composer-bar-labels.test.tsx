@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { barLabelClasses, useBarLabelsFit } from '../composer-bar-labels';
 
-// The composer's bottom bar shows its words while they fit on one row and
+// The composer's tools row shows its words while they fit on one row and
 // falls back to the icons where they would push the tools onto a second row
 // (German in a composer pane beside the list).
 
