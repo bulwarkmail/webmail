@@ -16,7 +16,7 @@ vi.mock('@/stores/auth-store', () => {
   // getState for the plugin action target (resolveEmailBlobContext).
   const useAuthStore = Object.assign(
     (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
-    { getState: () => state },
+    { subscribe: () => () => {}, getState: () => state },
   );
   return { useAuthStore };
 });

@@ -28,7 +28,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('@/stores/auth-store', () => {
   const useAuthStore = Object.assign(
     (selector: (s: typeof auth.state) => unknown) => selector(auth.state),
-    { getState: () => auth.state },
+    { subscribe: () => () => {}, getState: () => auth.state },
   );
   return { useAuthStore, redirectToLogin: vi.fn() };
 });

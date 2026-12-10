@@ -15,7 +15,7 @@ vi.mock('@/hooks/use-email-drag', () => ({
 vi.mock('@/stores/auth-store', () => {
   const state = { identities: [], username: null };
   return {
-    useAuthStore: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
+    useAuthStore: Object.assign((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state), { getState: () => state, subscribe: () => () => {} }),
   };
 });
 
