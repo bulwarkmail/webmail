@@ -585,3 +585,59 @@ describe('an identity whose HTML signature is blank', () => {
     expect(message.htmlBody).toContain('<p data-signature-block="separator">-- </p><p>Plain &lt;sig&gt;</p><p data-signature-block="end"></p>');
   });
 });
+
+// ─── The quote header ────────────────────────────────────────────────────────
+
+describe('a reply or forward whose host builds no quote header (a Pro tab)', () => {
+  beforeEach(sendClient);
+
+  // The header the mail page hands in, built with the composer's labels.
+  const mailPageHeader = (mode: 'reply' | 'replyAll' | 'forward', email: typeof ORIGINAL | typeof PLAIN_ORIGINAL) => buildQuoteHeader({
+    mode,
+    email,
+    newTo: [],
+    newCc: [],
+    locale: 'en',
+    timeFormat: '24h',
+    unknownLabel: 'unknown',
+    labels: {
+      formatReplyLine: (vars) => `reply_line${JSON.stringify(vars)}`,
+      forwardedSeparator: 'forwarded_separator',
+      fromLabel: 'from_label',
+      dateLabel: 'date_label',
+      subjectLabel: 'subject_label',
+      toLabel: 'forward_to_label',
+      ccLabel: 'forward_cc_label',
+    },
+  });
+
+  it.each([
+    ['reply', 'rich', ORIGINAL],
+    ['reply', 'rich', PLAIN_ORIGINAL],
+    ['reply', 'plain', PLAIN_ORIGINAL],
+    ['forward', 'rich', ORIGINAL],
+    ['forward', 'rich', PLAIN_ORIGINAL],
+    ['forward', 'plain', ORIGINAL],
+  ] as const)('sends a %s (%s text, %#) as the mail page does', async (mode, format, original) => {
+    settings.state.plainTextMode = format === 'plain';
+    const header = await mailPageHeader(mode, original);
+    const prefill = mode === 'forward' ? { to: ['dave@example.com'] } : undefined;
+
+    const fromMailPage = vi.fn();
+    const first = render(
+      <EmailComposer
+        mode={mode}
+        prefill={prefill}
+        replyTo={{ ...original, quoteHeaderHtml: header.html, quoteHeaderText: header.text, quoteWrapInBlockquote: header.wrapInBlockquote }}
+        onSend={fromMailPage}
+      />,
+    );
+    const expected = await sent(fromMailPage);
+    first.unmount();
+
+    const fromTab = vi.fn();
+    render(<EmailComposer mode={mode} prefill={prefill} replyTo={original} onSend={fromTab} />);
+    const actual = await sent(fromTab);
+    expect({ body: actual.body, htmlBody: actual.htmlBody }).toEqual({ body: expected.body, htmlBody: expected.htmlBody });
+  });
+});

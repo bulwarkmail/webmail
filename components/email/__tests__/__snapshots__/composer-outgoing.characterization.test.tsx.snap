@@ -166,6 +166,7 @@ exports[`what the composer saves as a draft > a plain-text reply all 1`] = `
   "body": "
 
 reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë \\"Z\\" O'Brien <boss> <zoe@example.org>"}
+
 > Line one & <two>
 > Line "three"
 
@@ -350,7 +351,7 @@ Mé & "co"",
   "fromEmail": "me@example.com",
   "fromName": "Mé Ünïcode, Jr.",
   "headers": undefined,
-  "htmlBody": "<div><br><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br></p>Line one &amp; &lt;two&gt;<br>Line "three"</div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "htmlBody": "<div><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br><br></p>Line one &amp; &lt;two&gt;<br>Line "three"</div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
   "identityId": "id-me",
   "inReplyTo": undefined,
   "labelHeaders": undefined,
@@ -408,7 +409,7 @@ Mé & "co"",
   "fromEmail": "me@example.com",
   "fromName": "Mé Ünïcode, Jr.",
   "headers": undefined,
-  "htmlBody": "<div><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br><br></p><div data-quoted-html="" style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "htmlBody": "<div><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br><br></p><div data-quoted-html="" data-quote-border="false" style="margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
   "identityId": "id-me",
   "inReplyTo": undefined,
   "labelHeaders": undefined,
@@ -663,6 +664,7 @@ exports[`what the composer sends > a plain-text reply all 1`] = `
   "body": "
 
 reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë \\"Z\\" O'Brien <boss> <zoe@example.org>"}
+
 > Line one & <two>
 > Line "three"
 
@@ -844,7 +846,7 @@ Mé & "co"",
   "fromEmail": "me@example.com",
   "fromName": "Mé Ünïcode, Jr.",
   "headers": undefined,
-  "htmlBody": "<div><br><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">Line one &amp; &lt;two&gt;<br>Line "three"</blockquote></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "htmlBody": "<div><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">Line one &amp; &lt;two&gt;<br>Line "three"</blockquote></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
   "identityId": "id-me",
   "inReplyTo": [
     "orig@example.org",

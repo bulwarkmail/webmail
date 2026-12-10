@@ -270,7 +270,7 @@ describe('reply signature above the quote (#842)', () => {
       render(<EmailComposer mode="reply" replyTo={REPLY_TO} onSend={onSend} />);
 
       const sent = await send(onSend);
-      expect(sent.body).toBe('\n\n-- \nSales team\n\nreply_line\n> Original text');
+      expect(sent.body).toBe('\n\n-- \nSales team\n\nreply_line\n\n> Original text');
     });
 
     it('swaps in the signature of the picked alias instead of the default one', async () => {
@@ -280,7 +280,7 @@ describe('reply signature above the quote (#842)', () => {
       render(<EmailComposer mode="replyAll" replyTo={REPLY_TO} onSend={onSend} />);
 
       const sent = await send(onSend);
-      expect(sent.body).toBe('\n\n-- \nSales team\n\nreply_line\n> Original text');
+      expect(sent.body).toBe('\n\n-- \nSales team\n\nreply_line\n\n> Original text');
     });
 
     it('signs a forward when the identities load after it opened', async () => {

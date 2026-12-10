@@ -63,8 +63,8 @@ import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
 import { plainOwnRange, readOwnContent, readSelection as readEditorSelection, replaceOwnContent, replaceSelection as replaceEditorSelection, replaceInputText, replaceTextareaRange, textToEditorHtml, type OwnTextOptions } from "@/lib/plugin-sandbox/composer-edit";
 import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
-import { cn, formatFileSize, formatDateTime, generateUUID } from "@/lib/utils";
-import { forwardRecipientLines } from "@/lib/quote-header";
+import { cn, formatFileSize, generateUUID } from "@/lib/utils";
+import { defaultQuoteHeader } from "@/lib/quote-header";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
 import { SendWarningsDialog, type SendWarning } from "./send-warnings-dialog";
 import { QuickSaveTemplateDialog } from "@/components/templates/quick-save-template-dialog";
@@ -100,7 +100,7 @@ import {
 } from "@/components/email/compose-format";
 import { emailHooks, contactHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
 import { onUploadProgress } from "@/lib/upload-progress";
-import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, RecipientSuggestion } from "@/lib/plugin-types";
+import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, QuoteHeader, RecipientSuggestion } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
@@ -951,28 +951,41 @@ export function EmailComposer({
     return "";
   };
 
-  // The first line of the quote header getInitialBody writes under the reply
-  // area ("On ... wrote:", the forwarded-message line, or a plugin's header).
-  // A signature that arrives after the body was built - From resolves to a
-  // matching identity, or the identities load late - goes above it.
-  const getQuoteHeaderLine = (): string => {
-    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return '';
-    if (!replyTo?.body && !replyTo?.htmlBody) return '';
-    const pluginHeader = replyTo.quoteHeaderText
-      ?? (replyTo.quoteHeaderHtml !== undefined ? htmlToPlainText(replyTo.quoteHeaderHtml) : undefined);
-    if (pluginHeader !== undefined) {
-      return pluginHeader.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+  // The header above the quoted original of a reply or forward: the one the
+  // host built (the mail page runs plugins' onBuildQuoteHeader over it), else
+  // the default lib/quote-header.ts builds for the mail page too.
+  const getQuoteHeader = (): QuoteHeader | null => {
+    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return null;
+    if (!replyTo?.body && !replyTo?.htmlBody) return null;
+    if (replyTo.quoteHeaderHtml !== undefined) {
+      return {
+        html: replyTo.quoteHeaderHtml,
+        text: replyTo.quoteHeaderText ?? htmlToPlainText(replyTo.quoteHeaderHtml),
+        wrapInBlockquote: replyTo.quoteWrapInBlockquote !== false,
+      };
     }
-    if (mode === 'forward') return tQuote('forwarded_separator');
-    const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
-    const from = replyTo.from?.[0];
-    const fromStrFull = from
-      ? (from.name && from.email && from.name !== from.email
-          ? `${from.name} <${from.email}>`
-          : (from.email || from.name || tCommon('unknown')))
-      : tCommon('unknown');
-    return tQuote('reply_line', { date, from: fromStrFull });
+    return defaultQuoteHeader({
+      mode,
+      email: replyTo,
+      timeFormat,
+      unknownLabel: tCommon('unknown'),
+      labels: {
+        formatReplyLine: (vars) => tQuote('reply_line', vars),
+        forwardedSeparator: tQuote('forwarded_separator'),
+        fromLabel: tQuote('from_label'),
+        dateLabel: tQuote('date_label'),
+        subjectLabel: tQuote('subject_label'),
+        toLabel: tWords('forward_to_label'),
+        ccLabel: tWords('forward_cc_label'),
+      },
+    });
   };
+
+  // The first line of that header, under the reply area. A signature that
+  // arrives after the body was built - From resolves to a matching identity,
+  // or the identities load late - goes above it.
+  const getQuoteHeaderLine = (): string =>
+    getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
   const getInitialBody = () => {
     if (plainTextMode) {
@@ -986,18 +999,8 @@ export function EmailComposer({
         const sep = wantsSignatureSeparator(signatureSeparatorEnabled, initialSignatureIdentity) ? '\n\n-- \n' : '\n\n';
         return `${prefix}${sep}${getPlainTextSignature(initialSignatureIdentity)}`;
       }
-      if (!replyTo?.body && !replyTo?.htmlBody) return prefix;
-
-      const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
-      const from = replyTo.from?.[0];
-      // Forward "From:" and the reply "On … wrote:" line both show the full
-      // sender incl. address ("Name <email>"), like Gmail/Outlook (#482).
-      const fromStrFull = from
-        ? (from.name && from.email && from.name !== from.email
-            ? `${from.name} <${from.email}>`
-            : (from.email || from.name || tCommon('unknown')))
-        : tCommon('unknown');
-      const forwardLines = forwardRecipientLines(replyTo, { toLabel: tWords('forward_to_label'), ccLabel: tWords('forward_cc_label') });
+      const quoteHeader = getQuoteHeader();
+      if (!replyTo || !quoteHeader) return prefix;
 
       const originalText = replyTo.body || (replyTo.htmlBody ? htmlToPlainText(replyTo.htmlBody) : '');
       const quotedText = originalText.split('\n').map(line => `> ${line}`).join('\n');
@@ -1011,18 +1014,8 @@ export function EmailComposer({
         ? `${plainSep}${getPlainTextSignature(initialSignatureIdentity)}`
         : '';
 
-      // Plugin override (resolved at composer open via onBuildQuoteHeader).
-      if (replyTo.quoteHeaderText !== undefined && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-        const body = mode === 'forward' ? originalText : quotedText;
-        return `${prefix}${signatureBlock}\n\n${replyTo.quoteHeaderText}\n${body}`;
-      }
-
-      if (mode === 'forward') {
-        return `${prefix}${signatureBlock}\n\n${tQuote('forwarded_separator')}\n${tQuote('from_label')}: ${fromStrFull}\n${tQuote('date_label')}: ${date}\n${tQuote('subject_label')}: ${replyTo.subject || ''}${forwardLines.map((line) => `\n${line.label}: ${line.value}`).join('')}\n\n${originalText}`;
-      } else if (mode === 'reply' || mode === 'replyAll') {
-        return `${prefix}${signatureBlock}\n\n${tQuote('reply_line', { date, from: fromStrFull })}\n${quotedText}`;
-      }
-      return prefix;
+      const quoted = mode === 'forward' ? originalText : quotedText;
+      return `${prefix}${signatureBlock}\n\n${quoteHeader.text}\n${quoted}`;
     }
 
     const prefix = initialDraftText ? `<p>${textToHtmlLines(initialDraftText)}</p>` : "";
@@ -1038,18 +1031,9 @@ export function EmailComposer({
       });
       return `${composePrefix}${embedded}`;
     }
-    if (!replyTo?.body && !replyTo?.htmlBody) return prefix;
-
-    const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
+    const quoteHeader = getQuoteHeader();
+    if (!replyTo || !quoteHeader) return prefix;
     const from = replyTo.from?.[0];
-    // Forward and reply quote lines both show the full "Name <email>" sender (#482).
-    const fromStrFull = from
-      ? (from.name && from.email && from.name !== from.email
-          ? `${from.name} <${from.email}>`
-          : (from.email || from.name || tCommon('unknown')))
-      : tCommon('unknown');
-    const forwardLinesHtml = forwardRecipientLines(replyTo, { toLabel: tWords('forward_to_label'), ccLabel: tWords('forward_cc_label') })
-      .map((line) => `${line.label}: ${escapeHtml(line.value)}<br>`).join('');
 
     // Like a new mail, an empty line above the signature gives the cursor a
     // place for the reply. Without it the reply started on the "-- " line (#1503).
@@ -1074,55 +1058,23 @@ export function EmailComposer({
       ? markReplyQuoteHeader(html)
       : mode === 'forward' ? markForwardHeader(html) : html;
 
-    // Plugin override (resolved at composer open via onBuildQuoteHeader).
-    if (replyTo.quoteHeaderHtml !== undefined && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-      if (replyTo.htmlBody) {
-        // Layout-heavy original: embed verbatim as a QuotedHtml island so
-        // nested tables / MJML survive 1:1 (sanitize strips scripts/styles
-        // first; cid rewrite runs after so its data-cid markers survive).
-        const island = buildQuotedHtmlBlock(
-          rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-          { remoteAllowed: quoteRemoteAllowed, showQuoteBorder: replyTo.quoteWrapInBlockquote !== false },
-        );
-        return `${head}<br>${replyHeader(replyTo.quoteHeaderHtml)}${island}`;
-      }
-      const escaped = replyTo.body
-        ? textToHtmlLines(replyTo.body)
-        : '';
-      const wrap = replyTo.quoteWrapInBlockquote !== false;
-      const bodyHtml = wrap
-        ? `<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escaped}</blockquote>`
-        : escaped;
-      return `${head}<br>${replyHeader(replyTo.quoteHeaderHtml)}${bodyHtml}`;
-    }
-
-    // Build quoted content as HTML
-    if (replyTo.htmlBody && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-      // HTML-escape user-controlled values: an unescaped sender "Name <email>"
-      // has its "<email>" eaten as a bogus HTML tag by the rich-text editor (#482).
-      const quoteHeader = mode === 'forward'
-        ? `${tQuote('forwarded_separator')}<br>${tQuote('from_label')}: ${escapeHtml(fromStrFull)}<br>${tQuote('date_label')}: ${escapeHtml(date)}<br>${tQuote('subject_label')}: ${escapeHtml(replyTo.subject || '')}<br>${forwardLinesHtml}<br>`
-        : `${tQuote('reply_line', { date: escapeHtml(date), from: escapeHtml(fromStrFull) })}<br>`;
-      // Embed the original as a QuotedHtml island (verbatim, schema-free) so
-      // its layout survives the editor round-trip. Sanitize first to strip
-      // scripts/styles/head; cid rewrite afterwards so data-cid markers
-      // aren't dropped by the sanitizer's ALLOW_DATA_ATTR:false.
+    // The original embedded verbatim as a QuotedHtml island (schema-free) so
+    // its layout - nested tables, MJML - survives the editor round-trip.
+    // Sanitize first to strip scripts/styles/head; the cid rewrite runs after
+    // so its data-cid markers aren't dropped by the sanitizer's
+    // ALLOW_DATA_ATTR:false.
+    if (replyTo.htmlBody) {
       const island = buildQuotedHtmlBlock(
         rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-        { remoteAllowed: quoteRemoteAllowed },
+        { remoteAllowed: quoteRemoteAllowed, showQuoteBorder: quoteHeader.wrapInBlockquote !== false },
       );
-      return `${head}<br>${replyHeader(`<div>${quoteHeader}</div>`)}${island}`;
+      return `${head}<br>${replyHeader(quoteHeader.html)}${island}`;
     }
-
-    if (replyTo.body) {
-      const escapedOriginal = textToHtmlLines(replyTo.body);
-      if (mode === 'forward') {
-        return `${head}<br><br>${replyHeader(`<p>${tQuote('forwarded_separator')}<br>${tQuote('from_label')}: ${escapeHtml(fromStrFull)}<br>${tQuote('date_label')}: ${escapeHtml(date)}<br>${tQuote('subject_label')}: ${escapeHtml(replyTo.subject || '')}<br>${forwardLinesHtml}</p>`)}${escapedOriginal}`;
-      } else if (mode === 'reply' || mode === 'replyAll') {
-        return `${head}<br><br>${replyHeader(`<p>${tQuote('reply_line', { date: escapeHtml(date), from: escapeHtml(fromStrFull) })}<br></p>`)}<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escapedOriginal}</blockquote>`;
-      }
-    }
-    return prefix;
+    const escaped = replyTo.body ? textToHtmlLines(replyTo.body) : '';
+    const bodyHtml = quoteHeader.wrapInBlockquote !== false
+      ? `<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escaped}</blockquote>`
+      : escaped;
+    return `${head}<br>${replyHeader(quoteHeader.html)}${bodyHtml}`;
   };
 
   // A body handed in through `initialData` - a re-opened draft, a mailto:
