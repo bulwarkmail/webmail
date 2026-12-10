@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { SelectionPane, type SelectionAction } from "@/components/ui/selection-pane";
 import type { ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail, type ContactPhotoRef } from "@/stores/contact-store";
 import { formatRecipient } from "@/lib/email-composer-utils";
 
 /** The most names the pane lists; the rest is "and N more". */
@@ -35,7 +35,7 @@ export interface SelectedPerson {
   key: string;
   name: string;
   email: string;
-  photo?: string | null;
+  photo?: ContactPhotoRef | null;
 }
 
 export function contactAsPerson(contact: ContactCard): SelectedPerson {
