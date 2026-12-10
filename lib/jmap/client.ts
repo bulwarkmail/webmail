@@ -43,6 +43,7 @@ import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
+import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
 import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapAccount, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
@@ -955,7 +956,7 @@ function namespaceMailboxIds(emails: Email[], accountId: string): void {
     if (!email.mailboxIds) continue;
     const namespaced: Record<string, boolean> = {};
     for (const mbId of Object.keys(email.mailboxIds)) {
-      namespaced[`${accountId}:${mbId}`] = email.mailboxIds[mbId];
+      namespaced[scopedId(accountId, mbId)] = email.mailboxIds[mbId];
     }
     email.mailboxIds = namespaced;
   }
@@ -2981,10 +2982,10 @@ export class JMAPClient implements IJMAPClient {
     const isPrimary = accountId === this.accountId;
     const account = this.accounts[accountId];
     return {
-      id: isPrimary ? mb.id : `${accountId}:${mb.id}`,
+      id: isPrimary ? mb.id : scopedId(accountId, mb.id),
       originalId: mb.id,
       name: mb.name,
-      parentId: mb.parentId ? (isPrimary ? mb.parentId : `${accountId}:${mb.parentId}`) : undefined,
+      parentId: mb.parentId ? (isPrimary ? mb.parentId : scopedId(accountId, mb.parentId)) : undefined,
       role: mb.role || undefined,
       sortOrder: mb.sortOrder ?? 0,
       totalEmails: mb.totalEmails ?? 0,
@@ -7883,7 +7884,7 @@ export class JMAPClient implements IJMAPClient {
             const rawBooks = (addressBookResult.list || []) as AddressBook[];
             const books = rawBooks.map((book) => ({
               ...book,
-              id: isPrimary ? book.id : `${accountId}:${book.id}`,
+              id: isPrimary ? book.id : scopedId(accountId, book.id),
               originalId: book.id,
               accountId,
               accountName: account?.name || (isPrimary ? this.username : accountId),
@@ -8973,11 +8974,9 @@ export class JMAPClient implements IJMAPClient {
           const rawContacts = await this.fetchPaginatedContacts(accountId);
           const contacts = rawContacts.map((contact) => ({
             ...contact,
-            id: isPrimary ? contact.id : `${accountId}:${contact.id}`,
+            id: isPrimary ? contact.id : scopedId(accountId, contact.id),
             originalId: contact.id,
-            addressBookIds: isPrimary ? contact.addressBookIds : (contact.addressBookIds ? Object.fromEntries(
-              Object.entries(contact.addressBookIds).map(([bookId, v]) => [`${accountId}:${bookId}`, v])
-            ) : contact.addressBookIds),
+            addressBookIds: isPrimary ? contact.addressBookIds : (contact.addressBookIds ? scopedKeys(contact.addressBookIds, accountId) : contact.addressBookIds),
             accountId,
             accountName: account?.name || (isPrimary ? this.username : accountId),
             isShared: !isPrimary,
@@ -9144,7 +9143,7 @@ export class JMAPClient implements IJMAPClient {
             const rawContacts = (contactResult.list || []) as ContactCard[];
             const contacts = rawContacts.map(contactFromWire).map((contact) => ({
               ...contact,
-              id: isPrimary ? contact.id : `${accountId}:${contact.id}`,
+              id: isPrimary ? contact.id : scopedId(accountId, contact.id),
               originalId: contact.id,
               accountId,
               accountName: account?.name || (isPrimary ? this.username : accountId),
@@ -9381,7 +9380,7 @@ export class JMAPClient implements IJMAPClient {
         const tasksOnly = await this.getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents);
         const calendars = rawCalendars.map((cal) => ({
           ...cal,
-          id: isPrimary ? cal.id : `${accountId}:${cal.id}`,
+          id: isPrimary ? cal.id : scopedId(accountId, cal.id),
           originalId: cal.id,
           accountId,
           accountName: account?.name || (isPrimary ? this.username : accountId),
@@ -9838,12 +9837,10 @@ export class JMAPClient implements IJMAPClient {
       }
       allEvents.push(...events.map((event) => ({
         ...event,
-        id: isPrimary ? event.id : `${accountId}:${event.id}`,
+        id: isPrimary ? event.id : scopedId(accountId, event.id),
         originalId: event.id,
         originalCalendarIds: event.calendarIds,
-        calendarIds: isPrimary ? (event.calendarIds || {}) : Object.fromEntries(
-          Object.entries(event.calendarIds || {}).map(([calId, v]) => [`${accountId}:${calId}`, v])
-        ),
+        calendarIds: isPrimary ? (event.calendarIds || {}) : scopedKeys(event.calendarIds || {}, accountId),
         accountId,
         accountName: account?.name || (isPrimary ? this.username : accountId),
         isShared: !isPrimary,
@@ -10517,19 +10514,15 @@ export class JMAPClient implements IJMAPClient {
   // `accountId:id`; bare ids belong to the primary calendars account. JMAP ids
   // never contain ':'.
   private splitCalendarObjectId(id: string): { accountId: string; id: string } {
-    const sep = id.indexOf(':');
-    if (sep < 0) return { accountId: this.getCalendarsAccountId(), id };
-    return { accountId: id.slice(0, sep), id: id.slice(sep + 1) };
+    return splitScopedId(id) ?? { accountId: this.getCalendarsAccountId(), id };
   }
 
   private namespaceCalendarTask(task: CalendarTask, accountId: string): CalendarTask {
     if (accountId === this.getCalendarsAccountId()) return task;
     return {
       ...task,
-      id: `${accountId}:${task.id}`,
-      calendarIds: Object.fromEntries(
-        Object.entries(task.calendarIds || {}).map(([calId, v]) => [`${accountId}:${calId}`, v])
-      ),
+      id: scopedId(accountId, task.id),
+      calendarIds: scopedKeys(task.calendarIds || {}, accountId),
       originalId: task.id,
       accountId,
       isShared: true,
@@ -11069,10 +11062,10 @@ export class JMAPClient implements IJMAPClient {
           const wire = fromWireFileNode(node);
           all.push({
             ...wire,
-            id: isPrimary ? node.id : `${accountId}:${node.id}`,
+            id: isPrimary ? node.id : scopedId(accountId, node.id),
             parentId: node.parentId == null
               ? null
-              : (isPrimary ? node.parentId : `${accountId}:${node.parentId}`),
+              : (isPrimary ? node.parentId : scopedId(accountId, node.parentId)),
             accountId,
             accountName: account?.name || (isPrimary ? this.username : accountId),
             isShared: !isPrimary,
@@ -11116,12 +11109,9 @@ export class JMAPClient implements IJMAPClient {
   private resolveFileNodeId(id: string | null): { accountId: string; id: string | null } {
     const primary = this.getFilesAccountId();
     if (id === null) return { accountId: primary, id: null };
-    const sep = id.indexOf(':');
-    if (sep > 0) {
-      const accountId = id.slice(0, sep);
-      if (accountId !== primary && this.getFilesCapableAccountIds().includes(accountId)) {
-        return { accountId, id: id.slice(sep + 1) };
-      }
+    const scoped = splitScopedId(id);
+    if (scoped && scoped.accountId !== primary && this.getFilesCapableAccountIds().includes(scoped.accountId)) {
+      return scoped;
     }
     return { accountId: primary, id };
   }
@@ -11188,8 +11178,8 @@ export class JMAPClient implements IJMAPClient {
     if (accountId === this.getFilesAccountId()) return node;
     return {
       ...node,
-      id: `${accountId}:${node.id}`,
-      parentId: node.parentId == null ? null : `${accountId}:${node.parentId}`,
+      id: scopedId(accountId, node.id),
+      parentId: node.parentId == null ? null : scopedId(accountId, node.parentId),
     };
   }
 
