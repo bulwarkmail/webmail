@@ -81,6 +81,7 @@ import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
 import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
+import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { serializeEditorContent } from "@/components/email/quoted-html";
@@ -558,11 +559,6 @@ interface EmailComposerProps {
     tags?: string[];
   };
 }
-
-// Inline image uploads younger than this are sent as they are. RFC 8620 §6.1
-// asks servers to keep an upload for an hour, but Stalwart's uploadTtl can be
-// set much lower (a minute on the server in #1243).
-const INLINE_UPLOAD_REFRESH_MS = 30 * 1000;
 
 // Height the body area (formatting toolbar included) must keep below the
 // pinned From/To/Cc/Bcc/Subject fields. Below it the fields scroll away with
@@ -1079,7 +1075,7 @@ export function EmailComposer({
   });
   // uploadedAt is set for images uploaded from this composer, whose blobId
   // expires (see refreshStaleInlineUploads).
-  const inlineImagesRef = useRef<Array<{ cid: string; blobId: string; type: string; name: string; size: number; dataUrl: string; sourceAccountId?: string; sourceJmapAccountId?: string; uploadedAt?: number }>>([]);
+  const inlineImagesRef = useRef<InlineImage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationErrors, setValidationErrors] = useState<{ to?: boolean; body?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
@@ -1317,77 +1313,34 @@ export function EmailComposer({
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
 
-  // The original message's blobs are scoped to its login and JMAP owner.
-  // Copy into the destination before Email/set and remember where the copy lives.
-  // Quoted inline images are only used at send time, so they are copied only
-  // when `inlineCids` names the ones the body still shows.
+  // Forwarded parts and quoted inline images still on the account that holds
+  // the original are copied to the sending one before Email/set
+  // (copyForeignBlobs). Quoted images only when `inlineCids` names the ones
+  // the body still shows. Each copied attachment is recorded at once, ref
+  // first: callers read attachmentsRef right after.
   const rehomeForeignBlobs = async (
     targetAccountId?: string,
     inlineCids?: ReadonlySet<string>,
     copiedBlobIds?: Map<string, string>,
   ): Promise<void> => {
-    const target = composerClient;
-    if (!target || !composerAccountId) return;
-    const isForeign = (login?: string) => !!login && login !== composerAccountId;
-    const copyBlob = async (part: { blobId: string; name: string; type: string; sourceAccountId?: string; sourceJmapAccountId?: string }) => {
-      const source = isForeign(part.sourceAccountId)
-        ? useAuthStore.getState().getClientForAccount(part.sourceAccountId!)
-        : target;
-      if (!source) throw new Error(`No connected client for account ${part.sourceAccountId}`);
-      const owner = part.sourceJmapAccountId;
-      const buffer = owner
-        ? await source.fetchBlobArrayBuffer(part.blobId, part.name, part.type, owner)
-        : await source.fetchBlobArrayBuffer(part.blobId, part.name, part.type);
-      const file = new File([buffer], part.name, { type: part.type });
-      const { blobId } = owner && targetAccountId
-        ? await target.uploadBlob(file, targetAccountId)
-        : await target.uploadBlob(file);
-      return blobId;
-    };
-
-    for (const att of [...attachmentsRef.current]) {
-      if (!att.blobId || att.uploading) continue;
-      const owner = att.sourceJmapAccountId;
-      if (!isForeign(att.sourceAccountId) && (!owner || owner === targetAccountId)) continue;
-      const blobId = await copyBlob({ ...att, blobId: att.blobId });
-      const copied = { ...att, blobId, sourceAccountId: composerAccountId, sourceJmapAccountId: owner ? targetAccountId : undefined };
-      copiedBlobIds?.set(attachmentBlobKey(att), blobId);
-      // Recorded part by part, so a failure further on does not copy this one
-      // again on the retry. Ref first, synchronously: callers read
-      // attachmentsRef right after.
-      const swap = (list: ComposerAttachment[]) => list.map(a => (a === att ? copied : a));
-      attachmentsRef.current = swap(attachmentsRef.current);
-      setAttachments(swap);
-    }
-
-    if (!inlineCids?.size) return;
-    for (const entry of inlineImagesRef.current) {
-      if (!inlineCids.has(entry.cid)) continue;
-      const owner = entry.sourceJmapAccountId;
-      if (!isForeign(entry.sourceAccountId) && (!owner || owner === targetAccountId)) continue;
-      entry.blobId = await copyBlob(entry);
-      entry.sourceAccountId = composerAccountId;
-      entry.sourceJmapAccountId = owner ? targetAccountId : undefined;
-    }
+    if (!composerClient || !composerAccountId) return;
+    await copyForeignBlobs({
+      target: composerClient,
+      login: composerAccountId,
+      targetAccountId,
+      attachments: [...attachmentsRef.current],
+      inlineImages: inlineImagesRef.current,
+      inlineCids,
+      onCopied: (att, copied) => {
+        copiedBlobIds?.set(attachmentBlobKey(att), copied.blobId!);
+        const swap = (list: ComposerAttachment[]) => list.map(a => (a === att ? copied : a));
+        attachmentsRef.current = swap(attachmentsRef.current);
+        setAttachments(swap);
+      },
+    });
   };
-
-  // An uploaded blob is only kept for a while when nothing references it
-  // (RFC 8620 §6.1). Attachments are re-pointed at the saved draft's parts
-  // after each save, but images dropped into the body are saved as data: URLs
-  // and only go out as parts at send time, so unless they were uploaded just
-  // now they are uploaded again from the copy in memory (#1243).
-  const refreshStaleInlineUploads = async (inlineCids: ReadonlySet<string>): Promise<void> => {
-    const target = composerClient;
-    if (!target) return;
-    for (const entry of inlineImagesRef.current) {
-      if (!inlineCids.has(entry.cid) || !entry.uploadedAt || !entry.dataUrl) continue;
-      if (Date.now() - entry.uploadedAt < INLINE_UPLOAD_REFRESH_MS) continue;
-      const bytes = Uint8Array.from(atob(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1)), c => c.charCodeAt(0));
-      const { blobId } = await target.uploadBlob(new File([bytes], entry.name, { type: entry.type }));
-      entry.blobId = blobId;
-      entry.uploadedAt = Date.now();
-    }
-  };
+  const refreshStaleInlineUploads = (inlineCids: ReadonlySet<string>): Promise<void> =>
+    composerClient ? refreshInlineUploads(composerClient, inlineImagesRef.current, inlineCids) : Promise.resolve();
   // RFC 5322 §3.6.4 threading for this message: computed from the original
   // on a reply (not a forward), carried over from a re-opened reply draft.
   // Drafts store it too, so a reply stays in its thread when re-opened or
@@ -3720,55 +3673,6 @@ export function EmailComposer({
     return () => undefined;
   };
 
-  // The cids of the inline images (tagged with data-cid) the body still shows.
-  const bodyInlineCids = (html: string): Set<string> => {
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
-  };
-
-  // Rewrite data: URLs of dropped images (tagged with data-cid) into cid:
-  // references so recipient clients that strip data URIs can still render them.
-  const rewriteInlineImages = (html: string): {
-    html: string;
-    attachments: Array<{ blobId: string; name: string; type: string; size: number; disposition: 'inline'; cid: string }>;
-  } => {
-    const known = inlineImagesRef.current;
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    const used = new Map<string, typeof known[number]>();
-
-    if (known.length > 0) {
-      doc.querySelectorAll('img[data-cid]').forEach((img) => {
-        const cid = img.getAttribute('data-cid');
-        if (!cid) return;
-        const entry = known.find((e) => e.cid === cid);
-        if (!entry) return;
-        img.setAttribute('src', `cid:${cid}`);
-        img.removeAttribute('data-cid');
-        used.set(cid, entry);
-      });
-    }
-
-    // Recipient mail clients apply default <p> margins inside table cells,
-    // inflating row height. Tiptap wraps cell text in <p>, so force margin:0
-    // to match the composer's tight rows.
-    doc.querySelectorAll('td > p, th > p').forEach((p) => {
-      const existing = p.getAttribute('style') || '';
-      p.setAttribute('style', `margin:0;${existing}`);
-    });
-
-    return {
-      html: doc.body.innerHTML,
-      attachments: Array.from(used.values()).map((e) => ({
-        blobId: e.blobId,
-        name: e.name,
-        type: e.type,
-        size: e.size,
-        disposition: 'inline' as const,
-        cid: e.cid,
-      })),
-    };
-  };
-
   // Guard against double-submit. Rapid Send clicks (or a click racing the
   // keyboard shortcut) used to invoke handleSend once per click before the
   // first submission resolved, sending the message multiple times. The ref is
@@ -4178,7 +4082,7 @@ export function EmailComposer({
       return;
     }
 
-    const rewritten = plainTextMode ? null : rewriteInlineImages(body);
+    const rewritten = plainTextMode ? null : rewriteInlineImages(body, inlineImagesRef.current);
     const composeStyleCss = composeTextStyleCss(composeStyle);
     // What the send-pipeline finalisers add (organisation signature) goes in
     // here, on the send only: drafts never get it. The `last` stage (the
