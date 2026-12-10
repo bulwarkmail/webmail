@@ -49,6 +49,7 @@ import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
+import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { NO_SELECTION, dropFromSelection, nextSelectedAfterRemoval, setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords, withoutRows } from "@/stores/email/row-patches";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, countOut, movedCounts, patchViewedFolders, readCounts, shiftCounts } from "@/stores/email/counters";
 import {
@@ -4261,17 +4262,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const built = await buildUnifiedAccountClients(unifiedScopeOptions());
         if (!isCurrentView()) return;
         const hasFilters = !isFilterEmpty(searchFilters);
-        const result = crossView
-          ? (hasFilters
-              ? await advancedSearchCrossViewEmails(built, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, 0)
-              : searchQuery
-                ? await searchCrossViewEmails(built, crossView, searchQuery, emailsPerPage, 0)
-                : await fetchCrossViewEmails(built, crossView, emailsPerPage, 0))
-          : (hasFilters
-              ? await advancedSearchUnifiedEmails(built, unifiedRole!, (mb) => buildJMAPFilter(searchQuery, searchFilters, mb, knownTagIds()), emailsPerPage, 0)
-              : searchQuery
-                ? await searchUnifiedEmails(built, unifiedRole!, searchQuery, emailsPerPage, 0)
-                : await fetchUnifiedEmails(built, unifiedRole!, emailsPerPage, 0, getMessageListOrderFor(unifiedRole)));
+        const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, 0);
         const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
         if (!isCurrentView()) return;
         set({
@@ -4509,65 +4500,17 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     // Don't load if already loading or no more emails
     if (isLoadingMore || !hasMoreEmails) return;
 
-    // Cross-account views fan out across all accounts' included folders. Paginate
-    // via the cross-view loader (search-aware), mirroring the unified branch.
-    if (isUnifiedView && crossView) {
-      set({ isLoadingMore: true, error: null });
-      try {
-        const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-        const position = positionsByAccount(emails);
-        const built = await buildUnifiedAccountClients(unifiedScopeOptions());
-        const hasFilters = !isFilterEmpty(get().searchFilters);
-        const result = hasFilters
-          ? await advancedSearchCrossViewEmails(built, crossView, buildJMAPFilter(searchQuery, get().searchFilters, undefined, knownTagIds()), emailsPerPage, position)
-          : searchQuery
-            ? await searchCrossViewEmails(built, crossView, searchQuery, emailsPerPage, position)
-            : await fetchCrossViewEmails(built, crossView, emailsPerPage, position);
-        const currentEmails = get().emails;
-        const existingIds = new Set(currentEmails.map(e => e.id));
-        const newEmails = result.emails.filter(e => !existingIds.has(e.id));
-        const enrichedNewEmails = await emailHooks.onEmailsFetched.transform(newEmails);
-        if (!isCurrentView()) return;
-        set({
-          emails: [...currentEmails, ...enrichedNewEmails],
-          hasMoreEmails: result.hasMore,
-          totalEmails: result.total,
-          isLoadingMore: false,
-          unifiedErrors: result.errors,
-        });
-      } catch (error) {
-        if (!isCurrentView()) return;
-        console.error('Failed to load more cross-account emails:', error);
-        set({
-          error: error instanceof Error ? error.message : "Failed to load more emails",
-          isLoadingMore: false,
-        });
-      }
-      return;
-    }
-
-    // Unified view uses a different fan-out loader. When a search query or
-    // advanced filter is active we paginate the unified search instead of the
-    // unified browse, so "load more" matches what's on screen.
-    if (isUnifiedView && unifiedRole) {
+    // The unified and cross-account views fan out over every account's
+    // folders. When a search query or advanced filter is active we paginate
+    // the search instead of the browse, so "load more" matches what's on screen.
+    if (isUnifiedView && (crossView || unifiedRole)) {
       set({ isLoadingMore: true, error: null });
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const position = positionsByAccount(emails);
         const built = await buildUnifiedAccountClients(unifiedScopeOptions());
         const { searchFilters } = get();
-        const hasFilters = !isFilterEmpty(searchFilters);
-        const result = hasFilters
-          ? await advancedSearchUnifiedEmails(
-              built,
-              unifiedRole,
-              (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds()),
-              emailsPerPage,
-              position,
-            )
-          : searchQuery
-            ? await searchUnifiedEmails(built, unifiedRole, searchQuery, emailsPerPage, position)
-            : await fetchUnifiedEmails(built, unifiedRole, emailsPerPage, position, getMessageListOrderFor(unifiedRole));
+        const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, position);
         const currentEmails = get().emails;
         const existingIds = new Set(currentEmails.map(e => e.id));
         const newEmails = result.emails.filter(e => !existingIds.has(e.id));
@@ -4582,7 +4525,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         });
       } catch (error) {
         if (!isCurrentView()) return;
-        console.error('Failed to load more unified emails:', error);
+        console.error(`Failed to load more ${crossView ? 'cross-account' : 'unified'} emails:`, error);
         set({
           error: error instanceof Error ? error.message : "Failed to load more emails",
           isLoadingMore: false,
@@ -7625,21 +7568,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       let windowSize = emailsPerPage;
       // Set when the whole loaded list was re-queried in a keyword order.
       let keepOpenThread = false;
-      if (!selectedKeyword && isUnifiedView && crossView) {
+      if (!selectedKeyword && isUnifiedView && (crossView || unifiedRole)) {
         const built = await buildUnifiedAccountClients(unifiedScopeOptions());
-        result = hasFilters
-          ? await advancedSearchCrossViewEmails(built, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, 0)
-          : searchQuery
-            ? await searchCrossViewEmails(built, crossView, searchQuery, emailsPerPage, 0)
-            : await fetchCrossViewEmails(built, crossView, emailsPerPage, 0);
-        unifiedErrors = result.errors;
-      } else if (!selectedKeyword && isUnifiedView && unifiedRole) {
-        const built = await buildUnifiedAccountClients(unifiedScopeOptions());
-        result = hasFilters
-          ? await advancedSearchUnifiedEmails(built, unifiedRole, (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds()), emailsPerPage, 0)
-          : searchQuery
-            ? await searchUnifiedEmails(built, unifiedRole, searchQuery, emailsPerPage, 0)
-            : await fetchUnifiedEmails(built, unifiedRole, emailsPerPage, 0, getMessageListOrderFor(unifiedRole));
+        result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, 0);
         unifiedErrors = result.errors;
       } else {
         // Single real mailbox (own or shared): query by its JMAP id. Refresh the
