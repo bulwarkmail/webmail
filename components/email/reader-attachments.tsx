@@ -223,6 +223,9 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
 
   return (
     <section aria-label={t("attachments")} className={cn("@container flex flex-col gap-3", className)} data-testid="reader-attachments" {...noMediaSavingProps(downloadsOff)}>
+      {/* One file: its tile already shows its name and size, so a summary
+          line saying "1 attachment" with the same size adds nothing. */}
+      {(attachments.length > 1 || downloadsOff) && (
       <div className="flex min-h-8 items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
           <Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -268,6 +271,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
           </div>
         )}
       </div>
+      )}
 
       <div ref={row.ref} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2" data-testid="reader-attachments-row">
         {shown.map((attachment) => (

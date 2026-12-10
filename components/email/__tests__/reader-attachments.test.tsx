@@ -128,6 +128,17 @@ describe('ReaderAttachments bar', () => {
     expect(within(tile).getByText('50 KB').parentElement!.textContent).toBe('50 KB');
   });
 
+  it('leaves out the summary line for a single file, whose tile shows its size', () => {
+    renderBar([file('a', 'Invoice-2026-089.pdf', 'application/pdf', 51200)]);
+    expect(screen.queryByText('attachments_count')).toBeNull();
+    expect(screen.getByTestId('attachment')).toBeTruthy();
+  });
+
+  it('keeps the summary line for several files', () => {
+    renderBar([file('a', 'one.pdf'), file('b', 'two.pdf')]);
+    expect(screen.getByText('attachments_count')).toBeTruthy();
+  });
+
   it('keeps Download all and Save all to folder together at the end of the summary line', () => {
     renderBar([file('a', 'one.pdf'), file('b', 'two.pdf')], { onSaveAllToFolder: vi.fn() });
     const all = screen.getByTitle('download_all');
