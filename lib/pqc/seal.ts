@@ -7,11 +7,12 @@
  *   header  = 0x02 || len("xwing") || "xwing" || ct
  *   data    = AES-256-GCM(key, iv = 12 random bytes, aad = header, plaintext)
  *
- * The value is `{ "v": 2, "alg": "xwing", "ct", "iv", "data" }`, each of the
- * three in canonical standard base64 (RFC 4648 section 4: padded, no
- * whitespace, no stray bits); a reader refuses any other text for the same
- * bytes. A failed decapsulation (an X25519 half of low order, say) is a failed
- * open, like a failed tag.
+ * The value is `{ "v": 2, "alg": "xwing", "ct", "iv", "data" }`: `v` the JSON
+ * number 2 (not the string), `alg` exactly "xwing", and the other three in
+ * canonical standard base64 (RFC 4648 section 4: padded, no whitespace, no
+ * stray bits); a reader refuses any other text for the same bytes. A failed
+ * decapsulation (an X25519 half of low order, say) is a failed open, like a
+ * failed tag.
  *
  * A reader that meets a `v` or `alg` it doesn't know leaves the value alone: it
  * isn't a failed open, and whoever stores the value keeps it (SealOpenError's
