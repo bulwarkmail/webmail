@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 /**
  * Integration test config: drives the containerised webmail (+ Stalwart) stack
@@ -21,8 +23,25 @@ const VIDEO: VideoMode = VIDEO_MODES.includes(process.env.IT_VIDEO as VideoMode)
   ? (process.env.IT_VIDEO as VideoMode)
   : 'retain-on-failure';
 
+/**
+ * Specs written for the test servers (the ent, org, ha, dso and team mailbox
+ * rigs) sign in to accounts the suite's own Stalwart doesn't have. They are
+ * left out unless a rig's password is set, as its run-spec script does.
+ */
+const RIG_PASSWORDS = ['IT_ENT_PASSWORD', 'IT_ORG_PASSWORD', 'IT_HA_PASSWORD', 'IT_DSO_PASSWORD', 'IT_TM_PASSWORD'];
+// A spec that only borrows a helper from those files runs here too: what
+// marks a rig's spec is its guard or its password.
+const RIG_SPEC = /\brequire(Ent|Org|Ha)Env\b|IT_(DSO|TM)_PASSWORD/;
+const TEST_DIR = path.join(__dirname, 'integration/tests');
+const rigSpecs = RIG_PASSWORDS.some((name) => process.env[name])
+  ? []
+  : readdirSync(TEST_DIR)
+    .filter((file) => file.endsWith('.spec.ts') && RIG_SPEC.test(readFileSync(path.join(TEST_DIR, file), 'utf8')))
+    .map((file) => `**/${file}`);
+
 export default defineConfig({
   testDir: './integration/tests',
+  testIgnore: rigSpecs,
   // next dev compiles routes lazily and each test logs in fresh, so give
   // individual tests and their polling assertions generous headroom.
   timeout: 90_000,
