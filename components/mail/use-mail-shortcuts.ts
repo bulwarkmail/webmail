@@ -1,0 +1,606 @@
+"use client";
+
+import { useMemo, useRef, useEffect } from "react";
+import { useTranslations } from "next-intl";
+import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
+import { UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
+import type { ContactSearchField } from "@/components/search/search-box";
+import type { ContactSuggestion } from "@/lib/search-suggestions";
+import type { OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
+import type { ConfirmFn } from "@/lib/mail-removal-confirm";
+import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { findNextUnreadIndex } from "@/lib/next-unread-email";
+import { emitThreadExpand } from "@/lib/plugin-thread-expand";
+import { threadKeyFor } from "@/lib/thread-utils";
+import { getMailboxPath } from "@/lib/utils";
+import { canExport } from "@/lib/device-policy";
+import { guardOfflineMailChanges } from "@/lib/offline-key-guard";
+import { useAppCommands } from "@/lib/app-commands";
+import { useMailSearchRequests } from "@/lib/mail-search-request";
+import { useDesktopCommands } from "@/lib/desktop/commands";
+import { refreshMailView } from "@/lib/manual-mail-refresh";
+import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { useKeyboardShortcuts, type GoToMailboxTarget } from "@/hooks/use-keyboard-shortcuts";
+import { useUndoShortcut } from "@/hooks/use-undo-shortcut";
+import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
+import { useIsFocusedProTab } from "@/hooks/use-pane-context";
+import { useConnectionState } from "@/hooks/use-connection-state";
+import { useSaveEmails } from "@/hooks/use-message-file-actions";
+import { useMoveDialogStore } from "@/components/email/move-to-dialog";
+import { useEmailStore } from "@/stores/email-store";
+import type { ActiveView } from "@/stores/ui-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useProTabStore } from "@/stores/pro-tab-store";
+import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
+import { moveFoldersFor } from "@/stores/email/routing";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { restoreBatchesForSelection } from "@/stores/email/restore-points";
+import type { CrossAccountMoveReceipt } from "@/stores/email/types";
+import { toast } from "@/stores/toast-store";
+
+const NO_EMAILS: Email[] = [];
+
+/** The page's handlers defined after these keys; each is that render's. */
+interface LaterHandlers {
+  handleEmailSelect: (email: Email, opts?: { cursor?: boolean }) => Promise<OpenEmailOutcome>;
+  handleMobileBack: () => void;
+  handleClearSearch: () => Promise<void>;
+  handleCompose: () => Promise<void>;
+  handleForward: () => Promise<void>;
+  handleToggleStar: () => Promise<void>;
+  handleArchive: () => Promise<void>;
+  handleDelete: () => Promise<void>;
+  handleCancelScheduledSend: (email: Email) => Promise<void>;
+  handleMarkAsSpam: () => Promise<void>;
+  handleUndoSpam: () => Promise<void>;
+  goToStarred: () => void;
+  handleMailboxSelect: (mailboxId: string) => Promise<void>;
+  handleSelectContactSuggestion: (contact: ContactSuggestion, field: ContactSearchField) => Promise<void>;
+  handleSearch: (query: string) => Promise<void>;
+  markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
+  toastUpdateFailure: (error: unknown) => void;
+  deleteSelectedRows: () => Promise<boolean>;
+  handleManualRefresh: () => Promise<void>;
+}
+
+interface MailShortcutsOptions {
+  activeEmails: Email[];
+  activeView: ActiveView;
+  archiveActionEnabled: boolean;
+  client: IJMAPClient | null;
+  composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
+  confirmDialog: ConfirmFn;
+  cursorOnly: boolean;
+  deepLinkPane: 'message' | 'thread' | null;
+  disableThreading: boolean;
+  interfaceLayout: string;
+  isAuthenticated: boolean;
+  isEmbedded: boolean;
+  isMobile: boolean;
+  isScheduledView: boolean;
+  isUnifiedView: boolean;
+  mailboxes: Mailbox[];
+  mvShell: boolean;
+  openFailure: { target: { id: string } } | null;
+  openMoveDialogFor: (email: Email) => void;
+  paneConversationView: boolean;
+  searchFilters: SearchFilters;
+  searchQuery: string;
+  selectedEmail: Email | null;
+  selectedEmailKeys: Set<string>;
+  selectedMailbox: string;
+  selectedRowEmails: Email[];
+  setActiveView: (view: 'list' | 'viewer') => void;
+  setCursorOnly: (cursorOnly: boolean) => void;
+  setMobileSearchOpen: (open: boolean) => void;
+  setOpenFailure: (failure: null) => void;
+  setShowShortcutsModal: (show: boolean) => void;
+  setSidebarOpen: (open: boolean) => void;
+  showComposer: boolean;
+  showCrossStarred: boolean;
+  sidebarOpen: boolean;
+  /** The message j and k open next (stepListEmail). */
+  stepFrom: (direction: 1 | -1) => Email | null;
+  unifiedRole: UnifiedMailboxRole | null;
+  viewingAccountId: string | null;
+  later: LaterHandlers;
+}
+
+/**
+ * The mail page's keys, its commands in the command palette and the tour,
+ * and the desktop app's menu bar: one set of handlers for all three, enabled
+ * from what is on screen.
+ */
+export function useMailShortcuts({
+    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
+    cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
+    isMobile, isScheduledView, isUnifiedView, mailboxes, mvShell, openFailure,
+    openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
+    selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
+    setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
+    unifiedRole, viewingAccountId,
+  later,
+}: MailShortcutsOptions) {
+  const t = useTranslations();
+  const tNotifications = useTranslations('notifications');
+  const undo = undoLabels(tNotifications);
+  const tRemove = useTranslations('email_list.confirm_remove');
+  const tP2Desk = useTranslations('mail_p2_desk');
+  const { batchArchive, batchMarkAsSpam, batchUndoSpam, clearSelection, selectAllEmails, selectEmail, toggleEmailSelection } = useEmailStore.getState();
+  const {
+    handleEmailSelect, handleMobileBack, handleClearSearch, handleCompose,
+    handleForward, handleToggleStar, handleArchive, handleDelete,
+    handleCancelScheduledSend, handleMarkAsSpam, handleUndoSpam, goToStarred,
+    handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
+    toastUpdateFailure, deleteSelectedRows, handleManualRefresh,
+  } = later;
+
+  // The shortcuts are memoised on a few values; Reply reads state that comes
+  // later, such as the reply draft found for the open message (#2022). They
+  // call the handlers of the latest render, as the reader's buttons do.
+  const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void }>({ reply: () => {}, replyAll: () => {} });
+  const keyboardHandlers = useMemo(() => ({
+    onNextEmail: () => {
+      const next = stepFrom(1);
+      if (next) {
+        void handleEmailSelect(next, { cursor: mvShell });
+        if (mvShell) setCursorOnly(true);
+      }
+    },
+    onPreviousEmail: () => {
+      const previous = stepFrom(-1);
+      if (previous) {
+        void handleEmailSelect(previous, { cursor: mvShell });
+        if (mvShell) setCursorOnly(true);
+      }
+    },
+    // `n`: open the next unread message below the current one, in the order
+    // the list has loaded. Only the loaded rows count; say so when none is
+    // left instead of wrapping to the top. (#514)
+    onNextUnread: () => {
+      const nextIndex = findNextUnreadIndex(activeEmails, selectedEmail?.id);
+      if (nextIndex === -1) {
+        toast.info(t('shortcuts.navigation.no_more_unread'));
+        return;
+      }
+      void handleEmailSelect(activeEmails[nextIndex]);
+    },
+    onOpenEmail: () => {
+      // Outside Mountain View the email is already open by virtue of being
+      // selected; under it this is the step that promotes cursor to open.
+      setCursorOnly(false);
+    },
+    onCloseEmail: () => {
+      // Escape with nothing open or ticked leaves a search (mail-p3-3).
+      const { selectedEmailKeys: ticked } = useEmailStore.getState();
+      if (!selectedEmail && ticked.size === 0 && (searchQuery || !isFilterEmpty(searchFilters))) {
+        void handleClearSearch();
+        return;
+      }
+      setCursorOnly(false);
+      selectEmail(null);
+      if (isMobile) {
+        setActiveView("list");
+      }
+    },
+    onReply: () => {
+      if (isScheduledView) return;
+      if (selectedEmail) replyHandlersRef.current.reply();
+    },
+    onReplyAll: () => {
+      if (isScheduledView) return;
+      if (selectedEmail) replyHandlersRef.current.replyAll();
+    },
+    onForward: () => {
+      if (isScheduledView) return;
+      if (selectedEmail) handleForward();
+    },
+    onToggleStar: () => {
+      if (isScheduledView) return;
+      if (selectedEmail) handleToggleStar();
+    },
+    onArchive: archiveActionEnabled ? async () => {
+      if (isScheduledView) return;
+      if (shortcutsTargetSelection && client) {
+        const count = selectedEmailKeys.size;
+        if (!(await confirmMailRemoval('archive', count, confirmDialog, tRemove))) return;
+        // Counted as the selection bar counts: conversations (mail-18).
+        const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
+        const restore = restoreBatchesForSelection(client);
+        await runBatchEmailAction(() => batchArchive(client), {
+          success: batchToastTitle(t, 'archive', rows, disableThreading),
+          undo: undoMoveAction(client, restore, undo),
+          error: t('notifications.error_archiving'),
+          describeError: (error) => error instanceof ArchiveMailboxNotFoundError
+            ? t('email_viewer.archive_mailbox_not_found')
+            : undefined,
+        });
+      } else if (selectedEmail) {
+        handleArchive();
+      }
+    } : undefined,
+    onDelete: async () => {
+      // Delete on a scheduled message cancels the send, back into Drafts.
+      if (isScheduledView) {
+        if (selectedEmail) await handleCancelScheduledSend(selectedEmail);
+        return;
+      }
+      if (shortcutsTargetSelection && client) {
+        await deleteSelectedRows();
+      } else if (selectedEmail) {
+        handleDelete();
+      }
+    },
+    onMarkAsUnread: async () => {
+      if (isScheduledView) return;
+      if (!client) return;
+      if (shortcutsTargetSelection) {
+        await markSelectionReadWithUndo(client, false, {
+          success: t('notifications.emails_marked_unread', { count: selectedEmailKeys.size }),
+          error: t('notifications.error_updating'),
+          labels: undo,
+        });
+      } else if (selectedEmail) {
+        await markReadWithUndo(selectedRowEmails, false).catch(toastUpdateFailure);
+      }
+    },
+    onMarkAsRead: async () => {
+      if (isScheduledView) return;
+      if (!client) return;
+      if (shortcutsTargetSelection) {
+        await markSelectionReadWithUndo(client, true, {
+          success: t('notifications.emails_marked_read', { count: selectedEmailKeys.size }),
+          error: t('notifications.error_updating'),
+          labels: undo,
+        });
+      } else if (selectedEmail) {
+        await markReadWithUndo(selectedRowEmails, true).catch(toastUpdateFailure);
+      }
+    },
+    onToggleSpam: async () => {
+      if (isScheduledView) return;
+      // An aggregate role view ("All Junk") selects a virtual folder: its
+      // role decides, as for the list's batch actions.
+      const currentRole = mailboxes.find(m => m.id === selectedMailbox)?.role
+        ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
+      // Marking your own outgoing mail as spam makes no sense - the toolbar
+      // and menus hide the action in Sent/Drafts/Scheduled, so the shortcut
+      // is a no-op there too.
+      if (['sent', 'drafts', 'scheduled'].includes(currentRole || '')) return;
+      const isInJunk = currentRole === 'junk';
+      if (shortcutsTargetSelection && client) {
+        // The spam actions take bare ids of the viewed account: resolve the
+        // selection keys through the loaded rows and thread members.
+        const ids = resolveSelectedEmails(useEmailStore.getState()).map(e => e.id);
+        const restore = restoreBatchesForSelection(client);
+        try {
+          if (isInJunk) {
+            if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(client, restore, undo));
+          } else {
+            if (await batchMarkAsSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_batch', { count: ids.length }), undoMoveAction(client, restore, undo));
+          }
+        } catch (error) {
+          console.error("Failed to batch toggle spam:", error);
+          toast.error(t(isInJunk ? 'email_viewer.spam.error_not_spam' : 'email_viewer.spam.error'));
+        }
+      } else if (selectedEmail) {
+        if (isInJunk) {
+          handleUndoSpam();
+        } else {
+          handleMarkAsSpam();
+        }
+      }
+    },
+    onCompose: () => {
+      void handleCompose();
+    },
+    onFocusSearch: () => {
+      if (isScheduledView) return;
+      const findSearchInput = () => document.querySelector<HTMLInputElement>('[data-search-input]');
+      const focusSearch = () => {
+        const searchInput = findSearchInput();
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.select();
+        }
+      };
+      // The field can be in the list, which an open message has collapsed, and
+      // that message has to close first. Mountain View's is in the top bar.
+      if (findSearchInput()?.closest('[inert]')) {
+        // A linked message still arriving holds the list collapsed: nothing to
+        // go back to yet.
+        if (deepLinkPane !== null) return;
+        handleMobileBack();
+        requestAnimationFrame(() => requestAnimationFrame(focusSearch));
+      } else {
+        focusSearch();
+      }
+    },
+    onShowHelp: () => {
+      setShowShortcutsModal(true);
+    },
+    onRefresh: async () => {
+      if (client) await refreshMailView(client);
+    },
+    onSelectAll: () => {
+      if (isScheduledView) return;
+      selectAllEmails();
+    },
+    onDeselectAll: () => {
+      clearSelection();
+    },
+    // Shift + ↓/↑ (and Shift + j/k): grow or shrink the ticked range from the
+    // open message without opening each row on the way. (#992)
+    onExtendSelection: (direction: 1 | -1) => {
+      if (isScheduledView) return;
+      useEmailStore.getState().extendSelection(direction);
+    },
+    // `x` under Mountain View: put the focused conversation in or out of the
+    // selection. Only reachable there, where `x` is handed over from thread
+    // expansion.
+    onToggleSelection: () => {
+      if (isScheduledView || !selectedEmail) return;
+      toggleEmailSelection(selectedEmail);
+    },
+    // Mountain View's `g` sequences. `g s` goes to the "All starred" view when
+    // the user has one - a list you arrive at and leave, like the other `g`
+    // destinations. Without it there is no starred destination here, and the
+    // fallback is the advanced-search star toggle: it shows the same messages,
+    // but as a search you then have to clear. All mail uses the folder the
+    // account nominated in Layout settings, falling back to its Archive.
+    onGoToMailbox: (target: GoToMailboxTarget) => {
+      if (isScheduledView && target !== 'inbox') return;
+      if (target === 'starred') {
+        goToStarred();
+        return;
+      }
+      const roleFor = { inbox: 'inbox', sent: 'sent', drafts: 'drafts' } as const;
+      if (target === 'all') {
+        const configured = viewingAccountId
+          ? useSettingsStore.getState().allMailFolderIds[viewingAccountId]
+          : undefined;
+        const allMailId = (typeof configured === 'string' ? configured : undefined)
+          ?? mailboxes.find((mb) => mb.role === 'archive')?.id;
+        if (allMailId) void handleMailboxSelect(allMailId);
+        return;
+      }
+      const mailbox = mailboxes.find((mb) => mb.role === roleFor[target]);
+      if (mailbox) void handleMailboxSelect(mailbox.id);
+    },
+    // `x` in the help modal: expand/collapse the selected email's thread. Same
+    // steps as EmailList.handleToggleThreadExpansion - expanding pulls the
+    // thread's messages and marks them read (following markAsReadDelay),
+    // collapsing only toggles. (#683)
+    onToggleThreadExpansion: () => {
+      // The reading pane shows the conversation; the list never unfolds it.
+      if (isScheduledView || !client || paneConversationView) return;
+      if (!selectedEmail?.threadId) return;
+      const threadKey = threadKeyFor(selectedEmail);
+      const store = useEmailStore.getState();
+      const wasExpanded = store.expandedThreadIds.has(threadKey);
+      store.toggleThreadExpansion(threadKey);
+      const members = () => useEmailStore.getState().threadEmailsCache.get(threadKey)
+        ?? activeEmails.filter((e) => e.threadId && threadKeyFor(e) === threadKey);
+      if (!wasExpanded) {
+        void store.fetchThreadEmails(client, threadKey).then(() => {
+          emitThreadExpand(threadKey, members(), true);
+          useEmailStore.getState().autoMarkExpandedThreadAsRead(client, threadKey);
+        });
+      } else {
+        emitThreadExpand(threadKey, members(), false);
+      }
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [activeEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
+
+  // Initialize keyboard shortcuts
+  // Mountain View keeps the ticked rows while a message is read (#1231). The
+  // shortcuts then act on the message on screen, as its toolbar does, and
+  // reach the selection again back in the list.
+  const openEmailInWindow = useOpenEmailInWindow();
+  const shortcutsTargetSelection = selectedEmailKeys.size > 0 && !(mvShell && !cursorOnly && selectedEmail);
+  const singleKeyShortcuts = useSettingsStore((s) => s.singleKeyShortcuts);
+  // Under Pro this page stays mounted behind other tabs. Its mail shortcuts
+  // are only for when it is in front: e on the Calendar tab archived the mail
+  // selected here, out of sight. The help opens from any tab, and so does a new
+  // message, which touches nothing out of sight, except on the Calendar tab: its
+  // c is New event.
+  const isFocusedProTab = useIsFocusedProTab();
+  const calendarTabInFront = useProTabStore((state) => {
+    const id = state.focusedPaneId === 'split' ? state.activeSplitTabId : state.activeTabId;
+    return state.tabs.find((tab) => tab.id === id)?.kind === 'calendar';
+  });
+  const mailShortcutsApply = !isEmbedded || isFocusedProTab;
+  // Offline with no mail kept on this device, a key that changes mail can't
+  // run: say so rather than do nothing (mail-p2-7).
+  const connection = useConnectionState();
+  const canChangeMailRef = useRef(connection.canChangeMail);
+  canChangeMailRef.current = connection.canChangeMail;
+  const shortcutHandlers = useMemo(
+    () => guardOfflineMailChanges(keyboardHandlers, () => canChangeMailRef.current, () => toast.info(tP2Desk('action_offline'))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tP2Desk is stable per locale
+    [keyboardHandlers],
+  );
+  // Another folder: the line about the message that didn't open goes.
+  useEffect(() => setOpenFailure(null), [selectedMailbox, setOpenFailure]);
+  useKeyboardShortcuts({
+    enabled: isAuthenticated && !showComposer && mailShortcutsApply,
+    singleKeyShortcuts,
+    emails: activeEmails,
+    // The message that didn't open is still what the keys are about.
+    selectedEmailId: selectedEmail?.id ?? openFailure?.target.id,
+    selectionCount: selectedEmailKeys.size,
+    mountainViewKeys: mvShell,
+    handlers: shortcutHandlers,
+  });
+  const anyTabHandlers = useMemo(() => ({
+    onShowHelp: keyboardHandlers.onShowHelp,
+    ...(calendarTabInFront ? {} : { onCompose: keyboardHandlers.onCompose }),
+  }), [keyboardHandlers, calendarTabInFront]);
+  useKeyboardShortcuts({
+    enabled: isAuthenticated && !showComposer && !mailShortcutsApply,
+    singleKeyShortcuts,
+    emails: NO_EMAILS,
+    handlers: anyTabHandlers,
+  });
+  // Ctrl+Z / z: undo the last mail actions, newest first.
+  useUndoShortcut({ enabled: isAuthenticated && !showComposer, signedIn: isAuthenticated });
+
+  // Compose and search from the command palette (components/command-palette);
+  // the tour closes the phone's folder drawer and reader to point at the list
+  // and the tab bar.
+  useAppCommands({
+    compose: keyboardHandlers.onCompose,
+    search: () => {
+      if (isMobile) setMobileSearchOpen(true);
+      else keyboardHandlers.onFocusSearch?.();
+    },
+    'all-inboxes': () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox),
+    'show-list': () => {
+      if (!isMobile) return;
+      if (sidebarOpen) setSidebarOpen(false);
+      if (!showComposer && (activeView !== "list" || selectedEmail)) handleMobileBack();
+    },
+    // The tour is over (finished or skipped at any step): close what it
+    // opened, so Mail is back at its list. A composer with text asks first.
+    'tour-end': () => {
+      const backToList = () => {
+        if (!isMobile) return;
+        if (sidebarOpen) setSidebarOpen(false);
+        handleMobileBack();
+      };
+      const requestClose = composerRequestCloseRef.current;
+      if (showComposer && requestClose) requestClose(backToList);
+      else backToList();
+    },
+  }, isAuthenticated && !!client);
+  // "Find emails from …" on an address in a message, and the desktop app's
+  // "Search mail for …" on selected text.
+  useMailSearchRequests((request) => {
+    if ("from" in request) void handleSelectContactSuggestion({ name: "", email: request.from }, "from");
+    else void handleSearch(request.text);
+  }, isAuthenticated && !!client);
+
+  // The desktop app's menu bar: the same handlers as the keys, and what's enabled
+  // from what's on screen (lib/desktop/commands.ts).
+  const desktopTarget = !showComposer && (!!selectedEmail || selectedEmailKeys.size > 0);
+  // With several selected, a menu line acts on all of them or isn't offered: Reply to one
+  // of seven, or Move for the open one only, would act on mail nobody picked.
+  const desktopMulti = selectedEmailKeys.size > 1;
+  const desktopSingle = !showComposer && !!selectedEmail && !desktopMulti;
+  // Message > Star on a selection does what the selection view's Star does: stars all of
+  // them, or takes the star off when every one has it, and says which (desktop-p3-14).
+  const tSelectionView = useTranslations('selectionView');
+  const starSelection = desktopMulti ? resolveSelectedEmails(useEmailStore.getState()) : [];
+  const selectionAllStarred = starSelection.length > 0 && starSelection.every((email) => !!email.keywords?.$flagged);
+  const starSelectionFromMenu = () => {
+    if (!client || isScheduledView) return;
+    const starred = !selectionAllStarred;
+    void setSelectionStarredWithUndo(client, starred, {
+      success: tSelectionView(starred ? 'starred' : 'unstarred'),
+      error: tNotifications('error_updating'),
+      labels: undo,
+    });
+  };
+  /** Message > Move to… on the selection, as the selection bar's Move does: one toast with the count. */
+  const moveSelectionTo = async (mailboxId: string) => {
+    if (!client) return;
+    // Counted as the selection bar counts: conversations when it shows them (mail-p3-7).
+    const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), selectedEmailKeys.size, disableThreading);
+    const restore = restoreBatchesForSelection(client);
+    const receipts: CrossAccountMoveReceipt[] = [];
+    // The folder is one of the selection's own login (moveFoldersFor).
+    const offered = moveFoldersFor(resolveSelectedEmails(useEmailStore.getState()));
+    const destination = offered.mailboxes.find((m) => m.id === mailboxId);
+    await runBatchEmailAction(() => useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts), {
+      success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
+      error: tNotifications('move_failed'),
+      undo: undoMoveAction(client, restore, undo, receipts),
+    });
+  };
+  const mailLayoutSetting = useSettingsStore((s) => s.mailLayout);
+  const layoutFixed = interfaceLayout === 'mountain-view';
+  // File > Save as…: the message on screen, or every one selected, as .eml files. One
+  // message is then archived or deleted as "After export" says, as its ⋮ menu's Save as does.
+  const saveEmails = useSaveEmails();
+  const saveSelection = !desktopTarget ? [] : shortcutsTargetSelection
+    ? (desktopMulti ? starSelection : resolveSelectedEmails(useEmailStore.getState()))
+    : selectedEmail ? [selectedEmail] : [];
+  const canSaveSelection = saveSelection.length > 0 && saveSelection.every((email) => !!email.blobId && canExport(email));
+  const saveSelectionFromMenu = () => {
+    if (!canSaveSelection) return;
+    void saveEmails(saveSelection, saveSelection.length === 1 ? {
+      onArchive: keyboardHandlers.onArchive ? () => void keyboardHandlers.onArchive?.() : undefined,
+      onDelete: () => void keyboardHandlers.onDelete?.(),
+      archiveEnabled: archiveActionEnabled,
+    } : undefined);
+  };
+  // A shared folder you may only read from: nothing can leave it.
+  const desktopMayRemove = mailboxes.find((m) => m.id === selectedMailbox)?.myRights?.mayRemoveItems !== false;
+  useDesktopCommands({
+    'file.newMessage': keyboardHandlers.onCompose,
+    'file.saveAs': saveSelectionFromMenu,
+    'edit.search': keyboardHandlers.onFocusSearch,
+    'view.refresh': () => void handleManualRefresh(),
+    'view.layout.split': () => useSettingsStore.getState().updateSetting('mailLayout', 'split'),
+    'view.layout.horizontal': () => useSettingsStore.getState().updateSetting('mailLayout', 'horizontal'),
+    'view.layout.focus': () => useSettingsStore.getState().updateSetting('mailLayout', 'focus'),
+    'message.reply': keyboardHandlers.onReply,
+    'message.replyAll': keyboardHandlers.onReplyAll,
+    'message.forward': keyboardHandlers.onForward,
+    'message.markRead': () => void keyboardHandlers.onMarkAsRead?.(),
+    'message.markUnread': () => void keyboardHandlers.onMarkAsUnread?.(),
+    'message.star': () => (desktopMulti ? starSelectionFromMenu() : void keyboardHandlers.onToggleStar?.()),
+    'message.move': () => {
+      if (shortcutsTargetSelection) {
+        const state = useEmailStore.getState();
+        const picked = resolveSelectedEmails({ emails: state.emails, threadEmailsCache: state.threadEmailsCache, selectedEmailKeys });
+        if (picked.length > 0) useMoveDialogStore.getState().open({ emails: picked, onMove: (mailboxId) => void moveSelectionTo(mailboxId) });
+      } else if (selectedEmail) {
+        openMoveDialogFor(selectedEmail);
+      }
+    },
+    'message.archive': keyboardHandlers.onArchive ? () => void keyboardHandlers.onArchive?.() : undefined,
+    'message.spam': () => void keyboardHandlers.onToggleSpam?.(),
+    'message.delete': () => void keyboardHandlers.onDelete?.(),
+    'message.openWindow': () => { if (selectedEmail) openEmailInWindow?.(selectedEmail); },
+    'go.inbox': () => keyboardHandlers.onGoToMailbox('inbox'),
+    'go.sent': () => keyboardHandlers.onGoToMailbox('sent'),
+    'go.drafts': () => keyboardHandlers.onGoToMailbox('drafts'),
+    'go.nextMessage': keyboardHandlers.onNextEmail,
+    'go.previousMessage': keyboardHandlers.onPreviousEmail,
+    'go.nextUnread': keyboardHandlers.onNextUnread,
+  }, {
+    'view.refresh': true,
+    'file.saveAs': canSaveSelection,
+    // Ctrl+E in the composer belongs to its editor, not to search.
+    'edit.search': !showComposer,
+    'view.layout.split': { enabled: !layoutFixed, checked: mailLayoutSetting === 'split' },
+    'view.layout.horizontal': { enabled: !layoutFixed, checked: mailLayoutSetting === 'horizontal' },
+    'view.layout.focus': { enabled: !layoutFixed, checked: mailLayoutSetting === 'focus' },
+    'message.reply': desktopSingle,
+    'message.replyAll': desktopSingle,
+    'message.forward': desktopSingle,
+    'message.markRead': desktopTarget && !(selectedEmail && selectedEmailKeys.size === 0 && selectedRowEmails.every((e) => e.keywords?.$seen)),
+    'message.markUnread': desktopTarget && !(selectedEmail && selectedEmailKeys.size === 0 && selectedRowEmails.every((e) => !e.keywords?.$seen)),
+    // Checked: the shell says "Remove star".
+    'message.star': desktopMulti
+      ? { enabled: desktopTarget && !isScheduledView, checked: selectionAllStarred }
+      : { enabled: desktopSingle, checked: desktopSingle && !!selectedEmail?.keywords?.$flagged },
+    'message.move': desktopTarget && desktopMayRemove,
+    'message.archive': desktopTarget && archiveActionEnabled && desktopMayRemove,
+    'message.spam': desktopTarget && desktopMayRemove,
+    'message.delete': desktopTarget && desktopMayRemove,
+    'message.openWindow': desktopSingle && !!openEmailInWindow,
+    'go.sent': true,
+    'go.drafts': true,
+    'go.nextMessage': !showComposer,
+    'go.previousMessage': !showComposer,
+    'go.nextUnread': !showComposer,
+  }, isAuthenticated && !isEmbedded);
+
+  return { replyHandlersRef, openEmailInWindow };
+}
