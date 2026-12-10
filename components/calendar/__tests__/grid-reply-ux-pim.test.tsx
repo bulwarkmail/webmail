@@ -188,5 +188,8 @@ describe('CalendarAgendaView invitations', () => {
     const reply = screen.getByRole('button', { name: 'reply' });
     fireEvent.click(reply);
     expect(onReplyEvent).toHaveBeenCalledWith(reply, event);
+    // "Reply" says it already: the words beside the title left a phone four letters of it.
+    expect(screen.queryByText('status_needs_action')).toBeNull();
+    expect(screen.getByText('status_tentative')).toBeInTheDocument();
   });
 });

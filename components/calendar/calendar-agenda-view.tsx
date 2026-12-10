@@ -315,7 +315,8 @@ export function CalendarAgendaView({
                   onContextMenu={onContextMenuEvent ? (e) => onContextMenuEvent(e, ev) : undefined}
                   className={cn(
                     "w-full flex flex-wrap min-[30rem]:flex-nowrap items-start gap-x-3 gap-y-0.5 px-2 rounded-md hover:bg-muted/60 transition-colors text-start",
-                    replyState === "needs-action" && onReplyEvent && "pe-24",
+                    // On a phone "Reply" sits on the time's own line and leaves the title its width.
+                    replyState === "needs-action" && onReplyEvent && "min-[30rem]:pe-24",
                   )}
                   style={{ paddingBlock: 'var(--density-item-py)' }}
                 >
@@ -349,7 +350,8 @@ export function CalendarAgendaView({
                       <span dir="auto" className={cn("text-sm font-medium truncate", isInactive && "line-through text-muted-foreground")} title={ev.title || t("events.no_title")}>
                         {ev.title || t("events.no_title")}
                       </span>
-                      {replyState && (
+                      {/* "Reply" says an invitation is open; only "Maybe" needs words. */}
+                      {replyState && !(replyState === "needs-action" && onReplyEvent) && (
                         <span className="ms-2 flex-shrink-0 text-xs text-muted-foreground">
                           {tEvent(replyState === "tentative" ? "status_tentative" : "status_needs_action")}
                         </span>
