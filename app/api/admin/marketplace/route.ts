@@ -15,7 +15,6 @@ import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
 import type { InstallRecord } from '@/lib/admin/extension-history';
 import {
-  EXTENSION_ID_RE,
   EXTENSION_VERSION_RE,
   ExtensionPackageError,
   readPluginPackage,
@@ -58,6 +57,7 @@ import {
 import { createHash } from 'node:crypto';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { readJsonBody } from '@/lib/api/json-body';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { invalidJsonBody } from '@/lib/api/responses';
 
 /** Query parameters the UI may pass on to the directory's list endpoint. */

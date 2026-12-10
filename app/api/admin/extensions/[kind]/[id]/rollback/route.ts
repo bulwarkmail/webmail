@@ -8,7 +8,7 @@ import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
 import { CREDENTIAL_HEADER_NAMES, unlistedCredentialHeaders } from '@/lib/plugin-secrets/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
-import { EXTENSION_ID_RE } from '@/lib/extension-package';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import {
   anyGrants,

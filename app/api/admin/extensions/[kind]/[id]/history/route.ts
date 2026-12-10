@@ -3,7 +3,7 @@ import { requireAdminAuth } from '@/lib/admin/session';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { listHistory } from '@/lib/admin/extension-history';
 import { getPlugin, getTheme } from '@/lib/admin/plugin-registry';
-import { EXTENSION_ID_RE } from '@/lib/extension-package';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { internalServerError } from '@/lib/api/responses';
 
 function parseKind(value: string): 'plugin' | 'theme' | null {
