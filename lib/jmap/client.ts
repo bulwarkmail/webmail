@@ -5131,7 +5131,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const result = await contacts.setAddressBooks(this.transport, accountId, {
       destroy: [addressBookId],
       ...(options?.removeContents ? { onDestroyRemoveContents: true } : {}),
-    }, { onError: 'empty', empty: null });
+    }, { onError: 'throw', message: "Failed to delete address book", serverReason: true, ifUnanswered: null });
     if (result?.notDestroyed?.[addressBookId]) {
       const err = result.notDestroyed[addressBookId];
       throw new Error(err.description || "Failed to delete address book");

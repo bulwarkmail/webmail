@@ -1292,7 +1292,12 @@ exports[`JMAPClient requests, server mode errnodesc > deleteAddressBook 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -9228,7 +9233,12 @@ exports[`JMAPClient requests, server mode error > deleteAddressBook 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "AddressBook/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -77833,7 +77843,12 @@ exports[`JMAPClient requests, server mode seterror > deleteAddressBook 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "AddressBook/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
