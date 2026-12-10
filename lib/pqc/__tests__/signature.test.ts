@@ -1,0 +1,138 @@
+/**
+ * The composite signature: every implementation verifies what every other
+ * signed, and nothing short of both halves over the right message, key and
+ * context verifies.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeWith, generateCompositeKeyPair, signComposite, verifyComposite } from '../signature';
+import { HALVES, nativeRequirement } from './implementations';
+
+nativeRequirement();
+
+const MESSAGE = new TextEncoder().encode('bundle bytes');
+const SPLIT_KEY = 1952;
+const SPLIT_SIGNATURE = 3309;
+
+function flipped(bytes: Uint8Array, index: number): Uint8Array {
+  const copy = new Uint8Array(bytes);
+  copy[index] ^= 0x01;
+  return copy;
+}
+
+describe('across implementations', () => {
+  for (const signer of HALVES) {
+    for (const verifier of HALVES) {
+      it(`${signer.name} signs, ${verifier.name} verifies`, async () => {
+        const secretKey = crypto.getRandomValues(new Uint8Array(64));
+        const publicKey = await compositeWith(signer.halves).publicKey(secretKey);
+        expect(publicKey).toEqual(await compositeWith(verifier.halves).publicKey(secretKey));
+        const signature = await compositeWith(signer.halves).sign(secretKey, MESSAGE, new Uint8Array([7]));
+        expect(await compositeWith(verifier.halves).verify(publicKey, MESSAGE, signature, new Uint8Array([7]))).toBe(true);
+      });
+    }
+  }
+});
+
+describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refused, %s', (_name, halves) => {
+  const scheme = compositeWith(halves);
+  const keys = (async () => {
+    const secretKey = crypto.getRandomValues(new Uint8Array(64));
+    const publicKey = await scheme.publicKey(secretKey);
+    return { secretKey, publicKey, signature: await scheme.sign(secretKey, MESSAGE) };
+  })();
+
+  it('a good signature verifies (so the refusals below are about the change)', async () => {
+    const { publicKey, signature } = await keys;
+    expect(await scheme.verify(publicKey, MESSAGE, signature)).toBe(true);
+  });
+
+  it('a byte flipped in the ML-DSA half', async () => {
+    const { publicKey, signature } = await keys;
+    for (const index of [0, 1000, SPLIT_SIGNATURE - 1]) expect(await scheme.verify(publicKey, MESSAGE, flipped(signature, index))).toBe(false);
+  });
+
+  it('a byte flipped in the Ed25519 half', async () => {
+    const { publicKey, signature } = await keys;
+    for (const index of [SPLIT_SIGNATURE, SPLIT_SIGNATURE + 40, COMPOSITE_SIGNATURE_BYTES - 1]) expect(await scheme.verify(publicKey, MESSAGE, flipped(signature, index))).toBe(false);
+  });
+
+  it('a byte flipped in either half of the public key', async () => {
+    const { publicKey, signature } = await keys;
+    expect(await scheme.verify(flipped(publicKey, 5), MESSAGE, signature)).toBe(false);
+    expect(await scheme.verify(flipped(publicKey, SPLIT_KEY + 5), MESSAGE, signature)).toBe(false);
+  });
+
+  it('either half alone, zeroed or cut off', async () => {
+    const { publicKey, signature } = await keys;
+    const noMlDsa = new Uint8Array(signature);
+    noMlDsa.fill(0, 0, SPLIT_SIGNATURE);
+    const noEd = new Uint8Array(signature);
+    noEd.fill(0, SPLIT_SIGNATURE);
+    expect(await scheme.verify(publicKey, MESSAGE, noMlDsa)).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, noEd)).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, signature.subarray(SPLIT_SIGNATURE))).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, signature.subarray(0, SPLIT_SIGNATURE))).toBe(false);
+    expect(await scheme.verify(publicKey.subarray(SPLIT_KEY), MESSAGE, signature)).toBe(false);
+  });
+
+  it('the Ed25519 half stripped out and presented as a plain `ed25519` signature', async () => {
+    const { publicKey, signature } = await keys;
+    // The half signs M' (prefix, label, SHA-512 of the message), never the message itself.
+    expect(ed25519.verify(signature.subarray(SPLIT_SIGNATURE), MESSAGE, publicKey.subarray(SPLIT_KEY))).toBe(false);
+  });
+
+  it('the ML-DSA half stripped out and presented as a plain ML-DSA-65 signature', async () => {
+    const { publicKey, signature } = await keys;
+    expect(ml_dsa65.verify(signature.subarray(0, SPLIT_SIGNATURE), MESSAGE, publicKey.subarray(0, SPLIT_KEY))).toBe(false);
+  });
+
+  it('halves made for another composite label', async () => {
+    const { secretKey, publicKey } = await keys;
+    // A signature over M' with the label of another composite algorithm, made with the same keys.
+    const label = new TextEncoder().encode('COMPSIG-MLDSA65-ECDSA-P256-SHA512');
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-512', MESSAGE));
+    const m = new Uint8Array([...new TextEncoder().encode('CompositeAlgorithmSignatures2025'), ...label, 0, ...digest]);
+    const forged = new Uint8Array([
+      ...(await halves.mldsa.sign(secretKey.subarray(0, 32), m, label)),
+      ...(await halves.ed25519.sign(secretKey.subarray(32), m, new Uint8Array(0))),
+    ]);
+    expect(await scheme.verify(publicKey, MESSAGE, forged)).toBe(false);
+  });
+
+  it('another message, another context, another key', async () => {
+    const { publicKey, signature } = await keys;
+    expect(await scheme.verify(publicKey, new TextEncoder().encode('bundle bytes!'), signature)).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, signature, new Uint8Array([1]))).toBe(false);
+    const other = await scheme.publicKey(crypto.getRandomValues(new Uint8Array(64)));
+    expect(await scheme.verify(other, MESSAGE, signature)).toBe(false);
+  });
+
+  it('wrong lengths and a context over 255 bytes, without throwing', async () => {
+    const { publicKey, signature } = await keys;
+    expect(await scheme.verify(publicKey, MESSAGE, new Uint8Array([...signature, 0]))).toBe(false);
+    expect(await scheme.verify(new Uint8Array([...publicKey, 0]), MESSAGE, signature)).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, signature, new Uint8Array(256))).toBe(false);
+  });
+});
+
+describe('the loaded implementation', () => {
+  it('makes, signs and verifies with the sizes RFC 10073 gives', async () => {
+    const { publicKey, secretKey } = await generateCompositeKeyPair();
+    expect(publicKey.length).toBe(COMPOSITE_PUBLIC_KEY_BYTES);
+    expect(secretKey.length).toBe(64);
+    const signature = await signComposite(secretKey, MESSAGE);
+    expect(signature.length).toBe(COMPOSITE_SIGNATURE_BYTES);
+    expect(await verifyComposite(publicKey, MESSAGE, signature)).toBe(true);
+    expect(await verifyComposite(publicKey, MESSAGE, flipped(signature, 10))).toBe(false);
+  });
+
+  it('signs hedged: two signatures of the same message differ', async () => {
+    const { secretKey } = await generateCompositeKeyPair();
+    const first = await signComposite(secretKey, MESSAGE);
+    const second = await signComposite(secretKey, MESSAGE);
+    expect(first.subarray(0, SPLIT_SIGNATURE)).not.toEqual(second.subarray(0, SPLIT_SIGNATURE));
+  });
+});
