@@ -165,6 +165,24 @@ describe('the rule list', () => {
   });
 });
 
+describe('out of office on the filters page', () => {
+  it('says it is on and leads to its page, as a row and not a box', () => {
+    const changes: unknown[] = [];
+    const listen = (e: Event) => changes.push((e as CustomEvent).detail);
+    window.addEventListener('settings-tab-change', listen);
+    showSettings([], { vacationSettings: { isEnabled: true } });
+    expect(screen.getByText('vacation_active')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /vacation_configure/ }));
+    window.removeEventListener('settings-tab-change', listen);
+    expect(changes).toEqual(['vacation']);
+  });
+
+  it('says nothing while it is off', () => {
+    showSettings([], { vacationSettings: { isEnabled: false } });
+    expect(screen.queryByText('vacation_active')).toBeNull();
+  });
+});
+
 describe('the raw Sieve editor button', () => {
   it('is hidden while the advanced settings are off', () => {
     showSettings();
