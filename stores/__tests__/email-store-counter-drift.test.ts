@@ -174,3 +174,21 @@ describe('a conversation marked read', () => {
 });
 
 afterEach(() => clearAllHooks());
+
+describe('marking a folder read while another login is browsed', () => {
+  it('clears the unread count of that login’s folder, not the active login’s namesake', async () => {
+    show([]);
+    const other = { ...makeClient(), markMailboxAsRead: vi.fn().mockResolvedValue(3), getTagCounts: vi.fn().mockResolvedValue({}) } as unknown as IJMAPClient;
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? other : undefined),
+    } as never);
+    useEmailStore.setState({
+      viewingAccountId: 'login-b',
+      accountMailboxes: { 'login-b': [folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })] },
+    });
+    await useEmailStore.getState().markMailboxAsRead(client, 'inbox');
+    const s = useEmailStore.getState();
+    expect(s.accountMailboxes['login-b'][0].unreadEmails).toBe(0);
+    expect(counters('inbox')).toEqual([3, 2, 3, 2]);
+  });
+});

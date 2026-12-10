@@ -50,7 +50,7 @@ import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
 import { NO_SELECTION, dropFromSelection, nextSelectedAfterRemoval, setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords, withoutRows } from "@/stores/email/row-patches";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, countOut, movedCounts, readCounts, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, countOut, movedCounts, patchViewedFolders, readCounts, shiftCounts } from "@/stores/email/counters";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
   openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached, type UnreadSection,
@@ -5385,10 +5385,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         totalEmails: Math.max(0, mb.totalEmails - leaving.length),
         unreadEmails: Math.max(0, mb.unreadEmails - unread),
       };
-      const inViewingList = !!state.viewingAccountId && !!state.accountMailboxes[state.viewingAccountId];
-      const counters = inViewingList
-        ? { accountMailboxes: { ...state.accountMailboxes, [state.viewingAccountId!]: state.accountMailboxes[state.viewingAccountId!].map(adjust) } }
-        : { mailboxes: state.mailboxes.map(adjust) };
+      const counters = patchViewedFolders(state, adjust);
 
       // The open message moves on to its neighbour, as after a move.
       let selectedEmail = state.selectedEmail;
@@ -8739,11 +8736,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // and zero-out the mailbox unread counter.
       set((state) => ({
         ...withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword('$seen', true)),
-        mailboxes: state.mailboxes.map(mb =>
-          mb.id === mailboxId
-            ? { ...mb, unreadEmails: 0, unreadThreads: 0 }
-            : mb
-        ),
+        // In the folder list of the login on screen, the one the folder is from.
+        ...patchViewedFolders(state, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
       }));
 
       // Tag counts are refetched here rather than adjusted with a local delta
