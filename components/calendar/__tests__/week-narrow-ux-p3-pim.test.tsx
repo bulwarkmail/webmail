@@ -5,7 +5,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { Calendar } from '@/lib/jmap/types';
 
 // pim-p3-13: at 800px the week's seven columns turned overlapping events
-// into 30px slivers. A pane under 1000px shows three days a page, as Google
+// into 30px slivers. A pane under 900px shows three days a page, as Google
 // Calendar does; a toggle in the corner brings back the whole week.
 
 const calendars = [{ id: 'cal-1', name: 'Work', color: '#123456' }] as unknown as Calendar[];
@@ -41,7 +41,7 @@ describe('Week view in a narrow pane', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows three days a page under 1000px, and the whole week on demand', () => {
+  it('shows three days a page under 900px, and the whole week on demand', () => {
     renderAt(800);
     expect(columnWidth()).toBeCloseTo((800 - 56) / 3);
     const toggle = screen.getByRole('button', { name: 'week_all_days' });
@@ -50,6 +50,14 @@ describe('Week view in a narrow pane', () => {
     expect(useSettingsStore.getState().calendarNarrowWeekAllDays).toBe(true);
     expect(columnWidth()).toBeCloseTo((800 - 56) / 7);
     expect(screen.getByRole('button', { name: 'week_all_days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // A 1280px window with the sidebar open: the week view showed three days
+  // under a title naming seven.
+  it('keeps seven days in the pane of a 1280px window with the sidebar', () => {
+    renderAt(968);
+    expect(columnWidth()).toBeCloseTo((968 - 56) / 7);
+    expect(screen.queryByRole('button', { name: 'week_all_days' })).toBeNull();
   });
 
   it('keeps seven days and no toggle in a wide pane', () => {

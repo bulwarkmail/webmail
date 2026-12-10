@@ -75,9 +75,10 @@ const MOBILE_COL_WIDTH = 120;
 /**
  * A pane narrower than this shows three days a page, unless the user asked
  * for the whole week: seven columns there turned overlapping events into
- * 30px slivers (pim-p3-13).
+ * 30px slivers (pim-p3-13). A 1280px window with the sidebar open leaves
+ * about 970px, which still fits the whole week.
  */
-const COMPACT_WEEK_BELOW = 1000;
+const COMPACT_WEEK_BELOW = 900;
 const COMPACT_WEEK_DAYS = 3;
 const MIN_COL_WIDTH = 80;
 
