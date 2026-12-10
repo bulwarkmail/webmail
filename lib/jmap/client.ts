@@ -12,11 +12,9 @@ import { isLocalBlobId } from '@/lib/store/outbox/items';
 import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { PushSubscription } from "./core/push-subscriptions";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
-import type { ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
-import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
-import { textConditions, textFilter } from "./search-utils";
-import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
-import { batched, itemsPerRequest } from "./core/request-limits";
+import type { ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
+import { textFilter } from "./search-utils";
+import { batched } from "./core/request-limits";
 import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
 import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
@@ -24,13 +22,14 @@ import { sanitizeDisplayName } from "@/lib/rfc5322-mailbox";
 import { PartialAccountsError } from "./partial-accounts";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
-import { isServerSetKeyword } from "./server-keywords";
 import { PrincipalsRequestError } from "./principals-error";
 import { type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
 import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import type { ClientHost } from "./client-host";
+import { KeywordSteps } from "./mail-keywords";
+import { MailSearchSteps } from "./mail-search";
 import { MailListSteps } from "./mail-lists";
 import { MailboxSteps } from "./mailboxes";
 import { FileSteps } from "./files";
@@ -48,7 +47,7 @@ import * as pushSubscriptions from "./core/push-subscriptions";
 import { scopedId, scopedKeys } from "./scoped-ids";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
 import { CONTACTS_CAPABILITY, type JmapMethodCall, type JmapResponse, type JmapSession } from "./core/protocol";
-import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
+import { answerAt, answerFor, assertSetSucceeded, methodErrorOf, requireResult, resultOf } from "./core/calls";
 
 import { type FileNameRules } from "@/lib/file-name-rules";
 import { type SortLevel } from "@/lib/message-list-order";
@@ -60,7 +59,6 @@ import { toStorageQuota, type StorageQuota } from "@/lib/quota";
 import { type MessagePriority } from "@/lib/message-priority";
 import { type CalendarSetError } from "./calendar-wire";
 import { type SubmissionSendOptions, generateMessageId, sendMethodErrors } from "./email-submission";
-import { DEFAULT_KEYWORD_SCAN_LIMIT, EMAIL_LIST_PROPERTIES, KEYWORDS_CAPABILITY, applyListAuthenticationResults, computeHasMore, namespaceMailboxIds } from "./email-list";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { icsDateLine, imipCalendar } from "./imip";
 
@@ -214,8 +212,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   // Accounts whose server refused a blobId in ContactCard media although the
   // capability suggested it takes one; see supportsContactBlobMedia.
   private contactBlobMediaRejected = new Set<string>();
-  private readonly searchMerge = new LocalSearchMerge();
-  private readonly paletteSearchMerge = new LocalSearchMerge({ graceMs: 200 });
+  private readonly search = new MailSearchSteps(this.host);
 
   /** A client that answers from this device only, from a session kept with the offline data (#523). */
   static fromOfflineSession(serverUrl: string, username: string, session: unknown): JMAPClient {
@@ -336,118 +333,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.lists.getEmailsInMailbox(mailboxId);
   }
 
-  async getTagCounts(tagIds: string[], accountId?: string, excludeMailboxIds?: string[]): Promise<Record<string, { total: number; unread: number }>> {
-    if (tagIds.length === 0) return {};
-    const result: Record<string, { total: number; unread: number }> = {};
-    const targetAccountId = accountId || this.accountId;
-    if (this.countsKeywords(targetAccountId)) {
-      const counted = await this.getTagCountsFromKeywords(tagIds, targetAccountId);
-      if (counted) return counted;
-    }
-    const exclusion = excludeMailboxIds && excludeMailboxIds.length > 0
-      ? [{ inMailboxOtherThan: excludeMailboxIds }]
-      : [];
+  private readonly keywords = new KeywordSteps(this.host);
 
-    const CALLS_PER_TAG = 2;
-    const perRequest = itemsPerRequest(this.getMaxCallsInRequest(), CALLS_PER_TAG);
-    // A count the server didn't give fails the call: read as 0 it showed a
-    // wrong zero, while every caller keeps the count it had on a failure.
-    let refused: JmapErrorInfo | undefined;
-
-    for (const batch of batched(tagIds, perRequest)) {
-      try {
-        const methodCalls: JmapMethodCall[] = [];
-        for (let i = 0; i < batch.length; i++) {
-          const keyword = `$label:${batch[i]}`;
-          // Total count for this tag
-          methodCalls.push(["Email/query", {
-            accountId: targetAccountId,
-            filter: exclusion.length > 0
-              ? { operator: "AND", conditions: [{ hasKeyword: keyword }, ...exclusion] }
-              : { hasKeyword: keyword },
-            // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
-            limit: 1,
-            calculateTotal: true,
-          }, `total_${i}`]);
-          // Unread count for this tag
-          methodCalls.push(["Email/query", {
-            accountId: targetAccountId,
-            filter: {
-              operator: "AND",
-              conditions: [
-                { hasKeyword: keyword },
-                { notKeyword: KEYWORD_SEEN },
-                ...exclusion,
-              ],
-            },
-            // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
-            limit: 1,
-            calculateTotal: true,
-          }, `unread_${i}`]);
-        }
-
-        const response = await this.request(methodCalls);
-
-        for (let i = 0; i < batch.length; i++) {
-          const totalResp = resultOf(answerAt(response, i * 2), "Email/query");
-          const unreadResp = resultOf(answerAt(response, i * 2 + 1), "Email/query");
-          if (!totalResp || !unreadResp) {
-            refused ??= methodErrorOf(answerAt(response, totalResp ? i * 2 + 1 : i * 2)) ?? {};
-            continue;
-          }
-          result[batch[i]] = {
-            total: totalResp.total ?? 0,
-            unread: unreadResp.total ?? 0,
-          };
-        }
-      } catch (error) {
-        console.error('Failed to get tag counts:', error);
-      }
-    }
-
-    if (refused) throw jmapError(`Failed to get tag counts: ${refused.description || refused.type || 'no answer'}`, refused);
-    return result;
-  }
-
-  /** Whether the server reports every keyword's total and unread in Keyword/get. */
-  private countsKeywords(accountId: string): boolean {
-    const capability = this.capabilities[KEYWORDS_CAPABILITY] as { supportsCounts?: unknown } | undefined;
-    return capability?.supportsCounts === true && this.hasAccountCapability(KEYWORDS_CAPABILITY, accountId);
-  }
-
-  /**
-   * Tag counts read from the server's own keyword counters: one Keyword/get
-   * for every tag, where the query path costs two Email/query per tag.
-   *
-   * The counters cover the whole account, so `excludeMailboxIds` (#1156) is
-   * not applied: a server that counts keywords answers for its own notion of
-   * a tag's messages, and a gateway that maps tags to provider labels reports
-   * the numbers the provider shows for the label. Returns null when the call
-   * fails, so the caller can fall back to querying.
-   */
-  private async getTagCountsFromKeywords(
-    tagIds: string[],
-    accountId: string,
-  ): Promise<Record<string, { total: number; unread: number }> | null> {
-    try {
-      const response = await this.request(
-        [["Keyword/get", { accountId, ids: tagIds.map((id) => `$label:${id}`) }, "0"]],
-        ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
-      );
-      const result = resultOf(answerAt(response), 'Keyword/get');
-      if (!Array.isArray(result?.list)) return null;
-      // Keywords are case-insensitive (RFC 8621 4.1.1).
-      const byId = new Map((result.list as KeywordInfo[]).map((k) => [k.id.toLowerCase(), k]));
-      const counts: Record<string, { total: number; unread: number }> = {};
-      for (const id of tagIds) {
-        const keyword = byId.get(`$label:${id}`.toLowerCase());
-        counts[id] = { total: keyword?.total ?? 0, unread: keyword?.unread ?? 0 };
-      }
-      return counts;
-    } catch (error) {
-      console.error('Failed to get tag counts from Keyword/get:', error);
-      return null;
-    }
+  getTagCounts(tagIds: string[], accountId?: string, excludeMailboxIds?: string[]): Promise<Record<string, { total: number; unread: number }>> {
+    return this.keywords.getTagCounts(tagIds, accountId, excludeMailboxIds);
   }
 
   /**
@@ -474,70 +363,14 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * it stops at the first failed page instead of retrying - a scan that ends
    * early is reported as incomplete, which is exactly what it is.
    */
-  async discoverKeywords(options?: {
+  discoverKeywords(options?: {
     limit?: number;
     onProgress?: (scanned: number, total: number) => void;
     signal?: AbortSignal;
     /** Another account of this login, e.g. a group account (default: the own one). */
     accountId?: string;
   }): Promise<{ keywords: Record<string, number>; scanned: number; total: number; complete: boolean }> {
-    const accountId = options?.accountId || this.accountId;
-    const cap = Math.max(0, options?.limit ?? DEFAULT_KEYWORD_SCAN_LIMIT);
-    const pageSize = Math.max(1, Math.min(500, this.getMaxObjectsInGet()));
-    const keywords: Record<string, number> = {};
-    let scanned = 0;
-    let total = 0;
-    let complete = false;
-
-    while (scanned < cap) {
-      if (options?.signal?.aborted) break;
-
-      try {
-        const response = await this.request([
-          ["Email/query", {
-            accountId,
-            sort: [{ property: "receivedAt", isAscending: false }],
-            limit: Math.min(pageSize, cap - scanned),
-            position: scanned,
-            calculateTotal: scanned === 0,
-          }, "0"],
-          ["Email/get", {
-            accountId,
-            "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
-            properties: ["keywords"],
-          }, "1"],
-        ]);
-
-        const queryResponse = answerAt(response, 0)?.[1];
-        const getResponse = answerAt(response, 1)?.[1];
-        const ids: string[] = queryResponse?.ids || [];
-        if (scanned === 0) total = queryResponse?.total ?? 0;
-
-        const list = (getResponse?.list || []) as Array<{ keywords?: Record<string, boolean> }>;
-        for (const email of list) {
-          for (const [keyword, isSet] of Object.entries(email.keywords || {})) {
-            if (isSet) keywords[keyword] = (keywords[keyword] ?? 0) + 1;
-          }
-        }
-
-        // Page by what the query returned, not by what the get did: a message
-        // destroyed between the two lands in `notFound` and would otherwise
-        // shift every later page by one and skip a message per gap.
-        scanned += ids.length;
-        options?.onProgress?.(scanned, Math.max(total, scanned));
-
-        // A short page is the end of the list, however much `total` claimed.
-        if (ids.length === 0 || ids.length < Math.min(pageSize, cap - (scanned - ids.length))) {
-          complete = true;
-          break;
-        }
-      } catch (error) {
-        console.error('Failed to scan keywords:', error);
-        break;
-      }
-    }
-
-    return { keywords, scanned, total: Math.max(total, scanned), complete };
+    return this.keywords.discoverKeywords(options);
   }
 
   /**
@@ -548,53 +381,12 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * Servers without the capability retain the existing message walk as a
    * transparent fallback.
    */
-  async getKeywords(options?: {
+  getKeywords(options?: {
     limit?: number;
     onProgress?: (scanned: number, total: number) => void;
     signal?: AbortSignal;
   }): Promise<KeywordDiscoveryResult> {
-    const supportsKeywordGet =
-      this.hasCapability(KEYWORDS_CAPABILITY) &&
-      this.hasAccountCapability(KEYWORDS_CAPABILITY);
-
-    if (!supportsKeywordGet) {
-      const scan = await this.discoverKeywords(options);
-      // Stalwart 1.0 sets an attachment keyword on every message; it is not a
-      // label anyone applied.
-      const keywords = Object.fromEntries(
-        Object.entries(scan.keywords).filter(([id]) => !isServerSetKeyword(id)),
-      );
-      const labels: KeywordInfo[] = Object.entries(keywords).map(([id, total]) => ({
-        id,
-        name: id.startsWith('$label:') ? id.slice('$label:'.length) : id,
-        color: null,
-        total,
-        unread: 0,
-        isProviderLabel: false,
-        source: 'message',
-      }));
-      return { ...scan, keywords, labels };
-    }
-
-    if (options?.signal?.aborted) {
-      return { keywords: {}, labels: [], scanned: 0, total: 0, complete: false };
-    }
-
-    const response = await this.request(
-      [["Keyword/get", { accountId: this.accountId }, "0"]],
-      ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
-    );
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== 'Keyword/get' || !Array.isArray(result?.list)) {
-      const description = typeof result?.description === 'string' ? `: ${result.description}` : '';
-      throw new Error(`JMAP Keyword/get failed${description}`);
-    }
-
-    const labels = (result.list as KeywordInfo[]).map((item) => ({ ...item }));
-    const keywords = Object.fromEntries(labels.map((item) => [item.id, item.total]));
-    const total = typeof result.totalEmails === 'number' ? result.totalEmails : 0;
-    options?.onProgress?.(total, total);
-    return { keywords, labels, scanned: total, total, complete: true };
+    return this.keywords.getKeywords(options);
   }
 
   /**
@@ -604,50 +396,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * resolved FilterCondition/FilterOperator (null = no extra condition, i.e.
    * all unread in the mailbox).
    */
-  async getCategoryUnreadCounts(
-    mailboxId: string,
-    tabs: Array<{ id: string; filter: Record<string, unknown> | null }>,
-    accountId?: string,
-  ): Promise<Record<string, number>> {
-    if (tabs.length === 0) return {};
-    const targetAccountId = accountId || this.accountId;
-    const result: Record<string, number> = {};
-    // As in getTagCounts: a count the server didn't give fails the call.
-    let refused: JmapErrorInfo | undefined;
-
-    for (const batch of batched(tabs, this.getMaxCallsInRequest())) {
-      try {
-        const methodCalls: JmapMethodCall[] = batch.map((tab, i) => {
-          const conditions: Record<string, unknown>[] = [
-            { inMailbox: mailboxId },
-            { notKeyword: KEYWORD_SEEN },
-          ];
-          if (tab.filter) conditions.push(tab.filter);
-          return ["Email/query", {
-            accountId: targetAccountId,
-            filter: { operator: "AND", conditions },
-            // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
-            limit: 1,
-            calculateTotal: true,
-          }, `tab_${i}`];
-        });
-
-        const response = await this.request(methodCalls);
-        for (let i = 0; i < batch.length; i++) {
-          const counted = resultOf(answerAt(response, i), "Email/query");
-          if (!counted) {
-            refused ??= methodErrorOf(answerAt(response, i)) ?? {};
-            continue;
-          }
-          result[batch[i].id] = counted.total ?? 0;
-        }
-      } catch (error) {
-        console.error('Failed to get category tab counts:', error);
-      }
-    }
-
-    if (refused) throw jmapError(`Failed to get category tab counts: ${refused.description || refused.type || 'no answer'}`, refused);
-    return result;
+  getCategoryUnreadCounts(mailboxId: string, tabs: Array<{ id: string; filter: Record<string, unknown> | null }>, accountId?: string): Promise<Record<string, number>> {
+    return this.keywords.getCategoryUnreadCounts(mailboxId, tabs, accountId);
   }
 
   getEmail(emailId: string, accountId?: string): Promise<Email | null> {
@@ -770,127 +520,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     mail.assertEmailSetBatchesSucceeded(responses, batches, "update keywords", requestError);
   }
 
-  async migrateKeyword(oldKeyword: string, newKeyword: string): Promise<KeywordMigration> {
-    // Query all email IDs that have the old keyword
-    const seen = new Set<string>();
-    const allIds: string[] = [];
-    let position = 0;
-    const batchSize = 100;
-    // Positions only line up within one queryState (RFC 8620 section 5.5).
-    // Mail arriving mid-walk shifts every later page, so a changed state
-    // restarts the walk - bounded, since a busy mailbox could change forever.
-    let queryState: string | undefined;
-    let restarts = 0;
-    const maxRestarts = 3;
-
-    while (true) {
-      const response = await this.request([
-        ["Email/query", {
-          accountId: this.accountId,
-          filter: { hasKeyword: oldKeyword },
-          limit: batchSize,
-          position,
-        }, "0"],
-      ]);
-
-      const [queryMethod, queryResult] = answerAt(response) ?? [];
-      if (queryMethod === "error") {
-        // Reading a refusal as "no messages carry the tag" would report a
-        // clean migration of mail that still has the old keyword.
-        throw new Error(queryResult?.description || "Failed to list emails with the keyword");
-      }
-      const state = queryResult?.queryState as string | undefined;
-      if (queryState === undefined) {
-        queryState = state;
-      } else if (state !== undefined && state !== queryState) {
-        if (restarts >= maxRestarts) {
-          // Carrying on would mix ids from states that no longer agree, and
-          // retagging a message the tag has since been taken off is worse than
-          // not retagging at all. Nothing has been written yet, so this is a
-          // clean failure the caller can simply repeat.
-          throw new Error("The mailbox kept changing while listing the messages to retag");
-        }
-        restarts++;
-        queryState = state;
-        seen.clear();
-        allIds.length = 0;
-        position = 0;
-        continue;
-      }
-
-      const ids: string[] = queryResult?.ids || [];
-      const fresh = ids.filter(id => !seen.has(id));
-      for (const id of fresh) seen.add(id);
-      allIds.push(...fresh);
-
-      // A server may return fewer ids than the limit asked for (RFC 8620
-      // section 5.5 lets it clamp), so a short page does not end the walk.
-      // A page carrying nothing new under an unchanged state does: the walk
-      // is not advancing, and continuing would loop for as long as the server
-      // keeps answering. Position counts the server's own page, not the ids
-      // this walk had not seen before.
-      if (fresh.length === 0) break;
-      position += ids.length;
-    }
-
-    if (allIds.length === 0) return { migrated: 0, refused: 0 };
-
-    // Batch update: remove old keyword, add new keyword using per-property patches
-    let migrated = 0;
-    let refusals = 0;
-    // A whole batch the server refused to take: it will not take the next one
-    // either. A single message it refused: the rest of the mail is unaffected,
-    // and only the reason is worth keeping.
-    let stopped: Error | null = null;
-    let refusal: Error | null = null;
-    for (const batch of batched(allIds, this.getMaxObjectsInSet())) {
-      if (stopped) {
-        refusals += batch.length;
-        continue;
-      }
-
-      const update: Record<string, Record<string, boolean | null>> = {};
-      for (const id of batch) {
-        update[id] = {
-          [keywordPointer(oldKeyword)]: null,
-          [keywordPointer(newKeyword)]: true,
-        };
-      }
-
-      const response = await mail.sendEmailSet(this.transport, {
-        accountId: this.accountId,
-        update,
-      });
-
-      const [setMethod, setResult] = answerAt(response) ?? [];
-      if (setMethod === "error") {
-        stopped = new Error(setResult?.description || "Failed to migrate keyword");
-        refusals += batch.length;
-        continue;
-      }
-      // Email/set applies per message, so a refusal is never all-or-nothing:
-      // throwing here would abandon messages this very call already migrated.
-      // Report instead - a message deleted since the query (notFound) is
-      // nothing to report, any other refusal leaves the old keyword in place
-      // on mail the caller would otherwise treat as migrated.
-      const notUpdated = (setResult?.notUpdated || {}) as Record<string, { type?: string; description?: string }>;
-      const failed = Object.entries(notUpdated);
-      const refused = failed.filter(([, error]) => error?.type !== 'notFound');
-      if (refused.length > 0) {
-        debug.warn('keywords', 'Keyword migration refused for', refused.length, 'message(s):', refused[0][1]);
-        refusal = refusal || new Error(refused[0][1]?.description || refused[0][1]?.type || "Failed to migrate keyword");
-      }
-      refusals += refused.length;
-      migrated += batch.length - failed.length;
-    }
-
-    // Nothing moved: the caller must not rename the tag over messages that all
-    // kept the old keyword. Something moved: that is a partial migration the
-    // caller reports, not an error - the messages that did move are migrated
-    // and renaming the definition is what keeps them named.
-    if (migrated === 0 && (stopped || refusal)) throw (stopped || refusal) as Error;
-
-    return { migrated, refused: refusals };
+  migrateKeyword(oldKeyword: string, newKeyword: string): Promise<KeywordMigration> {
+    return this.keywords.migrateKeyword(oldKeyword, newKeyword);
   }
 
 
@@ -1532,217 +1163,12 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.mailboxes.deleteMailbox(mailboxId, accountId, options);
   }
 
-  async searchEmails(query: string, mailboxId?: string, accountId?: string, limit: number = 50, position: number = 0, options: SearchRequestOptions = {}): Promise<SearchEmailsResult> {
-    // The JMAP "text" filter searches from, to, cc, bcc, subject and body.
-    // Quoted phrases and `word*` prefixes go out as conditions of their
-    // own (see splitSearchText). inMailbox joins them in the same AND: a
-    // FilterOperator cannot also carry property keys.
-    const filter: Record<string, unknown> = mailboxId
-      ? { operator: "AND", conditions: [{ inMailbox: mailboxId }, ...textConditions(query)] }
-      : textFilter(query);
-    return this.searchWithLocal(filter, accountId, limit, position, options);
+  searchEmails(query: string, mailboxId?: string, accountId?: string, limit: number = 50, position: number = 0, options: SearchRequestOptions = {}): Promise<SearchEmailsResult> {
+    return this.search.searchEmails(query, mailboxId, accountId, limit, position, options);
   }
 
-  /**
-   * A search on the server, merged with what the local store finds (see
-   * search-merge.ts). Without a store for this client, or when the request
-   * would be answered on this device anyway, it's the server's answer alone.
-   */
-  private searchWithLocal(
-    filter: Record<string, unknown>,
-    accountId: string | undefined,
-    limit: number,
-    position: number,
-    options: SearchRequestOptions,
-  ): Promise<SearchEmailsResult> {
-    const server = (at: number) => this.serverSearch(filter, accountId, limit, at, options);
-    const hooks = getOfflineHooks();
-    const searchLocal = hooks?.searchLocal;
-    if (!searchLocal || this.offlineOnly || hooks.skipNetwork(this) || !filterHasTextTerms(filter)) {
-      return server(position);
-    }
-    const targetAccountId = accountId || this.accountId;
-    const merge = options.palette ? this.paletteSearchMerge : this.searchMerge;
-    return merge.run({
-      key: JSON.stringify([accountId ?? null, filter]),
-      limit,
-      position,
-      server,
-      local: async (at) => {
-        // No snippets here: excerpting every hit is the slow part, and most of
-        // them are the server's to show. See localSnippets.
-        const answer = await searchLocal.call(hooks, this, this.searchCalls(targetAccountId, filter, limit, at, true));
-        return answer ? this.searchResultFrom(answer as JmapResponse, accountId, limit, at) : null;
-      },
-      verify: (rows) => this.currentSearchRows(rows, filter, accountId),
-      localSnippets: async (ids) => {
-        if (!filterHasSnippetTerms(filter)) return null;
-        const answer = await searchLocal.call(hooks, this, [
-          ["SearchSnippet/get", { accountId: targetAccountId, filter: snippetFilterFor(filter), emailIds: ids }, "snippets"],
-        ]);
-        return answer ? this.searchSnippetsFrom(answer as JmapResponse) ?? null : null;
-      },
-      deferSnippets: options.deferSnippets,
-    });
-  }
-
-  /**
-   * The server's copies of rows only the local store found, without those it
-   * no longer has or has outside the filter's folders. The filter is checked
-   * before the ids get their shared-account namespace, since it has bare ones.
-   */
-  private async currentSearchRows(rows: Email[], filter: Record<string, unknown>, accountId: string | undefined): Promise<Email[]> {
-    const response = await this.request([
-      ["Email/get", {
-        accountId: accountId || this.accountId,
-        ids: rows.map((row) => row.id),
-        properties: [...EMAIL_LIST_PROPERTIES],
-      }, "0"],
-    ]);
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/get" || !result) throw new Error(methodErrorMessage(response, 'Failed to get emails'));
-    const list = applyListAuthenticationResults((result.list || []) as Email[])
-      .filter((email) => mailboxesFitFilter(filter, email.mailboxIds));
-    if (accountId && accountId !== this.accountId) namespaceMailboxIds(list, accountId);
-    return list;
-  }
-
-  private searchCalls(
-    targetAccountId: string,
-    filter: Record<string, unknown>,
-    limit: number,
-    position: number,
-    deferSnippets: boolean | undefined,
-  ): JmapMethodCall[] {
-    // Searching all folders with no criteria yields an empty FilterCondition,
-    // which servers reject; omit the key entirely to mean "no filter".
-    const hasFilter = Object.keys(filter).length > 0;
-    return [
-      ["Email/query", {
-        accountId: targetAccountId,
-        ...(hasFilter ? { filter } : {}),
-        sort: [{ property: "receivedAt", isAscending: false }],
-        limit,
-        position,
-        calculateTotal: true,
-      }, "0"],
-      ["Email/get", {
-        accountId: targetAccountId,
-        "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
-        properties: [...EMAIL_LIST_PROPERTIES],
-      }, "1"],
-      ...(deferSnippets ? [] : [this.searchSnippetCall(targetAccountId, hasFilter ? filter : undefined)]),
-    ];
-  }
-
-  private searchResultFrom(response: JmapResponse, accountId: string | undefined, limit: number, position: number): SearchEmailsResult {
-    assertQuerySucceeded(response, 'Search');
-
-    const queryResponse = answerAt(response)?.[1];
-    const emails = applyListAuthenticationResults((answerAt(response, 1)?.[1]?.list || []) as Email[]);
-    emails.sort((a: Email, b: Email) =>
-      new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()
-    );
-    const total = queryResponse?.total || 0;
-    const hasMore = computeHasMore(position, emails.length, total, limit);
-    attachSearchSnippets(emails, this.searchSnippetsFrom(response));
-
-    // Mirror getEmails: emails fetched from a delegated/shared account carry
-    // bare owner mailbox ids; namespace them to `${ownerId}:${id}` so they line
-    // up with the namespaced ids the store holds for shared mailboxes. The
-    // cross-account views (All mail / Unread / Starred) browse via
-    // advancedSearchEmails, so they need this too. (#281 V3)
-    if (accountId && accountId !== this.accountId) {
-      namespaceMailboxIds(emails, accountId);
-    }
-    return { emails, hasMore, total };
-  }
-
-  private async serverSearch(
-    filter: Record<string, unknown>,
-    accountId: string | undefined,
-    limit: number,
-    position: number,
-    options: SearchRequestOptions,
-  ): Promise<SearchEmailsResult> {
-    try {
-      const targetAccountId = accountId || this.accountId;
-      const hasFilter = Object.keys(filter).length > 0;
-      const response = await this.request(this.searchCalls(targetAccountId, filter, limit, position, options.deferSnippets));
-      const result = this.searchResultFrom(response, accountId, limit, position);
-      return { ...result, ...this.deferredSnippets(options, targetAccountId, hasFilter ? filter : undefined, result.emails) };
-    } catch (error) {
-      // Rethrow: an empty result would read as "No results found".
-      console.error('Search failed:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * The SearchSnippet/get call (RFC 8621 §5) chained onto a search request,
-   * or a Core/echo no-op when the filter has no term the server could
-   * highlight (a purely structural filter yields empty snippets). Reads the
-   * ids straight from the Email/query result, so it costs no extra round
-   * trip; a failure of this call alone leaves the results without snippets.
-   */
-  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): JmapMethodCall {
-    if (!filter || !filterHasSnippetTerms(filter)) {
-      return ["Core/echo", {}, "snippets"];
-    }
-    return ["SearchSnippet/get", {
-      accountId,
-      filter: snippetFilterFor(filter),
-      "#emailIds": { resultOf: "0", name: "Email/query", path: "/ids" },
-    }, "snippets"];
-  }
-
-  /**
-   * With `deferSnippets`, the snippets of a result page as a request of their
-   * own, already in flight. Chained onto the search they cost no round trip
-   * but hold the whole response back while the server excerpts every hit,
-   * several times longer than the query itself, so an interactive search
-   * lists its results first and highlights them when this resolves. Never
-   * rejects: a failure leaves the results without snippets, as it does when
-   * chained.
-   */
-  private deferredSnippets(
-    options: SearchRequestOptions,
-    accountId: string,
-    filter: Record<string, unknown> | undefined,
-    emails: Email[],
-  ): Pick<SearchEmailsResult, 'snippets'> {
-    if (!options.deferSnippets || emails.length === 0 || !filter || !filterHasSnippetTerms(filter)) return {};
-    const snippets = this.request([
-      ["SearchSnippet/get", {
-        accountId,
-        filter: snippetFilterFor(filter),
-        emailIds: emails.map((email) => email.id),
-      }, "snippets"],
-    ]).then((response) => this.searchSnippetsFrom(response)).catch((error) => {
-      debug.warn("jmap", "SearchSnippet/get failed:", error);
-      return undefined;
-    });
-    return { snippets };
-  }
-
-  /** The SearchSnippet list of a search response, if the call succeeded. */
-  private searchSnippetsFrom(response: JmapResponse): SearchSnippetResult[] | undefined {
-    for (const [method, result, callId] of response.methodResponses ?? []) {
-      if (callId === "snippets" && method === "SearchSnippet/get") {
-        return ((result as { list?: SearchSnippetResult[] })?.list) ?? undefined;
-      }
-    }
-    return undefined;
-  }
-
-  async advancedSearchEmails(
-    filter: Record<string, unknown>,
-    accountId?: string,
-    limit: number = 50,
-    position: number = 0,
-    options: SearchRequestOptions = {},
-  ): Promise<SearchEmailsResult> {
-    return this.searchWithLocal(filter, accountId, limit, position, options);
+  advancedSearchEmails(filter: Record<string, unknown>, accountId?: string, limit: number = 50, position: number = 0, options: SearchRequestOptions = {}): Promise<SearchEmailsResult> {
+    return this.search.advancedSearchEmails(filter, accountId, limit, position, options);
   }
 
   getEmailFields(emailIds: string[], properties: string[], accountId?: string): Promise<Array<Record<string, unknown>>> {
