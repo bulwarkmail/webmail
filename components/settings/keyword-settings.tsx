@@ -1,6 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
+import { moveItem, useListReorder, type ListRowDragProps } from "@/hooks/use-list-reorder";
 import React, { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
@@ -151,10 +152,7 @@ function KeywordRow({
   onEdit,
   onDelete,
   onVisibilityChange,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  dragProps,
   isDragOver,
   isDragging,
   index,
@@ -166,10 +164,7 @@ function KeywordRow({
   onEdit: () => void;
   onDelete: () => void;
   onVisibilityChange: (visibility: KeywordVisibility) => void;
-  onDragStart: () => void;
-  onDragOver: (e: React.DragEvent) => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  dragProps: ListRowDragProps;
   isDragOver: boolean;
   isDragging: boolean;
   index: number;
@@ -190,11 +185,7 @@ function KeywordRow({
 
   return (
     <div
-      draggable
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
+      {...dragProps}
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-md border bg-background group transition-opacity sm:flex-nowrap",
         isDragging ? "opacity-40" : "opacity-100",
@@ -639,38 +630,10 @@ export function KeywordSettings() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const existingIds = emailKeywords.map((k) => k.id);
 
-  const handleDragStart = (index: number) => {
-    setDragIndex(index);
-  };
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    if (index !== dragOverIndex) setDragOverIndex(index);
-  };
-
-  const moveKeyword = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= emailKeywords.length) return;
-    const reordered = [...emailKeywords];
-    const [moved] = reordered.splice(from, 1);
-    reordered.splice(to, 0, moved);
-    reorderKeywords(reordered);
-  };
-
-  const handleDrop = (index: number) => {
-    if (dragIndex !== null) moveKeyword(dragIndex, index);
-    setDragIndex(null);
-    setDragOverIndex(null);
-  };
-
-  const handleDragEnd = () => {
-    setDragIndex(null);
-    setDragOverIndex(null);
-  };
+  const reorder = useListReorder(emailKeywords.length, (from, to) => reorderKeywords(moveItem(emailKeywords, from, to)));
 
   const handleAdd = (keyword: KeywordDefinition) => {
     addKeyword(keyword);
@@ -829,15 +792,12 @@ export function KeywordSettings() {
               }}
               onDelete={() => handleDelete(keyword.id)}
               onVisibilityChange={(visibility) => handleVisibilityChange(keyword.id, visibility)}
-              onDragStart={() => handleDragStart(index)}
-              onDragOver={(e) => handleDragOver(e, index)}
-              onDrop={() => handleDrop(index)}
-              onDragEnd={handleDragEnd}
-              isDragOver={dragOverIndex === index && dragIndex !== index}
-              isDragging={dragIndex === index}
+              dragProps={reorder.rowProps(index)}
+              isDragOver={reorder.dragOverIndex === index && reorder.dragIndex !== index}
+              isDragging={reorder.dragIndex === index}
               index={index}
               count={emailKeywords.length}
-              onMove={moveKeyword}
+              onMove={reorder.move}
             />
           )
         )}

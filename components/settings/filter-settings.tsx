@@ -1,6 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
+import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
@@ -311,8 +312,6 @@ export function FilterSettings() {
   const [editingRule, setEditingRule] = useState<FilterRule | undefined>();
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [showSieveEditor, setShowSieveEditor] = useState(false);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const draggedIndexRef = useRef<number | null>(null);
 
   // A message can collect only so many forwards on this server. The rules run
   // in the order listed, behind the out of office forwarding, and one that
@@ -481,33 +480,11 @@ export function FilterSettings() {
     [client, validateScript]
   );
 
-  const handleDragStart = useCallback(
-    (e: React.DragEvent, index: number) => {
-      draggedIndexRef.current = index;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", String(index));
-    },
-    []
-  );
-
-  const handleDragOver = useCallback(
-    (e: React.DragEvent, index: number) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      setDragOverIndex(index);
-    },
-    []
-  );
-
   // Dragging and the Move up / Move down buttons both end here.
   const moveRule = useCallback(
     async (fromIndex: number, dropIndex: number) => {
-      if (fromIndex === dropIndex || dropIndex < 0 || dropIndex >= rules.length) return;
       const previousOrder = rules.map((r) => r.id);
-      const newOrder = [...previousOrder];
-      const [moved] = newOrder.splice(fromIndex, 1);
-      newOrder.splice(dropIndex, 0, moved);
-      reorderRules(newOrder);
+      reorderRules(moveItem(previousOrder, fromIndex, dropIndex));
 
       if (client) {
         try {
@@ -520,22 +497,7 @@ export function FilterSettings() {
     },
     [rules, reorderRules, client, saveFilters, tNotifications]
   );
-
-  const handleDrop = useCallback(
-    async (e: React.DragEvent, dropIndex: number) => {
-      e.preventDefault();
-      setDragOverIndex(null);
-      const fromIndex = draggedIndexRef.current;
-      if (fromIndex === null) return;
-      await moveRule(fromIndex, dropIndex);
-    },
-    [moveRule]
-  );
-
-  const handleDragEnd = useCallback(() => {
-    draggedIndexRef.current = null;
-    setDragOverIndex(null);
-  }, []);
+  const reorder = useListReorder(rules.length, useCallback((from: number, to: number) => void moveRule(from, to), [moveRule]));
 
   if (!isSupported) {
     return (
@@ -718,13 +680,9 @@ export function FilterSettings() {
                 <div
                   key={rule.id}
                   role="listitem"
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDrop={(e) => handleDrop(e, index)}
-                  onDragEnd={handleDragEnd}
+                  {...reorder.rowProps(index)}
                   className={`flex flex-wrap items-start gap-x-3 gap-y-1 p-3 rounded-md border transition-colors sm:flex-nowrap ${
-                    dragOverIndex === index
+                    reorder.dragOverIndex === index
                       ? "border-primary bg-primary/5"
                       : "border-border hover:bg-muted/50"
                   } ${!rule.enabled ? "opacity-60" : ""}`}
@@ -776,7 +734,7 @@ export function FilterSettings() {
                     index={index}
                     count={rules.length}
                     name={rule.name}
-                    onMove={(from, to) => void moveRule(from, to)}
+                    onMove={reorder.move}
                     className="max-sm:ms-auto"
                   />
                   <IconButton
