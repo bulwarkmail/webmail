@@ -10,7 +10,9 @@
  * Both functions are stringified into that script. They must stay
  * self-contained: no imports, no module constants, no syntax that compiles to
  * a helper call (object spread, rest destructuring). Everything they need from
- * the app arrives in the `c` argument, built on the server by `bootConfig()`.
+ * the app arrives in the `c` argument, built on the server by `bootConfig()`,
+ * and the width reader the app uses too (stored-width.ts), passed in as
+ * `widthOf`.
  * lib/boot-skeleton/__tests__/boot-script.test.ts runs the real script string.
  *
  * Every read is wrapped: missing or corrupt storage, blocked storage and odd
@@ -23,6 +25,7 @@ import { IS_LITE, LITE_MOUNT_GLOBAL, LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import { LEGACY_TAB_MAP, MOVED_SECTIONS, SETTINGS_TAB_IDS } from '@/lib/settings-tabs';
 import { CALENDAR_VIEWS, CONNECTOR_SURFACES, PROTOCOL_SURFACES, PRO_SURFACES, SIGNED_IN_SURFACES } from './surfaces';
 import { BOOT_HINTS_KEY, THEME_CACHE_KEY } from './keys';
+import { storedWidth } from './stored-width';
 
 export { BOOT_HINTS_KEY, THEME_CACHE_KEY };
 
@@ -71,7 +74,7 @@ export function bootConfig(): BootLayoutConfig {
  * Sets the skeleton's variant attributes (`data-boot-*`), its size variables
  * (`--boot-*`), `data-interface-layout` and the density variables on `root`.
  */
-export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig): void {
+export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf: typeof storedWidth): void {
   var w = window as unknown as Record<string, unknown> & Window;
   var readLocal = function (key: string): string | null {
     try { return w.localStorage.getItem(key); } catch { return null; }
@@ -96,11 +99,7 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig): void {
     else root.removeAttribute('data-boot-' + name);
   };
   var size = function (name: string, raw: unknown, def: number, min: number, max: number) {
-    var n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw !== '' ? Number(raw) : NaN;
-    if (!isFinite(n) || n <= 0) n = def;
-    if (min > 0 && n < min) n = min;
-    if (max > 0 && n > max) n = max;
-    root.style.setProperty('--boot-' + name, Math.round(n) + 'px');
+    root.style.setProperty('--boot-' + name, widthOf(raw, def, min, max) + 'px');
   };
   var has = function (list: string[], value: unknown): value is string {
     return typeof value === 'string' && list.indexOf(value) !== -1;
@@ -431,6 +430,6 @@ export function applyBootTheme(doc: Document, key: string): void {
 
 /** The part of the inline <head> script that runs both functions. */
 export function bootSkeletonScript(config: BootLayoutConfig = bootConfig()): string {
-  return `try{(${applyBootLayout.toString()})(document.documentElement,${JSON.stringify(config)});}catch(e){}`
+  return `try{(${applyBootLayout.toString()})(document.documentElement,${JSON.stringify(config)},${storedWidth.toString()});}catch(e){}`
     + `try{(${applyBootTheme.toString()})(document,${JSON.stringify(THEME_CACHE_KEY)});}catch(e){}`;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { storedWidth } from "@/lib/boot-skeleton/stored-width";
 
 export interface PaneWidthLimits {
   /** The width before the user drags, and after a double-click on the handle. */
@@ -13,11 +14,14 @@ function clampWidth(width: number, { min, max }: PaneWidthLimits): number {
   return Math.max(min, Math.min(max, width));
 }
 
-/** The stored width, inside the limits; the initial one when nothing usable is stored. */
+/**
+ * The stored width, inside the limits; the initial one when nothing usable is
+ * stored. Read as the boot skeleton reads it (storedWidth), so the skeleton
+ * draws the pane at this width.
+ */
 export function readPaneWidth(storageKey: string, limits: PaneWidthLimits): number {
   try {
-    const stored = Number(localStorage.getItem(storageKey));
-    return stored ? clampWidth(stored, limits) : limits.initial;
+    return storedWidth(localStorage.getItem(storageKey), limits.initial, limits.min, limits.max);
   } catch {
     return limits.initial;
   }

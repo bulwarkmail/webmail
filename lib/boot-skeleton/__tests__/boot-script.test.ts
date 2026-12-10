@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootConfig, bootSkeletonScript, type BootLayoutConfig } from '../boot-script';
 import { THEME_CACHE_KEY } from '../keys';
+import { readPaneWidth } from '@/hooks/use-pane-width';
 
 /**
  * Runs the exact string the root layout inlines into <head>, in a scope with
@@ -225,6 +226,26 @@ describe('boot script: layout settings', () => {
     expect(cssVar('--boot-contacts-sidebar-w')).toBe('180px');
     expect(cssVar('--boot-contacts-list-w')).toBe('500px');
     expect(cssVar('--boot-settings-nav-w')).toBe('180px');
+  });
+
+  it.each([
+    ['missing', null],
+    ['empty', ''],
+    ['zero', '0'],
+    ['negative', '-50'],
+    ['infinite', 'Infinity'],
+    ['not a number', 'wide'],
+    ['in range', '300'],
+    ['fraction', '300.6'],
+    ['exponent', '3e2'],
+    ['too wide', '1000'],
+    ['too narrow', '20'],
+  ])('reads a stored width that is %s as the app does', (_label, stored) => {
+    if (stored === null) localStorage.removeItem('settings-sidebar-width');
+    else localStorage.setItem('settings-sidebar-width', stored);
+    boot('/en/settings');
+    const app = readPaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
+    expect(cssVar('--boot-settings-nav-w')).toBe(`${app}px`);
   });
 
   it('marks the files view and details panel', () => {
