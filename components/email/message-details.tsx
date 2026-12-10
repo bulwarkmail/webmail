@@ -13,23 +13,43 @@ import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { RecipientPopover } from "./recipient-popover";
+import { parseSubAddress } from "@/lib/sub-addressing";
+import { useSettingsStore } from "@/stores/settings-store";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
 
+/**
+ * Whether a recipient is the signed-in user: their address, or it with a
+ * sub-address tag (user+tag@domain, with the delimiter of Settings >
+ * Sub-addressing). A login without a domain matches by its name alone.
+ */
+export function isOwnAddress(address: string, me: string | undefined, delimiter: string): boolean {
+  if (!me) return false;
+  const own = me.toLowerCase();
+  const candidate = address.toLowerCase();
+  if (candidate === own) return true;
+  const { baseUser, tag, domain } = parseSubAddress(candidate, delimiter);
+  if (tag === null) return false;
+  return own.includes('@') ? `${baseUser}@${domain}` === own : baseUser === own;
+}
+
+function useIsMe(currentUserEmail: string | undefined) {
+  const delimiter = useSettingsStore((state) => state.subAddressDelimiter);
+  return (address: string) => isOwnAddress(address, currentUserEmail, delimiter);
+}
+
 // Helper to render clickable recipient elements with popovers
-export function renderClickableRecipients(
+function renderClickableRecipients(
   recipients: Array<{ name?: string; email: string }>,
-  currentUserEmail: string | undefined,
+  isOwn: (address: string) => boolean,
   t: Translate,
   onViewContact?: ViewContact,
   maxVisible: number = 2
 ) {
   const visible = recipients.slice(0, maxVisible);
   return visible.map((r, index) => {
-    const isMe = currentUserEmail &&
-      (r.email.toLowerCase() === currentUserEmail.toLowerCase() ||
-       r.email.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+'));
+    const isMe = isOwn(r.email);
 
     return (
       <span key={r.email + index} className="inline-flex items-center">
@@ -93,6 +113,7 @@ export function MessageRecipientsLine({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+  const isOwn = useIsMe(currentUserEmail);
 
   // The phone never wraps a recipient over several lines: To shows two and
   // CC two, each with a clickable count of the rest. The count and the
@@ -101,10 +122,6 @@ export function MessageRecipientsLine({
   if (phone) {
     const to = email.to ?? [];
     const cc = email.cc ?? [];
-    const isMe = (address: string) => !!currentUserEmail && (
-      address.toLowerCase() === currentUserEmail.toLowerCase() ||
-      address.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+')
-    );
     // The second name keeps a floor of room ("Bob" stays whole beside a
     // long first name); the rest of the line is split by content, so a
     // short first name leaves a long address in second place all it needs.
@@ -112,7 +129,7 @@ export function MessageRecipientsLine({
       <RecipientPopover
         name={r.name}
         email={r.email}
-        displayLabel={isMe(r.email) ? t('recipient_me') : undefined}
+        displayLabel={isOwn(r.email) ? t('recipient_me') : undefined}
         onViewContact={onViewContact}
         className={cn("text-sm min-w-0 truncate", second && "min-w-[2.5rem]")}
       />
@@ -189,7 +206,7 @@ export function MessageRecipientsLine({
       {email.to && email.to.length > 0 && (
         <>
           <span>{t('recipient_to_prefix')}</span>
-          {renderClickableRecipients(email.to, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.to, isOwn, t, onViewContact)}
           {email.to.length > 2 && (
             <button
               type="button"
@@ -205,7 +222,7 @@ export function MessageRecipientsLine({
         <>
           <span className="text-muted-foreground">|</span>
           <span>{t('cc')}:</span>
-          {renderClickableRecipients(email.cc, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.cc, isOwn, t, onViewContact)}
           {email.cc.length > 2 && (
             <button
               type="button"
@@ -221,7 +238,7 @@ export function MessageRecipientsLine({
         <>
           <span className="text-muted-foreground">|</span>
           <span>{t('bcc')}:</span>
-          {renderClickableRecipients(email.bcc, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.bcc, isOwn, t, onViewContact)}
           {email.bcc.length > 2 && (
             <span className="text-muted-foreground">+{email.bcc.length - 2}</span>
           )}
@@ -344,6 +361,7 @@ export function MessageDetailsPanel({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+  const isOwn = useIsMe(currentUserEmail);
   const sender = email.from?.[0];
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
@@ -465,21 +483,21 @@ export function MessageDetailsPanel({
             {email.to && email.to.length > 0 && (
               <Row label={t('to')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.to, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.to, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
             {email.cc && email.cc.length > 0 && (
               <Row label={t('cc')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.cc, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.cc, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
             {email.bcc && email.bcc.length > 0 && (
               <Row label={t('bcc')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.bcc, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.bcc, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
