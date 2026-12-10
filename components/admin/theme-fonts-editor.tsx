@@ -116,7 +116,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
           </div>
         );
       })}
-      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { ...EMPTY_THEME_FONT_ROW }])}>
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...rows, { ...EMPTY_THEME_FONT_ROW }])}>
         <Plus className="h-4 w-4" />
         Add font
       </Button>
