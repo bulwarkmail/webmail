@@ -38,17 +38,18 @@ import { usePolicyStore } from '../policy-store';
 import { UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 const inbox = (name: string): Mailbox =>
   ({ id: `${name}-inbox`, name: 'Inbox', role: 'inbox', unreadEmails: 0, totalEmails: 1, parentId: null }) as unknown as Mailbox;
 
 function fakeClient(name: string) {
-  return {
+  return makeClientDouble({
     getMailboxes: vi.fn(async () => [inbox(name)]),
     getAllMailboxes: vi.fn(async () => [inbox(name)]),
     getAccountId: () => `jmap-${name}`,
     getEmails: vi.fn(async () => ({ emails: [], hasMore: false, total: 0 })),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 const clients = { a: fakeClient('a'), b: fakeClient('b') };

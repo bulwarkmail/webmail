@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ensureArchiveMailbox, ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // A fresh Stalwart account has no archive-role mailbox, so Archive used to
 // stop at the not-found toast. The folder is now created on first use, in the
@@ -35,7 +36,7 @@ const sharedArchive = makeMailbox({
 });
 
 function makeClient(): IJMAPClient & { createMailbox: ReturnType<typeof vi.fn> } {
-  return { createMailbox: vi.fn(async () => ownArchive) } as unknown as IJMAPClient & { createMailbox: ReturnType<typeof vi.fn> };
+  return makeClientDouble({ createMailbox: vi.fn(async () => ownArchive) }) as unknown as IJMAPClient & { createMailbox: ReturnType<typeof vi.fn> };
 }
 
 describe('ensureArchiveMailbox', () => {

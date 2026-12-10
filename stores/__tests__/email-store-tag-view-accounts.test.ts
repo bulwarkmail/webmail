@@ -6,6 +6,7 @@ import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Issue #1038: the user's login also reaches group accounts (each with its own
 // address and folders). Tagging is one user-level concept across all of them,
@@ -63,13 +64,13 @@ function makeClient() {
     accountId === 'group'
       ? { [label]: { total: 1, unread: 1 } }
       : { [label]: { total: 3, unread: 0 } });
-  const client = {
+  const client = makeClientDouble({
     getEmails,
     getTagCounts,
     getThreads: vi.fn(async () => []),
     batchMarkAsRead: vi.fn(async () => undefined),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient & {
+  }) as unknown as IJMAPClient & {
     getEmails: typeof getEmails;
     getTagCounts: typeof getTagCounts;
     batchMarkAsRead: ReturnType<typeof vi.fn>;

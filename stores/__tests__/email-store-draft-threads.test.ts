@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // #1798: the drafts' conversations come with the folder page and stay with
 // the folder; the rows of those conversations show "Draft".
@@ -16,11 +17,11 @@ const row = (id: string, threadId: string, keywords: Record<string, boolean> = {
 } as Email);
 
 function makeClient(draftThreads?: Record<string, string>) {
-  return {
+  return makeClientDouble({
     getEmails: vi.fn(async () => ({ emails: [row('e1', 't1'), row('e2', 't2')], hasMore: false, total: 2, state: 's1', threadCounts: { t1: 2, t2: 1 }, draftThreads })),
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 describe('draft conversations with the folder page', () => {

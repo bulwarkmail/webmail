@@ -10,6 +10,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Regression coverage for issue #281: single-email actions performed in the
 // unified inbox must be routed to the *email's own account* client, not the
@@ -61,7 +62,7 @@ function keyOf(login: string, account: string, id: string): string {
 }
 
 function makeClient() {
-  return {
+  return makeClientDouble({
     markAsRead: vi.fn().mockResolvedValue(undefined),
     toggleStar: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
@@ -73,7 +74,7 @@ function makeClient() {
     markAsSpam: vi.fn().mockResolvedValue(undefined),
     undoSpam: vi.fn().mockResolvedValue(undefined),
     getMailboxes: vi.fn().mockResolvedValue([]),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 /** What `client` reads with Mailbox/get, by account (bulk archive reads its folders live). */
