@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { looksLikeEmailAddress } from "@/lib/validation";
 import { Avatar } from "@/components/ui/avatar";
 import { Info, Loader2, X } from "@/components/icons";
 import { OrgLockedNote } from "@/components/settings/org-locked-note";
@@ -25,8 +26,6 @@ import {
 import { principalDisplay } from "./principal-display";
 import { cn } from "@/lib/utils";
 import { ModalWindow } from "@/components/ui/dialog-surface";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Lookup =
   | { state: "idle" }
@@ -111,7 +110,7 @@ export function DelegateDialog({
   }, [directory, ownIds, query]);
 
   const typedAddress = query.trim();
-  const canLookUp = EMAIL_RE.test(typedAddress)
+  const canLookUp = looksLikeEmailAddress(typedAddress)
     && !candidates.some((p) => p.email?.toLowerCase() === typedAddress.toLowerCase());
 
   const lookUp = async () => {

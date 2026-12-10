@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, useLayoutEffect, forwardRef, 
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { X, Users } from "@/components/icons";
+import { looksLikeEmailAddress } from "@/lib/validation";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
@@ -32,8 +33,6 @@ interface ParticipantInputProps {
 export interface ParticipantInputHandle {
   flush: () => Participant | null;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantInputProps>(function ParticipantInput({ participants, onAdd, onRemove, onToggleOptional, disabled, id }, ref) {
   const t = useTranslations("calendar.participants");
@@ -96,13 +95,13 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   }, []);
 
   const addParticipant = useCallback((p: ParticipantSuggestion) => {
-    if (!p.group && (!EMAIL_REGEX.test(p.email) || participants.some(e => e.email.toLowerCase() === p.email.toLowerCase()))) return;
+    if (!p.group && (!looksLikeEmailAddress(p.email) || participants.some(e => e.email.toLowerCase() === p.email.toLowerCase()))) return;
     const candidates = p.group
       ? useContactStore.getState().getGroupRecipients(p.group.id)
       : [p];
     const existing = new Set(participants.map(participant => participant.email.toLowerCase()));
     for (const candidate of candidates) {
-      if (!EMAIL_REGEX.test(candidate.email) || existing.has(candidate.email.toLowerCase())) continue;
+      if (!looksLikeEmailAddress(candidate.email) || existing.has(candidate.email.toLowerCase())) continue;
       existing.add(candidate.email.toLowerCase());
       onAdd({ name: candidate.name ?? "", email: candidate.email });
     }
@@ -123,7 +122,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       e.preventDefault();
       if (activeIndex >= 0 && activeIndex < suggestions.length) {
         addParticipant(suggestions[activeIndex]);
-      } else if (query.trim() && EMAIL_REGEX.test(query.trim())) {
+      } else if (query.trim() && looksLikeEmailAddress(query.trim())) {
         addParticipant({ name: "", email: query.trim() });
       }
     } else if (e.key === "Escape") {
@@ -133,7 +132,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
 
   const handleBlur = useCallback(() => {
     const trimmed = query.trim();
-    if (trimmed && EMAIL_REGEX.test(trimmed)) {
+    if (trimmed && looksLikeEmailAddress(trimmed)) {
       addParticipant({ name: "", email: trimmed });
     }
     setTimeout(() => setShowSuggestions(false), 200);
@@ -142,7 +141,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   useImperativeHandle(ref, () => ({
     flush: () => {
       const trimmed = query.trim();
-      if (!trimmed || !EMAIL_REGEX.test(trimmed)) return null;
+      if (!trimmed || !looksLikeEmailAddress(trimmed)) return null;
       if (participants.some(e => e.email.toLowerCase() === trimmed.toLowerCase())) return null;
       const p = { name: "", email: trimmed };
       onAdd(p);
