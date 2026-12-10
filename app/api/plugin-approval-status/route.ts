@@ -6,7 +6,6 @@ import { decryptSession } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
-import { logger } from '@/lib/logger';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import {
   ApprovalLimitError,
@@ -18,6 +17,7 @@ import {
 import { ExtensionPackageError, packageHash, readPluginPackage } from '@/lib/extension-package';
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/plugin-approval-status?pluginId=X&bundleHash=Y
@@ -72,8 +72,7 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     const unavailable = storeUnavailableResponse(err);
     if (unavailable) return unavailable;
-    logger.error('plugin-approval-status GET', { error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('plugin-approval-status GET', err);
   }
 }
 
@@ -153,7 +152,6 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     const unavailable = storeUnavailableResponse(err);
     if (unavailable) return unavailable;
-    logger.error('plugin-approval-status POST', { error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('plugin-approval-status POST', err);
   }
 }

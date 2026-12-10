@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP } from '@/lib/admin/session';
 import { checkInDevice, DEVICE_ID_RE, DEVICE_SECRET_RE, REGISTER_PER_HOUR, registerDevice, TooManyDevicesError } from '@/lib/devices/registry';
-import { logger } from '@/lib/logger';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
-import { notAuthenticated } from '@/lib/api/responses';
+import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 2048;
@@ -79,7 +78,6 @@ export async function POST(request: NextRequest) {
     if (isStoreUnavailable(error)) {
       return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
     }
-    logger.error('device check-in', { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('device check-in', error, { headers: NO_STORE });
   }
 }

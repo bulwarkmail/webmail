@@ -4,10 +4,10 @@ import { getClientIP } from '@/lib/admin/session';
 import { confirmDeviceWipe, DEVICE_ID_RE, DEVICE_SECRET_RE, dropDevice } from '@/lib/devices/registry';
 import type { DeviceView } from '@/lib/devices/types';
 import { AUDIT_DEVICE_WIPE_CONFIRM, WIPE_REASONS, type WipeReason } from '@/lib/devices/types';
-import { logger } from '@/lib/logger';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
+import { internalServerError } from '@/lib/api/responses';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 1024;
@@ -72,7 +72,6 @@ export async function POST(request: NextRequest) {
     if (isStoreUnavailable(error)) {
       return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
     }
-    logger.error('device wipe confirmation', { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('device wipe confirmation', error, { headers: NO_STORE });
   }
 }

@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
-import { notAuthenticated } from '@/lib/api/responses';
+import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 
 interface DiscoveryAccountRequest {
@@ -118,7 +118,6 @@ export async function POST(request: NextRequest) {
       accounts: discovered,
     });
   } catch (error) {
-    logger.error('CalDAV discovery failed', { error: error instanceof Error ? error.message : 'Unknown' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('CalDAV discovery failed', error);
   }
 }

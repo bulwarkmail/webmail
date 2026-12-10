@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth } from '@/lib/admin/session';
-import { logger } from '@/lib/logger';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { readApprovalBundle } from '@/lib/admin/plugin-approvals';
 import { readPluginPackage } from '@/lib/extension-package';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/plugin-approvals/source?pluginId=…&bundleHash=…
@@ -32,7 +32,6 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     const unavailable = storeUnavailableResponse(err);
     if (unavailable) return unavailable;
-    logger.error('plugin-approvals source GET', { error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('plugin-approvals source GET', err);
   }
 }
