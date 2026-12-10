@@ -6,3 +6,5 @@
 public/demo/** -text
 # Checked against pinned hashes by scripts/fetch-sqlite3mc.mjs; never normalise them.
 vendor/sqlite3mc/** -text
+# Vitest writes snapshots with LF; checked out as CRLF they read as modified on every run.
+lib/jmap/__tests__/__snapshots__/*.snap text eol=lf

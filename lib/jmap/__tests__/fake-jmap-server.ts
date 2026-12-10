@@ -17,10 +17,49 @@ export const SHARED = 'B';
 
 export interface RecordedRequest {
   using: string[];
-  calls: Array<[string, Record<string, unknown>]>;
+  calls: JmapMethodCall[];
 }
 
-export type ServerMode = 'ok' | 'error';
+/**
+ * How the server answers:
+ * - ok: every call with a plausible result;
+ * - error / errnodesc: every call with a method error, with or without a description;
+ * - seterror: /set, /copy and /import calls with a method error, the rest ok;
+ * - notset / notsetnodesc: every object of a /set, /copy or /import refused
+ *   (notCreated, notUpdated, notDestroyed), with or without a description;
+ * - missing: a response with no answers at all;
+ * - http500: an HTTP 500 problem document;
+ * - throw: fetch itself fails, as on a dropped connection;
+ * - firstok: the first call of each request answered, the others refused.
+ */
+export const SERVER_MODES = ['ok', 'error', 'errnodesc', 'seterror', 'notset', 'notsetnodesc', 'missing', 'http500', 'throw', 'firstok'] as const;
+export type ServerMode = typeof SERVER_MODES[number];
+
+const WRITE_METHOD = /\/(set|copy|import)$/;
+
+/** The answer to one call under `mode`; null when the call is answered normally. */
+function refusedAnswer(mode: ServerMode, index: number, method: string, args: Record<string, unknown>, ok: () => Record<string, unknown>): [string, Record<string, unknown>] | null {
+  const refused = { type: 'forbidden', description: `${method} refused` };
+  switch (mode) {
+    case 'error': return ['error', { type: 'serverFail', description: `${method} refused` }];
+    case 'errnodesc': return ['error', { type: 'serverFail' }];
+    case 'seterror': return WRITE_METHOD.test(method) ? ['error', { type: 'serverFail', description: `${method} refused` }] : null;
+    case 'firstok': return index === 0 ? null : ['error', { type: 'serverFail', description: `${method} refused` }];
+    case 'notset':
+    case 'notsetnodesc': {
+      if (!WRITE_METHOD.test(method)) return null;
+      const setError = mode === 'notset' ? refused : { type: 'forbidden' };
+      const keys = (value: unknown) => (Array.isArray(value) ? value as string[] : Object.keys((value ?? {}) as object));
+      const all = (ids: string[]) => (ids.length ? Object.fromEntries(ids.map((id) => [id, setError])) : null);
+      const result = ok();
+      return [method, {
+        ...result, created: null, updated: null, destroyed: [],
+        notCreated: all(keys(args.create ?? args.emails)), notUpdated: all(keys(args.update)), notDestroyed: all(keys(args.destroy)),
+      }];
+    }
+    default: return null;
+  }
+}
 
 /** The folders a Mailbox/get without ids lists, one per role (`mb-<role>`). */
 const ROLE_FOLDERS = ['inbox', 'drafts', 'sent', 'trash', 'junk', 'archive'];
@@ -180,12 +219,18 @@ export function installFakeServer(): FakeServer {
     if (url.includes('/jmap/download/')) return new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
     if (url.startsWith(`${SERVER}/jmap/`) && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as { using: string[]; methodCalls: JmapMethodCall[] };
-      server.requests.push({ using: body.using, calls: body.methodCalls.map(([method, args]) => [method, args]) });
-      const methodResponses = body.methodCalls.map(([method, args, callId]) => (
-        server.mode === 'error' && method !== 'Core/echo'
-          ? ['error', { type: 'serverFail', description: `${method} refused` }, callId]
-          : [method, okAnswer(method, args, served), callId]
-      ));
+      server.requests.push({ using: body.using, calls: body.methodCalls });
+      const echo = body.methodCalls.every(([method]) => method === 'Core/echo');
+      if (!echo && server.mode === 'throw') throw new TypeError('Failed to fetch');
+      if (!echo && server.mode === 'http500') {
+        return new Response(JSON.stringify({ type: 'about:blank', status: 500, detail: 'Internal server error' }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      if (!echo && server.mode === 'missing') return json({ methodResponses: [], sessionState: 'session-1' });
+      const methodResponses = body.methodCalls.map(([method, args, callId], index) => {
+        const ok = () => okAnswer(method, args, served);
+        const refused = method === 'Core/echo' ? null : refusedAnswer(server.mode, index, method, args, ok);
+        return refused ? [...refused, callId] : [method, ok(), callId];
+      });
       return json({ methodResponses, sessionState: 'session-1' });
     }
     return new Response('not found', { status: 404 });

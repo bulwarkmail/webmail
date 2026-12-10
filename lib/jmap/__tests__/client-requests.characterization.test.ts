@@ -1,23 +1,26 @@
 /**
  * What each JMAPClient method sends and what it makes of the answer, against
- * a scripted server: once when every call succeeds and once when every call
- * is refused with a method error. The snapshots record the requests (`using`
- * and the method calls) and the outcome (the value, or the error thrown), so
- * a change to either shows up here.
+ * a scripted server in each of its modes (SERVER_MODES: success, method
+ * errors with and without a description, refusals of writes only, refused
+ * objects, a missing answer, HTTP 500, a failed connection, a partial
+ * answer). The snapshots record the requests (`using` and the method calls
+ * with their call ids) and the outcome (the value, or the error thrown), so a
+ * change to either shows up here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
 import type { CalendarEvent } from '../types';
-import { installFakeServer, PRIMARY, SERVER, SHARED, stable, type FakeServer } from './fake-jmap-server';
+import { installFakeServer, PRIMARY, SERVER, SERVER_MODES, SHARED, stable, type FakeServer } from './fake-jmap-server';
 
 type Invoke = (client: JMAPClient) => unknown;
 
 const event = {
-  id: 'ev1', uid: 'uid-ev1', title: 'Planning', start: '2026-01-02T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+  id: 'ev1', uid: 'uid-ev1', title: 'Planning review for the whole quarter with every team, long title here', start: '2026-01-02T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
   calendarIds: { q1: true }, organizerCalendarAddress: 'mailto:me@example.test', sequence: 1,
   participants: {
-    me: { '@type': 'Participant', calendarAddress: 'mailto:me@example.test', name: 'Me', roles: { owner: true, attendee: true }, participationStatus: 'accepted' },
-    ann: { '@type': 'Participant', calendarAddress: 'mailto:ann@example.test', name: 'Ann', roles: { attendee: true }, participationStatus: 'needs-action' },
+    me: { '@type': 'Participant', email: 'me@example.test', calendarAddress: 'mailto:me@example.test', name: 'Me', roles: { owner: true, attendee: true }, participationStatus: 'accepted' },
+    ann: { '@type': 'Participant', email: 'ann@example.test', calendarAddress: 'mailto:ann@example.test', name: 'Ann Example With A Fairly Long Display Name', roles: { attendee: true }, participationStatus: 'needs-action', expectReply: true },
+    bob: { '@type': 'Participant', sendTo: { imip: 'mailto:bob@example.test' }, roles: { attendee: true } },
   },
 } as unknown as CalendarEvent;
 
@@ -256,9 +259,14 @@ async function outcome(invoke: Invoke): Promise<unknown> {
   }
 }
 
-describe.each(['ok', 'error'] as const)('JMAPClient requests, server mode %s', (mode) => {
+describe.each(SERVER_MODES)('JMAPClient requests, server mode %s', (mode) => {
   it.each(Object.keys(CASES))('%s', async (name) => {
     server.mode = mode;
+    if (mode === 'throw') {
+      // A read that fails on the connection is sent once more after a second; no need to wait for it.
+      const realSetTimeout = globalThis.setTimeout;
+      vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => realSetTimeout(fn, ms === 1000 ? 0 : ms)) as typeof setTimeout);
+    }
     const result = await outcome(CASES[name]);
     expect(stable({ requests: server.requests, result })).toMatchSnapshot();
   });
