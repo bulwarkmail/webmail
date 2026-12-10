@@ -27,7 +27,7 @@ vi.mock('@/lib/store/client/api', async (original) => ({
 
 describe('the store and the OS integration', () => {
   // A real login: the demo's client has no session and the store leaves it alone.
-  const client = { isOfflineOnly: () => false, getAccountId: () => 'acc', getSessionSnapshot: () => null };
+  const client = { isOfflineOnly: () => false, getAccountId: () => 'acc', getClientKind: () => 'server' as const, getSessionSnapshot: () => null };
 
   beforeEach(async () => {
     vi.clearAllMocks();

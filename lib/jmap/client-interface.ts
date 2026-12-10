@@ -4,6 +4,7 @@ import type { DownloadKind } from "@/lib/download-guard";
 import type { ArchiveListResult, ArchiveQueryPage, RestoreResult } from "@/lib/recovery/archived-items";
 import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CreateCalendarOptions, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { PushSubscription, EmailPushConfig } from "./core/push-subscriptions";
+import type { JmapMethodCall, JmapResponse } from "./core/protocol";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import type { FileNameRules } from "@/lib/file-name-rules";
 import type { SortLevel } from "@/lib/message-list-order";
@@ -118,6 +119,9 @@ export interface SearchEmailsResult {
   snippets?: Promise<SearchSnippetResult[] | undefined>;
 }
 
+/** What stands behind a client (IJMAPClient.getClientKind). */
+export type ClientKind = 'server' | 'demo';
+
 export interface IJMAPClient {
   // ── Connection lifecycle ──────────────────────────────────────
   connect(): Promise<void>;
@@ -134,6 +138,23 @@ export interface IJMAPClient {
   updateBasicAuth(newPassword: string): void;
   getAccountId(): string;
   getUsername(): string;
+  /**
+   * What stands behind the client: a JMAP server, or the demo's data in this
+   * page (no session to keep, nothing to send to a network).
+   */
+  getClientKind(): ClientKind;
+  /** The password of a plain Basic session, or null (bearer, or a password that expires). */
+  getBasicPassword(): string | null;
+  /** Started from the session kept with the offline data, answering from this device only (#523). */
+  isOfflineOnly(): boolean;
+  /** The session resource, for offline mode to keep; null without one. */
+  getSessionSnapshot(): unknown;
+  /** A request only the server may answer (the outbox, which must see outages as outages). */
+  requestNetworkOnly(methodCalls: JmapMethodCall[], using?: string[]): Promise<JmapResponse>;
+  /** The account that holds the submissions of mail in `accountId`. */
+  submissionAccountFor(accountId?: string): string;
+  /** Whether the server reads keyword sort the other way; null until probed. */
+  keywordSortInverted(accountId?: string): boolean | null;
   /** The login the server confirmed in the session (Session.username), if it named one. */
   getSessionUsername(): string | undefined;
   /** Whether the server expands recurrences with synthetic occurrence ids (probed once). */

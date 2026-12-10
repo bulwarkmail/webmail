@@ -24,6 +24,7 @@
 
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { desktopJmapBase } from '@/lib/desktop/jmap-route';
 import { devicesForAccount, devicesForNoOne, signedInAccountIds } from '@/lib/device-policy';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
@@ -181,8 +182,8 @@ function onlineClientFor(account: string) {
 }
 
 /** The demo's client: no JMAP session behind it, so nothing to keep a copy of. */
-function withoutSession(client: object): boolean {
-  return typeof (client as { getSessionSnapshot?: unknown }).getSessionSnapshot !== 'function';
+function withoutSession(client: IJMAPClient): boolean {
+  return client.getClientKind() === 'demo';
 }
 
 // ---- The store's way to this tab ----

@@ -14,7 +14,7 @@ import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, Shar
 import type { PushSubscription } from "./core/push-subscriptions";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import { DEFAULT_MAILBOX_RIGHTS } from "./types";
-import type { BlobBatch, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
+import type { BlobBatch, ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
 import { textConditions, textFilter } from "./search-utils";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
@@ -203,6 +203,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * ("password$code"). When the session is refused, `callback` gives a fresh
    * code and the request goes out once more with it.
    */
+  getClientKind(): ClientKind {
+    return 'server';
+  }
+
   enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
     this.renewPasswordWith(async () => {
       if (!basePassword) return null;

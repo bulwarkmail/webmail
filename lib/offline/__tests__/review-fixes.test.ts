@@ -45,7 +45,7 @@ function fakeClient(server = 'https://mail.example.org', overrides: Record<strin
     getUsername: () => 'alice@example.org',
     getAccountId: () => 'j1',
     isOfflineOnly: () => false,
-    getSessionSnapshot: () => ({ apiUrl: `${server}/jmap` }),
+    getClientKind: () => 'server' as const, getSessionSnapshot: () => ({ apiUrl: `${server}/jmap` }),
     getAuthHeader: () => 'Basic x',
     keywordSortInverted: () => null,
     sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),

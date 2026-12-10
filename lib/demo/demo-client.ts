@@ -1,5 +1,6 @@
-import type { BlobBatch, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
+import type { BlobBatch, ClientKind, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
 import type { FileNameRules } from '@/lib/file-name-rules';
+import type { JmapResponse } from '@/lib/jmap/core/protocol';
 import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
 import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
@@ -220,6 +221,14 @@ export class DemoJMAPClient implements IJMAPClient {
   // limit, no extension, no session to keep, nothing to report.
 
   hasCapability(capability: string): boolean { return capability in this.getCapabilities(); }
+  getClientKind(): ClientKind { return 'demo'; }
+  // No session behind the demo: nothing to keep for offline mode, nothing to send.
+  getBasicPassword(): string | null { return null; }
+  isOfflineOnly(): boolean { return false; }
+  getSessionSnapshot(): unknown { return null; }
+  async requestNetworkOnly(): Promise<JmapResponse> { throw new Error('The demo has no server to ask'); }
+  submissionAccountFor(): string { return this.getAccountId(); }
+  keywordSortInverted(): boolean | null { return null; }
   getAccountCapability(): unknown { return undefined; }
   keepsServerTextOrder(): boolean { return false; }
   getFileNameRules(): FileNameRules | null { return null; }

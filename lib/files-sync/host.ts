@@ -25,6 +25,7 @@
 import type { DesktopOsNotification, FilesControls, FilesDriveState, FilesDriveStatus, FilesRescued, FilesResult, FilesRoot } from '@/lib/desktop/types';
 import { debug } from '@/lib/debug';
 import type { StorageQuota } from '@/lib/quota';
+import type { ClientKind } from '@/lib/jmap/client-interface';
 import { FetchTransport, type StoreSession } from '@/lib/store/engine/transport';
 import type { ActivityStore } from './activity-store';
 import { driveStatusFor, filesQuotaOf, type DriveStatusText } from './drive-status';
@@ -38,6 +39,7 @@ import type { FilesQuota, FilesSyncActivity, FilesSyncController, FilesSyncSnaps
 
 /** What the host needs of the app's JMAP client. */
 export interface SessionClient {
+  getClientKind(): ClientKind;
   getSessionSnapshot(): unknown;
   getAuthHeader(): string;
   isOfflineOnly?(): boolean;
@@ -106,7 +108,7 @@ const DEVICE: Record<string, string> = { win32: 'Windows', darwin: 'Mac', linux:
  * Null for a client with no JMAP session behind it (the demo's) and a server without Files.
  */
 export function remoteForClient(client: SessionClient): FilesRemote | null {
-  if (typeof client.getSessionSnapshot !== 'function' || typeof client.getAuthHeader !== 'function') return null;
+  if (client.getClientKind() !== 'server') return null;
   if (client.isOfflineOnly?.()) return null;
   const session = client.getSessionSnapshot() as StoreSession | undefined;
   if (!session?.apiUrl || !session.uploadUrl || !session.downloadUrl) return null;
