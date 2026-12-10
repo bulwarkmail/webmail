@@ -631,7 +631,7 @@ export function FilterSettings() {
                     <button
                       type="button"
                       onClick={open}
-                      className={cn("min-w-0 flex-1 text-start rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", !rule.enabled && !readonly && "opacity-60")}
+                      className={cn("min-w-0 flex-1 text-start rounded-sm", !rule.enabled && !readonly && "opacity-60")}
                     >
                       {body}
                     </button>

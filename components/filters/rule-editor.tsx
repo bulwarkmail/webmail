@@ -165,7 +165,7 @@ const ACTION_LABEL: Record<ChecklistKey, string> = {
 
 /** What a new rule can start from: what should happen, and the condition it asks first. */
 type IntentId = "move" | "tag" | "star" | "read" | "forward" | "delete" | "other";
-const INTENTS: { id: IntentId; icon: AppIcon; field: FilterConditionField }[] = [
+const INTENTS: { id: IntentId; icon: AppIcon; field: ConditionKind }[] = [
   { id: "move", icon: Folder, field: "from" },
   { id: "tag", icon: Tag, field: "subject" },
   { id: "star", icon: Star, field: "from" },
@@ -497,7 +497,7 @@ export function RuleEditor({
 
   // The choice fills in the action, and the condition it asks first unless
   // the rule came with conditions (a rule made from a message).
-  const pickIntent = (id: IntentId, field: FilterConditionField) => {
+  const pickIntent = (id: IntentId, field: ConditionKind) => {
     let next = emptyChecklist();
     let keys: ChecklistKey[] = [];
     switch (id) {
@@ -680,7 +680,7 @@ export function RuleEditor({
                   type="button"
                   data-intent={id}
                   onClick={() => pickIntent(id, field)}
-                  className="w-full flex items-center gap-4 px-2 py-3 text-start rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="w-full flex items-center gap-4 px-2 py-3 text-start rounded-md hover:bg-muted"
                 >
                   <Icon className="w-5 h-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">

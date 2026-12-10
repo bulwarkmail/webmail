@@ -177,7 +177,6 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
                         onClick={() => void choose(identity.id)}
                         className={cn(
                           'w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-start transition-colors',
-                          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                           isChosen ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
                         )}
                       >
