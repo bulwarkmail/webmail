@@ -271,7 +271,6 @@ export function MessageDetailsPanel({
   currentUserEmail,
   onViewContact,
   brandDomain,
-  attachments,
   listHeaders,
   pluginEmailView,
   hasPluginSection,
@@ -282,8 +281,6 @@ export function MessageDetailsPanel({
   currentUserEmail?: string;
   onViewContact?: ViewContact;
   brandDomain?: string;
-  /** The attachments the message shows, for their count and size. */
-  attachments: readonly { size?: number }[];
   listHeaders: ReturnType<typeof extractListHeaders> | null;
   pluginEmailView: EmailReadView | null;
   /** Whether a plugin offers a section of its own under the categories. */
@@ -331,12 +328,15 @@ export function MessageDetailsPanel({
     : '-';
   // A long date wraps over three lines in the narrow column: the short one
   // shows, the full one is on hover.
+  const shortDate = (iso: string) => formatDateTime(iso, timeFormat, { year: 'numeric', month: 'short', day: 'numeric' });
   const shownDate = (iso?: string) => iso
-    ? <time dateTime={iso} title={fullDate(iso)}>{formatDateTime(iso, timeFormat, { year: 'numeric', month: 'short', day: 'numeric' })}</time>
+    ? <time dateTime={iso} title={fullDate(iso)}>{shortDate(iso)}</time>
     : '-';
+  // Received in the same minute it was sent: one date says it all.
+  const receivedSameAsSent = !!email.sentAt && !!email.receivedAt
+    && shortDate(email.sentAt) === shortDate(email.receivedAt);
   // Only the receiving server's results, never an imported file's (#1740).
   const auth = isImportedMessage(email) ? undefined : email.authenticationResults;
-  const totalAttachmentSize = attachments.reduce((s, a) => s + (a.size || 0), 0);
   const topMimeType = email.bodyStructure?.type;
   const SectionHeader = ({ children }: { children: React.ReactNode }) => (
     <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
@@ -479,12 +479,14 @@ export function MessageDetailsPanel({
             {email.sentAt && (
               <Row label={t('details.sent')}>{shownDate(email.sentAt)}</Row>
             )}
-            <Row label={t('details.received')}>
-              {shownDate(email.receivedAt)}
-              {deliveryDeltaMs > 60000 && (
-                <span className="text-muted-foreground"> · {formatDelta(deliveryDeltaMs)} {t('details.delivery_time').toLowerCase()}</span>
-              )}
-            </Row>
+            {!receivedSameAsSent && (
+              <Row label={t('details.received')}>
+                {shownDate(email.receivedAt)}
+                {deliveryDeltaMs > 60000 && (
+                  <span className="text-muted-foreground"> · {formatDelta(deliveryDeltaMs)} {t('details.delivery_time').toLowerCase()}</span>
+                )}
+              </Row>
+            )}
           </dl>
           {categorySlot("recipients_routing")}
         </section>
@@ -614,20 +616,12 @@ export function MessageDetailsPanel({
         <section className="min-w-0">
           <SectionHeader>{t('details.message_properties')}</SectionHeader>
           <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-            {email.subject !== undefined && (
-              <Row label={t('subject')}>{email.subject || <span className="italic text-muted-foreground">{t('details.no_subject')}</span>}</Row>
-            )}
             <Row label={t('details.size')}>
               <bdi>{formatFileSize(email.size)}</bdi>
               {topMimeType && (
                 <span className="text-muted-foreground"> · <span className="font-mono text-xs">{topMimeType}</span></span>
               )}
             </Row>
-            {attachments.length > 0 && (
-              <Row label={t('attachments')}>
-                {t('attachments_count', { count: attachments.length })} · {formatFileSize(totalAttachmentSize)}
-              </Row>
-            )}
             {email.accountLabel && (
               <Row label={t('details.account')}>{email.accountLabel}</Row>
             )}

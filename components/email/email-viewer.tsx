@@ -201,7 +201,7 @@ import { VerificationCodeChip } from "./verification-code-chip";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
 import { BookingCalendarActions } from "./structured-mail/booking-calendar-actions";
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
-import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent, useMarkReadWhenShown, conversationVisibleAttachments } from "./thread-conversation-view";
+import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent, useMarkReadWhenShown } from "./thread-conversation-view";
 import type { TnefAttachment } from "@/lib/tnef";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginActions, useMessageActionTarget, type MessageActionTarget } from "@/components/plugins/plugin-actions";
@@ -998,9 +998,6 @@ export function MvExpandedConversationCard({
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
   const hasBody = !!email.bodyValues;
   const [showDetails, setShowDetails] = useState(false);
-  // The details panel, as the open message has it (#1744).
-  const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
-  const mailViewMode = useSettingsStore((state) => state.mailViewMode);
   const client = useAuthStore((state) => state.client);
   const hasDetailsSlotOffers = usePluginSlotOffers('email-details-section').length > 0;
   const pluginEmailView = useMemo(
@@ -1133,7 +1130,6 @@ export function MvExpandedConversationCard({
             currentUserEmail={currentUserEmail}
             onViewContact={onViewContact}
             brandDomain={brandDomain}
-            attachments={conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain')}
             listHeaders={email.headers ? extractListHeaders(email.headers) : null}
             pluginEmailView={pluginEmailView}
             hasPluginSection={hasDetailsSlotOffers}
@@ -5996,7 +5992,6 @@ export function EmailViewer({
             currentUserEmail={currentUserEmail}
             onViewContact={viewContact}
             brandDomain={brandDomain}
-            attachments={effectiveAttachments}
             listHeaders={listHeaders}
             pluginEmailView={pluginEmailView}
             hasPluginSection={hasDetailsSlotOffers}

@@ -63,4 +63,25 @@ describe('message details panel', () => {
     act(() => { fireEvent.click(screen.getAllByText('show_details')[0]); });
     expect(document.body.textContent).toMatch(/delivery_time/);
   });
+
+  // The panel repeated what the reader shows right above and below it.
+  it('shows one date when the mail arrived in the minute it was sent', () => {
+    render(viewer(make('e5', '2026-11-03T20:40:00Z', '2026-11-03T20:40:05Z')));
+    act(() => { fireEvent.click(screen.getAllByText('show_details')[0]); });
+    expect(screen.queryByText('details.sent')).not.toBeNull();
+    expect(screen.queryByText('details.received')).toBeNull();
+  });
+
+  it('keeps Received when it differs from Sent', () => {
+    render(viewer(make('e6', '2026-11-03T20:40:00Z', '2026-11-03T21:40:00Z')));
+    act(() => { fireEvent.click(screen.getAllByText('show_details')[0]); });
+    expect(screen.queryByText('details.received')).not.toBeNull();
+  });
+
+  it('does not repeat the subject the reader shows as its heading', () => {
+    render(viewer(make('e7', '2026-11-03T20:40:00Z', '2026-11-03T20:40:05Z')));
+    act(() => { fireEvent.click(screen.getAllByText('show_details')[0]); });
+    const panel = screen.getByText('details.message_properties').closest('section')!;
+    expect(panel.textContent).not.toContain('Message e7');
+  });
 });
