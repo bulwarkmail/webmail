@@ -6,7 +6,7 @@ import { Button } from '../button';
 import { Inbox } from '@/components/icons';
 
 describe('EmptyState', () => {
-  it('shows the icon in a muted circle, the title, the line and the actions', () => {
+  it('shows the icon plain, without a disc, the title, the line and the actions', () => {
     const { container } = render(
       <EmptyState
         icon={Inbox}
@@ -17,7 +17,10 @@ describe('EmptyState', () => {
     );
     expect(screen.getByRole('heading', { name: 'No messages' })).toBeInTheDocument();
     expect(screen.getByText('New mail shows up here.')).toHaveClass('text-muted-foreground');
-    expect(container.querySelector('.rounded-full.bg-muted svg')).not.toBeNull();
+    const icon = container.querySelector('svg')!;
+    expect(icon).toHaveClass('text-muted-foreground/60');
+    expect(icon.parentElement!.querySelector(':scope > h3')).not.toBeNull();
+    expect(container.querySelector('.rounded-full')).toBeNull();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Compose', 'Clear search']);
   });
 
