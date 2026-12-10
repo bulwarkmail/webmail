@@ -81,7 +81,7 @@ function maxPopoverHeight(): number {
   return Math.max(0, Math.min(MAX_HEIGHT, window.innerHeight - 2 * VIEWPORT_MARGIN));
 }
 
-function computePosition(
+export function computePosition(
   anchorRect: DOMRect,
   popoverHeight: number
 ): { top: number; left: number } {
@@ -110,9 +110,17 @@ function computePosition(
   }
 
   const aboveTop = anchorRect.top - POPOVER_GAP - clampedHeight;
+  if (aboveTop >= VIEWPORT_MARGIN) {
+    return { top: aboveTop, left: clampLeft(anchorRect.left) };
+  }
+
+  // No room on any side: an event as wide as the day view, in the middle of
+  // the window. Lie over its far end, level with it, so its title and the
+  // toolbar above the grid stay visible.
+  const rtl = document.documentElement.dir === "rtl";
   return {
-    top: Math.max(VIEWPORT_MARGIN, aboveTop),
-    left: clampLeft(anchorRect.left),
+    top: clampTop(anchorRect.top),
+    left: clampLeft(rtl ? anchorRect.left + POPOVER_GAP : anchorRect.right - POPOVER_WIDTH - POPOVER_GAP),
   };
 }
 
