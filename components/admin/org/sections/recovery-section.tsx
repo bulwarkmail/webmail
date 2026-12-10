@@ -54,9 +54,9 @@ export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
                 if (!Number.isFinite(parsed)) return;
                 draft.setOrgValue('recovery', 'days', Math.min(MAX_DAYS, Math.max(0, parsed)));
               }}
-              className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
+              className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
             />
-            <span className="text-sm text-muted-foreground">days</span>
+            <span className="w-16 text-sm text-muted-foreground">days</span>
           </div>
           <p className="text-xs text-muted-foreground">Empty shows everything the server keeps.</p>
           <InheritNote draft={draft} own={own} everyone={describeDays(everyone)} onReset={() => draft.clearOrgValue('recovery', 'days')} />

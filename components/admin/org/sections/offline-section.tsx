@@ -90,9 +90,9 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
                     if (!Number.isFinite(parsed)) return;
                     draft.setOrgValue('devices', field.key, Math.min(field.max, Math.max(0, parsed)));
                   }}
-                  className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
+                  className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
                 />
-                <span className="text-sm text-muted-foreground">{field.unit}</span>
+                <span className="w-16 text-sm text-muted-foreground">{field.unit}</span>
               </div>
               <InheritNote draft={draft} own={own} everyone={describeCap(everyone, field.unit)} onReset={() => draft.clearOrgValue('devices', field.key)} />
             </div>
