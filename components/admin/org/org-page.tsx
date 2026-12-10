@@ -32,8 +32,22 @@ export function scopeMatchSummary(scope: PolicyScope, nobody = 'matches nobody y
 export function ScopeBar({ draft }: { draft: OrgPolicyDraft }) {
   const t = useTranslations('admin.org');
   const summary = (scope: PolicyScope) => scopeMatchSummary(scope, t('matches_nobody'));
+  // Without domains or groups there is nothing to pick: one line says who
+  // the page applies to, instead of a box around a single selected chip.
+  if (draft.scopes.length === 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="org-scope-bar">
+        <span className="text-muted-foreground">
+          {t('applies_to')} <span className="font-medium text-foreground">{t('everyone')}</span>
+        </span>
+        <AdminLink href="/admin/organisation" className="ms-auto text-xs text-muted-foreground underline-offset-2 hover:underline">
+          {t('manage_scopes')}
+        </AdminLink>
+      </div>
+    );
+  }
   return (
-    <div className="rounded-md border border-border bg-muted/30 p-3" data-testid="org-scope-bar">
+    <div data-testid="org-scope-bar">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-muted-foreground me-1">{t('applies_to')}</span>
         <button
