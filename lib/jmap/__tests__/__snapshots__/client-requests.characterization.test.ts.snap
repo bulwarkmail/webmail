@@ -17704,12 +17704,7 @@ END:VCALENDAR
       ],
     },
   ],
-  "result": {
-    "error": {
-      "message": "Failed to send iMIP reply",
-      "name": "Error",
-    },
-  },
+  "result": {},
 }
 `;
 
@@ -17803,11 +17798,11 @@ exports[`JMAPClient requests, server mode ok > sendRawEmail 1`] = `
     {
       "calls": [
         [
-          "Email/set",
+          "EmailSubmission/set",
           {
             "accountId": "A",
             "destroy": [
-              "new-raw-import",
+              "new-raw-submit",
             ],
           },
         ],
@@ -17815,13 +17810,18 @@ exports[`JMAPClient requests, server mode ok > sendRawEmail 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
       ],
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to send raw email",
-      "name": "Error",
+    "value": {
+      "emailAccountId": "A",
+      "emailId": "new-raw-import",
+      "emailSubmissionId": "new-raw-submit",
+      "isSmime": true,
+      "scheduled": false,
+      "submissionAccountId": "A",
     },
   },
 }
@@ -18420,11 +18420,11 @@ exports[`JMAPClient requests, server mode ok > submitRawEmail 1`] = `
     {
       "calls": [
         [
-          "Email/set",
+          "EmailSubmission/set",
           {
             "accountId": "A",
             "destroy": [
-              "new-temp-submit",
+              "new-raw-submit",
             ],
           },
         ],
@@ -18432,13 +18432,16 @@ exports[`JMAPClient requests, server mode ok > submitRawEmail 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
       ],
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to submit raw email",
-      "name": "Error",
+    "value": {
+      "emailSubmissionId": "new-raw-submit",
+      "isSmime": true,
+      "scheduled": false,
+      "submissionAccountId": "A",
     },
   },
 }

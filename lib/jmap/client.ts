@@ -6507,8 +6507,8 @@ export class JMAPClient implements IJMAPClient {
 
     if (response.methodResponses) {
       for (const [, result] of response.methodResponses) {
-        if (result.notCreated) {
-          const firstError = Object.values(result.notCreated)[0] as { description?: string; type?: string };
+        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
+        if (firstError) {
           debug.error('[iMIP] create error:', JSON.stringify(result.notCreated, null, 2));
           throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP reply');
         }
@@ -6690,8 +6690,8 @@ export class JMAPClient implements IJMAPClient {
 
     if (response.methodResponses) {
       for (const [, result] of response.methodResponses) {
-        if (result.notCreated) {
-          const firstError = Object.values(result.notCreated)[0] as { description?: string; type?: string };
+        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
+        if (firstError) {
           throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP invitation');
         }
       }
@@ -6848,8 +6848,8 @@ export class JMAPClient implements IJMAPClient {
 
     if (response.methodResponses) {
       for (const [, result] of response.methodResponses) {
-        if (result.notCreated) {
-          const firstError = Object.values(result.notCreated)[0] as { description?: string; type?: string };
+        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
+        if (firstError) {
           throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP cancellation');
         }
       }
@@ -13032,8 +13032,8 @@ export class JMAPClient implements IJMAPClient {
     let sendAt: string | undefined;
     for (const [methodName, result] of response.methodResponses ?? []) {
       const r = result as { notCreated?: Record<string, JmapErrorInfo> };
-      if (r.notCreated) {
-        const firstErr = Object.values(r.notCreated)[0];
+      const firstErr = Object.values(r.notCreated ?? {})[0];
+      if (firstErr) {
         await this.discardUnsentCopy(importedId, this.accountId);
         this.throwIfHoldTooLong(firstErr);
         if (methodName === 'EmailSubmission/set' && firstErr?.type === 'overQuota') {
