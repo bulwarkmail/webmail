@@ -1,5 +1,5 @@
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
-import type { Email } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { orderKeywords } from "@/lib/message-list-order";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -10,7 +10,7 @@ import { folderListFilter, withDraftChanges } from "@/stores/email/folder-list";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
-import type { StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // Upper bound on the ids one Email/changes delta may report before the list
 // is re-queried instead: past this a first-page fetch is cheaper than
@@ -23,15 +23,16 @@ const EMAIL_DELTA_MAX_CHANGES = 200;
 // refresh path is used directly.
 const EMAIL_DELTA_MAX_CANDIDATES = 50;
 
-export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
-  const isCurrentView = captureEmailListQuery();
-  const s = get();
+/**
+ * The folder list a delta can patch, or null: anything but the plain folder
+ * list the baseline was taken for is refreshed the old way. A server-side
+ * filter (search, tag, category tab) cannot be re-evaluated from a list of
+ * changed ids, and the unified / cross-account views fan out over several
+ * accounts; a client without Email/changes can't send one.
+ */
+function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
   const sync = s.emailListSync;
-  if (!sync) return false;
-  // Anything but the plain folder list the baseline was taken for is
-  // refreshed the old way: a server-side filter (search, tag, category tab)
-  // cannot be re-evaluated from a list of changed ids, and the unified /
-  // cross-account views fan out over several accounts.
+  if (!sync) return null;
   if (
     s.isUnifiedView ||
     s.isScheduledView ||
@@ -40,20 +41,64 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
     !isFilterEmpty(s.searchFilters) ||
     s.selectedMailbox !== sync.mailboxId
   ) {
-    return false;
+    return null;
   }
   const mailboxes = resolveActionMailboxes();
   const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
-  if (folderListFilter(mailbox, s)) return false;
+  if (folderListFilter(mailbox, s)) return null;
   const effectiveClient = resolveActionClient(client);
-  if (!effectiveClient.getEmailChanges) return false;
+  if (!effectiveClient.getEmailChanges) return null;
+  return { sync, mailboxes, mailbox, effectiveClient };
+}
+
+/**
+ * Whether another client changed the read/star/tag state a keyword order
+ * (#718) sorts on: the row may now belong past the loaded part of the list
+ * and an unloaded one in its place, which patching rows in place cannot show.
+ */
+function keywordOrderMoved(s: EmailStore, updatedEmails: Email[]): boolean {
+  const sortKeywords = orderKeywords(s.listOrder);
+  if (sortKeywords.length === 0) return false;
+  const localById = new Map(s.emails.map((e) => [e.id, e]));
+  return updatedEmails.some((fresh) => {
+    const local = localById.get(fresh.id);
+    return local && sortKeywords.some((k) => !!local.keywords?.[k] !== !!fresh.keywords?.[k]);
+  });
+}
+
+/**
+ * The list after a delta: `next` rows (from `current`, which the patch
+ * replaced), the totals, the loaded members of every changed thread dropped
+ * to be read again, and the baseline advanced to `newState`.
+ */
+function deltaListPatch(state: EmailStore, current: Email[], next: Email[], changedThreadIds: Set<string>, sync: NonNullable<EmailStore['emailListSync']>, newState: string): Partial<EmailStore> {
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  for (const tid of changedThreadIds) threadEmailsCache.delete(tid);
+  const totalEmails = Math.max(state.totalEmails - (current.length - next.length), next.length);
+  // A total below the rows shown is one the server did not give (#1364).
+  const totalKnown = state.totalEmails >= current.length;
+  return {
+    emails: next,
+    totalEmails,
+    hasMoreEmails: state.hasMoreEmails && (!totalKnown || next.length < totalEmails),
+    threadEmailsCache,
+    emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: newState } : state.emailListSync,
+  };
+}
+
+export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
+  const isCurrentView = captureEmailListQuery();
+  const s = get();
+  const target = deltaTarget(s, client);
+  if (!target) return false;
+  const { sync, mailboxes, mailbox, effectiveClient } = target;
   // The push carries the state we already hold (our own Email/set raised it,
   // or a duplicate notification): nothing to do, and no request either. A
   // null newState (a folder repainted from memory) only the server can judge.
   if (newState !== null && sync.state === newState) return true;
 
   const accountArg = mailbox?.isShared ? mailbox.accountId : undefined;
-  const delta = await effectiveClient.getEmailChanges(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
+  const delta = await effectiveClient.getEmailChanges!(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
   if (!isCurrentView()) return true;
   if (!delta || delta.hasMoreChanges) return false;
 
@@ -82,18 +127,7 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   const draftThreads = withDraftChanges(get().draftThreads, [...arrived, ...updatedEmails], delta.destroyed, trashIds);
   if (draftThreads) set({ draftThreads });
   const updatedById = new Map(updatedEmails.map((e) => [e.id, e]));
-  // Another client changed the read/star/tag state a keyword order (#718)
-  // sorts on: the row may now belong past the loaded part of the list and an
-  // unloaded one in its place, which patching rows in place cannot show.
-  const sortKeywords = orderKeywords(s.listOrder);
-  if (sortKeywords.length > 0) {
-    const localById = new Map(s.emails.map((e) => [e.id, e]));
-    const moved = updatedEmails.some((fresh) => {
-      const local = localById.get(fresh.id);
-      return local && sortKeywords.some((k) => !!local.keywords?.[k] !== !!fresh.keywords?.[k]);
-    });
-    if (moved) return false;
-  }
+  if (keywordOrderMoved(s, updatedEmails)) return false;
   for (const id of updatedInList) {
     const fresh = updatedById.get(id);
     // Gone from the folder (moved/deleted) or gone entirely since the delta.
@@ -123,20 +157,7 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   }
   for (const e of replacementById.values()) changedThreadIds.add(threadKeyFor(e));
 
-  set((state) => {
-    const threadEmailsCache = new Map(state.threadEmailsCache);
-    for (const tid of changedThreadIds) threadEmailsCache.delete(tid);
-    const totalEmails = Math.max(state.totalEmails - (current.length - next.length), next.length);
-    // A total below the rows shown is one the server did not give (#1364).
-    const totalKnown = state.totalEmails >= current.length;
-    return {
-      emails: next,
-      totalEmails,
-      hasMoreEmails: state.hasMoreEmails && (!totalKnown || next.length < totalEmails),
-      threadEmailsCache,
-      emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync,
-    };
-  });
+  set((state) => deltaListPatch(state, current, next, changedThreadIds, sync, delta.newState));
   return true;
 }
 
