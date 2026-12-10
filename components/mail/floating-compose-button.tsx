@@ -9,6 +9,20 @@ import { cn } from "@/lib/utils";
 export type FloatingComposeKind = "phone" | "mv-phone" | "pane" | "desktop";
 
 /**
+ * Whether the mail page shows the floating button: on phones, in a Pro pane,
+ * and on a desktop unless Compose is set to the folder sidebar or the app
+ * rail. Mountain View's desktop has it in its folder column. Not while a
+ * message is being written: it sat over the list next to the open composer,
+ * offering a second one.
+ */
+export function floatingComposeShown(o: {
+  mvShell: boolean; composerOpen: boolean; isMobile: boolean; isEmbedded: boolean; placement: string;
+}): boolean {
+  if (o.mvShell || o.composerOpen) return false;
+  return o.isMobile || o.isEmbedded || o.placement === "floating";
+}
+
+/**
  * How far the list has to move before the desktop button changes shape, so a
  * trackpad's last few pixels of momentum don't make it flicker.
  */

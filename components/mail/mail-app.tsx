@@ -162,7 +162,7 @@ import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { FirstStartNoticeBar } from "@/components/ui/first-start-notice";
 import { NavigationRail } from "@/components/layout/navigation-rail";
-import { FloatingComposeButton } from "@/components/mail/floating-compose-button";
+import { FloatingComposeButton, floatingComposeShown } from "@/components/mail/floating-compose-button";
 import { AppMain } from "@/components/layout/app-landmarks";
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { PluginActions } from "@/components/plugins/plugin-actions";
@@ -7282,10 +7282,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
             </div>
 
-            {/* Floating Compose Button: on phones, in a Pro pane, and on a
-                desktop unless Compose is set to the folder sidebar or the app
-                rail. Mountain View's desktop has it in its folder column. */}
-            {!mvShell && (isMobile || isEmbedded || composePlacement === 'floating') && (
+            {/* Floating Compose Button (see floatingComposeShown). */}
+            {floatingComposeShown({ mvShell, composerOpen: showComposer, isMobile, isEmbedded, placement: composePlacement }) && (
               <FloatingComposeButton
                 kind={mvMobile ? 'mv-phone' : isMobile ? 'phone' : isEmbedded ? 'pane' : 'desktop'}
                 onCompose={() => {

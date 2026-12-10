@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { FloatingComposeButton } from '../floating-compose-button';
+import { FloatingComposeButton, floatingComposeShown } from '../floating-compose-button';
 
 // On a desktop the floating Compose button has its label, and folds to the
 // round icon while the list scrolls down so it covers less of the rows.
@@ -55,5 +55,23 @@ describe('FloatingComposeButton', () => {
     expect(button().textContent).toBe('');
     scrollTo(0);
     expect(button().textContent).toBe('');
+  });
+});
+
+describe('floatingComposeShown', () => {
+  const desktop = { mvShell: false, composerOpen: false, isMobile: false, isEmbedded: false, placement: 'floating' };
+
+  it('shows on a desktop set to the floating button', () => {
+    expect(floatingComposeShown(desktop)).toBe(true);
+    expect(floatingComposeShown({ ...desktop, placement: 'sidebar' })).toBe(false);
+  });
+
+  it('hides while a composer is open, on a desktop and on a phone', () => {
+    expect(floatingComposeShown({ ...desktop, composerOpen: true })).toBe(false);
+    expect(floatingComposeShown({ ...desktop, isMobile: true, composerOpen: true })).toBe(false);
+  });
+
+  it('never shows in Mountain View', () => {
+    expect(floatingComposeShown({ ...desktop, mvShell: true })).toBe(false);
   });
 });
