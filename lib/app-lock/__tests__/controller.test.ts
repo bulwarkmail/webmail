@@ -30,10 +30,10 @@ import {
   unlockWithOs,
   unlockWithPin,
 } from '../controller';
-import { importLockKey, LOCK_LAYER, lockLayer } from '../crypto';
+import { importLockKey, LOCK_LAYER, lockLayer, seal } from '../crypto';
 import { appLockRequired, effectiveTimeout } from '../policy';
 import { APP_LOCK_KEY, appLockBootScript, isAppLockedNow, readAppLockFile, setLockedHere } from '../state';
-import { createVault, deleteVault, openVaultWithPin, pinBlockedUntil, readVault, rotateVaultKey, sealDraft, VaultExistsError, WrongPinError } from '../vault';
+import { createVault, deleteVault, openVaultWithPin, pinBlockedUntil, readVault, rotateVaultKey, sealDraft, VAULT_DB, VaultExistsError, WrongPinError } from '../vault';
 
 const PIN = 'correct-pin';
 
@@ -306,6 +306,58 @@ describe('while locked', () => {
     bootAppLock();
     await vi.waitFor(() => expect(getAppLockPhase()).toBe('open'));
     expect(() => appLockKeyLayers()).toThrow(expect.objectContaining({ name: 'StoreKeyLayerMissingError' }));
+  });
+});
+
+describe('a vault from before the X-Wing sealing key', () => {
+  function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const opened = indexedDB.open(VAULT_DB);
+      opened.onerror = () => reject(opened.error);
+      opened.onsuccess = () => {
+        const request = run(opened.result.transaction(store, mode).objectStore(store));
+        request.onsuccess = () => {
+          opened.result.close();
+          resolve(request.result);
+        };
+        request.onerror = () => reject(request.error);
+      };
+    });
+  }
+
+  /** The record as createVault wrote it before X-Wing: a P-256 key only. */
+  async function asBeforeXWing(): Promise<void> {
+    const lockKey = await importLockKey(await openVaultWithPin(PIN));
+    const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+    const privateJwk = new TextEncoder().encode(JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)));
+    const { sealingV2: _none, ...record } = (await readVault())!;
+    const sealing = { publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey), privateKey: await seal(lockKey, privateJwk) };
+    await vaultStore('records', 'readwrite', (store) => store.put({ ...record, sealing }));
+  }
+
+  it('locks with P-256, unlocks, moves to X-Wing, locks with X-Wing, and drops P-256 at the unlock after', async () => {
+    await enableAppLock(PIN);
+    await asBeforeXWing();
+    localStorage.setItem('contact-storage', '{"state":{"contacts":[{"name":"Secret Person"}]},"version":0}');
+    await lockedAndReloaded();
+    const sealedBefore = await vaultStore<Array<{ sealed: Record<string, unknown> }>>('sealed', 'readonly', (store) => store.getAll());
+    expect(sealedBefore.map((row) => row.sealed.v ?? row.sealed.alg)).toEqual(['p256-aesgcm']);
+
+    await unlockWithPin(PIN);
+    expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
+    const moved = (await readVault())!;
+    expect(moved.sealingV2?.alg).toBe('xwing');
+    expect(moved.sealing).toBeDefined();
+
+    lockEverywhere();
+    await vi.waitFor(() => expect(reloads).toBe(2));
+    const sealedAfter = await vaultStore<Array<{ sealed: Record<string, unknown> }>>('sealed', 'readonly', (store) => store.getAll());
+    expect(sealedAfter.map((row) => `${row.sealed.v}:${row.sealed.alg}`)).toEqual(['2:xwing']);
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Secret Person');
+
+    await unlockWithPin(PIN);
+    expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
+    expect((await readVault())!.sealing).toBeUndefined();
   });
 });
 

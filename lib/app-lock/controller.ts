@@ -69,6 +69,7 @@ import {
   removeVaultPrf,
   rotateVaultKey,
   sealDraft,
+  upgradeVaultSealing,
   vaultExists,
 } from './vault';
 
@@ -417,9 +418,20 @@ function openUp(): void {
     if (!heldKey) watchHolder();
     // The worker counts the app as unlocked only while a tab that said so is open.
     tellServiceWorker('unlocked');
+    warmSealing();
   }
   hold?.release();
   hold = null;
+}
+
+/**
+ * Locking seals what can't stay in plain storage, with code that loads on demand (lib/pqc). Loaded
+ * while the app is open, so a lock needs no network and adds no wait.
+ */
+function warmSealing(): void {
+  void import('@/lib/pqc/seal').then((pqc) => pqc.warmUp()).catch(() => {
+    // Tried again at the next unlock; the lock seals after loading it then.
+  });
 }
 
 // ---- Locking ----
@@ -667,6 +679,10 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   postAppLockMessage({ type: 'unlocked' });
   openUp();
   await deliverSealedDrafts(key);
+  // After the app is open: a vault from before X-Wing gets its key, an unused P-256 key goes.
+  await upgradeVaultSealing(key).catch(() => {
+    // Tried again at the next unlock.
+  });
 }
 
 /** A pop-out is about to close and nothing listens for it with no main window: they wait for one. */

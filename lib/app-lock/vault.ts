@@ -20,7 +20,8 @@
 import { VAULT_DB } from './state';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall } from './shell';
-import { sealFor, createSessionOpener, type SealedAnswer } from '@/lib/popout/sealed';
+import { importLegacyPrivateKey, openLegacySealed, sealLegacy, type SealedAnswer } from '@/lib/popout/sealed';
+import { ALG_XWING, type SealedBox } from '@/lib/pqc/ids';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
 
 export { VAULT_DB };
@@ -58,13 +59,62 @@ export interface VaultRecord {
   pin: PinWrap;
   prf?: PrfWrap;
   hello?: HelloWrap;
+  /**
+   * `p256-aesgcm`, read only: what rows sealed before X-Wing need, and what a tab still running
+   * an older build seals with (it reads only this field). Goes at an unlock that finds no row
+   * sealed with it, after the one that made `sealingV2`.
+   */
+  sealing?: LegacySealing;
   /** For sealing drafts in tabs with no key: anyone may seal, only the lock key opens. */
-  sealing: { publicKey: JsonWebKey; privateKey: WrappedBytes };
+  sealingV2?: XWingSealing;
   /**
    * The lock key before a changed PIN, under the new one, until every store key has moved over.
    * Gone again in the same breath, unless the app stopped right then.
    */
   previous?: WrappedBytes;
+}
+
+/** ECDH P-256, the private key's JWK wrapped under the lock key. */
+export interface LegacySealing {
+  publicKey: JsonWebKey;
+  privateKey: WrappedBytes;
+}
+
+/** X-Wing (lib/pqc/seal.ts, purpose `bulwark-app-lock-seal-v2`), the 32-byte seed wrapped under the lock key. */
+export interface XWingSealing {
+  alg: typeof ALG_XWING;
+  /** The 1216-byte public key, base64. */
+  publicKey: string;
+  privateKey: WrappedBytes;
+}
+
+const SEAL_PURPOSE = 'bulwark-app-lock-seal-v2';
+
+type Pqc = typeof import('@/lib/pqc/seal');
+
+/** lib/pqc stays out of the boot chunks: it loads when the app locks or unlocks with app lock on. */
+function loadPqc(): Promise<Pqc> {
+  return import('@/lib/pqc/seal');
+}
+
+/** A new X-Wing pair, the seed under the lock key. */
+async function newXWingSealing(lockKey: CryptoKey): Promise<XWingSealing> {
+  const { publicKey, seed } = await (await loadPqc()).generateSealingKey();
+  try {
+    return { alg: ALG_XWING, publicKey: bytesToBase64(publicKey), privateKey: await seal(lockKey, seed) };
+  } finally {
+    seed.fill(0);
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
 export interface AttemptsRecord {
@@ -193,15 +243,10 @@ export async function createVault(pin: string): Promise<Uint8Array> {
   if (await vaultExists()) throw new VaultExistsError();
   const raw = randomBytes(32);
   const lockKey = await crypto.subtle.importKey('raw', raw.slice().buffer as ArrayBuffer, 'AES-GCM', false, ['encrypt']);
-  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
-  const privateJwk = new TextEncoder().encode(JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)));
   const record: VaultRecord = {
     id: VAULT_ID,
     pin: await pinWrapOf(pin, raw),
-    sealing: {
-      publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey),
-      privateKey: await seal(lockKey, privateJwk),
-    },
+    sealingV2: await newXWingSealing(lockKey),
   };
   await writeRecord(record);
   await writeRecord({ id: ATTEMPTS_ID, failures: 0, blockedUntil: 0 });
@@ -289,11 +334,23 @@ export async function rotateVaultKey(newPin: string, oldRaw: Uint8Array, newRaw:
   const importAes = (raw: Uint8Array) => crypto.subtle.importKey('raw', raw.slice().buffer as ArrayBuffer, 'AES-GCM', false, ['encrypt', 'decrypt']);
   const oldKey = await importAes(oldRaw);
   const newKey = await importAes(newRaw);
-  const { prf: _gone, hello: _helloGone, ...rest } = vault;
+  const { prf: _gone, hello: _helloGone, sealing: _sealing, sealingV2: _sealingV2, ...rest } = vault;
+  // Both keys while both exist: rows sealed with either still open under the new lock key.
+  const rewrap = async (wrapped: WrappedBytes): Promise<WrappedBytes> => {
+    const plain = await open(oldKey, wrapped);
+    try {
+      return await seal(newKey, plain);
+    } finally {
+      plain.fill(0);
+    }
+  };
+  const sealing = vault.sealing && { ...vault.sealing, privateKey: await rewrap(vault.sealing.privateKey) };
+  const sealingV2 = vault.sealingV2 && { ...vault.sealingV2, privateKey: await rewrap(vault.sealingV2.privateKey) };
   await writeRecord({
     ...rest,
     pin: await pinWrapOf(newPin, newRaw),
-    sealing: { publicKey: vault.sealing.publicKey, privateKey: await seal(newKey, await open(oldKey, vault.sealing.privateKey)) },
+    ...(sealing ? { sealing } : {}),
+    ...(sealingV2 ? { sealingV2 } : {}),
     previous: await seal(newKey, oldRaw),
   });
   return newRaw;
@@ -376,9 +433,15 @@ export async function deleteVault(): Promise<void> {
 
 interface SealedRow {
   id?: number;
+  /** A `SealedBox` (X-Wing) or, from before X-Wing or a vault not yet moved to it, P-256. */
   sealed: SealedAnswer;
   /** The localStorage key this came out of. No key: a draft. */
   local?: string;
+}
+
+/** Rows that need the P-256 key: no version named. */
+function isLegacyRow(row: SealedRow): boolean {
+  return !row.sealed || (row.sealed as { v?: unknown }).v === undefined;
 }
 
 function sealedRows(): Promise<SealedRow[]> {
@@ -394,16 +457,92 @@ async function deleteSealedRows(rows: SealedRow[]): Promise<void> {
   });
 }
 
-async function openerFor(lockKey: CryptoKey, vault: VaultRecord) {
-  const jwk = JSON.parse(new TextDecoder().decode(await open(lockKey, vault.sealing.privateKey))) as JsonWebKey;
-  return createSessionOpener(jwk);
+/**
+ * Opens rows with the lock key. A row naming a version opens only with the X-Wing key, a row
+ * naming none only with the P-256 key, while the vault still has one. The keys the rows need are
+ * unwrapped first, so a wrong lock key throws before any row is touched.
+ */
+async function openerFor(lockKey: CryptoKey, vault: VaultRecord, rows: SealedRow[]) {
+  const needsLegacy = rows.some(isLegacyRow);
+  const needsXWing = rows.some((row) => !isLegacyRow(row));
+  const unwrapXWing = async (sealingV2: XWingSealing) => {
+    const seed = await open(lockKey, sealingV2.privateKey);
+    try {
+      const pqc = await loadPqc();
+      return { pqc, recipient: await pqc.recipientFromSeed(seed) };
+    } finally {
+      seed.fill(0);
+    }
+  };
+  const unwrapLegacy = async (sealing: LegacySealing) =>
+    importLegacyPrivateKey(JSON.parse(new TextDecoder().decode(await open(lockKey, sealing.privateKey))) as JsonWebKey);
+  const xwing = needsXWing && vault.sealingV2 ? await unwrapXWing(vault.sealingV2) : null;
+  const legacy = needsLegacy && vault.sealing ? await unwrapLegacy(vault.sealing) : null;
+  return async <T>(sealed: SealedAnswer): Promise<T> => {
+    if (!isLegacyRow({ sealed })) {
+      if (!xwing) throw new Error('No X-Wing key in the vault');
+      return xwing.pqc.openJson<T>(xwing.recipient, sealed as SealedBox, SEAL_PURPOSE);
+    }
+    if (!legacy) throw new Error('No P-256 key in the vault');
+    return openLegacySealed<T>(legacy, sealed);
+  };
+}
+
+/** With the X-Wing key when the vault has one; a vault not yet moved over has only P-256. */
+async function sealForVault(vault: VaultRecord, value: unknown): Promise<SealedAnswer> {
+  if (vault.sealingV2) return (await loadPqc()).sealJson(base64ToBytes(vault.sealingV2.publicKey), SEAL_PURPOSE, value);
+  if (vault.sealing) return sealLegacy(vault.sealing.publicKey, value);
+  throw new Error('The vault has no sealing key');
+}
+
+/**
+ * At an unlock, with the lock key: a vault from before X-Wing gets its X-Wing key, and the P-256
+ * key goes at a later unlock that finds no row needing it. Not at the unlock that made the X-Wing
+ * key: a tab still running an older build reads only the P-256 key and seals with it until it
+ * reloads. Any window that unlocks may call this; each change re-reads the record in its own
+ * transaction, so two windows can't both make a key.
+ */
+export async function upgradeVaultSealing(lockKey: CryptoKey): Promise<'created' | 'dropped-legacy' | 'unchanged'> {
+  const vault = await readVault();
+  if (!vault) return 'unchanged';
+  if (!vault.sealingV2) {
+    const sealingV2 = await newXWingSealing(lockKey);
+    return (await updateVault((current) => (current.sealingV2 ? null : { ...current, sealingV2 }))) ? 'created' : 'unchanged';
+  }
+  if (!vault.sealing || (await sealedRows()).some(isLegacyRow)) return 'unchanged';
+  const dropped = await updateVault((current) => {
+    if (!current.sealing || !current.sealingV2) return null;
+    const { sealing: _gone, ...rest } = current;
+    return rest;
+  });
+  return dropped ? 'dropped-legacy' : 'unchanged';
+}
+
+/** Reads and writes the vault in one transaction. `change` returns null to leave it. True when written. */
+async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): Promise<boolean> {
+  return withDb(async (db) => {
+    const tx = db.transaction(RECORDS, 'readwrite');
+    const store = tx.objectStore(RECORDS);
+    let written = false;
+    const request = store.get(VAULT_ID);
+    request.onsuccess = () => {
+      const current = request.result as VaultRecord | undefined;
+      const next = current ? change(current) : null;
+      if (next) {
+        store.put(next);
+        written = true;
+      }
+    };
+    await done(tx);
+    return written;
+  });
 }
 
 /** Works in any tab, with no key: the public half is enough to seal. */
 export async function sealDraft(state: unknown): Promise<boolean> {
   const vault = await readVault();
   if (!vault) return false;
-  const sealed = await sealFor(vault.sealing.publicKey, state);
+  const sealed = await sealForVault(vault, state);
   await withDb(async (db) => {
     const tx = db.transaction(SEALED, 'readwrite');
     tx.objectStore(SEALED).add({ sealed } satisfies SealedRow);
@@ -418,11 +557,11 @@ export async function openSealedDrafts(lockKey: CryptoKey): Promise<unknown[]> {
   if (!vault) return [];
   const rows = (await sealedRows()).filter((row) => !row.local);
   if (rows.length === 0) return [];
-  const opener = await openerFor(lockKey, vault);
+  const openRow = await openerFor(lockKey, vault, rows);
   const out: unknown[] = [];
   for (const row of rows) {
     try {
-      out.push(await opener.open(row.sealed));
+      out.push(await openRow(row.sealed));
     } catch {
       // Sealed under an older key: nothing can read it, and it must not block the rest.
     }
@@ -437,7 +576,7 @@ export async function openSealedDrafts(lockKey: CryptoKey): Promise<unknown[]> {
 export async function sealLocal(key: string, value: string): Promise<boolean> {
   const vault = await readVault();
   if (!vault) return false;
-  const sealed = await sealFor(vault.sealing.publicKey, value);
+  const sealed = await sealForVault(vault, value);
   const older = (await sealedRows()).filter((row) => row.local === key);
   await deleteSealedRows(older);
   await withDb(async (db) => {
@@ -454,11 +593,11 @@ export async function openSealedLocal(lockKey: CryptoKey): Promise<Array<[string
   if (!vault) return [];
   const rows = (await sealedRows()).filter((row) => row.local);
   if (rows.length === 0) return [];
-  const opener = await openerFor(lockKey, vault);
+  const openRow = await openerFor(lockKey, vault, rows);
   const out: Array<[string, string]> = [];
   for (const row of rows) {
     try {
-      out.push([row.local!, await opener.open(row.sealed) as string]);
+      out.push([row.local!, await openRow<string>(row.sealed)]);
     } catch {
       // As with a draft above.
     }
