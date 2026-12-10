@@ -16,7 +16,7 @@ import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { MessagePriority } from '@/lib/message-priority';
 import type { EmailRestorePoint } from '@/stores/email-store';
 import type { ComposePopoutPayload } from './compose-payload';
-import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer } from './sealed';
+import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
@@ -99,7 +99,7 @@ export interface RescuedDraft {
 }
 
 export type PopoutMessage =
-  | { type: 'session-request'; requestId: string; publicKey: JsonWebKey; accountId?: string; rejectedFingerprint?: string }
+  | { type: 'session-request'; requestId: string; publicKey: SessionRequestKey; accountId?: string; rejectedFingerprint?: string }
   | { type: 'session-answer'; requestId: string; sealed: SealedAnswer }
   | { type: 'handoff-request'; handoffId: string }
   | { type: 'handoff-answer'; handoffId: string; payload: ComposePopoutPayload | null }

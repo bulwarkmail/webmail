@@ -1,18 +1,30 @@
 /**
  * Credentials between windows, sealed for the window that asked. The request
- * carries a throwaway public key, and the answer can only be opened with the
- * private key, which is not extractable and never leaves that window. So a
- * listener on the channel, such as a privileged plugin frame, hears no
- * credential go by.
+ * carries throwaway public keys, and the answer can only be opened with the
+ * matching private key, which never leaves that window. So a listener on the
+ * channel, such as a privileged plugin frame, hears no credential go by.
  *
  * A BroadcastChannel has no way to hand over a MessagePort, and a window the
  * desktop bridge opens has no opener to send one through.
  *
- * ECDH P-256 straight into AES-256-GCM (`p256-aesgcm`). App lock rows from
- * before X-Wing open with the same construction (lib/app-lock/vault.ts).
+ * Two schemes, because a window opened before a deploy and one opened after it
+ * must still understand each other:
+ *
+ * - X-Wing (lib/pqc/seal.ts, purpose `bulwark-popout-seal-v2`), post-quantum
+ *   hybrid. The request offers its key as an extra JWK member, `offers`, of the
+ *   P-256 key: JWK readers ignore members they don't know (RFC 7517 §4), so an
+ *   older answering window still reads the P-256 key and answers with it.
+ * - ECDH P-256 straight into AES-256-GCM (`p256-aesgcm`), for older windows
+ *   only: the answer when no X-Wing key is offered, and what an older answering
+ *   window sends back. Also how app lock rows from before X-Wing open
+ *   (lib/app-lock/vault.ts).
+ *
+ * A listener could strip `offers` from a request; it can't make a request the
+ * real window opens, and a listener on the channel is same-origin code already.
+ * lib/pqc loads only when a window asks or answers, never at boot.
  */
 
-import { ALG_P256_AESGCM, type SealedBox } from '@/lib/pqc/ids';
+import { ALG_P256_AESGCM, ALG_XWING, isSealedBox, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
 
 export function canSealSessions(): boolean {
   return typeof crypto !== 'undefined' && !!crypto.subtle;
@@ -20,6 +32,8 @@ export function canSealSessions(): boolean {
 
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const AES = { name: 'AES-GCM', length: 256 } as const;
+const PURPOSE = 'bulwark-popout-seal-v2';
+const XWING_PUBLIC_KEY_BASE64_LENGTH = 1624;
 
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -45,9 +59,16 @@ export interface LegacySealedAnswer {
 
 export type SealedAnswer = LegacySealedAnswer | SealedBox;
 
+/** The asking window's P-256 key, with its X-Wing key offered next to it. */
+export type SessionRequestKey = JsonWebKey & { offers?: SealKeyOffer[] };
+
 export interface SessionOpener {
-  publicKey: JsonWebKey;
+  publicKey: SessionRequestKey;
   open<T>(sealed: SealedAnswer): Promise<T>;
+}
+
+function loadPqc() {
+  return import('@/lib/pqc/seal');
 }
 
 async function deriveKey(privateKey: CryptoKey, peer: JsonWebKey): Promise<CryptoKey> {
@@ -85,18 +106,52 @@ export async function sealLegacy(requester: JsonWebKey, value: unknown): Promise
   return { alg: ALG_P256_AESGCM, publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey), iv: toBase64(iv), data: toBase64(data) };
 }
 
-/** The asking window's side: a key to send along, and what opens the answer. */
+/** The X-Wing key a request offers, or null. A malformed offer counts as none. */
+function offeredXWing(requester: SessionRequestKey): Uint8Array | null {
+  const offers = Array.isArray(requester.offers) ? requester.offers : [];
+  const offer = offers.find((entry) => entry && entry.alg === ALG_XWING && typeof entry.publicKey === 'string');
+  if (!offer || offer.publicKey.length !== XWING_PUBLIC_KEY_BASE64_LENGTH) return null;
+  try {
+    return fromBase64(offer.publicKey);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The asking window's side: keys to send along, and what opens the answer. The
+ * X-Wing key is left out only when lib/pqc can't load here; the answer then
+ * comes back sealed with P-256.
+ */
 export async function createSessionOpener(): Promise<SessionOpener> {
-  const pair = await crypto.subtle.generateKey(ECDH, false, ['deriveKey']);
+  const [pair, recipient] = await Promise.all([
+    crypto.subtle.generateKey(ECDH, false, ['deriveKey']),
+    loadPqc().then((pqc) => pqc.createRecipient()).catch(() => null),
+  ]);
+  const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  const publicKey: SessionRequestKey = recipient
+    ? { ...jwk, offers: [{ alg: ALG_XWING, publicKey: toBase64(recipient.publicKey) }] }
+    : jwk;
   return {
-    publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey),
-    open: <T>(sealed: SealedAnswer) => openLegacySealed<T>(pair.privateKey, sealed),
+    publicKey,
+    async open<T>(sealed: SealedAnswer): Promise<T> {
+      if (isSealedBox(sealed)) {
+        if (!recipient) throw new Error('No X-Wing key was offered');
+        const pqc = await loadPqc();
+        return pqc.openJson<T>(recipient, sealed, PURPOSE);
+      }
+      // An answering window from before X-Wing.
+      return openLegacySealed<T>(pair.privateKey, sealed);
+    },
   };
 }
 
-/** The answering window's side. */
-export async function sealFor(requester: JsonWebKey, value: unknown): Promise<SealedAnswer> {
-  return sealLegacy(requester, value);
+/** The answering window's side: X-Wing when the request offers it, P-256 for an older window. */
+export async function sealFor(requester: SessionRequestKey, value: unknown): Promise<SealedAnswer> {
+  const xwing = offeredXWing(requester);
+  if (xwing) return (await loadPqc()).sealJson(xwing, PURPOSE, value);
+  const { offers: _offers, ...jwk } = requester;
+  return sealLegacy(jwk, value);
 }
 
 /** Says which credential the server refused without saying what it is. */

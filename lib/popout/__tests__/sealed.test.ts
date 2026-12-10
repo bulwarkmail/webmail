@@ -1,0 +1,76 @@
+/**
+ * Credentials between windows: X-Wing when both windows have it, P-256 when
+ * one of them runs the build from before (fixtures/sealed-before-xwing.ts is
+ * that code, unchanged), in both directions.
+ */
+
+import { describe, expect, it } from 'vitest';
+import * as before from './fixtures/sealed-before-xwing';
+import { createSessionOpener, sealFor, type SealedAnswer, type SessionRequestKey } from '../sealed';
+
+const CREDENTIALS = { activeAccountId: 'alice', sessions: [{ accountId: 'alice', authHeader: 'Bearer very-secret-token' }] };
+
+/** What crosses a BroadcastChannel: a structured clone. */
+function overTheChannel<T>(value: T): T {
+  return structuredClone(value);
+}
+
+describe('both windows on this build', () => {
+  it('the request offers X-Wing next to P-256, and the answer is X-Wing', async () => {
+    const asker = await createSessionOpener();
+    const request = overTheChannel(asker.publicKey);
+    expect(request.kty).toBe('EC');
+    expect(request.crv).toBe('P-256');
+    expect(request.offers).toHaveLength(1);
+    expect(request.offers![0].alg).toBe('xwing');
+    expect(atob(request.offers![0].publicKey).length).toBe(1216);
+
+    const answer = overTheChannel(await sealFor(request, CREDENTIALS));
+    expect(answer).toMatchObject({ v: 2, alg: 'xwing' });
+    expect(JSON.stringify(answer)).not.toContain('very-secret-token');
+    expect(await asker.open(answer)).toEqual(CREDENTIALS);
+  });
+
+  it('another window\'s request can\'t open the answer', async () => {
+    const asker = await createSessionOpener();
+    const listener = await createSessionOpener();
+    const answer = await sealFor(asker.publicKey, CREDENTIALS);
+    await expect(listener.open(answer)).rejects.toBeDefined();
+  });
+
+  it('an X-Wing answer relabelled as P-256 doesn\'t open', async () => {
+    const asker = await createSessionOpener();
+    const answer = await sealFor(asker.publicKey, CREDENTIALS) as unknown as Record<string, unknown>;
+    await expect(asker.open({ ...answer, alg: 'p256-aesgcm' } as unknown as SealedAnswer)).rejects.toBeDefined();
+    const { v: _v, ...noVersion } = answer;
+    await expect(asker.open({ ...noVersion, alg: 'p256-aesgcm' } as unknown as SealedAnswer)).rejects.toBeDefined();
+  });
+
+  it('a request whose X-Wing offer was stripped or spoilt gets a P-256 answer it still opens', async () => {
+    const asker = await createSessionOpener();
+    const { offers: _offers, ...stripped } = asker.publicKey;
+    const plain = await sealFor(stripped, CREDENTIALS);
+    expect(plain).toMatchObject({ alg: 'p256-aesgcm' });
+    expect(await asker.open(plain)).toEqual(CREDENTIALS);
+    const spoilt: SessionRequestKey = { ...asker.publicKey, offers: [{ alg: 'xwing', publicKey: 'short' }] };
+    expect(await sealFor(spoilt, CREDENTIALS)).toMatchObject({ alg: 'p256-aesgcm' });
+  });
+});
+
+describe('a window opened before the deploy asks, one opened after it answers', () => {
+  it('the answer is P-256, and the older window opens it', async () => {
+    const asker = await before.createSessionOpener();
+    const answer = overTheChannel(await sealFor(overTheChannel(asker.publicKey), CREDENTIALS));
+    expect((answer as { v?: number }).v).toBeUndefined();
+    expect(await asker.open(answer as before.SealedAnswer)).toEqual(CREDENTIALS);
+  });
+});
+
+describe('a window opened after the deploy asks, one opened before it answers', () => {
+  it('the older window reads the P-256 key past the offer, and this window opens its answer', async () => {
+    const asker = await createSessionOpener();
+    // The older build passes the whole key, offer and all, to importKey('jwk', …).
+    const answer = overTheChannel(await before.sealFor(overTheChannel(asker.publicKey), CREDENTIALS));
+    expect(await asker.open(answer)).toEqual(CREDENTIALS);
+  });
+});
