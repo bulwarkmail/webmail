@@ -7,7 +7,7 @@ import {
   ChevronRight, Clipboard, Copy, Download, ExternalLink, FolderInput, Forward, Inbox, Info, Keyboard,
   Lock, LogOut, Mail, MailOpen, Maximize2, Minus, Paperclip, PanelRight, Printer, RefreshCw, Reply, ReplyAll, Save, Scissors,
   Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, ZoomIn, ZoomOut,
-  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot, ArrowUpCircle, X,
+  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot, ArrowUpCircle, X, Folder,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -58,7 +58,7 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "message.markUnread": Mail, "message.star": Star, "message.move": FolderInput, "message.archive": Archive,
   "message.spam": ShieldAlert, "message.delete": Trash2, "message.openWindow": ExternalLink,
   "go.inbox": Inbox, "go.sent": Send, "go.drafts": FilePen, "go.nextMessage": ChevronRight, "go.previousMessage": ChevronLeft,
-  "go.nextUnread": ChevronRight, "go.mail": Mail, "go.calendar": Calendar, "go.contacts": BookUser, "go.files": Files,
+  "go.nextUnread": ChevronRight, "go.mail": Mail, "go.calendar": Calendar, "go.contacts": BookUser, "go.files": Folder,
   "go.back": ArrowLeft, "go.forward": ArrowRight, "go.today": CalendarDot, "go.nextPeriod": ChevronRight,
   "go.previousPeriod": ChevronLeft,
   "window.minimize": Minus, "role.minimize": Minus, "window.cycle": AppWindow,

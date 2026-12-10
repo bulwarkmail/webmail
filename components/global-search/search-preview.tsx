@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, Building2, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, Files, CalendarEvent } from "@/components/icons";
+import { AlignLeft, Building2, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
@@ -148,7 +148,7 @@ function FilePreview({ hit, onOpen, openLabel }: { hit: FileHit; onOpen: (hit: G
       />
       <div className="border-t border-border" />
       <dl className="flex flex-col gap-2.5">
-        {!hit.isFolder && <DetailRow icon={Files}>{formatFileSize(hit.node.size)}{hit.node.type ? ` · ${hit.node.type}` : ''}</DetailRow>}
+        {!hit.isFolder && <DetailRow icon={Folder}>{formatFileSize(hit.node.size)}{hit.node.type ? ` · ${hit.node.type}` : ''}</DetailRow>}
         {hit.date && <DetailRow icon={Clock}>{formatDateTime(hit.date, timeFormat)}</DetailRow>}
         <DetailRow icon={Folder}>{hit.folderPath}</DetailRow>
       </dl>

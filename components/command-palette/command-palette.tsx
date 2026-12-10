@@ -13,7 +13,7 @@ import {
   Settings,
   Sun,
   X,
-  iconForName, Calendar, ListCheck, BookUser, Files, User,
+  iconForName, Calendar, ListCheck, BookUser, User, Folder,
 } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -204,7 +204,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
       list.push({ id: "go-contacts", group: navigation, icon: BookUser, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
     }
     if ((client?.supportsFiles?.() ?? false) && isFeatureEnabled("filesEnabled")) {
-      list.push({ id: "go-files", group: navigation, icon: Files, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });
+      list.push({ id: "go-files", group: navigation, icon: Folder, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });
     }
     // Plugin pages sit next to the built-in apps in the rail and the tab bar.
     for (const page of pluginPages) {

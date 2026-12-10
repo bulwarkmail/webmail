@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, type AppIcon, Files, Upload, Download, ClearAll,
+  AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, type AppIcon, Upload, Download, ClearAll, Folder,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -601,7 +601,7 @@ function ActivitySection() {
         </time>
         {root && (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0 max-w-[30%] mt-0.5">
-            {root.kind === "drive" ? <Files className="w-3 h-3 shrink-0" aria-hidden="true" /> : <FolderSync className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            <Folder className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{rootName(root, t("drive.root_name"))}</span>
           </span>
         )}

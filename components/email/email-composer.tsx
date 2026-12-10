@@ -44,7 +44,7 @@ import {
   Eye,
   ArrowLeftRight,
   UserPlus,
-  Tag, WindowMinimize, Files, CursorText,
+  Tag, WindowMinimize, CursorText, Folder,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -6760,7 +6760,7 @@ export function EmailComposer({
                   </ComposerToolbarMenuItem>
                   {filesEnabled && composerClient?.supportsFiles?.() && (
                     <ComposerToolbarMenuItem
-                      icon={Files}
+                      icon={Folder}
                       onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
                       testId="composer-attach-from-files"
                     >
