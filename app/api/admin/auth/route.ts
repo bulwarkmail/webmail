@@ -10,7 +10,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { grantsAdminAccess, normalizeUrl } from '@/lib/admin/jmap-servers';
 import { getStalwartAdminAccessMode, type StalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
 import { isStoreUnavailable } from '@/lib/admin/admin-store';
-import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
+import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
@@ -92,16 +92,6 @@ function rememberAdminCheck(key: string, value: StalwartSessionFacts, ttlMs: num
   // Still full: the oldest entries go first.
   while (adminCheckCache.size >= ADMIN_CHECK_CACHE_MAX) adminCheckCache.delete(adminCheckCache.keys().next().value!);
   adminCheckCache.set(key, { value, expires: now + ttlMs, refused: ttlMs === ADMIN_CHECK_REFUSED_CACHE_MS });
-}
-
-async function fetchWithTimeout(url: string, init: RequestInit, trusted: boolean): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ADMIN_CHECK_TIMEOUT_MS);
-  try {
-    return await fetchJmapServer(url, { ...init, signal: controller.signal }, trusted);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /** Why the request counts as a Stalwart admin, or null when it doesn't. */
@@ -194,7 +184,7 @@ async function runStalwartAdminCheck(
     };
   };
   try {
-    const sessionRes = await fetchWithTimeout(`${creds.serverUrl}/.well-known/jmap`, {
+    const sessionRes = await fetchJmapServerWithin(ADMIN_CHECK_TIMEOUT_MS, `${creds.serverUrl}/.well-known/jmap`, {
       method: 'GET',
       headers: { ...clientHeaders, 'Authorization': creds.authHeader },
     }, creds.trusted);
@@ -224,7 +214,7 @@ async function runStalwartAdminCheck(
     // Hit the externally-reachable URL, not session.apiUrl — Stalwart
     // advertises its internal bind address (e.g. http://host:8080/jmap/)
     // which may not be routable from this process.
-    const jmapRes = await fetchWithTimeout(`${creds.serverUrl}/jmap/`, {
+    const jmapRes = await fetchJmapServerWithin(ADMIN_CHECK_TIMEOUT_MS, `${creds.serverUrl}/jmap/`, {
       method: 'POST',
       headers: {
         ...clientHeaders,

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
-import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
+import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
 import { isStalwartApiKey } from '@/lib/stalwart/api-key';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
@@ -65,15 +65,7 @@ async function fetchWithTimeout(
   init: Parameters<typeof fetch>[1],
   creds: Pick<ServerCreds, 'trusted' | 'typedIn'>,
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), JMAP_TIMEOUT_MS);
-  try {
-    return await fetchJmapServer(url, { ...init, signal: controller.signal }, creds.trusted, {
-      storedCredential: !creds.typedIn,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJmapServerWithin(JMAP_TIMEOUT_MS, url, init ?? {}, creds.trusted, { storedCredential: !creds.typedIn });
 }
 
 async function jmapCall(
