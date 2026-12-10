@@ -458,6 +458,11 @@ interface SelectProps {
   ariaLabel?: string;
 }
 
+// The thin chevron the searchable pickers (language, time zone) draw, so a
+// page's dropdowns look alike instead of mixing in the system's arrow. One
+// mid grey reads on the light and the dark field.
+const SELECT_CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b95a5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E")`;
+
 export function Select({ value, onChange, options, disabled, className, ariaLabel }: SelectProps) {
   const labelledBy = useContext(SettingLabelContext);
   return (
@@ -468,10 +473,14 @@ export function Select({ value, onChange, options, disabled, className, ariaLabe
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : labelledBy}
       dir="auto"
+      style={{ backgroundImage: SELECT_CHEVRON }}
       className={cn(
         "max-w-full px-3 py-1.5 text-sm rounded-md bg-muted border border-border text-foreground focus:outline-hidden transition-colors duration-150 pointer-coarse:min-h-11",
+        "appearance-none bg-no-repeat bg-size-[1rem] bg-position-[right_0.5rem_center] rtl:bg-position-[left_0.5rem_center]",
         disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:border-muted-foreground",
-        className
+        className,
+        // Room for the chevron, after className so a caller's px-* keeps it.
+        "pe-8",
       )}
     >
       {options.map((option) => (
