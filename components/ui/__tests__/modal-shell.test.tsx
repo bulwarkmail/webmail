@@ -52,12 +52,6 @@ describe('ModalShell', () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it('starts where initialFocus says', () => {
-    render(<Page initialFocus={(panel) => panel.querySelector('input')} />);
-    fireEvent.click(screen.getByText('opener'));
-    expect(document.activeElement).toBe(screen.getByLabelText('field'));
-  });
-
   it('leaves Escape to the modal when told to', () => {
     const onClose = vi.fn();
     render(<Page escape={false} onClose={onClose} />);
@@ -91,8 +85,12 @@ describe('ModalShell', () => {
     expect(document.activeElement).toBe(screen.getByText('first'));
   });
 
-  it('draws nothing while closed', () => {
-    render(<ModalShell open={false} title="T" onClose={() => {}} backdropClassName="b" className="p">x</ModalShell>);
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('leaves the focus where it is on close when told to', () => {
+    render(<Page restoreFocus={false} />);
+    const opener = screen.getByText('opener');
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(document.activeElement).not.toBe(opener);
   });
 });

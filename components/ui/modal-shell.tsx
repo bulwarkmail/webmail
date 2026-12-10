@@ -14,16 +14,12 @@ export interface ModalShellProps {
    * `escape` is false) or pressed on the backdrop (with `closeOnBackdrop`).
    */
   onClose: () => void;
-  /** Mounted but closed draws nothing. Default true. */
-  open?: boolean;
   /** Escape closes it through `onClose`. False when the modal answers Escape itself. Default true. */
   escape?: boolean;
   /** A press on the backdrop itself (not on the panel) closes it. Default false. */
   closeOnBackdrop?: boolean;
   /** The focus goes back to where it was when the modal closes. Default true. */
   restoreFocus?: boolean;
-  /** Where the focus goes on open, instead of the first control; gets the panel. */
-  initialFocus?: (panel: HTMLDivElement) => HTMLElement | null | undefined;
   role?: "dialog" | "alertdialog";
   labelledBy?: string;
   describedBy?: string;
@@ -48,11 +44,9 @@ export interface ModalShellProps {
 export function ModalShell({
   title,
   onClose,
-  open = true,
   escape = true,
   closeOnBackdrop = false,
   restoreFocus = true,
-  initialFocus,
   role = "dialog",
   labelledBy,
   describedBy,
@@ -63,13 +57,11 @@ export function ModalShell({
   children,
 }: ModalShellProps) {
   const panelRef = useFocusTrap({
-    isActive: open,
+    isActive: true,
     onEscape: escape ? onClose : undefined,
     restoreFocus,
-    initialFocus: initialFocus ? () => (panelRef.current ? initialFocus(panelRef.current) : null) : undefined,
   });
 
-  if (!open) return null;
   return (
     <ModalWindow title={title} onClose={onClose}>
       <div
