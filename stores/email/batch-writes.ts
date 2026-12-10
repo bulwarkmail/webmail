@@ -10,16 +10,6 @@ import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
- * Batch spam / not-spam. Each message is routed like the single-message
- * action: through its own account's client, to that account's junk or inbox.
- * The batch used to send everything through the active client to the selected
- * folder's account, so in unified, tag and search views it either failed for
- * other accounts or returned early while the caller showed a success toast.
- *
- * Throws when any message could not be moved; the ones that were moved still
- * leave the list.
- */
-/**
  * Mark every unread message matching `filter` read. The server-side bulk
  * call doesn't say which messages it touched, so when a plugin listens the
  * ids are listed first, plugins are asked once, and told afterwards.
@@ -43,6 +33,16 @@ export async function markReadAskingPlugins(
   return emailIds.length;
 }
 
+/**
+ * Batch spam / not-spam. Each message is routed like the single-message
+ * action: through its own account's client, to that account's junk or inbox.
+ * The batch used to send everything through the active client to the selected
+ * folder's account, so in unified, tag and search views it either failed for
+ * other accounts or returned early while the caller showed a success toast.
+ *
+ * Throws when any message could not be moved; the ones that were moved still
+ * leave the list.
+ */
 export async function runBatchSpamAction(
   get: StoreGet,
   set: StoreSet,

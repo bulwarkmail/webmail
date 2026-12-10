@@ -2,16 +2,6 @@ import { StateChange } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { EmailStore } from "@/stores/email/types";
 
-/**
- * When the mail view is showing a non-active account (Pro shell's
- * Thunderbird-style sidebar), redirect read/write operations to that
- * account's JMAP client and mailbox cache. Returns the passed-in values
- * unchanged for the standard single-account flow.
- *
- * Compose/send still routes through the caller's client (the active
- * account), since identity binding for cross-account sending is a separate
- * concern.
- */
 // ---------------------------------------------------------------------------
 // In-flight refresh coalescing
 //

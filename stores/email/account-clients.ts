@@ -10,31 +10,6 @@ import { resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from 
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 
 /**
- * Builds the `UnifiedAccountClient[]` list used by every unified fan-out
- * action (browse, load-more, search). Each entry has a JMAP client plus a
- * fresh mailbox list so the helpers can resolve the role mailbox per account.
- * Accounts whose mailbox fetch fails are skipped - the unified result will
- * surface that in its per-account error map.
- *
- * When `includeGroup` is true, also emits one synthetic entry per shared
- * owner account reachable through each logged-in client. The shared entries
- * are flagged with `isShared: true` so `lib/unified-mailbox.ts` routes JMAP
- * requests via `originalId` + owner accountId.
- *
- * When `scopeToClientAccountId` is set, only the matching logged-in account
- * (and the shared owners reachable through its client) is built - this keeps
- * the unified mailbox within a single account boundary. Omitting it spans every
- * logged-in account (the cross-account sub-option).
- *
- * Personal entries carry `crossIncludedMailboxIds` derived from the account's
- * `allMailFolderIds` folder selection, restricting the All mail / Unread /
- * Starred cross views to the chosen own folders (shared entries are left
- * unrestricted so all their folders are included).
- *
- * A folder reachable through several logins (owner + grantee, or two grantees)
- * is kept only once - see `dedupeUnifiedAccounts`.
- */
-/**
  * Folder lists of the logins in the unified scope, shared between builds.
  *
  * The scope is rebuilt on every connection while a browser restores its
@@ -159,6 +134,31 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
   return ownMailboxes.filter((mb) => selected.has(mb.id)).map((mb) => mb.id);
 }
 
+/**
+ * Builds the `UnifiedAccountClient[]` list used by every unified fan-out
+ * action (browse, load-more, search). Each entry has a JMAP client plus a
+ * fresh mailbox list so the helpers can resolve the role mailbox per account.
+ * Accounts whose mailbox fetch fails are skipped - the unified result will
+ * surface that in its per-account error map.
+ *
+ * When `includeGroup` is true, also emits one synthetic entry per shared
+ * owner account reachable through each logged-in client. The shared entries
+ * are flagged with `isShared: true` so `lib/unified-mailbox.ts` routes JMAP
+ * requests via `originalId` + owner accountId.
+ *
+ * When `scopeToClientAccountId` is set, only the matching logged-in account
+ * (and the shared owners reachable through its client) is built - this keeps
+ * the unified mailbox within a single account boundary. Omitting it spans every
+ * logged-in account (the cross-account sub-option).
+ *
+ * Personal entries carry `crossIncludedMailboxIds` derived from the account's
+ * `allMailFolderIds` folder selection, restricting the All mail / Unread /
+ * Starred cross views to the chosen own folders (shared entries are left
+ * unrestricted so all their folders are included).
+ *
+ * A folder reachable through several logins (owner + grantee, or two grantees)
+ * is kept only once - see `dedupeUnifiedAccounts`.
+ */
 export async function buildUnifiedAccountClients(
   opts: { includeGroup?: boolean; scopeToClientAccountId?: string } = {},
 ): Promise<UnifiedAccountClient[]> {
