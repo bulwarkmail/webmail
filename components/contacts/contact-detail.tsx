@@ -69,9 +69,11 @@ const PHONE_FEATURE_LABEL_KEYS: Record<string, string> = {
   text: "form.phone_text",
 };
 
+// "voice" is left out: the row's phone icon already says it ("Work", not
+// "Work · Phone"). A phone with nothing else falls back to "Phone".
 function formatPhoneFeatures(features: Record<string, boolean> | undefined, label: (key: string) => string): string {
   if (!features) return "";
-  return Object.keys(features).filter(k => features[k]).map(label).join(", ");
+  return Object.keys(features).filter(k => features[k] && k !== "voice").map(label).join(", ");
 }
 
 function getCompletedYears(dateInput: AnniversaryDate): number | null {
