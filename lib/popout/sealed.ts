@@ -24,6 +24,7 @@
  * lib/pqc loads only when a window asks or answers, never at boot.
  */
 
+import { fromBase64 as fromCanonicalBase64 } from '@/lib/pqc/bytes';
 import { ALG_P256_AESGCM, ALG_XWING, isSealedBox, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
 
 export function canSealSessions(): boolean {
@@ -33,7 +34,7 @@ export function canSealSessions(): boolean {
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const AES = { name: 'AES-GCM', length: 256 } as const;
 const PURPOSE = 'bulwark-popout-seal-v2';
-const XWING_PUBLIC_KEY_BASE64_LENGTH = 1624;
+const XWING_PUBLIC_KEY_BYTES = 1216;
 
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -110,9 +111,10 @@ export async function sealLegacy(requester: JsonWebKey, value: unknown): Promise
 function offeredXWing(requester: SessionRequestKey): Uint8Array | null {
   const offers = Array.isArray(requester.offers) ? requester.offers : [];
   const offer = offers.find((entry) => entry && entry.alg === ALG_XWING && typeof entry.publicKey === 'string');
-  if (!offer || offer.publicKey.length !== XWING_PUBLIC_KEY_BASE64_LENGTH) return null;
+  if (!offer) return null;
   try {
-    return fromBase64(offer.publicKey);
+    const key = fromCanonicalBase64(offer.publicKey);
+    return key.length === XWING_PUBLIC_KEY_BYTES ? key : null;
   } catch {
     return null;
   }
@@ -148,13 +150,17 @@ export async function createSessionOpener(): Promise<SessionOpener> {
 
 /**
  * The answering window's side: X-Wing when the request offers it, P-256 for an older window. Also
- * P-256 when lib/pqc can't load here (a chunk gone with a deploy): the asking window takes a P-256
- * answer from an older window anyway, so refusing would only leave it without credentials.
+ * P-256 when lib/pqc can't load here (a chunk gone with a deploy) or the offered key isn't one X-Wing
+ * takes: the asking window takes a P-256 answer from an older window anyway, so refusing would only
+ * leave it without credentials.
  */
 export async function sealFor(requester: SessionRequestKey, value: unknown): Promise<SealedAnswer> {
   const xwing = offeredXWing(requester);
-  const pqc = xwing ? await loadPqc().catch(() => null) : null;
-  if (xwing && pqc) return pqc.sealJson(xwing, PURPOSE, value);
+  if (xwing) {
+    // A key the asking window sent that X-Wing refuses only hurts that window: it gets P-256.
+    const sealed = await loadPqc().then((pqc) => pqc.sealJson(xwing, PURPOSE, value)).catch(() => null);
+    if (sealed) return sealed;
+  }
   const { offers: _offers, ...jwk } = requester;
   return sealLegacy(jwk, value);
 }

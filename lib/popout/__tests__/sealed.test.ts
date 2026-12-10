@@ -57,6 +57,22 @@ describe('both windows on this build', () => {
   });
 });
 
+describe('an X-Wing offer the answering window can\'t use', () => {
+  it('gets a P-256 answer the asking window opens: wrong decoded length, or a key ML-KEM refuses', async () => {
+    const asker = await createSessionOpener();
+    // 1624 characters like a real offer, but 1218 bytes.
+    const tooLong = btoa(String.fromCharCode(...new Uint8Array(1218).fill(7)));
+    expect(tooLong.length).toBe(asker.publicKey.offers![0].publicKey.length);
+    // 1216 bytes whose ML-KEM half fails the modulus check of FIPS 203 section 7.2.
+    const refused = btoa(String.fromCharCode(...new Uint8Array(1216).fill(0xff)));
+    for (const publicKey of [tooLong, refused]) {
+      const answer = await sealFor({ ...asker.publicKey, offers: [{ alg: 'xwing', publicKey }] }, CREDENTIALS);
+      expect(answer).toMatchObject({ alg: 'p256-aesgcm' });
+      expect(await asker.open(answer)).toEqual(CREDENTIALS);
+    }
+  });
+});
+
 describe('lib/pqc can\'t load in the answering window', () => {
   it('the answer is P-256, which the asking window opens', async () => {
     const asker = await createSessionOpener();
