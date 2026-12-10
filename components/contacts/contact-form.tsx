@@ -575,6 +575,9 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A missing person name is said under the name fields, which turn red,
+  // not a second time in the banner at the top.
+  const nameMissing = !isOrg && error === t("name_required");
   const [emailErrors, setEmailErrors] = useState<Record<number, string>>({});
 
   // Everything the user can edit, to tell whether anything changed since the
@@ -673,6 +676,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     const hasPersonName = !!(givenName.trim() || surname.trim());
     if (isOrg ? !orgName : (!hasPersonName && !orgName)) {
       setError(t("name_required"));
+      document.getElementById(fieldId(isOrg ? "organization-required" : "given_name"))?.focus();
       return;
     }
 
@@ -894,7 +898,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
       {/* Native disabled semantics cover fields, row actions and open category menus. */}
       <fieldset disabled={isSaving} className="flex-1 min-w-0 overflow-y-auto">
         <div className="@container px-6 py-4 max-w-3xl">
-          {error && (
+          {error && !nameMissing && (
             <div role="alert" className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md mb-4">
               {error}
             </div>
@@ -1022,11 +1026,11 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                   </div>
                   <div>
                     <label htmlFor={fieldId("given_name")} className="text-xs text-muted-foreground mb-1 block">{t("given_name")}</label>
-                    <Input id={fieldId("given_name")} value={givenName} onChange={(e) => setGivenName(e.target.value)} placeholder={t("given_name")} autoFocus />
+                    <Input id={fieldId("given_name")} value={givenName} onChange={(e) => { setGivenName(e.target.value); if (nameMissing) setError(null); }} placeholder={t("given_name")} autoFocus aria-invalid={nameMissing || undefined} aria-describedby={fieldId("name-hint")} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
                   </div>
                   <div>
                     <label htmlFor={fieldId("surname")} className="text-xs text-muted-foreground mb-1 block">{t("surname")}</label>
-                    <Input id={fieldId("surname")} value={surname} onChange={(e) => setSurname(e.target.value)} placeholder={t("surname")} />
+                    <Input id={fieldId("surname")} value={surname} onChange={(e) => { setSurname(e.target.value); if (nameMissing) setError(null); }} placeholder={t("surname")} aria-invalid={nameMissing || undefined} aria-describedby={fieldId("name-hint")} className={cn(nameMissing && "border-destructive focus-visible:border-destructive")} />
                   </div>
                   <div>
                     <label htmlFor={fieldId("suffix")} className="text-xs text-muted-foreground mb-1 block">{t("suffix")}</label>
@@ -1034,7 +1038,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                   </div>
                 </div>
                 {/* Either name is enough (or an organization), so neither is starred. */}
-                <p className="text-xs text-muted-foreground -mt-1">{t("name_required")}</p>
+                <p id={fieldId("name-hint")} role={nameMissing ? "alert" : undefined} className={cn("text-xs -mt-1", nameMissing ? "text-destructive" : "text-muted-foreground")}>{t("name_required")}</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor={fieldId("middle_name")} className="text-xs text-muted-foreground mb-1 block">{t("middle_name")}</label>
