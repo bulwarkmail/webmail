@@ -500,7 +500,9 @@ export function ContactsSidebar({
           </div>
         )}
 
-        {/* Categories section (from contact keywords) */}
+        {/* Categories section (from contact keywords), only once a contact has
+            one: a lone "No category" row holding every contact says nothing. */}
+        {allKeywords.length > 0 && (
         <div className="mt-2">
           <button
             onClick={() => toggleSection("categories")}
@@ -554,6 +556,7 @@ export function ContactsSidebar({
             </>
           )}
         </div>
+        )}
 
         {/* Shared accounts with address books - only when not already split
             into per-account groups above (multi-account Pro mode). */}

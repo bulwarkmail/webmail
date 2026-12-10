@@ -204,3 +204,24 @@ describe('ContactsSidebar — blank categories', () => {
     expect(within(section).getByText('Friends')).toBeInTheDocument();
   });
 });
+
+describe('ContactsSidebar — categories section', () => {
+  it('leaves the section out while no contact has a category', () => {
+    const plain = { id: 'p1', addressBookIds: {}, name: { full: 'Ann' } } as unknown as ContactCard;
+    render(
+      <ContactsSidebar
+        groups={[]}
+        individuals={[plain]}
+        addressBooks={[]}
+        activeCategory="all"
+        onSelectCategory={vi.fn()}
+        onCreateGroup={vi.fn()}
+        onCreateContact={vi.fn()}
+        onEditGroup={vi.fn()}
+        onDeleteGroup={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('detail.categories')).not.toBeInTheDocument();
+    expect(screen.queryByText('no_category')).not.toBeInTheDocument();
+  });
+});
