@@ -104,6 +104,7 @@ describe('the lock at a start', () => {
   });
 
   it('seals nothing when the app was unlocked during the wait: the values belong to the open app', async () => {
+    sessionStorage.setItem('bulwark-rescued-drafts', JSON.stringify([{ subject: 'rescued' }]));
     const start = await page();
     void start.code.preloadSealing();
     const scrubbed = start.scrub.scrubBrowserStorage({ waitForCodeMs: 5_000 });
@@ -111,6 +112,7 @@ describe('the lock at a start', () => {
     await start.arrive();
     await scrubbed;
     expect(localStorage.getItem('contact-storage')).toBe('{"people":["Ada"]}');
+    expect(sessionStorage.getItem('bulwark-rescued-drafts')).toContain('rescued');
     expect(await rows()).toEqual({ p256: 0, xwing: 0 });
   });
 });

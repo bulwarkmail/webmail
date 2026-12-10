@@ -1,4 +1,89 @@
 /**
+ * Break table. Each line is a guard in lib/app-lock, lib/pqc, lib/popout or public/sw.js, taken out
+ * one at a time, and the test that fails without it (the first one vitest reports; several often do).
+ * Reproduce: undo the guard, run lib/app-lock, lib/pqc, lib/popout, components/app-lock,
+ * components/popout and lib/__tests__/sw-kept-code.test.ts with --maxWorkers=4: the named test fails. Not listed: the epoch check right after proveToMain and
+ * the check before the late restore, which the next check catches the same way (review 4, W5 and W14).
+ *
+ * PIN change keeps the old P-256 pair: "makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it"
+ * PIN change keeps the old X-Wing seed: "makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it"
+ * PIN change seals nothing again: "makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it"
+ * PIN change skips the P-256 rows: "makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it"
+ * rotation without its compare: "refused because an older build changed the PIN meanwhile: its own new rows go, and the older build's change stands"
+ * upgrade (and the retired-key migration) without its compare: "an upgrade that read the vault before an older build's PIN change writes nothing"
+ * enrolment without its compare: "an enrolment that read the vault before an older build's PIN change doesn't undo it"
+ * clearing previous ignores the tag: "clearing the key before a PIN change clears only the one that was moved from"
+ * opening deletes before it delivers: "hands every value over before deleting a row; a failed hand-over deletes nothing"
+ * migration drops retired keys without moving the rows on retired seeds: "keeps the retired seed through an unlock without the code, and the first unlock with it moves its rows and drops the retired keys"
+ * no classicalSeal record at a fallback: "the lock seals with P-256, nothing readable is left, and the unlock is told"
+ * unknown X-Wing rows deleted at opening: "an unknown version or algorithm stays; a known one that lacks a member goes"
+ * retired seeds not used for opening: "keeps the retired seed through an unlock without the code, and the first unlock with it moves its rows and drops the retired keys"
+ * retired P-256 keys not used for opening: "opens a P-256 row on a retired key at an unlock without the X-Wing code"
+ * peppered rewrap ignores the PIN tag: "the rewrap with main's secret at an unlock does not undo a PIN change made meanwhile"
+ * upgrade on a mismatched key forgets the old seed's rows: "is replaced at the next unlock: nothing is sealed to a key nobody can open, and rows on the old seed still open"
+ * re-seal deletes rows it couldn't open: "makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it"
+ * deleteVault leaves the X-Wing database: "goes with both its databases"
+ * createVault keeps rows an older sign-out left: "clears X-Wing rows an older build's sign-out left behind"
+ * opening keeps known rows that failed: "a stop before the record is written leaves the old PIN opening everything, and the new rows go at the opening"
+ * unknown format decided on members again: "must fail: known v and alg, ct missing"
+ * no torsion check on R (small order only): "Ed25519 half: honest public key, R of mixed order (rB plus a point of order 8), cofactored equation holds"
+ * notice due for no-key too: "stays locked across the upgrade, opens the old rows at unlock and gets an X-Wing seed inside its P-256 wrap"
+ * no vault lock: changes run at once: "runs changes one at a time across tabs, under one name"
+ * a lock-time seal waits for the vault lock: "a lock-time seal goes on at once while another change holds it, and takes it when it is free"
+ * a stored value's row replaces a newer copy: "leaves the newer copy: an older seal that lands late replaces nothing"
+ * a seal drops every copy in the other store, newer ones too: "one with the code and one without, interleaved: the newer copy stays, in whichever store"
+ * no check of the keys after a seal: "a lock in another tab that read the keys before a whole PIN change seals again to the new ones"
+ * PIN change without its second pass after the write: "a lock in another tab that sealed to the old keys just before the write loses nothing"
+ * enable clears X-Wing rows before checking for another window's vault: "an enable that finds another window's vault once it has the lock leaves that vault's rows alone"
+ * a lock during an unlock doesn't stop it: "a lock while an unlock is still behind the lock screen stops it: nothing is put back and the key goes"
+ * a stopped unlock keeps the key: "a lock while an unlock is still behind the lock screen stops it: nothing is put back and the key goes"
+ * a late restore overwrites what the app wrote since: "a late one leaves alone what the open app wrote since, and puts back the rest"
+ * a restore ignores a lock meanwhile: "writes nothing and leaves the rows when the app locked again meanwhile"
+ * the lock at a start doesn't wait for the code: "waits for the code when it comes within the wait, and seals with X-Wing"
+ * the start-up scrub seals although the app was unlocked during the wait: "seals nothing when the app was unlocked during the wait: the values belong to the open app"
+ * a PIN change goes on without the code: "is refused without the X-Wing code, and nothing changes"
+ * a refused X-Wing write drops the value instead of falling back: "a row the X-Wing database refuses goes to the P-256 store, and the notice stays quiet about it"
+ * worker: kept code not awaited at a cold start: "is there for the first request after the worker starts again, before its keys were read"
+ * worker: keeps any answer, not only JavaScript: "keeps only JavaScript that came straight from this origin's static files"
+ * worker: older builds' kept code stays: "is kept per build: a new build's worker drops an older build's once no tab runs it"
+ * page: names chunk requests that started before the import: "with a runtime that takes its script tags off again, names the chunk requests that started during the import"
+ * page: no observer, script tags only: "with a runtime that takes its script tags off again, names the chunk requests that started during the import"
+ * an unlock doesn't wait for the start's scrub: "an unlock right after a start waits for the start's scrub, so nothing it seals goes missing"
+ * another window's unlock opens this tab despite a lock meanwhile: "another window's unlock doesn't open this tab when a lock comes while it checks"
+ * worker: fetches again what another worker kept (offline: not kept): "a worker that started before another one kept the code takes it from the cache when named again, without the network"
+ * page: doesn't name the chunks to a worker that takes over later: "names them again to a worker that takes over later, as after a deploy"
+ * a moved row deletes its original (same stamp) before the record is written: "stopped halfway through sealing the rows again: the PIN in force opens each value once, the other PIN nothing"
+ * the re-seal adds without keepEqual: "stopped halfway through sealing the rows again: the PIN in force opens each value once, the other PIN nothing"
+ * no deadline on a wait for the vault lock: "gives up waiting after the deadline when another tab holds it and stopped, without running anything"
+ * in-tab queue without its deadline: "without Web Locks, a turn behind a change that never ends gives up after the deadline, and the queue goes on after it"
+ * a sign-out or disable waits on a stuck vault lock and fails: "a tab that holds the vault lock and stopped running keeps nobody from it"
+ * a wipe fails on a stuck vault lock: "a wipe still clears every sealed row"
+ * an unlock fails on a stuck vault lock: "a tab that holds the vault lock and stopped running does not keep the user out: the unlock opens, the rows wait"
+ * an unlock fails when clearing the key before meets a stuck vault lock: "a tab that holds the vault lock and stopped running does not keep the user out: the unlock opens, the rows wait"
+ * PIN dialog: no word for a busy vault: "comes back usable, with nothing to say, when the app locked again while it opened"
+ * a stopped unlock returns instead of saying so: "a lock while an unlock is still behind the lock screen stops it: nothing is put back and the key goes"
+ * lock screen shows a failure for a stopped unlock: "comes back usable, with nothing to say, when the app locked again while it opened"
+ * a seal ignores a wipe meanwhile: "after a wipe nothing sealed remains, and the seal counts as done"
+ * a wipe writes no stamp: "after a wipe nothing sealed remains, and the seal counts as done"
+ * sealing with no vault makes the databases: "with no vault at all, sealing makes no database"
+ * a seal that crossed a disable leaves the databases made again: "after a disable neither database is made again, and the seal says there was no vault"
+ * the scrub drops a value although the lock went off: "keeps the values: with no vault there is no lock to keep them from"
+ * two rows of one seal both delivered: "a draft whose seal crossed a whole PIN change comes back once"
+ * a start scrub ignores a tab that unlocked meanwhile: "leaves alone what the other tab put back once it unlocked"
+ * PIN change without the Web Lock: "an upgrade and an opening from other tabs wait for a running PIN change, and then change nothing under the old key"
+ * opening rows without the Web Lock: "an upgrade and an opening from other tabs wait for a running PIN change, and then change nothing under the old key"
+ * drafts handed over after a lock: "a lock that comes while the unlock hands drafts over keeps them sealed"
+ * a seal keeps its stale row after a key change: "a seal whose key check fails takes its stale row off: one row stays, under the new keys"
+ * PIN change moves only rows on current keys, not on retired ones: "a vault an earlier beta left: rows on its retired keys move with a PIN change made before the migration ran"
+ * page: the sealing chunks not named first: "names the sealing chunks first, however many other chunks the page loads meanwhile"
+ * worker: back to 24 per message: "keeps at most 64 chunks of what one page names, the first ones (the page names the sealing code first)"
+ * compositeWith takes any context: "names its use: a signature for one context fails under every other, and no context is refused"
+ * sealFor throws on a malformed P-256 key: "a request with a malformed P-256 key and no usable X-Wing offer gets null, not a throw"
+ * pop-out host answers with nothing sealed: "answers nothing, and throws nothing, to a request whose key seals nothing"
+ * a done PIN change fails when clearing the key before meets a stuck vault lock: "a PIN change whose vault lock gets stuck right after it is done: done, the key before waits for the next unlock"
+ */
+
+/**
  * App lock's sealing keys: a P-256 key and an X-Wing key whose seed rides inside the P-256 wrap,
  * rows in two databases, new keys at every PIN change with every waiting row sealed again inside
  * it, and every way an older build, a lock in another tab, a stop halfway or a missing chunk could
@@ -939,7 +1024,7 @@ describe('another tab holding the vault lock and never letting go', () => {
     const key = await importLockKey(await createVault(PIN));
     locks.holdForever('bulwark-app-lock-vault');
     expect(await sealDraft({ subject: 'sealed anyway' })).toBe(true);
-    locks.held.delete('bulwark-app-lock-vault');
+    locks.letGo('bulwark-app-lock-vault');
     expect(await openSealedDrafts(key)).toEqual([{ subject: 'sealed anyway' }]);
   });
 

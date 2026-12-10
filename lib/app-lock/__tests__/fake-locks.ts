@@ -7,8 +7,11 @@
 export function installFakeLocks() {
   const queues = new Map<string, Array<{ grant: () => void }>>();
   const held = new Set<string>();
+  const stuck = new Set<string>();
   const requested: string[] = [];
   const release = (name: string) => {
+    // Taken by a tab that stopped running: nobody gets it after the current holder.
+    if (stuck.has(name)) return;
     const next = queues.get(name)?.shift();
     if (next) next.grant();
     else held.delete(name);
@@ -53,6 +56,12 @@ export function installFakeLocks() {
     /** Another tab took this lock and never lets go. */
     holdForever(name: string) {
       held.add(name);
+      stuck.add(name);
+    },
+    /** That tab is gone after all. */
+    letGo(name: string) {
+      stuck.delete(name);
+      held.delete(name);
     },
     uninstall() {
       delete (navigator as unknown as { locks?: unknown }).locks;

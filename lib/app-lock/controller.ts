@@ -772,9 +772,7 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
     if (!classicalSealNotice) await vaultStep(() => clearClassicalSeal());
     if (!current()) return stop();
   }
-  await moveFromPreviousKey(key, current, () => !vaultBusy, () => {
-    vaultBusy = true;
-  });
+  await moveFromPreviousKey(key, current, (tag) => vaultStep(() => clearVaultPrevious(tag)));
   if (!current()) return stop();
   await addLayerWhereMissing(key, current);
   if (!current()) return stop();
@@ -1003,8 +1001,15 @@ async function removeLayerEverywhere(key: CryptoKey): Promise<void> {
   }
 }
 
+/** A busy vault leaves the key before for the next unlock to clear: the PIN change itself is done. */
+async function clearPreviousUnlessBusy(tag: string): Promise<void> {
+  await clearVaultPrevious(tag).catch((error: unknown) => {
+    if (!isVaultBusy(error)) throw error;
+  });
+}
+
 /** A changed PIN made a new lock key. Every store key moves over before the old one goes. */
-async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean, vaultFree: () => boolean = () => true, onBusy: () => void = () => {}): Promise<void> {
+async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean, clear: (tag: string) => Promise<void> = clearPreviousUnlessBusy): Promise<void> {
   const previous = await openVaultPrevious(key).catch(() => null);
   if (!previous) return;
   if (!stillOpen()) {
@@ -1029,12 +1034,7 @@ async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean, vau
       });
     }
   }
-  // A busy vault leaves the key before for the next unlock to clear.
-  if (allMoved && stillOpen() && vaultFree()) {
-    await clearVaultPrevious(previous.tag).catch((error: unknown) => {
-      if (isVaultBusy(error)) onBusy();
-    });
-  }
+  if (allMoved && stillOpen()) await clear(previous.tag);
 }
 
 /** The desktop's safeStorage around the database key (the build prompt's second layer), lock or no lock. */

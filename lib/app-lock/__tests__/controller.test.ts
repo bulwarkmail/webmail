@@ -531,8 +531,12 @@ describe('a vault from before the X-Wing sealing key', () => {
     await vi.waitFor(() => expect(getAppLockPhase()).toBe('locked'));
     let openings = 0;
     setVaultPauseForTests(async (step) => {
-      // Only drafts are sealed: the first hand-over is theirs.
-      if (step === 'open-deliver' && ++openings === 1) lockEverywhere();
+      // Only drafts are sealed: the first hand-over is theirs. The lock runs to its end, scrub
+      // included, before the hand-over goes on.
+      if (step !== 'open-deliver' || ++openings !== 1) return;
+      const reloadsBefore = reloads;
+      lockEverywhere();
+      await vi.waitFor(() => expect(reloads).toBe(reloadsBefore + 1));
     });
     try {
       await unlockWithPin(PIN);
@@ -556,12 +560,16 @@ describe('a vault from before the X-Wing sealing key', () => {
     await lockedAndReloaded();
     asNewDocument();
     await vi.waitFor(() => expect(getAppLockPhase()).toBe('locked'));
+    // A PIN change elsewhere left the key before it for this unlock to clear.
+    await rotateVaultKey('next-pin-5521', await openVaultWithPin(PIN));
     const locks = installFakeLocks();
     setVaultLockDeadlineForTests(50);
     try {
       locks.holdForever('bulwark-app-lock-vault');
-      await unlockWithPin(PIN);
+      await unlockWithPin('next-pin-5521');
       expect(isAppLockedNow()).toBe(false);
+      // Nobody could clear it: it waits for the next unlock.
+      expect((await readVault())!.previous).toBeDefined();
       expect(getAppLockPhase()).toBe('open');
       expect(JSON.stringify({ ...localStorage })).not.toContain('Secret Person');
       const rows = await vaultStore<unknown[]>('rows', 'readonly', (store) => store.getAll(), `${VAULT_DB}-xwing`);
@@ -585,6 +593,26 @@ describe('a vault from before the X-Wing sealing key', () => {
       expect(readAppLockFile().on).toBe(false);
       expect(await readVault()).toBeNull();
     } finally {
+      setVaultLockDeadlineForTests(null);
+      locks.uninstall();
+    }
+  });
+
+  it('a PIN change whose vault lock gets stuck right after it is done: done, the key before waits for the next unlock', async () => {
+    await enableAppLock(PIN);
+    const locks = installFakeLocks();
+    setVaultLockDeadlineForTests(50);
+    try {
+      setVaultPauseForTests(async (step) => {
+        // The change holds the lock now; another tab takes it the moment it is free and stops.
+        if (step === 'rotate-written') locks.holdForever('bulwark-app-lock-vault');
+      });
+      await changeAppLockPin(PIN, 'next-pin-5521');
+      setVaultPauseForTests(null);
+      expect(await openVaultWithPin('next-pin-5521')).toHaveLength(32);
+      expect((await readVault())!.previous).toBeDefined();
+    } finally {
+      setVaultPauseForTests(null);
       setVaultLockDeadlineForTests(null);
       locks.uninstall();
     }
