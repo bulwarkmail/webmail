@@ -110,8 +110,18 @@ export const nativeXWing: XWingKem = {
 
 type NobleKem = typeof import('@noble/post-quantum/hybrid.js')['ml_kem768_x25519'];
 let noble: Promise<NobleKem> | null = null;
+let nobleAskedAt: number | null = null;
+
+/**
+ * When noble's chunk was first asked for (performance.now()), or null: app lock names the chunks
+ * that loaded from then on to the service worker first (lib/app-lock/sealing-code.ts).
+ */
+export function nobleRequestedAt(): number | null {
+  return nobleAskedAt;
+}
 
 function loadNoble(): Promise<NobleKem> {
+  if (!noble && nobleAskedAt === null && typeof performance !== 'undefined') nobleAskedAt = performance.now();
   noble ??= import('@noble/post-quantum/hybrid.js').then((module) => module.ml_kem768_x25519).catch((error: unknown) => {
     noble = null;
     throw error;

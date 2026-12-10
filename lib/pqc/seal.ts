@@ -163,6 +163,8 @@ export async function recipientFromSeed(seed: Uint8Array): Promise<SealRecipient
   return (await sealer()).recipientFromSeed(seed);
 }
 
+export { nobleRequestedAt } from './xwing';
+
 /** Decides native or noble and loads noble where needed, so the first seal waits for nothing. */
 export async function warmUp(): Promise<void> {
   await (await loadXWing()).generate(false);

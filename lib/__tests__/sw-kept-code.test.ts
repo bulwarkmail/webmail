@@ -88,14 +88,14 @@ describe('kept code', () => {
     expect(await worker.request({ url: CHUNK })).toBeNull();
   });
 
-  it('keeps at most 24 chunks of what one page names, the first ones', async () => {
+  it('keeps at most 64 chunks of what one page names, the first ones (the page names the sealing code first)', async () => {
     const caches = new FakeCaches();
     await offlineMode(caches, false);
-    const urls = Array.from({ length: 30 }, (_, i) => `${ORIGIN}/_next/static/chunks/${String(i).padStart(4, '0')}.js`);
+    const urls = Array.from({ length: 80 }, (_, i) => `${ORIGIN}/_next/static/chunks/${String(i).padStart(4, '0')}.js`);
     const worker = loadWorker({ buildId: 'a', caches, clients: [{ id: 'tab-1' }], fetch: vi.fn(async () => answer('x')) });
     await worker.dispatch('message', keep(urls));
     const kept = (await (await caches.open('bulwark-kept-code-a')).keys()).map((r) => r.url);
-    expect(kept).toEqual(urls.slice(0, 24));
+    expect(kept).toEqual(urls.slice(0, 64));
   });
 
   it('is kept per build: a new build\'s worker drops an older build\'s once no tab runs it', async () => {

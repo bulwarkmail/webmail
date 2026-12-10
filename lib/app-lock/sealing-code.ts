@@ -61,8 +61,10 @@ async function loadAndKeep(): Promise<Pqc> {
   const before = chunkUrls();
   const requests = watchChunkRequests();
   let pqc: Pqc;
+  let imported: { at: number; scripts: Set<string> };
   try {
     pqc = await import('@/lib/pqc/seal');
+    imported = { at: now(), scripts: chunkUrls() };
     // Makes noble load too, where WebCrypto lacks X-Wing: its chunk is named with the rest.
     await pqc.warmUp();
   } catch (error) {
@@ -71,7 +73,7 @@ async function loadAndKeep(): Promise<Pqc> {
   }
   loadedPqc = pqc;
   resolveLoaded?.(pqc);
-  keepOffline(newChunks(before, requests.stop()));
+  keepOffline(newChunks(before, imported, requests.stop(), pqc.nobleRequestedAt?.() ?? null));
   return pqc;
 }
 
@@ -81,8 +83,12 @@ async function loadAndKeep(): Promise<Pqc> {
  * before (mail fetches count) has none left for these. A request that started earlier and ends
  * meanwhile (a boot chunk) isn't one of them.
  */
-function watchChunkRequests(): { stop: () => string[] } {
-  const startedAt = typeof performance !== 'undefined' ? performance.now() : 0;
+function now(): number {
+  return typeof performance !== 'undefined' ? performance.now() : 0;
+}
+
+function watchChunkRequests(): { stop: () => Array<{ url: string; start: number }> } {
+  const startedAt = now();
   const seen = new Map<string, number>();
   const take = (entries: PerformanceEntryList) => {
     for (const entry of entries) if (entry.startTime >= startedAt && CHUNK.test(entry.name) && !seen.has(entry.name)) seen.set(entry.name, entry.startTime);
@@ -103,7 +109,7 @@ function watchChunkRequests(): { stop: () => string[] } {
         observer.disconnect();
         observer = null;
       }
-      return [...seen].sort((a, b) => a[1] - b[1]).map(([url]) => url);
+      return [...seen].sort((a, b) => a[1] - b[1]).map(([url, start]) => ({ url, start }));
     },
   };
 }
@@ -125,15 +131,31 @@ function chunkUrls(): Set<string> {
   return new Set(Array.from(document.querySelectorAll('script[src]'), (script) => (script as HTMLScriptElement).src).filter((src) => CHUNK.test(src)));
 }
 
+/** An import asks for all its chunks at once: requests that start this close together are one import's. */
+const BURST_MS = 5;
+
 /**
- * The chunks the import just loaded: scripts that weren't on the page before it, and, for a runtime
- * that takes its script elements off again, chunk requests made while it ran. Whatever the build
- * named them, this is what the import pulled in.
+ * The chunks the import loaded, whatever the build named them: scripts that weren't on the page
+ * before it, and, for a runtime that takes its script elements off again, chunk requests made while
+ * it ran. First the burst of requests the import itself started (the first chunk requests after it
+ * was called), then the burst noble's import started during warm-up (where WebCrypto lacks X-Wing),
+ * then the rest: chunks the page loaded meanwhile for itself come last, so the worker's cap never
+ * drops the sealing code, however many there are.
  */
-function newChunks(before: Set<string>, requested: string[]): string[] {
+function newChunks(before: Set<string>, imported: { at: number; scripts: Set<string> }, requested: Array<{ url: string; start: number }>, nobleAt: number | null): string[] {
   const found = new Set<string>();
-  for (const src of chunkUrls()) if (!before.has(src)) found.add(src);
-  for (const url of requested) if (!before.has(url)) found.add(url);
+  const add = (url: string) => {
+    if (!before.has(url)) found.add(url);
+  };
+  const burstFrom = (from: number) => {
+    const first = requested.find(({ start }) => start >= from);
+    if (first) for (const { url, start } of requested) if (start >= first.start && start <= first.start + BURST_MS) add(url);
+  };
+  if (requested.length > 0) burstFrom(requested[0].start);
+  if (nobleAt !== null) burstFrom(nobleAt);
+  for (const src of imported.scripts) add(src);
+  for (const { url } of requested) add(url);
+  for (const src of chunkUrls()) add(src);
   return [...found];
 }
 

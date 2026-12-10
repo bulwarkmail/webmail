@@ -169,7 +169,8 @@ function staticKey(url) {
 // there.
 
 const KEPT_CODE_PREFIX = "bulwark-kept-code-";
-const KEPT_CODE_MAX = 24;
+// Per message. The page names the sealing code's chunks first; the rest is margin.
+const KEPT_CODE_MAX = 64;
 // Kept key -> the cache it is in. null until read from the caches.
 let keptCode = null;
 let keptCodeRead = null;

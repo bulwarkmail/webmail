@@ -55,10 +55,10 @@ afterEach(() => {
   delete (navigator as unknown as { serviceWorker?: unknown }).serviceWorker;
 });
 
-async function load(onImport: () => void) {
+async function load(onImport: () => void, warmUp: () => void = () => {}, nobleAt: () => number | null = () => null) {
   vi.doMock('@/lib/pqc/seal', async () => {
     onImport();
-    return { warmUp: async () => {} };
+    return { warmUp: async () => warmUp(), nobleRequestedAt: nobleAt };
   });
   const code = await import('../sealing-code');
   const { currentBuildId } = await import('@/lib/app-update');
@@ -93,6 +93,29 @@ describe('naming the sealing code to the service worker', () => {
     expect(posted).toEqual([{ type: 'keep-code', buildId, urls: [`${BASE}/6845.cef3e7f8849d042c.js`, `${BASE}/noble.0a1b2c3d.js`] }]);
   });
 
+  it('names the sealing chunks first, however many other chunks the page loads meanwhile', async () => {
+    let base = 0;
+    let nobleAt: number | null = null;
+    const others = (from: number, count: number) => {
+      for (let i = 0; i < count; i += 1) FakeObserver.report(`${BASE}/page-${from}-${i}.js`, base + from + i);
+    };
+    const { buildId } = await load(() => {
+      base = performance.now();
+      FakeObserver.report(`${BASE}/6845.cef3e7f8849d042c.js`, base + 1);
+      // The page's own lazy chunks, while the import loads and while warm-up looks for native X-Wing.
+      others(20, 80);
+    }, () => {
+      others(200, 80);
+      nobleAt = base + 400;
+      FakeObserver.report(`${BASE}/noble.0a1b2c3d.js`, base + 401);
+      others(410, 80);
+    }, () => nobleAt);
+    const [message] = posted as Array<{ type: string; buildId: string; urls: string[] }>;
+    expect(message.buildId).toBe(buildId);
+    expect(message.urls.slice(0, 2)).toEqual([`${BASE}/6845.cef3e7f8849d042c.js`, `${BASE}/noble.0a1b2c3d.js`]);
+    expect(message.urls).toHaveLength(242);
+  });
+
   it('names them again to a worker that takes over later, as after a deploy', async () => {
     const { buildId } = await load(() => {
       addScript(`${BASE}/6845.cef3e7f8849d042c.js`);
@@ -109,7 +132,7 @@ describe('naming the sealing code to the service worker', () => {
     vi.doMock('@/lib/pqc/seal', async () => {
       if (fail) throw new Error('Loading chunk failed');
       addScript(`${BASE}/6845.cef3e7f8849d042c.js`);
-      return { warmUp: async () => {} };
+      return { warmUp: async () => {}, nobleRequestedAt: () => null };
     });
     const code = await import('../sealing-code');
     expect(await code.preloadSealing()).toBeNull();
