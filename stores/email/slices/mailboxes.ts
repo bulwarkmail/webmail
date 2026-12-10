@@ -24,6 +24,113 @@ import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
+/** Writes `update` to the folder list of `browsed`, the login browsed when the action started, or of the active login. */
+function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Mailbox, set: StoreSet, get: StoreGet): void {
+  if (browsed) {
+    set((state) => ({
+      accountMailboxes: {
+        ...state.accountMailboxes,
+        [browsed]: (state.accountMailboxes[browsed] ?? []).map(update),
+      },
+    }));
+  } else {
+    set({ mailboxes: get().mailboxes.map(update) });
+  }
+}
+
+/**
+ * Where emptying a folder takes its mail: the account's Trash, unless the
+ * folder is Trash or Junk or the user deletes permanently (no Trash then).
+ * Throws when it goes to a Trash the account doesn't have: the user asked to
+ * move to trash, not permanently delete.
+ */
+function emptyTarget(mailbox: Mailbox | undefined, mailboxes: Mailbox[], accountId: string | undefined): { trashMailbox?: Mailbox; markAsRead: boolean } {
+  if (!mailbox || !emptyFolderMovesToTrash(mailbox)) return { markAsRead: false };
+  const trashMailbox = findTrashMailbox(mailboxes, { accountId });
+  if (!trashMailbox) throw new Error('Trash mailbox not found - cannot move emails to trash');
+  return { trashMailbox, markAsRead: useSettingsStore.getState().deleteAction === 'trash-and-read' };
+}
+
+/** The list without the rows a partly failed empty destroyed; a refused or unacknowledged destroy leaves its message accessible. */
+function withoutDestroyedFolderRows(state: EmailStore, wasDestroyed: (email: Email) => boolean): Partial<EmailStore> {
+  const selectedEmailKeys = new Set(state.selectedEmailKeys);
+  const keep = (email: Email) => {
+    if (!wasDestroyed(email)) return true;
+    selectedEmailKeys.delete(emailKeyFor(email));
+    return false;
+  };
+  const emails = state.emails.filter(keep);
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  for (const [key, members] of state.threadEmailsCache) {
+    const remaining = members.filter(keep);
+    if (remaining.length !== members.length) threadEmailsCache.set(key, remaining);
+  }
+  return {
+    emails,
+    selectedEmailKeys,
+    threadEmailsCache,
+    selectedEmail: state.selectedEmail && wasDestroyed(state.selectedEmail) ? null : state.selectedEmail,
+    totalEmails: Math.max(emails.length, state.totalEmails - (state.emails.length - emails.length)),
+  };
+}
+
+/** The counters once the folder is empty: none in it, and its messages in the Trash when they went there. */
+function emptiedCounters(mailboxId: string, mailbox: Mailbox | undefined, trashMailbox: Mailbox | undefined, markAsRead: boolean): (mb: Mailbox) => Mailbox {
+  return (mb) => {
+    if (mb.id === mailboxId) {
+      return { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 };
+    }
+    if (mailbox && mb.id === trashMailbox?.id) {
+      return {
+        ...mb,
+        totalEmails: mb.totalEmails + mailbox.totalEmails,
+        unreadEmails: mb.unreadEmails + (markAsRead ? 0 : mailbox.unreadEmails),
+        totalThreads: mb.totalThreads + mailbox.totalThreads,
+        unreadThreads: mb.unreadThreads + (markAsRead ? 0 : mailbox.unreadThreads),
+      };
+    }
+    return mb;
+  };
+}
+
+/** An empty of one folder, as it started. */
+interface FolderEmpty {
+  client: IJMAPClient;
+  actionClient: IJMAPClient;
+  mailboxId: string;
+  mailbox: Mailbox;
+  trashMailbox: Mailbox | undefined;
+  accountId: string | undefined;
+  browsed: string | null;
+  isCurrentView: () => boolean;
+  /** Whether the folder counters on screen are still this empty's login's. */
+  ownsCounters: () => boolean;
+}
+
+/**
+ * Part of the folder went (destroyed, or moved to the trash) before the
+ * server refused the rest (#1773, #1785): those rows leave the list, and the
+ * sidebar gets the owning account's counts, also after folder navigation.
+ */
+async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteError, set: StoreSet, get: StoreGet): Promise<void> {
+  const { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters } = empty;
+  if (isCurrentView() && get().selectedMailbox === mailboxId) {
+    const destroyed = new Set(error.destroyedIds);
+    const wasDestroyed = (email: Email) => destroyed.has(email.id) && emailInMailbox(email, mailbox);
+    set((state) => withoutDestroyedFolderRows(state, wasDestroyed));
+    if (!get().emails.length && get().hasMoreEmails) await get().refreshCurrentMailbox(client);
+  }
+  if (!ownsCounters()) return;
+  const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
+  if (!ownsCounters()) return;
+  for (const changed of [mailbox, trashMailbox]) {
+    const counts = changed && fresh.find(mb => mb.id === (jmapIdOf(changed)));
+    if (!changed || !counts) continue;
+    const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
+    patchBrowsedFolders(browsed, mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb, set, get);
+  }
+}
+
 export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setMailboxes' | 'setAccountMailboxes' | 'clearAccountMailboxes' | 'setViewingAccount' | 'selectAccountMailbox' | 'fetchAccountMailboxes' | 'selectMailbox' | 'fetchMailboxes' | 'applyMailboxDelta' | 'createMailbox' | 'renameMailbox' | 'deleteMailbox' | 'setMailboxSubscribed' | 'setMailboxRole' | 'reorderMailboxes' | 'moveMailbox' | 'moveMailboxes' | 'emptyMailbox' | 'markAllMailboxesAsRead' | 'markMailboxAsRead' | 'setQuota' | 'fetchQuota'> {
   return {
     setMailboxes: (mailboxes) => set({ mailboxes }),
@@ -656,94 +763,27 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const mailbox = mailboxes.find(mb => mb.id === mailboxId);
         const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
         const jmapMailboxId = mailbox?.originalId || mailboxId;
-
         // The folder list of the login browsed now: the server answers after
         // the user may have browsed another login, whose folders the ids name too.
         const browsed = get().viewingAccountId;
-        const updateMailboxes = (update: (mb: Mailbox) => Mailbox) => {
-          const viewingId = browsed;
-          if (viewingId) {
-            set((state) => ({
-              accountMailboxes: {
-                ...state.accountMailboxes,
-                [viewingId]: (state.accountMailboxes[viewingId] ?? []).map(update),
-              },
-            }));
-          } else {
-            set({ mailboxes: get().mailboxes.map(update) });
-          }
-        };
-
-        let trashMailbox: Mailbox | undefined;
-        let markAsRead = false;
-        if (mailbox && emptyFolderMovesToTrash(mailbox)) {
-          trashMailbox = findTrashMailbox(mailboxes, { accountId });
-          // The user asked to move to trash, not permanently delete.
-          if (!trashMailbox) throw new Error('Trash mailbox not found - cannot move emails to trash');
-          markAsRead = useSettingsStore.getState().deleteAction === 'trash-and-read';
-        }
+        const { trashMailbox, markAsRead } = emptyTarget(mailbox, mailboxes, accountId);
         const actionClient = resolveActionClient(client);
         const isCurrentView = captureEmailListView();
-        const viewingId = get().viewingAccountId;
         const authClient = useAuthStore.getState().client;
         const ownsCounters = () => currentStoreEpoch() === epoch
-          && get().viewingAccountId === viewingId
+          && get().viewingAccountId === browsed
           && useAuthStore.getState().client === authClient
           && viewedClient(client) === actionClient;
         try {
           if (trashMailbox) {
-            await actionClient.moveMailboxContents(
-              jmapMailboxId,
-              jmapIdOf(trashMailbox),
-              accountId,
-              markAsRead,
-            );
+            await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
           } else {
             await actionClient.emptyMailbox(jmapMailboxId, accountId);
           }
         } catch (error) {
-          // Part of the folder went (destroyed, or moved to the trash) before
-          // the server refused the rest (#1773, #1785).
           if (error instanceof IncompleteDeleteError && mailbox) {
-            if (isCurrentView() && get().selectedMailbox === mailboxId) {
-              // A refused or unacknowledged destroy must leave its message accessible.
-              const destroyed = new Set(error.destroyedIds);
-              const wasDestroyed = (email: Email) => destroyed.has(email.id) && emailInMailbox(email, mailbox);
-              set((state) => {
-                const selectedEmailKeys = new Set(state.selectedEmailKeys);
-                const keep = (email: Email) => {
-                  if (!wasDestroyed(email)) return true;
-                  selectedEmailKeys.delete(emailKeyFor(email));
-                  return false;
-                };
-                const emails = state.emails.filter(keep);
-                const threadEmailsCache = new Map(state.threadEmailsCache);
-                for (const [key, members] of state.threadEmailsCache) {
-                  const remaining = members.filter(keep);
-                  if (remaining.length !== members.length) threadEmailsCache.set(key, remaining);
-                }
-                return {
-                  emails,
-                  selectedEmailKeys,
-                  threadEmailsCache,
-                  selectedEmail: state.selectedEmail && wasDestroyed(state.selectedEmail) ? null : state.selectedEmail,
-                  totalEmails: Math.max(emails.length, state.totalEmails - (state.emails.length - emails.length)),
-                };
-              });
-              if (!get().emails.length && get().hasMoreEmails) await get().refreshCurrentMailbox(client);
-            }
-            // The sidebar still needs the owning account's counts after folder navigation.
-            if (ownsCounters()) {
-              const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
-              if (ownsCounters()) {
-                for (const changed of [mailbox, trashMailbox]) {
-                  const counts = changed && fresh.find(mb => mb.id === (jmapIdOf(changed)));
-                  if (!changed || !counts) continue;
-                  const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
-                  updateMailboxes(mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb);
-                }
-              }
-            }
+            const empty = { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters };
+            await settlePartialEmpty(empty, error, set, get);
           }
           throw error;
         }
@@ -752,28 +792,11 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
         // Clear emails from local state if we're viewing this mailbox, in the
         // list the empty started in: another login's folder can have its id.
-        const currentMailbox = get().selectedMailbox;
-        if (isCurrentView() && currentMailbox === mailboxId) {
+        if (isCurrentView() && get().selectedMailbox === mailboxId) {
           set({ emails: [], selectedEmail: null });
         }
 
-        const updateCounters = (mb: Mailbox): Mailbox => {
-          if (mb.id === mailboxId) {
-            return { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 };
-          }
-          if (mailbox && mb.id === trashMailbox?.id) {
-            return {
-              ...mb,
-              totalEmails: mb.totalEmails + mailbox.totalEmails,
-              unreadEmails: mb.unreadEmails + (markAsRead ? 0 : mailbox.unreadEmails),
-              totalThreads: mb.totalThreads + mailbox.totalThreads,
-              unreadThreads: mb.unreadThreads + (markAsRead ? 0 : mailbox.unreadThreads),
-            };
-          }
-          return mb;
-        };
-
-        updateMailboxes(updateCounters);
+        patchBrowsedFolders(browsed, emptiedCounters(mailboxId, mailbox, trashMailbox, markAsRead), set, get);
         set({ isLoading: false });
         void emailHooks.onMailboxEmpty.emit({ mailboxId, role: mailbox?.role ?? null, count: mailbox?.totalEmails ?? 0 });
       } catch (error) {
