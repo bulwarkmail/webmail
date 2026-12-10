@@ -20,8 +20,7 @@ export interface EmptyStateProps {
 
 /**
  * A list or pane with nothing in it (R9), the same as the plugin kit's
- * EmptyState: a large muted icon, title, one line, actions. The plugin kit
- * still draws its icon in a circle.
+ * EmptyState: a large muted icon, title, one line, actions.
  */
 export function EmptyState({ icon: Icon, title, description, actions, compact = false, className }: EmptyStateProps) {
   return (

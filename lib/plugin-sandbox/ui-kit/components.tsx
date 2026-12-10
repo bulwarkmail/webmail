@@ -1269,16 +1269,12 @@ export function ProgressBar({ value, label }: { value: number | null; label?: st
   );
 }
 
-/** The Files app's empty state: icon in a circle, title, text, buttons. */
+/** The app's empty state: a large muted icon, title, text, buttons. */
 export function EmptyState({ icon, title, description, actions, compact = false }: { icon?: string; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; compact?: boolean }) {
   return (
     <div className={cn('bk flex items-center justify-center', compact ? 'p-6' : 'min-h-[18rem] p-8')}>
       <div className="flex flex-col items-center text-center max-w-sm">
-        {icon && (
-          <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
-            <Icon name={icon} className="w-7 h-7 text-muted-foreground" />
-          </div>
-        )}
+        {icon && <Icon name={icon} className="w-12 h-12 mb-4 text-muted-foreground/60 stroke-[1.5]" />}
         <h3 className="text-base font-medium text-foreground">{title}</h3>
         {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
         {actions && <div className="flex gap-2 flex-wrap justify-center mt-5">{actions}</div>}
