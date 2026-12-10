@@ -1453,6 +1453,37 @@ function stripMessageIdBrackets(id: string): string {
 
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
+/**
+ * A DTSTART or DTEND line (RFC 5545 §3.3.4-5): a date for an all-day value,
+ * else the date-time as a UTC time when it ends in "Z", or as a local time in
+ * `timeZone` (TZID), or floating without one.
+ */
+function icsDateLine(name: 'DTSTART' | 'DTEND', value: string, allDay: boolean | undefined, timeZone?: string | null): string {
+  if (allDay) return `${name};VALUE=DATE:${value.replace(/[-]/g, '').substring(0, 8)}`;
+  const basic = value.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  if (value.endsWith('Z') || !timeZone) return `${name}:${basic}`;
+  return `${name};TZID=${timeZone}:${basic}`;
+}
+
+/** The iCalendar object of an iMIP message: one VEVENT of `body` lines, folded. */
+function imipCalendar(method: 'REQUEST' | 'CANCEL' | 'REPLY', uid: string, body: string[]): string {
+  const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'PRODID:-//Bulwark Mail//Bulwark Webmail//EN',
+    'VERSION:2.0',
+    'CALSCALE:GREGORIAN',
+    `METHOD:${method}`,
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${now}`,
+    ...body,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.map(foldIcsLine).join('\r\n') + '\r\n';
+}
+
 // Generate a Message-ID for outgoing mail (bare msg-id, no angle brackets, per
 // RFC 8621 §4.1.2.3). Without one the server synthesizes it from its OS
 // hostname, which leaks internal names (e.g. @ip-10-0-12-97.ec2.internal) into
@@ -6301,100 +6332,21 @@ export class JMAPClient implements IJMAPClient {
       debug.warn('calendar', '[iMIP] sendImipReply aborted: missing UID');
       return;
     }
-    const mailboxes = await this.getMailboxes();
-    const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    if (!sentMailbox) {
-      throw new Error('No sent mailbox found');
-    }
-    const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
-    if (!draftsMailbox) {
-      throw new Error('No drafts mailbox found');
-    }
+    const mailboxes = await this.imipMailboxes();
+    const identityId = opts.identityId || await this.imipIdentityId(opts.attendeeEmail);
 
-    let finalIdentityId = opts.identityId;
-    if (!finalIdentityId) {
-      const identityResponse = await this.request([
-        ["Identity/get", { accountId: this.accountId }, "0"]
-      ]);
-      const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
-      if (identityResult) {
-        const identities = (identityResult.list || []) as { id: string; email: string }[];
-        const match = identities.find((id) => id.email === opts.attendeeEmail);
-        finalIdentityId = match?.id || identities[0]?.id || this.accountId;
-      } else {
-        finalIdentityId = this.accountId;
-      }
-    }
-
-    // Build iCalendar REPLY (RFC 5546 §3.2.3)
-    const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-
-    // Format a JSCalendar date string into iCalendar format
-    const formatIcalDate = (dateStr: string, tz?: string): string => {
-      // If it's an ISO UTC string (ends with Z), convert to iCalendar UTC format
-      if (dateStr.endsWith('Z')) {
-        return dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      }
-      // Local date-time: strip punctuation, keep as-is for TZID parameter
-      const basic = dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      if (tz) {
-        return `TZID=${tz}:${basic}`;
-      }
-      return basic;
-    };
-
-    const lines: string[] = [
-      'BEGIN:VCALENDAR',
-      'PRODID:-//Bulwark Mail//Bulwark Webmail//EN',
-      'VERSION:2.0',
-      'CALSCALE:GREGORIAN',
-      'METHOD:REPLY',
-      'BEGIN:VEVENT',
-      `UID:${opts.uid}`,
-      `DTSTAMP:${now}`,
-    ];
-    if (opts.dtStart) {
-      if (opts.isAllDay) {
-        // RFC 5545 §3.3.4: all-day events use VALUE=DATE (date-only, no time)
-        const dateOnly = opts.dtStart.replace(/[-]/g, '').substring(0, 8);
-        lines.push(`DTSTART;VALUE=DATE:${dateOnly}`);
-      } else {
-        const formatted = formatIcalDate(opts.dtStart, opts.timeZone);
-        if (formatted.startsWith('TZID=')) {
-          lines.push(`DTSTART;${formatted}`);
-        } else {
-          lines.push(`DTSTART:${formatted}`);
-        }
-      }
-    }
-    if (opts.dtEnd) {
-      if (opts.isAllDay) {
-        const dateOnly = opts.dtEnd.replace(/[-]/g, '').substring(0, 8);
-        lines.push(`DTEND;VALUE=DATE:${dateOnly}`);
-      } else {
-        const formatted = formatIcalDate(opts.dtEnd, opts.timeZone);
-        if (formatted.startsWith('TZID=')) {
-          lines.push(`DTEND;${formatted}`);
-        } else {
-          lines.push(`DTEND:${formatted}`);
-        }
-      }
-    }
-    if (opts.summary) {
-      lines.push(`SUMMARY:${escapeIcsText(opts.summary)}`);
-    }
-    if (opts.sequence != null) {
-      lines.push(`SEQUENCE:${opts.sequence}`);
-    }
+    // iCalendar REPLY (RFC 5546 §3.2.3)
+    const body: string[] = [];
+    if (opts.dtStart) body.push(icsDateLine('DTSTART', opts.dtStart, opts.isAllDay, opts.timeZone));
+    if (opts.dtEnd) body.push(icsDateLine('DTEND', opts.dtEnd, opts.isAllDay, opts.timeZone));
+    if (opts.summary) body.push(`SUMMARY:${escapeIcsText(opts.summary)}`);
+    if (opts.sequence != null) body.push(`SEQUENCE:${opts.sequence}`);
     const orgCn = opts.organizerName ? `;CN=${icsParamValue(opts.organizerName)}` : '';
-    lines.push(`ORGANIZER${orgCn}:mailto:${opts.organizerEmail}`);
+    body.push(`ORGANIZER${orgCn}:mailto:${opts.organizerEmail}`);
     const attCn = opts.attendeeName ? `;CN=${icsParamValue(opts.attendeeName)}` : '';
-    lines.push(`ATTENDEE;PARTSTAT=${opts.status}${attCn}:mailto:${opts.attendeeEmail}`);
-    lines.push('END:VEVENT');
-    lines.push('END:VCALENDAR');
-    const icsContent = lines.map(foldIcsLine).join('\r\n') + '\r\n';
-
-    debug.log('calendar', '[iMIP] Generated ICS:\n' + icsContent);
+    body.push(`ATTENDEE;PARTSTAT=${opts.status}${attCn}:mailto:${opts.attendeeEmail}`);
+    const ics = imipCalendar('REPLY', opts.uid, body);
+    debug.log('calendar', '[iMIP] Generated ICS:\n' + ics);
 
     const statusLabels: Record<string, string> = {
       ACCEPTED: 'Accepted',
@@ -6402,18 +6354,74 @@ export class JMAPClient implements IJMAPClient {
       DECLINED: 'Declined',
     };
     const statusLabel = statusLabels[opts.status] || opts.status;
-    const subject = `${statusLabel}: ${opts.summary || 'Event'}`;
+    debug.log('calendar', '[iMIP] identityId:', identityId);
 
-    debug.log('calendar', '[iMIP] identityId:', finalIdentityId);
-
-    const emailId = `imip-reply-${Date.now()}`;
-    const emailCreate: Record<string, unknown> = {
-      from: [{ name: opts.attendeeName || undefined, email: opts.attendeeEmail }],
+    await this.sendImipMessage({
+      kind: 'reply',
+      emailId: `imip-reply-${Date.now()}`,
+      from: { name: opts.attendeeName || undefined, email: opts.attendeeEmail },
       to: [{ name: opts.organizerName || undefined, email: opts.organizerEmail }],
-      subject,
-      messageId: [generateMessageId(opts.attendeeEmail)],
+      subject: `${statusLabel}: ${opts.summary || 'Event'}`,
+      text: `${opts.attendeeName || opts.attendeeEmail} has ${statusLabel.toLowerCase()} the invitation to: ${opts.summary || 'Event'}`,
+      method: 'REPLY',
+      fileName: 'reply.ics',
+      ics,
+      identityId,
+      mailboxes,
+    });
+    debug.log('calendar', '[iMIP] sendImipReply completed successfully');
+  }
+
+  /** Sent and Drafts of the primary account, where an iMIP message is filed. */
+  private async imipMailboxes(): Promise<{ sent: Mailbox; drafts: Mailbox }> {
+    const mailboxes = await this.getMailboxes();
+    const sent = mailboxes.find(mb => mb.role === 'sent');
+    if (!sent) {
+      throw new Error('No sent mailbox found');
+    }
+    const drafts = mailboxes.find(mb => mb.role === 'drafts');
+    if (!drafts) {
+      throw new Error('No drafts mailbox found');
+    }
+    return { sent, drafts };
+  }
+
+  /** The identity with the address `email`, else the first one, else the account id. */
+  private async imipIdentityId(email: string): Promise<string> {
+    const identityResponse = await this.request([
+      ["Identity/get", { accountId: this.accountId }, "0"]
+    ]);
+    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+    if (!identityResult) return this.accountId;
+    const identities = (identityResult.list || []) as { id: string; email: string }[];
+    const match = identities.find((id) => id.email === email);
+    return match?.id || identities[0]?.id || this.accountId;
+  }
+
+  /**
+   * Sends an iMIP message (RFC 6047): a text part and the iCalendar object,
+   * saved in Drafts and filed in Sent once submitted.
+   */
+  private async sendImipMessage(message: {
+    kind: 'reply' | 'invitation' | 'cancellation';
+    emailId: string;
+    from: { name?: string; email: string };
+    to: Array<{ name?: string; email: string }>;
+    subject: string;
+    text: string;
+    method: 'REQUEST' | 'CANCEL' | 'REPLY';
+    fileName: string;
+    ics: string;
+    identityId: string;
+    mailboxes: { sent: Mailbox; drafts: Mailbox };
+  }): Promise<void> {
+    const emailCreate: Record<string, unknown> = {
+      from: [message.from],
+      to: message.to,
+      subject: message.subject,
+      messageId: [generateMessageId(message.from.email)],
       keywords: { "$seen": true, "$draft": true },
-      mailboxIds: { [draftsMailbox.id]: true },
+      mailboxIds: { [message.mailboxes.drafts.id]: true },
       bodyStructure: {
         // RFC 6047 §3 requires multipart/mixed when a text/calendar part is present.
         // Using multipart/alternative causes most clients to ignore the iTIP method.
@@ -6424,26 +6432,26 @@ export class JMAPClient implements IJMAPClient {
         type: 'multipart/mixed',
         subParts: [
           { partId: 'text', type: 'text/plain' },
-          { partId: 'cal', type: 'text/calendar; method=REPLY; charset=UTF-8', disposition: 'inline', name: 'reply.ics' },
+          { partId: 'cal', type: `text/calendar; method=${message.method}; charset=UTF-8`, disposition: 'inline', name: message.fileName },
         ],
       },
       bodyValues: {
-        text: { value: `${opts.attendeeName || opts.attendeeEmail} has ${statusLabel.toLowerCase()} the invitation to: ${opts.summary || 'Event'}` },
-        cal: { value: icsContent },
+        text: { value: message.text },
+        cal: { value: message.ics },
       },
     };
 
     const methodCalls: JmapMethodCall[] = [
       ["Email/set", {
         accountId: this.accountId,
-        create: { [emailId]: emailCreate },
+        create: { [message.emailId]: emailCreate },
       }, "0"],
       ["EmailSubmission/set", {
         accountId: this.getSubmissionAccountId(),
-        create: { "sub-1": { emailId: `#${emailId}`, identityId: finalIdentityId } },
+        create: { "sub-1": { emailId: `#${message.emailId}`, identityId: message.identityId } },
         onSuccessUpdateEmail: {
           "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
+            ...mailboxIdsReplacement(message.mailboxes.sent.id),
             "keywords/$draft": null,
           },
         },
@@ -6457,22 +6465,19 @@ export class JMAPClient implements IJMAPClient {
 
     debug.log('calendar', '[iMIP] JMAP response:', JSON.stringify(response.methodResponses, null, 2));
 
-    const { failure: replyError } = sendMethodErrors(response.methodResponses);
-    if (replyError) {
-      debug.error('[iMIP] method error:', replyError);
-      throw new Error(replyError.description || `iMIP reply failed: ${replyError.type}`);
+    const { failure } = sendMethodErrors(response.methodResponses);
+    if (failure) {
+      debug.error('[iMIP] method error:', failure);
+      throw new Error(failure.description || `iMIP ${message.kind} failed: ${failure.type}`);
     }
 
-    if (response.methodResponses) {
-      for (const [, result] of response.methodResponses) {
-        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
-        if (firstError) {
-          debug.error('[iMIP] create error:', JSON.stringify(result.notCreated, null, 2));
-          throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP reply');
-        }
+    for (const [, result] of response.methodResponses ?? []) {
+      const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
+      if (firstError) {
+        debug.error('[iMIP] create error:', JSON.stringify(result.notCreated, null, 2));
+        throw new Error(firstError.description || firstError.type || `Failed to send iMIP ${message.kind}`);
       }
     }
-    debug.log('calendar', '[iMIP] sendImipReply completed successfully');
   }
 
   /**
@@ -6485,175 +6490,7 @@ export class JMAPClient implements IJMAPClient {
    * always be preferred.
    */
   async sendImipInvitation(event: CalendarEvent): Promise<void> {
-    if (!event.participants) return;
-    if (!event.uid) {
-      debug.warn('calendar', '[iMIP] sendImipInvitation aborted: event has no UID', { eventId: event.id });
-      return;
-    }
-
-    const mailboxes = await this.getMailboxes();
-    const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    if (!sentMailbox) {
-      throw new Error('No sent mailbox found');
-    }
-    const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
-    if (!draftsMailbox) {
-      throw new Error('No drafts mailbox found');
-    }
-
-    // Find the organizer participant
-    const organizerEntry = Object.values(event.participants).find(p => p.roles?.owner);
-    const organizerEmail = organizerEntry?.email || organizerEntry?.sendTo?.imip?.replace('mailto:', '') || this.username;
-    const organizerName = organizerEntry?.name || '';
-
-    // Resolve identity
-    const identityResponse = await this.request([
-      ["Identity/get", { accountId: this.accountId }, "0"]
-    ]);
-    let identityId = this.accountId;
-    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
-    if (identityResult) {
-      const identities = (identityResult.list || []) as { id: string; email: string }[];
-      const match = identities.find((id) => id.email === organizerEmail);
-      identityId = match?.id || identities[0]?.id || this.accountId;
-    }
-
-    // Collect attendee participants (non-organizer)
-    const attendees = Object.values(event.participants).filter(p => !p.roles?.owner);
-    if (attendees.length === 0) return;
-
-    const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-
-    const formatIcalDate = (dateStr: string, tz?: string | null): string => {
-      if (dateStr.endsWith('Z')) {
-        return dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      }
-      const basic = dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      if (tz) return `TZID=${tz}:${basic}`;
-      return basic;
-    };
-
-    const lines: string[] = [
-      'BEGIN:VCALENDAR',
-      'PRODID:-//Bulwark Mail//Bulwark Webmail//EN',
-      'VERSION:2.0',
-      'CALSCALE:GREGORIAN',
-      'METHOD:REQUEST',
-      'BEGIN:VEVENT',
-      `UID:${event.uid}`,
-      `DTSTAMP:${now}`,
-    ];
-
-    if (event.start) {
-      if (event.showWithoutTime) {
-        const dateOnly = event.start.replace(/[-]/g, '').substring(0, 8);
-        lines.push(`DTSTART;VALUE=DATE:${dateOnly}`);
-      } else {
-        const formatted = formatIcalDate(event.start, event.timeZone);
-        lines.push(formatted.startsWith('TZID=') ? `DTSTART;${formatted}` : `DTSTART:${formatted}`);
-      }
-    }
-
-    // Prefer DURATION over DTEND (RFC 5545 §3.6.1): DTSTART above is a local
-    // date-time (optionally with TZID) while event.utcEnd is a UTC instant -
-    // emitting both mixed reference frames, and paired a floating DTSTART
-    // with a UTC DTEND for events without a timezone.
-    if (event.duration) {
-      lines.push(`DURATION:${event.duration}`);
-    } else if (event.utcEnd) {
-      if (event.showWithoutTime) {
-        const dateOnly = event.utcEnd.replace(/[-]/g, '').substring(0, 8);
-        lines.push(`DTEND;VALUE=DATE:${dateOnly}`);
-      } else {
-        const formatted = formatIcalDate(event.utcEnd, event.timeZone);
-        lines.push(formatted.startsWith('TZID=') ? `DTEND;${formatted}` : `DTEND:${formatted}`);
-      }
-    }
-
-    if (event.title) lines.push(`SUMMARY:${escapeIcsText(event.title)}`);
-    if (event.description) lines.push(`DESCRIPTION:${escapeIcsText(event.description)}`);
-    if (event.sequence != null) lines.push(`SEQUENCE:${event.sequence}`);
-    if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`);
-
-    const orgCn = organizerName ? `;CN=${icsParamValue(organizerName)}` : '';
-    lines.push(`ORGANIZER${orgCn}:mailto:${organizerEmail}`);
-
-    for (const attendee of attendees) {
-      const email = attendee.email || attendee.sendTo?.imip?.replace('mailto:', '');
-      if (!email) continue;
-      const cn = attendee.name ? `;CN=${icsParamValue(attendee.name)}` : '';
-      const partstat = attendee.participationStatus
-        ? `;PARTSTAT=${attendee.participationStatus.toUpperCase()}`
-        : ';PARTSTAT=NEEDS-ACTION';
-      const rsvp = attendee.expectReply ? ';RSVP=TRUE' : '';
-      lines.push(`ATTENDEE${cn}${partstat}${rsvp}:mailto:${email}`);
-    }
-
-    lines.push('END:VEVENT');
-    lines.push('END:VCALENDAR');
-    const icsContent = lines.map(foldIcsLine).join('\r\n') + '\r\n';
-
-    const subject = `Invitation: ${event.title || 'Event'}`;
-    const toAddresses = attendees
-      .map(a => ({ name: a.name || undefined, email: a.email || a.sendTo?.imip?.replace('mailto:', '') || '' }))
-      .filter(a => a.email);
-
-    if (toAddresses.length === 0) return;
-
-    const emailId = `imip-invite-${Date.now()}`;
-    const emailCreate: Record<string, unknown> = {
-      from: [{ name: organizerName || undefined, email: organizerEmail }],
-      to: toAddresses,
-      subject,
-      messageId: [generateMessageId(organizerEmail)],
-      keywords: { "$seen": true, "$draft": true },
-      mailboxIds: { [draftsMailbox.id]: true },
-      bodyStructure: {
-        // See RFC 6047 §3: https://www.rfc-editor.org/rfc/rfc6047#section-3
-        type: 'multipart/mixed',
-        subParts: [
-          { partId: 'text', type: 'text/plain' },
-          { partId: 'cal', type: 'text/calendar; method=REQUEST; charset=UTF-8', disposition: 'inline', name: 'invite.ics' },
-        ],
-      },
-      bodyValues: {
-        text: { value: `You have been invited to: ${event.title || 'Event'}` },
-        cal: { value: icsContent },
-      },
-    };
-
-    const methodCalls: JmapMethodCall[] = [
-      ["Email/set", {
-        accountId: this.accountId,
-        create: { [emailId]: emailCreate },
-      }, "0"],
-      ["EmailSubmission/set", {
-        accountId: this.getSubmissionAccountId(),
-        create: { "sub-1": { emailId: `#${emailId}`, identityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
-            "keywords/$draft": null,
-          },
-        },
-      }, "1"],
-    ];
-
-    const response = await this.request(methodCalls);
-
-    const { failure: invitationError } = sendMethodErrors(response.methodResponses);
-    if (invitationError) {
-      throw new Error(invitationError.description || `iMIP invitation failed: ${invitationError.type}`);
-    }
-
-    if (response.methodResponses) {
-      for (const [, result] of response.methodResponses) {
-        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
-        if (firstError) {
-          throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP invitation');
-        }
-      }
-    }
+    await this.sendImipForEvent(event, 'invitation');
   }
 
   /**
@@ -6664,154 +6501,88 @@ export class JMAPClient implements IJMAPClient {
    * calling this in addition produces duplicate cancellation emails.
    */
   async sendImipCancellation(event: CalendarEvent): Promise<void> {
+    await this.sendImipForEvent(event, 'cancellation');
+  }
+
+  /** The iMIP REQUEST or CANCEL of an event the user organises, to every attendee. */
+  private async sendImipForEvent(event: CalendarEvent, kind: 'invitation' | 'cancellation'): Promise<void> {
+    const cancel = kind === 'cancellation';
+    const caller = cancel ? 'sendImipCancellation' : 'sendImipInvitation';
     if (!event.participants) return;
     if (!event.uid) {
-      debug.warn('calendar', '[iMIP] sendImipCancellation aborted: event has no UID', { eventId: event.id });
+      debug.warn('calendar', `[iMIP] ${caller} aborted: event has no UID`, { eventId: event.id });
       return;
     }
-    if (event.status && event.status !== 'cancelled') {
+    if (cancel && event.status && event.status !== 'cancelled') {
       debug.warn('calendar', 'sendImipCancellation called on non-cancelled event, status:', event.status);
     }
 
-    const mailboxes = await this.getMailboxes();
-    const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    if (!sentMailbox) {
-      throw new Error('No sent mailbox found');
-    }
-    const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
-    if (!draftsMailbox) {
-      throw new Error('No drafts mailbox found');
-    }
+    const mailboxes = await this.imipMailboxes();
 
     const organizerEntry = Object.values(event.participants).find(p => p.roles?.owner);
     const organizerEmail = organizerEntry?.email || organizerEntry?.sendTo?.imip?.replace('mailto:', '') || this.username;
     const organizerName = organizerEntry?.name || '';
-
-    const identityResponse = await this.request([
-      ["Identity/get", { accountId: this.accountId }, "0"]
-    ]);
-    let identityId = this.accountId;
-    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
-    if (identityResult) {
-      const identities = (identityResult.list || []) as { id: string; email: string }[];
-      const match = identities.find((id) => id.email === organizerEmail);
-      identityId = match?.id || identities[0]?.id || this.accountId;
-    }
+    const identityId = await this.imipIdentityId(organizerEmail);
 
     const attendees = Object.values(event.participants).filter(p => !p.roles?.owner);
     if (attendees.length === 0) return;
 
-    const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-
-    const formatIcalDate = (dateStr: string, tz?: string | null): string => {
-      if (dateStr.endsWith('Z')) {
-        return dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      }
-      const basic = dateStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-      if (tz) return `TZID=${tz}:${basic}`;
-      return basic;
-    };
-
-    const lines: string[] = [
-      'BEGIN:VCALENDAR',
-      'PRODID:-//Bulwark Mail//Bulwark Webmail//EN',
-      'VERSION:2.0',
-      'CALSCALE:GREGORIAN',
-      'METHOD:CANCEL',
-      'BEGIN:VEVENT',
-      `UID:${event.uid}`,
-      `DTSTAMP:${now}`,
-      `STATUS:CANCELLED`,
-    ];
-
-    if (event.start) {
-      if (event.showWithoutTime) {
-        const dateOnly = event.start.replace(/[-]/g, '').substring(0, 8);
-        lines.push(`DTSTART;VALUE=DATE:${dateOnly}`);
-      } else {
-        const formatted = formatIcalDate(event.start, event.timeZone);
-        lines.push(formatted.startsWith('TZID=') ? `DTSTART;${formatted}` : `DTSTART:${formatted}`);
-      }
+    const body: string[] = [];
+    if (cancel) body.push('STATUS:CANCELLED');
+    if (event.start) body.push(icsDateLine('DTSTART', event.start, event.showWithoutTime, event.timeZone));
+    // Prefer DURATION over DTEND (RFC 5545 §3.6.1): DTSTART above is a local
+    // date-time (optionally with TZID) while event.utcEnd is a UTC instant -
+    // emitting both mixed reference frames, and paired a floating DTSTART
+    // with a UTC DTEND for events without a timezone.
+    if (!cancel && event.duration) {
+      body.push(`DURATION:${event.duration}`);
+    } else if (!cancel && event.utcEnd) {
+      body.push(icsDateLine('DTEND', event.utcEnd, event.showWithoutTime, event.timeZone));
     }
-
-    if (event.title) lines.push(`SUMMARY:${escapeIcsText(event.title)}`);
-    if (event.sequence != null) lines.push(`SEQUENCE:${event.sequence}`);
+    if (event.title) body.push(`SUMMARY:${escapeIcsText(event.title)}`);
+    if (!cancel && event.description) body.push(`DESCRIPTION:${escapeIcsText(event.description)}`);
+    if (event.sequence != null) body.push(`SEQUENCE:${event.sequence}`);
+    if (!cancel && event.status) body.push(`STATUS:${event.status.toUpperCase()}`);
 
     const orgCn = organizerName ? `;CN=${icsParamValue(organizerName)}` : '';
-    lines.push(`ORGANIZER${orgCn}:mailto:${organizerEmail}`);
+    body.push(`ORGANIZER${orgCn}:mailto:${organizerEmail}`);
 
     for (const attendee of attendees) {
       const email = attendee.email || attendee.sendTo?.imip?.replace('mailto:', '');
       if (!email) continue;
       const cn = attendee.name ? `;CN=${icsParamValue(attendee.name)}` : '';
-      lines.push(`ATTENDEE${cn}:mailto:${email}`);
+      if (cancel) {
+        body.push(`ATTENDEE${cn}:mailto:${email}`);
+        continue;
+      }
+      const partstat = attendee.participationStatus
+        ? `;PARTSTAT=${attendee.participationStatus.toUpperCase()}`
+        : ';PARTSTAT=NEEDS-ACTION';
+      const rsvp = attendee.expectReply ? ';RSVP=TRUE' : '';
+      body.push(`ATTENDEE${cn}${partstat}${rsvp}:mailto:${email}`);
     }
+    const method = cancel ? 'CANCEL' : 'REQUEST';
+    const ics = imipCalendar(method, event.uid, body);
 
-    lines.push('END:VEVENT');
-    lines.push('END:VCALENDAR');
-    const icsContent = lines.map(foldIcsLine).join('\r\n') + '\r\n';
-
-    const subject = `Cancelled: ${event.title || 'Event'}`;
     const toAddresses = attendees
       .map(a => ({ name: a.name || undefined, email: a.email || a.sendTo?.imip?.replace('mailto:', '') || '' }))
       .filter(a => a.email);
-
     if (toAddresses.length === 0) return;
 
-    const emailId = `imip-cancel-${Date.now()}`;
-    const emailCreate: Record<string, unknown> = {
-      from: [{ name: organizerName || undefined, email: organizerEmail }],
+    const title = event.title || 'Event';
+    await this.sendImipMessage({
+      kind,
+      emailId: `${cancel ? 'imip-cancel' : 'imip-invite'}-${Date.now()}`,
+      from: { name: organizerName || undefined, email: organizerEmail },
       to: toAddresses,
-      subject,
-      messageId: [generateMessageId(organizerEmail)],
-      keywords: { "$seen": true, "$draft": true },
-      mailboxIds: { [draftsMailbox.id]: true },
-      bodyStructure: {
-        // See RFC 6047 §3: https://www.rfc-editor.org/rfc/rfc6047#section-3
-        type: 'multipart/mixed',
-        subParts: [
-          { partId: 'text', type: 'text/plain' },
-          { partId: 'cal', type: 'text/calendar; method=CANCEL; charset=UTF-8', disposition: 'inline', name: 'cancel.ics' },
-        ],
-      },
-      bodyValues: {
-        text: { value: `The event "${event.title || 'Event'}" has been cancelled.` },
-        cal: { value: icsContent },
-      },
-    };
-
-    const methodCalls: JmapMethodCall[] = [
-      ["Email/set", {
-        accountId: this.accountId,
-        create: { [emailId]: emailCreate },
-      }, "0"],
-      ["EmailSubmission/set", {
-        accountId: this.getSubmissionAccountId(),
-        create: { "sub-1": { emailId: `#${emailId}`, identityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
-            "keywords/$draft": null,
-          },
-        },
-      }, "1"],
-    ];
-
-    const response = await this.request(methodCalls);
-
-    const { failure: cancellationError } = sendMethodErrors(response.methodResponses);
-    if (cancellationError) {
-      throw new Error(cancellationError.description || `iMIP cancellation failed: ${cancellationError.type}`);
-    }
-
-    if (response.methodResponses) {
-      for (const [, result] of response.methodResponses) {
-        const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
-        if (firstError) {
-          throw new Error(firstError?.description || firstError?.type || 'Failed to send iMIP cancellation');
-        }
-      }
-    }
+      subject: cancel ? `Cancelled: ${title}` : `Invitation: ${title}`,
+      text: cancel ? `The event "${title}" has been cancelled.` : `You have been invited to: ${title}`,
+      method,
+      fileName: cancel ? 'cancel.ics' : 'invite.ics',
+      ics,
+      identityId,
+      mailboxes,
+    });
   }
 
   /**
