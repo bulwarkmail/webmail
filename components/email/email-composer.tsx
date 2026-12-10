@@ -72,20 +72,21 @@ import { toast } from "@/stores/toast-store";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
-import { sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { sanitizeSignatureHtmlForDisplay, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
 import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { saveBlobAs } from "@/lib/download-guard";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
-import { markForwardHeader, markReplyQuoteHeader, userTextEnd } from "@/components/email/reply-quote-collapse";
+import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentIcon } from "@/components/email/attachment-chips";
 import { attachmentsForDisplay } from "@/lib/compose/attachment-order";
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
-import { buildQuotedHtmlBlock, serializeEditorContent } from "@/components/email/quoted-html";
+import { serializeEditorContent } from "@/components/email/quoted-html";
 import { containsEmbeddedSignature } from "@/components/email/signature-markers";
+import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
@@ -167,7 +168,6 @@ import { sendFailureMessage } from "@/lib/send-failure-message";
 import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { RequestTimeoutError } from "@/lib/jmap/core/errors";
 import {
-  rewriteCidImagesForEditor,
   replaceInlineImagePlaceholders,
   collectInlineImageCids,
   inlineImageDataUrl,
@@ -855,7 +855,7 @@ export function EmailComposer({
   // New-mail composes always embed the signature into the editor body so it's
   // editable/removable (the previous read-only preview below the editor was
   // never spec-correct - see #329). Compose mode also ignores any leftover
-  // `replyTo` from a still-selected email; getInitialBody short-circuits below.
+  // `replyTo` from a still-selected email; buildInitialBody short-circuits.
   const shouldEmbedSignatureInNewMail = mode === 'compose' && signatureNewMailEnabled && hasInitialSignature;
 
   // Format a single EmailAddress for display in the composer input
@@ -940,120 +940,23 @@ export function EmailComposer({
     getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
   const getInitialBody = () => {
-    if (plainTextMode) {
-      // Plain text mode: produce plain text body with no HTML
-      const prefix = initialDraftText || "";
-      // Compose mode: ignore any leftover replyTo (e.g. a selected mail in the
-      // viewer) and embed the signature directly into the body so it's
-      // editable. Fixes #329 (A,B).
-      if (mode === 'compose') {
-        if (!shouldEmbedSignatureInNewMail) return prefix;
-        const sep = wantsSignatureSeparator(signatureSeparatorEnabled, initialSignatureIdentity) ? '\n\n-- \n' : '\n\n';
-        return `${prefix}${sep}${getPlainTextSignature(initialSignatureIdentity)}`;
-      }
-      const quoteHeader = getQuoteHeader();
-      if (!replyTo || !quoteHeader) return prefix;
-
-      const originalText = replyTo.body || (replyTo.htmlBody ? htmlToPlainText(replyTo.htmlBody) : '');
-      const quotedText = originalText.split('\n').map(line => `> ${line}`).join('\n');
-
-      // When "above quote" is configured, splice signature between the user's
-      // drafting area and the quoted content so it reads naturally as a
-      // closing for the reply body. Send-time append is skipped - see
-      // shouldEmbedSignatureAboveQuote.
-      const plainSep = wantsSignatureSeparator(signatureSeparatorEnabled, initialSignatureIdentity) ? '\n\n-- \n' : '\n\n';
-      const signatureBlock = shouldEmbedSignatureAboveQuote
-        ? `${plainSep}${getPlainTextSignature(initialSignatureIdentity)}`
-        : '';
-
-      const quoted = mode === 'forward' ? originalText : quotedText;
-      return `${prefix}${signatureBlock}\n\n${quoteHeader.text}\n${quoted}`;
-    }
-
-    const prefix = initialDraftText ? `<p>${textToHtmlLines(initialDraftText)}</p>` : "";
-    // Compose mode: ignore any leftover replyTo and embed the signature
-    // directly into the body so the user can edit/delete it. The leading
-    // empty paragraph gives the cursor a place to land above the signature.
-    if (mode === 'compose') {
-      if (!shouldEmbedSignatureInNewMail) return prefix;
-      const composePrefix = prefix || '<p></p>';
-      const embedded = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-        embed: true,
-        separator: signatureSeparatorEnabled,
-      });
-      return `${composePrefix}${embedded}`;
-    }
-    const quoteHeader = getQuoteHeader();
-    if (!replyTo || !quoteHeader) return prefix;
-    const from = replyTo.from?.[0];
-
-    // Like a new mail, an empty line above the signature gives the cursor a
-    // place for the reply. Without it the reply started on the "-- " line (#1503).
-    const signatureBlock = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-      embed: shouldEmbedSignatureAboveQuote,
-      separator: signatureSeparatorEnabled,
-    });
-    const head = `${prefix || (signatureBlock ? '<p></p>' : '')}${signatureBlock}`;
-
+    const from = replyTo?.from?.[0];
     // Whether the quoted original may show its remote images in the editor:
     // the viewer's rule, minus the per-message "load" click it doesn't know.
-    const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
     // The original's own account decides (replyTo.accountId), and the
     // active one, which the composer may send from.
+    const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
     const quoteRemoteAllowed = !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
       && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
-
-    // A reply's attribution folds with the quote (data-reply-quote-start); a
-    // forward's header only gets a marker (data-forward-header) so whoever
-    // reads the sent message can tell where the forwarded part starts.
-    const replyHeader = (html: string) => mode === 'reply' || mode === 'replyAll'
-      ? markReplyQuoteHeader(html)
-      : mode === 'forward' ? markForwardHeader(html) : html;
-
-    // The original embedded verbatim as a QuotedHtml island (schema-free) so
-    // its layout - nested tables, MJML - survives the editor round-trip.
-    // Sanitize first to strip scripts/styles/head; the cid rewrite runs after
-    // so its data-cid markers aren't dropped by the sanitizer's
-    // ALLOW_DATA_ATTR:false.
-    if (replyTo.htmlBody) {
-      const island = buildQuotedHtmlBlock(
-        rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-        { remoteAllowed: quoteRemoteAllowed, showQuoteBorder: quoteHeader.wrapInBlockquote !== false },
-      );
-      return `${head}<br>${replyHeader(quoteHeader.html)}${island}`;
-    }
-    const escaped = replyTo.body ? textToHtmlLines(replyTo.body) : '';
-    const bodyHtml = quoteHeader.wrapInBlockquote !== false
-      ? `<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escaped}</blockquote>`
-      : escaped;
-    return `${head}<br>${replyHeader(quoteHeader.html)}${bodyHtml}`;
-  };
-
-  // A body handed in through `initialData` - a re-opened draft, a mailto:
-  // link, a restored composer stash - is mounted in `compose` mode like a new
-  // mail, but unlike one it was never built by getInitialBody, so nothing
-  // embedded the signature. The send/draft/preview paths still treated every
-  // compose body as carrying it, so such a body went out without any
-  // signature and without a hint in the UI (#848): every "below quote" reply
-  // draft saved before #823, drafts written by other clients, mailto bodies.
-  // Embed it here, where the body is actually built, so the assumption holds
-  // and the signature stays editable/removable in the editor (#329). A body
-  // that already carries it (a #823 draft, the stash of a compose in
-  // progress) is left alone.
-  const withSignatureEmbedded = (provided: string): string => {
-    if (!shouldEmbedSignatureInNewMail) return provided;
-    if (plainTextMode) {
-      if (plainTextBodyHasSignature(provided, initialSignatureIdentity)) return provided;
-      return appendPlainTextSignature(provided, initialSignatureIdentity, {
-        separator: signatureSeparatorEnabled,
-      });
-    }
-    if (containsEmbeddedSignature(provided)) return provided;
-    const embedded = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-      embed: true,
-      separator: signatureSeparatorEnabled,
+    return buildInitialBody({
+      mode,
+      plainTextMode,
+      draftText: initialDraftText,
+      replyTo,
+      quoteHeader: getQuoteHeader(),
+      quoteRemoteAllowed,
+      signature: { identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail, aboveQuote: shouldEmbedSignatureAboveQuote },
     });
-    return `${provided || '<p></p>'}${embedded}`;
   };
 
   // Committed recipients are structured arrays; the in-progress text the user
@@ -1102,7 +1005,9 @@ export function EmailComposer({
   }, [to, cc, bcc, t, announce]);
   const [subject, setSubject] = useState(() => initialData?.subject ?? prefill?.subject ?? getInitialSubject());
   const [body, setBody] = useState(() =>
-    initialData?.body != null ? withSignatureEmbedded(initialData.body) : getInitialBody()
+    initialData?.body != null
+      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail })
+      : getInitialBody()
   );
   const [showCc, setShowCc] = useState(() => initialData?.showCc
     ?? (prefill?.cc ? prefill.cc.length > 0 : getInitialCc().length > 0));
@@ -1666,7 +1571,7 @@ export function EmailComposer({
     const hadSignature = !!(previousIdentity?.htmlSignature || previousIdentity?.textSignature);
     const bringsSignature = identityChanged || (contentChanged && !hadSignature);
     // Replies/forwards only embed when configured for "above quote". Compose
-    // always embeds (see getInitialBody), so swap on identity change there too.
+    // always embeds (see buildInitialBody), so swap on identity change there too.
     const isReplyLike = mode === 'reply' || mode === 'replyAll' || mode === 'forward';
     if (!isReplyLike && mode !== 'compose') return;
     if (isReplyLike && signaturePosition !== 'above_quote') return;
@@ -1902,7 +1807,7 @@ export function EmailComposer({
   ]);
 
   // Hydrate inline images referenced by the quoted body (issue #163).
-  // `getInitialBody` rewrites `<img src="cid:xxx">` to placeholder src +
+  // `buildInitialBody` rewrites `<img src="cid:xxx">` to placeholder src +
   // data-cid; here we (1) register each inline attachment in inlineImagesRef
   // so the send path re-attaches the blob with the right cid, and (2) fetch
   // each blob as a data URL and swap it into the body so the editor actually
@@ -2024,7 +1929,7 @@ export function EmailComposer({
   // send and draft-save paths must not append a second copy.
   //
   // Two ways it can be in there: the body was *built* with it embedded (compose
-  // mode, above-quote replies - see getInitialBody), or the body itself carries
+  // mode, above-quote replies - see buildInitialBody), or the body itself carries
   // it. The latter is what a re-opened draft looks like: drafts are always
   // re-opened in `compose` mode, so mode alone says nothing about whether this
   // particular body has a signature (#823).
