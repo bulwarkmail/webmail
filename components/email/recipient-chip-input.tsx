@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ArrowLeftRight, Check, Loader2, Pencil, Search, UsersGroup, X } from "@/components/icons";
 import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
+import type { RecipientAutocomplete, SuggestionItem } from "@/components/email/use-recipient-autocomplete";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
@@ -19,10 +20,6 @@ import {
   splitPastedRecipients,
   type Recipient,
 } from "@/lib/email-composer-utils";
-
-// An autocomplete entry: a person, or a contact group (empty email) that
-// inserts as a single chip and expands into its members on send.
-export type SuggestionItem = { name: string; email: string; group?: { id: string; memberCount: number } };
 
 /**
  * Build a floating drag image showing the recipient's address, mirroring the
@@ -140,19 +137,7 @@ export function RecipientChipInput({
   inputRef,
   placeholder,
   field,
-  onAutocomplete,
-  onAutoKeyDown,
-  onAutoBlur,
-  activeAutoField,
-  autocompleteResults,
-  autoSelectedIndex,
-  dropdownRef,
-  onInsertAutocomplete,
-  canSearchServer,
-  onServerSearch,
-  isSearchingServer,
-  serverSearchQuery,
-  autocompleteResultsQuery,
+  autocomplete,
   validationError,
   validationMessage,
   onTab,
@@ -168,19 +153,8 @@ export function RecipientChipInput({
   inputRef: React.RefObject<HTMLInputElement | null>;
   placeholder: string;
   field: 'to' | 'cc' | 'bcc';
-  onAutocomplete: (inputText: string, field: 'to' | 'cc' | 'bcc') => void;
-  onAutoKeyDown: (e: React.KeyboardEvent, field: 'to' | 'cc' | 'bcc', current?: number) => void;
-  onAutoBlur: (e: React.FocusEvent, field: 'to' | 'cc' | 'bcc') => void;
-  activeAutoField: 'to' | 'cc' | 'bcc' | null;
-  autocompleteResults: Array<SuggestionItem>;
-  autoSelectedIndex: number;
-  dropdownRef: React.RefObject<HTMLDivElement | null>;
-  onInsertAutocomplete: (suggestion: SuggestionItem, field: 'to' | 'cc' | 'bcc') => void;
-  canSearchServer: boolean;
-  onServerSearch: () => void;
-  isSearchingServer: boolean;
-  serverSearchQuery: string;
-  autocompleteResultsQuery: string;
+  /** The suggestions under the recipient fields (useRecipientAutocomplete). */
+  autocomplete: RecipientAutocomplete;
   validationError?: boolean;
   validationMessage?: string;
   onTab?: () => void;
@@ -188,6 +162,21 @@ export function RecipientChipInput({
   /** Extra classes for the field's outer box, such as a maximum width. */
   className?: string;
 }) {
+  const {
+    onInput: onAutocomplete,
+    onKeyDown: onAutoKeyDown,
+    onBlur: onAutoBlur,
+    activeField: activeAutoField,
+    results: autocompleteResults,
+    selectedIndex: autoSelectedIndex,
+    insert: onInsertAutocomplete,
+    canSearchServer,
+    onServerSearch,
+    isSearchingServer,
+    query: serverSearchQuery,
+    resultsQuery: autocompleteResultsQuery,
+  } = autocomplete;
+  const dropdownRef = autocomplete.dropdownRefs[field];
   const t = useTranslations('email_composer');
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<{ index: number; recipient: Recipient }>();
   const [editingChip, setEditingChip] = useState<{ index: number; editType: 'email' | 'name' } | null>(null);

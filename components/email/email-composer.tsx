@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
@@ -53,7 +53,8 @@ import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolba
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
 import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses, useBarLabelsFit } from "@/components/email/composer-bar-labels";
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
-import { RecipientChipInput, type SuggestionItem } from "@/components/email/recipient-chip-input";
+import { RecipientChipInput } from "@/components/email/recipient-chip-input";
+import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
 import type { MessagePriority } from "@/lib/message-priority";
 import { registerComposer } from "@/lib/plugin-sandbox/composer-registry";
 import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
@@ -96,9 +97,9 @@ import {
   replacePlainTextSignature,
   replacePlainTextSignatureAboveQuote,
 } from "@/components/email/compose-format";
-import { emailHooks, contactHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
+import { emailHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
 import { onUploadProgress } from "@/lib/upload-progress";
-import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, QuoteHeader, RecipientSuggestion } from "@/lib/plugin-types";
+import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
@@ -1807,11 +1808,6 @@ export function EmailComposer({
   };
 
   const getAutocomplete = useContactStore((s) => s.getAutocomplete);
-  const getGroupRecipients = useContactStore((s) => s.getGroupRecipients);
-  const searchRecipients = useContactStore((s) => s.searchRecipients);
-  // Whether a Sent mailbox is known so the on-demand server search is worth
-  // offering (falls back to hiding the "search the server" row otherwise).
-  const canSearchServer = useContactStore((s) => s.sentMailboxId != null);
   // The recipient picker: the user's contacts, and the server's directory.
   const hasContacts = useContactStore((s) => (s.contacts?.length ?? 0) > 0);
   const tSend = useTranslations('compose_send');
@@ -2158,21 +2154,6 @@ export function EmailComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const [autocompleteResults, setAutocompleteResults] = useState<Array<SuggestionItem>>([]);
-  const [activeAutoField, setActiveAutoField] = useState<'to' | 'cc' | 'bcc' | null>(null);
-  const [autoSelectedIndex, setAutoSelectedIndex] = useState(-1);
-  // Current trimmed query behind the open dropdown, plus the in-flight flag for
-  // the on-demand Sent-folder lookup ("search the server" row).
-  const [autoQuery, setAutoQuery] = useState('');
-  // The query the current results were fetched for; they lag the input by the
-  // debounce, so a default pick only happens while the two still match.
-  const [autoResultsQuery, setAutoResultsQuery] = useState('');
-  const [isSearchingServer, setIsSearchingServer] = useState(false);
-  const autocompleteTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  // Each edit owns a distinct lookup, including A -> B -> A. Dismissal and
-  // unmount revoke that ownership even if a plugin is already awaiting I/O.
-  const autocompleteRequestRef = useRef<{ query: string; field: 'to' | 'cc' | 'bcc' } | null>(null);
-  const serverSearchRef = useRef<{ pending: boolean } | null>(null);
   // The From a save or a send writes. A From override the user typed becomes
   // the header From (and the MIME builder's From in the S/MIME path) and is
   // asked for as the SMTP envelope MAIL FROM too, so the Return-Path doesn't
@@ -2194,40 +2175,6 @@ export function EmailComposer({
   // does. Suggestions then also offer the people that shared mailbox has
   // written to; undefined for the user's own account.
   const sendFromEmail = sender.fromEmail;
-  const [resolvedSendAccount, setResolvedSendAccount] = useState<{
-    client: IJMAPClient; fromEmail: string | undefined; accountId: string | undefined;
-  } | null>(null);
-  useEffect(() => {
-    const resolve = composerClient?.resolveSendAccountId;
-    if (!composerClient || !resolve) return;
-    // Only the answer for the current client and From counts.
-    let current = true;
-    const settle = (accountId: string | undefined) => {
-      if (!current) return;
-      const shared = typeof accountId === 'string' && accountId !== composerClient.getAccountId?.() ? accountId : undefined;
-      setResolvedSendAccount({ client: composerClient, fromEmail: sendFromEmail, accountId: shared });
-    };
-    // A failed lookup leaves the suggestions as for the own account.
-    Promise.resolve()
-      .then(() => resolve.call(composerClient, sendFromEmail))
-      .then(settle, () => settle(undefined));
-    return () => { current = false; };
-  }, [composerClient, sendFromEmail]);
-  const sendingAccountId = resolvedSendAccount?.client === composerClient && resolvedSendAccount.fromEmail === sendFromEmail
-    ? resolvedSendAccount.accountId
-    : undefined;
-  const serverSearchContextRef = useRef<object | null>(null);
-  useLayoutEffect(() => {
-    // A new context also distinguishes client A -> B -> A, and a From change,
-    // which can move the search to another (shared) account's Sent folder.
-    serverSearchContextRef.current = {};
-    return () => { serverSearchContextRef.current = null; };
-  }, [composerClient, sendFromEmail, sendingAccountId]);
-
-  const invalidateAutocomplete = useCallback(() => {
-    autocompleteRequestRef.current = null;
-    if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current);
-  }, []);
   const toInputRef = useRef<HTMLInputElement>(null);
   const ccInputRef = useRef<HTMLInputElement>(null);
   const bccInputRef = useRef<HTMLInputElement>(null);
@@ -2239,9 +2186,17 @@ export function EmailComposer({
   // The tools row's tools, measured for whether their words fit (composer-bar-labels.ts).
   const footerToolsRef = useRef<HTMLDivElement>(null);
   const barLabelsFit = useBarLabelsFit(footerToolsRef, !dockCompact && !mvWindow);
-  const toDropdownRef = useRef<HTMLDivElement>(null);
-  const ccDropdownRef = useRef<HTMLDivElement>(null);
-  const bccDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Suggestions under To, Cc and Bcc while the user types.
+  const autocomplete = useRecipientAutocomplete({
+    client: composerClient,
+    sendFromEmail,
+    fields: {
+      to: { setChips: setTo, setInput: setToInput, inputRef: toInputRef },
+      cc: { setChips: setCc, setInput: setCcInput, inputRef: ccInputRef },
+      bcc: { setChips: setBcc, setInput: setBccInput, inputRef: bccInputRef },
+    },
+  });
 
   const focusSubject = useCallback(() => {
     subjectInputRef.current?.focus();
@@ -2342,77 +2297,6 @@ export function EmailComposer({
     if (toField === 'bcc') setShowBcc(true);
   }, [setTo, setCc, setBcc, setShowCc, setShowBcc]);
 
-  const handleAutocomplete = useCallback((inputText: string, field: 'to' | 'cc' | 'bcc') => {
-    invalidateAutocomplete();
-    const query = inputText.trim();
-    if (query.length < 1) {
-      setAutocompleteResults([]);
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-      setAutoQuery('');
-      return;
-    }
-    const request = { query, field };
-    autocompleteRequestRef.current = request;
-    setAutoQuery(query);
-
-    autocompleteTimeoutRef.current = setTimeout(async () => {
-      const localResults = getAutocomplete(query, { sendingAccountId });
-      // Let plugins contribute extra suggestions (Slack handles, GitHub, CRM, …).
-      const initial: RecipientSuggestion[] = localResults.map(r => ({ name: r.name, email: r.email, group: r.group }));
-      const merged = await contactHooks.onProvideRecipientSuggestions.transform(initial, { query });
-      if (autocompleteRequestRef.current !== request) return;
-      setAutocompleteResults(merged.map(s => ({ name: s.name, email: s.email, group: s.group })));
-      setAutoResultsQuery(query);
-      // Keep the dropdown open even without local hits when a server search is
-      // available, so the "search the server" row stays reachable (OWA-style).
-      setActiveAutoField(merged.length > 0 || canSearchServer ? field : null);
-      setAutoSelectedIndex(-1);
-    }, 200);
-  }, [getAutocomplete, canSearchServer, invalidateAutocomplete, sendingAccountId]);
-
-  // On-demand: search the Sent folder server-side for recipients matching the
-  // current query and merge fresh hits into the open dropdown (deduped by email).
-  const handleServerSearch = useCallback(async () => {
-    const query = autoQuery.trim();
-    const request = autocompleteRequestRef.current;
-    const context = serverSearchContextRef.current;
-    if (!composerClient || !query || !request || request.query !== query ||
-        isSearchingServer || serverSearchRef.current?.pending) return;
-    const search = { pending: true };
-    serverSearchRef.current = search;
-    const isCurrent = () => autocompleteRequestRef.current === request &&
-      serverSearchContextRef.current === context && serverSearchRef.current === search;
-    setIsSearchingServer(true);
-    try {
-      const serverResults = await searchRecipients(composerClient, query, sendingAccountId);
-      if (!isCurrent()) return;
-      setAutocompleteResults((prev) => {
-        if (!isCurrent()) return prev;
-        const seen = new Set(prev.map((r) => r.email.toLowerCase()));
-        const merged = [...prev];
-        for (const r of serverResults) {
-          const key = r.email.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            merged.push(r);
-          }
-        }
-        return merged;
-      });
-    } catch {
-      // Best-effort: a failed lookup just leaves the local suggestions in place.
-    } finally {
-      // Input/client changes invalidate results, but keep the single-request
-      // guard until this operation settles. An abandoned mount cannot clear
-      // the pending state of a later operation.
-      if (serverSearchRef.current === search) {
-        search.pending = false;
-        setIsSearchingServer(false);
-      }
-    }
-  }, [autoQuery, composerClient, isSearchingServer, searchRecipients, sendingAccountId]);
-
   // Recipients picked in the directory dialog; addresses already in that
   // field are skipped.
   const addDirectoryRecipients = useCallback((field: 'to' | 'cc' | 'bcc', entries: DirectoryEntry[]) => {
@@ -2432,69 +2316,6 @@ export function EmailComposer({
     if (field === 'cc') setShowCc(true);
     if (field === 'bcc') setShowBcc(true);
   }, [validationErrors.to]);
-
-  const insertAutocomplete = (suggestion: SuggestionItem, field: 'to' | 'cc' | 'bcc') => {
-    invalidateAutocomplete();
-    setAutoQuery('');
-    const setter = field === 'to' ? setTo : field === 'cc' ? setCc : setBcc;
-    const inputSetter = field === 'to' ? setToInput : field === 'cc' ? setCcInput : setBccInput;
-
-    if (suggestion.group) {
-      // Insert the group as a single chip carrying a snapshot of its members
-      // (deduped, members without an address skipped). The chip is expanded
-      // into the members when the message is sent or saved as a draft.
-      const members = getGroupRecipients(suggestion.group.id);
-      if (members.length > 0) {
-        setter(prev => [...prev, { name: suggestion.name, email: '', group: { members } }]);
-      }
-    } else {
-      setter(prev => [...prev, toRecipient(suggestion)]);
-    }
-    inputSetter('');
-    setAutocompleteResults([]);
-    setActiveAutoField(null);
-    setAutoSelectedIndex(-1);
-
-    const ref = field === 'to' ? toInputRef : field === 'cc' ? ccInputRef : bccInputRef;
-    ref.current?.focus();
-  };
-
-  const handleAutoBlur = useCallback((e: React.FocusEvent, field: 'to' | 'cc' | 'bcc') => {
-    const dropdownRef = field === 'to' ? toDropdownRef : field === 'cc' ? ccDropdownRef : bccDropdownRef;
-    const relatedTarget = e.relatedTarget as Node | null;
-    if (relatedTarget && dropdownRef.current?.contains(relatedTarget)) {
-      return;
-    }
-    if (autocompleteRequestRef.current?.field === field) invalidateAutocomplete();
-    if (activeAutoField === field) {
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-    }
-  }, [activeAutoField, invalidateAutocomplete]);
-
-  // `current` is the row shown highlighted, which before any arrow key is
-  // the default pick (defaultSuggestionIndex) rather than autoSelectedIndex.
-  const handleAutoKeyDown = (e: React.KeyboardEvent, field: 'to' | 'cc' | 'bcc', current = autoSelectedIndex) => {
-    if (e.key === 'Escape') {
-      invalidateAutocomplete();
-      setAutocompleteResults([]);
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-      return;
-    }
-    if (!activeAutoField || autocompleteResults.length === 0) return;
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setAutoSelectedIndex(Math.min(current + 1, autocompleteResults.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setAutoSelectedIndex(Math.max(current - 1, current < 0 ? -1 : 0));
-    } else if (e.key === 'Enter' && autoSelectedIndex >= 0) {
-      e.preventDefault();
-      insertAutocomplete(autocompleteResults[autoSelectedIndex], field);
-    }
-  };
 
   const handleImageUpload = useCallback(async (
     file: File,
@@ -3879,13 +3700,6 @@ export function EmailComposer({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- saveDraft reads current state when called, not when effect is set up
   }, [toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen]);
-
-  useEffect(() => {
-    return () => {
-      invalidateAutocomplete();
-      serverSearchRef.current = null;
-    };
-  }, [invalidateAutocomplete]);
 
   // Groups expand here so validation and every outgoing payload see the
   // actual member addresses.
@@ -5348,7 +5162,7 @@ export function EmailComposer({
     ) return;
 
     if (isPlainEscape) {
-      if (activeAutoField) return;
+      if (autocomplete.activeField) return;
       // A selected recipient: Escape only lets go of it (its own handler).
       if (e.target instanceof Element && e.target.closest('[data-recipient-chip]')) return;
       // Same for the "@" recipient list in the body: this handler runs in the
@@ -6129,19 +5943,7 @@ export function EmailComposer({
               inputRef={toInputRef}
               placeholder={t('to_placeholder')}
               field="to"
-              onAutocomplete={handleAutocomplete}
-              onAutoKeyDown={handleAutoKeyDown}
-              onAutoBlur={handleAutoBlur}
-              activeAutoField={activeAutoField}
-              autocompleteResults={autocompleteResults}
-              autoSelectedIndex={autoSelectedIndex}
-              dropdownRef={toDropdownRef}
-              onInsertAutocomplete={insertAutocomplete}
-              canSearchServer={canSearchServer}
-              onServerSearch={handleServerSearch}
-              isSearchingServer={isSearchingServer}
-              serverSearchQuery={autoQuery}
-              autocompleteResultsQuery={autoResultsQuery}
+              autocomplete={autocomplete}
               validationError={validationErrors.to}
               validationMessage={t('validation.recipient_required')}
               onTab={focusAfterRecipients}
@@ -6267,19 +6069,7 @@ export function EmailComposer({
                 inputRef={ccInputRef}
                 placeholder={t('cc_placeholder')}
                 field="cc"
-                onAutocomplete={handleAutocomplete}
-                onAutoKeyDown={handleAutoKeyDown}
-                onAutoBlur={handleAutoBlur}
-                activeAutoField={activeAutoField}
-                autocompleteResults={autocompleteResults}
-                autoSelectedIndex={autoSelectedIndex}
-                dropdownRef={ccDropdownRef}
-                onInsertAutocomplete={insertAutocomplete}
-                canSearchServer={canSearchServer}
-                onServerSearch={handleServerSearch}
-                isSearchingServer={isSearchingServer}
-                serverSearchQuery={autoQuery}
-                autocompleteResultsQuery={autoResultsQuery}
+                autocomplete={autocomplete}
                 onTab={focusAfterCc}
                 onMoveChip={handleMoveChip}
               />
@@ -6299,19 +6089,7 @@ export function EmailComposer({
                 inputRef={bccInputRef}
                 placeholder={t('bcc_placeholder')}
                 field="bcc"
-                onAutocomplete={handleAutocomplete}
-                onAutoKeyDown={handleAutoKeyDown}
-                onAutoBlur={handleAutoBlur}
-                activeAutoField={activeAutoField}
-                autocompleteResults={autocompleteResults}
-                autoSelectedIndex={autoSelectedIndex}
-                dropdownRef={bccDropdownRef}
-                onInsertAutocomplete={insertAutocomplete}
-                canSearchServer={canSearchServer}
-                onServerSearch={handleServerSearch}
-                isSearchingServer={isSearchingServer}
-                serverSearchQuery={autoQuery}
-                autocompleteResultsQuery={autoResultsQuery}
+                autocomplete={autocomplete}
                 onTab={focusAfterRecipients}
                 onMoveChip={handleMoveChip}
               />
