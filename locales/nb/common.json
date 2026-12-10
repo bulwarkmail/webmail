@@ -2006,6 +2006,7 @@
         "error_not_granted": "Varsler ble ikke tillatt, så push forblir av.",
         "error_verification_timeout": "E-postserveren bekreftet ikke denne enheten i tide, så push forblir av. Prøv igjen om et minutt.",
         "error_relay": "Push-reléet kan ikke nås akkurat nå, så push forblir av. Prøv igjen senere.",
+        "error_push_service": "Denne nettleseren kom ikke i kontakt med push-tjenesten sin, så push forblir av. I Brave slår du på \"Use Google services for push messaging\" under Personvern og sikkerhet og starter nettleseren på nytt. Ellers må du sjekke at en VPN, brannmur eller innholdsblokkering ikke blokkerer den, eller bruke en annen nettleser.",
         "error_teardown": "Push er av i denne nettleseren, men e-postserveren eller reléet kunne ikke nås. Varsler kan fortsette å komme i noen dager. For å stoppe dem tidligere, slå på avanserte innstillinger når du er på nett igjen, og tilbakekall denne enheten under Registrerte enheter."
       },
       "push_all": {

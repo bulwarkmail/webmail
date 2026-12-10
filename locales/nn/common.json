@@ -2014,6 +2014,7 @@
         "error_not_granted": "Varsel vart ikkje tillatne, så push er framleis av.",
         "error_verification_timeout": "E-posttenaren stadfesta ikkje denne eininga i tide, så push er framleis av. Prøv igjen om eit minutt.",
         "error_relay": "Push-reléet kan ikkje nåast akkurat no, så push er framleis av. Prøv igjen seinare.",
+        "error_push_service": "Denne nettlesaren kom ikkje i kontakt med push-tenesta si, så push held fram å vere av. I Brave slår du på \"Use Google services for push messaging\" under Personvern og tryggleik og startar nettlesaren på nytt. Elles må du sjekke at ein VPN, brannmur eller innhaldsblokkering ikkje blokkerer henne, eller bruke ein annan nettlesar.",
         "error_teardown": "Push er av i denne nettlesaren, men e-posttenaren eller reléet kunne ikkje nåast. Varsel kan halde fram med å kome i nokre dagar. For å stoppe dei raskare må du slå på avanserte innstillingar når du er på nett igjen og trekkje tilbake denne eininga under Registrerte einingar."
       },
       "push_all": {

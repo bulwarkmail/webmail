@@ -2021,6 +2021,7 @@
         "error_not_granted": "Aviseringar tilläts inte, så push är avstängt.",
         "error_verification_timeout": "E-postservern bekräftade inte den här enheten i tid, så push är avstängt. Försök igen om en minut.",
         "error_relay": "Pushreläet kan inte nås just nu, så push är avstängt. Försök igen senare.",
+        "error_push_service": "Den här webbläsaren kunde inte nå sin push-tjänst, så push förblir av. I Brave slår du på \"Use Google services for push messaging\" under Integritet och säkerhet och startar sedan om webbläsaren. Kontrollera annars att en VPN, brandvägg eller innehållsblockerare inte blockerar den, eller använd en annan webbläsare.",
         "error_teardown": "Push är avstängt i den här webbläsaren, men e-postservern eller reläet kunde inte nås. Aviseringar kan fortsätta komma i några dagar. Om du vill stoppa dem tidigare aktiverar du de avancerade inställningarna när du är online igen och återkallar den här enheten under Registrerade enheter."
       },
       "push_all": {

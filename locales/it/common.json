@@ -2039,6 +2039,7 @@
         "error_not_granted": "Le notifiche non sono state consentite, quindi le notifiche push restano disattivate.",
         "error_verification_timeout": "Il server di posta non ha confermato questo dispositivo in tempo, quindi le notifiche push restano disattivate. Riprova tra un minuto.",
         "error_relay": "Il relay delle notifiche non è raggiungibile in questo momento, quindi le notifiche push restano disattivate. Riprova più tardi.",
+        "error_push_service": "Questo browser non è riuscito a raggiungere il proprio servizio push, quindi il push resta disattivato. In Brave, attiva \"Use Google services for push messaging\" in Privacy e sicurezza, poi riavvia il browser. Altrimenti, verifica che una VPN, un firewall o un blocco contenuti non lo stia bloccando, oppure usa un altro browser.",
         "error_teardown": "Le notifiche push sono disattivate in questo browser, ma il server di posta o il relay non erano raggiungibili. Potrebbero arrivare notifiche ancora per qualche giorno. Per fermarle prima, quando torni online attiva le impostazioni avanzate e revoca questo dispositivo in Dispositivi registrati."
       }
     },

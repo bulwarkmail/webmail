@@ -2042,6 +2042,7 @@
         "error_not_granted": "Oznámenia neboli povolené, takže push zostáva vypnutý.",
         "error_verification_timeout": "Poštový server toto zariadenie včas nepotvrdil, takže push zostáva vypnutý. Skúste to znova o minútu.",
         "error_relay": "Push relay teraz nie je dostupné, takže push zostáva vypnutý. Skúste to neskôr.",
+        "error_push_service": "Tento prehliadač sa nemohol spojiť so svojou službou push, takže push zostáva vypnutý. V Brave zapnite \"Use Google services for push messaging\" v časti Ochrana súkromia a zabezpečenie a reštartujte prehliadač. Inak skontrolujte, či ju neblokuje VPN, firewall alebo blokovač obsahu, alebo použite iný prehliadač.",
         "error_teardown": "Push je v tomto prehliadači vypnutý, ale poštový server alebo relay neboli dostupné. Oznámenia môžu ešte niekoľko dní prichádzať. Ak ich chcete zastaviť skôr, keď budete online, zapnite rozšírené nastavenia a odvolajte toto zariadenie v časti Registrované zariadenia."
       }
     },

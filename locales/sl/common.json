@@ -2020,6 +2020,7 @@
         "error_not_granted": "Obvestila niso bila dovoljena, zato potisna obvestila ostanejo izklopljena.",
         "error_verification_timeout": "Poštni strežnik te naprave ni pravočasno potrdil, zato potisna obvestila ostanejo izklopljena. Poskusite znova čez minuto.",
         "error_relay": "Posredovalnik obvestil trenutno ni dosegljiv, zato potisna obvestila ostanejo izklopljena. Poskusite znova pozneje.",
+        "error_push_service": "Ta brskalnik ni mogel doseči svoje storitve potisnih obvestil, zato potisna obvestila ostanejo izklopljena. V Brave vklopite \"Use Google services for push messaging\" v razdelku Zasebnost in varnost ter znova zaženite brskalnik. Sicer preverite, ali je ne blokira VPN, požarni zid ali blokator vsebine, ali uporabite drug brskalnik.",
         "error_teardown": "Potisna obvestila so v tem brskalniku izklopljena, vendar poštni strežnik ali posredovalnik ni bil dosegljiv. Obvestila morda prihajajo še nekaj dni. Če jih želite ustaviti prej, ko boste spet povezani, vklopite napredne nastavitve in prekličite to napravo pod Registrirane naprave."
       },
       "push_all": {
