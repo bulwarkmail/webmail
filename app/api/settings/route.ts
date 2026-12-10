@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
@@ -56,8 +57,9 @@ function classifyError(error: unknown): { message: string; status: number } {
           status: 500,
         };
       }
+      // The message stays in the log: it can quote what it failed on.
       return {
-        message: `Internal server error: ${msg}`,
+        message: 'Internal server error',
         status: 500,
       };
   }
@@ -157,7 +159,7 @@ export async function GET(request: NextRequest) {
     const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ settings: settings || null });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings load error', { error: message, code });
     const unavailable = storedDataUnavailableResponse(error);
@@ -186,7 +188,14 @@ export async function POST(request: NextRequest) {
     if (text.length > SETTINGS_MAX_BYTES) {
       return NextResponse.json({ error: 'Settings are too large' }, { status: 413 });
     }
-    const { username, serverUrl, settings } = JSON.parse(text);
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return invalidJsonBody();
+    }
+    if (body == null) return invalidJsonBody();
+    const { username, serverUrl, settings } = body;
     if (!username || !serverUrl || !settings) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -242,7 +251,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings save error', { error: message, code });
     // Stored settings that don't decrypt, or no store: write nothing, so
@@ -277,7 +286,7 @@ export async function DELETE(request: NextRequest) {
     await deleteUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings delete error', { error: message, code });
     const unavailable = storedDataUnavailableResponse(error);

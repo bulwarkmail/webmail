@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impersonation/grant-cookie';
 import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
@@ -191,7 +192,8 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
   try {
     made = await makePluginAppPassword(creds, appPasswordDescription(plugin.name), listed.permissions);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    // A parser's message would quote the mail server's answer.
+    const message = loggableError(error);
     logger.warn('Plugin app password was not created', { error: message });
     return NextResponse.json({ error: `The mail server made no app password: ${message}` }, { status: 502 });
   }
