@@ -116,7 +116,7 @@ describe('one glyph per meaning', () => {
 describe('folder role icons come from one map', () => {
   // The meanings above check the map: a list with its own switch over the
   // roles would draw past it.
-  for (const file of ['components/layout/sidebar.tsx', 'components/email/move-target-list.tsx', 'components/email/rules-menu.tsx']) {
+  for (const file of ['components/layout/sidebar/sidebar-row.tsx', 'components/email/move-target-list.tsx', 'components/email/rules-menu.tsx']) {
     it(`${file} reads the shared map`, () => {
       const src = read(file);
       expect(src).toMatch(/from ['"]@\/components\/icons\/mailbox-role-icon['"]/);

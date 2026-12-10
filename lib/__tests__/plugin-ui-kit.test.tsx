@@ -173,7 +173,7 @@ describe('plugin UI kit components', () => {
     // The page sets --touch-row-min-h to 44px where folder rows are
     // tap:min-h-[44px] (phones, touch screens below the full desktop); the
     // frame can't see the page's width itself.
-    expect(source('components/layout/sidebar.tsx')).toContain('tap:min-h-[44px]');
+    expect(source('components/layout/sidebar/sidebar-row.tsx')).toContain('tap:min-h-[44px]');
     expect(source('app/globals.css')).toMatch(/@media \(width < 37\.5rem\), \(width < 64rem\) and \(pointer: coarse\) \{\s*:root \{\s*--touch-row-min-h: 44px;/);
     render(<kit.SidebarRow label="Anna" onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Anna' }).style.minHeight).toBe('var(--touch-row-min-h, 0px)');
