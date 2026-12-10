@@ -26,6 +26,7 @@ import {
   stripExternalStyleSheetCss,
   blockExternalResourcesOnNode,
   TRANSPARENT_BLOCKED_PIXEL,
+  isAppOriginResourceUrl,
 } from '../email-external-resources';
 import {
   parseHtmlSafely,
@@ -1089,5 +1090,63 @@ describe('resources under a non-web scheme', () => {
     );
     expect(blockedExternalContent).toBe(true);
     expect(html).not.toMatch(/\s(src|background|style)="[^"]*ftp:/i);
+  });
+});
+
+// With remote content allowed and no proxy, the frame's CSP lets http: and
+// https: through, the webmail's own origin with them, and relative URLs
+// resolve against the app's page: a mail could make requests with the
+// user's session to the app (review O2). The sanitizing pass takes every
+// such reference out, in every mode.
+describe('resources on the webmail\'s own origin', () => {
+  const origin = window.location.origin;
+  const MAIL = [
+    '<img id="rel" src="/api/session?x=1">',
+    '<img id="bare" src="logo.png">',
+    `<img id="abs" src="${origin}/api/admin">`,
+    '<img id="far" src="https://images.example/a.png">',
+    '<img id="set" srcset="/api/a 1x, https://images.example/b.png 2x">',
+    '<div id="bg" style="background:url(/api/bg); color: red">x</div>',
+    '<div id="esc" style="background:url(\\2f api\\2f esc)">x</div>',
+    '<table id="tb" background="/api/table"><tr><td>t</td></tr></table>',
+    '<video id="vid" poster="/api/poster"><source id="src" src="/api/v.mp4"></video>',
+    '<style>.a { background: url("/api/sheet") } .b { background: url(https://images.example/c.png) } @import "/api/import.css";</style>',
+  ].join('');
+
+  for (const [mode, args] of [['allowed', [false, null]], ['blocked', [true, null]], ['proxied', [false, `${origin}/api/remote-content/`]]] as const) {
+    it(`never reach the frame (${mode})`, () => {
+      const { html } = sanitizeEmailBodyForIframe(MAIL, args[0], args[1]);
+      expect(html).not.toMatch(/\/api\/(session|admin|a\b|bg|esc|table|poster|v\.mp4|sheet|import)/);
+      expect(html).not.toContain('logo.png');
+      // The escaped one too, once decoded.
+      expect(html).toMatch(/<div id="esc" style="background:\s*url\(\)/);
+      expect(html).toContain('color: red');
+    });
+  }
+
+  it('leaves remote and inline resources to the remote-content rules', () => {
+    const { html } = sanitizeEmailBodyForIframe(MAIL + '<img src="cid:part@x"><img src="blob:' + origin + '/abc">', false, null);
+    expect(html).toContain('src="https://images.example/a.png"');
+    expect(html).toContain('srcset="https://images.example/b.png 2x"');
+    expect(html).toContain('url(https://images.example/c.png)');
+    expect(html).toContain('src="cid:part@x"');
+    expect(html).toContain(`src="blob:${origin}/abc"`);
+  });
+
+  it('keeps the proxy\'s own addresses on the app origin', () => {
+    const proxy = `${origin}/api/remote-content/`;
+    const { html } = sanitizeEmailBodyForIframe('<img src="https://images.example/a.png">', false, proxy);
+    expect(html).toContain(`src="${proxy}`);
+  });
+
+  it('tells the app\'s origin from look-alikes', () => {
+    expect(isAppOriginResourceUrl('/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('x.png', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example.evil/x', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('//mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('#frag', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('blob:https://mail.example/a', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('data:image/png;base64,AA', 'https://mail.example')).toBe(false);
   });
 });

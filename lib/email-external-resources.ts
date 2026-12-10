@@ -435,6 +435,104 @@ export function restoreRemoteResources(html: string): string {
   return doc.body.innerHTML;
 }
 
+/** The webmail's own origin, or null outside a browser. */
+function currentAppOrigin(): string | null {
+  if (typeof window === 'undefined') return null;
+  const origin = window.location?.origin;
+  return origin && origin !== 'null' ? origin : null;
+}
+
+/**
+ * True if a resource URL would load from the webmail's own origin: a
+ * relative path, which resolves against the app's page (the frame is a
+ * srcdoc document), or an absolute address on the app's host. With remote
+ * content allowed the frame's CSP names http: and https:, which take in the
+ * app's origin too, and a source list can't leave one host out: so the
+ * sanitizing pass takes these out, in every mode. A mail's resources come
+ * from its own parts (blob:, cid:, data:) and from remote hosts, never from
+ * the app, where they would be requests with the user's session.
+ */
+export function isAppOriginResourceUrl(value: string | null | undefined, origin: string | null = currentAppOrigin()): boolean {
+  if (!value || !origin) return false;
+  // Mirror the URL parser, as isExternalResourceUrl does.
+  // eslint-disable-next-line no-control-regex
+  const normalized = value.replace(/[\u0000- ]+/g, '').replace(/\\/g, '/');
+  if (!normalized || normalized.startsWith('#') || /^(?:data|blob|cid|about):/i.test(normalized)) return false;
+  try {
+    return new URL(normalized, `${origin}/`).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+/** CSS with every url() and image-set() string that would load from the app's origin emptied. */
+function stripAppOriginCssUrls(css: string, origin: string): string {
+  const appUrl = (inner: string) => isAppOriginResourceUrl(inner, origin);
+  const hasAppUrl = (text: string) => {
+    let found = false;
+    text.replace(CSS_URL_PATTERN, (full, _q, inner: string) => { if (appUrl(inner)) found = true; return full; });
+    text.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+      args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(inner)) found = true; return str; });
+      return full;
+    });
+    if (/@import\s+(['"])/i.test(text)) found = true;
+    return found;
+  };
+  const decoded = decodeCssEscapes(css);
+  if (!hasAppUrl(decoded)) return css;
+  return decoded
+    .replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
+      const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
+      return isExternalResourceUrl(inner) ? full : '';
+    })
+    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) =>
+      full.replace(args, args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(inner) ? `${q}${q}` : str))))
+    .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (appUrl(inner) ? 'url()' : full));
+}
+
+/**
+ * Take out every resource reference on a sanitized element that would load
+ * from the webmail's own origin (isAppOriginResourceUrl): img src, srcset
+ * candidates, media src and posters, the background attribute, url() and
+ * image-set() in its style and, for a <style>, in its sheet. Never offered
+ * for loading: nothing is kept to restore.
+ */
+export function blockAppOriginResourcesOnNode(node: Element, origin: string | null = currentAppOrigin()): void {
+  if (!origin) return;
+  const tag = node.tagName;
+  const appUrl = (value: string | null) => isAppOriginResourceUrl(value, origin);
+
+  if (tag === 'IMG' && appUrl(node.getAttribute('src'))) {
+    node.setAttribute('src', TRANSPARENT_BLOCKED_PIXEL);
+    node.setAttribute('alt', '');
+    (node as HTMLElement).style.display = 'none';
+  }
+  if (tag === 'IMG' || tag === 'SOURCE') {
+    const srcset = node.getAttribute('srcset');
+    if (srcset && !/data:/i.test(srcset)) {
+      const kept = srcset.split(',').map((c) => c.trim()).filter((c) => c && !appUrl(c.split(/\s+/)[0]));
+      if (kept.length === 0) node.removeAttribute('srcset');
+      else node.setAttribute('srcset', kept.join(', '));
+    }
+  }
+  if (tag === 'SOURCE' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'TRACK') {
+    if (appUrl(node.getAttribute('src'))) node.removeAttribute('src');
+  }
+  if (tag === 'VIDEO' && appUrl(node.getAttribute('poster'))) node.removeAttribute('poster');
+  if (appUrl(node.getAttribute('background'))) node.removeAttribute('background');
+
+  const styleAttr = node.getAttribute('style');
+  if (styleAttr && /url\(|image-set\(|\\/i.test(styleAttr)) {
+    const next = stripAppOriginCssUrls(styleAttr, origin);
+    if (next !== styleAttr) node.setAttribute('style', next);
+  }
+  if (tag === 'STYLE') {
+    const css = node.textContent || '';
+    const next = stripAppOriginCssUrls(css, origin);
+    if (next !== css) node.textContent = styleElementText(next);
+  }
+}
+
 /**
  * Collapse empty containers left behind when external images are blocked.
  * Walks up from each blocked img to find the nearest table cell or wrapper div

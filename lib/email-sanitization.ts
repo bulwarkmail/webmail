@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
+import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -176,7 +176,11 @@ export function sanitizeEmailBodyForIframe(
     : EMAIL_IFRAME_SANITIZE_CONFIG;
 
   let blockedExternalContent = false;
+  const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    // Nothing loads from the webmail's own origin, in any mode; first, so
+    // the proxy's own addresses written below stay.
+    blockAppOriginResourcesOnNode(node, appOrigin);
     if (blockExternal) {
       // Blocks every external-resource vector (img src incl. whitespace/newline
       // tricks, srcset, <source>, <video poster>, media src, background attr,
