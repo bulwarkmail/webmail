@@ -14,6 +14,8 @@ import { checkExtensionDirectoryUrl } from '@/lib/admin/directory-url';
 import { parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { invalidTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { checkThemeFonts } from '@/lib/theme-fonts';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -87,7 +89,8 @@ export async function PATCH(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const updates = await request.json();
+    const updates = await readJsonBody(request);
+    if (updates === undefined) return invalidJsonBody();
 
     if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
       return NextResponse.json({ error: 'Request body must be an object' }, { status: 400 });
@@ -275,7 +278,9 @@ export async function DELETE(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const { key } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { key } = json;
 
     if (!key || typeof key !== 'string') {
       return NextResponse.json({ error: 'Key is required' }, { status: 400 });

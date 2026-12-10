@@ -4,6 +4,8 @@ import { requireAdminAuth, getClientIP, setAdminSessionCookie } from '@/lib/admi
 import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * POST /api/admin/change-password - Change admin password
@@ -14,7 +16,9 @@ export async function POST(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const { currentPassword, newPassword } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { currentPassword, newPassword } = json;
 
     if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
       return NextResponse.json({ error: 'Both current and new password are required' }, { status: 400 });

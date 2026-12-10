@@ -26,6 +26,8 @@ import {
   withStalwartScopes,
 } from '@/lib/oauth/scopes';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 const CLIENT_ID = 'bulwark-webmail';
 const CLIENT_DESCRIPTION = 'Bulwark Webmail (auto-configured)';
@@ -400,7 +402,9 @@ export async function POST(request: NextRequest) {
     const ip = getClientIP(request);
     const session = await getStalwartCredentials(request);
 
-    const body = await request.json() as SetupRequestBody;
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const body = json as SetupRequestBody;
     const origin = (body.origin ?? '').trim().replace(/\/+$/, '');
     if (!isValidOriginUrl(origin)) {
       return NextResponse.json(

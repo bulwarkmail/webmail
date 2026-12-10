@@ -13,6 +13,8 @@ import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /** The policy version as an HTTP entity tag. */
 function policyETag(version: string): string {
@@ -168,7 +170,9 @@ export async function PUT(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const policy = await request.json() as SettingsPolicy;
+    const json = await readJsonBody(request);
+    if (json === undefined) return invalidJsonBody();
+    const policy = json as SettingsPolicy;
 
     if (!policy || typeof policy !== 'object') {
       return NextResponse.json({ error: 'Invalid policy object' }, { status: 400 });

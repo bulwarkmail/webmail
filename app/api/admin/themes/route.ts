@@ -16,6 +16,8 @@ import { keptVersions, listHistory } from '@/lib/admin/extension-history';
 
 import { readThemePackage } from '@/lib/extension-package';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/themes - List all admin-managed themes
@@ -103,7 +105,9 @@ export async function PATCH(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const { id, enabled, forceEnabled } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { id, enabled, forceEnabled } = json;
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'Missing theme id' }, { status: 400 });
@@ -142,7 +146,9 @@ export async function DELETE(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const { id } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { id } = json;
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'Missing theme id' }, { status: 400 });

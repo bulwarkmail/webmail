@@ -17,6 +17,8 @@ import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
 import { withoutTrailingSlashes } from '@/lib/http-url';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /** Largest settings blob a client may store (templates and signatures included). */
 const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
@@ -262,7 +264,9 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    const { username, serverUrl } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { username, serverUrl } = json;
     if (!username || !serverUrl) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }

@@ -15,6 +15,8 @@ import {
 } from '@/lib/admin/branding-upload';
 import { announceChange } from '@/lib/shared-store/changes';
 import { logger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,7 +99,9 @@ export async function DELETE(request: NextRequest) {
 
   try {
     assertWritable('remove branding asset');
-    const { slot } = (await request.json()) as { slot?: string };
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { slot } = json as { slot?: string };
     if (!slot || !VALID_SLOTS.has(slot)) {
       return NextResponse.json({ error: 'Invalid or missing slot' }, { status: 400 });
     }

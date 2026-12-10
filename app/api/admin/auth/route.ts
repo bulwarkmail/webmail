@@ -16,6 +16,8 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
 import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * The shared store (#1066) can't be reached: the login limits can't be
@@ -285,7 +287,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 });
     }
     const ip = getClientIP(request);
-    const body = await request.json();
+    const body = await readJsonBody(request);
+    if (body == null) return invalidJsonBody();
 
     // Stalwart-based admin authentication. Only honoured in "auto" mode:
     // "password" keeps the shield but routes through the password form,
