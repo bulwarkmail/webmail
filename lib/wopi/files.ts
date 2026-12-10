@@ -1,4 +1,4 @@
-import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
+import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapInvocation, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { jmapError, type JmapErrorInfo } from '@/lib/jmap/jmap-error';
@@ -32,9 +32,8 @@ export const WOPI_FILE_NODE_PROPERTIES = [
   'mediaType',
 ];
 
-type JmapMethodResponse = [string, Record<string, unknown>, string];
 
-async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<JmapMethodResponse[]> {
+async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<JmapInvocation[]> {
   const body = JSON.stringify({ using: USING, methodCalls });
   const options = { trusted: ctx.trusted };
   const directUrl = `${ctx.serverUrl}/jmap/`;
@@ -53,7 +52,7 @@ async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<J
   if (!response.ok) {
     throw new Error(`JMAP request failed (${response.status})`);
   }
-  const json = await readJsonCapped<{ methodResponses?: JmapMethodResponse[] }>(response, UPSTREAM_JSON_MAX_BYTES);
+  const json = await readJsonCapped<{ methodResponses?: JmapInvocation[] }>(response, UPSTREAM_JSON_MAX_BYTES);
   return json.methodResponses ?? [];
 }
 

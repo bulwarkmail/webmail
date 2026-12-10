@@ -16,6 +16,7 @@ import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
+import { withoutTrailingSlashes } from '@/lib/http-url';
 
 /** Largest settings blob a client may store (templates and signatures included). */
 const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
@@ -67,11 +68,6 @@ function isEnabled(): boolean {
   return flagOn && hasSessionSecret();
 }
 
-/** Strip trailing slashes so differently-formatted URLs still match. */
-function normalizeUrl(url: string): string {
-  return url.replace(/\/+$/, '');
-}
-
 /**
  * The server address settings are stored under. Identity matching ignores
  * trailing slashes, so every extra one would key another blob of up to
@@ -99,7 +95,7 @@ function storageServerUrl(url: string): string {
  */
 async function verifyIdentity(username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
   const cookieStore = await cookies();
-  const normalizedServerUrl = normalizeUrl(serverUrl);
+  const normalizedServerUrl = withoutTrailingSlashes(serverUrl);
   let unreachable = false;
 
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
@@ -107,7 +103,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     // and every sign-in path that writes the session cookie writes it too.
     // Neither counts once its session is past the maximum session length.
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
-    if (ctx && ctx.username === username && normalizeUrl(ctx.serverUrl) === normalizedServerUrl) {
+    if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await storedCredentialLiveness(ctx.serverUrl, ctx.authHeader);
       if (liveness === 'valid') return ctx.accountName ?? username;
       if (liveness === 'unreachable') unreachable = true;
@@ -121,7 +117,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     const token = cookieStore.get(sessionCookieName(slot))?.value;
     if (token) {
       const session = decryptSession(token);
-      if (session && session.username === username && normalizeUrl(session.serverUrl) === normalizedServerUrl) {
+      if (session && session.username === username && withoutTrailingSlashes(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
         const liveness = await storedCredentialLiveness(session.serverUrl, sessionAuthHeader(session));

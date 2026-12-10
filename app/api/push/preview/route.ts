@@ -11,7 +11,7 @@ import {
   type StalwartCredentials,
 } from '@/lib/stalwart/credentials';
 import { fetchJmapServer, isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
-import { rebaseApiUrl } from '@/lib/stalwart/jmap-api';
+import { rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readJsonCapped } from '@/lib/security/capped-body';
@@ -59,7 +59,6 @@ interface NoteMention {
 type MentionAnswer = Omit<NoteMention, 'forKey'>;
 
 type RawEmail = Record<string, unknown>;
-type MethodResponse = [string, Record<string, unknown>, string];
 
 function textValue(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -166,7 +165,7 @@ function newestOf(accountId: string, filter: Record<string, unknown>, prefix: st
 async function messageOfNote(
   mention: NoteMention,
   accountId: string,
-  request: (calls: unknown[]) => Promise<MethodResponse[]>,
+  request: (calls: unknown[]) => Promise<JmapInvocation[]>,
 ): Promise<NoteMention> {
   const ownKey = `jmap:${accountId}/`;
   if (mention.forKey.startsWith(ownKey)) {
@@ -425,7 +424,7 @@ export async function GET(request: NextRequest) {
     }
 
     const inboxData = (await readJsonCapped(inboxRes, UPSTREAM_JSON_MAX_BYTES)) as {
-      methodResponses: [string, Record<string, unknown>, string][];
+      methodResponses: JmapInvocation[];
     };
 
     const inboxBody = inboxData.methodResponses.find(
@@ -541,7 +540,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'JMAP request failed' }, { status: 502 });
     }
     const data = (await readJsonCapped(jmapRes, UPSTREAM_JSON_MAX_BYTES)) as {
-      methodResponses: [string, Record<string, unknown>, string][];
+      methodResponses: JmapInvocation[];
     };
 
     // Missing/failed method responses are preview failures, not proof that
@@ -591,14 +590,14 @@ export async function GET(request: NextRequest) {
     const headers = { 'Cache-Control': 'no-store' };
     const login = async () => (target.slot !== undefined ? { login: await loginFingerprint(target.serverUrl, target.username) } : {});
     const withSlot = target.slot !== undefined ? { slot: target.slot } : {};
-    const jmap = async (calls: unknown[]): Promise<MethodResponse[]> => {
+    const jmap = async (calls: unknown[]): Promise<JmapInvocation[]> => {
       const res = await fetchJmapServer(apiUrl, {
         method: 'POST',
         headers: { Authorization: authHeader, 'Content-Type': 'application/json', ...forwarded },
         body: JSON.stringify({ using: ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail'], methodCalls: calls }),
       }, trusted);
       if (!res.ok) return [];
-      return ((await readJsonCapped(res, UPSTREAM_JSON_MAX_BYTES)) as { methodResponses?: MethodResponse[] }).methodResponses ?? [];
+      return ((await readJsonCapped(res, UPSTREAM_JSON_MAX_BYTES)) as { methodResponses?: JmapInvocation[] }).methodResponses ?? [];
     };
     // What goes back: never the Message-ID of the message the note is about.
     const findMessage = async (mention: NoteMention): Promise<MentionAnswer> => {

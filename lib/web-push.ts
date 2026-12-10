@@ -10,6 +10,7 @@ import type { AccountInfo, EmailPushConfig, Mailbox } from '@/lib/jmap/types';
 import { isJmapSetError, jmapErrorType } from '@/lib/jmap/jmap-error';
 import { WebPushStepError } from '@/lib/web-push-errors';
 import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
+import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
 import { isBuiltInHost, relayAllowed } from '@/lib/outgoing-hosts';
 import { noThirdPartyTraffic } from '@/lib/third-party-mode';
 import { IS_LITE } from '@/lib/lite';
@@ -511,6 +512,11 @@ export function isWebPushSupported(): boolean {
 }
 
 /** Every relay request is built here, so the built-in relay can't be reached in the no-third-party mode (#903). */
+/** The relay a call names, or the built-in one, without trailing slashes. */
+function relayBase(relayBaseUrl: string | undefined): string {
+  return (relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+}
+
 function buildRelayUrl(base: string, suffix: string): string {
   if (!relayAllowed(base)) throw new Error('The built-in push relay is off: this server does not contact outside services');
   return base.replace(/\/+$/, '') + suffix;
@@ -544,19 +550,6 @@ function anyOtherAccountHasSubscription(accountId: string): boolean {
   return false;
 }
 
-// PushManager.subscribe wants the VAPID public key as a BufferSource.
-// Returning a Uint8Array<ArrayBuffer> (not the wider ArrayBufferLike that
-// includes SharedArrayBuffer) keeps strict TS happy on lib.dom 2024+.
-function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
-  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
-  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = atob(base64);
-  const buffer = new ArrayBuffer(raw.length);
-  const out = new Uint8Array(buffer);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
 // A browser that doesn't expose the key it subscribed with counts as a
 // mismatch: we can't prove the subscription belongs to this relay.
 function sameKey(existing: ArrayBuffer | null | undefined, expected: Uint8Array): boolean {
@@ -573,12 +566,7 @@ function readPushKey(
   const raw = sub.getKey(name);
   if (!raw) throw new Error(`PushSubscription is missing the ${name} key`);
   // Browsers want application/json over the wire so encode as base64url.
-  let binary = '';
-  const bytes = new Uint8Array(raw);
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return bytesToBase64Url(raw);
 }
 
 async function fetchVapidPublicKey(relayBaseUrl: string): Promise<string> {
@@ -851,7 +839,7 @@ export async function enableWebPush(
     );
   }
 
-  const relayBaseUrl = (params.relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+  const relayBaseUrl = relayBase(params.relayBaseUrl);
   if (!relayBaseUrl) throw new Error('relayBaseUrl is required');
 
   // Outside the lock: the browser's question must come with the user's click.
@@ -879,7 +867,8 @@ async function enableWebPushForThisTab(
   // relay (or from before this relay rotated its keys) is rejected by the push
   // service on every send - Mozilla answers 401 "VAPID public key mismatch" -
   // while isWebPushEnabled keeps reporting push as on.
-  const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
+  // PushManager.subscribe wants the key as a BufferSource.
+  const applicationServerKey = base64UrlToBytes(vapidPublicKey);
   // A stale or broken local record makes Firefox reject the lookup itself with
   // `AbortError: Error retrieving push subscription`, which would abort the
   // whole enable. There is nothing to reuse in that case, so carry on to
@@ -1102,7 +1091,7 @@ export function disableWebPush(params: DisableWebPushParams): Promise<void> {
 }
 
 async function disableWebPushForThisTab(params: DisableWebPushParams, accountId: string): Promise<void> {
-  const relayBaseUrl = (params.relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+  const relayBaseUrl = relayBase(params.relayBaseUrl);
 
   const subIdKey = subscriptionIdKey(accountId);
   const devIdKey = deviceClientIdKey(accountId);
@@ -1238,7 +1227,7 @@ export async function listPushDevices(params: {
   client: IJMAPClient;
   relayBaseUrl?: string;
 }): Promise<PushDevice[]> {
-  const relayBaseUrl = (params.relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+  const relayBaseUrl = relayBase(params.relayBaseUrl);
   const accountId = params.client.getAccountId();
   const thisDeviceClientId = typeof localStorage === 'undefined'
     ? null
@@ -1269,7 +1258,7 @@ export async function revokePushDevice(params: {
   device: Pick<PushDevice, 'id' | 'deviceClientId' | 'isThisDevice'>;
   relayBaseUrl?: string;
 }): Promise<void> {
-  const relayBaseUrl = (params.relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+  const relayBaseUrl = relayBase(params.relayBaseUrl);
 
   if (params.device.isThisDevice) {
     await disableWebPush({ client: params.client, relayBaseUrl });
@@ -1373,7 +1362,7 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
     // third-party traffic): make a new server record that points here. A
     // registration from before the relay was remembered counts as the
     // built-in one in that mode.
-    const current = (params.relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
+    const current = relayBase(params.relayBaseUrl);
     const registeredWith = localStorage.getItem(relayBaseKey(accountId));
     const moved = !!current && (
       (registeredWith !== null && registeredWith !== current)

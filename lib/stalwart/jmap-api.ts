@@ -28,6 +28,9 @@ const MAX_REDIRECTS = 3;
  * `trusted` mirrors `StalwartCredentials.trusted`: pass `false` for a
  * user-chosen server so the request goes through the rebinding-safe fetch.
  */
+/** A JMAP method call or response (RFC 8620 section 3.2): name, arguments, call id. */
+export type JmapInvocation = [name: string, args: Record<string, unknown>, callId: string];
+
 export interface JmapFetchOptions {
   trusted?: boolean;
   /** Address of the browser behind the request, see lib/auth/client-address.ts. */

@@ -12,6 +12,7 @@
 
 import type { EmailTemplate } from '@/lib/template-types';
 import { toAsciiDomain } from '@/lib/idn';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * Details a user fills in once for the organisation signature.
@@ -462,13 +463,8 @@ function sanitizeVacationLibrary(value: unknown): VacationTemplate[] | undefined
 
 function feedUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const v = value.trim().replace(/^webcals?:\/\//i, 'https://');
-  try {
-    const u = new URL(v);
-    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname ? u.toString() : null;
-  } catch {
-    return null;
-  }
+  const u = parseHttpUrl(value.trim().replace(/^webcals?:\/\//i, 'https://'));
+  return u && u.hostname ? u.toString() : null;
 }
 
 function sanitizeFeeds(value: unknown): CompanyFeed[] | undefined {
