@@ -1,5 +1,6 @@
-import type { IJMAPClient, KeywordDiscoveryResult, KeywordMigration } from '@/lib/jmap/client-interface';
-import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from '@/lib/jmap/types';
+import type { BlobBatch, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
+import type { FileNameRules } from '@/lib/file-name-rules';
+import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
 import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
@@ -213,6 +214,57 @@ export class DemoJMAPClient implements IJMAPClient {
   supportsCalendars(): boolean { return !this.isPersonal; }
   supportsSieve(): boolean { return !this.isPersonal; }
   supportsFiles(): boolean { return !this.isPersonal; }
+
+  // ── What the demo server doesn't have ─────────────────────────
+  // Each answers the way a caller reads a server without the feature: no
+  // limit, no extension, no session to keep, nothing to report.
+
+  hasCapability(capability: string): boolean { return capability in this.getCapabilities(); }
+  getAccountCapability(): unknown { return undefined; }
+  keepsServerTextOrder(): boolean { return false; }
+  getFileNameRules(): FileNameRules | null { return null; }
+  getMaxFileNodeDepth(): number | null { return null; }
+  getMaxSizeAttachmentsPerEmail(): number { return 0; }
+  getMaxParticipantsPerEvent(): number | null { return null; }
+  getMaxConcurrentRequests(): number { return 4; }
+  getSessionUsername(): string { return this.getUsername(); }
+  async supportsSyntheticCalendarIds(): Promise<boolean> { return false; }
+  answeredFromDevice(): boolean { return false; }
+  onCredentialsRefused(): void {}
+  onAccessRefused(): void {}
+  isAccessRefused(): boolean { return false; }
+  supportsSubmissionExtension(): boolean { return false; }
+  supportsContactBlobMedia(): boolean { return false; }
+  rejectContactBlobMedia(): void {}
+  supportsCalendarBlobLinks(): boolean { return false; }
+  supportsShareNotifications(): boolean { return false; }
+  async getShareNotifications(): Promise<ShareNotification[]> { return []; }
+  async destroyShareNotifications(): Promise<void> {}
+  sharesSeenWithKeywords(): boolean { return false; }
+  advertisesPrivateBulwarkMetadata(): boolean { return false; }
+  async updateBulwarkMetadata(): Promise<{ newState?: string }> { throw new Error('This server keeps no metadata for Bulwark'); }
+  async getCalendarEventNotifications(): Promise<CalendarEventNotification[]> { return []; }
+  async destroyCalendarEventNotifications(): Promise<void> {}
+  async getParticipantIdentities(): Promise<CalendarParticipantIdentity[]> { return []; }
+  async setDefaultParticipantIdentity(): Promise<void> {}
+  async getAccountOwners(): Promise<Record<string, Principal>> { return {}; }
+  async getDraftThreads(): Promise<Record<string, string> | undefined> { return undefined; }
+  async getAllMailboxesWithState(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }> {
+    return { mailboxes: await this.getAllMailboxes(), states: {} };
+  }
+  async getMailboxesByIds(ids: string[], accountId?: string): Promise<Mailbox[]> {
+    return (await this.getMailboxes(accountId)).filter((mailbox) => ids.includes(mailbox.originalId ?? mailbox.id));
+  }
+  async getMailboxChanges(): Promise<CollectionChanges | null> { return null; }
+  async setMailboxShareWith(): Promise<void> { throw new Error('Failed to update folder share'); }
+  async getBlobsAsBase64(): Promise<BlobBatch | null> { return null; }
+  async fetchBlobForTransfer(blobId: string): Promise<Uint8Array> {
+    return new Uint8Array(await (await this.fetchBlob(blobId)).arrayBuffer());
+  }
+  // A client without batch import can't take uploaded blobs either.
+  async importUploadedEmails(entries: UploadedEmailImport[]): Promise<UploadedEmailImportResult[]> {
+    return entries.map(() => ({ error: "Import isn't available here" }));
+  }
 
   // ── Directory and sharing (RFC 9670 principals, mail:share) ───
   // The work login's server has a directory (fixtures/directory.ts) and

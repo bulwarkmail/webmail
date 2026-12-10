@@ -3591,65 +3591,6 @@ exports[`JMAPClient requests, server mode error > getFileNodes 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode error > getFullEmails 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Email/get",
-          {
-            "accountId": "A",
-            "fetchAllBodyValues": true,
-            "fetchHTMLBodyValues": true,
-            "fetchTextBodyValues": true,
-            "ids": [
-              "e1",
-              "e2",
-            ],
-            "maxBodyValueBytes": 1000000,
-            "properties": [
-              "id",
-              "threadId",
-              "mailboxIds",
-              "keywords",
-              "size",
-              "receivedAt",
-              "sentAt",
-              "from",
-              "to",
-              "cc",
-              "bcc",
-              "replyTo",
-              "subject",
-              "preview",
-              "textBody",
-              "htmlBody",
-              "bodyValues",
-              "hasAttachment",
-              "attachments",
-              "messageId",
-              "inReplyTo",
-              "references",
-              "headers",
-              "bodyStructure",
-              "blobId",
-            ],
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "value": [],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode error > getIdentities 1`] = `
 {
   "requests": [
@@ -4114,44 +4055,6 @@ exports[`JMAPClient requests, server mode error > getQuota 1`] = `
   ],
   "result": {
     "value": null,
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode error > getRecentEmailIds 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Email/query",
-          {
-            "accountId": "A",
-            "filter": {
-              "after": "2026-01-01T00:00:00Z",
-              "inMailbox": "mb-inbox",
-            },
-            "limit": 10,
-            "sort": [
-              {
-                "isAscending": false,
-                "property": "receivedAt",
-              },
-            ],
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Email/query refused",
-      "name": "Error",
-    },
   },
 }
 `;
@@ -5841,37 +5744,6 @@ exports[`JMAPClient requests, server mode error > queryEmailFields 1`] = `
     "error": {
       "jmapType": "serverFail",
       "message": "Email query failed: Email/query refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode error > queryFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/query",
-          {
-            "accountId": "A",
-            "filter": {
-              "parentId": null,
-            },
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "FileNode/query refused",
       "name": "Error",
     },
   },
@@ -13051,126 +12923,6 @@ exports[`JMAPClient requests, server mode ok > getFileNodes 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode ok > getFullEmails 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Email/get",
-          {
-            "accountId": "A",
-            "fetchAllBodyValues": true,
-            "fetchHTMLBodyValues": true,
-            "fetchTextBodyValues": true,
-            "ids": [
-              "e1",
-              "e2",
-            ],
-            "maxBodyValueBytes": 1000000,
-            "properties": [
-              "id",
-              "threadId",
-              "mailboxIds",
-              "keywords",
-              "size",
-              "receivedAt",
-              "sentAt",
-              "from",
-              "to",
-              "cc",
-              "bcc",
-              "replyTo",
-              "subject",
-              "preview",
-              "textBody",
-              "htmlBody",
-              "bodyValues",
-              "hasAttachment",
-              "attachments",
-              "messageId",
-              "inReplyTo",
-              "references",
-              "headers",
-              "bodyStructure",
-              "blobId",
-            ],
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-e1",
-        "from": [
-          {
-            "email": "ann@example.test",
-            "name": "Ann",
-          },
-        ],
-        "id": "e1",
-        "keywords": {
-          "$seen": true,
-        },
-        "mailboxIds": {
-          "mb-inbox": true,
-        },
-        "messageId": [
-          "e1@example.test",
-        ],
-        "preview": "Hi",
-        "receivedAt": "2026-01-02T03:04:05Z",
-        "sentAt": "2026-01-02T03:04:05Z",
-        "size": 10,
-        "subject": "Hello",
-        "threadId": "t-e1",
-        "to": [
-          {
-            "email": "me@example.test",
-          },
-        ],
-      },
-      {
-        "blobId": "blob-e2",
-        "from": [
-          {
-            "email": "ann@example.test",
-            "name": "Ann",
-          },
-        ],
-        "id": "e2",
-        "keywords": {
-          "$seen": true,
-        },
-        "mailboxIds": {
-          "mb-inbox": true,
-        },
-        "messageId": [
-          "e2@example.test",
-        ],
-        "preview": "Hi",
-        "receivedAt": "2026-01-02T03:04:05Z",
-        "sentAt": "2026-01-02T03:04:05Z",
-        "size": 10,
-        "subject": "Hello",
-        "threadId": "t-e2",
-        "to": [
-          {
-            "email": "me@example.test",
-          },
-        ],
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode ok > getIdentities 1`] = `
 {
   "requests": [
@@ -14022,44 +13774,6 @@ exports[`JMAPClient requests, server mode ok > getQuota 1`] = `
       "total": 100,
       "used": 10,
     },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode ok > getRecentEmailIds 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Email/query",
-          {
-            "accountId": "A",
-            "filter": {
-              "after": "2026-01-01T00:00:00Z",
-              "inMailbox": "mb-inbox",
-            },
-            "limit": 10,
-            "sort": [
-              {
-                "isAscending": false,
-                "property": "receivedAt",
-              },
-            ],
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      "q1",
-      "q2",
-    ],
   },
 }
 `;
@@ -16656,37 +16370,6 @@ exports[`JMAPClient requests, server mode ok > queryEmailFields 1`] = `
           },
         ],
       },
-    ],
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode ok > queryFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/query",
-          {
-            "accountId": "A",
-            "filter": {
-              "parentId": null,
-            },
-          },
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      "q1",
-      "q2",
     ],
   },
 }

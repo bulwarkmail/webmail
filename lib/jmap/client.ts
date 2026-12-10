@@ -3736,47 +3736,6 @@ export class JMAPClient implements IJMAPClient {
 
   // ---- Offline mode (#523, lib/offline/sync.ts) ----
 
-  /** Ids of a folder's messages received since `sinceIso`, newest first. */
-  async getRecentEmailIds(mailboxId: string, accountId: string | undefined, sinceIso: string, limit: number): Promise<string[]> {
-    const response = await this.request([
-      ["Email/query", {
-        accountId: accountId || this.accountId,
-        filter: { inMailbox: mailboxId, after: sinceIso },
-        sort: [{ property: "receivedAt", isAscending: false }],
-        limit,
-      }, "0"],
-    ]);
-    const result = requireResult(response, "Email/query", 'Failed to query emails');
-    return (result?.ids ?? []) as string[];
-  }
-
-  /** Messages with everything the reader shows (the getEmail properties), a batch at a time. */
-  async getFullEmails(emailIds: string[], accountId?: string): Promise<Email[]> {
-    const targetAccountId = accountId || this.accountId;
-    const out: Email[] = [];
-    for (const batchIds of batched(emailIds, 20)) {
-      const response = await this.request([
-        ["Email/get", {
-          accountId: targetAccountId,
-          ids: batchIds,
-          properties: [
-            "id", "threadId", "mailboxIds", "keywords", "size",
-            "receivedAt", "sentAt", "from", "to", "cc", "bcc", "replyTo",
-            "subject", "preview", "textBody", "htmlBody", "bodyValues",
-            "hasAttachment", "attachments", "messageId", "inReplyTo",
-            "references", "headers", "bodyStructure", "blobId",
-          ],
-          fetchTextBodyValues: true,
-          fetchHTMLBodyValues: true,
-          fetchAllBodyValues: true,
-          maxBodyValueBytes: OPEN_EMAIL_MAX_BODY_BYTES,
-        }, "0"],
-      ]);
-      out.push(...((answerAt(response)?.[1]?.list ?? []) as Email[]));
-    }
-    return out;
-  }
-
   // The 256000-byte body cap keeps list/thread fetches fast for the common
   // case, but truncation lands mid-tag on large HTML bodies (e.g. a data:image
   // src cut in half), which drops the whole element and can render blank. Only
@@ -10852,23 +10811,6 @@ export class JMAPClient implements IJMAPClient {
     return ((result[1].list || []) as FileNode[]).map(fromWireFileNode);
   }
 
-  async queryFileNodes(filter: FileNodeFilter, sort?: { property: string; isAscending: boolean }[]): Promise<string[]> {
-    const accountId = this.getFilesAccountId();
-    const args: Record<string, unknown> = { accountId, filter };
-    if (sort) args.sort = sort;
-
-    const response = await this.request(
-      [["FileNode/query", args, "fnq0"]],
-      this.fileUsing(),
-    );
-
-    const result = answerAt(response);
-    if (!result || result[0] === "error") {
-      throw new Error(result?.[1]?.description || "FileNode/query failed");
-    }
-    return (result[1].ids || []) as string[];
-  }
-
   async listFileNodes(parentId: string | null): Promise<FileNode[]> {
     // FileNode/query omits folder nodes on older Stalwart (see listAllFileNodes),
     // so we enumerate the whole account and filter children client-side.
@@ -13352,7 +13294,7 @@ export class JMAPClient implements IJMAPClient {
   // the `emailPush` property outright, so every push call gates on it.
   static readonly EMAIL_PUSH_CAPABILITY = 'urn:ietf:params:jmap:emailpush';
 
-  hasEmailPushCapability(): boolean {
+  private hasEmailPushCapability(): boolean {
     return this.hasCapability(JMAPClient.EMAIL_PUSH_CAPABILITY);
   }
 

@@ -46,8 +46,6 @@ const CASES: Record<string, Invoke> = {
   getEmail: (c) => c.getEmail('e1'),
   getEmailShared: (c) => c.getEmail('e1', SHARED),
   parseEmailBlob: (c) => c.parseEmailBlob('blob-x'),
-  getRecentEmailIds: (c) => c.getRecentEmailIds('mb-inbox', undefined, '2026-01-01T00:00:00Z', 10),
-  getFullEmails: (c) => c.getFullEmails(['e1', 'e2']),
   getSomeEmails: (c) => c.getSomeEmails(['e1'], SHARED),
   getEmailAttachments: (c) => c.getEmailAttachments(['e1']),
   getThread: (c) => c.getThread('t1'),
@@ -195,7 +193,6 @@ const CASES: Record<string, Invoke> = {
   // Files
   probeFileNodeSupport: (c) => c.probeFileNodeSupport(),
   getFileNodes: (c) => c.getFileNodes(['f1']),
-  queryFileNodes: (c) => c.queryFileNodes({ parentId: null } as never),
   listFileNodes: (c) => c.listFileNodes(null),
   listAllFileNodes: (c) => c.listAllFileNodes(),
   listAllFileNodesAcrossAccounts: (c) => c.listAllFileNodesAcrossAccounts(),
@@ -225,7 +222,7 @@ const GETTERS: Record<string, Invoke> = {
   capabilities: (c) => [c.hasCapability('urn:ietf:params:jmap:sieve'), c.getAccountCapability('urn:ietf:params:jmap:calendars', SHARED), c.hasAccountCapability('urn:ietf:params:jmap:blob', SHARED)],
   accountIds: (c) => [c.getAccountId(), c.getContactsAccountId(), c.getCalendarsAccountId(), c.getSieveAccountId(), c.getFilesAccountId(), c.submissionAccountFor(SHARED)],
   limits: (c) => [c.getMaxSizeUpload(), c.getMaxSizeAttachmentsPerEmail(), c.getMaxCallsInRequest(), c.getMaxObjectsInGet(), c.getMaxObjectsInSet(), c.getMaxConcurrentRequests(), c.getMaxDelayedSend(), c.hasDelayedSend(), c.getMaxParticipantsPerEvent(), c.getMaxFileNodeDepth(), c.getFileNameRules()],
-  supports: (c) => [c.supportsEmailSubmission(), c.supportsQuota(), c.supportsVacationResponse(), c.supportsContacts(), c.supportsCalendars(), c.supportsSieve(), c.supportsPrincipals(), c.supportsFiles(), c.supportsAvailability(), c.supportsShareNotifications(), c.supportsMailboxSharing(), c.supportsBulwarkMetadata(), c.supportsContactBlobMedia(), c.supportsCalendarBlobLinks(), c.supportsSubmissionExtension('DSN'), c.hasEmailPushCapability(), c.advertisesArchivedItems(), c.advertisesBulwarkMetadata(), c.advertisesPrivateBulwarkMetadata(), c.sharesSeenWithKeywords(), c.keepsServerTextOrder(), c.accountSupports(SHARED, 'urn:ietf:params:jmap:contacts')],
+  supports: (c) => [c.supportsEmailSubmission(), c.supportsQuota(), c.supportsVacationResponse(), c.supportsContacts(), c.supportsCalendars(), c.supportsSieve(), c.supportsPrincipals(), c.supportsFiles(), c.supportsAvailability(), c.supportsShareNotifications(), c.supportsMailboxSharing(), c.supportsBulwarkMetadata(), c.supportsContactBlobMedia(), c.supportsCalendarBlobLinks(), c.supportsSubmissionExtension('DSN'), c['hasEmailPushCapability'](), c.advertisesArchivedItems(), c.advertisesBulwarkMetadata(), c.advertisesPrivateBulwarkMetadata(), c.sharesSeenWithKeywords(), c.keepsServerTextOrder(), c.accountSupports(SHARED, 'urn:ietf:params:jmap:contacts')],
   accounts: (c) => [c.getAccountInfo(SHARED), c.getSharedAccounts(), c.getSieveAccounts(), c.getSieveCapabilities(), c.getEmailQuerySortOptions(), c.getSessionUsername(), c.getUsername()],
   urls: (c) => [c.getBlobDownloadUrl('b1', 'a b.txt', 'text/plain'), c.getBlobDownloadUrl('b1', undefined, undefined, SHARED), c.getEventSourceUrl()],
 };
