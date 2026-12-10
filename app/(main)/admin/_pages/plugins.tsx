@@ -219,14 +219,12 @@ export function PluginsPage() {
 
       <div className="space-y-10">
         <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description="Whether plugins run for users at all, and what users may install themselves.">
+          {/* A line, not a box with a second Turn on button: the switch right under it does that. */}
           {!pluginsEnabled && (
-            <div role="status" data-testid="plugins-off-banner" className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 p-3">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-              <p className="min-w-0 flex-1 text-sm text-foreground">
-                Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
-              </p>
-              <Button size="sm" onClick={() => setFeature('pluginsEnabled', true)}>Turn on</Button>
-            </div>
+            <p role="status" data-testid="plugins-off-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
+            </p>
           )}
           <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
