@@ -146,10 +146,15 @@ export async function createSessionOpener(): Promise<SessionOpener> {
   };
 }
 
-/** The answering window's side: X-Wing when the request offers it, P-256 for an older window. */
+/**
+ * The answering window's side: X-Wing when the request offers it, P-256 for an older window. Also
+ * P-256 when lib/pqc can't load here (a chunk gone with a deploy): the asking window takes a P-256
+ * answer from an older window anyway, so refusing would only leave it without credentials.
+ */
 export async function sealFor(requester: SessionRequestKey, value: unknown): Promise<SealedAnswer> {
   const xwing = offeredXWing(requester);
-  if (xwing) return (await loadPqc()).sealJson(xwing, PURPOSE, value);
+  const pqc = xwing ? await loadPqc().catch(() => null) : null;
+  if (xwing && pqc) return pqc.sealJson(xwing, PURPOSE, value);
   const { offers: _offers, ...jwk } = requester;
   return sealLegacy(jwk, value);
 }

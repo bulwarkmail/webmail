@@ -4,7 +4,7 @@
  * that code, unchanged), in both directions.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as before from './fixtures/sealed-before-xwing';
 import { createSessionOpener, sealFor, type SealedAnswer, type SessionRequestKey } from '../sealed';
 
@@ -54,6 +54,25 @@ describe('both windows on this build', () => {
     expect(await asker.open(plain)).toEqual(CREDENTIALS);
     const spoilt: SessionRequestKey = { ...asker.publicKey, offers: [{ alg: 'xwing', publicKey: 'short' }] };
     expect(await sealFor(spoilt, CREDENTIALS)).toMatchObject({ alg: 'p256-aesgcm' });
+  });
+});
+
+describe('lib/pqc can\'t load in the answering window', () => {
+  it('the answer is P-256, which the asking window opens', async () => {
+    const asker = await createSessionOpener();
+    vi.resetModules();
+    vi.doMock('@/lib/pqc/seal', () => {
+      throw new Error('Loading chunk failed');
+    });
+    try {
+      const answering = await import('../sealed');
+      const answer = await answering.sealFor(asker.publicKey, CREDENTIALS);
+      expect(answer).toMatchObject({ alg: 'p256-aesgcm' });
+      expect(await asker.open(answer)).toEqual(CREDENTIALS);
+    } finally {
+      vi.doUnmock('@/lib/pqc/seal');
+      vi.resetModules();
+    }
   });
 });
 
