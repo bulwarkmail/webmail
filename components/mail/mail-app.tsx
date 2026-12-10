@@ -6464,50 +6464,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
   };
 
-  // Handle reply from conversation view
-  const handleConversationReply = async (email: Email) => {
-    const composerWasOpen = showComposer;
-    await closeOpenComposer();
-    if (await resumeReplyDraft(email, composerWasOpen)) return;
-    email = await emailHooks.onBeforeComposeOpenToReply.transform(email);
-    selectEmail(email);
-    await prepareComposerQuoteHeader(email, 'reply');
-    await withComposeGate('reply', { source: email }, () => {
-      startFreshComposerSession();
-      setComposerMode('reply');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
-    });
-  };
-
-  const handleConversationReplyAll = async (email: Email) => {
-    const composerWasOpen = showComposer;
-    await closeOpenComposer();
-    if (await resumeReplyDraft(email, composerWasOpen, 'replyAll')) return;
-    email = await emailHooks.onBeforeComposeOpenToReplyAll.transform(email);
-    selectEmail(email);
-    await prepareComposerQuoteHeader(email, 'replyAll');
-    await withComposeGate('replyAll', { source: email }, () => {
-      startFreshComposerSession();
-      setComposerMode('replyAll');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
-    });
-  };
-
-  const handleConversationForward = async (email: Email) => {
-    await closeOpenComposer();
-    email = await emailHooks.onBeforeComposeOpenToForward.transform(email);
-    selectEmail(email);
-    await prepareComposerQuoteHeader(email, 'forward');
-    await withComposeGate('forward', { source: email }, () => {
-      startFreshComposerSession();
-      setComposerMode('forward');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
-    });
-  };
-
   // The folder the advanced search runs in. Scopes the search only - it does
   // not navigate the mail list. `rerun` re-queries straight away when a search
   // is running; Mountain View's form waits for its Search button instead.
@@ -6572,7 +6528,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         docked={composerHost === 'dock'}
         // The docked reply's kind menu: Forward opens a forward of the message it answers.
         onSwitchToForward={composerHost === 'dock' && composerSourceEmail ? () => {
-          void (composerSourceEmail.id === selectedEmail?.id ? handleForward() : handleConversationForward(composerSourceEmail));
+          void (composerSourceEmail.id === selectedEmail?.id ? handleForward() : handleForward(composerSourceEmail));
         } : undefined}
         sourceEmailId={answeredEmailId}
         fileTargets={composerFileTargets}
@@ -7395,9 +7351,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 emails={conversationEmails}
                 isLoading={isLoadingConversation}
                 onBack={handleMobileBack}
-                onReply={handleConversationReply}
-                onReplyAll={handleConversationReplyAll}
-                onForward={handleConversationForward}
+                onReply={(email) => handleReply(undefined, email)}
+                onReplyAll={(email) => handleReplyAll(undefined, email)}
+                onForward={(email) => handleForward(email)}
                 onEditDraft={(draft) => {
                   void handleEditDraft(draft, {
                     accountId: conversationBlobSource?.accountId,
@@ -7547,15 +7503,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     onReplyConversationEmail={readerConversationView ? async (e) => {
                       // The reply quotes the message, so it needs the body.
                       const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleConversationReply(full ?? e);
+                      await handleReply(undefined, full ?? e);
                     } : undefined}
                     onReplyAllConversationEmail={readerConversationView ? async (e) => {
                       const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleConversationReplyAll(full ?? e);
+                      await handleReplyAll(undefined, full ?? e);
                     } : undefined}
                     onForwardConversationEmail={readerConversationView ? async (e) => {
                       const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleConversationForward(full ?? e);
+                      await handleForward(full ?? e);
                     } : undefined}
                     mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
                     replyComposerOpen={dockedReply}

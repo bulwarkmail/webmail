@@ -9,7 +9,7 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
-import { clearAllHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { requestInternalMailto } from '@/lib/protocol-handlers/mailto';
 
 // Every way the mail page opens its composer: which mode it opens in, with
@@ -290,6 +290,20 @@ describe('the phone conversation', () => {
     expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
     expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m1');
     expect(useUIStore.getState().activeView).toBe('viewer');
+  });
+
+  it.each([
+    ['onReply', 'onBeforeReply', 'reply'],
+    ['onReplyAll', 'onBeforeReplyAll', 'reply-all'],
+    ['onForward', 'onBeforeForward', 'forward'],
+  ] as const)('%s asks plugins first, as the reader does, and opens nothing when one says no', async (handler, hook, mode) => {
+    const veto = vi.fn(() => false);
+    emailHooks[hook].register('test', veto);
+    const m1 = await openConversation();
+    await act(async () => { await (seen.conversation![handler] as (e: Email) => Promise<void>)(m1); });
+    expect(veto).toHaveBeenCalledWith(expect.objectContaining({ originalEmailId: 'm1', mode }));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByTestId('composer')).not.toBeInTheDocument();
   });
 
   it('goes back to the list from the conversation', async () => {
