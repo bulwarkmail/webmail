@@ -607,10 +607,17 @@ function updateThemeCache(change: Partial<Omit<ThemeCache, 'v'>>): void {
 /**
  * The skin as the boot script can apply it. <body> doesn't exist when that
  * script runs, so selectors on `body[data-theme-skin=...]` are rewritten to
- * hang off <html>, where the script sets the same attribute.
+ * hang off <html>, where the script sets the same attribute. What a selector
+ * asks of <html> before <body> (`.dark`, a layout attribute) moves onto the
+ * same <html>.
  */
 export function bootSkinCSS(css: string): string {
-  return css.replace(/\bbody(\[data-theme-skin(?:[~|^$*]?=[^\]]*)?\])/g, 'html$1 body');
+  const skinAttr = String.raw`(\[data-theme-skin(?:[~|^$*]?=[^\]]*)?\])`;
+  const part = String.raw`(?:\.[\w-]+|\[[^\]]*\])`;
+  const onRoot = new RegExp(String.raw`(^|[,{}]|\*\/)(\s*)(?:(?:html|:root)(${part}*)|(${part}+))\s+body${skinAttr}`, 'g');
+  return css
+    .replace(onRoot, (_match, before: string, space: string, afterRoot = '', alone = '', attr: string) => `${before}${space}html${afterRoot}${alone}${attr} body`)
+    .replace(new RegExp(String.raw`\bbody${skinAttr}`, 'g'), 'html$1 body');
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   removeThemeSkinCSS,
 } from '@/lib/theme-loader';
 import { THEME_CACHE_KEY, THEME_CACHE_MAX } from '../keys';
+import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 
 const cache = () => JSON.parse(localStorage.getItem(THEME_CACHE_KEY) || 'null');
 
@@ -69,7 +70,21 @@ describe('bootSkinCSS', () => {
     ["body[data-theme-skin='x'] .row, body[data-theme-skin] p{}", "html[data-theme-skin='x'] body .row, html[data-theme-skin] body p{}"],
     ['.toolbar{a:b}', '.toolbar{a:b}'],
     ['tbody[data-theme-skin="x"]{}', 'tbody[data-theme-skin="x"]{}'],
+    // What stands before <body> is on <html> too (.dark, the layout attribute).
+    ['.dark body[data-theme-skin="x"] .rail{a:b}', 'html.dark[data-theme-skin="x"] body .rail{a:b}'],
+    ['a{}\n.dark body[data-theme-skin="x"] p, .dark body[data-theme-skin="x"] b{}', 'a{}\nhtml.dark[data-theme-skin="x"] body p, html.dark[data-theme-skin="x"] body b{}'],
+    ['html.dark body[data-theme-skin="x"]{}', 'html.dark[data-theme-skin="x"] body{}'],
+    [':root[data-interface-layout="mountain-view"] body[data-theme-skin="x"]{}', 'html[data-interface-layout="mountain-view"][data-theme-skin="x"] body{}'],
+    ['.dark .card body[data-theme-skin="x"]{}', '.dark .card html[data-theme-skin="x"] body{}'],
   ])('rewrites %s', (input, output) => {
     expect(bootSkinCSS(input)).toBe(output);
+  });
+
+  // A rule left as `.dark html[data-theme-skin] body` matches nothing, and the
+  // first paint of a dark page then draws the skin's light rules.
+  it.each(BUILTIN_THEMES.filter((theme) => theme.skin).map((theme) => [theme.id, theme.skin!]))('leaves no rule of %s behind an ancestor of <html>', (_id, skin) => {
+    const boot = bootSkinCSS(skin);
+    expect(boot).not.toMatch(/[^\s,{}/]\s+html\[data-theme-skin/);
+    expect(boot).not.toMatch(/\bbody\[data-theme-skin/);
   });
 });
