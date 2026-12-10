@@ -272,7 +272,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           totalEmails: Math.max(0, mb.totalEmails - leaving.length),
           unreadEmails: Math.max(0, mb.unreadEmails - unread),
         };
-        const counters = patchViewedFolders(state, adjust);
+        const counters = patchViewedFolders(state, state.viewingAccountId, adjust);
 
         // The open message moves on to its neighbour, as after a move.
         let selectedEmail = state.selectedEmail;

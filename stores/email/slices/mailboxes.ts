@@ -778,19 +778,26 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const mailbox = resolveActionMailboxes().find(mb => mb.id === mailboxId);
         const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
         const jmapMailboxId = mailbox?.originalId || mailboxId;
+        // The login and list on screen now: the server answers after the user
+        // may have browsed another login, whose folders the ids name too.
+        const viewing = get().viewingAccountId;
+        const epoch = currentStoreEpoch();
+        const isSameList = captureEmailListView();
 
         const count = await markReadAskingPlugins(
           resolveActionClient(client), { inMailbox: jmapMailboxId }, accountId,
           (actionClient) => actionClient.markMailboxAsRead(jmapMailboxId, accountId),
         );
         if (count === null) return null;
+        // Another login's stores now: nothing on screen is this folder.
+        if (currentStoreEpoch() !== epoch) return count;
 
         // Update local state: mark all emails currently visible in this mailbox as read,
         // and zero-out the mailbox unread counter.
         set((state) => ({
-          ...withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword('$seen', true)),
-          // In the folder list of the login on screen, the one the folder is from.
-          ...patchViewedFolders(state, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
+          ...(isSameList() ? withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword('$seen', true)) : {}),
+          // In the folder list of the login the folder is from.
+          ...patchViewedFolders(state, viewing, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
         }));
 
         // Tag counts are refetched here rather than adjusted with a local delta

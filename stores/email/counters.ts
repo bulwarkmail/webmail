@@ -142,14 +142,16 @@ export function applyBatchMailboxCounterUpdate<T extends { sourceClientAccountId
 }
 
 /**
- * The folder list of the login on screen with `adjust` applied: the browsed
- * login's own list when it is loaded, else `mailboxes`.
+ * The folder list of `viewing`, the login that was on screen when the action
+ * started (viewingAccountId then), with `adjust` applied: that login's own
+ * list when it is loaded, else `mailboxes`. Taken before the request, as the
+ * browsed login may change while it is out.
  */
 export function patchViewedFolders(
-  state: MailboxLists & { viewingAccountId: string | null },
+  state: MailboxLists,
+  viewing: string | null,
   adjust: (mb: Mailbox) => Mailbox,
 ): { mailboxes: Mailbox[] } | { accountMailboxes: Record<string, Mailbox[]> } {
-  const viewing = state.viewingAccountId;
   if (viewing && state.accountMailboxes[viewing]) {
     return { accountMailboxes: { ...state.accountMailboxes, [viewing]: state.accountMailboxes[viewing].map(adjust) } };
   }

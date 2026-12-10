@@ -216,3 +216,29 @@ describe('a conversation marked read while the login changes', () => {
     expect(counters('a')).toEqual([7, 7, 7, 7]);
   });
 });
+
+describe('marking a folder read while the browsed login changes', () => {
+  it('clears the folder of the login it was started in, not the namesake of the login browsed now', async () => {
+    show([]);
+    let finish!: (count: number) => void;
+    const other = { ...makeClient(), markMailboxAsRead: vi.fn(() => new Promise<number>((r) => { finish = r; })), getTagCounts: vi.fn().mockResolvedValue({}) } as unknown as IJMAPClient;
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' || id === 'login-c' ? other : undefined),
+    } as never);
+    useEmailStore.setState({
+      viewingAccountId: 'login-b',
+      accountMailboxes: {
+        'login-b': [folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })],
+        'login-c': [folder('inbox', 'inbox', { totalEmails: 8, unreadEmails: 4, totalThreads: 8, unreadThreads: 4 })],
+      },
+    });
+    const done = useEmailStore.getState().markMailboxAsRead(client, 'inbox');
+    await vi.waitFor(() => expect(other.markMailboxAsRead).toHaveBeenCalled());
+    useEmailStore.setState({ viewingAccountId: 'login-c' });
+    finish(3);
+    await done;
+    const s = useEmailStore.getState();
+    expect(s.accountMailboxes['login-b'][0].unreadEmails).toBe(0);
+    expect(s.accountMailboxes['login-c'][0].unreadEmails).toBe(4);
+  });
+});
