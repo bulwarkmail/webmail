@@ -57,4 +57,13 @@ describe('onEmailsFetched in the unified and cross views', () => {
     await useEmailStore.getState().fetchCrossView([], 'unread');
     expect(subjects()).toEqual(['c1 (seen by plugin)']);
   });
+
+  it('runs for a refresh of the view', async () => {
+    fetchUnifiedMock.mockResolvedValue(page('u1'));
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    useEmailStore.setState({ selectedMailbox: '__unified_inbox__' });
+    fetchUnifiedMock.mockResolvedValue(page('u1', 'u0'));
+    await useEmailStore.getState().refreshCurrentMailbox({} as never);
+    expect(subjects()).toEqual(['u1 (seen by plugin)', 'u0 (seen by plugin)']);
+  });
 });

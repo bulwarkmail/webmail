@@ -7649,6 +7649,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             : null;
         }
       }
+      // The rows as the first load shows them: through the plugins' onEmailsFetched, with their scheduled sends.
+      result = { ...result, emails: await prepareFetchedRows(result.emails, get) };
       if (!isCurrentView()) return;
       set({ emailListSync: syncAfterRefresh, ...draftThreadsPatch('draftThreads' in result ? result.draftThreads : undefined) });
 
@@ -7707,7 +7709,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Merge the refreshed first page with the existing loaded emails.
       // This avoids discarding already-loaded pages which would cause the
       // virtual list to shrink and then rapidly re-load (scroll bounce).
-      const refreshedEmails = annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId);
+      const refreshedEmails = result.emails;
 
       // Build the merged list: start with the fresh first page, then append
       // existing emails beyond that page (if any), skipping duplicates. Do not
