@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -59,7 +60,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       }
 
       try {
-        const isUnread = !email.keywords?.$seen;
+        const isUnread = !email.keywords?.[KEYWORD_SEEN];
         const alsoMarkRead = isUnread && (options?.markRead === true || useSettingsStore.getState().deleteAction === 'trash-and-read');
         // Extra keywords only when asked for: the plain call stays as it was.
         if (options?.keywords?.length) await actionClient.markAsSpam(emailId, accountId, alsoMarkRead, options.keywords);
@@ -184,9 +185,9 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     batchMarkAsSpam: async (client, emailIds): Promise<boolean> => {
       const alsoMarkRead = useSettingsStore.getState().deleteAction === 'trash-and-read';
       return await runBatchSpamAction(get, set, client, emailIds, 'junk', (actionClient, email, accountId) =>
-        actionClient.markAsSpam(email.id, accountId, alsoMarkRead && !email.keywords?.$seen),
+        actionClient.markAsSpam(email.id, accountId, alsoMarkRead && !email.keywords?.[KEYWORD_SEEN]),
         // After marking read in the same request, the email arrives in junk as read.
-        (email) => !email.keywords?.$seen && !alsoMarkRead,
+        (email) => !email.keywords?.[KEYWORD_SEEN] && !alsoMarkRead,
       );
     },
 
@@ -195,7 +196,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     batchUndoSpam: async (client: IJMAPClient, emailIds: string[]): Promise<boolean> => {
       return await runBatchSpamAction(get, set, client, emailIds, 'inbox', (actionClient, email, accountId, destination) =>
         actionClient.undoSpam(email.id, jmapIdOf(destination!), accountId),
-        (email) => !email.keywords?.$seen,
+        (email) => !email.keywords?.[KEYWORD_SEEN],
       );
     },
   };

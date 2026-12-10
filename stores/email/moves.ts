@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -248,7 +249,7 @@ export function movedEmailState(
   arrivesRead = false,
 ): Partial<EmailStore> {
   // Marked read in the same request (Trash and mark as read).
-  const arrivesUnread = !email.keywords?.$seen && !arrivesRead;
+  const arrivesUnread = !email.keywords?.[KEYWORD_SEEN] && !arrivesRead;
   // Counter changes go to the email's own account list; source and
   // destination live in the same account. (#281)
   const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread));

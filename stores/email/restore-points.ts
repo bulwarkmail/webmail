@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
@@ -23,7 +24,7 @@ export function emailRestorePoint(email: Email, accountId?: string): EmailRestor
     id: email.id,
     mailboxIds: Object.fromEntries(Object.entries(email.mailboxIds ?? {}).filter(([, inIt]) => inIt)
       .map(([id]) => [prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id, true])),
-    seen: !!email.keywords?.$seen,
+    seen: !!email.keywords?.[KEYWORD_SEEN],
   };
 }
 

@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { emailInMailbox } from "@/lib/move-targets";
 import { useAuthStore } from "@/stores/auth-store";
@@ -37,7 +38,7 @@ export function shiftCounts(mailbox: Mailbox, delta: CountDelta): Mailbox {
 
 type CountedEmail = Pick<Email, 'id' | 'threadId' | 'mailboxIds' | 'sourceAccountId' | 'keywords'>;
 
-const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.$seen;
+const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.[KEYWORD_SEEN];
 
 /** The conversation a message counts toward; a message without one is its own. */
 const conversationOf = (email: Pick<Email, 'id' | 'threadId'>) => email.threadId ?? `#${email.id}`;

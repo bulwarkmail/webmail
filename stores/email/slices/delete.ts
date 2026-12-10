@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
 import { Email, Mailbox } from "@/lib/jmap/types";
@@ -62,7 +63,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             : mailboxes.find(mb => mb.id === get().selectedMailbox);
         }
 
-        const isUnread = !email.keywords?.$seen;
+        const isUnread = !email.keywords?.[KEYWORD_SEEN];
 
         // Get delete action preference from settings
         const deleteAction = useSettingsStore.getState().deleteAction;
@@ -204,7 +205,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // Each moved message's Trash, which gains it.
         const movedKeys = new Map<string, string>();
         const intoTrash = (mailbox: Mailbox, group: Email[]) =>
-          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.$seen)(mailbox);
+          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN])(mailbox);
         {
           // Move to trash per account.
           let failedAccounts = 0;

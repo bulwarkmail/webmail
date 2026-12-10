@@ -1,3 +1,4 @@
+import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { orderKeywords } from "@/lib/message-list-order";
@@ -188,7 +189,7 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
     const inboxIds = [inbox.id, inbox.originalId].filter((id): id is string => !!id);
     const emails = await client.getSomeEmails(fresh);
     for (const email of emails) {
-      if (email.keywords?.$draft || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
+      if (email.keywords?.[KEYWORD_DRAFT] || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
       reportedNewMail.push(email.id);
       if (reportedNewMail.length > 500) reportedNewMail.shift();
       void emailHooks.onNewEmailReceived.emit(emailSummary(email));

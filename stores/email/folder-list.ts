@@ -1,3 +1,4 @@
+import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -226,7 +227,7 @@ export function withDraftChanges(
   const edit = () => (next ??= new Map(current));
   for (const id of destroyed) if (current.has(id)) edit().delete(id);
   for (const email of seen) {
-    if (email.keywords?.$draft && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
+    if (email.keywords?.[KEYWORD_DRAFT] && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
       if (current.get(email.id) !== email.threadId) edit().set(email.id, email.threadId);
     } else if (current.has(email.id)) {
       edit().delete(email.id);

@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -25,7 +26,7 @@ export async function markReadAskingPlugins(
   const asks = emailHooks.onBeforeEmailReadStateChange.size > 0;
   const tells = emailHooks.onEmailReadStateChange.size > 0;
   if (!asks && !tells) return bulk(client);
-  const unread = await client.queryEmailFields({ ...filter, notKeyword: '$seen' }, [], accountId, Number.MAX_SAFE_INTEGER);
+  const unread = await client.queryEmailFields({ ...filter, notKeyword: KEYWORD_SEEN }, [], accountId, Number.MAX_SAFE_INTEGER);
   const emailIds = unread.map(e => String(e.id));
   if (emailIds.length === 0) return 0;
   if (asks && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds, read: true }))) return null;

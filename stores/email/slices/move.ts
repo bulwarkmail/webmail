@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -403,7 +404,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       }
 
       const isLeaving = (e: Email) => removable.has(emailKeyFor(e));
-      const unread = leaving.filter(e => !e.keywords?.$seen).length;
+      const unread = leaving.filter(e => !e.keywords?.[KEYWORD_SEEN]).length;
       const withoutFolder = (e: Email): Email => {
         const mailboxIds = { ...e.mailboxIds };
         delete mailboxIds[folder.id];
@@ -646,7 +647,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           restorePoints = inSource.map(m => ({
             id: m.id as string,
             mailboxIds: { ...(m.mailboxIds as Record<string, boolean>) },
-            seen: !!(m.keywords as Record<string, boolean> | undefined)?.$seen,
+            seen: !!(m.keywords as Record<string, boolean> | undefined)?.[KEYWORD_SEEN],
           }));
         }
 

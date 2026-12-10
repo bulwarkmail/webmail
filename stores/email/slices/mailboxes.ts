@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { Email, Mailbox, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
@@ -837,7 +838,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // Update local state: mark all emails currently visible in this mailbox as read,
         // and zero-out the mailbox unread counter.
         set((state) => ({
-          ...(isSameList() ? withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword('$seen', true)) : {}),
+          ...(isSameList() ? withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword(KEYWORD_SEEN, true)) : {}),
           // In the folder list of the login the folder is from.
           ...patchViewedFolders(state, viewing, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
         }));

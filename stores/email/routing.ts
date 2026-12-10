@@ -1,3 +1,4 @@
+import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -315,31 +316,15 @@ export function resolveMailboxMutationContext(
   // Without this the raw `accountId:id` would be sent as a mailbox id AND the
   // owner would be lost, so the mutation - including the role-clearing sweep
   // in setMailboxRole - would be applied to the active personal account.
-  const parsed = mailbox ? undefined : parseNamespacedMailboxId(storeMailboxId);
+  const parsed = mailbox ? undefined : splitScopedId(storeMailboxId);
 
   const ownerAccountId = mailbox?.accountId ?? parsed?.accountId;
   const accountTarget = resolveMailboxAccountTarget(passedClient, ownerAccountId);
 
   return {
     ...accountTarget,
-    mailboxId: mailbox?.originalId || parsed?.mailboxId || storeMailboxId,
+    mailboxId: mailbox?.originalId || parsed?.id || storeMailboxId,
     ownerAccountId,
-  };
-}
-
-/**
- * Split a namespaced shared-mailbox store id (`${accountId}:${mailboxId}`)
- * back into its parts. Bare (personal) ids carry no separator and yield
- * `undefined`, which keeps them on the personal path.
- */
-function parseNamespacedMailboxId(
-  storeMailboxId: string,
-): { accountId: string; mailboxId: string } | undefined {
-  const separator = storeMailboxId.indexOf(':');
-  if (separator <= 0 || separator === storeMailboxId.length - 1) return undefined;
-  return {
-    accountId: storeMailboxId.slice(0, separator),
-    mailboxId: storeMailboxId.slice(separator + 1),
   };
 }
 
@@ -514,8 +499,8 @@ export function sourceMailboxes(
 /** A shared folder under its store id (`accountId:id`), the server's own as originalId and its parent namespaced alike. */
 export function namespacedFolder(m: Mailbox): Mailbox {
   return {
-    ...m, id: `${m.accountId}:${jmapIdOf(m)}`,
+    ...m, id: scopedId(m.accountId!, jmapIdOf(m)),
     originalId: jmapIdOf(m),
-    parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
+    parentId: m.parentId && !splitScopedId(m.parentId) ? scopedId(m.accountId!, m.parentId) : m.parentId,
   };
 }

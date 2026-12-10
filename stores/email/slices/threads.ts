@@ -1,3 +1,4 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -139,7 +140,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       for (const e of threadEmails) allEmailMap.set(e.id, e);
 
       const unreadIds = Array.from(allEmailMap.values())
-        .filter(e => !e.keywords?.$seen)
+        .filter(e => !e.keywords?.[KEYWORD_SEEN])
         .map(e => e.id);
 
       if (unreadIds.length === 0) return;
@@ -204,7 +205,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         const cached = newCache.get(threadKey);
         if (cached) {
           newCache.set(threadKey, cached.map(e =>
-            unreadSet.has(e.id) ? { ...e, keywords: { ...e.keywords, $seen: true } } : e
+            unreadSet.has(e.id) ? { ...e, keywords: { ...e.keywords, [KEYWORD_SEEN]: true } } : e
           ));
         }
 
@@ -217,7 +218,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         return {
           // The tag badges follow, as for any message marked read.
           tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-          ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword('$seen', true)),
+          ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword(KEYWORD_SEEN, true)),
           // In the unread cross view the rows stay put until it is opened again.
           retainedInViewIds: retainingCrossView(state) === 'unread'
             ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
@@ -227,7 +228,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         };
       });
       void emailHooks.onEmailReadStateChange.emit({ emailIds: markedIds, read: true });
-      refillAfterKeywordChange(get, client, ['$seen']);
+      refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
     },
 
     collapseAllThreads: () => {

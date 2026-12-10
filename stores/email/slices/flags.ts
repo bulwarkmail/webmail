@@ -10,7 +10,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
-import { keywordPointer } from "@/lib/jmap/patch-pointer";
+import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-pointer";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
@@ -103,19 +103,19 @@ function readStatePatch(
   changedKeys: Set<string>,
 ): Partial<EmailStore> {
   const { emails } = get();
-  const updatedEmails = withRowKeywords({ emails, selectedEmail: null }, changed, setKeyword('$seen', read)).emails;
+  const updatedEmails = withRowKeywords({ emails, selectedEmail: null }, changed, setKeyword(KEYWORD_SEEN, read)).emails;
 
   // The selection's rows include the members of expanded threads.
   const affectedEmails = (target ? emails : selectedEmails).filter(changed);
   const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) =>
-    readCounts(group.filter(email => (email.keywords?.$seen ?? false) !== read), read)(mailbox));
+    readCounts(group.filter(email => (email.keywords?.[KEYWORD_SEEN] ?? false) !== read), read)(mailbox));
 
   // Tag badges follow the same delta as the folder counters, counting only
   // the emails whose read state actually changed.
   const tagCounts = applyTagCountReadDelta(
     get().tagCounts,
     affectedEmails
-      .filter(email => (email.keywords?.$seen ?? false) !== read)
+      .filter(email => (email.keywords?.[KEYWORD_SEEN] ?? false) !== read)
       .map(email => ({ keywords: email.keywords, delta: read ? -1 : 1 })),
   );
 
@@ -130,7 +130,7 @@ function readStatePatch(
   }
 
   const affectedKeys = new Set(affectedEmails.map(sourceRowKey));
-  const threadEmailsCache = withCachedKeyword(get().threadEmailsCache, member => affectedKeys.has(sourceRowKey(member)), '$seen', read);
+  const threadEmailsCache = withCachedKeyword(get().threadEmailsCache, member => affectedKeys.has(sourceRowKey(member)), KEYWORD_SEEN, read);
 
   // Keep the current reader's full message, patching only the accepted
   // read state. A targeted write has ids rather than scoped selection keys.
@@ -144,7 +144,7 @@ function readStatePatch(
   return {
     emails: updatedEmails,
     selectedEmail: selectedEmail && selectedChanged
-      ? { ...selectedEmail, keywords: { ...selectedEmail.keywords, $seen: read } }
+      ? { ...selectedEmail, keywords: { ...selectedEmail.keywords, [KEYWORD_SEEN]: read } }
       : selectedEmail,
     ...mailboxPatch,
     tagCounts,
@@ -179,7 +179,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         if (!email && !context) return false;
 
         // Check if already in the desired state
-        const isCurrentlyRead = email?.keywords?.$seen ?? false;
+        const isCurrentlyRead = email?.keywords?.[KEYWORD_SEEN] ?? false;
         if (email && isCurrentlyRead === read) {
           return true; // Already in desired state
         }
@@ -217,7 +217,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           const emailInState = state.emails.find(target);
           if (!emailInState) return { processingReadStatus: newProcessingSet };
 
-          const wasRead = emailInState.keywords?.$seen ?? false;
+          const wasRead = emailInState.keywords?.[KEYWORD_SEEN] ?? false;
           if (wasRead === read) {
             return { processingReadStatus: newProcessingSet }; // State unchanged, skip counter update
           }
@@ -246,7 +246,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           );
 
           return {
-            ...withRowKeywords(state, target, setKeyword('$seen', read)),
+            ...withRowKeywords(state, target, setKeyword(KEYWORD_SEEN, read)),
             retainedInViewIds,
             ...mailboxPatch,
             // Same delta, applied to every tag this email carries, so the sidebar
@@ -256,11 +256,11 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
             ]),
             processingReadStatus: newProcessingSet,
             // Also update threadEmailsCache so expanded dropdowns reflect the change
-            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, '$seen', read),
+            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, KEYWORD_SEEN, read),
           };
         });
         void emailHooks.onEmailReadStateChange.emit({ emailIds: [emailId], read });
-        refillAfterKeywordChange(get, client, ['$seen']);
+        refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
       } catch (error) {
         // Remove from processing set on error
         setHere((state) => {
@@ -287,7 +287,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const email = context ? source?.email ?? context.row : get().emails.find(isTarget);
         if (!email && !context) return false;
 
-        const isFlagged = email?.keywords?.$flagged || false;
+        const isFlagged = email?.keywords?.[KEYWORD_FLAGGED] || false;
         // In unified view route to the email's own account client + owner accountId
         // (the reaching client's primary is not the owner for shared sources). (#281)
         const { client: actionClient, accountId } = context ?? resolveEmailActionContext(email as Email, client);
@@ -305,9 +305,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         setHere((state) => {
           const target = context ? context.matcherFor(state) : isTarget;
           return {
-            ...withRowKeywords(state, target, setKeyword('$flagged', !isFlagged)),
+            ...withRowKeywords(state, target, setKeyword(KEYWORD_FLAGGED, !isFlagged)),
             // An unfolded conversation's messages show their own star (#1985).
-            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, '$flagged', !isFlagged),
+            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, KEYWORD_FLAGGED, !isFlagged),
             // In the starred cross view, un-starring drops the mail out of the
             // hasKeyword:$flagged filter. Retain the row so it stays visible until the
             // view is re-opened; re-starring makes it match again, so drop retention.
@@ -319,7 +319,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           };
         });
         void emailHooks.onEmailStarToggle.emit(hookPayload);
-        refillAfterKeywordChange(get, client, ['$flagged']);
+        refillAfterKeywordChange(get, client, [KEYWORD_FLAGGED]);
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to update star"
@@ -338,7 +338,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // unless the user turned that off; "Mark as read" only covers opening (#1756).
       const alsoRead = (keyword === '$answered' || keyword === '$forwarded')
         && useSettingsStore.getState().markReadOnReply !== false;
-      const added = alsoRead ? [keyword, '$seen'] : [keyword];
+      const added = alsoRead ? [keyword, KEYWORD_SEEN] : [keyword];
       if (emailHooks.onBeforeEmailKeywordChange.size > 0
         && !(await emailHooks.onBeforeEmailKeywordChange.intercept({ emailIds: [emailId], added, removed: [] }))) {
         return;
@@ -361,7 +361,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return;
       }
       const epoch = currentStoreEpoch();
-      await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, [keywordPointer('$seen')]: true }, accountId);
+      await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, [keywordPointer(KEYWORD_SEEN)]: true }, accountId);
       // The listed row and the unread counters follow, as when the message is
       // marked read. Only a row that is surely this message: by its login when
       // the source names one, else the one id in the list. The write is done;
@@ -383,8 +383,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           }
         }
         if (row) {
-          get().setEmailKeywordsLocal(emailId, { ...row.keywords, [keyword]: true, $seen: true }, rowKey, rowSource);
-          if (!row.keywords?.$seen) refillAfterKeywordChange(get, client, ['$seen']);
+          get().setEmailKeywordsLocal(emailId, { ...row.keywords, [keyword]: true, [KEYWORD_SEEN]: true }, rowKey, rowSource);
+          if (!row.keywords?.[KEYWORD_SEEN]) refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
         }
       } catch (error) {
         console.warn('Replied message not updated in the list:', error);
@@ -470,8 +470,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // Only this message can supply the old read state and folder membership.
         const previous = state.emails.find(isTarget)
           ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
-        const wasRead = previous?.keywords?.$seen ?? false;
-        const isRead = keywords.$seen ?? false;
+        const wasRead = previous?.keywords?.[KEYWORD_SEEN] ?? false;
+        const isRead = keywords[KEYWORD_SEEN] ?? false;
         const delta = !previous || wasRead === isRead ? 0 : (isRead ? -1 : 1);
         // A confirmed keyword restore can change $seen too. Use the same folder
         // counter convention as markAsRead, in the message's own login's list.
@@ -546,7 +546,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           error: failure ? (failure instanceof Error ? failure.message : "Failed to update emails") : null,
         });
         if (changedIds.size > 0) void emailHooks.onEmailReadStateChange.emit({ emailIds: [...changedIds], read });
-        refillAfterKeywordChange(get, client, ['$seen']);
+        refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
       } catch (error) {
         if (currentStoreEpoch() !== epoch) return false;
         set({
@@ -633,7 +633,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // By the account each message lives in, as toggleStar routes one.
       const groups = new Map<IJMAPClient, Map<string | undefined, Email[]>>();
       for (const email of resolveSelectedEmails(get())) {
-        if (!!email.keywords?.$flagged === starred) continue;
+        if (!!email.keywords?.[KEYWORD_FLAGGED] === starred) continue;
         const { client: actionClient, accountId } = resolveEmailActionContext(email, client);
         const byAccount = groups.get(actionClient) ?? new Map<string | undefined, Email[]>();
         groups.set(actionClient, byAccount);
@@ -646,7 +646,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           const hookAccountId = accountId && accountId !== actionClient.getAccountId?.() ? accountId : undefined;
           const payload = { emailIds: group.map(e => e.id), starred, ...(hookAccountId ? { accountId: hookAccountId } : {}) };
           if (emailHooks.onBeforeEmailStarToggle.size > 0 && !(await emailHooks.onBeforeEmailStarToggle.intercept(payload))) return [];
-          await actionClient.batchUpdateKeywords(payload.emailIds, { [keywordPointer('$flagged')]: starred ? true : null }, accountId);
+          await actionClient.batchUpdateKeywords(payload.emailIds, { [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null }, accountId);
           void emailHooks.onEmailStarToggle.emit(payload);
           return group;
         }),
@@ -655,8 +655,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       const written = new Set(settled.flatMap(result => result.status === 'fulfilled' ? result.value.map(emailKeyFor) : []));
       const restar = (keywords: Record<string, boolean> | undefined) => {
         const next = { ...keywords };
-        if (starred) next.$flagged = true;
-        else delete next.$flagged;
+        if (starred) next[KEYWORD_FLAGGED] = true;
+        else delete next[KEYWORD_FLAGGED];
         return next;
       };
       setHere((state) => {
@@ -670,11 +670,11 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return {
           ...withRowKeywords(state, (e) => written.has(emailKeyFor(e)), restar),
           // An unfolded conversation's messages show their own star (#1985).
-          threadEmailsCache: withCachedKeyword(state.threadEmailsCache, (e) => written.has(emailKeyFor(e)), '$flagged', starred),
+          threadEmailsCache: withCachedKeyword(state.threadEmailsCache, (e) => written.has(emailKeyFor(e)), KEYWORD_FLAGGED, starred),
           retainedInViewIds: retained,
         };
       });
-      if (written.size > 0) refillAfterKeywordChange(get, client, ['$flagged']);
+      if (written.size > 0) refillAfterKeywordChange(get, client, [KEYWORD_FLAGGED]);
 
       const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed) throw failed.reason;

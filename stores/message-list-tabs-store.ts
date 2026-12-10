@@ -1,3 +1,4 @@
+import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 // Host-side registry for plugin-provided message-list category tabs
 // (Gmail-style Primary / Promotions / Social / Updates).
 //
@@ -28,7 +29,7 @@ import { emailState, setEmailState } from '@/stores/email/store-handle';
 // remove the server's own attachment keywords (flipping `hasAttachment`), and
 // `$label:` keywords belong to user tags.
 const RESERVED_KEYWORDS = new Set([
-  '$seen', '$flagged', '$draft', '$answered', '$forwarded',
+  KEYWORD_SEEN, KEYWORD_FLAGGED, KEYWORD_DRAFT, '$answered', '$forwarded',
   '$recent', '$junk', '$notjunk', '$phishing', '$pinned',
   ...SERVER_SET_KEYWORDS,
 ]);
