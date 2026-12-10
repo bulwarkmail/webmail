@@ -26,7 +26,15 @@ export function toAsciiDomain(domain: string): string | null {
   const trimmed = domain.trim();
   if (!trimmed || NON_HOST_CHARS.test(trimmed)) return null;
   try {
-    return new URL(`http://${trimmed}`).hostname || null;
+    const host = new URL(`http://${trimmed}`).hostname;
+    if (!host) return null;
+    // Whether an `xn--` label that does not decode is refused depends on the
+    // Node version (22 refuses it, 24 lets it through): refuse it here, so the
+    // answer is the same everywhere.
+    for (const label of host.split('.')) {
+      if (label.startsWith('xn--') && decodePunycode(label.slice(4)) === null) return null;
+    }
+    return host;
   } catch {
     return null;
   }

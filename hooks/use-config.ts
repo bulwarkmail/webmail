@@ -322,17 +322,22 @@ export function useConfig(): AppConfig {
       return;
     }
 
+    // Not after the component is gone: a late answer set state once the test
+    // environment was torn down ("window is not defined").
+    let live = true;
     fetchConfig()
       .then((data) => {
-        setConfig(configState(data));
+        if (live) setConfig(configState(data));
       })
       .catch((err) => {
+        if (!live) return;
         setConfig((prev) => ({
           ...prev,
           isLoading: false,
           error: err.message,
         }));
       });
+    return () => { live = false; };
   }, []);
 
   return config;
