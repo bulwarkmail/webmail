@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Mail, CalendarEvent, ListTodo, Users, Folder, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, MoreHorizontal } from "@/components/icons";
+import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { AccountSwitcher } from "./account-switcher";
@@ -21,7 +22,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
 import { accountAvatarName, getMaxAccounts } from "@/lib/account-utils";
-import { isDocumentRTL } from "@/i18n/direction";
 import { cn, formatFileSize } from "@/lib/utils";
 import { quotaLevel, type StorageQuota } from "@/lib/quota";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -130,32 +130,8 @@ function StorageQuotaCircle({ quota, usagePercent }: { quota: StorageQuota; usag
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
 
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    setPopoverStyle(
-      isDocumentRTL()
-        ? {
-            position: "fixed",
-            right: window.innerWidth - rect.left + 8,
-            bottom: window.innerHeight - rect.bottom,
-          }
-        : {
-            position: "fixed",
-            left: rect.right + 8,
-            bottom: window.innerHeight - rect.bottom,
-          }
-    );
-  }, []);
-
-  // Position before the first paint - the portalled popover would otherwise
-  // render one frame as an unpositioned block at the end of <body>, shifting
-  // the page layout for a split second.
-  useLayoutEffect(() => {
-    if (open) updatePosition();
-  }, [open, updatePosition]);
+  const { style: popoverStyle } = useAnchoredPosition(open, buttonRef, "beside");
 
   useOutsidePress(open, [buttonRef, popoverRef], () => setOpen(false));
   useEscapeKey(open, () => {

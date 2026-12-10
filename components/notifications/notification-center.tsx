@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "next-intl";
 import { AlertCircle, AlertTriangle, Bell, CheckCheck, ExternalLink, Puzzle, Trash2, X } from "@/components/icons";
+import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { useConfig } from "@/hooks/use-config";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { isDocumentRTL } from "@/i18n/direction";
 import { useRouter } from "@/i18n/navigation";
 import { parseMailPath } from "@/lib/deep-links";
 import { openMailLink } from "@/lib/desktop/mail-links";
@@ -208,28 +208,9 @@ export function NotificationBell({ placement, className }: { placement: "side" |
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<React.CSSProperties>({});
   const close = useCallback(() => setOpen(false), []);
 
-  const position = useCallback(() => {
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    if (placement === "side") {
-      const bottom = Math.max(8, window.innerHeight - rect.bottom);
-      setStyle(isDocumentRTL()
-        ? { position: "fixed", right: window.innerWidth - rect.left + 8, bottom }
-        : { position: "fixed", left: rect.right + 8, bottom });
-    } else {
-      const top = rect.bottom + 4;
-      setStyle(isDocumentRTL()
-        ? { position: "fixed", left: Math.max(8, rect.left), top }
-        : { position: "fixed", right: Math.max(8, window.innerWidth - rect.right), top });
-    }
-  }, [placement]);
-
-  useLayoutEffect(() => {
-    if (open) position();
-  }, [open, position]);
+  const { style, update: position } = useAnchoredPosition(open, buttonRef, placement === "side" ? "beside" : "below-end");
 
   // The panel is portalled to the end of <body>, so Tab from the bell would
   // never reach it: focus moves in on open, to its first control (or the
