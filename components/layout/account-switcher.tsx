@@ -19,6 +19,7 @@ import { cn, formatFileSize } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
+import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
@@ -368,7 +369,7 @@ export function AccountSwitcher({
             // Width and radius come from the layout's own tokens, keyed on the
             // attribute below. Under Mountain View it is Gmail's tinted card
             // holding a white one, with a close button in the corner.
-            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-72 rounded-lg border border-border bg-background"
+            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-80 rounded-lg border border-border bg-background"
           )}
           data-mv-account-popover={mvPopover ? "" : undefined}
           role="menu"
@@ -457,7 +458,7 @@ export function AccountSwitcher({
                   data-account-id={account.id}
                   data-account-email={account.email || account.username}
                   className={cn(
-                    "w-full flex items-start gap-3 px-3 py-2.5 text-start transition-colors",
+                    "w-full flex items-center gap-3 px-3 py-2.5 text-start transition-colors",
                     isActive ? "bg-accent/50" : "hover:bg-muted",
                     isDraggable && "pe-7"
                   )}
@@ -475,7 +476,7 @@ export function AccountSwitcher({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <span className="text-sm font-medium wrap-anywhere" title={toUnicodeEmail(text.title)}>
-                        {toUnicodeEmail(text.title)}
+                        <BreakableAddress text={toUnicodeEmail(text.title)} />
                       </span>
                       {account.isDefault && accounts.length > 1 && (
                         <span title={tAccounts("default_badge")} className="flex-shrink-0 inline-flex">
@@ -486,7 +487,7 @@ export function AccountSwitcher({
                     </div>
                     {text.subtitle && (
                       <p className="text-xs text-muted-foreground wrap-anywhere" title={toUnicodeEmail(text.subtitle)}>
-                        {toUnicodeEmail(text.subtitle)}
+                        <BreakableAddress text={toUnicodeEmail(text.subtitle)} />
                       </p>
                     )}
                     {account.awaitingSignIn && <p className="text-xs text-primary">{t("sign_in_again")}</p>}
