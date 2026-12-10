@@ -8,6 +8,7 @@
  * error reporting, offline answers, and a gate in front of requests.
  */
 import { batched } from './request-limits';
+import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamBudget, type PushStreamHolder } from './push-budget';
 import { downloadNameSegment } from './download-name';
 import { answerAt, resultOf } from './calls';
 import { AccountUnavailableError, CredentialsRefusedError, RateLimitError, RequestTimeoutError } from './errors';
@@ -44,6 +45,29 @@ export interface JmapCoreHooks {
   offline?: () => OfflineHooks | null;
   /** Runs before every request to the server and may hold it back; must call `send`. */
   gate?: <T>(methodCalls: JmapMethodCall[], send: () => Promise<T>) => Promise<T>;
+  /** Where the core reports what went wrong in the background (keep-alive, unreadable answers). */
+  log?: (level: 'error' | 'warn', message: string, ...details: unknown[]) => void;
+  /** The page the client runs in: push catches up when it becomes visible or the network returns. */
+  page?: PageLifecycle;
+  /** A request was not sent because the server asked to wait (at most every RATE_LIMIT_NOTICE_THROTTLE_MS). */
+  onRateLimitBlocked?: (retryAfterMs: number) => void;
+  /**
+   * The session request failed with a status other than 401: an Error to
+   * throw instead of the generic one (a server asking for a second factor).
+   */
+  sessionError?: (response: Response) => Promise<Error | null>;
+  /** The push streams this client shares a limit with; the module default otherwise. */
+  pushBudget?: PushStreamBudget;
+}
+
+/** What the core needs to know about the page it runs in. */
+export interface PageLifecycle {
+  /** Whether the page is out of sight, when background polling may pause. */
+  isHidden(): boolean;
+  /** Calls `listener` when the page becomes visible again; returns the unsubscribe. */
+  onVisible(listener: () => void): () => void;
+  /** Calls `listener` when the network comes back; returns the unsubscribe. */
+  onOnline(listener: () => void): () => void;
 }
 
 /**
@@ -196,8 +220,6 @@ export class JmapCore {
 
   protected password: string;
 
-  protected basePassword: string = '';
-
   protected authHeader: string;
 
   protected authMode: 'basic' | 'bearer' = 'basic';
@@ -215,7 +237,11 @@ export class JmapCore {
   /** When the server last answered a request without 401 (epoch ms). */
   protected authAcceptedAt = 0;
 
-  protected onTotpRequired?: () => Promise<string | null>;
+  /**
+   * Gives a new password when the server stops taking the current one, for a
+   * login whose password goes stale by itself (one with a one-time code).
+   */
+  protected passwordRenewal: (() => Promise<string | null>) | null = null;
 
   protected apiUrl: string = "";
 
@@ -293,6 +319,47 @@ export class JmapCore {
     this.username = username;
     this.password = password;
     this.authHeader = basicAuthHeader(username, password);
+    this.pushBudget = hooks.pushBudget ?? DEFAULT_PUSH_STREAM_BUDGET;
+  }
+
+  /**
+   * A client that signs in with an access token. `onTokenRefresh` gets a new
+   * one when it runs out; `expiresIn` (seconds, as the token endpoint gives
+   * it) says when.
+   */
+  static withBearer<T extends JmapCore>(
+    this: new (serverUrl: string, username: string, password: string) => T,
+    serverUrl: string,
+    accessToken: string,
+    username: string,
+    onTokenRefresh?: () => Promise<string | null>,
+    expiresIn?: number,
+  ): T {
+    const client = new this(serverUrl, username, '');
+    client.authMode = 'bearer';
+    client.onTokenRefresh = onTokenRefresh;
+    client.updateAccessToken(accessToken, expiresIn);
+    return client;
+  }
+
+  /**
+   * A client on a credential another holder already has (a pop-out window):
+   * the Authorization header as it sends it, whatever kind it is.
+   */
+  static withSharedAuth<T extends JmapCore>(
+    this: new (serverUrl: string, username: string, password: string) => T,
+    serverUrl: string,
+    username: string,
+    authHeader: string,
+    onTokenRefresh?: () => Promise<string | null>,
+  ): T {
+    const client = new this(serverUrl, username, '');
+    client.authHeader = authHeader;
+    if (authHeader.startsWith('Bearer ')) {
+      client.authMode = 'bearer';
+      client.onTokenRefresh = onTokenRefresh;
+    }
+    return client;
   }
 
   /** Started offline from the device's copy of the session (fromOfflineSession). */
@@ -371,16 +438,16 @@ export class JmapCore {
   }
 
   /**
-   * Enable TOTP re-authentication for basic-auth sessions.
-   * When a 401 is received, the callback is invoked to get a fresh TOTP code.
-   * The base password (without TOTP) is stored so we can construct new credentials.
+   * For a Basic login whose password expires by itself: when the session is
+   * refused, `renewal` gives the next password (null: none), and the request
+   * is sent once more with it. Such a password's refusal never counts as the
+   * login being refused (noteCredentialsRefused).
    */
-  enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
-    this.basePassword = basePassword;
-    this.onTotpRequired = callback;
+  renewPasswordWith(renewal: (() => Promise<string | null>) | null): void {
+    this.passwordRenewal = renewal;
   }
 
-  /** Update basic-auth credentials with a new password (e.g. password$newTotp). */
+  /** Update basic-auth credentials with a new password. */
   updateBasicAuth(newPassword: string): void {
     this.password = newPassword;
     this.authHeader = basicAuthHeader(this.username, newPassword);
@@ -392,11 +459,10 @@ export class JmapCore {
 
   /**
    * The password of a plain Basic session, or null for a bearer session and
-   * for one that appends a TOTP code (that code expires; the password alone
-   * would not sign in).
+   * for one whose password expires (renewPasswordWith).
    */
   getBasicPassword(): string | null {
-    return this.authHeader.startsWith('Basic ') && !this.onTotpRequired ? this.password : null;
+    return this.authHeader.startsWith('Basic ') && !this.passwordRenewal ? this.password : null;
   }
 
   getServerUrl(): string {
@@ -547,19 +613,19 @@ export class JmapCore {
           // A 500 or a broken connection on the way says nothing against the
           // password. Only the session URL's own 401 does.
           reauthRefused = refreshError instanceof Error && refreshError.message === 'Session refresh failed: 401';
-          // Session refresh failed - if TOTP was used, try re-auth with fresh TOTP
-          if (this.onTotpRequired && this.basePassword) {
+          // Session refresh failed - a password that expires gets renewed once.
+          if (this.passwordRenewal) {
             try {
-              const newTotp = await this.onTotpRequired();
-              if (newTotp) {
-                this.updateBasicAuth(`${this.basePassword}$${newTotp}`);
+              const renewed = await this.passwordRenewal();
+              if (renewed) {
+                this.updateBasicAuth(renewed);
                 await this.refreshSession();
                 this.connectionChangeCallback?.(true);
                 const retryHeaders = { ...init?.headers as Record<string, string>, 'Authorization': this.authHeader };
                 response = await this.timedFetch(url, init, retryHeaders, timeoutMs);
               }
             } catch {
-              // TOTP re-auth also failed - return original 401
+              // The renewed password failed too - return the original 401.
             }
           }
         } finally {
@@ -608,10 +674,10 @@ export class JmapCore {
    * Only the mail server's own refusal counts: JMAP errors are problem documents
    * (RFC 8620 section 3.6.1). A proxy or a login page in front of the server
    * answers with something else, and says nothing about these credentials.
-   * A password with a one-time code goes stale by itself, so it never counts.
+   * A password that goes stale by itself never counts.
    */
   protected async noteCredentialsRefused(response: Response): Promise<void> {
-    if (this.onTotpRequired || this.basePassword) return;
+    if (this.passwordRenewal) return;
     const body = await response.clone().json().catch(() => null) as { status?: unknown } | null;
     if (body?.status !== 401) return;
     const now = Date.now();
@@ -734,19 +800,8 @@ export class JmapCore {
             ? 'Authentication failed - token may be expired'
             : 'Invalid username or password');
         }
-        if (sessionResponse.status === 402) {
-          try {
-            const body = await sessionResponse.json();
-            // Older Stalwart titled this "TOTP code required"; 0.16+ uses the
-            // generic "MFA code required" - accept either to trigger the prompt.
-            const title = body?.title?.toLowerCase() ?? '';
-            if (title.includes('totp') || title.includes('mfa')) {
-              throw new Error('TOTP_REQUIRED');
-            }
-          } catch (e) {
-            if (e instanceof Error && e.message === 'TOTP_REQUIRED') throw e;
-          }
-        }
+        const explained = await this.hooks.sessionError?.(sessionResponse);
+        if (explained) throw explained;
         throw new Error(`Failed to get session: ${sessionResponse.status}`);
       }
 
@@ -826,7 +881,7 @@ export class JmapCore {
         if (this.intentionallyDisconnected) return;
         this.pingFailureCount++;
         this.pingSkipRemaining = Math.min(2 ** this.pingFailureCount, 10) - 1;
-        console.error('Keep-alive ping failed:', error);
+        this.hooks.log?.('error', 'Keep-alive ping failed:', error);
         this.connectionChangeCallback?.(false);
         try {
           await this.reconnect();
@@ -834,7 +889,7 @@ export class JmapCore {
           this.pingSkipRemaining = 0;
           this.connectionChangeCallback?.(true);
         } catch (reconnectError) {
-          console.error('Reconnection failed:', reconnectError);
+          this.hooks.log?.('error', 'Reconnection failed:', reconnectError);
         }
       }
     }, 30_000);
@@ -1055,7 +1110,7 @@ export class JmapCore {
           await new Promise(r => setTimeout(r, base + Math.random() * base));
           continue;
         }
-        console.error('Request failed:', response.status, responseText);
+        this.hooks.log?.('error', 'Request failed:', response.status, responseText);
         // The status only: the answer may quote what was sent.
         if (!UNREPORTED_STATUSES.has(response.status)) this.hooks.reportFailure?.({ status: response.status });
         const failure = new Error(`Request failed: ${response.status} - ${responseText.substring(0, 200)}`);
@@ -1068,7 +1123,7 @@ export class JmapCore {
       try {
         parsed = JSON.parse(responseText);
       } catch {
-        console.error('Failed to parse response:', responseText);
+        this.hooks.log?.('error', 'Failed to parse response:', responseText);
         throw new Error('Invalid JSON response from server');
       }
       if (this.hooks.reportFailure) reportMethodErrors(methodCalls, parsed, this.hooks.reportFailure);
@@ -1285,84 +1340,43 @@ export class JmapCore {
   // already-saturated pool and amplify the queueing (#781).
   protected stateCheckInFlight: Record<string, string> | null = null;
 
-  protected visibilityHandler: (() => void) | null = null;
+  /** Unsubscribes the page lifecycle listeners (setupBrowserEventListeners). */
+  protected stopPageListeners: Array<() => void> = [];
 
-  protected onlineHandler: (() => void) | null = null;
+  // Per-tab push stream budget (#702, push-budget.ts).
+  static readonly MAX_SSE_STREAMS = DEFAULT_PUSH_STREAM_BUDGET.maxStreams;
 
-  // Per-tab SSE budget (#702). Every logged-in account is its own client
-  // and each one holds its push stream open as a long-lived fetch - one pinned
-  // socket per account. Browsers allow only 6 HTTP/1.1 connections per host,
-  // so from the sixth login on there is no socket left for an ordinary JMAP
-  // POST: sends grey out and never complete, moves and loads queue for
-  // minutes, all until one of the streams happens to drop. Cap the number of
-  // concurrent streams per tab well below that limit (two tabs of the app
-  // share the same pool) and let the remaining logins fall back to the slow
-  // state poll, which borrows a socket for a moment instead of pinning it.
-  // Waiters are promoted in order as holders release their slot.
-  static readonly MAX_SSE_STREAMS = 2;
+  protected readonly pushBudget: PushStreamBudget;
 
-  protected static sseHolders = new Set<JmapCore>();
-
-  protected static sseWaiters: JmapCore[] = [];
-
-  protected static ssePromotionQueued = false;
+  /** How this client takes part in the push budget: promoted to a stream when a slot frees up. */
+  protected readonly pushHolder: PushStreamHolder = {
+    promote: () => {
+      if (!this.sseWanted || this.intentionallyDisconnected) return;
+      const url = this.getEventSourceUrl();
+      if (!url) return;
+      // Leave the slow poll running only if it is still needed for shared
+      // accounts; the SSE branch of setup re-creates it in that case.
+      if (this.secondaryPollInterval) {
+        clearInterval(this.secondaryPollInterval);
+        this.secondaryPollInterval = null;
+      }
+      this.connectSSE(url);
+      this.startSecondaryAccountPoll();
+    },
+  };
 
   // True between connectSSE and closePushNotifications: this client wants a
   // live stream and may be promoted into one when a slot frees up.
   protected sseWanted = false;
 
-  protected static acquireSSESlot(client: JmapCore): boolean {
-    if (JmapCore.sseHolders.has(client)) return true;
-    if (JmapCore.sseHolders.size >= JmapCore.MAX_SSE_STREAMS) return false;
-    JmapCore.sseHolders.add(client);
-    JmapCore.sseWaiters = JmapCore.sseWaiters.filter((c) => c !== client);
-    return true;
-  }
-
-  protected static releaseSSESlot(client: JmapCore): void {
-    JmapCore.sseWaiters = JmapCore.sseWaiters.filter((c) => c !== client);
-    if (!JmapCore.sseHolders.delete(client)) return;
-    // Promote on a microtask, not inline: the push effect tears down every
-    // client and immediately sets them all up again (account switch), and a
-    // synchronous promotion would open a stream for a waiter that is about to
-    // be closed a few statements later.
-    if (JmapCore.ssePromotionQueued) return;
-    JmapCore.ssePromotionQueued = true;
-    queueMicrotask(() => {
-      JmapCore.ssePromotionQueued = false;
-      JmapCore.promoteSSEWaiters();
-    });
-  }
-
-  protected static enqueueSSEWaiter(client: JmapCore): void {
-    if (!JmapCore.sseWaiters.includes(client)) JmapCore.sseWaiters.push(client);
-  }
-
-  protected static promoteSSEWaiters(): void {
-    while (JmapCore.sseHolders.size < JmapCore.MAX_SSE_STREAMS && JmapCore.sseWaiters.length > 0) {
-      const next = JmapCore.sseWaiters.shift()!;
-      if (!next.sseWanted || next.intentionallyDisconnected) continue;
-      const url = next.getEventSourceUrl();
-      if (!url) continue;
-      // Leave the slow poll running only if it is still needed for shared
-      // accounts; the SSE branch of setup re-creates it in that case.
-      if (next.secondaryPollInterval) {
-        clearInterval(next.secondaryPollInterval);
-        next.secondaryPollInterval = null;
-      }
-      next.connectSSE(url);
-      next.startSecondaryAccountPoll();
-    }
-  }
-
   /** Number of SSE streams currently held open by clients in this tab. */
   static activeSSEStreamCount(): number {
-    return JmapCore.sseHolders.size;
+    return DEFAULT_PUSH_STREAM_BUDGET.active;
   }
 
   /** Whether this client holds one of the tab's SSE slots (vs. slow-polling). */
   hasSSEStream(): boolean {
-    return JmapCore.sseHolders.has(this);
+    return this.pushBudget.holds(this.pushHolder);
   }
 
   protected static readonly STATE_TYPE_MAP: Record<string, string> = {
@@ -1437,7 +1451,7 @@ export class JmapCore {
     // Prime the per-account baseline so the first tick doesn't false-fire.
     void this.fetchCurrentStates();
     this.secondaryPollInterval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.hooks.page?.isHidden()) return;
       void this.checkForStateChanges();
     }, JmapCore.SECONDARY_POLL_INTERVAL);
   }
@@ -1452,8 +1466,8 @@ export class JmapCore {
     // Budget check (#702): with no slot left in this tab, keep this login on
     // the slow poll and queue it for promotion once a holder releases. It
     // must not pin a sixth socket and starve every other request.
-    if (!JmapCore.acquireSSESlot(this)) {
-      JmapCore.enqueueSSEWaiter(this);
+    if (!this.pushBudget.acquire(this.pushHolder)) {
+      this.pushBudget.wait(this.pushHolder);
       this.startSlowPoll();
       return;
     }
@@ -1640,7 +1654,7 @@ export class JmapCore {
   protected fallbackToPolling(): void {
     this.sseAbortController = null;
     // No stream is held any more - hand the slot to a waiting login.
-    JmapCore.releaseSSESlot(this);
+    this.pushBudget.release(this.pushHolder);
     if (!this.pollingInterval) {
       this.startPollingFallback();
     }
@@ -1818,7 +1832,7 @@ export class JmapCore {
 
   closePushNotifications(): void {
     this.sseWanted = false;
-    JmapCore.releaseSSESlot(this);
+    this.pushBudget.release(this.pushHolder);
     if (this.pollingInterval) {
       clearInterval(this.pollingInterval);
       this.pollingInterval = null;
@@ -1893,19 +1907,14 @@ export class JmapCore {
   }
 
   protected setupBrowserEventListeners(): void {
-    if (typeof document !== 'undefined') {
-      this.visibilityHandler = () => {
-        if (!document.hidden) {
-          // Tab became visible - immediately check for state changes
-          this.checkForStateChanges();
-          this.recycleStaleSSE();
-        }
-      };
-      document.addEventListener('visibilitychange', this.visibilityHandler);
-    }
-
-    if (typeof window !== 'undefined') {
-      this.onlineHandler = () => {
+    const page = this.hooks.page;
+    if (page) {
+      this.stopPageListeners.push(page.onVisible(() => {
+        // Tab became visible - immediately check for state changes
+        this.checkForStateChanges();
+        this.recycleStaleSSE();
+      }));
+      this.stopPageListeners.push(page.onOnline(() => {
         // Network reconnected - reconnect SSE or force a poll
         const eventSourceUrl = this.getEventSourceUrl();
         if (eventSourceUrl && !this.sseAbortController) {
@@ -1913,8 +1922,7 @@ export class JmapCore {
         } else {
           this.checkForStateChanges();
         }
-      };
-      window.addEventListener('online', this.onlineHandler);
+      }));
       // A stream under way when every connection is closed under it would stay silent.
       this.stopWatchingConnections = this.hooks.onConnectionsReset?.(() => {
         if (this.intentionallyDisconnected || !this.sseAbortController) return;
@@ -1927,14 +1935,7 @@ export class JmapCore {
   }
 
   protected cleanupBrowserEventListeners(): void {
-    if (this.visibilityHandler && typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', this.visibilityHandler);
-      this.visibilityHandler = null;
-    }
-    if (this.onlineHandler && typeof window !== 'undefined') {
-      window.removeEventListener('online', this.onlineHandler);
-      this.onlineHandler = null;
-    }
+    for (const stop of this.stopPageListeners.splice(0)) stop();
     this.stopWatchingConnections?.();
     this.stopWatchingConnections = null;
   }
@@ -1990,9 +1991,7 @@ export class JmapCore {
   }
 
   protected notifyRateLimitBlocked(retryAfterMs: number): void {
-    if (typeof window === 'undefined') {
-      return;
-    }
+    if (!this.hooks.onRateLimitBlocked) return;
 
     const now = Date.now();
     if ((now - this.lastRateLimitNoticeAt) < JmapCore.RATE_LIMIT_TOAST_THROTTLE_MS) {
@@ -2000,9 +1999,7 @@ export class JmapCore {
     }
 
     this.lastRateLimitNoticeAt = now;
-    window.dispatchEvent(new CustomEvent('bulwark:rate-limit-blocked', {
-      detail: { retryAfterMs },
-    }));
+    this.hooks.onRateLimitBlocked(retryAfterMs);
   }
 
   protected static parseRetryAfter(response: Response): number {

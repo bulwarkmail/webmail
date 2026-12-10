@@ -43,7 +43,7 @@ import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchive
 import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
 import { isStandInId } from "./core/stand-in-ids";
-import { JmapCore, type JmapCoreHooks } from "./core/client";
+import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import * as sieve from "./core/sieve";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
@@ -151,12 +151,64 @@ function bulwarkHooks(): JmapCoreHooks {
     reportFailure: reportJmapFailure,
     offline: getOfflineHooks,
     gate: (methodCalls, send) => firstTouchGate.run(methodCalls, send),
+    log: (level, message, ...details) => console[level](message, ...details),
+    page: BROWSER_PAGE,
+    // The toast host (components/providers) shows the wait.
+    onRateLimitBlocked: (retryAfterMs) => {
+      if (typeof window === 'undefined') return;
+      window.dispatchEvent(new CustomEvent('bulwark:rate-limit-blocked', { detail: { retryAfterMs } }));
+    },
+    // Stalwart answers a login without its second factor with 402. Older
+    // releases titled it "TOTP code required", later ones "MFA code
+    // required": either asks for the code.
+    sessionError: async (response) => {
+      if (response.status !== 402) return null;
+      try {
+        const body = await response.json();
+        const title = body?.title?.toLowerCase() ?? '';
+        if (title.includes('totp') || title.includes('mfa')) return new Error('TOTP_REQUIRED');
+      } catch {
+        // Not a problem document: the generic error.
+      }
+      return null;
+    },
   };
 }
+
+/** The browser page, when there is one: visibility and the network coming back. */
+const BROWSER_PAGE: PageLifecycle = {
+  isHidden: () => typeof document !== 'undefined' && document.hidden,
+  onVisible: (listener) => {
+    if (typeof document === 'undefined') return () => {};
+    const handler = () => {
+      if (!document.hidden) listener();
+    };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
+  },
+  onOnline: (listener) => {
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener('online', listener);
+    return () => window.removeEventListener('online', listener);
+  },
+};
 
 export class JMAPClient extends JmapCore implements IJMAPClient {
   constructor(serverUrl: string, username: string, password: string) {
     super(serverUrl, username, password, bulwarkHooks());
+  }
+
+  /**
+   * Stalwart takes a one-time code appended to the password
+   * ("password$code"). When the session is refused, `callback` gives a fresh
+   * code and the request goes out once more with it.
+   */
+  enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
+    this.renewPasswordWith(async () => {
+      if (!basePassword) return null;
+      const code = await callback();
+      return code ? `${basePassword}$${code}` : null;
+    });
   }
 
   /** Hold limit learned from a rejected scheduled send (seconds). */
@@ -197,39 +249,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     client.downloadUrl = snapshot.downloadUrl;
     client.accounts = snapshot.accounts || {};
     client.accountId = snapshot.primaryAccounts?.["urn:ietf:params:jmap:mail"] || Object.keys(client.accounts)[0] || '';
-    return client;
-  }
-
-  static withBearer(
-    serverUrl: string,
-    accessToken: string,
-    username: string,
-    onTokenRefresh?: () => Promise<string | null>,
-    expiresIn?: number,
-  ): JMAPClient {
-    const client = new JMAPClient(serverUrl, username, '');
-    client.authMode = 'bearer';
-    client.onTokenRefresh = onTokenRefresh;
-    client.updateAccessToken(accessToken, expiresIn);
-    return client;
-  }
-
-  /**
-   * A client on a credential another window of this browser holds (a pop-out,
-   * lib/popout): the header as that window sends it, whatever kind it is.
-   */
-  static withSharedAuth(
-    serverUrl: string,
-    username: string,
-    authHeader: string,
-    onTokenRefresh?: () => Promise<string | null>,
-  ): JMAPClient {
-    const client = new JMAPClient(serverUrl, username, '');
-    client.authHeader = authHeader;
-    if (authHeader.startsWith('Bearer ')) {
-      client.authMode = 'bearer';
-      client.onTokenRefresh = onTokenRefresh;
-    }
     return client;
   }
 

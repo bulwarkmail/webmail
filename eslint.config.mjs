@@ -112,11 +112,29 @@ export default [
           { group: ["next", "next/*", "react", "react-dom", "react/*"], message: "lib/jmap/core runs outside Next and React." },
         ],
       }],
-      "no-restricted-properties": ["error", {
-        object: "process",
-        property: "env",
-        message: "lib/jmap/core reads no environment: take the value as a hook.",
-      }],
+      "no-restricted-syntax": ["error",
+        {
+          selector: "ImportExpression[source.value=/^(@|\.\.|next|react)/]",
+          message: "lib/jmap/core imports nothing from the app, dynamically either: take what it needs as a hook.",
+        },
+        {
+          selector: "TSImportType",
+          message: "lib/jmap/core names no types of other modules: import them from lib/jmap/core.",
+        },
+      ],
+      "no-restricted-globals": ["error",
+        ...["window", "document", "localStorage", "sessionStorage", "process", "console"].map((name) => ({
+          name,
+          message: "lib/jmap/core runs outside the browser and the app: take what it needs as a hook (JmapCoreHooks).",
+        })),
+      ],
+      "no-restricted-properties": ["error",
+        ...["window", "document", "localStorage", "sessionStorage", "process", "console"].map((property) => ({
+          object: "globalThis",
+          property,
+          message: "lib/jmap/core runs outside the browser and the app: take what it needs as a hook (JmapCoreHooks).",
+        })),
+      ],
     },
   },
   {
