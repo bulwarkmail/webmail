@@ -24,7 +24,7 @@ import {
   CalendarClock,
   ChevronDown,
   Search,
-  Users,
+  Users, UsersGroup,
   SlidersHorizontal,
   LayoutTemplate,
   Upload,
@@ -37,7 +37,7 @@ import {
   ReplyAll,
   Reply,
   Forward,
-  BookUser,
+  
   Lock,
   CloudOff,
   Pencil,
@@ -6254,7 +6254,7 @@ export function EmailComposer({
                       <ComposerToolbarMenuCheckItem checked={dockFromShown} onToggle={() => setShowDockFrom((v) => !v)}>{t('from')}</ComposerToolbarMenuCheckItem>
                     )}
                     {(hasContacts || activeClient?.supportsPrincipals?.()) && (
-                      <ComposerToolbarMenuItem icon={BookUser} onSelect={() => { close(); setShowDirectoryPicker(true); }}>
+                      <ComposerToolbarMenuItem icon={Users} onSelect={() => { close(); setShowDirectoryPicker(true); }}>
                         {tSend('picker_button')}
                       </ComposerToolbarMenuItem>
                     )}
@@ -6288,7 +6288,7 @@ export function EmailComposer({
                   aria-label={tSend('picker_button')}
                   data-testid="composer-directory-picker"
                 >
-                  <BookUser className="w-4 h-4" />
+                  <Users className="w-4 h-4" />
                 </Button>
               )}
               <Button
@@ -7298,7 +7298,7 @@ const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
         >
           {r.group ? (
             <span className="shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-              <Users className="w-3.5 h-3.5 text-primary" aria-hidden />
+              <UsersGroup className="w-3.5 h-3.5 text-primary" aria-hidden />
             </span>
           ) : (
             <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-[0.625rem]" />
@@ -7935,7 +7935,7 @@ export function RecipientChipInput({
                   className="inline-flex items-center gap-1 min-w-0 max-w-[200px]"
                   title={chip.group ? chip.group.members.map(m => m.email).join(', ') : formatChipFull(chip)}
                 >
-                  {chip.group && <Users className="w-3 h-3 shrink-0" aria-hidden />}
+                  {chip.group && <UsersGroup className="w-3 h-3 shrink-0" aria-hidden />}
                   <span className="truncate">{chipDisplay}</span>
                   {/* Screen readers still hear the address the chip no longer shows. */}
                   {!chip.group && chipDisplay !== chip.email && <span className="sr-only">{` (${chip.email})`}</span>}

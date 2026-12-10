@@ -13,7 +13,7 @@ import {
   Settings,
   Sun,
   X,
-  iconForName, Calendar, ListCheck, BookUser, User, Folder,
+  iconForName, Calendar, ListCheck, Users, User, Folder,
 } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -201,7 +201,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
       }
     }
     if ((client?.supportsContacts?.() ?? false) && isFeatureEnabled("contactsEnabled")) {
-      list.push({ id: "go-contacts", group: navigation, icon: BookUser, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
+      list.push({ id: "go-contacts", group: navigation, icon: Users, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
     }
     if ((client?.supportsFiles?.() ?? false) && isFeatureEnabled("filesEnabled")) {
       list.push({ id: "go-files", group: navigation, icon: Folder, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });

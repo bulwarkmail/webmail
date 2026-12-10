@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, BookUser, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus, ArrowUpDown } from "@/components/icons";
+import { Search, Users, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus, ArrowUpDown } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -711,7 +711,7 @@ export function ContactList({
             // or group on screen: each says so, and both offer New and Import.
             <EmptyState
               compact
-              icon={BookUser}
+              icon={Users}
               title={emptyView ? t("empty_view_title") : t("empty_state_title")}
               description={emptyView ? t("empty_view_hint") : t("empty_state_subtitle")}
               actions={

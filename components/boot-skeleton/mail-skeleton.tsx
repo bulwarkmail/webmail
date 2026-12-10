@@ -28,7 +28,7 @@ import {
   RefreshCw,
   Search,
   Settings,
-  Square, PanelLeftClose, PanelLeftOpen, Calendar, BookUser, PenSquare,
+  Square, PanelLeftClose, PanelLeftOpen, Calendar, Users, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
@@ -592,7 +592,7 @@ function MvSidePanelSkeleton() {
         <Calendar className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-contacts:hidden">
-        <BookUser className="h-5 w-5 text-[#1a73e8]" />
+        <Users className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <div className="my-1 h-px w-5 bg-border" />
     </div>

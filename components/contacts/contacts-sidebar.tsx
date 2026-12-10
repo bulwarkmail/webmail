@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { BookUser, Building2, User, Users, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
+import { Users, UsersGroup, Building2, User, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
@@ -318,7 +318,7 @@ export function ContactsSidebar({
           )}
           style={{ paddingBlock: 'var(--density-sidebar-py, 4px)' }}
         >
-          <BookUser className="w-4 h-4 flex-shrink-0" />
+          <Users className="w-4 h-4 flex-shrink-0" />
           <span className="truncate">{t("tabs.all")}</span>
           <span className="ms-auto text-xs text-muted-foreground tabular-nums">
             {individuals.length}
@@ -488,7 +488,7 @@ export function ContactsSidebar({
                 <SidebarRow
                   key={group.id}
                   isActive={isActive}
-                  icon={<Users className="w-4 h-4 flex-shrink-0" />}
+                  icon={<UsersGroup className="w-4 h-4 flex-shrink-0" />}
                   label={groupName}
                   count={memberCount}
                   onSelect={() => onSelectCategory({ groupId: group.id })}

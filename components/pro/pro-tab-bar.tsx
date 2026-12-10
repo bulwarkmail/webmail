@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Calendar, BookUser, Settings, PenSquare, MailOpen, Folder, Search, X, type AppIcon, ListCheck } from "@/components/icons";
+import { Mail, Calendar, Users, Settings, PenSquare, MailOpen, Folder, Search, X, type AppIcon, ListCheck } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useRestoredTabTitles } from "@/hooks/use-restored-tab-titles";
 import { useProTabStore, type ProTab, type ProTabKind, type ProPaneId } from "@/stores/pro-tab-store";
@@ -39,7 +39,7 @@ const TAB_ICONS: Record<ProTabKind, AppIcon> = {
   mail: Mail,
   calendar: Calendar,
   tasks: ListCheck,
-  contacts: BookUser,
+  contacts: Users,
   files: Folder,
   settings: Settings,
   compose: PenSquare,

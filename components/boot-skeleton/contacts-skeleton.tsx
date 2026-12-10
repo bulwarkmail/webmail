@@ -1,4 +1,4 @@
-import { ArrowLeft, Book, BookUser, ChevronDown, Filter, Menu, Plus, Printer, Square, X } from "@/components/icons";
+import { ArrowLeft, Book, Users, ChevronDown, Filter, Menu, Plus, Printer, Square, X } from "@/components/icons";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth } from "./kit";
@@ -89,7 +89,7 @@ function ContactsSidebarSkeleton() {
           className="w-full flex items-center gap-2 px-3 text-sm min-h-8 pointer-coarse:min-h-11 bg-accent text-accent-foreground"
           style={SIDEBAR_ROW_PY}
         >
-          <BookUser className="w-4 h-4 flex-shrink-0" />
+          <Users className="w-4 h-4 flex-shrink-0" />
           <span className="flex items-center h-5 flex-1 min-w-0">
             <Bar className="h-3" w="2.5rem" />
           </span>
@@ -133,7 +133,7 @@ function ContactListToolbarSkeleton({ embedded }: { embedded: boolean }) {
 function EmptyDetailSkeleton() {
   return (
     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-      <BookUser className="w-16 h-16 mb-4 opacity-20" />
+      <Users className="w-16 h-16 mb-4 opacity-20" />
       <span className="flex items-center h-5">
         <Bar className="h-3.5" w="12rem" />
       </span>

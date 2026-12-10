@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, RefreshCw, Loader2, Lock, AlertCircle, CheckSquare, Square, ChevronLeft, ChevronRight, Menu, Users, MapPin, Box, Printer, Building } from "@/components/icons";
+import { Search, RefreshCw, Loader2, Lock, AlertCircle, CheckSquare, Square, ChevronLeft, ChevronRight, Menu, UsersGroup, MapPin, Box, Printer, Building } from "@/components/icons";
 import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function filterDirectoryByType(entries: DirectoryEntry[], filter: Directo
 }
 
 function TypeIcon({ type }: { type: DirectoryEntry["type"] }) {
-  if (type === "group") return <Users className="w-3.5 h-3.5" />;
+  if (type === "group") return <UsersGroup className="w-3.5 h-3.5" />;
   if (type === "location") return <MapPin className="w-3.5 h-3.5" />;
   if (type === "resource") return <Box className="w-3.5 h-3.5" />;
   return null;
@@ -228,7 +228,7 @@ export function DirectoryBrowser({
                   activeType === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {value === "groups" && <Users className="w-3.5 h-3.5" />}
+                {value === "groups" && <UsersGroup className="w-3.5 h-3.5" />}
                 {label}
               </button>
             ))}

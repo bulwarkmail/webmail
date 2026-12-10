@@ -9,7 +9,7 @@ import {
   Puzzle,
   Settings,
   Shield,
-  iconForName, Calendar, ListCheck, BookUser, Filter, Folder,
+  iconForName, Calendar, ListCheck, Users, Filter, Folder,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -174,7 +174,7 @@ export function MvTopBar({
       ? [{ id: "tasks", icon: ListCheck, label: t("tasks"), href: "/tasks" }]
       : []),
     ...((client?.supportsContacts() ?? false) && contactsEnabled
-      ? [{ id: "contacts", icon: BookUser, label: t("contacts"), href: "/contacts" }]
+      ? [{ id: "contacts", icon: Users, label: t("contacts"), href: "/contacts" }]
       : []),
     ...((client?.supportsFiles() ?? false) && filesEnabled
       ? [{ id: "files", icon: Folder, label: t("files"), href: "/files" }]

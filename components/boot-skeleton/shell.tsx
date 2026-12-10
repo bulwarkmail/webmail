@@ -17,7 +17,7 @@ import {
   PenSquare,
   Plus,
   Search,
-  Settings, Calendar, ListCheck, BookUser, UserShield, Folder,
+  Settings, Calendar, ListCheck, Users, UserShield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Circle, SkeletonRegion, type SkeletonSurface } from "./kit";
@@ -53,7 +53,7 @@ const APPS = [
   { id: "mail", icon: Mail },
   { id: "calendar", icon: Calendar },
   { id: "tasks", icon: ListCheck },
-  { id: "contacts", icon: BookUser },
+  { id: "contacts", icon: Users },
   { id: "files", icon: Folder },
 ] as const;
 
