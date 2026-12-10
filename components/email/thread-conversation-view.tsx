@@ -84,6 +84,7 @@ import { useDeviceDetection } from "@/hooks/use-media-query";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
+import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
@@ -170,43 +171,6 @@ export function useConversationExternalContent() {
   };
 
   return { isAllowed, allow, trustSender };
-}
-
-/**
- * Starts the "mark as read" timer for an unread message while it is shown,
- * following the user's mark-as-read delay.
- */
-export function useMarkReadWhenShown(
-  email: Email,
-  shown: boolean,
-  onMarkAsRead?: (emailId: string, read: boolean) => void,
-) {
-  useEffect(() => {
-    if (!shown || !onMarkAsRead || email.keywords?.$seen) {
-      return;
-    }
-
-    const markAsReadDelay = useSettingsStore.getState().markAsReadDelay;
-
-    // Never auto-mark
-    if (markAsReadDelay === -1) {
-      return;
-    }
-
-    // Instant mark
-    if (markAsReadDelay === 0) {
-      onMarkAsRead(email.id, true);
-      return;
-    }
-
-    // Delayed mark
-    const timeout = setTimeout(() => {
-      onMarkAsRead(email.id, true);
-    }, markAsReadDelay);
-
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new handler identity must not restart the timer
-  }, [shown, email.id, email.keywords?.$seen]);
 }
 
 export function ThreadConversationView({

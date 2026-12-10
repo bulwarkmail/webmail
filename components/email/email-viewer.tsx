@@ -194,7 +194,8 @@ import { VerificationCodeChip } from "./verification-code-chip";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
 import { BookingCalendarActions } from "./structured-mail/booking-calendar-actions";
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
-import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent, useMarkReadWhenShown } from "./thread-conversation-view";
+import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent } from "./thread-conversation-view";
+import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import type { TnefAttachment } from "@/lib/tnef";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginActions, useMessageActionTarget, type MessageActionTarget } from "@/components/plugins/plugin-actions";
@@ -2525,56 +2526,8 @@ export function EmailViewer({
   const [dismissedUnsubBanners, setDismissedUnsubBanners] = usePersistedState('dismissed-unsub-banners', () => new Set<string>(), stringSetFormat);
   const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(email?.messageId || ''));
 
-  const autoMarkedEmailRef = useRef<string | null>(null);
-
-  // Reset auto-mark tracking when email changes
-  useEffect(() => {
-    autoMarkedEmailRef.current = null;
-  }, [email?.id]);
-
-  useEffect(() => {
-    // Mark as read when email is viewed, respecting the delay setting
-    if (!email || !onMarkAsRead || noAutomaticActions) {
-      return;
-    }
-
-    // Already read - record that so manual unread toggle won't re-trigger auto-mark
-    if (email.keywords?.$seen) {
-      autoMarkedEmailRef.current = email.id;
-      return;
-    }
-
-    // Don't re-trigger if we already auto-marked this email (user may have toggled it back to unread)
-    if (autoMarkedEmailRef.current === email.id) {
-      return;
-    }
-
-    const markAsReadDelay = useSettingsStore.getState().markAsReadDelay;
-
-    // Never auto-mark
-    if (markAsReadDelay === -1) {
-      return;
-    }
-
-    // Instant mark
-    if (markAsReadDelay === 0) {
-      autoMarkedEmailRef.current = email.id;
-      onMarkAsRead(email.id, true, { automatic: true });
-      return;
-    }
-
-    // Delayed mark
-    const timeout = setTimeout(() => {
-      autoMarkedEmailRef.current = email.id;
-      onMarkAsRead(email.id, true, { automatic: true });
-    }, markAsReadDelay);
-
-    return () => clearTimeout(timeout);
-    // Keyed to email id + $seen only: depending on the whole `email` object
-    // would reset the mark-as-read delay timer whenever any unrelated email
-    // field updates (e.g. a background re-fetch).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.id, email?.keywords?.$seen, onMarkAsRead]);
+  // Mark as read when the message is shown, respecting the delay setting.
+  useMarkReadWhenShown(email, true, noAutomaticActions ? undefined : onMarkAsRead);
 
   // Reset external content permission and quick reply when email changes
   // Initialize allowExternalContent based on externalContentPolicy setting
