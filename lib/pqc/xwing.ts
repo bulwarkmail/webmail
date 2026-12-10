@@ -5,7 +5,9 @@
  *
  * WebCrypto names it `MLKEM768-X25519` (WICG "Modern Algorithms in WebCrypto",
  * via draft-irtf-cfrg-concrete-hybrid-kems, which says it is identical to
- * X-Wing). Chromium 155+ and Node 26.10+ have it; everything else gets
+ * X-Wing). Chromium 155+ (chromestatus feature 5198951632470016, shipping
+ * milestone 155) and Node 26.10+ (Node's WebCrypto docs: hybrid KEMs since
+ * v26.10.0) have it; everything else gets
  * `@noble/post-quantum`, loaded only then. Both give the same bytes: the
  * tests hold each to the draft's vectors and open what the other sealed.
  *
@@ -127,7 +129,12 @@ export const nobleXWing: XWingKem = {
   implementation: 'noble',
   async generate() {
     const seed = crypto.getRandomValues(new Uint8Array(XWING_SEED_BYTES));
-    return nobleXWing.fromSeed(seed);
+    try {
+      return await nobleXWing.fromSeed(seed);
+    } finally {
+      // fromSeed keeps its own copy.
+      seed.fill(0);
+    }
   },
   async fromSeed(seed) {
     checkLength(seed, XWING_SEED_BYTES, 'seed');

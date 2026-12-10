@@ -62,13 +62,13 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('RFC 10
   });
 
   it('verifies the RFC\'s signatures without and with context', async () => {
-    expect(await scheme.verify(b64(composite.pk), message, b64(composite.s))).toBe(true);
+    expect(await scheme.verify(b64(composite.pk), message, b64(composite.s), new Uint8Array(0))).toBe(true);
     expect(await scheme.verify(b64(composite.pk), message, b64(composite.sWithContext), context)).toBe(true);
   });
 
   it('refuses the RFC\'s signatures under the other context', async () => {
     expect(await scheme.verify(b64(composite.pk), message, b64(composite.s), context)).toBe(false);
-    expect(await scheme.verify(b64(composite.pk), message, b64(composite.sWithContext))).toBe(false);
+    expect(await scheme.verify(b64(composite.pk), message, b64(composite.sWithContext), new Uint8Array(0))).toBe(false);
   });
 
   it('signs with the RFC\'s key so that the RFC\'s public key verifies', async () => {

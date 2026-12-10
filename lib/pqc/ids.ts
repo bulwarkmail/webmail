@@ -17,6 +17,29 @@ export const ALG_MLDSA65_ED25519 = 'mldsa65-ed25519';
 export const ALG_XWING = 'xwing';
 
 export type SignatureAlg = typeof ALG_ED25519 | typeof ALG_MLDSA65_ED25519;
+
+/**
+ * What a composite signature is for, passed as RFC 10073's ctx (UTF-8). Every signature names
+ * one, so a signature made for one use never verifies for another. A new use gets a new string,
+ * a changed document format a new version; the bytes of these never change.
+ */
+export const SIGNATURE_CONTEXTS = {
+  directoryKeyring: 'bulwark-directory-keyring-v1',
+  directoryRelease: 'bulwark-directory-release-v1',
+  pluginBundle: 'bulwark-plugin-bundle-v1',
+  privilegedFrameBundle: 'bulwark-privileged-frame-bundle-v1',
+  licence: 'bulwark-licence-v1',
+  desktopUpdateManifest: 'bulwark-desktop-update-manifest-v1',
+} as const;
+
+export type SignatureContext = (typeof SIGNATURE_CONTEXTS)[keyof typeof SIGNATURE_CONTEXTS];
+
+const KNOWN_CONTEXTS: ReadonlySet<string> = new Set(Object.values(SIGNATURE_CONTEXTS));
+
+export function isSignatureContext(value: unknown): value is SignatureContext {
+  return typeof value === 'string' && KNOWN_CONTEXTS.has(value);
+}
+
 export type SealAlg = typeof ALG_P256_AESGCM | typeof ALG_XWING;
 
 /** Version of the sealed format below. Version 1 had no version field. */

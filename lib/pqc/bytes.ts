@@ -6,10 +6,18 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Throws on anything that isn't base64. */
+const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+/**
+ * Canonical standard base64 only (RFC 4648 section 4): padding present, no whitespace or other
+ * characters, and no stray bits in the last character, so every byte string has exactly one
+ * text. Throws on anything else, where `atob` would have taken it.
+ */
 export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  if (typeof text !== 'string') throw new TypeError('Expected base64 text');
+  if (typeof text !== 'string' || !CANONICAL_BASE64.test(text)) throw new TypeError('Expected canonical base64');
   const binary = atob(text);
+  // Unused bits in the last character must be zero: re-encoding gives the same text.
+  if (btoa(binary) !== text) throw new TypeError('Expected canonical base64');
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;

@@ -12,6 +12,18 @@
  * A signature is valid only when both halves verify. ML-DSA signs hedged
  * (fresh randomness with every signature), pure, as BSI TR-02102-1 prefers.
  *
+ * Every Bulwark signature names its use: `context` is one of SIGNATURE_CONTEXTS
+ * (lib/pqc/ids.ts), as UTF-8, and there is no default. RFC 10073's ctx carries
+ * it into M', so a signature made for one use doesn't verify for another.
+ *
+ * The Ed25519 half verifies strictly (RFC 8032 section 5.1.7 with canonical
+ * encodings), the same on every runtime: A and R must decode with y < p (and
+ * not x = 0 with the sign bit set), neither may be of small order, S must be
+ * below the group order L, and [8][S]B = [8]R + [8][k]A must hold. Runtimes'
+ * own Ed25519 verifiers differ on exactly these inputs (Node 22's accepts the
+ * identity key, Node 26's refuses it), so this half always verifies with
+ * @noble/curves under these rules, and WebCrypto only signs.
+ *
  * WebCrypto first (Node 24.7+, Chromium 155+ for ML-DSA; Ed25519 nearly
  * everywhere), `@noble/post-quantum` and `@noble/curves` for whichever half the
  * runtime lacks. Node's WebCrypto is OpenSSL, the same code `node:crypto`
@@ -20,7 +32,7 @@
  */
 
 import { buffer, concatBytes, subtle, utf8 } from './bytes';
-import { ALG_MLDSA65_ED25519 } from './ids';
+import { ALG_MLDSA65_ED25519, isSignatureContext, type SignatureContext } from './ids';
 
 export const COMPOSITE_ALG = ALG_MLDSA65_ED25519;
 const MLDSA_PUBLIC_KEY_BYTES = 1952;
@@ -85,29 +97,17 @@ export const nativeMlDsa65: SignatureHalf = {
 /** RFC 8410 PKCS#8 wrapping of a raw Ed25519 private key: WebCrypto has no raw private import. */
 const ED25519_PKCS8_PREFIX = new Uint8Array([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20]);
 
-async function ed25519PrivateKey(secret: Uint8Array, extractable: boolean): Promise<CryptoKey> {
-  return modern().importKey('pkcs8', concatBytes(ED25519_PKCS8_PREFIX, secret), { name: 'Ed25519' }, extractable, ['sign']);
-}
-
-function fromBase64Url(text: string): Uint8Array {
-  const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
+/** Ed25519 signing is deterministic, so WebCrypto's signature is the same bytes as noble's. */
 export const nativeEd25519: SignatureHalf = {
   implementation: 'native',
   async publicKey(secret) {
-    const jwk = await modern().exportKey('jwk', await ed25519PrivateKey(secret, true)) as unknown as JsonWebKey;
-    return fromBase64Url(jwk.x ?? '');
+    return (await nobleEd()).getPublicKey(secret);
   },
   async sign(secret, message) {
-    return new Uint8Array(await modern().sign({ name: 'Ed25519' }, await ed25519PrivateKey(secret, false), buffer(message)));
+    const key = await modern().importKey('pkcs8', concatBytes(ED25519_PKCS8_PREFIX, secret), { name: 'Ed25519' }, false, ['sign']);
+    return new Uint8Array(await modern().sign({ name: 'Ed25519' }, key, buffer(message)));
   },
-  async verify(publicKey, message, signature) {
-    const key = await modern().importKey('raw', buffer(publicKey), { name: 'Ed25519' }, false, ['verify']);
-    return modern().verify({ name: 'Ed25519' }, key, buffer(signature), buffer(message));
-  },
+  verify: (publicKey, message, signature) => verifyEd25519Strict(publicKey, message, signature),
 };
 
 let nobleMlDsaModule: Promise<typeof import('@noble/post-quantum/ml-dsa.js')> | null = null;
@@ -158,14 +158,32 @@ export const nobleEd25519: SignatureHalf = {
   async sign(secret, message) {
     return (await nobleEd()).sign(message, secret);
   },
-  async verify(publicKey, message, signature) {
-    try {
-      return (await nobleEd()).verify(signature, message, publicKey);
-    } catch {
-      return false;
-    }
-  },
+  verify: (publicKey, message, signature) => verifyEd25519Strict(publicKey, message, signature),
 };
+
+/** A public key a composite may carry: canonical, on the curve, not of small order. */
+async function ed25519KeyAcceptable(publicKey: Uint8Array): Promise<boolean> {
+  try {
+    return !(await nobleEd()).Point.fromBytes(publicKey, false).isSmallOrder();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The rules in the comment at the top. noble with `zip215: false` refuses non-canonical A and R,
+ * S >= L and a small-order A and checks the cofactored equation; a small-order R is refused here.
+ */
+export async function verifyEd25519Strict(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array): Promise<boolean> {
+  if (publicKey.length !== ED25519_BYTES || signature.length !== ED25519_SIGNATURE_BYTES) return false;
+  try {
+    const ed = await nobleEd();
+    if (ed.Point.fromBytes(signature.subarray(0, ED25519_BYTES), false).isSmallOrder()) return false;
+    return ed.verify(signature, message, publicKey, { zip215: false });
+  } catch {
+    return false;
+  }
+}
 
 /** M' of RFC 10073 §3.2. */
 async function messageRepresentative(message: Uint8Array, context: Uint8Array): Promise<Uint8Array> {
@@ -186,7 +204,7 @@ export function compositeWith(halves: CompositeHalves) {
       const [mldsa, ed] = await Promise.all([halves.mldsa.publicKey(secretKey.subarray(0, 32)), halves.ed25519.publicKey(secretKey.subarray(32))]);
       return concatBytes(mldsa, ed);
     },
-    async sign(secretKey: Uint8Array, message: Uint8Array, context: Uint8Array = new Uint8Array(0)): Promise<Uint8Array> {
+    async sign(secretKey: Uint8Array, message: Uint8Array, context: Uint8Array): Promise<Uint8Array> {
       if (!isBytes(secretKey) || secretKey.length !== COMPOSITE_SECRET_KEY_BYTES) throw new Error('A composite secret key is 64 bytes');
       const m = await messageRepresentative(message, context);
       const [mldsa, ed] = await Promise.all([
@@ -197,7 +215,7 @@ export function compositeWith(halves: CompositeHalves) {
       return concatBytes(mldsa, ed);
     },
     /** True only when both halves verify. Wrong lengths, a long context or any error: false. */
-    async verify(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context: Uint8Array = new Uint8Array(0)): Promise<boolean> {
+    async verify(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context: Uint8Array): Promise<boolean> {
       if (!isBytes(publicKey) || publicKey.length !== COMPOSITE_PUBLIC_KEY_BYTES) return false;
       if (!isBytes(signature) || signature.length !== COMPOSITE_SIGNATURE_BYTES) return false;
       if (!isBytes(context) || context.length > 255) return false;
@@ -242,7 +260,7 @@ export function loadCompositeHalves(): Promise<CompositeHalves> {
   return halves;
 }
 
-/** A new key pair. Both halves come from fresh randomness, never from another key (RFC 10073 §3.1). */
+/** A new key pair. Both halves come from fresh randomness, never from another key (RFC 10073 section 3.1). */
 export async function generateCompositeKeyPair(): Promise<{ publicKey: Uint8Array; secretKey: Uint8Array }> {
   const secretKey = crypto.getRandomValues(new Uint8Array(COMPOSITE_SECRET_KEY_BYTES));
   return { publicKey: await compositePublicKey(secretKey), secretKey };
@@ -252,10 +270,24 @@ export async function compositePublicKey(secretKey: Uint8Array): Promise<Uint8Ar
   return compositeWith(await loadCompositeHalves()).publicKey(secretKey);
 }
 
-export async function signComposite(secretKey: Uint8Array, message: Uint8Array, context?: Uint8Array): Promise<Uint8Array> {
-  return compositeWith(await loadCompositeHalves()).sign(secretKey, message, context);
+/**
+ * Whether a composite public key may be pinned or trusted: the right length, and an Ed25519
+ * half that is canonical and not of small order. Any 1952 bytes are an ML-DSA-65 public key.
+ */
+export async function isAcceptableCompositePublicKey(publicKey: Uint8Array): Promise<boolean> {
+  if (!isBytes(publicKey) || publicKey.length !== COMPOSITE_PUBLIC_KEY_BYTES) return false;
+  return ed25519KeyAcceptable(publicKey.subarray(MLDSA_PUBLIC_KEY_BYTES));
 }
 
-export async function verifyComposite(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context?: Uint8Array): Promise<boolean> {
-  return compositeWith(await loadCompositeHalves()).verify(publicKey, message, signature, context);
+/** Signs for one use. Throws for a context that isn't one of SIGNATURE_CONTEXTS. */
+export async function signComposite(secretKey: Uint8Array, message: Uint8Array, context: SignatureContext): Promise<Uint8Array> {
+  if (!isSignatureContext(context)) throw new TypeError('A signature needs one of the contexts in SIGNATURE_CONTEXTS');
+  return compositeWith(await loadCompositeHalves()).sign(secretKey, message, utf8(context));
+}
+
+/** False for a context that isn't one of SIGNATURE_CONTEXTS, a key that isn't acceptable, and every failure. */
+export async function verifyComposite(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context: SignatureContext): Promise<boolean> {
+  if (!isSignatureContext(context)) return false;
+  if (!(await isAcceptableCompositePublicKey(publicKey))) return false;
+  return compositeWith(await loadCompositeHalves()).verify(publicKey, message, signature, utf8(context));
 }

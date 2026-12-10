@@ -96,7 +96,7 @@ describe.each(KEMS.map((kem) => [kem.implementation, kem] as const))('refused, %
     await expect(recipient.open({ ...box, ct: b64(zeroedMlKem) }, PURPOSE)).rejects.toBeInstanceOf(SealOpenError);
   });
 
-  it('the algorithm or version changed in the header', async () => {
+  it('a changed version or algorithm is refused before anything is decrypted (bulwark-vectors checks that the tag covers them)', async () => {
     const { recipient, box } = await setup;
     await expect(recipient.open({ ...box, alg: 'p256-aesgcm' } as unknown as SealedBox, PURPOSE)).rejects.toBeInstanceOf(SealOpenError);
     await expect(recipient.open({ ...box, v: 1 } as unknown as SealedBox, PURPOSE)).rejects.toBeInstanceOf(SealOpenError);

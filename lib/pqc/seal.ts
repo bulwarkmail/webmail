@@ -7,6 +7,17 @@
  *   header  = 0x02 || len("xwing") || "xwing" || ct
  *   data    = AES-256-GCM(key, iv = 12 random bytes, aad = header, plaintext)
  *
+ * The value is `{ "v": 2, "alg": "xwing", "ct", "iv", "data" }`, each of the
+ * three in canonical standard base64 (RFC 4648 section 4: padded, no
+ * whitespace, no stray bits); a reader refuses any other text for the same
+ * bytes. A failed decapsulation (an X25519 half of low order, say) is a failed
+ * open, like a failed tag.
+ *
+ * A reader that meets a `v` or `alg` it doesn't know leaves the value alone: it
+ * isn't a failed open, and whoever stores the value keeps it (SealOpenError's
+ * `unknownFormat`). Only a value of a known version that fails under a key the
+ * reader holds counts as failed.
+ *
  * The purpose (one per use, such as `bulwark-app-lock-seal-v2`) keeps a value
  * sealed for one use from opening in another. The recipient's whole public
  * key is in the key derivation, the version, algorithm and KEM ciphertext are
@@ -37,9 +48,12 @@ export interface SealRecipient {
   open(box: SealedBox, purpose: SealPurpose): Promise<Uint8Array>;
 }
 
-/** Thrown for anything that doesn't open: wrong key, changed bytes, an unknown version or algorithm. */
+/**
+ * Thrown for anything that doesn't open. `unknownFormat`: a version or algorithm this reader
+ * doesn't know, which a later build may still open, so it isn't a failure of the value.
+ */
 export class SealOpenError extends Error {
-  constructor(message = 'The sealed value could not be opened') {
+  constructor(message = 'The sealed value could not be opened', readonly unknownFormat = false) {
     super(message);
     this.name = 'SealOpenError';
   }
@@ -62,8 +76,12 @@ async function aesKey(sharedSecret: Uint8Array, purpose: SealPurpose, publicKey:
 export function sealerFor(kem: XWingKem) {
   async function seal(publicKey: Uint8Array, purpose: SealPurpose, plaintext: Uint8Array): Promise<SealedBox> {
     const { cipherText, sharedSecret } = await kem.encapsulate(publicKey);
-    const key = await aesKey(sharedSecret, purpose, publicKey, 'encrypt');
-    sharedSecret.fill(0);
+    let key: CryptoKey;
+    try {
+      key = await aesKey(sharedSecret, purpose, publicKey, 'encrypt');
+    } finally {
+      sharedSecret.fill(0);
+    }
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const data = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: buffer(header(cipherText)) }, key, buffer(plaintext)));
     return { v: SEAL_VERSION, alg: ALG_XWING, ct: toBase64(cipherText), iv: toBase64(iv), data: toBase64(data) };
@@ -75,7 +93,7 @@ export function sealerFor(kem: XWingKem) {
       publicKey,
       async open(box, purpose) {
         // The version and algorithm are in the tag as well; this only refuses early.
-        if (!isSealedBox(box)) throw new SealOpenError('Not an X-Wing sealed value');
+        if (!isSealedBox(box)) throw new SealOpenError('Not an X-Wing sealed value', true);
         let cipherText: Uint8Array;
         let iv: Uint8Array;
         let data: Uint8Array;
@@ -84,16 +102,20 @@ export function sealerFor(kem: XWingKem) {
           iv = fromBase64(box.iv);
           data = fromBase64(box.data);
         } catch {
-          throw new SealOpenError('The sealed value is not base64');
+          throw new SealOpenError('The sealed value is not canonical base64');
         }
         if (cipherText.length !== XWING_CIPHERTEXT_BYTES || iv.length !== IV_BYTES) throw new SealOpenError('The sealed value has the wrong length');
+        let sharedSecret: Uint8Array | null = null;
         try {
-          const sharedSecret = await kem.decapsulate(privateKey, cipherText);
+          // A decapsulation that throws (noble and native refuse a low-order X25519 half) is a failed open.
+          sharedSecret = await kem.decapsulate(privateKey, cipherText);
           const key = await aesKey(sharedSecret, purpose, publicKey, 'decrypt');
           sharedSecret.fill(0);
           return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: buffer(iv), additionalData: buffer(header(cipherText)) }, key, buffer(data)));
         } catch {
           throw new SealOpenError();
+        } finally {
+          sharedSecret?.fill(0);
         }
       },
     };

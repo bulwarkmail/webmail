@@ -86,13 +86,19 @@ test("the standards' vectors, on every implementation this browser has", async (
     for (const [index, mix] of mixes.entries()) {
       const scheme = pqc.compositeWith(mix);
       if (pqc.toHex(await scheme.publicKey(pqc.b64(tc.sk))) !== pqc.toHex(pqc.b64(tc.pk))) out.push(`composite ${index}: public key`);
-      if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s)))) out.push(`composite ${index}: s`);
+      if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s), new Uint8Array(0)))) out.push(`composite ${index}: s`);
       if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.sWithContext), pqc.b64(composite.ctx)))) out.push(`composite ${index}: sWithContext`);
       if (await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s), pqc.b64(composite.ctx))) out.push(`composite ${index}: accepted under the wrong context`);
       const own = bulwarkComposite;
       if (pqc.toHex(await scheme.publicKey(pqc.hex(own.secretKey))) !== own.publicKey) out.push(`Bulwark composite ${index}: public key`);
-      if (!(await scheme.verify(pqc.hex(own.publicKey), pqc.hex(own.message), pqc.hex(own.signature)))) out.push(`Bulwark composite ${index}: signature`);
-      if (!(await scheme.verify(pqc.hex(own.publicKey), pqc.hex(own.message), pqc.hex(own.signatureWithContext), pqc.hex(own.context)))) out.push(`Bulwark composite ${index}: signatureWithContext`);
+      const utf8 = (text: string) => new TextEncoder().encode(text);
+      if (!(await scheme.verify(pqc.hex(own.publicKey), pqc.hex(own.message), pqc.hex(own.signature), utf8(own.context)))) out.push(`Bulwark composite ${index}: signature`);
+      for (const entry of own.mustFail.filter((e: { context: string }) => e.context !== '' && !e.context.endsWith('-v2'))) {
+        if (await scheme.verify(pqc.hex(entry.publicKey), pqc.hex(entry.message), pqc.hex(entry.signature), utf8(entry.context))) out.push(`Bulwark composite ${index} took: ${entry.name}`);
+      }
+      for (const entry of own.ed25519MustFail) {
+        if (await mix.ed25519.verify(pqc.hex(entry.publicKey), pqc.hex(entry.message), pqc.hex(entry.signature), new Uint8Array(0))) out.push(`Ed25519 ${index} took: ${entry.name}`);
+      }
     }
     for (const sealer of [pqc.sealers.noble, ...((await pqc.loadXWing()).implementation === "native" ? [pqc.sealers.native] : [])]) {
       for (const vector of bulwarkSeal.vectors) {
@@ -100,6 +106,11 @@ test("the standards' vectors, on every implementation this browser has", async (
         if (pqc.toHex(recipient.publicKey) !== vector.publicKey) out.push(`Bulwark seal ${vector.name}: public key`);
         const opened = await recipient.open(vector.box, vector.purpose).then(pqc.toHex, () => null);
         if (opened !== vector.plaintext) out.push(`Bulwark seal ${vector.name}: box`);
+      }
+      for (const entry of bulwarkSeal.mustFail) {
+        const recipient = await sealer.recipientFromSeed(pqc.hex(entry.seed));
+        const unknown = await recipient.open(entry.box, entry.purpose).then(() => 'opened', (error: { unknownFormat?: boolean }) => error.unknownFormat);
+        if (unknown !== false) out.push(`Bulwark seal must fail: ${entry.name} (${unknown})`);
       }
     }
     return out;
@@ -137,14 +148,15 @@ test("native and noble seal for and sign for each other", async ({ page, browser
       const verifier = pqc.compositeWith(pqc.halves[to]);
       const publicKey = await verifier.publicKey(secret);
       if (pqc.toHex(publicKey) !== pqc.toHex(await signer.publicKey(secret))) out.push(`${from} and ${to} derive different public keys`);
-      const signature = await signer.sign(secret, message);
-      if (!(await verifier.verify(publicKey, message, signature))) out.push(`${from} signed, ${to} refused`);
+      const ctx = new TextEncoder().encode("bulwark-plugin-bundle-v1");
+      const signature = await signer.sign(secret, message, ctx);
+      if (!(await verifier.verify(publicKey, message, signature, ctx))) out.push(`${from} signed, ${to} refused`);
       const noMlDsa = new Uint8Array(signature);
       noMlDsa.fill(0, 0, 3309);
-      if (await verifier.verify(publicKey, message, noMlDsa)) out.push(`${to} accepted the Ed25519 half alone`);
+      if (await verifier.verify(publicKey, message, noMlDsa, ctx)) out.push(`${to} accepted the Ed25519 half alone`);
       const noEd = new Uint8Array(signature);
       noEd.fill(0, 3309);
-      if (await verifier.verify(publicKey, message, noEd)) out.push(`${to} accepted the ML-DSA half alone`);
+      if (await verifier.verify(publicKey, message, noEd, ctx)) out.push(`${to} accepted the ML-DSA half alone`);
     }
     return out;
   });
@@ -198,9 +210,10 @@ test("timings at a throttled CPU (printed)", async ({ page, browserName }, testI
         const scheme = pqc.compositeWith(pqc.halves[name]);
         const secret = crypto.getRandomValues(new Uint8Array(64));
         const publicKey = await scheme.publicKey(secret);
-        const signature = await scheme.sign(secret, plain);
-        out[`${name} composite sign`] = await pqc.time(10, () => scheme.sign(secret, plain));
-        out[`${name} composite verify`] = await pqc.time(15, () => scheme.verify(publicKey, plain, signature));
+        const ctx = new TextEncoder().encode("bulwark-plugin-bundle-v1");
+        const signature = await scheme.sign(secret, plain, ctx);
+        out[`${name} composite sign`] = await pqc.time(10, () => scheme.sign(secret, plain, ctx));
+        out[`${name} composite verify`] = await pqc.time(15, () => scheme.verify(publicKey, plain, signature, ctx));
       }
       // The window handover as a pop-out runs it with the browser's own choice of implementation.
       out["handover: request keys (P-256 + X-Wing)"] = await pqc.time(15, () => pqc.popout.createSessionOpener());
