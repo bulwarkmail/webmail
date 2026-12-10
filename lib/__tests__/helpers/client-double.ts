@@ -7,7 +7,7 @@
 // parseEmailBlob and getEmailAttachments exist only when passed, as on a
 // server without them.
 import { vi, type Mock } from 'vitest';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { ClientFeature, IJMAPClient } from '@/lib/jmap/client-interface';
 
 type Method = (...args: never[]) => unknown;
 type SyncKey = { [K in keyof IJMAPClient]-?: NonNullable<IJMAPClient[K]> extends (...args: never[]) => Promise<unknown> ? never : K }[keyof IJMAPClient];
@@ -30,7 +30,8 @@ const SYNC_DEFAULTS: Record<SyncKey, () => unknown> = {
   updateBasicAuth: () => undefined,
   getAccountId: () => 'me',
   getUsername: () => 'me@example.com',
-  getClientKind: () => 'jmap',
+  getClientKind: () => 'server',
+  hasClientFeature: () => false,
   getBasicPassword: () => null,
   isOfflineOnly: () => false,
   getSessionSnapshot: () => undefined,
@@ -169,6 +170,13 @@ const ASYNC_KEYS: Record<AsyncKey, true> = {
   verifyPushSubscription: true,
 };
 
+/** The method behind each feature a client may not offer. */
+const FEATURE_METHODS: Record<ClientFeature, OptionalKey> = {
+  emailChanges: 'getEmailChanges',
+  listAttachments: 'getEmailAttachments',
+  parseEmailBlob: 'parseEmailBlob',
+};
+
 /** The getAllMailboxesWithState mocks made from getAllMailboxes. */
 const DERIVED = new WeakSet<object>();
 
@@ -182,6 +190,10 @@ export function makeClientDouble(overrides: ClientOverrides = {}): ClientDouble 
   }
   for (const [key, value] of Object.entries(overrides)) {
     double[key] = typeof value === 'function' && !vi.isMockFunction(value) ? vi.fn(value as Method) : value;
+  }
+  // A feature is offered exactly when the test passed its method.
+  if (!('hasClientFeature' in overrides)) {
+    double.hasClientFeature = vi.fn((feature: ClientFeature) => typeof double[FEATURE_METHODS[feature]] === 'function');
   }
   // As on the real client: the folder list with its states is getAllMailboxes
   // plus the states, so a test that only gives the folders also covers it
