@@ -243,6 +243,24 @@ describe.each([
   });
 });
 
+describe("a list row's Reply, Reply all and Forward", () => {
+  it.each([
+    ['onReply', 'reply'],
+    ['onReplyAll', 'replyAll'],
+    ['onForward', 'forward'],
+  ])('%s answers that row, not the message open beside it', async (handler, mode) => {
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { (seen.list![handler] as (e: Email) => void)(m2); });
+    const node = await composer();
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'));
+    expect(node.dataset.mode).toBe(mode);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m2');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m2');
+  });
+});
+
 describe('the phone conversation', () => {
   beforeEach(() => {
     device.current = { isMobile: true, isCompact: false };

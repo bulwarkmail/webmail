@@ -3461,31 +3461,31 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return true;
   };
 
-  const handleReply = async (draftText?: string) => {
+  const handleReply = async (draftText?: string, email: Email | null = selectedEmail) => {
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     // Only a string is text to start with: a click event handed on by a
     // button skipped the reply draft (compose-p3-3).
     if (typeof draftText !== 'string') draftText = undefined;
-    if (!draftText && await resumeReplyDraft(selectedEmail, composerWasOpen)) return;
-    if (selectedEmail) {
-      const formerSelected = { ...selectedEmail };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReply.transform(selectedEmail);
+    if (!draftText && await resumeReplyDraft(email, composerWasOpen)) return;
+    if (email) {
+      const formerSelected = { ...email };
+      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReply.transform(email);
       selectEmail(enrichedEmail);
       const ok = await emailHooks.onBeforeReply.intercept({
-        originalEmailId: selectedEmail.id,
-        originalEmail: emailToReadView(selectedEmail),
+        originalEmailId: email.id,
+        originalEmail: emailToReadView(email),
         mode: 'reply' as const,
       });
       if (!ok){ 
         selectEmail(formerSelected);
         return;
       }
-      await prepareComposerQuoteHeader(selectedEmail, 'reply');
+      await prepareComposerQuoteHeader(email, 'reply');
     } else {
       setComposerQuoteHeader(null);
     }
-    await withComposeGate('reply', { source: selectedEmail, body: draftText || '' }, () => {
+    await withComposeGate('reply', { source: email, body: draftText || '' }, () => {
       startFreshComposerSession();
       setComposerDraftText(draftText || "");
       setComposerMode('reply');
@@ -3947,32 +3947,32 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
 
-  const handleReplyAll = async (draftText?: string) => {
+  const handleReplyAll = async (draftText?: string, email: Email | null = selectedEmail) => {
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     // Only a string is text to start with: the reader's Reply all handed on
     // its click event, which skipped the reply draft (compose-p3-3).
     if (typeof draftText !== 'string') draftText = undefined;
-    if (!draftText && await resumeReplyDraft(selectedEmail, composerWasOpen, 'replyAll')) return;
-    if (selectedEmail) {
-      const formerSelected = { ...selectedEmail };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReplyAll.transform(selectedEmail);
+    if (!draftText && await resumeReplyDraft(email, composerWasOpen, 'replyAll')) return;
+    if (email) {
+      const formerSelected = { ...email };
+      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReplyAll.transform(email);
       selectEmail(enrichedEmail);
       const ok = await emailHooks.onBeforeReplyAll.intercept({
-        originalEmailId: selectedEmail.id,
-        originalEmail: emailToReadView(selectedEmail),
+        originalEmailId: email.id,
+        originalEmail: emailToReadView(email),
         mode: 'reply-all' as const,
       });
       if (!ok) {
         selectEmail(formerSelected);
         return;
       }
-      await prepareComposerQuoteHeader(selectedEmail, 'replyAll');
+      await prepareComposerQuoteHeader(email, 'replyAll');
     } else {
       setComposerQuoteHeader(null);
     }
     const text = typeof draftText === 'string' ? draftText : '';
-    await withComposeGate('replyAll', { source: selectedEmail, ...(text ? { body: text } : {}) }, () => {
+    await withComposeGate('replyAll', { source: email, ...(text ? { body: text } : {}) }, () => {
       startFreshComposerSession();
       setComposerDraftText(text);
       setComposerMode('replyAll');
@@ -4044,26 +4044,26 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   replyHandlersRef.current = { reply: () => void handleReply(), replyAll: () => void handleReplyAll() };
 
-  const handleForward = async () => {
+  const handleForward = async (email: Email | null = selectedEmail) => {
     await closeOpenComposer();
-    if (selectedEmail) {
-      const formerSelected = { ...selectedEmail };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToForward.transform(selectedEmail);
+    if (email) {
+      const formerSelected = { ...email };
+      const enrichedEmail = await emailHooks.onBeforeComposeOpenToForward.transform(email);
       selectEmail(enrichedEmail);
       const ok = await emailHooks.onBeforeForward.intercept({
-        originalEmailId: selectedEmail.id,
-        originalEmail: emailToReadView(selectedEmail),
+        originalEmailId: email.id,
+        originalEmail: emailToReadView(email),
         mode: 'forward' as const,
       });
       if (!ok) {
         selectEmail(formerSelected);
         return;
       }
-      await prepareComposerQuoteHeader(selectedEmail, 'forward');
+      await prepareComposerQuoteHeader(email, 'forward');
     } else {
       setComposerQuoteHeader(null);
     }
-    await withComposeGate('forward', { source: selectedEmail }, () => {
+    await withComposeGate('forward', { source: email }, () => {
       startFreshComposerSession();
       setComposerMode('forward');
       setShowComposer(true);
@@ -7217,17 +7217,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 onOpenConversation={handleOpenConversation}
                 conversationInReader={paneConversationView}
                 // Context menu handlers
+                // The row's message, passed on: this render's selectedEmail is
+                // still the one open before selectEmail.
                 onReply={(email) => {
                   selectEmail(email);
-                  handleReply();
+                  void handleReply(undefined, email);
                 }}
                 onReplyAll={(email) => {
                   selectEmail(email);
-                  handleReplyAll();
+                  void handleReplyAll(undefined, email);
                 }}
                 onForward={(email) => {
                   selectEmail(email);
-                  handleForward();
+                  void handleForward(email);
                 }}
                 onForwardAsAttachment={(email) => {
                   selectEmail(email);
@@ -7475,7 +7477,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     isLoading={!selectionTakesReader && (isLoadingEmail || deepLinkPane !== null)}
                     onReply={handleReply}
                     onReplyAll={handleReplyAll}
-                    onForward={handleForward}
+                    // Some of its buttons hand on their click event.
+                    onForward={() => handleForward()}
                     onForwardAsAttachment={handleForwardAsAttachment}
                     onDelete={() => handleDelete()}
                     onDeleteConversation={selectedEmail && selectedRowEmails.length > 1 ? () => {
