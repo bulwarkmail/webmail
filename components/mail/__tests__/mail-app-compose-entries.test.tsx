@@ -261,6 +261,61 @@ describe("a list row's Reply, Reply all and Forward", () => {
   });
 });
 
+describe("a row's Reply where the row's message has a reply draft", () => {
+  it.each([
+    ['onReply'],
+    ['onReplyAll'],
+  ])('%s opens that draft, as Reply on the open message does', async (handler) => {
+    // m2 answered by the saved draft d2, while m1 is open in the reader.
+    const m2 = { ...message('m2', 20), messageId: '<m2@example.org>' } as Email;
+    const d2 = {
+      ...message('d2', 25), threadId: 't-m2', subject: 'Re: Subject m2', inReplyTo: ['<m2@example.org>'],
+      keywords: { $draft: true, $seen: true }, mailboxIds: { drafts: true },
+    } as unknown as Email;
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.getThread = vi.fn(async (threadId: string) => (threadId === 't-m2' ? { id: threadId, emailIds: ['m2', 'd2'] } : null));
+    client.getSomeEmails = vi.fn(async () => [m2, d2]);
+    useEmailStore.setState({ emails: [message('m1', 30), m2] } as never);
+    render(<MailApp />);
+    await viewer();
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await composer();
+    await waitFor(() => expect((seen.composer?.initialData as { draftId?: string } | null)?.draftId).toBe('d2'));
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m2');
+  });
+});
+
+describe('a plugin that enriches the message replied to', () => {
+  it('hands the enriched message on to the next plugins, from the reader as from a conversation', async () => {
+    emailHooks.onBeforeComposeOpenToReply.register('test', (email: Email) => ({ ...email, subject: 'Enriched subject' }));
+    const before = vi.fn(() => undefined);
+    emailHooks.onBeforeCompose.register('test', before);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    expect(before).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining('Enriched subject') }));
+    expect(useEmailStore.getState().selectedEmail?.subject).toBe('Enriched subject');
+  });
+});
+
+describe('a plugin that stops a reply', () => {
+  it.each([
+    ['onReply', 'onBeforeReply'],
+    ['onReplyAll', 'onBeforeReplyAll'],
+    ['onForward', 'onBeforeForward'],
+  ] as const)("leaves the open message open after a row's %s", async (handler, hook) => {
+    emailHooks[hook].register('test', () => false);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByTestId('composer')).not.toBeInTheDocument();
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+  });
+});
+
 describe('a composer opened after a reply with text was sent', () => {
   beforeEach(() => {
     useEmailStore.setState({
@@ -344,6 +399,10 @@ describe('the phone conversation', () => {
     expect(veto).toHaveBeenCalledWith(expect.objectContaining({ originalEmailId: 'm1', mode }));
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(screen.queryByTestId('composer')).not.toBeInTheDocument();
+    // As before the press: nothing open behind the conversation, which stays on screen.
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+    expect(screen.getByTestId('conversation')).toBeInTheDocument();
+    expect(useUIStore.getState().activeView).toBe('viewer');
   });
 
   it('goes back to the list from the conversation', async () => {

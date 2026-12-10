@@ -2458,17 +2458,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const viewTrashIds = () => new Set(mailboxesInView(useEmailStore.getState()).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
 
   // Reply on a message with a reply draft opens that draft (compose-p2-6).
-  // After a composer closed (it may have saved that very draft under a new
-  // id) the drafts are read fresh.
-  const resumeReplyDraft = async (open: Email | null, composerWasOpen: boolean, mode: 'reply' | 'replyAll' = 'reply'): Promise<boolean> => {
+  // The open message's draft is known (replyDraft). `readFresh`: after a
+  // composer closed (it may have saved that very draft under a new id), and
+  // for a message that isn't the open one (a row's menu, a conversation's
+  // message), the drafts are read fresh. The message is opened first, so the
+  // draft docks under it.
+  const resumeReplyDraft = async (open: Email | null, readFresh: boolean, mode: 'reply' | 'replyAll' = 'reply'): Promise<boolean> => {
     if (!client || !open || open.keywords?.$draft || isScheduledView) return false;
     let found = replyDraft?.emailId === open.id ? replyDraft : null;
     // A phone's conversation holds its drafts in full.
     const phoneConversation = isMobile && conversationEmails.some((e) => e.id === open.id);
-    if (composerWasOpen || phoneConversation) {
+    if (readFresh || phoneConversation) {
       const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(open, client);
       if (!threadClient) return false;
-      const drafts = phoneConversation && !composerWasOpen
+      const drafts = phoneConversation && !readFresh
         ? conversationEmails
         : await threadDrafts(threadClient, open.threadId, accountId).catch(() => []);
       const draft = await findReplyDraft(drafts, open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
@@ -2478,39 +2481,59 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       } : null;
     }
     if (!found || discardingDraftIdsRef.current.has(found.draft.id)) return false;
+    const shown = useEmailStore.getState().selectedEmail;
+    if (!shown || emailKeyFor(shown) !== emailKeyFor(open)) selectEmail(open);
     await handleEditDraft(found.draft, found.source, { underMessage: true, replyAllTo: mode === 'replyAll' ? open : undefined });
     return true;
   };
 
-  // Reply, Reply all and Forward on `email`: plugins enrich it and may stop
-  // it (REPLY_HOOKS), its quote header is built, then onBeforeCompose has its
-  // say. A reply with no text of its own opens the reply draft saved for the
-  // message instead (compose-p2-6).
+  // Reply, Reply all and Forward on `email`, from every place that offers
+  // them: the reader's buttons, the keys, the palette, a plugin's or a
+  // notification's reply (the open message), a list row's menu (the row's
+  // message), the phone conversation and the reading pane's conversation
+  // cards (a message of the open conversation). Plugins enrich the message
+  // and may stop it (REPLY_HOOKS), its quote header is built, then
+  // onBeforeCompose has its say.
+  //
+  // Who selects: this function, never the caller. The message goes into the
+  // reader as plugins enriched it, so the reader and the reply docked under
+  // it show the message being answered, and its quote header and the
+  // composer are built from that same message.
+  // What a veto restores: what was open before the press, the same object,
+  // or nothing (the phone's conversation opens no message of its own). The
+  // phone's conversation and its pane stay as they were.
+  //
+  // A reply with no text of its own opens the reply draft saved for the
+  // message instead (compose-p2-6), without asking plugins again, as any
+  // draft opened again.
   const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown) => {
     const composerWasOpen = showComposer;
+    const openBefore = useEmailStore.getState().selectedEmail;
+    const isOpenMessage = !!email && !!openBefore && emailKeyFor(openBefore) === emailKeyFor(email);
     await closeOpenComposer();
     // Only a string is text to start with: a click event handed on by a
     // button skipped the reply draft (compose-p3-3).
     const text = typeof draftText === 'string' && draftText ? draftText : undefined;
-    if (mode !== 'forward' && !text && await resumeReplyDraft(email, composerWasOpen, mode)) return;
+    if (mode !== 'forward' && !text && await resumeReplyDraft(email, composerWasOpen || !isOpenMessage, mode)) return;
+    let source = email;
     if (email) {
       const hooks = REPLY_HOOKS[mode];
-      const formerSelected = { ...email };
-      selectEmail(await hooks.enrich(email));
+      source = await hooks.enrich(email);
+      selectEmail(source);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
         mode: hooks.pluginMode,
       });
       if (!ok) {
-        selectEmail(formerSelected);
+        selectEmail(openBefore);
         return;
       }
-      await prepareComposerQuoteHeader(email, mode);
+      await prepareComposerQuoteHeader(source, mode);
     } else {
       setComposerQuoteHeader(null);
     }
-    await withComposeGate(mode, { source: email, ...(text ? { body: text } : {}) }, () => {
+    await withComposeGate(mode, { source, ...(text ? { body: text } : {}) }, () => {
       openFreshComposer(mode, { draftText: text });
     });
   };
@@ -4246,20 +4269,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 onOpenConversation={handleOpenConversation}
                 conversationInReader={paneConversationView}
                 // Context menu handlers
-                // The row's message, passed on: this render's selectedEmail is
-                // still the one open before selectEmail.
-                onReply={(email) => {
-                  selectEmail(email);
-                  void handleReply(undefined, email);
-                }}
-                onReplyAll={(email) => {
-                  selectEmail(email);
-                  void handleReplyAll(undefined, email);
-                }}
-                onForward={(email) => {
-                  selectEmail(email);
-                  void handleForward(email);
-                }}
+                // The row's message; the reply opens it itself (openReplyComposer).
+                onReply={(email) => void handleReply(undefined, email)}
+                onReplyAll={(email) => void handleReplyAll(undefined, email)}
+                onForward={(email) => void handleForward(email)}
                 onForwardAsAttachment={(email) => {
                   selectEmail(email);
                   handleForwardAsAttachment(email);
