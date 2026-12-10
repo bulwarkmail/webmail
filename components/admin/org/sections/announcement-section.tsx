@@ -301,9 +301,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
         )}
 
         <p className="text-xs text-muted-foreground">
-          Open tabs pick up a change within 15 minutes, or when the user comes back to the tab. In Bulwark Lite the
-          announcement is in policy.json, which anyone can read without signing in, and a Lite installed inside
-          Stalwart needs a new bundle upload to change it.{' '}
+          Open tabs show a change within 15 minutes. In Bulwark Lite anyone can read it without signing in.{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How announcements work
           </a>
