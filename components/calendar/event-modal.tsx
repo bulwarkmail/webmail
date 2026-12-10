@@ -1904,10 +1904,7 @@ export function EventModal({
 
           <div>
             <label htmlFor={labelFor("meeting_link")} className="text-sm font-medium mb-1 block">
-              <span className="flex items-center gap-1.5">
-                <Video className="w-4 h-4" aria-hidden="true" />
-                {t("form.meeting_link")}
-              </span>
+              {t("form.meeting_link")}
             </label>
             <Input
               id={labelFor("meeting_link")}
@@ -1943,10 +1940,7 @@ export function EventModal({
 
           <div>
             <label htmlFor={labelFor("participants")} className="text-sm font-medium mb-1 block">
-              <span className="flex items-center gap-1.5">
-                <Users className="w-4 h-4" aria-hidden="true" />
-                {t("participants.title")}
-              </span>
+              {t("participants.title")}
             </label>
             {/* The organizer decides who is invited; an attendee's save
                 keeps the list as it came. */}
