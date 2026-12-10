@@ -1,4 +1,5 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
+import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
@@ -582,27 +583,15 @@ export type PrincipalAvailability = { periods: BusyPeriod[] } | { error: string 
 
 export interface VacationResponse extends JmapVacationResponse {}
 
-export interface EmailSubmission {
-  id: string;
-  identityId: string;
-  emailId: string;
-  threadId?: string;
+export interface EmailSubmission extends JmapEmailSubmission {
   envelope: {
     mailFrom: EmailAddress;
     rcptTo: EmailAddress[];
   };
-  sendAt?: string;
-  undoStatus: "pending" | "final" | "canceled";
   deliveryStatus?: Record<string, DeliveryStatus>;
-  dsnBlobIds?: string[];
-  mdnBlobIds?: string[];
 }
 
-export interface DeliveryStatus {
-  smtpReply: string;
-  delivered: "queued" | "yes" | "no" | "unknown";
-  displayed: "unknown" | "yes";
-}
+export type DeliveryStatus = JmapDeliveryStatus;
 
 // JMAP Calendar Types (RFC 8984 JSCalendar + RFC 9553 JMAP Calendars)
 

@@ -34,8 +34,8 @@ describe('scheduled send limit', () => {
 
   it('learns the limit from a rejected submission', () => {
     const client = clientWith(THIRTY_DAYS, false);
-    const reject = () => (client as unknown as { throwIfHoldTooLong(e: { description?: string }): void })
-      .throwIfHoldTooLong({
+    const reject = () => (client as unknown as { submission: { throwIfHoldTooLong(e: { description?: string }): void } })
+      .submission.throwIfHoldTooLong({
         description: 'Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of 172800 seconds.',
       });
     expect(reject).toThrow(ScheduleTooLateError);

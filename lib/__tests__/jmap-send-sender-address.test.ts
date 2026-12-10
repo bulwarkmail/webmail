@@ -88,7 +88,9 @@ describe('sendEmail names the account the sent message lies in', () => {
     mockServer([{ id: 'identity-1', email: 'me@example.com' }]);
     expect(await send(client)).toMatchObject({ emailId: 'email-9', emailAccountId: 'account-1' });
 
-    vi.spyOn(client, 'resolveSendAccountId').mockResolvedValue('group-1');
+    // sendEmail's own step, in the submission module behind the client.
+    const steps = (client as unknown as { submission: Pick<JMAPClient, 'resolveSendAccountId'> }).submission;
+    vi.spyOn(steps, 'resolveSendAccountId').mockResolvedValue('group-1');
     expect(await send(client)).toMatchObject({ emailId: 'email-9', emailAccountId: 'group-1' });
   });
 });
