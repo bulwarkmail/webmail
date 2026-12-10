@@ -47,10 +47,15 @@ export function downloadObjectUrl(blob: Blob): string {
   return URL.createObjectURL(blob.type === 'application/octet-stream' ? blob : blob.slice(0, blob.size, 'application/octet-stream'));
 }
 
-/** Saves a file the app made itself (an export, a calendar entry, settings) as `filename`. */
+/**
+ * Saves a file the app made itself (an export, a calendar entry, settings) as
+ * `filename`, with its own type: on an iPhone the type is what makes Safari
+ * offer to add an event or a contact. Files from mail go through saveBlobAs
+ * (lib/download-guard.ts), typed application/octet-stream.
+ */
 export function downloadBlob(blob: Blob, filename: string): void {
   if (typeof document === 'undefined') return;
-  const url = downloadObjectUrl(blob);
+  const url = URL.createObjectURL(blob);
   clickDownloadLink(url, filename);
   revokeAfterDownload(url);
 }

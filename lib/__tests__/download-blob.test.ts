@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadBlob, revokeAfterDownload } from '../download-blob';
+import { downloadBlob, downloadObjectUrl, revokeAfterDownload } from '../download-blob';
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
@@ -41,11 +41,17 @@ describe('downloadBlob', () => {
     expect(document.querySelector('a[download]')).toBeNull();
   });
 
-  it('saves it from a URL typed application/octet-stream, with the same bytes', async () => {
+  it('saves the file with its own type', () => {
     withAgent(CHROME);
-    downloadBlob(new Blob(['{"a":1}'], { type: 'application/json' }), 'settings.json');
+    const blob = new Blob(['BEGIN:VCALENDAR'], { type: 'text/calendar;charset=utf-8' });
+    downloadBlob(blob, 'Meeting.ics');
+    expect(created[0]).toBe(blob);
+  });
+
+  it('gives saveBlobAs an octet-stream URL for files from mail, with the same bytes', async () => {
+    downloadObjectUrl(new Blob(['<html>'], { type: 'text/html' }));
     expect(created[0].type).toBe('application/octet-stream');
-    expect(await created[0].text()).toBe('{"a":1}');
+    expect(await created[0].text()).toBe('<html>');
   });
 
   it('never revokes the URL in the click task, and right after it in Chromium and Firefox', () => {
