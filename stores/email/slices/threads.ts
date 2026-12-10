@@ -1,7 +1,7 @@
+import { groupByOwner, type OwnerGroups } from "@/stores/email/source-batches";
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import type { Email } from "@/lib/jmap/types";
-import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
@@ -27,6 +27,60 @@ function cancelPendingThreadRead(threadKey?: string): void {
     pendingThreadReads.get(key)?.();
     pendingThreadReads.delete(key);
   }
+}
+
+/**
+ * Marks the groups' messages read on the server, each through its own client
+ * and account. Resolves with the ids the server refused (a read-only shared
+ * folder): those stay unread; the others are marked.
+ */
+async function markGroupsRead(groups: OwnerGroups<string>): Promise<Set<string>> {
+  const writes = Array.from(groups.entries()).flatMap(([actionClient, byAccount]) =>
+    Array.from(byAccount.entries()).map(([accountId, emailIds]) => ({
+      emailIds,
+      done: actionClient.batchMarkAsRead(emailIds, true, accountId),
+    }))
+  );
+  const outcomes = await Promise.allSettled(writes.map(({ done }) => done));
+  const refused = new Set<string>();
+  for (let i = 0; i < outcomes.length; i++) {
+    const outcome = outcomes[i];
+    if (outcome.status === 'fulfilled') continue;
+    console.error('Failed to mark thread as read:', outcome.reason);
+    for (const id of jmapErrorFailedIds(outcome.reason) ?? writes[i].emailIds) refused.add(id);
+  }
+  return refused;
+}
+
+/**
+ * The list once a conversation's messages are read: its rows and the open
+ * message, its loaded members, the counters of every folder a marked message
+ * is in (also those in other folders, a reply in Sent, as batchMarkAsRead
+ * counts the members of expanded threads) in the thread's own account list
+ * (#281), the tag badges, and in the unread cross view the rows kept where
+ * they are until the view is opened again.
+ */
+function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string[], members: Email[]): Partial<EmailStore> {
+  const unreadSet = new Set(markedIds);
+  const newCache = new Map(state.threadEmailsCache);
+  const cached = newCache.get(threadKey);
+  if (cached) {
+    newCache.set(threadKey, cached.map(e =>
+      unreadSet.has(e.id) ? { ...e, keywords: { ...e.keywords, [KEYWORD_SEEN]: true } } : e
+    ));
+  }
+  const affectedEmails = members.filter(e => unreadSet.has(e.id));
+  const known = knownMessages(state);
+  const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
+  return {
+    tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
+    ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword(KEYWORD_SEEN, true)),
+    retainedInViewIds: retainingCrossView(state) === 'unread'
+      ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
+      : state.retainedInViewIds,
+    threadEmailsCache: newCache,
+    ...mailboxPatch,
+  };
 }
 
 export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'toggleThreadExpansion' | 'fetchThreadEmails' | 'autoMarkExpandedThreadAsRead' | 'cancelAutoMarkThreadAsRead' | 'markThreadAsRead' | 'collapseAllThreads' | 'updateThreadCache' | 'fetchThreadEmailCounts'> {
@@ -153,41 +207,18 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       }
       if (currentStoreEpoch() !== epoch) return;
 
-      // Group the unread ids by the client and the JMAP account that own them.
-      // Ids repeat across accounts (#847): a write without the owner's account
-      // id lands in the login's own account, where the server answers notFound
-      // or marks an unrelated message that happens to share the id. So a thread
-      // in a shared or group folder has to name its account.
-      const groups = new Map<IJMAPClient, Map<string | undefined, string[]>>();
+      // The unread ids by the client and the JMAP account that own them (groupByOwner):
+      // a thread in a shared or group folder has to name its account.
+      let groups: OwnerGroups<string>;
       try {
-        for (const id of unreadIds) {
-          const { client: actionClient, accountId } = resolveEmailActionContext(allEmailMap.get(id)!, client);
-          const byAccount = groups.get(actionClient) ?? new Map<string | undefined, string[]>();
-          byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
-          groups.set(actionClient, byAccount);
-        }
+        groups = groupByOwner(unreadIds, (id) => resolveEmailActionContext(allEmailMap.get(id)!, client));
       } catch (error) {
         // A message of a login that is gone: the thread stays unread.
         console.error('Failed to mark thread as read:', error);
         return;
       }
 
-      // Mark all as read on the server. A message the server refused (a
-      // read-only shared folder) stays unread; the others are marked.
-      const writes = Array.from(groups.entries()).flatMap(([actionClient, byAccount]) =>
-        Array.from(byAccount.entries()).map(([accountId, emailIds]) => ({
-          emailIds,
-          done: actionClient.batchMarkAsRead(emailIds, true, accountId),
-        }))
-      );
-      const outcomes = await Promise.allSettled(writes.map(({ done }) => done));
-      const refused = new Set<string>();
-      for (let i = 0; i < outcomes.length; i++) {
-        const outcome = outcomes[i];
-        if (outcome.status === 'fulfilled') continue;
-        console.error('Failed to mark thread as read:', outcome.reason);
-        for (const id of jmapErrorFailedIds(outcome.reason) ?? writes[i].emailIds) refused.add(id);
-      }
+      const refused = await markGroupsRead(groups);
       const markedIds = unreadIds.filter(id => !refused.has(id));
       if (markedIds.length === 0) return;
       // The write went through, but none of it is on screen any more.
@@ -196,38 +227,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         return;
       }
 
-      // Update local state
-      set((state) => {
-        const unreadSet = new Set(markedIds);
-
-        // Update threadEmailsCache
-        const newCache = new Map(state.threadEmailsCache);
-        const cached = newCache.get(threadKey);
-        if (cached) {
-          newCache.set(threadKey, cached.map(e =>
-            unreadSet.has(e.id) ? { ...e, keywords: { ...e.keywords, [KEYWORD_SEEN]: true } } : e
-          ));
-        }
-
-        // Update mailbox unread counters in the thread's own account list (#281),
-        // for every message marked: also those in other folders (a reply in
-        // Sent), as batchMarkAsRead counts the members of expanded threads.
-        const affectedEmails = [...allEmailMap.values()].filter(e => unreadSet.has(e.id));
-        const known = knownMessages(state);
-        const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
-
-        return {
-          // The tag badges follow, as for any message marked read.
-          tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-          ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword(KEYWORD_SEEN, true)),
-          // In the unread cross view the rows stay put until it is opened again.
-          retainedInViewIds: retainingCrossView(state) === 'unread'
-            ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
-            : state.retainedInViewIds,
-          threadEmailsCache: newCache,
-          ...mailboxPatch,
-        };
-      });
+      set((state) => threadReadPatch(state, threadKey, markedIds, [...allEmailMap.values()]));
       void emailHooks.onEmailReadStateChange.emit({ emailIds: markedIds, read: true });
       refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
     },

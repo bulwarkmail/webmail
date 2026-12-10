@@ -15,7 +15,7 @@ import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isAggregateListView, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
 import { setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
-import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
+import { NOT_IN_LIST, groupByOwner, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import type { EmailActionSource, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** One request of a batch read-state change, and the rows it covers. */
@@ -541,18 +541,12 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // tag change is routed: its source in an aggregate view, the selected
       // folder's owner in a shared folder. (#281) The selection is keyed by
       // owning account, so a namesake in another account is never written.
-      const groups = new Map<IJMAPClient, Map<string | undefined, Email[]>>();
-      for (const email of target ? target.emails ?? [] : resolveSelectedEmails(get())) {
-        // A message already in the wanted state needs no write.
-        if (tagKeys.some(key => email.keywords?.[key] === true) === add) continue;
-        // A targeted call names the login and account of its messages itself.
-        const { client: actionClient, accountId } = target
-          ? { client: target.client, accountId: target.accountId }
-          : resolveEmailActionContext(email, client);
-        const byAccount = groups.get(actionClient) ?? new Map<string | undefined, Email[]>();
-        groups.set(actionClient, byAccount);
-        byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), email]);
-      }
+      // A message already in the wanted state needs no write. A targeted call
+      // names the login and account of its messages itself.
+      const groups = groupByOwner(
+        (target ? target.emails ?? [] : resolveSelectedEmails(get())).filter(email => tagKeys.some(key => email.keywords?.[key] === true) !== add),
+        (email) => (target ? { client: target.client, accountId: target.accountId } : resolveEmailActionContext(email, client)),
+      );
 
       if (groups.size === 0) return true;
       const tagChange = add ? { added: changedKeys, removed: [] } : { added: [], removed: changedKeys };
@@ -598,14 +592,10 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       const setHere = setForThisLogin(set);
       if (get().selectedEmailKeys.size === 0) return true;
       // By the account each message lives in, as toggleStar routes one.
-      const groups = new Map<IJMAPClient, Map<string | undefined, Email[]>>();
-      for (const email of resolveSelectedEmails(get())) {
-        if (!!email.keywords?.[KEYWORD_FLAGGED] === starred) continue;
-        const { client: actionClient, accountId } = resolveEmailActionContext(email, client);
-        const byAccount = groups.get(actionClient) ?? new Map<string | undefined, Email[]>();
-        groups.set(actionClient, byAccount);
-        byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), email]);
-      }
+      const groups = groupByOwner(
+        resolveSelectedEmails(get()).filter(email => !!email.keywords?.[KEYWORD_FLAGGED] !== starred),
+        (email) => resolveEmailActionContext(email, client),
+      );
       if (groups.size === 0) return true;
 
       const writes = [...groups].flatMap(([actionClient, byAccount]) =>

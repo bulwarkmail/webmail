@@ -139,3 +139,22 @@ export function resolveSelectionRows(): { rows: Email[]; unknown: string[] } {
   const found = new Set(rows.map(emailKeyFor));
   return { rows, unknown: [...state.selectedEmailKeys].filter((key) => !found.has(key)) };
 }
+
+/** Items by the client that reaches them, then by the JMAP account they belong to (undefined: the client's own). */
+export type OwnerGroups<T> = Map<IJMAPClient, Map<string | undefined, T[]>>;
+
+/**
+ * Groups items by their owner as `ownerOf` routes each (usually
+ * resolveEmailActionContext): ids repeat across accounts (#847), and a write
+ * without the owner's account id lands in the login's own account.
+ */
+export function groupByOwner<T>(items: Iterable<T>, ownerOf: (item: T) => { client: IJMAPClient; accountId: string | undefined }): OwnerGroups<T> {
+  const groups: OwnerGroups<T> = new Map();
+  for (const item of items) {
+    const { client, accountId } = ownerOf(item);
+    const byAccount = groups.get(client) ?? new Map<string | undefined, T[]>();
+    groups.set(client, byAccount);
+    byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), item]);
+  }
+  return groups;
+}
