@@ -1841,15 +1841,16 @@ function LoginPageContent() {
               style={loginLogoStyle}
             />
           </div>
-          {loginShowHeading && (
+          {(loginShowHeading || isAddAccountMode) && (
             <h1 className="text-2xl font-semibold text-foreground tracking-tight">
               {isAddAccountMode ? t("add_account_title") : brandedAppName || t("sign_in")}
             </h1>
           )}
-          {/* Under a heading that already says "Sign in" the subtitle would say it twice. */}
-          {loginShowSubtitle && (isAddAccountMode || brandedAppName || !loginShowHeading) && (
+          {/* Under a heading that already says "Sign in" or "Add account" the
+              subtitle would say it twice. */}
+          {loginShowSubtitle && !isAddAccountMode && (brandedAppName || !loginShowHeading) && (
             <p className="text-sm text-muted-foreground mt-1.5">
-              {isAddAccountMode ? t("add_account_subtitle") : t("subtitle")}
+              {t("subtitle")}
             </p>
           )}
         </div>
