@@ -17,6 +17,14 @@ function api(): StoreApi<EmailStore> {
   return store;
 }
 
+/**
+ * The store, or null while nothing has created it yet: code outside the mail
+ * view (an account switch, a sign-out) then has no mail state to touch.
+ */
+export function emailStoreIfCreated(): StoreApi<EmailStore> | null {
+  return store;
+}
+
 /** The store's state now. */
 export const emailState = (): EmailStore => api().getState();
 

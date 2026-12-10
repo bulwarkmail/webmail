@@ -18,7 +18,8 @@ import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import { jmapErrorFailedIds } from '@/lib/jmap/jmap-error';
 import { SERVER_SET_KEYWORDS } from '@/lib/jmap/server-keywords';
 import { normalizePluginFilter } from '@/lib/jmap/search-utils';
-import { resolveKeywordActionContext, useEmailStore } from './email-store';
+import { resolveKeywordActionContext } from '@/stores/email/routing';
+import { emailState, setEmailState } from '@/stores/email/store-handle';
 
 // ─── Validation ──────────────────────────────────────────────
 
@@ -271,8 +272,8 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     const keywordsRemoved = allKeywords.filter((k) => k !== keywordAdded);
     if (!keywordAdded && keywordsRemoved.length === 0) return false;
 
-    const emailState = useEmailStore.getState();
-    const affected = emailState.emails.filter((e) => emailIds.includes(e.id));
+    const mail = emailState();
+    const affected = mail.emails.filter((e) => emailIds.includes(e.id));
     const senders = [...new Set(
       affected.flatMap((e) => (e.from ?? []).map((f) => f.email?.toLowerCase()).filter((x): x is string => !!x)),
     )];
@@ -326,10 +327,10 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     const activeTab = tabs.find((t) => t.id === get().activeTabId);
     const shouldDrop = !!activeTab && !activeTab.query && activeTab.id !== toTabId
       && get().isEnabledForRole(
-        emailState.mailboxes.find((mb) => mb.id === emailState.selectedMailbox)?.role ?? null,
+        mail.mailboxes.find((mb) => mb.id === mail.selectedMailbox)?.role ?? null,
       );
     if (idSet.size > 0) {
-      useEmailStore.setState((state) => ({
+      setEmailState((state) => ({
         emails: state.emails
           .map((e) => {
             if (!idSet.has(e.id)) return e;
