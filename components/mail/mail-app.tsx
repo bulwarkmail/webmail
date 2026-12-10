@@ -149,6 +149,9 @@ import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, conversationInList, emailKeyFor,
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { refreshRepliedThread } from "@/lib/replied-thread";
+import { clientForLogin, loginClientOf } from "@/lib/login-client";
+import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
+import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
 import {
   ErrorBoundary,
@@ -197,7 +200,6 @@ import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
-import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
 import { isPhishingMarked } from "@/lib/phishing-links";
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { automaticLabel, classifyOutgoing, labelSourceHeaders } from "@/lib/outgoing/classification";
@@ -334,15 +336,6 @@ type DraftRequest = ParsedMailto & { initialFiles?: File[]; unedited?: boolean }
 /** No network, or this login's mail server can't be reached. */
 function offlineNow(client: { getServerUrl?: () => string }): boolean {
   return (typeof navigator !== 'undefined' && navigator.onLine === false) || isOfflineNow(client.getServerUrl?.());
-}
-
-/**
- * The client of `login`, never another login's: ids name other messages and
- * folders there. Undefined while that login has none.
- */
-function loginClientOf(login: string): IJMAPClient | undefined {
-  const auth = useAuthStore.getState();
-  return auth.getClientForAccount(login) ?? (login === auth.activeAccountId ? auth.client ?? undefined : undefined);
 }
 
 /**
@@ -2927,7 +2920,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const login = answeredEmailSource?.clientAccountId;
     const offered = moveFoldersFor([{ sourceClientAccountId: login }]);
     if (offered.unavailable) return undefined;
-    const sourceClient = login ? loginClientOf(login) : client;
+    const sourceClient = clientForLogin(login, client);
     if (!sourceClient) return undefined;
     return fileWithOriginalTargets(offered.mailboxes, answeredEmailSource?.accountId, sourceClient.getAccountId());
     // The folder lists are read through moveFoldersFor; listed so a change shows.
@@ -3079,37 +3072,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     };
   };
 
-  const handleEmailSend = async (data: {
-    to: string[];
-    cc: string[];
-    bcc: string[];
-    subject: string;
-    body: string;
-    htmlBody?: string;
-    draftId?: string;
-    /** JMAP account `draftId` lives in, when not the own one. */
-    draftAccountId?: string;
-    fromEmail?: string;
-    fromName?: string;
-    identityId?: string;
-    /** Local account owning the selected identity, when it came from the
-     *  cross-account From dropdown (more than one connected account). */
-    localAccountId?: string;
-    envelopeMailFrom?: string;
-    attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>;
-    inReplyTo?: string[];
-    references?: string[];
-    delayedUntil?: string;
-    requestReadReceipt?: boolean;
-    requestDsn?: boolean;
-    requireTls?: boolean;
-    priority?: MessagePriority;
-    headers?: Record<string, string>;
-    labelHeaders?: Record<string, string>;
-    composerId?: string;
-    keywords?: string[];
-    fileInMailboxId?: string;
-  }, composerState?: ComposerDraftData) => {
+  const handleEmailSend = async (data: ComposerMessage & { composerId?: string; fileInMailboxId?: string }, composerState?: ComposerDraftData) => {
     // Nothing is sent: the composer keeps what only goes once the mail is out.
     if (!client) return false;
 
@@ -3118,7 +3081,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // on its own server, and an unknown id makes the server fall back to the
     // active account's primary identity - which then signs the message with
     // the wrong DKIM key (#461). The draft was saved against the same account.
-    const sendClient = data.localAccountId ? loginClientOf(data.localAccountId) : client;
+    const sendClient = clientForLogin(data.localAccountId, client);
     // That login has no client: nothing leaves through another login, which
     // would send it as its own user. The composer keeps the message.
     if (!sendClient) {
@@ -3147,7 +3110,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const effectiveMode = pendingDraft?.mode ?? composerMode;
       const originalEmailId = answeredEmailId;
 
-      const result = await sendEmail(sendClient, data.to, data.subject, data.body, data.cc, data.bcc, data.identityId, data.fromEmail, data.draftId, data.fromName, data.htmlBody, data.attachments, data.inReplyTo, data.references, data.delayedUntil, data.envelopeMailFrom, composerSendOptions(data));
+      const result = await sendComposerMessage(sendEmail, sendClient, data);
       submitted = true;
       announceSent(result, data);
       // "Sent" with View. A delayed or scheduled send gets the undo toast, and
@@ -3216,7 +3179,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         if (!fileFolder || !originalEmailId) return;
         const auth = useAuthStore.getState();
         const originalLogin = answeredSource?.clientAccountId ?? auth.activeAccountId ?? undefined;
-        const originalClient = answeredSource?.clientAccountId ? loginClientOf(answeredSource.clientAccountId) : client;
+        const originalClient = clientForLogin(answeredSource?.clientAccountId, client);
         if (!originalClient) return;
         const originalAccountId = answeredSource?.accountId && answeredSource.accountId !== originalClient.getAccountId()
           ? answeredSource.accountId : undefined;
@@ -3253,7 +3216,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         mode: effectiveMode,
         email: composerSourceEmail,
         emailId: originalEmailId,
-        client: answeredSource?.clientAccountId ? loginClientOf(answeredSource.clientAccountId) : client,
+        client: clientForLogin(answeredSource?.clientAccountId, client),
         accountId: answeredSource?.accountId,
       });
       // Kept in the offline outbox: the reply hasn't gone, so the original stays.
@@ -3315,24 +3278,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleDiscardDraft = async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
     if (!client) return;
-    // Through the login the draft was saved with, as a send is (#461), and in
-    // the account it lives in: a draft back from an undone group send is in
-    // the group's Drafts, and the own account may hold another message under
-    // the same id. Never through another login, also not once that one is
-    // gone: the id names another message there (as removeDraftVersion).
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t('email_composer.discard_signed_out'));
-      return;
-    }
-
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error("Failed to discard draft:", error);
-    }
+    await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
   };
 
   // Build the quote header for a reply/forward open, running it through the
@@ -3505,7 +3451,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       viewingAccountId,
       activeAccountId,
     });
-    const draftClient = localAccountId ? loginClientOf(localAccountId) : client;
+    const draftClient = clientForLogin(localAccountId, client);
     if (!draftClient) {
       toast.error(t('notifications.not_connected'));
       return;
@@ -3572,7 +3518,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       viewingAccountId,
       activeAccountId,
     });
-    const sentClient = localAccountId ? loginClientOf(localAccountId) : client;
+    const sentClient = clientForLogin(localAccountId, client);
     if (!sentClient) {
       toast.error(t('notifications.not_connected'));
       return;
@@ -3655,7 +3601,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     useOfflineStore.setState({ draftToOpen: null });
     const login = draftToOpen.account || undefined;
     const jmapAccount = draftToOpen.jmap || undefined;
-    const draftClient = login ? loginClientOf(login) : client;
+    const draftClient = clientForLogin(login, client);
     if (!draftClient) {
       toast.error(t('notifications.not_connected'));
       return;
@@ -4399,7 +4345,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const otherLogin = viewLogin && viewLogin !== useAuthStore.getState().activeAccountId ? viewLogin : null;
     const archiveClient = archiveClientId
       ? useAuthStore.getState().getClientForAccount(archiveClientId)
-      : otherLogin ? loginClientOf(otherLogin) : client;
+      : clientForLogin(otherLogin, client);
     if (!archiveClient) {
       toast.error(t('notifications.error_archiving'), t('notifications.not_connected'));
       return;
@@ -5453,7 +5399,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return source ? { source, accountId: email.sourceAccountId } : null;
       }
       // The login browsed, else the active one; none while it has no client.
-      const source = viewingAccountId ? loginClientOf(viewingAccountId) : client;
+      const source = clientForLogin(viewingAccountId, client);
       if (!source) return null;
       const accountId = email.sourceAccountId
         ?? resolveUnstampedEmailAccountId({
@@ -5726,7 +5672,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       mode: 'reply',
       email: selectedEmail,
       emailId: originalEmailId,
-      client: originalSource.clientAccountId ? loginClientOf(originalSource.clientAccountId) : client,
+      client: clientForLogin(originalSource.clientAccountId, client),
       accountId: originalSource.accountId,
     });
     if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
