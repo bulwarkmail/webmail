@@ -45,8 +45,10 @@ describe('VacationCalendarBlock', () => {
     const { rerender } = render(<VacationCalendarBlock hasDates={false} />);
     expect(screen.queryByTestId('vacation-block-calendar')).toBeNull();
     rerender(<VacationCalendarBlock hasDates />);
-    const box = await screen.findByTestId('vacation-block-calendar') as HTMLInputElement;
-    expect(box.checked).toBe(true);
+    const box = await screen.findByTestId('vacation-block-calendar');
+    // A switch like the other on/off rows, not a checkbox.
+    expect(box).toHaveAttribute('role', 'switch');
+    expect(box).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(box);
     expect(useSettingsStore.getState().vacationBlockCalendar).toBe(false);
     expect(changed).toHaveBeenCalledWith(client, undefined, { isEnabled: true, fromDate: '2026-12-01T08:00:00Z', toDate: '2026-12-05T17:00:00Z', subject: 'Away' });
@@ -55,8 +57,8 @@ describe('VacationCalendarBlock', () => {
   it('shows the organisation\'s lock with its value and can\'t be changed', async () => {
     lock(false);
     render(<VacationCalendarBlock hasDates />);
-    const box = await screen.findByTestId('vacation-block-calendar') as HTMLInputElement;
-    expect(box.checked).toBe(false);
+    const box = await screen.findByTestId('vacation-block-calendar');
+    expect(box).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText('org_locked')).toBeInTheDocument();
     expect(box.closest('[inert]')).not.toBeNull();
   });
@@ -65,7 +67,7 @@ describe('VacationCalendarBlock', () => {
     const policy = usePolicyStore.getState().policy;
     usePolicyStore.setState({ policy: { ...policy, defaults: { vacationBlockCalendar: false }, restrictions: { vacationBlockCalendar: { locked: true } } } });
     const view = render(<VacationCalendarBlock hasDates />);
-    expect(((await screen.findByTestId('vacation-block-calendar')) as HTMLInputElement).checked).toBe(false);
+    expect(await screen.findByTestId('vacation-block-calendar')).toHaveAttribute('aria-checked', 'false');
     view.unmount();
     usePolicyStore.setState({ policy: { ...policy, defaults: {}, restrictions: { vacationBlockCalendar: { hidden: true } } } });
     const hidden = render(<VacationCalendarBlock hasDates />);

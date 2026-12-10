@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
-import { SettingItem } from './settings-section';
+import { SettingItem, ToggleSwitch } from './settings-section';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useVacationStore } from '@/stores/vacation-store';
@@ -27,7 +27,6 @@ export function VacationCalendarBlock({ hasDates, accountId }: { hasDates: boole
   // The same resolution as the sync (lib/vacation-calendar.ts).
   const { value: checked, locked, hidden } = resolveBlockSetting(restriction, policyDefault, setting);
   const [access, setAccess] = useState<{ key: string; ok: boolean } | null>(null);
-  const id = useId();
   const key = accountId ?? '';
   // Stand-in clients (tests, the demo) may not say.
   const supported = typeof client?.supportsCalendars === 'function' && client.supportsCalendars();
@@ -60,15 +59,8 @@ export function VacationCalendarBlock({ hasDates, accountId }: { hasDates: boole
 
   return (
     <SettingItem label={t('label')} description={t('description')} locked={locked}>
-      <input
-        id={id}
-        type="checkbox"
-        aria-label={t('label')}
-        className="h-5 w-5 rounded border-input accent-primary"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        data-testid="vacation-block-calendar"
-      />
+      {/* A switch like every other on/off row of the page. */}
+      <ToggleSwitch checked={checked} onChange={onChange} testId="vacation-block-calendar" />
     </SettingItem>
   );
 }

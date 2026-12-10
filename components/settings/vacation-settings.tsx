@@ -62,11 +62,8 @@ function StatusSwitch({ checked, onChange, activeLabel, inactiveLabel }: {
 }) {
   return (
     <div className="flex items-center gap-3">
-      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-        checked
-          ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-          : 'bg-muted text-muted-foreground'
-      }`}>
+      {/* Plain words next to the switch, not a pill. */}
+      <span className={`text-xs ${checked ? 'font-medium text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
         {checked ? activeLabel : inactiveLabel}
       </span>
       <ToggleSwitch checked={checked} onChange={onChange} />
