@@ -922,6 +922,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     tSidebar('settings'),
     visibleTabs.map((tab) => ({
       id: `go-${tab.id}`,
+      kind: 'place' as const,
       label: APP_SETTINGS_TABS.has(tab.id)
         ? tPalette('go_to_settings_page', { name: tab.label })
         : tPalette('go_to', { name: tab.label }),

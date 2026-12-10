@@ -194,9 +194,10 @@ import { computeReplyThreadingHeaders } from "@/lib/email-threading";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
-import { Filter, X, Mail, MailOpen, PenSquare, CheckSquare, Square, AlertTriangle, ArrowLeft, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Folder, Upload, Star } from "@/components/icons";
+import { Filter, X, Mail, MailOpen, PenSquare, CheckSquare, Square, AlertTriangle, ArrowLeft, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { MoveToDialog, MoveToDialogHost, useMoveDialogStore } from "@/components/email/move-to-dialog";
+import { moveMailboxIcon } from "@/components/email/move-target-list";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { SearchResultCount } from "@/components/email/search-result-count";
 import { ResizeHandle } from "@/components/layout/resize-handle";
@@ -6144,13 +6145,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           .filter(Boolean).join(' / ');
         return {
           id: `go-${mb.id}`,
-          label: t('context_menu.go_to_folder', { folder: where ? `${name} · ${where}` : name }),
-          icon: Folder,
-          keywords: where ? [name, where] : [name],
+          kind: 'place' as const,
+          label: name,
+          detail: where ? t('command_palette.in_place', { name: where }) : undefined,
+          icon: moveMailboxIcon(mb.role),
+          keywords: [t('context_menu.go_to_folder', { folder: name })],
           run: () => void handleMailboxSelect(mb.id),
         };
       }),
-  ], !isEmbedded);
+  ], !isEmbedded, t('sidebar.folders'));
 
   if (!initialCheckDone || authLoading || (!isAuthenticated || !client)) {
     return <MailSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} embedded={isEmbedded} />;

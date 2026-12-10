@@ -48,7 +48,9 @@ interface PaletteCommand {
   id: string;
   label: string;
   icon: AppIcon;
-  /** Shown after the label: the plugin that added the entry. */
+  /** Muted text right after the label: where a folder is. */
+  detail?: string;
+  /** Shown at the end of the row: the plugin that added the entry. */
   source?: string;
   /** The heading of the group the command is listed under. */
   group: string;
@@ -178,53 +180,56 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
       parkAppCommand(command);
       router.push("/");
     };
+    const inMail = pathname === "/" || pathname === "" || pathname === "/mail" || pathname.startsWith("/mail/");
     const navigation = t("group_navigation");
     const actions = t("group_actions");
     const account = t("group_account");
-    // The current app's own commands come first (useRegisterCommands).
-    const list: PaletteCommand[] = registeredGroups.flatMap((group) =>
+    const general = t("group_general");
+    const registered = registeredGroups.flatMap((group) =>
       group.commands.map((command) => ({
-        id: `app:${group.label}:${command.id}`,
-        group: group.label,
-        icon: command.icon ?? Puzzle,
-        label: command.label,
-        keywords: command.keywords,
-        shortcut: command.shortcut,
-        run: command.run,
+        kind: command.kind ?? "action",
+        heading: command.kind === "place" ? group.placesLabel ?? group.label : command.kind === "general" ? general : actions,
+        entry: {
+          id: `app:${group.label}:${command.id}`,
+          icon: command.icon ?? Puzzle,
+          label: command.label,
+          detail: command.detail,
+          keywords: command.keywords,
+          shortcut: command.shortcut,
+          run: command.run,
+        },
       })),
     );
-    list.push({ id: "go-mail", group: navigation, icon: Mail, label: t("go_to", { name: tSidebar("mail") }), run: go("/") });
+    const registeredOf = (kind: "action" | "place" | "general") =>
+      registered.filter((r) => r.kind === kind).map((r): PaletteCommand => ({ ...r.entry, group: r.heading }));
+    const appActions = registeredOf("action");
+    // An app reads by its name; "go to" still finds it.
+    const app = (id: string, icon: AppIcon, name: string, href: string, source?: string): PaletteCommand =>
+      ({ id, group: navigation, icon, label: name, keywords: [t("go_to", { name })], source, run: go(href) });
+    const apps: PaletteCommand[] = [app("go-mail", Mail, tSidebar("mail"), "/")];
     if (supportsCalendar && isFeatureEnabled("calendarEnabled")) {
-      list.push({ id: "go-calendar", group: navigation, icon: Calendar, label: t("go_to", { name: tSidebar("calendar") }), run: go("/calendar") });
+      apps.push(app("go-calendar", Calendar, tSidebar("calendar"), "/calendar"));
       if (tasksAppShown && isFeatureEnabled("calendarTasksEnabled")) {
-        list.push({ id: "go-tasks", group: navigation, icon: ListCheck, label: t("go_to", { name: tSidebar("tasks") }), run: go("/tasks") });
+        apps.push(app("go-tasks", ListCheck, tSidebar("tasks"), "/tasks"));
       }
     }
     if ((client?.supportsContacts?.() ?? false) && isFeatureEnabled("contactsEnabled")) {
-      list.push({ id: "go-contacts", group: navigation, icon: Users, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
+      apps.push(app("go-contacts", Users, tSidebar("contacts"), "/contacts"));
     }
     if ((client?.supportsFiles?.() ?? false) && isFeatureEnabled("filesEnabled")) {
-      list.push({ id: "go-files", group: navigation, icon: Folder, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });
+      apps.push(app("go-files", Folder, tSidebar("files"), "/files"));
     }
     // Plugin pages sit next to the built-in apps in the rail and the tab bar.
     for (const page of pluginPages) {
-      list.push({
-        id: `go-page:${page.pluginId}:${page.id}`,
-        group: navigation,
-        icon: iconForName(page.icon) ?? Puzzle,
-        label: t("go_to", { name: page.title }),
-        source: page.pluginName,
-        run: go(pluginPageHref(page)),
-      });
+      apps.push(app(`go-page:${page.pluginId}:${page.id}`, iconForName(page.icon) ?? Puzzle, page.title, pluginPageHref(page), page.pluginName));
     }
+    apps.push(app("go-settings", Settings, tSidebar("settings"), "/settings"));
     // "c" and "/" compose and search only in Mail; another app may give the
     // same keys its own meaning (Calendar: new event, search events), listed
-    // with its own commands above.
-    const inMail = pathname === "/" || pathname === "" || pathname === "/mail" || pathname.startsWith("/mail/");
-    const appKeys = new Set(list.map((c) => c.shortcut).filter(Boolean));
+    // with its own commands.
+    const appKeys = new Set(appActions.map((c) => c.shortcut).filter(Boolean));
     const mailKey = (key: string) => (inMail && !appKeys.has(key) ? key : undefined);
-    list.push(
-      { id: "go-settings", group: navigation, icon: Settings, label: t("go_to", { name: tSidebar("settings") }), run: go("/settings") },
+    const mailActions: PaletteCommand[] = [
       { id: "compose", group: actions, icon: PenSquare, label: t("compose"), shortcut: mailKey("c"), run: onMail("compose") },
       { id: "search", group: actions, icon: Search, label: t("search"), shortcut: mailKey("/"), run: onMail("search") },
       {
@@ -235,19 +240,28 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
         keywords: [tSidebar("contacts"), tSidebar("calendar"), tSidebar("files")],
         run: () => useGlobalSearchStore.getState().openPalette(),
       },
-    );
+    ];
+    // Actions first. In Mail, New message and Search lead, then what the open
+    // message or folder offers; in another app its own actions lead (New event).
+    const list: PaletteCommand[] = [
+      ...(inMail ? [...mailActions, ...appActions] : [...appActions, ...mailActions]),
+      ...apps,
+      // Folders and pages to open, under their app's heading.
+      ...registeredOf("place"),
+      ...registeredOf("general"),
+    ];
     // The theme policy can pin the color mode (#1280).
     if (!colorModeLocked) {
       list.push({
         id: "theme",
-        group: actions,
+        group: general,
         icon: resolvedTheme === "dark" ? Sun : Moon,
         label: resolvedTheme === "dark" ? t("theme_light") : t("theme_dark"),
         run: () => useThemeStore.getState().setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       });
     }
     if (!touch) {
-      list.push({ id: "shortcuts", group: actions, icon: Keyboard, label: t("shortcuts"), shortcut: "?", run: onShowShortcuts });
+      list.push({ id: "shortcuts", group: general, icon: Keyboard, label: t("shortcuts"), shortcut: "?", run: onShowShortcuts });
     }
     // Account: switch to each other signed-in account, sign out.
     for (const entry of accounts) {
@@ -285,9 +299,11 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
     return list;
   }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, t, tSidebar, tGlobalSearch, onShowShortcuts, touch]);
 
+  // Mail lists its folders (places under their own heading): say they are found here too.
+  const hasFolders = registeredGroups.some((g) => g.placesLabel && g.commands.some((c) => c.kind === "place"));
   const needle = query.trim();
   const visible = needle
-    ? commands.filter((c) => commandMatches(needle, c.label, [...(c.keywords ?? []), ...(c.source ? [c.source] : [])]))
+    ? commands.filter((c) => commandMatches(needle, c.label, [...(c.keywords ?? []), ...(c.detail ? [c.detail] : []), ...(c.source ? [c.source] : [])]))
     : commands;
   const activeIndex = visible.length === 0 ? -1 : Math.min(active, visible.length - 1);
 
@@ -360,7 +376,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onKeyDown}
-            placeholder={t("placeholder")}
+            placeholder={hasFolders ? t("placeholder_folders") : t("placeholder")}
             autoComplete="off"
             spellCheck={false}
             className="h-12 flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-inset"
@@ -406,7 +422,10 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
                   )}
                 >
                   <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                  <span className="flex-1 min-w-0 truncate">{command.label}</span>
+                  <span className="flex-1 min-w-0 truncate">
+                    {command.label}
+                    {command.detail && <>{" "}<span className="ms-1.5 text-muted-foreground">{command.detail}</span></>}
+                  </span>
                   {command.source && (
                     <span className="flex-shrink-0 truncate max-w-[40%] text-xs text-muted-foreground">{command.source}</span>
                   )}
