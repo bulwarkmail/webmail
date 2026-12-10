@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { WebDAVClient, type WebDAVResource } from '@/lib/webdav/client';
+import { downloadBlob } from '@/lib/download-blob';
 import { imageBlobUrl } from '@/lib/file-preview';
 
 interface UploadProgress {
@@ -305,15 +306,7 @@ export const useWebDAVStore = create<WebDAVState>((set, get) => ({
     const fullPath = currentPath === '/' ? `/${name}` : `${currentPath}/${name}`;
     const { blob, filename } = await webdavClient.downloadFile(fullPath);
 
-    // Trigger browser download
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, filename);
   },
 
   downloadResources: async (names: string[]) => {
