@@ -126,6 +126,12 @@ describe('the additional admin accounts list', () => {
   it('says the list is ignored while Stalwart admin accounts is off', async () => {
     setConfig({ stalwartAdminAccess: 'off' });
     await renderSection();
-    expect(screen.getByText('Ignored while Stalwart admin accounts is set to Off.')).toBeTruthy();
+    // Once under the accounts and once under the admin groups, which follow the same setting.
+    expect(screen.getAllByText('Ignored while Stalwart admin accounts is set to Off.')).toHaveLength(2);
+  });
+
+  it('does not say so while Stalwart admin accounts is on', async () => {
+    await renderSection();
+    expect(screen.queryByText('Ignored while Stalwart admin accounts is set to Off.')).toBeNull();
   });
 });
