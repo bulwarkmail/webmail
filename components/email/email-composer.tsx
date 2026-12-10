@@ -1981,6 +1981,7 @@ export function EmailComposer({
       ...(att.disposition ? { disposition: att.disposition } : {}),
       ...(att.sourceAccountId ? { sourceAccountId: att.sourceAccountId } : {}),
       ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
+      ...(att.editBlocked ? { editBlocked: true } : {}),
     }));
 
   // Keep a ref to current state for the unmount save

@@ -641,3 +641,20 @@ describe('a reply or forward whose host builds no quote header (a Pro tab)', () 
     expect({ body: actual.body, htmlBody: actual.htmlBody }).toEqual({ body: expected.body, htmlBody: expected.htmlBody });
   });
 });
+
+// ─── Attachments across a hand-over ──────────────────────────────────────────
+
+describe('a forward of a message marked as phishing', () => {
+  it('keeps its files out of the desktop app\'s Edit in the next host too', () => {
+    const onSaveState = vi.fn();
+    const first = render(
+      <EmailComposer mode="forward" replyTo={{ ...ORIGINAL, phishingMarked: true }} onSaveState={onSaveState} />,
+    );
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Look at this' } });
+    first.unmount();
+    const handedOver = onSaveState.mock.calls[0][0] as ComposerDraftData;
+    expect(handedOver.attachments).toEqual([
+      expect.objectContaining({ blobId: 'blob-report', editBlocked: true }),
+    ]);
+  });
+});
