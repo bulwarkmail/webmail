@@ -34,7 +34,7 @@ import { canPrint } from "@/lib/device-policy";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { collapsePlainTextQuotes, groupNativeReplyQuote, setupQuoteCollapse } from "@/lib/quote-collapse";
 import { measureEmailFrameHeight } from "@/lib/email-frame-height";
@@ -148,6 +148,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
 import { pluginRenderKey } from "@/hooks/use-plugin-rendered-body";
+import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
+import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
@@ -186,7 +188,7 @@ import { AddressText } from "./address-context-menu";
 import { mentionFromLink } from "@/lib/recipient-mentions";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
-import { imageBlobUrl, inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview, toInertBlob } from "@/lib/file-preview";
+import { imageBlobUrl, inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -444,46 +446,6 @@ const _formatRecipients = (
   return displayRecipients.join(', ');
 };
 
-function decodeBase64Bytes(input: string): Uint8Array | null {
-  const cleaned = input.replace(/\s/g, '');
-  if (!cleaned) return null;
-
-  try {
-    const binary = atob(cleaned);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) {
-      bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes;
-  } catch {
-    return null;
-  }
-}
-
-function getAttachmentContentBytes(attachment: {
-  content?: ArrayBuffer | Uint8Array | string;
-  encoding?: 'base64' | 'utf8';
-}): Uint8Array | null {
-  const { content, encoding } = attachment;
-
-  if (content instanceof Uint8Array) {
-    return content;
-  }
-
-  if (content instanceof ArrayBuffer) {
-    return new Uint8Array(content);
-  }
-
-  if (typeof content === 'string') {
-    if (encoding === 'base64') {
-      return decodeBase64Bytes(content);
-    }
-    return new TextEncoder().encode(content);
-  }
-
-  return null;
-}
-
 /** Whether the element takes up room on screen (not in a hidden tab or a display: none pane). */
 function isShownOnScreen(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') return el.checkVisibility();
@@ -522,11 +484,6 @@ interface EffectiveAttachment {
 function attachmentCopyName(attachment: EffectiveAttachment): string {
   if (attachment.renamed && attachment.name) return renamedAttachmentFilename(attachment.name);
   return getAttachmentDisplayName(attachment.name, attachment.type);
-}
-
-function getPostalMimeAttachmentSize(attachment: PostalMimeAttachment): number {
-  const bytes = getAttachmentContentBytes(attachment);
-  return bytes?.byteLength ?? 0;
 }
 
 // Contact sidebar panel that slides in from the right on desktop
@@ -1924,12 +1881,6 @@ export function EmailViewer({
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [imageThumbUrls, setImageThumbUrls] = useQuietState<Record<string, string>>(NO_URLS);
   const [allowExternalContent, setAllowExternalContent] = useState(false);
-  const [cidBlobUrls, setCidBlobUrls] = useQuietState<Record<string, string>>(NO_URLS);
-  // blob: URL -> the cid: part behind it, so a click on a link the body points
-  // at a part can be routed through the attachment preview/download gate
-  // instead of window.open() (GHSA-xvjh-v9c6-qcvc). A ref because the iframe
-  // click handler is bound once per document.
-  const cidBlobPartsRef = useRef<Map<string, { name: string; type?: string; blob: Blob }>>(new Map());
   // A locally held attachment (TNEF, decrypted, cid: part) shown in the
   // in-app preview because an installed app cannot open its blob: URL in a
   // new window (#865).
@@ -2959,91 +2910,7 @@ export function EmailViewer({
     return () => { cancelled = true; };
   }, [email, client, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText]);
 
-  // Fetch inline CID images with authentication to prevent browser auth dialogs
-  useEffect(() => {
-    let cancelled = false;
-    const objectUrls: string[] = [];
-    // The Map itself is never replaced, so the cleanup can hold it directly.
-    const cidBlobParts = cidBlobPartsRef.current;
-
-    const decryptedCidAttachments = pluginRenderedAttachments.filter(att => att.contentId);
-    if (decryptedCidAttachments.length > 0) {
-      const urls: Record<string, string> = {};
-
-      decryptedCidAttachments.forEach((att) => {
-        const bytes = getAttachmentContentBytes(att);
-        if (!bytes) return;
-        const cidValue = normalizeCid(att.contentId!);
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        // Sender-typed part: never let a script-bearing MIME type reach a
-        // blob: URL in our origin (GHSA-xvjh-v9c6-qcvc).
-        const blob = new Blob([buffer], { type: inertBlobType(att.mimeType) });
-        const objectUrl = URL.createObjectURL(blob);
-        urls[cidValue] = objectUrl;
-        objectUrls.push(objectUrl);
-        cidBlobParts.set(objectUrl, { name: att.filename || cidValue, type: att.mimeType, blob });
-      });
-
-      setCidBlobUrls(urls);
-
-      return () => {
-        cancelled = true;
-        objectUrls.forEach(url => {
-          URL.revokeObjectURL(url);
-          cidBlobParts.delete(url);
-        });
-      };
-    }
-
-    if (!blobClient || !email?.attachments) {
-      setCidBlobUrls(NO_URLS);
-      return;
-    }
-
-    const cidAttachments = email.attachments.filter(att => att.cid && att.blobId);
-    if (cidAttachments.length === 0) {
-      setCidBlobUrls(NO_URLS);
-      return;
-    }
-
-    async function fetchCidBlobs() {
-      const urls: Record<string, string> = {};
-      await Promise.all(cidAttachments.map(async (att) => {
-        const cidValue = normalizeCid(att.cid!);
-        try {
-          // The download URL echoes the sender-declared Content-Type back as
-          // the Blob type; re-type anything that could execute as our origin
-          // before it becomes a blob: URL (GHSA-xvjh-v9c6-qcvc).
-          const blob = await blobClient!.fetchBlob(att.blobId, att.name || 'inline', att.type, blobAccountId);
-          const inertBlob = toInertBlob(blob);
-          const objectUrl = URL.createObjectURL(inertBlob);
-          if (!cancelled) {
-            urls[cidValue] = objectUrl;
-            objectUrls.push(objectUrl);
-            cidBlobParts.set(objectUrl, { name: att.name || cidValue, type: att.type, blob: inertBlob });
-          } else {
-            URL.revokeObjectURL(objectUrl);
-          }
-        } catch (err) {
-          // The image shows as the placeholder; say why, or the failure is invisible.
-          console.warn(`Failed to fetch inline image cid:${cidValue}:`, err);
-        }
-      }));
-      if (!cancelled) {
-        setCidBlobUrls(urls);
-      }
-    }
-
-    fetchCidBlobs();
-
-    return () => {
-      cancelled = true;
-      objectUrls.forEach(url => {
-        URL.revokeObjectURL(url);
-        cidBlobParts.delete(url);
-      });
-    };
-  }, [client, blobClient, blobAccountId, email?.id, pluginRenderedAttachments, email?.attachments, setCidBlobUrls]);
+  const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
 
   // HTML mail as plain text: Settings > Accessibility for every message, or
   // the reader's per-message switch.
@@ -3065,7 +2932,7 @@ export function EmailViewer({
           id: `smime-${index}-${attachment.filename || attachment.mimeType}`,
           name: attachment.filename,
           type: attachment.mimeType || 'application/octet-stream',
-          size: getPostalMimeAttachmentSize(attachment),
+          size: getDecodedAttachmentSize(attachment),
           cid: attachment.contentId,
           decryptedAttachment: attachment,
         }));
@@ -3119,7 +2986,7 @@ export function EmailViewer({
         id: `embedded-${index}-${att.filename || att.mimeType}`,
         name: att.filename || null,
         type: att.mimeType || 'application/octet-stream',
-        size: getPostalMimeAttachmentSize(att),
+        size: getDecodedAttachmentSize(att),
         decryptedAttachment: att,
       }));
 
@@ -3893,7 +3760,7 @@ export function EmailViewer({
   // attachment-chip gate: inert previewable types open in a tab, everything
   // else (and any blob: URL we did not mint) is downloaded under its part name.
   const openCidPartLink = useCallback((href: string) => {
-    const part = cidBlobPartsRef.current.get(href);
+    const part = cidBlobParts.get(href);
     const opensPreview = !!part
       && mailAttachmentActionRef.current === 'preview'
       && isFilePreviewable(part.name, part.type)
@@ -3905,7 +3772,7 @@ export function EmailViewer({
       return;
     }
     saveBlobAs(href, part?.name || 'download', { kind: 'attachment', subject: guardEmailRef.current });
-  }, []);
+  }, [cidBlobParts]);
 
   const handleIframeLoad = useCallback(() => {
     const iframe = iframeRef.current;
