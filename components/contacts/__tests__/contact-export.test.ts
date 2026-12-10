@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { exportContact, exportContacts, useContactExportBusy } from '../contact-export';
 import { useAuthStore } from '@/stores/auth-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
-import type { BlobBatch } from '@/lib/jmap/client-interface';
+import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { ContactCard } from '@/lib/jmap/types';
 
 const card = (id: string, media: ContactCard['media']): ContactCard => ({

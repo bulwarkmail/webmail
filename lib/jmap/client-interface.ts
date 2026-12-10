@@ -5,6 +5,7 @@ import type { ArchiveListResult, ArchiveQueryPage, RestoreResult } from "@/lib/r
 import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CreateCalendarOptions, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { PushSubscription, EmailPushConfig } from "./core/push-subscriptions";
 import type { JmapMethodCall, JmapResponse } from "./core/protocol";
+import type { BlobBatch } from "./core/blobs";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import type { FileNameRules } from "@/lib/file-name-rules";
 import type { SortLevel } from "@/lib/message-list-order";
@@ -57,14 +58,6 @@ export interface UploadedEmailImport {
 }
 
 export type UploadedEmailImportResult = { id: string } | { error: string; type?: string };
-
-/** What `getBlobsAsBase64` brought back. */
-export interface BlobBatch {
-  /** Contents as base64 by blobId, for every blob the server returned. */
-  data: Map<string, string>;
-  /** Blobs left unfetched because a request failed; they can still be downloaded one by one. */
-  failed: string[];
-}
 
 /**
  * Interface defining the public JMAP client contract.

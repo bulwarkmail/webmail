@@ -1,4 +1,5 @@
-import type { BlobBatch, ClientFeature, ClientKind, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
+import type { ClientFeature, ClientKind, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
+import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { FileNameRules } from '@/lib/file-name-rules';
 import type { JmapResponse } from '@/lib/jmap/core/protocol';
 import type { AccountInfo, Attachment, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';

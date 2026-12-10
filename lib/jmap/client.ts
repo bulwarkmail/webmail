@@ -13,11 +13,11 @@ import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, Shar
 import type { PushSubscription } from "./core/push-subscriptions";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import { DEFAULT_MAILBOX_RIGHTS } from "./types";
-import type { BlobBatch, ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
+import type { ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
 import { textConditions, textFilter } from "./search-utils";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
-import { batched, batchedBySize, itemsPerRequest } from "./core/request-limits";
+import { batched, itemsPerRequest } from "./core/request-limits";
 import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
 import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
@@ -33,7 +33,6 @@ import { fileNodeDepth } from "./filenode-depth";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { SchedulingDeniedError } from "./scheduling-error";
 import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
-import { markUploadRefused, uploadRefusedError } from "./upload-errors";
 import { isServerSetKeyword } from "./server-keywords";
 import { PrincipalsRequestError } from "./principals-error";
 import { buildShareSetCalls, failAll, parseShareTargets, readShareSetResults, SET_METHOD, type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
@@ -51,7 +50,6 @@ import * as principals from "./core/principals";
 import * as contacts from "./core/contacts";
 import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
-import { RateLimitError, RequestTimeoutError } from "./core/errors";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
 import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
@@ -65,7 +63,6 @@ import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type Ke
 import type { AccountInfo } from "./types";
 import { stalwartChangeId } from "./stalwart-state";
 import { getOfflineHooks } from "./offline-hooks";
-import { isNetworkFailure, OfflineUnavailableError } from "./core/offline";
 import { toInertBlob } from "@/lib/file-preview";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults } from "@/lib/email-headers";
 import { IS_LITE_STALWART } from "@/lib/lite";
@@ -91,15 +88,6 @@ import { icsDateLine, imipCalendar } from "./imip";
 const DIRECTORY_QUERIES_OFF = "The administrator has disabled directory queries.";
 
 /** RFC 9404; Blob/get needs it in `using`. */
-const BLOB_CAPABILITY = "urn:ietf:params:jmap:blob";
-/**
- * Bytes of blob data one Blob/get in getBlobsAsBase64 asks for. They come
- * back as base64 inside the JSON, a third larger.
- */
-const BLOB_BATCH_BYTES = 4 * 1024 * 1024;
-/** The largest contact photo Stalwart 1.0 takes by default (maxMediaSize). */
-const BLOB_LARGE_BYTES = 2 * 1024 * 1024;
-
 /** Identity/get read as refused: no identities. */
 const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state: '', list: [], notFound: [] };
 
@@ -136,7 +124,9 @@ function bulwarkHooks(): JmapCoreHooks {
     reportFailure: reportJmapFailure,
     offline: getOfflineHooks,
     gate: (methodCalls, send) => firstTouchGate.run(methodCalls, send),
-    log: (level, message, ...details) => console[level](message, ...details),
+    log: (level, message, ...details) => level === 'debug' ? debug.warn('jmap', message, ...details) : console[level](message, ...details),
+    blobType: withDesktopBlobType,
+    isDeviceBlob: isLocalBlobId,
     page: BROWSER_PAGE,
     // The toast host (components/providers) shows the wait.
     onRateLimitBlocked: (retryAfterMs) => {
@@ -3171,217 +3161,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   /**
-   * XMLHttpRequest has no credentials mode, so in Lite on Stalwart an upload
-   * with an expired access token still lets the browser act on the Basic
-   * challenge and show its login dialog (#1396). When nothing has confirmed
-   * the token lately (the machine slept, say), check it with a fetch first:
-   * that one omits credentials, and an expired token is refreshed there.
-   */
-  private async confirmTokenBeforeXhr(): Promise<void> {
-    // The upload doesn't go through authenticatedFetch: renew a run-out token here.
-    if (this.tokenRunOut()) await this.renewExpiredToken();
-    if (this.hooks.credentials !== 'omit' || this.authMode !== 'bearer' || !this.onTokenRefresh) return;
-    if (Date.now() - this.authAcceptedAt < JmapCore.AUTH_ACCEPTED_FRESH_MS) return;
-    await this.request([['Core/echo', {}, '0']]);
-  }
-
-  private xhrUpload(
-    url: string,
-    file: File,
-    onProgress?: (loaded: number, total: number) => void,
-    signal?: AbortSignal,
-  ): Promise<string> {
-    return new Promise((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(new DOMException('Upload aborted', 'AbortError'));
-        return;
-      }
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', url, true);
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-      xhr.setRequestHeader('Authorization', this.authHeader);
-      xhr.responseType = 'text';
-
-      let settled = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let uploaded = 0;
-      const cleanup = () => {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', onAbort);
-        stopWatchingConnections?.();
-        xhr.onload = xhr.onerror = xhr.onabort = xhr.ontimeout = null;
-        xhr.upload.onprogress = null;
-      };
-      const settle = (complete: () => void): boolean => {
-        if (settled) return false;
-        settled = true;
-        cleanup();
-        complete();
-        return true;
-      };
-      const abortWith = (error: Error) => {
-        // Settle first: abort() may synchronously dispatch an abort event.
-        if (settle(() => reject(error))) xhr.abort();
-      };
-      const onAbort = () => abortWith(new DOMException('Upload aborted', 'AbortError'));
-      const onTimeout = () => abortWith(new RequestTimeoutError(JMAPClient.TRANSFER_TIMEOUT_MS));
-      const stopWatchingConnections = onConnectionsReset(onTimeout);
-      const resetWatchdog = () => {
-        clearTimeout(timer);
-        // XHR uses this budget for inactivity, unlike fetch's deadline until
-        // response headers. Additional upload bytes renew it; after 100% it
-        // stays armed while waiting for the terminal response.
-        timer = setTimeout(onTimeout, JMAPClient.TRANSFER_TIMEOUT_MS);
-      };
-
-      xhr.upload.onprogress = (ev) => {
-        if (settled) return;
-        if (ev.loaded > uploaded) {
-          uploaded = ev.loaded;
-          resetWatchdog();
-        }
-        // ev.total is only meaningful when lengthComputable; fall back
-        // to file.size so callers always get a usable denominator.
-        onProgress?.(ev.loaded, ev.lengthComputable ? ev.total : file.size);
-      };
-      xhr.onload = () => settle(() => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(xhr.responseText);
-        } else {
-          // Retry-After only counts for 429: too many uploads.
-          reject(uploadRefusedError(xhr.status, xhr.responseText, xhr.status === 429 ? xhr.getResponseHeader('Retry-After') : null));
-        }
-      });
-      xhr.onerror = () => settle(() => reject(new Error('Upload network error')));
-      xhr.onabort = () => settle(() => reject(new DOMException('Upload aborted', 'AbortError')));
-      xhr.ontimeout = onTimeout;
-
-      try {
-        signal?.addEventListener('abort', onAbort, { once: true });
-        // Fire 0% immediately so the UI leaves its initial state even
-        // before the first network packet flushes.
-        onProgress?.(0, file.size);
-        if (settled) return;
-        resetWatchdog();
-        xhr.send(file);
-      } catch (error) {
-        settle(() => reject(error));
-      }
-    });
-  }
-
-  // Signature accepts either the legacy positional accountId string OR
-  // the options bag introduced for progress / signal so existing
-  // call-sites keep compiling without touching every plugin.
-  async uploadBlob(
-    file: File,
-    optsOrAccountId?:
-      | string
-      | {
-          accountId?: string;
-          onProgress?: (loaded: number, total: number) => void;
-          signal?: AbortSignal;
-          /** A file already held on this device that's on its way up: an outage is an error, not a second copy. */
-          noHold?: boolean;
-        },
-  ): Promise<{ blobId: string; size: number; type: string }> {
-    const opts =
-      typeof optsOrAccountId === 'string'
-        ? { accountId: optsOrAccountId }
-        : optsOrAccountId ?? {};
-    if (!this.session) {
-      throw new Error('Not connected. Call connect() first.');
-    }
-
-    const uploadUrl = this.session.uploadUrl;
-    if (!uploadUrl) {
-      throw new Error('Upload URL not available');
-    }
-
-    const targetAccountId = opts.accountId || this.accountId;
-    const finalUploadUrl = uploadUrl.replace('{accountId}', encodeURIComponent(targetAccountId));
-
-    // Offline (#523): the file stays on this device under a stand-in id and
-    // is uploaded when the message it belongs to is sent from the outbox.
-    const offline = getOfflineHooks();
-    if (this.offlineOnly || offline?.skipNetwork(this)) {
-      const held = offline && !opts.noHold ? await offline.holdUpload(this, file, targetAccountId) : null;
-      if (held) return held;
-      throw new OfflineUnavailableError();
-    }
-
-    // XHR path: fetch() does not expose upload progress events, so when the
-    // caller wants progress (or an AbortSignal) we use XMLHttpRequest. The
-    // fetch path is kept for callers that don't need either, to preserve
-    // existing 401/retry behaviour through authenticatedFetch().
-    let responseText: string;
-    try {
-      if (opts.onProgress || opts.signal) {
-        await this.confirmTokenBeforeXhr();
-        responseText = await this.xhrUpload(
-          finalUploadUrl,
-          file,
-          opts.onProgress,
-          opts.signal,
-        );
-      } else {
-        const response = await this.authenticatedFetch(finalUploadUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        }, { timeoutMs: JMAPClient.TRANSFER_TIMEOUT_MS }).catch((error: unknown) => {
-          // The server answered this upload with 429: too many uploads.
-          if (error instanceof RateLimitError && error.retryAfterHeader !== undefined) {
-            markUploadRefused(error, 429, error.retryAfterHeader);
-          }
-          throw error;
-        });
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw uploadRefusedError(response.status, errorText, response.headers.get('Retry-After'));
-        }
-        responseText = await response.text();
-      }
-    } catch (error) {
-      // The server is gone though the browser says it's online (#523): the
-      // file waits on this device as when offline. Asking whether it is
-      // gone tells an outage from a refusal (a too-large file, a quota).
-      if (offline && !opts.noHold && !opts.signal?.aborted && await offline.serverGone(this)) {
-        const held = await offline.holdUpload(this, file, targetAccountId);
-        if (held) return held;
-      }
-      throw error;
-    }
-    let result;
-    try {
-      result = JSON.parse(responseText);
-    } catch {
-      throw new Error('Invalid JSON response from upload');
-    }
-
-    // Direct format: { blobId, type, size }
-    if (result.blobId) {
-      return {
-        blobId: result.blobId,
-        size: result.size || file.size,
-        type: result.type || file.type,
-      };
-    }
-
-    // Nested format: { [accountId]: { blobId, type, size } }
-    const blobInfo = result[targetAccountId];
-    if (blobInfo?.blobId) {
-      return {
-        blobId: blobInfo.blobId,
-        size: blobInfo.size || file.size,
-        type: blobInfo.type || file.type,
-      };
-    }
-
-    throw new Error('Invalid upload response: blobId not found');
-  }
-
-  /**
    * Import a raw RFC822 message (referenced by a previously-uploaded blob) into
    * one or more mailboxes. Returns the new email id. Used for sending MDNs,
    * where the exact MIME bytes must be preserved (Email/set can't express a
@@ -3444,144 +3223,15 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.submission.sendReadReceipt(params);
   }
 
-  async fetchBlob(blobId: string, name?: string, type?: string, accountId?: string): Promise<Blob> {
-    const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
-    const response = await this.offlineAwareDownload(url, blobId, accountId);
-    if (response instanceof Blob) return response;
-    if (!response.ok) {
-      throw new Error(`Failed to fetch blob: ${response.status}`);
-    }
-    const blob = withDesktopBlobType(await response.blob(), this.serverUrl, type);
-    getOfflineHooks()?.recordBlob(this, blobId, accountId || this.accountId, blob);
-    return blob;
-  }
-
-  /**
-   * A blob download, or the copy kept on this device (#523) when the
-   * browser is offline or the network fails.
-   */
-  private async offlineAwareDownload(url: string, blobId: string, accountId: string | undefined): Promise<Response | Blob> {
-    const offline = getOfflineHooks();
-    const account = accountId || this.accountId;
-    // A file attached offline only exists on this device, whatever the network does.
-    if (this.offlineOnly || isLocalBlobId(blobId) || offline?.skipNetwork(this)) {
-      const local = offline ? await offline.blob(this, blobId, account) : null;
-      if (local) return local;
-      throw new OfflineUnavailableError();
-    }
-    try {
-      return await this.authenticatedFetch(url, {}, { timeoutMs: JMAPClient.TRANSFER_TIMEOUT_MS });
-    } catch (error) {
-      if (offline && isNetworkFailure(error) && await offline.serverGone(this)) {
-        const local = await offline.blob(this, blobId, account);
-        if (local) return local;
-      }
-      throw error;
-    }
-  }
-
   /**
    * Object URL for a blob. It shares the webmail origin and the type comes
    * from whoever sent the blob, so it is re-typed to something no browser
    * runs as a document (toInertBlob); image/svg+xml and text/html come back
    * as application/octet-stream.
    */
-  /**
-   * One blob for the mail export, outside the client-wide rate limit: a 429
-   * throws RateLimitError for the export to wait on instead of pausing every
-   * other request (authenticatedFetch would). A 401 goes through fetchBlob,
-   * which renews the session or token.
-   */
-  async fetchBlobForTransfer(blobId: string, accountId: string | undefined, signal?: AbortSignal): Promise<Uint8Array> {
-    const url = this.getBlobDownloadUrl(blobId, 'message.eml', 'message/rfc822', accountId);
-    const response = await this.timedFetch(url, { signal }, { Authorization: this.authHeader }, JMAPClient.TRANSFER_TIMEOUT_MS);
-    if (response.status === 401) {
-      return new Uint8Array(await (await this.fetchBlob(blobId, 'message.eml', 'message/rfc822', accountId)).arrayBuffer());
-    }
-    if (response.status === 429) throw new RateLimitError(JMAPClient.parseRetryAfter(response));
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      throw new Error(`Failed to fetch blob: ${response.status} - ${body}`);
-    }
-    return new Uint8Array(await response.arrayBuffer());
-  }
-
   async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string): Promise<string> {
     const blob = await this.fetchBlob(blobId, name, type, accountId);
     return URL.createObjectURL(toInertBlob(blob));
-  }
-
-  /**
-   * The contents of many blobs as base64, through Blob/get (RFC 9404), for an
-   * export that needs a lot of them: one download per blob queues behind the
-   * server's per-user limits (Stalwart: 4 requests at a time, 1000 a minute),
-   * while one Blob/get returns many.
-   *
-   * More blobs than two of the largest photos would fill are first asked for
-   * their sizes, then fetched in requests of about BLOB_BATCH_BYTES, so a
-   * response stays bounded however large the photos are.
-   *
-   * Null when the session doesn't advertise the blob capability, which then
-   * must stay out of `using`. Blobs the server doesn't find are left out; once
-   * a request fails, the blobs not fetched yet are listed in `failed`.
-   *
-   * Stalwart answers Blob/get only in accounts the user is a member of: an
-   * address book shared with the user is in an account that isn't one, and
-   * the call comes back `forbidden` ("You are not an owner of account ...").
-   * It checks the access to each blob by itself, though, whichever account the
-   * request names, so the rest are asked for in the user's own account.
-   */
-  async getBlobsAsBase64(blobIds: string[], accountId?: string, options?: { sized?: boolean }): Promise<BlobBatch | null> {
-    if (!this.hasCapability(BLOB_CAPABILITY)) return null;
-    let account = accountId || this.accountId;
-    const ids = [...new Set(blobIds)];
-    const data = new Map<string, string>();
-    const blobGet = async (chunk: string[], property: "size" | "data:asBase64") => {
-      const call = () => this.request([
-        ["Blob/get", { accountId: account, ids: chunk, properties: [property] }, "0"],
-      ], ["urn:ietf:params:jmap:core", BLOB_CAPABILITY], { transfer: options?.sized });
-      let answer = answerAt(await call());
-      if (methodErrorOf(answer)?.type === "forbidden" && account !== this.accountId) {
-        account = this.accountId;
-        answer = answerAt(await call());
-      }
-      const result = resultOf(answer, "Blob/get");
-      if (!result) {
-        const error = answer?.[1];
-        throw jmapError(`Blob/get failed: ${error?.description || error?.type || "unknown"}`, error);
-      }
-      return (result.list ?? []) as Array<Record<string, unknown>>;
-    };
-
-    let chunks: string[][] = ids.length > 0 ? [ids] : [];
-    // `sized`: the caller already kept the batch within BLOB_BATCH_BYTES (the mail export knows each message's size).
-    if (!options?.sized && ids.length * BLOB_LARGE_BYTES > BLOB_BATCH_BYTES) {
-      const sizes = new Map<string, number | undefined>();
-      try {
-        for (const chunk of batched(ids, this.getMaxObjectsInGet())) {
-          for (const blob of await blobGet(chunk, "size")) {
-            if (typeof blob.id === "string") sizes.set(blob.id, typeof blob.size === "number" ? blob.size : undefined);
-          }
-        }
-      } catch (error) {
-        debug.warn("jmap", "Blob/get of sizes failed:", error);
-        return { data, failed: ids };
-      }
-      chunks = batchedBySize(ids.filter((id) => sizes.has(id)), (id) => sizes.get(id), BLOB_BATCH_BYTES, this.getMaxObjectsInGet());
-    }
-
-    for (let i = 0; i < chunks.length; i++) {
-      try {
-        for (const blob of await blobGet(chunks[i], "data:asBase64")) {
-          const base64 = blob["data:asBase64"];
-          if (typeof blob.id === "string" && typeof base64 === "string") data.set(blob.id, base64);
-        }
-      } catch (error) {
-        debug.warn("jmap", "Blob/get failed:", error);
-        return { data, failed: chunks.slice(i).flat() };
-      }
-    }
-    return { data, failed: [] };
   }
 
   /**
@@ -7314,67 +6964,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (!downloadAllowed(kind, { client: this })) return;
     const blob = await this.fetchBlob(blobId, name, type, accountId);
     saveBlobAs(blob, name || 'download', { kind, subject: { client: this }, revokeAfterMs: 0 });
-  }
-
-  // ── S/MIME raw-email helpers ─────────────────────────────────────
-
-  /** Fetch blob content as an ArrayBuffer (for S/MIME byte processing). */
-  async fetchBlobArrayBuffer(blobId: string, name?: string, type?: string, accountId?: string, rangeHeader?: number): Promise<ArrayBuffer> {
-    const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
-    const response = await this.offlineAwareDownload(url, blobId, accountId);
-    if (response instanceof Blob) {
-      const bytes = await response.arrayBuffer();
-      return rangeHeader ? bytes.slice(0, rangeHeader) : bytes;
-    }
-    if (!response.ok) {
-      throw new Error(`Failed to fetch blob: ${response.status}`);
-    }
-
-    const maxBytes = rangeHeader;
-
-    // If no Range header requested or stream is missing, fallback to standard arrayBuffer()
-    if (!maxBytes || !response.body) {
-      return response.arrayBuffer();
-    }
-    // used to download only the first N bytes of a blob, e.g. for S/MIME /PGP encryption verification
-    // Currently, Stalwart server does not support Range requests for the download endpoint, 
-    // so we have to read the stream and cancel it after reading the first N bytes.
-    // Stream reading with early termination via reader.cancel()
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let bytesRead = 0;
-
-    try {
-      while (bytesRead < maxBytes) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        chunks.push(value);
-        bytesRead += value.length;
-      }
-    } finally {
-      // Cancel the response body stream to close the network connection early
-      await reader.cancel().catch(() => {});
-    }
-
-    // Slice exact requested length and copy chunks into a contiguous ArrayBuffer
-    const totalLength = Math.min(bytesRead, maxBytes);
-    const result = new Uint8Array(totalLength);
-    let offset = 0;
-
-    // Iterate over each chunk of binary data (Uint8Array) collected during the stream
-    for (const chunk of chunks) {
-      // Determine how many bytes to copy from the current chunk without exceeding totalLength
-      const bytesToCopy = Math.min(chunk.length, totalLength - offset);
-      // Copy the needed slice from the chunk into the target array starting at the current offset
-      result.set(chunk.subarray(0, bytesToCopy), offset);
-      // Move the offset forward by the number of bytes just written
-      offset += bytesToCopy;
-      // Stop processing further chunks if the target size limit has been reached
-      if (offset >= totalLength) break;
-    }
-
-    return result.buffer;
   }
 
   /**
