@@ -113,11 +113,11 @@ function target(shown = true): ComposerPopOut & { handed: ComposerDraftData[]; c
 const DRAFT: ComposerDraftData = { to: '', cc: '', bcc: '', subject: 'Old', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose', draftId: null };
 
 describe('"Move to the main window" in quick compose', () => {
-  it('shows an arrow going in, not the arrows of leaving full screen', () => {
+  it('shows the window going back in, not the arrows of leaving full screen', () => {
     mount({ popOut: vi.fn(() => target()), popOutToMainLabel: 'Move to the main window' });
     const svg = screen.getByTestId('composer-back-to-main').querySelector('svg');
-    expect(svg?.getAttribute('class')).toContain('tabler-icon-login');
-    expect(svg?.getAttribute('class')).not.toContain('minimize');
+    expect(svg?.getAttribute('class')).toContain('tabler-icon-window-minimize');
+    expect(svg?.getAttribute('class')).not.toMatch(/tabler-icon-minimize/);
   });
 });
 
