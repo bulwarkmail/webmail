@@ -13,9 +13,9 @@ import {
   Inbox, Send, FileText, Trash, ShieldAlert, Archive,
   Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
   Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
-  AlertTriangle, NotebookPen, CalendarClock, CheckSquare, Square,
+  NotebookPen, CalendarClock, CheckSquare, Square,
   MoreVertical, Palette, ListOrdered, EyeOff,
-  type AppIcon, AlarmSnooze,
+  type AppIcon, AlarmSnooze, FilePen, LabelImportant,
 } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -54,13 +54,13 @@ const TOP_LEVEL = '__top__';
 
 const ROLE_ICONS: Record<string, AppIcon> = {
   inbox: Inbox,
-  drafts: FileText,
+  drafts: FilePen,
   sent: Send,
   trash: Trash,
   junk: ShieldAlert,
   archive: Archive,
   shared: Users,
-  important: AlertTriangle,
+  important: LabelImportant,
   memos: NotebookPen,
   scheduled: CalendarClock,
   snoozed: AlarmSnooze,

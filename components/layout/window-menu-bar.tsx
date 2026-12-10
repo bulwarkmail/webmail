@@ -4,10 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useTranslations } from "next-intl";
 import {
   Archive, ArrowLeft, ArrowRight, Calendar, CalendarDays, CalendarPlus, Check, CheckSquare,
-  ChevronRight, Clipboard, Copy, Download, ExternalLink, FileText, FolderInput, Forward, Inbox, Info, Keyboard,
+  ChevronRight, Clipboard, Copy, Download, ExternalLink, FolderInput, Forward, Inbox, Info, Keyboard,
   Lock, LogOut, Mail, MailOpen, Maximize2, Minus, Paperclip, PanelRight, Printer, RefreshCw, Reply, ReplyAll, Save, Scissors,
   Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, ZoomIn, ZoomOut,
-  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare,
+  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -57,7 +57,7 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "message.reply": Reply, "message.replyAll": ReplyAll, "message.forward": Forward, "message.markRead": MailOpen,
   "message.markUnread": Mail, "message.star": Star, "message.move": FolderInput, "message.archive": Archive,
   "message.spam": ShieldAlert, "message.delete": Trash2, "message.openWindow": ExternalLink,
-  "go.inbox": Inbox, "go.sent": Send, "go.drafts": FileText, "go.nextMessage": ChevronRight, "go.previousMessage": ChevronLeft,
+  "go.inbox": Inbox, "go.sent": Send, "go.drafts": FilePen, "go.nextMessage": ChevronRight, "go.previousMessage": ChevronLeft,
   "go.nextUnread": ChevronRight, "go.mail": Mail, "go.calendar": Calendar, "go.contacts": BookUser, "go.files": Files,
   "go.back": ArrowLeft, "go.forward": ArrowRight, "go.today": CalendarDays, "go.nextPeriod": ChevronRight,
   "go.previousPeriod": ChevronLeft,

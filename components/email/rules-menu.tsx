@@ -9,7 +9,6 @@ import {
   Ban,
   ChevronLeft,
   ChevronRight,
-  File,
   Folder,
   FolderInput,
   FolderPlus,
@@ -21,7 +20,7 @@ import {
   Send,
   Settings,
   Tag,
-  Trash2, FilterCog, User,
+  Trash2, FilterCog, User, FilePen,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { buildMailboxTree, cn, generateUUID, type MailboxNode } from "@/lib/utils";
@@ -134,7 +133,7 @@ const mailboxIcon = (role?: string) => {
   switch (role) {
     case "inbox": return Inbox;
     case "sent": return Send;
-    case "drafts": return File;
+    case "drafts": return FilePen;
     case "trash": return Trash2;
     case "archive": return Archive;
     default: return Folder;

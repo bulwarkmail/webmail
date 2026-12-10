@@ -11,11 +11,9 @@ import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import {
   Inbox,
   Send,
-  File,
   Star,
   Trash2,
   Archive,
-  Ban,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -32,17 +30,15 @@ import {
   FlaskConical,
   PlayCircle,
   Loader2,
-  AlertTriangle,
   NotebookPen,
   Pencil,
   PenSquare,
   Plus,
   CalendarClock,
   BellOff,
-  Mails,
   MoreHorizontal,
   MoreVertical,
-  Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail,
+  Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail, FilePen, ShieldAlert, LabelImportant, Stack2,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -246,12 +242,12 @@ const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpanded?: bo
   switch (role) {
     case "inbox": return Inbox;
     case "sent": return Send;
-    case "drafts": return File;
+    case "drafts": return FilePen;
     case "trash": return Trash2;
-    case "junk": return Ban;
+    case "junk": return ShieldAlert;
     case "archive": return Archive;
     case "shared": return Users;
-    case "important": return AlertTriangle;
+    case "important": return LabelImportant;
     case "memos": return NotebookPen;
     case "scheduled": return CalendarClock;
     case "snoozed": return AlarmSnooze;
@@ -2520,10 +2516,10 @@ function SidebarImpl({
     switch (role) {
       case 'inbox': return Inbox;
       case 'sent': return Send;
-      case 'drafts': return File;
+      case 'drafts': return FilePen;
       case 'trash': return Trash2;
       case 'archive': return Archive;
-      case 'junk': return Ban;
+      case 'junk': return ShieldAlert;
       default: return Folder;
     }
   };
@@ -3120,7 +3116,7 @@ function SidebarImpl({
                 {[
                   { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
                   { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
-                  { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Mails, label: t('unified_all_mail'), unread: crossUnreadCount },
+                  { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
                 ].map(({ show, id, Icon, label, unread }) => {
                   if (!show) return null;
                   const isSelected = !selectedKeyword && selectedMailbox === id;

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, Ban, Clock, File, Folder, FolderSearch, Inbox, Search, Send, Trash2, Users, type AppIcon } from "@/components/icons";
+import { Archive, Clock, Folder, FolderSearch, Inbox, Search, Send, Trash2, Users, type AppIcon, FilePen, ShieldAlert } from "@/components/icons";
 import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -23,9 +23,9 @@ export function moveMailboxIcon(role?: string | null): AppIcon {
   switch (role) {
     case "inbox": return Inbox;
     case "sent": return Send;
-    case "drafts": return File;
+    case "drafts": return FilePen;
     case "trash": return Trash2;
-    case "junk": return Ban;
+    case "junk": return ShieldAlert;
     case "archive": return Archive;
     default: return Folder;
   }
