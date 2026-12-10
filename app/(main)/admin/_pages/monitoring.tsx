@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
-import { SettingsSection, SectionNav } from '@/components/settings/settings-section';
+import { SettingsSection, SettingItem, SectionNav } from '@/components/settings/settings-section';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
@@ -37,6 +37,22 @@ interface MonitoringState {
   tracing?: { configured: boolean; active: boolean; endpointHost: string | null };
 }
 
+interface InstancesData {
+  mode: 'local' | 'redis';
+  location: string;
+  instances: number | null;
+}
+
+/** The storage line: which store, and how many instances share it (#1066). */
+export function storageSummary(data: InstancesData | null): { value: string; description?: string } {
+  if (!data) return { value: '-' };
+  if (data.mode === 'local') return { value: 'Local files on this server' };
+  const value = data.instances === null
+    ? 'Shared store, store unreachable'
+    : `Shared store, ${data.instances} ${data.instances === 1 ? 'instance' : 'instances'} checked in during the last minute`;
+  return { value, description: data.location };
+}
+
 const KEYS = ['errorReportingDsn', 'errorReportingSampleRate', 'errorReportingEnvironment'] as const;
 const DOCS = 'https://bulwarkmail.org/docs/deployment/monitoring';
 
@@ -44,6 +60,7 @@ export function MonitoringPage() {
   const nav = useAdminNavText();
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [state, setState] = useState<MonitoringState | null>(null);
+  const [instances, setInstances] = useState<InstancesData | null>(null);
   const [edits, setEdits] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -51,9 +68,17 @@ export function MonitoringPage() {
 
   const load = useCallback(async () => {
     try {
-      const [configRes, stateRes] = await Promise.all([apiFetch('/api/admin/config'), apiFetch('/api/admin/monitoring')]);
+      const [configRes, stateRes, instancesRes] = await Promise.all([
+        apiFetch('/api/admin/config'),
+        apiFetch('/api/admin/monitoring'),
+        apiFetch('/api/admin/instances').catch(() => null),
+      ]);
       if (configRes.ok) setConfig(await configRes.json());
       if (stateRes.ok) setState(await stateRes.json());
+      if (instancesRes?.ok) {
+        const data = await instancesRes.json().catch(() => null);
+        if (data?.mode === 'local' || data?.mode === 'redis') setInstances(data);
+      }
       if (!configRes.ok || !stateRes.ok) throw new Error();
     } catch {
       setMessage({ type: 'error', text: 'Could not load the settings' });
@@ -122,6 +147,7 @@ export function MonitoringPage() {
   }
 
   const today = state?.errorsToday;
+  const storage = storageSummary(instances);
 
   return (
     <div>
@@ -182,6 +208,9 @@ export function MonitoringPage() {
         </SettingsSection>
 
         <SettingsSection id="health" title={nav.section('monitoring', 'health')}>
+          <SettingItem label="Storage" description={storage.description}>
+            <span className="text-sm text-foreground">{storage.value}</span>
+          </SettingItem>
           <ul className="space-y-1 text-sm">
             <li><code className="font-mono">/api/health/live</code>: the process answers. For liveness probes and the Docker health check.</li>
             <li><code className="font-mono">/api/health/ready</code>: config loaded, data dirs writable, Stalwart reachable. For readiness probes.</li>

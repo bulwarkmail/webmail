@@ -1,8 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/admin' }));
+let pathname = '/admin';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+const navigateAdmin = vi.fn();
+vi.mock('@/hooks/use-admin-navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-admin-navigation')>()),
+  navigateAdmin: (...args: unknown[]) => navigateAdmin(...args),
+}));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/settings/about-data-settings', () => ({
   AboutFooter: ({ showVersion }: { showVersion?: boolean }) => <span data-testid="about" data-version={String(showVersion)} />,
@@ -15,6 +21,20 @@ vi.mock('@/lib/browser-navigation', () => ({
 
 import { AdminShell } from '../admin-shell';
 import { useUpdateStore } from '@/stores/update-store';
+import { apiFetch } from '@/lib/browser-navigation';
+
+/** The admin API answering for an install without a JMAP server, or a working one. */
+function answer(jmapServerUrl: string) {
+  vi.mocked(apiFetch).mockImplementation(async (input: RequestInfo | URL) => {
+    const path = String(input);
+    const body: unknown = path === '/api/admin/config'
+      ? { jmapServerUrl: { value: jmapServerUrl, source: 'admin' }, sessionSecret: { hasValue: true, source: 'env' } }
+      : path === '/api/admin/themes' ? [{}, {}, {}]
+        : path === '/api/admin/plugin-approvals' ? { entries: [] }
+          : null;
+    return { ok: body !== null, json: async () => body } as Response;
+  });
+}
 
 function setDesktop(desktop: boolean) {
   window.matchMedia = vi.fn((query: string) => ({
@@ -37,6 +57,10 @@ describe('AdminShell', () => {
   beforeEach(() => {
     setDesktop(true);
     Element.prototype.scrollTo = () => {};
+    pathname = '/admin';
+    navigateAdmin.mockClear();
+    vi.mocked(apiFetch).mockImplementation(() => Promise.resolve({ ok: false } as Response));
+    useUpdateStore.setState({ status: null, startPolling: () => {} } as never);
   });
 
   // The server can't know the width: it draws the panel's skeleton, whose
@@ -65,6 +89,7 @@ describe('AdminShell', () => {
   // The shell's own names come from the translations, and the tab says
   // which admin page is open.
   it('names the page list and the search in the language of the user', () => {
+    pathname = '/admin/logs';
     render(shell({ authenticated: true, isStalwartAutoLogin: false }));
     expect(screen.getByRole('navigation', { name: 'admin_pages' })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'admin_search' })).toHaveAttribute('placeholder', 'admin_search');
@@ -89,25 +114,60 @@ describe('AdminShell', () => {
     expect(screen.getByText('change_password')).toBeTruthy();
   });
 
-  // The dot next to Version was a span with aria-label, which screen
-  // readers don't announce.
-  it('announces a waiting update on the Version entry', () => {
+  // The Updates entry says in words what the update check found.
+  it('says a waiting update on the Updates entry', () => {
     useUpdateStore.setState({
-      status: { updateAvailable: true, severity: 'minor', current: process.env.NEXT_PUBLIC_APP_VERSION ?? '', latest: '9.9.9' },
+      status: { updateAvailable: true, severity: 'security', current: '1.0.0', latest: '9.9.9', checkedAt: new Date().toISOString() },
       startPolling: () => {},
     } as never);
     render(shell({ authenticated: true, isStalwartAutoLogin: false }));
-    const dot = screen.getAllByRole('img', { name: 'update_available' })[0];
-    expect(dot.getAttribute('title')).toBe('update_available');
+    const state = screen.getByTestId('admin-page-version').querySelector('[data-testid="admin-page-state"]');
+    expect(state?.textContent).toBe('state_update');
+    expect(state?.className).toContain('text-destructive');
   });
 
-  // Translated like the same dot on the navigation rail (shell namespace).
-  it('names an important update in the language of the user', () => {
-    useUpdateStore.setState({
-      status: { updateAvailable: true, severity: 'security', current: process.env.NEXT_PUBLIC_APP_VERSION ?? '', latest: '9.9.9' },
-      startPolling: () => {},
-    } as never);
+  // There is no overview page: the sidebar starts with Server.
+  it('has no overview entry', () => {
     render(shell({ authenticated: true, isStalwartAutoLogin: false }));
-    expect(screen.getAllByRole('img', { name: 'update_important' })[0].getAttribute('title')).toBe('update_important');
+    expect(screen.queryByTestId('admin-page-dashboard')).toBeNull();
+    expect(screen.getAllByRole('link')[1]).toHaveAttribute('data-testid', 'admin-page-settings');
+  });
+
+  it('shows the state of each page next to its entry once signed in', async () => {
+    answer('https://mail.example.com');
+    pathname = '/admin/branding';
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    await waitFor(() => expect(screen.getByTestId('admin-page-settings').textContent).toContain('mail.example.com'));
+    expect(screen.getByTestId('admin-page-themes').textContent).toContain('3');
+    expect(screen.getByTestId('admin-page-branding').querySelector('[data-testid="admin-page-state"]')).toBeNull();
+  });
+
+  it('reads nothing before the admin is signed in', () => {
+    render(shell({ authenticated: false, isStalwartAutoLogin: false }));
+    expect(apiFetch).not.toHaveBeenCalledWith('/api/admin/config');
+  });
+
+  // /admin and an old link to the overview open the page that needs the admin.
+  it('opens the page that needs the admin at /admin', async () => {
+    answer('');
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    await waitFor(() => expect(navigateAdmin).toHaveBeenCalledWith('/admin/settings', { replace: true }));
+    expect(screen.getByTestId('admin-page-settings').textContent).toContain('state_not_set');
+  });
+
+  it('keeps the page list at /admin on a phone', async () => {
+    setDesktop(false);
+    answer('');
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    await waitFor(() => expect(screen.getByTestId('admin-page-settings').textContent).toContain('state_not_set'));
+    expect(navigateAdmin).not.toHaveBeenCalled();
+  });
+
+  it('stays on a page that was asked for', async () => {
+    answer('');
+    pathname = '/admin/logs';
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    await waitFor(() => expect(screen.getByTestId('admin-page-settings').textContent).toContain('state_not_set'));
+    expect(navigateAdmin).not.toHaveBeenCalled();
   });
 });

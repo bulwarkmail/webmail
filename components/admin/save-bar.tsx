@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
@@ -29,8 +29,18 @@ interface AdminSaveBarProps {
  */
 export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLabel, note }: AdminSaveBarProps) {
   const t = useTranslations('admin.common');
-  const host = useAdminShell()?.saveBarHost ?? null;
+  const shell = useAdminShell();
+  const host = shell?.saveBarHost ?? null;
+  const refreshBadges = shell?.refreshBadges;
   const barRef = useBottomControls(dirty);
+
+  // A finished save can change what the sidebar says next to the page (a
+  // JMAP server set, plugins turned on), so it reads its states again.
+  const wasSaving = useRef(saving);
+  useEffect(() => {
+    if (wasSaving.current && !saving) refreshBadges?.();
+    wasSaving.current = saving;
+  }, [saving, refreshBadges]);
 
   useEffect(() => {
     if (!dirty) return;

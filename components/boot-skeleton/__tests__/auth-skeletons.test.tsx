@@ -60,17 +60,27 @@ describe('admin skeleton', () => {
   it('draws the page list with its real names and the open page current', () => {
     const container = dom(renderToString(<AdminSkeleton page="branding" label="Loading" names={NAMES} />));
     const text = container.textContent ?? '';
-    for (const name of ['Overview', 'Server', 'Branding', 'Users', 'Features and settings', 'Extensions', 'System', 'Audit log']) {
+    for (const name of ['Server', 'Branding', 'Users', 'Features and settings', 'Extensions', 'System', 'Audit log']) {
       expect(text).toContain(name);
     }
     const current = [...container.querySelectorAll('.bg-accent')].map((el) => el.textContent);
     expect(current).toEqual(['Branding']);
   });
 
+  // The panel has no overview: the sidebar starts with Server, and /admin
+  // marks no entry until the shell knows which page to open.
+  it('has no overview entry and marks nothing current at /admin', () => {
+    const container = dom(renderToString(<AdminSkeleton page={null} label="Loading" names={NAMES} />));
+    expect(container.textContent).not.toContain('Overview');
+    const desktop = container.querySelector('.desk\\:flex')!;
+    expect(desktop.querySelectorAll('.bg-accent')).toHaveLength(0);
+    expect(desktop.textContent).not.toContain(en.admin.nav.descriptions.settings);
+  });
+
   it('draws bars for the names before a catalog is there', () => {
     const container = dom(renderToString(<AdminSkeleton page="branding" label="Loading" />));
     const text = container.textContent ?? '';
-    for (const name of ['Overview', 'Branding', 'Users', 'Audit log']) expect(text).not.toContain(name);
+    for (const name of ['Server', 'Branding', 'Users', 'Audit log']) expect(text).not.toContain(name);
     expect(container.querySelector('.bg-accent .sk-shape')).not.toBeNull();
   });
 

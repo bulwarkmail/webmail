@@ -107,7 +107,7 @@ function AboutFooterSkeleton() {
  * skeleton leaves it out, its region carries the one status message.
  */
 export function AdminContentSkeleton({ page, status, names }: { page?: AdminPageId | null; status?: string; names?: AdminSkeletonNames }) {
-  const def = pageDef(page ?? "dashboard");
+  const def = pageDef(page);
   return (
     <div>
       <div aria-hidden="true" className="mb-6 space-y-3">
@@ -188,7 +188,7 @@ export interface AdminSkeletonProps {
 }
 
 export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, names, sessionLabels, className }: AdminSkeletonProps) {
-  const active: AdminPageId | null = page === undefined ? null : page ?? "dashboard";
+  const active: AdminPageId | null = page ?? null;
   const def = pageDef(page);
   // Phone: the list at /admin, the page below it.
   const showIndex = page === undefined ? "boot-open:hidden" : page === null ? "" : "hidden";
@@ -227,7 +227,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
                   )}
                   {pages.map((p) => {
                     const Icon = ADMIN_PAGE_ICONS[p.id];
-                    const on = active === p.id || (page === undefined && p.id === "dashboard");
+                    const on = active === p.id;
                     return (
                       <div key={p.id}>
                         <span

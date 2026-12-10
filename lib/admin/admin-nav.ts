@@ -12,7 +12,6 @@
  */
 
 export const ADMIN_PAGE_IDS = [
-  'dashboard',
   'settings',
   'auth',
   'branding',
@@ -73,12 +72,6 @@ export interface AdminPageDef {
 }
 
 export const ADMIN_PAGES: readonly AdminPageDef[] = [
-  {
-    id: 'dashboard',
-    group: 'top',
-    keywords: 'dashboard home status warnings accounts activity recent',
-    sections: [],
-  },
   {
     id: 'settings',
     group: 'top',
@@ -303,7 +296,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
       { id: 'errors', keywords: 'dsn sentry bugsink glitchtip sample rate environment' },
       { id: 'errors-today', keywords: 'count fingerprint top' },
       { id: 'metrics', keywords: 'prometheus scrape token grafana' },
-      { id: 'health', keywords: 'liveness readiness probe kubernetes docker' },
+      { id: 'health', keywords: 'liveness readiness probe kubernetes docker storage redis valkey instances replicas' },
       { id: 'tracing', keywords: 'opentelemetry otel otlp jaeger tempo spans traceparent' },
     ],
   },

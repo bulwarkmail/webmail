@@ -42,6 +42,8 @@ export function AuthPage() {
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
   const [configReadOnly, setConfigReadOnly] = useState(false);
+  // When this panel was last signed in to (the admin session's own record).
+  const [lastLogin, setLastLogin] = useState<string | null | undefined>(undefined);
 
   // The setup runs as the mail account signed in to this webmail. Asked again
   // on focus, since the admin signs in from another tab and comes back.
@@ -52,6 +54,10 @@ export function AuthPage() {
     apiFetch('/api/setup/status')
       .then(res => (res.ok ? res.json() : null))
       .then(data => setConfigReadOnly(data?.readOnly === true))
+      .catch(() => {});
+    apiFetch('/api/admin/auth')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => setLastLogin(typeof data?.lastLogin === 'string' ? data.lastLogin : null))
       .catch(() => {});
     const checkSignIn = () => {
       apiFetch('/api/admin/oauth/setup')
@@ -450,6 +456,11 @@ export function AuthPage() {
             onRevert={() => handleRevert('adminGroups')}
           />
           <ConfigTextItem label="Group claim" description="The claim of the provider's userinfo answer that lists a user's groups. A dot reaches into a nested claim, such as realm_access.roles for Keycloak's realm roles." configKey="adminGroupsClaim" value={currentValue('adminGroupsClaim') as string} source={config.adminGroupsClaim?.source} onChange={handleChange} onRevert={handleRevert} placeholder="groups" advanced />
+          <SettingItem label="Last admin sign-in">
+            <span className="text-sm text-foreground">
+              {lastLogin === undefined ? '-' : lastLogin ? new Date(lastLogin).toLocaleString() : 'Never'}
+            </span>
+          </SettingItem>
           <ConfigToggleItem label="Admin password sign-in" description="Whether the shared admin password still opens this dashboard. Turn it off once admins sign in with their mail accounts, so every session and audit entry carries a name. To turn it off, open the dashboard with your mail account first." configKey="adminPasswordLogin" value={currentValue('adminPasswordLogin') as boolean} source={config.adminPasswordLogin?.source} onChange={handleChange} onRevert={handleRevert} />
         </SettingsSection>
 

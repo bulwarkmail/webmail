@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useAdminLocation, navigateAdmin } from '@/hooks/use-admin-navigation';
 import { adminPath, isAdminPageId } from '@/lib/admin/admin-nav';
-import { DashboardPage } from '../_pages/dashboard';
+import { AdminContentSkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { SettingsPage } from '../_pages/settings';
 import { BrandingPage } from '../_pages/branding';
 import { AuthPage } from '../_pages/auth';
@@ -48,8 +48,10 @@ export default function AdminPage() {
     navigateAdmin(`${adminPath(tab)}${url.search}${url.hash}`, { replace: true });
   }, []);
 
-  switch (page ?? 'dashboard') {
-    case 'dashboard': return <DashboardPage />;
+  switch (page) {
+    // The shell moves /admin on to the page that needs the admin, or the
+    // first one, once it knows which (components/admin/admin-status.ts).
+    case null: return <AdminContentSkeleton page={null} />;
     case 'settings': return <SettingsPage />;
     case 'branding': return <BrandingPage />;
     case 'auth': return <AuthPage />;
