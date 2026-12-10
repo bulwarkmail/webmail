@@ -34,7 +34,8 @@ describe('event editor date preferences (#1824)', () => {
     ['iso', '2026-11-05'],
   ] as const)('formats both dates using the %s setting', (dateLocale, expected) => {
     useSettingsStore.setState({ dateLocale });
-    openEditor();
+    // An all-day event shows both dates; a timed one only when it ends on another day.
+    openEditor({ start: '2026-11-05T00:00:00', duration: 'P1D', showWithoutTime: true });
     expect(screen.getByLabelText('form.start_date')).toHaveValue(expected);
     expect(screen.getByLabelText('form.end_date')).toHaveValue(expected);
   });
@@ -60,7 +61,8 @@ describe('event editor date preferences (#1824)', () => {
     fireEvent.click(picker.getByRole('button', { name: 'Friday, November 6, 2026' }));
     expect(trigger).toHaveFocus();
     expect(screen.getByLabelText('form.start_date')).toHaveValue('06/11/2026');
-    expect(screen.getByLabelText('form.end_date')).toHaveValue('06/11/2026');
+    // Still a one-day event: no end date field.
+    expect(screen.queryByLabelText('form.end_date')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -90,9 +92,9 @@ describe('event editor date preferences (#1824)', () => {
 
   it('closes the date picker with Escape and restores focus without closing the editor', () => {
     const { onClose } = openEditor();
-    const trigger = screen.getAllByRole('button', { name: 'due_pick' })[1];
+    const trigger = screen.getAllByRole('button', { name: 'due_pick' })[0];
     fireEvent.click(trigger);
-    const picker = within(screen.getByRole('dialog', { name: 'form.end_date' }));
+    const picker = within(screen.getByRole('dialog', { name: 'form.start_date' }));
     fireEvent.keyDown(picker.getByRole('button', { name: 'Thursday, November 5, 2026' }), { key: 'Escape' });
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

@@ -12,7 +12,6 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
 }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -78,15 +77,15 @@ describe('event popover description', () => {
 describe('event editor description', () => {
   const field = () => document.querySelector('textarea[id$="description"]') as HTMLTextAreaElement;
 
-  it('is six rows tall and can be resized up and down', () => {
+  it('is three rows tall and can be resized up and down', () => {
     render(<EventModal event={eventWith('Agenda')} startInEditMode calendars={[calendar]} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(field().rows).toBe(6);
+    expect(field().rows).toBe(3);
     expect(field().className).toContain('resize-y');
     expect(field().className).not.toContain('resize-none');
   });
 
   it('is taller in the large dialog', () => {
     render(<EventModal event={eventWith('Agenda')} startInEditMode expanded onToggleExpand={vi.fn()} calendars={[calendar]} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(field().rows).toBe(12);
+    expect(field().rows).toBe(10);
   });
 });

@@ -31,7 +31,6 @@ vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: (
 vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
 vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';

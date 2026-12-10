@@ -5125,7 +5125,6 @@
       "end_date": "Bitiş tarihi",
       "start_time": "Başlangıç saati",
       "end_time": "Bitiş saati",
-      "all_day_event": "Tüm gün etkinliği",
       "calendar_select": "Takvim",
       "show_as": "Şöyle göster",
       "show_as_busy": "Meşgul",
@@ -5151,11 +5150,12 @@
       "cancel": "İptal",
       "color": "Renk",
       "expand": "Genişlet",
-      "restore_size": "Eski boyuta döndür"
+      "restore_size": "Eski boyuta döndür",
+      "find_a_time": "Zaman bul",
+      "description_example": "Gündem, bağlantılar, notlar"
     },
     "participants": {
       "availability": {
-        "title": "Uygunluk",
         "free": "Uygun",
         "busy": "Meşgul",
         "tentative": "Geçici",
@@ -5163,7 +5163,9 @@
         "unknown": "Bu sunucuda kullanıcı değil",
         "error": "Kontrol edilemedi",
         "checking": "Kontrol ediliyor…",
-        "unavailable_on_server": "Müsait/meşgul bilgisi bu sunucuda kullanılamıyor"
+        "unavailable_on_server": "Müsait/meşgul bilgisi bu sunucuda kullanılamıyor",
+        "busy_at": "Meşgul {time}",
+        "tentative_at": "Geçici {time}"
       },
       "title": "Katılımcılar",
       "add": "Katılımcı ekle",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Birleştirme tamamen geri alınamadı."
   },
   "find_time": {
-    "suggest": "Saat öner",
     "searching": "Boş saatler aranıyor",
-    "slots_title": "Bulwark’ın kontrol edebildiği herkes için boş",
     "slot": "{day}, {start} - {end}",
     "none": "Önümüzdeki 10 iş gününde boş zaman yok.",
-    "picked": "Etkinlik {slot} zamanına taşındı",
     "rate_limited": "Son bir dakikada çok fazla sorgu yapıldı. Bir dakika sonra yeniden deneyin.",
     "unavailable": "Bu sunucuda müsaitlik bilgisi yok, bu yüzden Bulwark saat öneremiyor.",
-    "not_checked": "Kontrol edilmedi:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "kuruluşunuzun dışında",
     "reason_unknown": "meşgul saatler bilinmiyor",
     "reason_not_found": "bu sunucuda bulunamadı",
     "reason_error": "kontrol edilemedi",
     "unknown_note": "Bulwark meşgul saatleri yalnızca sizinle paylaşılan takvimlerde görür. Bu kişiler için boş olmayı paylaşılmamaktan ayıramaz.",
     "directory_off": "Bulwark bu sunucuda kişi arayamıyor. Yöneticiniz Stalwart’ta dizin sorgularını açabilir.",
-    "not_looked_up": "Bu adres aranamadı",
-    "found": "Bulunan boş saatler: {count}",
-    "optional_ignored": "İsteğe bağlı katılımcıların meşgul saatleri sayılmaz."
+    "not_looked_up": "Bu adres aranamadı"
   },
   "scheduling_assistant": {
-    "open": "Uygunluk…",
     "title": "Uygunluk",
-    "description": "Etkinliği taşımak için ızgaraya tıklayın veya sürükleyin. Süreyi değiştirmek için sonunu sürükleyin.",
-    "previous_day": "Önceki gün",
-    "next_day": "Sonraki gün",
     "you": "Siz",
-    "everyone": "Tüm katılımcılar",
-    "optional": "İsteğe bağlı",
     "event": "Etkinlik: {time}",
     "keyboard_hint": "Ok tuşları etkinliği 15 dakika kaydırır. Shift ile süresini değiştirir.",
-    "use_time": "Bu saati kullan",
     "loading": "Dolu saatler yükleniyor…",
-    "outside_hours": "Çalışma saatleri dışında",
-    "everyone_free": "Herkes müsait",
-    "not_checked": "Bilinmiyor"
+    "you_busy": "{time} arası meşgulsünüz.",
+    "you_maybe": "{time} arası meşgul olabilirsiniz.",
+    "person_busy": "{name}, {time} arası meşgul.",
+    "person_maybe": "{name}, {time} arası meşgul olabilir.",
+    "all_free": "Bu saatte herkes müsait.",
+    "free_at": "Herkesin müsait olduğu saatler: <times></times>.",
+    "none_free": "Bu günde herkesin müsait olduğu bir saat yok.",
+    "find_next": "Bir sonraki müsait zamanı bul"
   },
   "share_notifications": {
     "someone": "Birisi",

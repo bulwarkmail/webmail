@@ -29,7 +29,6 @@ vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: (
 vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
 vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
 const lite = vi.hoisted(() => ({ on: false }));

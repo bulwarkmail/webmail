@@ -6,7 +6,7 @@ import { format, isValid, parseISO } from "date-fns";
 import { Calendar } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayNow } from "@/lib/timezone";
-import { resolveDateLocale } from "@/lib/utils";
+import { cn, resolveDateLocale } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings-store";
 import { MiniCalendar } from "./mini-calendar";
 
@@ -19,9 +19,12 @@ interface EventDateFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** The label for screen readers only, where the row's icon says what the field is. */
+  hideLabel?: boolean;
+  className?: string;
 }
 
-export function EventDateField({ id, label, value, onChange }: EventDateFieldProps) {
+export function EventDateField({ id, label, value, onChange, hideLabel = false, className }: EventDateFieldProps) {
   const t = useTranslations("ux_p3_pim_pc");
   const locale = useLocale();
   const dateLocale = useSettingsStore((s) => s.dateLocale);
@@ -78,7 +81,7 @@ export function EventDateField({ id, label, value, onChange }: EventDateFieldPro
   return (
     <div
       ref={fieldRef}
-      className="relative"
+      className={cn("relative", className)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setMonth(null);
       }}
@@ -90,7 +93,7 @@ export function EventDateField({ id, label, value, onChange }: EventDateFieldPro
         }
       }}
     >
-      <label id={labelId} htmlFor={id} className="mb-1 block text-sm font-medium">{label}</label>
+      <label id={labelId} htmlFor={id} className={hideLabel ? "sr-only" : "mb-1 block text-sm font-medium"}>{label}</label>
       <div className="flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
         <input
           id={id}

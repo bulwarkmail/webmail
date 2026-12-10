@@ -5125,7 +5125,6 @@
       "end_date": "End date",
       "start_time": "Start time",
       "end_time": "End time",
-      "all_day_event": "All-day event",
       "calendar_select": "Calendar",
       "show_as": "Show as",
       "show_as_busy": "Busy",
@@ -5151,11 +5150,12 @@
       "cancel": "Cancel",
       "color": "Color",
       "expand": "Expand",
-      "restore_size": "Restore"
+      "restore_size": "Restore",
+      "find_a_time": "Find a time",
+      "description_example": "Agenda, links, notes"
     },
     "participants": {
       "availability": {
-        "title": "Availability",
         "free": "Available",
         "busy": "Busy",
         "tentative": "Tentative",
@@ -5163,7 +5163,9 @@
         "unknown": "Not a user on this server",
         "error": "Couldn't check",
         "checking": "Checking…",
-        "unavailable_on_server": "Free/busy isn't available on this server"
+        "unavailable_on_server": "Free/busy isn't available on this server",
+        "busy_at": "Busy {time}",
+        "tentative_at": "Tentative {time}"
       },
       "title": "Participants",
       "add": "Add participant",
@@ -5903,42 +5905,33 @@
     "undo_failed": "The merge could not be fully undone."
   },
   "find_time": {
-    "suggest": "Suggest times",
     "searching": "Looking for free times",
-    "slots_title": "Free for everyone Bulwark could check",
     "slot": "{day}, {start} to {end}",
     "none": "No free time in the next 10 working days.",
-    "picked": "Event moved to {slot}",
     "rate_limited": "Too many lookups in the last minute. Try again in a minute.",
     "unavailable": "Free/busy isn’t available on this server, so Bulwark can’t suggest times.",
-    "not_checked": "Not checked:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "outside your organisation",
     "reason_unknown": "busy times unknown",
     "reason_not_found": "not found on this server",
     "reason_error": "couldn’t be checked",
     "unknown_note": "Bulwark only sees busy times in calendars shared with you. For these people it can’t tell free from not shared.",
     "directory_off": "Bulwark can’t look up people on this server. Your administrator can turn on directory queries in Stalwart.",
-    "not_looked_up": "Couldn’t look up this address",
-    "found": "Free times found: {count}",
-    "optional_ignored": "Optional attendees' busy times don't count."
+    "not_looked_up": "Couldn’t look up this address"
   },
   "scheduling_assistant": {
-    "open": "Availability…",
     "title": "Availability",
-    "description": "Click the grid or drag the event to move it. Drag its end to change the length.",
-    "previous_day": "Previous day",
-    "next_day": "Next day",
     "you": "You",
-    "everyone": "All attendees",
-    "optional": "Optional",
     "event": "Event: {time}",
     "keyboard_hint": "The arrow keys move the event by 15 minutes. With Shift they change its length.",
-    "use_time": "Use this time",
     "loading": "Loading busy times…",
-    "outside_hours": "Outside working hours",
-    "everyone_free": "Everyone free",
-    "not_checked": "Unknown"
+    "you_busy": "You're busy {time}.",
+    "you_maybe": "You may be busy {time}.",
+    "person_busy": "{name} is busy {time}.",
+    "person_maybe": "{name} may be busy {time}.",
+    "all_free": "Everyone is free at this time.",
+    "free_at": "Everyone is free at <times></times>.",
+    "none_free": "No time on this day is free for everyone.",
+    "find_next": "Find the next free time"
   },
   "share_notifications": {
     "someone": "Someone",

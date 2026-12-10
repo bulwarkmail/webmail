@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { EventDateField } from "./event-date-field";
 import { LinkifiedText } from "@/components/ui/linkified-text";
-import { X, Trash2, Users, CopyPlus, Pencil, Clock, MapPin, Video, Repeat, Bell, AlignLeft, AlertTriangle, MoreVertical, Lock, Maximize2, Minimize2, Paperclip } from "@/components/icons";
+import { X, Trash2, Users, CopyPlus, Pencil, Clock, MapPin, Video, Repeat, Bell, AlignLeft, AlertTriangle, MoreVertical, Lock, Maximize2, Minimize2, Paperclip, Globe, Calendar as CalendarIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText, isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-description";
@@ -27,10 +27,9 @@ import { displayNow, fromDisplayDate, fromWallClock, getEffectiveTimeZone, parse
 import { TimeZonePicker } from "@/components/settings/time-zone-picker";
 import { addToWall, compareWall, displayToZoneWall, eventFormTimeZone, eventZonedTimes, timeZoneCity, wallFields, zonedTimesText, zoneFieldsToDisplay, zoneWallDurationMs, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { createRecurrenceRule, sameRecurrenceRules } from "@/lib/recurrence-rule";
-import { ParticipantInput, type ParticipantInputHandle } from "./participant-input";
-import { ParticipantAvailability } from "./participant-availability";
-import { FindATime } from "./find-a-time";
-import { SchedulingAssistant } from "./scheduling-assistant";
+import { ParticipantInput, type ParticipantInputHandle, type ParticipantStatus } from "./participant-input";
+import { useAttendeeAvailability } from "./participant-availability";
+import { SchedulingTimeline, useSchedulingAvailable } from "./scheduling-assistant";
 import { AnswerBars, useAccountOwner, useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import {
@@ -187,6 +186,34 @@ export function defaultShowAs(allDay: boolean): CalendarEvent["freeBusyStatus"] 
   return allDay ? "free" : "busy";
 }
 
+/**
+ * Whether an event uses a field that lives under More options, so the editor
+ * opens with that section open: shown as free (a timed event), private or
+ * hidden, tentative or cancelled, its own colour, or files. A copy starts
+ * confirmed, so its status doesn't count. Pure, for testing.
+ */
+export function usesMoreOptions(
+  seed: Pick<CalendarEvent, "freeBusyStatus" | "showWithoutTime" | "privacy" | "status" | "color"> | null | undefined,
+  options: { isCopy?: boolean; attachmentCount?: number } = {},
+): boolean {
+  if (!seed) return false;
+  if (!seed.showWithoutTime && seed.freeBusyStatus === "free") return true;
+  if (seed.privacy && seed.privacy !== "public") return true;
+  if (!options.isCopy && seed.status && seed.status !== "confirmed") return true;
+  if (seed.color) return true;
+  return (options.attachmentCount ?? 0) > 0;
+}
+
+/**
+ * The end date after the end time is typed on a one-day event: an end
+ * before the start runs into the next day (22:00 to 02:00). Pure, for testing.
+ */
+export function endDateForTime(startDate: string, startTime: string, endDate: string, endTime: string): string {
+  if (endDate !== startDate || !startTime || !endTime || endTime >= startTime) return endDate;
+  const next = addDays(new Date(`${startDate}T00:00:00`), 1);
+  return isNaN(next.getTime()) ? endDate : format(next, "yyyy-MM-dd");
+}
+
 function formatDateInput(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
@@ -340,6 +367,8 @@ export function EventModal({
   const tCommon = useTranslations("common");
   const tEvent = useTranslations("ux_pim_event");
   const tDelegate = useTranslations("calendar_delegate");
+  const tFind = useTranslations("find_time");
+  const tSchedule = useTranslations("scheduling_assistant");
   const shownName = useCollectionNames();
   // The header's close goes to its start when the window's own close is at its end.
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
@@ -508,6 +537,16 @@ export function EventModal({
   };
   const handleStartDateChange = (v: string) => { setStartDate(v); shiftEndKeepingDuration(v, startTime); };
   const handleStartTimeChange = (v: string) => { setStartTime(v); shiftEndKeepingDuration(startDate, v); };
+  // A timed event shows its end date when it ends on another day, and keeps
+  // it shown once it was, so the field doesn't vanish while it is edited.
+  const [showEndDate, setShowEndDate] = useState(() => startDate !== endDate);
+  const endDateShown = showEndDate || startDate !== endDate;
+  const handleEndDateChange = (v: string) => { setEndDate(v); setShowEndDate(true); };
+  const handleEndTimeChange = (v: string) => {
+    setEndTime(v);
+    const next = endDateForTime(startDate, startTime, endDate, v);
+    if (next !== endDate) { setEndDate(next); setShowEndDate(true); }
+  };
   // New events go to the account on screen (pim-p2-4): the calendar last
   // picked there, else its default one. Never a task list (pim-p2-2).
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
@@ -1322,6 +1361,49 @@ export function EventModal({
 
   const hasParticipants = attendees.length > 0 || (event?.participants && Object.keys(event.participants).length > 0);
 
+  // The rarely used fields wait under More options; an event that uses one
+  // opens with them shown.
+  const [moreOpen, setMoreOpen] = useState(() => usesMoreOptions(seed, { isCopy: !event, attachmentCount: attachments.length }));
+
+  // Each attendee's free/busy for the event's time, under their name.
+  const availability = useAttendeeAvailability(attendees, availabilityWindow.start, availabilityWindow.end);
+  const availabilityTime = useMemo(() => new Intl.DateTimeFormat(locale, {
+    hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h", timeZone: getEffectiveTimeZone(),
+  }), [locale, timeFormat]);
+  const participantStatus = useCallback((p: EditorAttendee): ParticipantStatus | null => {
+    if (availability.kind !== "ok") return null;
+    const entry = availability.statuses[p.email.trim().toLowerCase()];
+    if (!entry) return null;
+    const period = entry.period ? `${availabilityTime.format(entry.period.start)} – ${availabilityTime.format(entry.period.end)}` : null;
+    switch (entry.status) {
+      case "checking": return { text: t("participants.availability.checking"), tone: "muted", checking: true };
+      case "free": return { text: t("participants.availability.free"), tone: "free" };
+      // An optional attendee's busy time doesn't block the slot: muted, not red.
+      case "busy": return { text: period ? t("participants.availability.busy_at", { time: period }) : t("participants.availability.busy"), tone: p.optional ? "muted" : "busy" };
+      case "tentative": return { text: period ? t("participants.availability.tentative_at", { time: period }) : t("participants.availability.tentative"), tone: p.optional ? "muted" : "tentative" };
+      case "not_looked_up": return { text: tFind("not_looked_up"), tone: "muted" };
+      default: return { text: t(`participants.availability.${entry.status}`), tone: "muted" };
+    }
+  }, [availability, availabilityTime, t, tFind]);
+
+  // The people and their free time, under More options: for the organizer
+  // of a timed event, on a server that answers free/busy.
+  const schedulingAvailable = useSchedulingAvailable(attendees, availabilityWindow.start, availabilityWindow.end);
+  const timelineOffered = userIsOrganizer && !allDay && schedulingAvailable && availability.kind !== "unavailable";
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const [revealTimeline, setRevealTimeline] = useState(false);
+  const openTimeline = useCallback(() => {
+    setMoreOpen(true);
+    setRevealTimeline(true);
+  }, []);
+  useEffect(() => {
+    if (!revealTimeline || !moreOpen) return;
+    setRevealTimeline(false);
+    const el = timelineRef.current;
+    el?.scrollIntoView?.({ block: "nearest" });
+    el?.querySelector<HTMLElement>("[data-slot-block]")?.focus({ preventScroll: true });
+  }, [revealTimeline, moreOpen]);
+
   // Wide screens only: the phone's editor fills the screen already.
   const expandButton = onToggleExpand && !isMobile ? (
     <IconButton
@@ -1609,6 +1691,10 @@ export function EventModal({
       <X />
     </IconButton>
   );
+  const selectClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden";
+  const linkClass = "text-sm text-blue-600 underline-offset-2 hover:underline focus-visible:underline dark:text-blue-400";
+  const timeFieldClass = "rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden";
+  const timeWidth = timeFormat === "12h" ? "w-24" : "w-[4.5rem]";
 
   return (
     <div ref={modalRef} role="dialog" aria-modal={isModal || undefined} aria-label={isEdit ? t("events.edit") : t("events.create")} data-tour="event-modal" className={isMobile ? mobileRootClass : "flex flex-col h-full bg-background"}>
@@ -1622,161 +1708,130 @@ export function EventModal({
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="px-6 py-4 space-y-4">
+        <div className="px-6 py-5 space-y-4">
           <div>
-            <label htmlFor={labelFor("title")} className="text-sm font-medium mb-1 block">{t("form.title")}</label>
-            <Input
+            <label htmlFor={labelFor("title")} className="sr-only">{t("form.title")}</label>
+            <input
               id={labelFor("title")}
               ref={titleRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("form.title_example")}
               maxLength={500}
+              className="w-full border-0 border-b-2 border-input bg-transparent px-0 pb-1.5 text-xl font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="allDay"
-              checked={allDay}
-              onChange={(e) => handleAllDayChange(e.target.checked)}
-              className="rounded border-input"
-            />
-            <label htmlFor="allDay" className="text-sm">{t("form.all_day_event")}</label>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <EventDateField
-              id={labelFor("start_date")}
-              label={t("form.start_date")}
-              value={startDate}
-              onChange={handleStartDateChange}
-            />
-            {!allDay && (
-              <div>
-                <label htmlFor={labelFor("start_time")} className="text-sm font-medium mb-1 block">{t("form.start_time")}</label>
-                <TimeField
-                  id={labelFor("start_time")}
-                  value={startTime}
-                  onChange={handleStartTimeChange}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-                />
+          <FormRow icon={Clock}>
+            {allDay ? (
+              <div className="flex items-center gap-2">
+                <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+                <span aria-hidden="true" className="text-muted-foreground">–</span>
+                <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
+              </div>
+            ) : endDateShown ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+                  <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
+                  <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, "w-24")} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
+                  <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
+                  <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, "w-24")} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <EventDateField hideLabel className="min-w-[8.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+                <div className="flex items-center gap-2">
+                  <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
+                  <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, timeWidth)} />
+                  <span aria-hidden="true" className="text-muted-foreground">–</span>
+                  <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
+                  <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, timeWidth)} />
+                </div>
               </div>
             )}
-            <EventDateField
-              id={labelFor("end_date")}
-              label={t("form.end_date")}
-              value={endDate}
-              onChange={setEndDate}
-            />
-            {!allDay && (
-              <div>
-                <label htmlFor={labelFor("end_time")} className="text-sm font-medium mb-1 block">{t("form.end_time")}</label>
-                <TimeField
-                  id={labelFor("end_time")}
-                  value={endTime}
-                  onChange={setEndTime}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
+
+            {/* All day, the zone the times are on (pim-2) and the repeat rule:
+                one line of small controls under the times. A floating event
+                has no zone. */}
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <label className="flex min-h-8 cursor-pointer items-center gap-1.5 hover:text-foreground">
+                <input
+                  type="checkbox"
+                  id="allDay"
+                  checked={allDay}
+                  onChange={(e) => handleAllDayChange(e.target.checked)}
+                  className="rounded border-input"
                 />
-              </div>
-            )}
-          </div>
-
-          {/* The zone the times are on (pim-2): a line when it isn't the
-              user's, a small link when it is; both open the picker. A
-              floating event stays without one. */}
-          {fieldZone && (
-            <div data-testid="event-time-zone">
-              {showZonePicker ? (
-                <>
-                  <div className="text-sm font-medium mb-1">{tEvent("time_zone")}</div>
-                  {/* Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable. */}
-                  <TimeZonePicker
-                    value={fieldZone}
-                    onChange={setTimeZone}
-                    withAuto={false}
-                    label={tEvent("time_zone")}
-                    className="w-full"
-                    fullWidthMenu
-                    defaultOpen
-                  />
-                </>
-              ) : fieldZone !== userTimeZone ? (
-                <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                  <button type="button" onClick={() => setShowZonePicker(true)} className="text-foreground hover:underline">
-                    {tEvent("time_zone_line", { zone: timeZoneCity(fieldZone) })}
-                  </button>
-                  {formYourTimes && (
-                    <span className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</span>
-                  )}
-                </div>
-              ) : (
-                // A link in both themes: dark's primary is near white and read as a label (pim-p2-19).
-                <button type="button" onClick={() => setShowZonePicker(true)} className="text-xs text-blue-600 dark:text-blue-400 underline-offset-2 hover:underline">
-                  {tEvent("time_zone")}
-                </button>
-              )}
-            </div>
-          )}
-
-          {conflictWarnings.length > 0 && (
-            <div className="space-y-1.5" data-testid="event-conflict-warnings">
-              {conflictWarnings.map(w => (
-                <div
-                  key={w.key}
-                  className={
-                    w.severity === 'error'
-                      ? 'text-sm rounded-md border border-destructive/50 bg-destructive/10 text-destructive px-3 py-2'
-                      : w.severity === 'info'
-                        ? 'text-sm rounded-md border border-border bg-muted/40 text-muted-foreground px-3 py-2'
-                        : 'text-sm rounded-md border border-warning/50 bg-warning/10 text-amber-600 dark:text-amber-400 px-3 py-2'
-                  }
-                  title={w.message}
-                >
-                  {w.message}
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor={labelFor("title-1")} className="text-sm font-medium mb-1 block">{t("recurrence.title")}</label>
-            <div className="flex items-center gap-2">
-              <select
-                id={labelFor("title-1")}
-                value={recurrence}
-                onChange={(e) => {
-                  const value = e.target.value as RecurrenceOption;
-                  if (value === "custom") {
-                    recurrenceBeforeCustomRef.current = recurrence;
-                    setRecurrence("custom");
-                    setShowRecurrenceEditor(true);
-                  } else {
-                    setRecurrence(value);
-                    setShowRecurrenceEditor(false);
-                  }
-                }}
-                className="flex-1 min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-              >
-                <option value="none">{t("recurrence.none")}</option>
-                <option value="daily">{t("recurrence.daily")}</option>
-                <option value="weekly">{t("recurrence.weekly")}</option>
-                <option value="monthly">{t("recurrence.monthly")}</option>
-                <option value="yearly">{t("recurrence.yearly")}</option>
-                <option value="custom">{customRuleSummary || t("recurrence.custom")}</option>
-              </select>
-              {recurrence === "custom" && !showRecurrenceEditor && (
+                {t("events.all_day")}
+              </label>
+              {fieldZone && !showZonePicker && (
                 <button
                   type="button"
-                  onClick={() => setShowRecurrenceEditor(true)}
-                  className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  aria-label={t("recurrence.edit_custom")}
+                  onClick={() => setShowZonePicker(true)}
+                  aria-label={tEvent("time_zone_line", { zone: timeZoneCity(fieldZone) })}
+                  data-testid="event-time-zone"
+                  className={cn("flex min-h-8 items-center gap-1 rounded-sm hover:text-foreground", fieldZone !== userTimeZone && "text-foreground")}
                 >
-                  <Pencil className="w-4 h-4" />
+                  <Globe className="h-4 w-4" aria-hidden="true" />
+                  {timeZoneCity(fieldZone)}
                 </button>
               )}
+              <span className="flex min-h-8 min-w-0 items-center gap-1">
+                <Repeat className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <label htmlFor={labelFor("recurrence")} className="sr-only">{t("recurrence.title")}</label>
+                <select
+                  id={labelFor("recurrence")}
+                  value={recurrence}
+                  onChange={(e) => {
+                    const value = e.target.value as RecurrenceOption;
+                    if (value === "custom") {
+                      recurrenceBeforeCustomRef.current = recurrence;
+                      setRecurrence("custom");
+                      setShowRecurrenceEditor(true);
+                    } else {
+                      setRecurrence(value);
+                      setShowRecurrenceEditor(false);
+                    }
+                  }}
+                  className={cn(
+                    "min-w-0 max-w-[16rem] cursor-pointer truncate appearance-none rounded-sm bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-background [&>option]:text-foreground",
+                    recurrence !== "none" && "text-foreground",
+                  )}
+                >
+                  <option value="none">{t("recurrence.none")}</option>
+                  <option value="daily">{t("recurrence.daily")}</option>
+                  <option value="weekly">{t("recurrence.weekly")}</option>
+                  <option value="monthly">{t("recurrence.monthly")}</option>
+                  <option value="yearly">{t("recurrence.yearly")}</option>
+                  <option value="custom">{customRuleSummary || t("recurrence.custom")}</option>
+                </select>
+                {recurrence === "custom" && !showRecurrenceEditor && (
+                  <IconButton label={t("recurrence.edit_custom")} onClick={() => setShowRecurrenceEditor(true)} className="text-muted-foreground">
+                    <Pencil />
+                  </IconButton>
+                )}
+              </span>
             </div>
+            {fieldZone && fieldZone !== userTimeZone && formYourTimes && !showZonePicker && (
+              <p className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</p>
+            )}
+            {fieldZone && showZonePicker && (
+              // Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable.
+              <TimeZonePicker
+                value={fieldZone}
+                onChange={setTimeZone}
+                withAuto={false}
+                label={tEvent("time_zone")}
+                className="mt-2 w-full"
+                fullWidthMenu
+                defaultOpen
+              />
+            )}
             {showRecurrenceEditor && (
               <RecurrenceEditor
                 rule={customRule}
@@ -1788,103 +1843,76 @@ export function EventModal({
                 onCancel={handleRecurrenceEditorCancel}
               />
             )}
-          </div>
-
-          {selectableCalendars.length > 1 && (
-            <div>
-              <label htmlFor={labelFor("calendar_select")} className="text-sm font-medium mb-1 block">{t("form.calendar_select")}</label>
-              <CalendarSelect
-                id={labelFor("calendar_select")}
-                calendars={selectableCalendars}
-                value={calendarId}
-                onChange={setCalendarId}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor={labelFor("show_as")} className="text-sm font-medium mb-1 block">{t("form.show_as")}</label>
-              <select
-                id={labelFor("show_as")}
-                value={freeBusyStatus}
-                onChange={(e) => { showAsPickedRef.current = true; setFreeBusyStatus(e.target.value as CalendarEvent["freeBusyStatus"]); }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-              >
-                <option value="busy">{t("form.show_as_busy")}</option>
-                <option value="free">{t("form.show_as_free")}</option>
-              </select>
-            </div>
-            {privacyEditable && (
-              <div>
-                <label htmlFor={labelFor("visibility")} className="text-sm font-medium mb-1 block">{t("form.visibility")}</label>
-                <select
-                  id={labelFor("visibility")}
-                  value={privacy}
-                  onChange={(e) => setPrivacy(e.target.value as CalendarEvent["privacy"])}
-                  aria-describedby={labelFor("visibility_hint")}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-                >
-                  <option value="public">{t("form.visibility_public")}</option>
-                  <option value="private">{t("form.visibility_private")}</option>
-                  <option value="secret">{t("form.visibility_secret")}</option>
-                </select>
+            {conflictWarnings.length > 0 && (
+              <div className="mt-2 space-y-1" data-testid="event-conflict-warnings">
+                {conflictWarnings.map(w => (
+                  <p
+                    key={w.key}
+                    className={cn(
+                      "text-sm",
+                      w.severity === "error" ? "text-destructive" : w.severity === "info" ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
+                    )}
+                    title={w.message}
+                  >
+                    {w.message}
+                  </p>
+                ))}
               </div>
             )}
-            {privacyEditable && (
-              <p id={labelFor("visibility_hint")} className="sm:col-span-2 -mt-1 text-xs text-muted-foreground">
-                {privacy === "secret" ? t("form.visibility_hint_secret")
-                  : privacy === "private" ? t("form.visibility_hint_private")
-                  : t("form.visibility_hint_public")}
-                {recurrence !== "none" && <> {t("form.visibility_series")}</>}
+          </FormRow>
+
+          <FormRow icon={Users}>
+            <label htmlFor={labelFor("participants")} className="sr-only">{t("participants.title")}</label>
+            {/* The organizer decides who is invited; an attendee's save
+                keeps the list as it came. */}
+            <ParticipantInput
+              id={labelFor("participants")}
+              ref={participantInputRef}
+              participants={attendees}
+              onAdd={handleAddAttendee}
+              onRemove={handleRemoveAttendee}
+              onToggleOptional={handleToggleOptional}
+              disabled={!userIsOrganizer}
+              statusOf={participantStatus}
+            />
+            {availability.kind === "unavailable" && (
+              // Stalwart 1.0 with directory queries off (its default), or a role
+              // without the permission: the gap is explained, not left blank.
+              <p className="mt-1.5 text-xs text-muted-foreground" role="status" data-testid="participant-availability-unavailable">
+                {t("participants.availability.unavailable_on_server")}
               </p>
             )}
-            {/* Only the organizer sets an event's status: an invitation's is theirs (#1909). */}
-            {userIsOrganizer && (
-              <div>
-                <label htmlFor={labelFor("status")} className="text-sm font-medium mb-1 block">{t("form.status")}</label>
-                <select
-                  id={labelFor("status")}
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as CalendarEvent["status"])}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-                >
-                  <option value="confirmed">{t("form.status_confirmed")}</option>
-                  <option value="tentative">{t("form.status_tentative")}</option>
-                  <option value="cancelled">{t("form.status_cancelled")}</option>
-                </select>
-              </div>
+            {availability.kind === "ok" && availability.notLookedUp && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="participant-availability-directory-off">
+                {tFind("directory_off")}
+              </p>
             )}
-          </div>
-
-          {/* The event's own colour, or its calendar's (#1668). */}
-          <div>
-            <span id={labelFor("color")} className="text-sm font-medium mb-1 block">{t("form.color")}</span>
-            <div role="group" aria-labelledby={labelFor("color")} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <button
-                type="button"
-                onClick={() => setColor(null)}
-                aria-pressed={color === null}
-                data-testid="event-color-calendar"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1 text-sm hover:bg-muted transition-colors",
-                  color === null && "ring-2 ring-offset-1 ring-offset-background ring-foreground",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: paint(sanitizeColor(calendars.find((c) => c.id === calendarId)?.color)) }}
-                />
-                {t("form.color_calendar")}
+            {/* Only a warning: 0.16 advertises the limit without enforcing
+                it, Stalwart 1.0 refuses to save more participants - the
+                organizer entry a save adds counts too. */}
+            {maxParticipants != null && attendees.length > 0 && attendees.length + 1 > maxParticipants && (
+              <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
+                {t("participants.limit_warning", { max: maxParticipants })}
+              </p>
+            )}
+            {isEdit && statusCounts && (existingParticipants.length > 0) && (
+              <p className="text-xs text-muted-foreground mt-1.5">
+                {t("participants.status_summary", {
+                  accepted: statusCounts.accepted,
+                  pending: statusCounts.tentative + statusCounts['needs-action'],
+                })}
+              </p>
+            )}
+            {timelineOffered && (
+              <button type="button" onClick={openTimeline} className={cn(linkClass, "mt-1 min-h-8")} data-testid="find-a-time-link">
+                {t("form.find_a_time")}
               </button>
-              <CalendarColorPicker value={color ?? ""} onChange={setColor} allowCustom />
-            </div>
-          </div>
+            )}
+          </FormRow>
 
-          <div>
-            <label htmlFor={labelFor("location")} className="text-sm font-medium mb-1 block">{t("form.location")}</label>
+          <FormRow icon={MapPin}>
+            <label htmlFor={labelFor("location")} className="sr-only">{t("form.location")}</label>
             <Input
               id={labelFor("location")}
               value={location}
@@ -1892,12 +1920,10 @@ export function EventModal({
               placeholder={t("form.location_example")}
               maxLength={500}
             />
-          </div>
+          </FormRow>
 
-          <div>
-            <label htmlFor={labelFor("meeting_link")} className="text-sm font-medium mb-1 block">
-              {t("form.meeting_link")}
-            </label>
+          <FormRow icon={Video}>
+            <label htmlFor={labelFor("meeting_link")} className="sr-only">{t("form.meeting_link")}</label>
             <Input
               id={labelFor("meeting_link")}
               type="url"
@@ -1908,7 +1934,7 @@ export function EventModal({
             />
             <PluginSlot
               name="calendar-event-actions"
-              className="mt-2 flex flex-wrap gap-2"
+              className="mt-2 flex flex-wrap gap-2 empty:hidden"
               extraProps={{
                 eventData: {
                   title,
@@ -1928,111 +1954,30 @@ export function EventModal({
                 setVirtualLocation: linkCallback(setVirtualLocation, 2000),
               }}
             />
-          </div>
+          </FormRow>
 
-          <div>
-            <label htmlFor={labelFor("participants")} className="text-sm font-medium mb-1 block">
-              {t("participants.title")}
-            </label>
-            {/* The organizer decides who is invited; an attendee's save
-                keeps the list as it came. */}
-            <ParticipantInput
-              id={labelFor("participants")}
-              ref={participantInputRef}
-              participants={attendees}
-              onAdd={handleAddAttendee}
-              onRemove={handleRemoveAttendee}
-              onToggleOptional={handleToggleOptional}
-              disabled={!userIsOrganizer}
-            />
-            {offerOrganizerChoice && ownerOrganizer && (
-              <div className="mt-2">
-                <label htmlFor={labelFor("organizer")} className="text-sm font-medium mb-1 block">{t("participants.organizer")}</label>
-                <select
-                  id={labelFor("organizer")}
-                  value={organizeAsOwner ? "owner" : "me"}
-                  onChange={(e) => setOrganizeAsOwner(e.target.value === "owner")}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
-                >
-                  <option value="owner">
-                    {ownerOrganizer.sentBy
-                      ? tDelegate("organizer_owner", { name: ownerOrganizer.name })
-                      : ownerOrganizer.name}
-                  </option>
-                  <option value="me">{tDelegate("organizer_me")}</option>
-                </select>
-              </div>
-            )}
-            {/* Only a warning: 0.16 advertises the limit without enforcing
-                it, Stalwart 1.0 refuses to save more participants - the
-                organizer entry a save adds counts too. */}
-            {maxParticipants != null && attendees.length > 0 && attendees.length + 1 > maxParticipants && (
-              <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-                {t("participants.limit_warning", { max: maxParticipants })}
-              </p>
-            )}
-            <ParticipantAvailability
-              attendees={attendees}
-              start={availabilityWindow.start}
-              end={availabilityWindow.end}
-            />
-            {userIsOrganizer && !allDay && (
-              <FindATime
-                attendees={attendees}
-                start={availabilityWindow.start}
-                end={availabilityWindow.end}
-                onPick={handlePickSlot}
-                savedWindow={savedWindow}
+          {selectableCalendars.length > 1 && (
+            <FormRow icon={CalendarIcon}>
+              <label htmlFor={labelFor("calendar_select")} className="sr-only">{t("form.calendar_select")}</label>
+              <CalendarSelect
+                id={labelFor("calendar_select")}
+                calendars={selectableCalendars}
+                value={calendarId}
+                onChange={setCalendarId}
+                className={selectClass}
               />
-            )}
-            {userIsOrganizer && !allDay && (
-              <SchedulingAssistant
-                attendees={attendees}
-                start={availabilityWindow.start}
-                end={availabilityWindow.end}
-                onPick={handlePickSlot}
-                savedWindow={savedWindow}
-              />
-            )}
-            {isEdit && statusCounts && (existingParticipants.length > 0) && (
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {t("participants.status_summary", {
-                  accepted: statusCounts.accepted,
-                  pending: statusCounts.tentative + statusCounts['needs-action'],
-                })}
-              </p>
-            )}
-          </div>
-
-          {/* Only the organizer's messages: the editor never changes the
-              user's own answer, which the answer buttons send. */}
-          {attendees.length > 0 && userIsOrganizer && (
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="sendInvitations"
-                checked={sendInvitations}
-                onChange={(e) => setSendInvitations(e.target.checked)}
-                className="rounded border-input"
-              />
-              <label htmlFor="sendInvitations" className="text-sm">
-                {t("participants.send_invitations")}
-              </label>
-            </div>
+            </FormRow>
           )}
 
-          <div>
-            <label className="text-sm font-medium mb-1 block">{t("alerts.title")}</label>
+          <FormRow icon={Bell}>
+            <span className="sr-only">{t("alerts.title")}</span>
             {useDefaultAlerts ? (
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">{t("alerts.calendar_defaults")}</p>
-                <AlertSummary alerts={defaultAlerts} />
-                <button
-                  type="button"
-                  onClick={customizeAlerts}
-                  className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                >
+              <div className="flex min-h-10 items-start justify-between gap-3 pt-2">
+                <div className="min-w-0">
+                  <AlertSummary alerts={defaultAlerts} />
+                  <p className="mt-0.5 text-xs text-muted-foreground">{t("alerts.calendar_defaults")}</p>
+                </div>
+                <button type="button" onClick={customizeAlerts} className={cn(linkClass, "shrink-0")}>
                   {t("alerts.customize")}
                 </button>
               </div>
@@ -2045,52 +1990,196 @@ export function EventModal({
                   <button
                     type="button"
                     onClick={() => { setUseDefaultAlerts(true); setRefreshDefaults(true); }}
-                    className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                    className={linkClass}
                   >
                     {t("alerts.use_defaults")}
                   </button>
                 }
               />
             )}
-          </div>
+          </FormRow>
 
-          <div>
-            <label htmlFor={labelFor("description")} className="text-sm font-medium mb-1 block">{t("form.description")}</label>
+          <FormRow icon={AlignLeft}>
+            <label htmlFor={labelFor("description")} className="sr-only">{t("form.description")}</label>
             <textarea
               id={labelFor("description")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={expanded ? 12 : 6}
+              placeholder={t("form.description_example")}
+              rows={expanded ? 10 : 3}
               maxLength={10000}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-y focus:outline-hidden"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-y placeholder:text-muted-foreground focus:outline-hidden"
             />
+          </FormRow>
+
+          <PluginSlot name="calendar-event-form" className="w-full empty:hidden" extraProps={eventFormProps} />
+
+          <div className="ps-7">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-expanded={moreOpen}
+              aria-controls={moreOpen ? labelFor("more") : undefined}
+              className={cn(linkClass, "min-h-10 font-medium")}
+              data-testid="event-more-options"
+            >
+              {moreOpen ? t("events.show_less") : t("quick_create.more_options")}
+            </button>
           </div>
 
-          {/* Only the organizer changes the files: an attendee's copy would
-              lose or gain one nobody else sees. */}
-          {(keptAttachments.length > 0 || pendingAttachments.length > 0 || (canAttachFiles && userIsOrganizer)) && (
-            <div>
-              <span className="text-sm font-medium mb-1 block">{t("attachments.title")}</span>
-              <EventAttachmentList
-                attachments={keptAttachments}
-                onDownload={downloadAttachment}
-                onRemove={userIsOrganizer ? (key) => setRemovedAttachments((r) => [...r, key]) : undefined}
-                pending={pendingAttachments}
-                onRemovePending={(id) => setPendingAttachments((p) => p.filter((x) => x.id !== id))}
-              />
-              {canAttachFiles && userIsOrganizer && (
-                <>
-                  <input ref={attachInputRef} type="file" multiple hidden onChange={handlePickAttachments} />
-                  <Button variant="outline" size="sm" className="mt-1.5" onClick={() => attachInputRef.current?.click()}>
-                    <Paperclip className="w-4 h-4 me-1.5" />
-                    {t("attachments.add")}
-                  </Button>
-                </>
+          {moreOpen && (
+            <div id={labelFor("more")} className="ps-7 space-y-5" data-testid="event-more-section">
+              {timelineOffered && (
+                <section aria-labelledby={labelFor("availability")}>
+                  <h3 id={labelFor("availability")} className="text-sm font-medium mb-2">{tSchedule("title")}</h3>
+                  <SchedulingTimeline
+                    ref={timelineRef}
+                    attendees={attendees}
+                    start={availabilityWindow.start!}
+                    end={availabilityWindow.end!}
+                    onPick={handlePickSlot}
+                    savedWindow={savedWindow}
+                  />
+                </section>
+              )}
+
+              {/* Only the organizer's messages: the editor never changes the
+                  user's own answer, which the answer buttons send. */}
+              {attendees.length > 0 && userIsOrganizer && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    id="sendInvitations"
+                    checked={sendInvitations}
+                    onChange={(e) => setSendInvitations(e.target.checked)}
+                    className="rounded border-input"
+                  />
+                  {t("participants.send_invitations")}
+                </label>
+              )}
+
+              {offerOrganizerChoice && ownerOrganizer && (
+                <div>
+                  <label htmlFor={labelFor("organizer")} className="text-sm font-medium mb-1 block">{t("participants.organizer")}</label>
+                  <select
+                    id={labelFor("organizer")}
+                    value={organizeAsOwner ? "owner" : "me"}
+                    onChange={(e) => setOrganizeAsOwner(e.target.value === "owner")}
+                    className={selectClass}
+                  >
+                    <option value="owner">
+                      {ownerOrganizer.sentBy
+                        ? tDelegate("organizer_owner", { name: ownerOrganizer.name })
+                        : ownerOrganizer.name}
+                    </option>
+                    <option value="me">{tDelegate("organizer_me")}</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor={labelFor("show_as")} className="text-sm font-medium mb-1 block">{t("form.show_as")}</label>
+                  <select
+                    id={labelFor("show_as")}
+                    value={freeBusyStatus}
+                    onChange={(e) => { showAsPickedRef.current = true; setFreeBusyStatus(e.target.value as CalendarEvent["freeBusyStatus"]); }}
+                    className={selectClass}
+                  >
+                    <option value="busy">{t("form.show_as_busy")}</option>
+                    <option value="free">{t("form.show_as_free")}</option>
+                  </select>
+                </div>
+                {/* Only the organizer sets an event's status: an invitation's is theirs (#1909). */}
+                {userIsOrganizer && (
+                  <div>
+                    <label htmlFor={labelFor("status")} className="text-sm font-medium mb-1 block">{t("form.status")}</label>
+                    <select
+                      id={labelFor("status")}
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as CalendarEvent["status"])}
+                      className={selectClass}
+                    >
+                      <option value="confirmed">{t("form.status_confirmed")}</option>
+                      <option value="tentative">{t("form.status_tentative")}</option>
+                      <option value="cancelled">{t("form.status_cancelled")}</option>
+                    </select>
+                  </div>
+                )}
+                {privacyEditable && (
+                  <div className="col-span-2">
+                    <label htmlFor={labelFor("visibility")} className="text-sm font-medium mb-1 block">{t("form.visibility")}</label>
+                    <select
+                      id={labelFor("visibility")}
+                      value={privacy}
+                      onChange={(e) => setPrivacy(e.target.value as CalendarEvent["privacy"])}
+                      aria-describedby={labelFor("visibility_hint")}
+                      className={selectClass}
+                    >
+                      <option value="public">{t("form.visibility_public")}</option>
+                      <option value="private">{t("form.visibility_private")}</option>
+                      <option value="secret">{t("form.visibility_secret")}</option>
+                    </select>
+                    <p id={labelFor("visibility_hint")} className="mt-1 text-xs text-muted-foreground">
+                      {privacy === "secret" ? t("form.visibility_hint_secret")
+                        : privacy === "private" ? t("form.visibility_hint_private")
+                        : t("form.visibility_hint_public")}
+                      {recurrence !== "none" && <> {t("form.visibility_series")}</>}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* The event's own colour, or its calendar's (#1668). */}
+              <div>
+                <span id={labelFor("color")} className="text-sm font-medium mb-1 block">{t("form.color")}</span>
+                <div role="group" aria-labelledby={labelFor("color")} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setColor(null)}
+                    aria-pressed={color === null}
+                    data-testid="event-color-calendar"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1 text-sm hover:bg-muted transition-colors",
+                      color === null && "ring-2 ring-offset-1 ring-offset-background ring-foreground",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: paint(sanitizeColor(calendars.find((c) => c.id === calendarId)?.color)) }}
+                    />
+                    {t("form.color_calendar")}
+                  </button>
+                  <CalendarColorPicker value={color ?? ""} onChange={setColor} allowCustom />
+                </div>
+              </div>
+
+              {/* Only the organizer changes the files: an attendee's copy would
+                  lose or gain one nobody else sees. */}
+              {(keptAttachments.length > 0 || pendingAttachments.length > 0 || (canAttachFiles && userIsOrganizer)) && (
+                <div>
+                  <span className="text-sm font-medium mb-1 block">{t("attachments.title")}</span>
+                  <EventAttachmentList
+                    attachments={keptAttachments}
+                    onDownload={downloadAttachment}
+                    onRemove={userIsOrganizer ? (key) => setRemovedAttachments((r) => [...r, key]) : undefined}
+                    pending={pendingAttachments}
+                    onRemovePending={(id) => setPendingAttachments((p) => p.filter((x) => x.id !== id))}
+                  />
+                  {canAttachFiles && userIsOrganizer && (
+                    <>
+                      <input ref={attachInputRef} type="file" multiple hidden onChange={handlePickAttachments} />
+                      <Button variant="outline" size="sm" className="mt-1.5" onClick={() => attachInputRef.current?.click()}>
+                        <Paperclip className="w-4 h-4 me-1.5" />
+                        {t("attachments.add")}
+                      </Button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
           )}
-
-          <PluginSlot name="calendar-event-form" className="w-full" extraProps={eventFormProps} />
         </div>
       </div>
 
@@ -2126,6 +2215,19 @@ export function EventModal({
         </div>
       </div>
       <ConfirmDialog {...discardDialogProps} />
+    </div>
+  );
+}
+
+/**
+ * One line of the editor: the field's icon in the gutter, the field beside
+ * it. The icon stands in for the label, which screen readers still get.
+ */
+function FormRow({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Icon className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

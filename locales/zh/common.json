@@ -5125,7 +5125,6 @@
       "end_date": "结束日期",
       "start_time": "开始时间",
       "end_time": "结束时间",
-      "all_day_event": "全天活动",
       "calendar_select": "日历",
       "show_as": "显示为",
       "show_as_busy": "忙碌",
@@ -5151,11 +5150,12 @@
       "cancel": "取消",
       "color": "颜色",
       "expand": "展开",
-      "restore_size": "还原"
+      "restore_size": "还原",
+      "find_a_time": "查找时间",
+      "description_example": "议程、链接、备注"
     },
     "participants": {
       "availability": {
-        "title": "空闲状态",
         "free": "空闲",
         "busy": "忙碌",
         "tentative": "暂定",
@@ -5163,7 +5163,9 @@
         "unknown": "不是此服务器上的用户",
         "error": "无法检查",
         "checking": "正在检查…",
-        "unavailable_on_server": "此服务器不提供空闲/忙碌信息"
+        "unavailable_on_server": "此服务器不提供空闲/忙碌信息",
+        "busy_at": "忙碌 {time}",
+        "tentative_at": "暂定 {time}"
       },
       "title": "参加者",
       "add": "添加参与者",
@@ -6561,42 +6563,33 @@
     "undo_failed": "无法完全撤销合并。"
   },
   "find_time": {
-    "suggest": "建议时间",
     "searching": "正在查找空闲时间",
-    "slots_title": "Bulwark 能查到的所有人都有空",
     "slot": "{day} {start} 至 {end}",
     "none": "未来 10 个工作日内没有空闲时间。",
-    "picked": "活动已移到 {slot}",
     "rate_limited": "过去一分钟内查询过多，请一分钟后再试。",
     "unavailable": "此服务器不提供忙闲信息，Bulwark 无法建议时间。",
-    "not_checked": "未检查：",
-    "not_checked_item": "{who}：{reason}",
     "reason_external": "组织外部",
     "reason_unknown": "忙碌时间未知",
     "reason_not_found": "在此服务器上找不到",
     "reason_error": "无法检查",
     "unknown_note": "Bulwark 只能看到与你共享的日历中的忙碌时间。对这些人，它无法区分有空和未共享。",
     "directory_off": "Bulwark 无法在此服务器上查找用户。管理员可以在 Stalwart 中开启目录查询。",
-    "not_looked_up": "无法查找此地址",
-    "found": "找到的空闲时间：{count}",
-    "optional_ignored": "不计入可选参与者的忙碌时间。"
+    "not_looked_up": "无法查找此地址"
   },
   "scheduling_assistant": {
-    "open": "空闲情况…",
     "title": "空闲情况",
-    "description": "点击网格或拖动日程即可移动。拖动其末端可更改时长。",
-    "previous_day": "前一天",
-    "next_day": "后一天",
     "you": "你",
-    "everyone": "所有参与者",
-    "optional": "可选",
     "event": "日程：{time}",
     "keyboard_hint": "方向键每次将日程移动 15 分钟。按住 Shift 则更改时长。",
-    "use_time": "使用此时间",
     "loading": "正在加载忙碌时间…",
-    "outside_hours": "工作时间以外",
-    "everyone_free": "所有人都有空",
-    "not_checked": "未知"
+    "you_busy": "你在 {time} 有安排。",
+    "you_maybe": "你在 {time} 可能有安排。",
+    "person_busy": "{name} 在 {time} 有安排。",
+    "person_maybe": "{name} 在 {time} 可能有安排。",
+    "all_free": "此时所有人都有空。",
+    "free_at": "所有人都有空的时间：<times></times>",
+    "none_free": "这一天没有所有人都有空的时间。",
+    "find_next": "查找下一个空闲时间"
   },
   "share_notifications": {
     "someone": "有人",

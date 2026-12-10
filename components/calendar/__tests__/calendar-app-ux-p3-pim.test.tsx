@@ -28,7 +28,6 @@ vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: (
 vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
 vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/components/calendar/calendar-day-view', () => ({
   CalendarDayView: (props: { onVisibleDateChange?: (date: Date) => void }) => (
     <button type="button" onClick={() => props.onVisibleDateChange?.(new Date(2026, 9, 15))}>swipe-stub</button>

@@ -5125,7 +5125,6 @@
       "end_date": "Enddatum",
       "start_time": "Startzeit",
       "end_time": "Endzeit",
-      "all_day_event": "Ganztägiger Termin",
       "calendar_select": "Kalender",
       "show_as": "Anzeigen als",
       "show_as_busy": "Beschäftigt",
@@ -5151,11 +5150,12 @@
       "cancel": "Abbrechen",
       "color": "Farbe",
       "expand": "Vergrößern",
-      "restore_size": "Ursprüngliche Größe"
+      "restore_size": "Ursprüngliche Größe",
+      "find_a_time": "Zeit finden",
+      "description_example": "Tagesordnung, Links, Notizen"
     },
     "participants": {
       "availability": {
-        "title": "Verfügbarkeit",
         "free": "Verfügbar",
         "busy": "Beschäftigt",
         "tentative": "Vorläufig",
@@ -5163,7 +5163,9 @@
         "unknown": "Kein Benutzer auf diesem Server",
         "error": "Konnte nicht geprüft werden",
         "checking": "Wird geprüft…",
-        "unavailable_on_server": "Frei/Belegt-Informationen sind auf diesem Server nicht verfügbar"
+        "unavailable_on_server": "Frei/Belegt-Informationen sind auf diesem Server nicht verfügbar",
+        "busy_at": "Beschäftigt {time}",
+        "tentative_at": "Vorläufig {time}"
       },
       "title": "Teilnehmer",
       "add": "Teilnehmer hinzufügen",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Das Zusammenführen konnte nicht ganz rückgängig gemacht werden."
   },
   "find_time": {
-    "suggest": "Zeiten vorschlagen",
     "searching": "Freie Zeiten werden gesucht",
-    "slots_title": "Frei für alle, die Bulwark prüfen konnte",
     "slot": "{day}, {start} bis {end}",
     "none": "In den nächsten 10 Arbeitstagen ist keine Zeit frei.",
-    "picked": "Termin verschoben auf {slot}",
     "rate_limited": "Zu viele Abfragen in der letzten Minute. Versuchen Sie es in einer Minute erneut.",
     "unavailable": "Frei/Gebucht ist auf diesem Server nicht verfügbar, daher kann Bulwark keine Zeiten vorschlagen.",
-    "not_checked": "Nicht geprüft:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "außerhalb Ihrer Organisation",
     "reason_unknown": "belegte Zeiten unbekannt",
     "reason_not_found": "auf diesem Server nicht gefunden",
     "reason_error": "konnte nicht geprüft werden",
     "unknown_note": "Bulwark sieht belegte Zeiten nur in Kalendern, die für Sie freigegeben sind. Bei diesen Personen kann es „frei“ nicht von „nicht freigegeben“ unterscheiden.",
     "directory_off": "Bulwark kann auf diesem Server keine Personen nachschlagen. Ihre Administration kann Verzeichnisabfragen in Stalwart einschalten.",
-    "not_looked_up": "Adresse nicht gefunden",
-    "found": "Freie Zeiten gefunden: {count}",
-    "optional_ignored": "Belegte Zeiten optionaler Teilnehmer zählen nicht."
+    "not_looked_up": "Adresse nicht gefunden"
   },
   "scheduling_assistant": {
-    "open": "Verfügbarkeit…",
     "title": "Verfügbarkeit",
-    "description": "Klicken Sie in das Raster oder ziehen Sie den Termin, um ihn zu verschieben. Ziehen Sie sein Ende, um die Dauer zu ändern.",
-    "previous_day": "Vorheriger Tag",
-    "next_day": "Nächster Tag",
     "you": "Sie",
-    "everyone": "Alle Teilnehmer",
-    "optional": "Optional",
     "event": "Termin: {time}",
     "keyboard_hint": "Die Pfeiltasten verschieben den Termin um 15 Minuten. Mit Umschalt ändern sie die Dauer.",
-    "use_time": "Diese Zeit übernehmen",
     "loading": "Belegte Zeiten werden geladen…",
-    "outside_hours": "Außerhalb der Arbeitszeit",
-    "everyone_free": "Alle frei",
-    "not_checked": "Unbekannt"
+    "you_busy": "Sie sind {time} beschäftigt.",
+    "you_maybe": "Sie sind {time} vielleicht beschäftigt.",
+    "person_busy": "{name} ist {time} beschäftigt.",
+    "person_maybe": "{name} ist {time} vielleicht beschäftigt.",
+    "all_free": "Zu dieser Zeit sind alle frei.",
+    "free_at": "Alle sind frei um <times></times>.",
+    "none_free": "An diesem Tag ist keine Zeit für alle frei.",
+    "find_next": "Nächste freie Zeit finden"
   },
   "share_notifications": {
     "someone": "Jemand",

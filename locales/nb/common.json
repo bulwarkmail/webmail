@@ -5125,7 +5125,6 @@
       "end_date": "Sluttdato",
       "start_time": "Starttid",
       "end_time": "Sluttid",
-      "all_day_event": "Heldagshendelse",
       "calendar_select": "Kalender",
       "show_as": "Vis som",
       "show_as_busy": "Opptatt",
@@ -5151,11 +5150,12 @@
       "cancel": "Avbryt",
       "color": "Farge",
       "expand": "Utvid",
-      "restore_size": "Gjenopprett størrelse"
+      "restore_size": "Gjenopprett størrelse",
+      "find_a_time": "Finn et tidspunkt",
+      "description_example": "Agenda, lenker, notater"
     },
     "participants": {
       "availability": {
-        "title": "Tilgjengelighet",
         "free": "Ledig",
         "busy": "Opptatt",
         "tentative": "Foreløpig",
@@ -5163,7 +5163,9 @@
         "unknown": "Ikke en bruker på denne serveren",
         "error": "Kunne ikke sjekke",
         "checking": "Sjekker…",
-        "unavailable_on_server": "Ledig/opptatt-informasjon er ikke tilgjengelig på denne serveren"
+        "unavailable_on_server": "Ledig/opptatt-informasjon er ikke tilgjengelig på denne serveren",
+        "busy_at": "Opptatt {time}",
+        "tentative_at": "Foreløpig {time}"
       },
       "title": "Deltakere",
       "add": "Legg til deltaker",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Sammenslåingen kunne ikke angres helt."
   },
   "find_time": {
-    "suggest": "Foreslå tidspunkter",
     "searching": "Ser etter ledige tidspunkter",
-    "slots_title": "Ledig for alle Bulwark kunne sjekke",
     "slot": "{day}, {start} til {end}",
     "none": "Ingen ledig tid de neste 10 arbeidsdagene.",
-    "picked": "Hendelsen er flyttet til {slot}",
     "rate_limited": "For mange oppslag det siste minuttet. Prøv igjen om et minutt.",
     "unavailable": "Ledig/opptatt er ikke tilgjengelig på denne serveren, så Bulwark kan ikke foreslå tidspunkter.",
-    "not_checked": "Ikke sjekket:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "utenfor organisasjonen din",
     "reason_unknown": "opptatte tider ukjent",
     "reason_not_found": "ikke funnet på denne serveren",
     "reason_error": "kunne ikke sjekkes",
     "unknown_note": "Bulwark ser bare opptatte tider i kalendere som er delt med deg. For disse personene kan den ikke skille ledig fra ikke delt.",
     "directory_off": "Bulwark kan ikke slå opp personer på denne serveren. Administratoren kan slå på katalogspørringer i Stalwart.",
-    "not_looked_up": "Adressen kunne ikke slås opp",
-    "found": "Ledige tidspunkter funnet: {count}",
-    "optional_ignored": "Opptatte tider for valgfrie deltakere telles ikke med."
+    "not_looked_up": "Adressen kunne ikke slås opp"
   },
   "scheduling_assistant": {
-    "open": "Tilgjengelighet…",
     "title": "Tilgjengelighet",
-    "description": "Klikk i rutenettet eller dra hendelsen for å flytte den. Dra i slutten for å endre varigheten.",
-    "previous_day": "Forrige dag",
-    "next_day": "Neste dag",
     "you": "Deg",
-    "everyone": "Alle deltakere",
-    "optional": "Valgfri",
     "event": "Hendelse: {time}",
     "keyboard_hint": "Piltastene flytter hendelsen 15 minutter. Med Shift endrer de varigheten.",
-    "use_time": "Bruk dette tidspunktet",
     "loading": "Henter opptatte tider…",
-    "outside_hours": "Utenfor arbeidstiden",
-    "everyone_free": "Alle ledige",
-    "not_checked": "Ukjent"
+    "you_busy": "Du er opptatt {time}.",
+    "you_maybe": "Du er kanskje opptatt {time}.",
+    "person_busy": "{name} er opptatt {time}.",
+    "person_maybe": "{name} er kanskje opptatt {time}.",
+    "all_free": "Alle er ledige på dette tidspunktet.",
+    "free_at": "Alle er ledige kl. <times></times>.",
+    "none_free": "Det finnes ikke noe tidspunkt denne dagen der alle er ledige.",
+    "find_next": "Finn neste ledige tidspunkt"
   },
   "share_notifications": {
     "someone": "Noen",

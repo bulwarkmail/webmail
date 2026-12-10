@@ -9,7 +9,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // or failed. An existing event now moves only within its own login; a new
 // event can still go anywhere.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,

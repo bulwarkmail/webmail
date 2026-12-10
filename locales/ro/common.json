@@ -5125,7 +5125,6 @@
       "end_date": "Data de încheiere",
       "start_time": "Ora de începere",
       "end_time": "Ora de încheiere",
-      "all_day_event": "Eveniment pe toată durata zilei",
       "calendar_select": "Calendar",
       "show_as": "Afișează ca",
       "show_as_busy": "Ocupat",
@@ -5151,11 +5150,12 @@
       "cancel": "Anulează",
       "color": "Culoare",
       "expand": "Extinde",
-      "restore_size": "Restabilește dimensiunea"
+      "restore_size": "Restabilește dimensiunea",
+      "find_a_time": "Găsește o oră",
+      "description_example": "Ordinea de zi, linkuri, notițe"
     },
     "participants": {
       "availability": {
-        "title": "Disponibilitate",
         "free": "Disponibil",
         "busy": "Ocupat",
         "tentative": "Provizoriu",
@@ -5163,7 +5163,9 @@
         "unknown": "Nu este un utilizator al acestui server",
         "error": "Nu s-a putut verifica",
         "checking": "Se verifică…",
-        "unavailable_on_server": "Informațiile liber/ocupat nu sunt disponibile pe acest server"
+        "unavailable_on_server": "Informațiile liber/ocupat nu sunt disponibile pe acest server",
+        "busy_at": "Ocupat {time}",
+        "tentative_at": "Provizoriu {time}"
       },
       "title": "Participanți",
       "add": "Adăugați un participant",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Îmbinarea nu a putut fi anulată complet."
   },
   "find_time": {
-    "suggest": "Sugerează ore",
     "searching": "Se caută ore libere",
-    "slots_title": "Liber pentru toți cei pe care Bulwark i-a putut verifica",
     "slot": "{day}, de la {start} la {end}",
     "none": "Nu există timp liber în următoarele 10 zile lucrătoare.",
-    "picked": "Eveniment mutat la {slot}",
     "rate_limited": "Prea multe interogări în ultimul minut. Încercați din nou peste un minut.",
     "unavailable": "Disponibilitatea nu este accesibilă pe acest server, așa că Bulwark nu poate sugera ore.",
-    "not_checked": "Neverificați:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "din afara organizației dvs.",
     "reason_unknown": "ore ocupate necunoscute",
     "reason_not_found": "negăsit pe acest server",
     "reason_error": "nu a putut fi verificat",
     "unknown_note": "Bulwark vede orele ocupate doar în calendarele partajate cu dvs. Pentru aceste persoane nu poate deosebi liber de nepartajat.",
     "directory_off": "Bulwark nu poate căuta persoane pe acest server. Administratorul poate activa interogările de director în Stalwart.",
-    "not_looked_up": "Adresa nu a putut fi căutată",
-    "found": "Ore libere găsite: {count}",
-    "optional_ignored": "Orele ocupate ale participanților opționali nu contează."
+    "not_looked_up": "Adresa nu a putut fi căutată"
   },
   "scheduling_assistant": {
-    "open": "Disponibilitate…",
     "title": "Disponibilitate",
-    "description": "Dați clic pe grilă sau trageți evenimentul pentru a-l muta. Trageți de sfârșitul lui pentru a schimba durata.",
-    "previous_day": "Ziua anterioară",
-    "next_day": "Ziua următoare",
     "you": "Dvs.",
-    "everyone": "Toți participanții",
-    "optional": "Opțional",
     "event": "Eveniment: {time}",
     "keyboard_hint": "Săgețile mută evenimentul cu 15 minute. Cu Shift schimbă durata.",
-    "use_time": "Folosește această oră",
     "loading": "Se încarcă orele ocupate…",
-    "outside_hours": "În afara programului de lucru",
-    "everyone_free": "Toți liberi",
-    "not_checked": "Necunoscut"
+    "you_busy": "Sunteți ocupat {time}.",
+    "you_maybe": "S-ar putea să fiți ocupat {time}.",
+    "person_busy": "{name} este ocupat {time}.",
+    "person_maybe": "S-ar putea ca {name} să fie ocupat {time}.",
+    "all_free": "Toți sunt liberi la această oră.",
+    "free_at": "Toți sunt liberi la <times></times>.",
+    "none_free": "În această zi nu există nicio oră liberă pentru toți.",
+    "find_next": "Găsește următoarea oră liberă"
   },
   "share_notifications": {
     "someone": "Cineva",

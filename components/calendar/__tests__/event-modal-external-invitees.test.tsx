@@ -15,7 +15,6 @@ import { resetSendPipeline } from '@/lib/outgoing/send-pipeline';
 // newly invited person outside the organisation gets the same confirm as a
 // message. People already invited aren't asked about again.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const calendars = [{
   id: 'cal', name: 'Personal', color: '#123456', isDefault: true,

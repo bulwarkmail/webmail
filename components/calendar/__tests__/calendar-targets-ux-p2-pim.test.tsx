@@ -19,7 +19,6 @@ import { AddressBookPickerDialog } from '@/components/contacts/address-book-pick
 // display name, offered A's task-only "To-do" for events, and preselected
 // A's calendar while B was on screen.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

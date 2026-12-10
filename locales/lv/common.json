@@ -5124,7 +5124,6 @@
       "end_date": "Beigu datums",
       "start_time": "Sākuma laiks",
       "end_time": "Beigu laiks",
-      "all_day_event": "Visas dienas pasākums",
       "calendar_select": "Kalendārs",
       "show_as": "Rādīt kā",
       "show_as_busy": "Aizņemts",
@@ -5150,11 +5149,12 @@
       "cancel": "Atcelt",
       "color": "Krāsa",
       "expand": "Palielināt",
-      "restore_size": "Atjaunot izmēru"
+      "restore_size": "Atjaunot izmēru",
+      "find_a_time": "Atrast laiku",
+      "description_example": "Darba kārtība, saites, piezīmes"
     },
     "participants": {
       "availability": {
-        "title": "Pieejamība",
         "free": "Pieejams",
         "busy": "Aizņemts",
         "tentative": "Provizoriski",
@@ -5162,7 +5162,9 @@
         "unknown": "Nav šī servera lietotājs",
         "error": "Neizdevās pārbaudīt",
         "checking": "Pārbauda…",
-        "unavailable_on_server": "Informācija par brīvo/aizņemto laiku šajā serverī nav pieejama"
+        "unavailable_on_server": "Informācija par brīvo/aizņemto laiku šajā serverī nav pieejama",
+        "busy_at": "Aizņemts {time}",
+        "tentative_at": "Provizoriski {time}"
       },
       "title": "Dalībnieki",
       "add": "Pievienot dalībnieku",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Apvienošanu neizdevās pilnībā atsaukt."
   },
   "find_time": {
-    "suggest": "Ieteikt laikus",
     "searching": "Meklē brīvus laikus",
-    "slots_title": "Brīvs visiem, kurus Bulwark varēja pārbaudīt",
     "slot": "{day}, {start} līdz {end}",
     "none": "Nākamajās 10 darba dienās nav brīva laika.",
-    "picked": "Notikums pārcelts uz {slot}",
     "rate_limited": "Pēdējā minūtē bija pārāk daudz vaicājumu. Mēģiniet vēlreiz pēc minūtes.",
     "unavailable": "Šajā serverī nav pieejama brīvs/aizņemts informācija, tāpēc Bulwark nevar ieteikt laikus.",
-    "not_checked": "Nav pārbaudīti:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "ārpus jūsu organizācijas",
     "reason_unknown": "aizņemtie laiki nav zināmi",
     "reason_not_found": "šajā serverī nav atrasts",
     "reason_error": "neizdevās pārbaudīt",
     "unknown_note": "Bulwark redz aizņemtos laikus tikai kalendāros, kas kopīgoti ar jums. Šiem cilvēkiem tas nevar atšķirt brīvu laiku no nekopīgota kalendāra.",
     "directory_off": "Bulwark šajā serverī nevar meklēt cilvēkus. Administrators var ieslēgt direktorija vaicājumus Stalwart.",
-    "not_looked_up": "Šo adresi neizdevās atrast",
-    "found": "Atrasti brīvi laiki: {count}",
-    "optional_ignored": "Neobligāto dalībnieku aizņemtie laiki netiek ņemti vērā."
+    "not_looked_up": "Šo adresi neizdevās atrast"
   },
   "scheduling_assistant": {
-    "open": "Pieejamība…",
     "title": "Pieejamība",
-    "description": "Noklikšķiniet režģī vai velciet notikumu, lai to pārvietotu. Velciet tā beigas, lai mainītu ilgumu.",
-    "previous_day": "Iepriekšējā diena",
-    "next_day": "Nākamā diena",
     "you": "Jūs",
-    "everyone": "Visi dalībnieki",
-    "optional": "Neobligāts",
     "event": "Notikums: {time}",
     "keyboard_hint": "Bulttaustiņi pārvieto notikumu par 15 minūtēm. Ar Shift tie maina ilgumu.",
-    "use_time": "Izmantot šo laiku",
     "loading": "Ielādē aizņemtos laikus…",
-    "outside_hours": "Ārpus darba laika",
-    "everyone_free": "Visi brīvi",
-    "not_checked": "Nezināms"
+    "you_busy": "Jūs esat aizņemts {time}.",
+    "you_maybe": "Jūs, iespējams, esat aizņemts {time}.",
+    "person_busy": "{name} ir aizņemts {time}.",
+    "person_maybe": "{name}, iespējams, ir aizņemts {time}.",
+    "all_free": "Šajā laikā visi ir brīvi.",
+    "free_at": "Visi ir brīvi plkst. <times></times>.",
+    "none_free": "Šajā dienā nav laika, kad visi būtu brīvi.",
+    "find_next": "Atrast nākamo brīvo laiku"
   },
   "share_notifications": {
     "someone": "Kāds",

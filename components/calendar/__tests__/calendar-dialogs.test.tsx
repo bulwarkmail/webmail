@@ -7,7 +7,6 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 // went nowhere; the import, subscription and new-calendar dialogs were
 // hand-rolled: Escape only worked from some places and no focus handling.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 import { EventModal } from '../event-modal';
 import { ICalImportModal } from '../ical-import-modal';

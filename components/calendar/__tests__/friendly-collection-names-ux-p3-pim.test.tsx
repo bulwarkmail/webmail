@@ -12,7 +12,6 @@ import type { AddressBook, Calendar, CalendarEvent, ContactCard } from '@/lib/jm
 // view says "Calendar" and "Contacts" instead (one helper, useCollectionNames),
 // in visible text and in screen-reader names alike.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/hooks/use-display-date-formatter', () => ({
   useDisplayDateFormatter: () => ({ dateTime: (d: Date) => d.toISOString().slice(0, 10) }),
 }));

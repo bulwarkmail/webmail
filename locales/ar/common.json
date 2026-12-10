@@ -5125,7 +5125,6 @@
       "end_date": "تاريخ الانتهاء",
       "start_time": "وقت البدء",
       "end_time": "وقت الانتهاء",
-      "all_day_event": "حدث طوال اليوم",
       "calendar_select": "التقويم",
       "show_as": "إظهار كـ",
       "show_as_busy": "مشغول",
@@ -5151,11 +5150,12 @@
       "cancel": "إلغاء",
       "color": "اللون",
       "expand": "توسيع",
-      "restore_size": "استعادة الحجم"
+      "restore_size": "استعادة الحجم",
+      "find_a_time": "ابحث عن وقت",
+      "description_example": "جدول الأعمال، الروابط، الملاحظات"
     },
     "participants": {
       "availability": {
-        "title": "التوفر",
         "free": "متاح",
         "busy": "مشغول",
         "tentative": "مبدئي",
@@ -5163,7 +5163,9 @@
         "unknown": "ليس مستخدمًا على هذا الخادم",
         "error": "تعذّر التحقق",
         "checking": "جارٍ التحقق…",
-        "unavailable_on_server": "معلومات التوفر/الانشغال غير متاحة على هذا الخادم"
+        "unavailable_on_server": "معلومات التوفر/الانشغال غير متاحة على هذا الخادم",
+        "busy_at": "مشغول {time}",
+        "tentative_at": "مبدئي {time}"
       },
       "title": "المشاركون",
       "add": "إضافة مشارك",
@@ -5903,42 +5905,33 @@
     "undo_failed": "تعذّر التراجع عن الدمج بالكامل."
   },
   "find_time": {
-    "suggest": "اقتراح أوقات",
     "searching": "جارٍ البحث عن أوقات متاحة",
-    "slots_title": "متاح لكل من استطاع Bulwark التحقق منه",
     "slot": "{day}، من {start} إلى {end}",
     "none": "لا يوجد وقت متاح في أيام العمل العشرة القادمة.",
-    "picked": "نُقل الحدث إلى {slot}",
     "rate_limited": "طلبات كثيرة جدًا في الدقيقة الأخيرة. حاول مرة أخرى بعد دقيقة.",
     "unavailable": "معلومات التوفر غير متاحة على هذا الخادم، لذا لا يستطيع Bulwark اقتراح أوقات.",
-    "not_checked": "لم يُتحقق منهم:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "خارج مؤسستك",
     "reason_unknown": "أوقات الانشغال غير معروفة",
     "reason_not_found": "غير موجود على هذا الخادم",
     "reason_error": "تعذّر التحقق",
     "unknown_note": "يرى Bulwark أوقات الانشغال فقط في التقويمات المشتركة معك. لهؤلاء الأشخاص لا يمكنه التمييز بين متاح وغير مشترك.",
     "directory_off": "لا يستطيع Bulwark البحث عن الأشخاص على هذا الخادم. يمكن لمسؤولك تفعيل استعلامات الدليل في Stalwart.",
-    "not_looked_up": "تعذّر العثور على هذا العنوان",
-    "found": "الأوقات المتاحة التي وُجدت: {count}",
-    "optional_ignored": "لا تُحتسب أوقات انشغال الحضور الاختياريين."
+    "not_looked_up": "تعذّر العثور على هذا العنوان"
   },
   "scheduling_assistant": {
-    "open": "التوفر…",
     "title": "التوفر",
-    "description": "انقر على الشبكة أو اسحب الحدث لنقله. اسحب نهايته لتغيير المدة.",
-    "previous_day": "اليوم السابق",
-    "next_day": "اليوم التالي",
     "you": "أنت",
-    "everyone": "جميع الحضور",
-    "optional": "اختياري",
     "event": "الحدث: {time}",
     "keyboard_hint": "تنقل مفاتيح الأسهم الحدث 15 دقيقة. ومع Shift تغيّر مدته.",
-    "use_time": "استخدام هذا الوقت",
     "loading": "جارٍ تحميل أوقات الانشغال…",
-    "outside_hours": "خارج ساعات العمل",
-    "everyone_free": "الجميع متاحون",
-    "not_checked": "غير معروف"
+    "you_busy": "أنت مشغول {time}.",
+    "you_maybe": "قد تكون مشغولًا {time}.",
+    "person_busy": "{name} مشغول {time}.",
+    "person_maybe": "قد يكون {name} مشغولًا {time}.",
+    "all_free": "الجميع متاحون في هذا الوقت.",
+    "free_at": "الجميع متاحون في <times></times>.",
+    "none_free": "لا يوجد وقت في هذا اليوم يناسب الجميع.",
+    "find_next": "ابحث عن أقرب وقت متاح"
   },
   "share_notifications": {
     "someone": "شخص ما",

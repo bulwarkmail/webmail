@@ -5133,7 +5133,6 @@
       "end_date": "Sluttdato",
       "start_time": "Starttid",
       "end_time": "Sluttid",
-      "all_day_event": "Heildagshending",
       "calendar_select": "Kalender",
       "show_as": "Vis som",
       "show_as_busy": "Oppteken",
@@ -5159,11 +5158,12 @@
       "cancel": "Avbryt",
       "color": "Farge",
       "expand": "Utvid",
-      "restore_size": "Gjenopprett storleik"
+      "restore_size": "Gjenopprett storleik",
+      "find_a_time": "Finn eit tidspunkt",
+      "description_example": "Agenda, lenkjer, notat"
     },
     "participants": {
       "availability": {
-        "title": "Tilgjenge",
         "free": "Ledig",
         "busy": "Oppteken",
         "tentative": "Førebels",
@@ -5171,7 +5171,9 @@
         "unknown": "Ikkje ein brukar på denne tenaren",
         "error": "Klarte ikkje sjekke",
         "checking": "Sjekkar …",
-        "unavailable_on_server": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren"
+        "unavailable_on_server": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren",
+        "busy_at": "Oppteken {time}",
+        "tentative_at": "Førebels {time}"
       },
       "title": "Deltakarar",
       "add": "Legg til deltakar",
@@ -5911,42 +5913,33 @@
     "undo_failed": "Samanslåinga kunne ikkje angrast fullstendig."
   },
   "find_time": {
-    "suggest": "Føreslå tider",
     "searching": "Leitar etter ledige tider",
-    "slots_title": "Ledig for alle Bulwark kunne sjekke",
     "slot": "{day}, {start} til {end}",
     "none": "Ingen ledig tid dei neste 10 arbeidsdagane.",
-    "picked": "Hendinga er flytta til {slot}",
     "rate_limited": "For mange oppslag det siste minuttet. Prøv igjen om eit minutt.",
     "unavailable": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren, så Bulwark kan ikkje føreslå tider.",
-    "not_checked": "Ikkje sjekka:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "utanfor organisasjonen din",
     "reason_unknown": "opptekne tider er ukjende",
     "reason_not_found": "finst ikkje på denne tenaren",
     "reason_error": "kunne ikkje sjekkast",
     "unknown_note": "Bulwark ser berre opptekne tider i kalendrar som er delte med deg. For desse personane kan han ikkje skilje ledig frå ikkje delt.",
     "directory_off": "Bulwark kan ikkje slå opp folk på denne tenaren. Administratoren din kan slå på katalogspørringar i Stalwart.",
-    "not_looked_up": "Klarte ikkje slå opp denne adressa",
-    "found": "Ledige tider funne: {count}",
-    "optional_ignored": "Opptekne tider for valfrie deltakarar vert ikkje rekna med."
+    "not_looked_up": "Klarte ikkje slå opp denne adressa"
   },
   "scheduling_assistant": {
-    "open": "Tilgjenge…",
     "title": "Tilgjenge",
-    "description": "Klikk i rutenettet eller dra hendinga for å flytte henne. Dra i slutten for å endre lengda.",
-    "previous_day": "Førre dag",
-    "next_day": "Neste dag",
     "you": "Deg",
-    "everyone": "Alle deltakarar",
-    "optional": "Valfri",
     "event": "Hending: {time}",
     "keyboard_hint": "Piltastane flyttar hendinga 15 minutt. Med Shift endrar dei lengda.",
-    "use_time": "Bruk dette tidspunktet",
     "loading": "Hentar opptekne tider…",
-    "outside_hours": "Utanfor arbeidstida",
-    "everyone_free": "Alle ledige",
-    "not_checked": "Ukjend"
+    "you_busy": "Du er oppteken {time}.",
+    "you_maybe": "Du er kanskje oppteken {time}.",
+    "person_busy": "{name} er oppteken {time}.",
+    "person_maybe": "{name} er kanskje oppteken {time}.",
+    "all_free": "Alle er ledige på dette tidspunktet.",
+    "free_at": "Alle er ledige kl. <times></times>.",
+    "none_free": "Det finst ikkje noko tidspunkt denne dagen der alle er ledige.",
+    "find_next": "Finn neste ledige tidspunkt"
   },
   "share_notifications": {
     "someone": "Nokon",

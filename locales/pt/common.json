@@ -5125,7 +5125,6 @@
       "end_date": "Data de término",
       "start_time": "Hora de início",
       "end_time": "Hora de término",
-      "all_day_event": "Evento de dia inteiro",
       "calendar_select": "Calendário",
       "show_as": "Mostrar como",
       "show_as_busy": "Ocupado",
@@ -5151,11 +5150,12 @@
       "cancel": "Cancelar",
       "color": "Cor",
       "expand": "Expandir",
-      "restore_size": "Restaurar tamanho"
+      "restore_size": "Restaurar tamanho",
+      "find_a_time": "Encontrar um horário",
+      "description_example": "Pauta, links, notas"
     },
     "participants": {
       "availability": {
-        "title": "Disponibilidade",
         "free": "Livre",
         "busy": "Ocupado",
         "tentative": "Provisório",
@@ -5163,7 +5163,9 @@
         "unknown": "Não é um usuário deste servidor",
         "error": "Não foi possível verificar",
         "checking": "Verificando…",
-        "unavailable_on_server": "As informações de livre/ocupado não estão disponíveis neste servidor"
+        "unavailable_on_server": "As informações de livre/ocupado não estão disponíveis neste servidor",
+        "busy_at": "Ocupado {time}",
+        "tentative_at": "Provisório {time}"
       },
       "title": "Participantes",
       "add": "Adicionar participante",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Não foi possível desfazer totalmente a mesclagem."
   },
   "find_time": {
-    "suggest": "Sugerir horários",
     "searching": "Procurando horários livres",
-    "slots_title": "Livre para todos os que o Bulwark conseguiu verificar",
     "slot": "{day}, das {start} às {end}",
     "none": "Nenhum horário livre nos próximos 10 dias úteis.",
-    "picked": "Evento movido para {slot}",
     "rate_limited": "Muitas consultas no último minuto. Tente novamente em um minuto.",
     "unavailable": "A disponibilidade não está acessível neste servidor, então o Bulwark não pode sugerir horários.",
-    "not_checked": "Não verificados:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "fora da sua organização",
     "reason_unknown": "horários ocupados desconhecidos",
     "reason_not_found": "não encontrado neste servidor",
     "reason_error": "não foi possível verificar",
     "unknown_note": "O Bulwark só vê horários ocupados nos calendários compartilhados com você. Para estas pessoas, não consegue distinguir livre de não compartilhado.",
     "directory_off": "O Bulwark não consegue procurar pessoas neste servidor. O administrador pode ativar as consultas ao diretório no Stalwart.",
-    "not_looked_up": "Não foi possível procurar este endereço",
-    "found": "Horários livres encontrados: {count}",
-    "optional_ignored": "Os horários ocupados dos participantes opcionais não contam."
+    "not_looked_up": "Não foi possível procurar este endereço"
   },
   "scheduling_assistant": {
-    "open": "Disponibilidade…",
     "title": "Disponibilidade",
-    "description": "Clique na grade ou arraste o evento para movê-lo. Arraste o final para mudar a duração.",
-    "previous_day": "Dia anterior",
-    "next_day": "Próximo dia",
     "you": "Você",
-    "everyone": "Todos os participantes",
-    "optional": "Opcional",
     "event": "Evento: {time}",
     "keyboard_hint": "As setas movem o evento 15 minutos. Com Shift, mudam a duração.",
-    "use_time": "Usar este horário",
     "loading": "Carregando horários ocupados…",
-    "outside_hours": "Fora do horário de trabalho",
-    "everyone_free": "Todos livres",
-    "not_checked": "Desconhecido"
+    "you_busy": "Está ocupado {time}.",
+    "you_maybe": "Talvez esteja ocupado {time}.",
+    "person_busy": "{name} está ocupado {time}.",
+    "person_maybe": "Talvez {name} esteja ocupado {time}.",
+    "all_free": "Todos estão livres a esta hora.",
+    "free_at": "Todos estão livres às <times></times>.",
+    "none_free": "Neste dia não há nenhum horário livre para todos.",
+    "find_next": "Encontrar o próximo horário livre"
   },
   "share_notifications": {
     "someone": "Alguém",

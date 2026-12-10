@@ -5125,7 +5125,6 @@
       "end_date": "Date de fin",
       "start_time": "Heure de début",
       "end_time": "Heure de fin",
-      "all_day_event": "Événement sur toute la journée",
       "calendar_select": "Calendrier",
       "show_as": "Afficher comme",
       "show_as_busy": "Occupé",
@@ -5151,11 +5150,12 @@
       "cancel": "Annuler",
       "color": "Couleur",
       "expand": "Agrandir",
-      "restore_size": "Réduire"
+      "restore_size": "Réduire",
+      "find_a_time": "Trouver un créneau",
+      "description_example": "Ordre du jour, liens, notes"
     },
     "participants": {
       "availability": {
-        "title": "Disponibilité",
         "free": "Disponible",
         "busy": "Occupé",
         "tentative": "Provisoire",
@@ -5163,7 +5163,9 @@
         "unknown": "Pas un utilisateur de ce serveur",
         "error": "Vérification impossible",
         "checking": "Vérification…",
-        "unavailable_on_server": "Les informations libre/occupé ne sont pas disponibles sur ce serveur"
+        "unavailable_on_server": "Les informations libre/occupé ne sont pas disponibles sur ce serveur",
+        "busy_at": "Occupé {time}",
+        "tentative_at": "Provisoire {time}"
       },
       "title": "Participants",
       "add": "Ajouter un participant",
@@ -6561,42 +6563,33 @@
     "undo_failed": "La fusion n’a pas pu être entièrement annulée."
   },
   "find_time": {
-    "suggest": "Suggérer des créneaux",
     "searching": "Recherche de créneaux libres",
-    "slots_title": "Libre pour toutes les personnes que Bulwark a pu vérifier",
     "slot": "{day}, de {start} à {end}",
     "none": "Aucun créneau libre dans les 10 prochains jours ouvrés.",
-    "picked": "Événement déplacé : {slot}",
     "rate_limited": "Trop de recherches dans la dernière minute. Réessayez dans une minute.",
     "unavailable": "La disponibilité n’est pas accessible sur ce serveur, Bulwark ne peut donc pas suggérer de créneaux.",
-    "not_checked": "Non vérifiés :",
-    "not_checked_item": "{who} : {reason}",
     "reason_external": "hors de votre organisation",
     "reason_unknown": "disponibilités inconnues",
     "reason_not_found": "introuvable sur ce serveur",
     "reason_error": "vérification impossible",
     "unknown_note": "Bulwark ne voit les disponibilités que dans les calendriers partagés avec vous. Pour ces personnes, il ne peut pas distinguer « libre » de « non partagé ».",
     "directory_off": "Bulwark ne peut pas rechercher de personnes sur ce serveur. Votre administrateur peut activer les requêtes d’annuaire dans Stalwart.",
-    "not_looked_up": "Adresse introuvable",
-    "found": "Créneaux libres trouvés : {count}",
-    "optional_ignored": "Les créneaux occupés des participants facultatifs ne comptent pas."
+    "not_looked_up": "Adresse introuvable"
   },
   "scheduling_assistant": {
-    "open": "Disponibilité…",
     "title": "Disponibilité",
-    "description": "Cliquez dans la grille ou faites glisser l’événement pour le déplacer. Faites glisser sa fin pour changer la durée.",
-    "previous_day": "Jour précédent",
-    "next_day": "Jour suivant",
     "you": "Vous",
-    "everyone": "Tous les participants",
-    "optional": "Facultatif",
     "event": "Événement : {time}",
     "keyboard_hint": "Les flèches déplacent l’événement de 15 minutes. Avec Maj, elles changent sa durée.",
-    "use_time": "Utiliser cet horaire",
     "loading": "Chargement des heures occupées…",
-    "outside_hours": "Hors des heures de travail",
-    "everyone_free": "Tout le monde est libre",
-    "not_checked": "Inconnu"
+    "you_busy": "Vous êtes occupé {time}.",
+    "you_maybe": "Vous êtes peut-être occupé {time}.",
+    "person_busy": "{name} est occupé {time}.",
+    "person_maybe": "{name} est peut-être occupé {time}.",
+    "all_free": "Tout le monde est libre à cette heure.",
+    "free_at": "Tout le monde est libre à <times></times>.",
+    "none_free": "Aucun créneau de ce jour n'est libre pour tout le monde.",
+    "find_next": "Trouver le prochain créneau libre"
   },
   "share_notifications": {
     "someone": "Quelqu'un",

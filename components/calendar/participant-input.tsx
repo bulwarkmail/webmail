@@ -3,7 +3,8 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, forwardRef, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { X, Users } from "@/components/icons";
+import { X, Users, Loader2 } from "@/components/icons";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
@@ -18,6 +19,13 @@ interface ParticipantSuggestion extends Participant {
   group?: { id: string; memberCount: number };
 }
 
+/** What a participant's row says under the name: their free/busy for the event's time. */
+export interface ParticipantStatus {
+  text: string;
+  tone: "free" | "busy" | "tentative" | "muted";
+  checking?: boolean;
+}
+
 interface ParticipantInputProps {
   participants: Participant[];
   onAdd: (participant: Participant) => void;
@@ -27,6 +35,8 @@ interface ParticipantInputProps {
   disabled?: boolean;
   /** The field's id, for the label above it. */
   id?: string;
+  /** The line under each name; none when it returns null. */
+  statusOf?: (participant: Participant) => ParticipantStatus | null;
 }
 
 export interface ParticipantInputHandle {
@@ -35,7 +45,7 @@ export interface ParticipantInputHandle {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantInputProps>(function ParticipantInput({ participants, onAdd, onRemove, onToggleOptional, disabled, id }, ref) {
+export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantInputProps>(function ParticipantInput({ participants, onAdd, onRemove, onToggleOptional, disabled, id, statusOf }, ref) {
   const t = useTranslations("calendar.participants");
   const tContacts = useTranslations("contacts");
   const [query, setQuery] = useState("");
@@ -223,61 +233,78 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       </div>
 
       {participants.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {participants.map((p, i) => (
-            <span
-              key={`${p.email}-${i}`}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-muted text-foreground max-w-[260px]"
-            >
-              {!disabled ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onRemove(p.email);
-                    setQuery(p.email);
-                    setTimeout(() => inputRef.current?.focus(), 0);
-                  }}
-                  className="truncate hover:underline focus:outline-none focus:underline cursor-text"
-                  aria-label={`${t("edit")} ${p.name || p.email}`}
-                  title={p.email}
-                >
-                  {p.name || p.email}
-                </button>
-              ) : (
-                <span className="truncate" title={p.email}>{p.name || p.email}</span>
-              )}
-              {/* Required unless switched on: pressed reads "optional". */}
-              {onToggleOptional && !disabled ? (
-                <button
-                  type="button"
-                  onClick={() => onToggleOptional(p.email)}
-                  aria-pressed={!!p.optional}
-                  aria-label={`${t("optional")} ${p.name || p.email}`}
-                  data-testid="participant-optional-toggle"
-                  className={`flex-shrink-0 rounded-full px-1.5 text-[0.6875rem] leading-4 transition-colors ${
-                    p.optional
-                      ? "bg-foreground/15 text-foreground"
-                      : "text-muted-foreground/70 hover:bg-muted-foreground/20 hover:text-foreground"
-                  }`}
-                >
-                  {t("optional")}
-                </button>
-              ) : p.optional && (
-                <span className="flex-shrink-0 text-[0.6875rem] text-muted-foreground">{t("optional")}</span>
-              )}
-              {!disabled && (
-                <button
-                  type="button"
-                  onClick={() => onRemove(p.email)}
-                  className="flex-shrink-0 p-0.5 rounded-full hover:bg-muted-foreground/20 transition-colors min-w-6 min-h-6 -m-0.5 flex items-center justify-center"
-                  aria-label={`${t("remove")} ${p.name || p.email}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
+        <ul className="space-y-0.5" data-testid="participant-list">
+          {participants.map((p, i) => {
+            const status = statusOf?.(p) ?? null;
+            return (
+              <li key={`${p.email}-${i}`} className="flex min-h-10 items-center gap-2.5">
+                <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-[0.625rem]" />
+                <div className="min-w-0 flex-1">
+                  {!disabled ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onRemove(p.email);
+                        setQuery(p.email);
+                        setTimeout(() => inputRef.current?.focus(), 0);
+                      }}
+                      className="block max-w-full cursor-text truncate text-start text-sm text-foreground hover:underline focus:underline focus:outline-none"
+                      aria-label={`${t("edit")} ${p.name || p.email}`}
+                      title={p.email}
+                    >
+                      {p.name || p.email}
+                    </button>
+                  ) : (
+                    <span className="block truncate text-sm text-foreground" title={p.email}>{p.name || p.email}</span>
+                  )}
+                  {status && (
+                    <span
+                      className={`flex items-center gap-1 truncate text-xs ${
+                        status.tone === "busy" ? "text-destructive"
+                          : status.tone === "tentative" ? "text-amber-600 dark:text-amber-400"
+                          : status.tone === "free" ? "text-success"
+                          : "text-muted-foreground"
+                      }`}
+                      data-testid="participant-status"
+                      data-status={status.tone}
+                    >
+                      {status.checking && <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />}
+                      {status.text}
+                    </span>
+                  )}
+                </div>
+                {/* Required unless switched on: pressed reads "optional". */}
+                {onToggleOptional && !disabled ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleOptional(p.email)}
+                    aria-pressed={!!p.optional}
+                    aria-label={`${t("optional")} ${p.name || p.email}`}
+                    data-testid="participant-optional-toggle"
+                    className={`flex-shrink-0 rounded-md px-1.5 py-1 text-xs transition-colors ${
+                      p.optional
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {t("optional")}
+                  </button>
+                ) : p.optional && (
+                  <span className="flex-shrink-0 text-xs text-muted-foreground">{t("optional")}</span>
+                )}
+                {!disabled && (
+                  <IconButton
+                    label={`${t("remove")} ${p.name || p.email}`}
+                    onClick={() => onRemove(p.email)}
+                    className="flex-shrink-0 text-muted-foreground"
+                  >
+                    <X />
+                  </IconButton>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

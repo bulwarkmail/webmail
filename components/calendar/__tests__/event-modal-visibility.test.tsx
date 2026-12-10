@@ -3,11 +3,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
+// Show as, status, visibility, colour, invitations and files sit under More options.
+function openMoreOptions() {
+  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
+  if (more) fireEvent.click(more);
+}
+
+
 // Show as (busy/free) and Visibility (public/private/secret) in the event
 // editor, #1712. Only the calendar's owner may set privacy, so a calendar
 // shared with the user offers no Visibility field.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -22,7 +28,7 @@ const event = {
   participants: null, alerts: null, recurrenceRules: null, freeBusyStatus: 'busy', privacy: 'public',
 } as unknown as CalendarEvent;
 
-const select = (key: string) => document.querySelector(`select[id$="${key}"]`) as HTMLSelectElement | null;
+const select = (key: string) => (openMoreOptions(), document.querySelector(`select[id$="${key}"]`) as HTMLSelectElement | null);
 
 async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
   fireEvent.click(screen.getByText('form.save'));

@@ -168,11 +168,11 @@ describe('EventModal calendar default alerts', () => {
   it('shows the defaults for the all-day state and the selected calendar', () => {
     renderNew();
 
-    fireEvent.click(screen.getByLabelText('form.all_day_event'));
+    fireEvent.click(screen.getByLabelText('events.all_day'));
     expect(screen.getByText('alerts.by_email(alerts.days_before(1))')).toBeTruthy();
     expect(screen.queryByText('alerts.minutes_before(15)')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('form.all_day_event'));
+    fireEvent.click(screen.getByLabelText('events.all_day'));
     fireEvent.change(screen.getByDisplayValue('Work'), { target: { value: 'cal-2' } });
     expect(screen.getByText('alerts.by_email(alerts.hours_before(1))')).toBeTruthy();
   });

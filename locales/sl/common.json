@@ -5139,7 +5139,6 @@
       "end_date": "Datum konca",
       "start_time": "Čas začetka",
       "end_time": "Čas konca",
-      "all_day_event": "Celodnevni dogodek",
       "calendar_select": "Koledar",
       "show_as": "Prikaži kot",
       "show_as_busy": "Zasedeno",
@@ -5165,11 +5164,12 @@
       "cancel": "Prekliči",
       "color": "Barva",
       "expand": "Razširi",
-      "restore_size": "Obnovi"
+      "restore_size": "Obnovi",
+      "find_a_time": "Poišči termin",
+      "description_example": "Dnevni red, povezave, opombe"
     },
     "participants": {
       "availability": {
-        "title": "Razpoložljivost",
         "free": "Na voljo",
         "busy": "Zaseden",
         "tentative": "Pogojno",
@@ -5177,7 +5177,9 @@
         "unknown": "Ni uporabnik na tem strežniku",
         "error": "Preverjanje ni uspelo",
         "checking": "Preverjanje…",
-        "unavailable_on_server": "Prosto/zasedeno na tem strežniku ni na voljo"
+        "unavailable_on_server": "Prosto/zasedeno na tem strežniku ni na voljo",
+        "busy_at": "Zaseden {time}",
+        "tentative_at": "Pogojno {time}"
       },
       "title": "Udeleženci",
       "add": "Dodaj udeleženca",
@@ -5917,42 +5919,33 @@
     "undo_failed": "Združitve ni bilo mogoče v celoti razveljaviti."
   },
   "find_time": {
-    "suggest": "Predlagaj termine",
     "searching": "Iskanje prostih terminov",
-    "slots_title": "Prosto za vse, ki jih je Bulwark lahko preveril",
     "slot": "{day}, {start}–{end}",
     "none": "V naslednjih 10 delovnih dneh ni prostega termina.",
-    "picked": "Dogodek je premaknjen na {slot}",
     "rate_limited": "Preveč poizvedb v zadnji minuti. Poskusite znova čez minuto.",
     "unavailable": "Prosto/zasedeno na tem strežniku ni na voljo, zato Bulwark ne more predlagati terminov.",
-    "not_checked": "Ni preverjeno:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "zunaj vaše organizacije",
     "reason_unknown": "zasedeni termini niso znani",
     "reason_not_found": "ni najden na tem strežniku",
     "reason_error": "preverjanje ni uspelo",
     "unknown_note": "Bulwark vidi zasedene termine samo v koledarjih, ki so deljeni z vami. Pri teh osebah ne more ločiti prostega od nedeljenega.",
     "directory_off": "Bulwark na tem strežniku ne more iskati oseb. Skrbnik lahko v Stalwartu vklopi poizvedbe po imeniku.",
-    "not_looked_up": "Tega naslova ni bilo mogoče poiskati",
-    "found": "Najdeni prosti termini: {count}",
-    "optional_ignored": "Zasedeni termini neobveznih udeležencev se ne upoštevajo."
+    "not_looked_up": "Tega naslova ni bilo mogoče poiskati"
   },
   "scheduling_assistant": {
-    "open": "Razpoložljivost…",
     "title": "Razpoložljivost",
-    "description": "Kliknite mrežo ali povlecite dogodek, da ga premaknete. Povlecite njegov konec, da spremenite trajanje.",
-    "previous_day": "Prejšnji dan",
-    "next_day": "Naslednji dan",
     "you": "Vi",
-    "everyone": "Vsi udeleženci",
-    "optional": "Neobvezno",
     "event": "Dogodek: {time}",
     "keyboard_hint": "Puščice premaknejo dogodek za 15 minut. S Shift spremenijo njegovo trajanje.",
-    "use_time": "Uporabi ta čas",
     "loading": "Nalaganje zasedenih terminov…",
-    "outside_hours": "Zunaj delovnega časa",
-    "everyone_free": "Vsi prosti",
-    "not_checked": "Neznano"
+    "you_busy": "Zasedeni ste {time}.",
+    "you_maybe": "Morda ste zasedeni {time}.",
+    "person_busy": "{name} je zaseden(a) {time}.",
+    "person_maybe": "{name} je morda zaseden(a) {time}.",
+    "all_free": "Ob tem času so vsi prosti.",
+    "free_at": "Vsi so prosti ob <times></times>.",
+    "none_free": "Ta dan ni termina, ko bi bili vsi prosti.",
+    "find_next": "Poišči naslednji prosti termin"
   },
   "share_notifications": {
     "someone": "Nekdo",

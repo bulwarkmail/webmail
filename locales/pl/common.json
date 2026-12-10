@@ -5125,7 +5125,6 @@
       "end_date": "Data zakończenia",
       "start_time": "Godzina rozpoczęcia",
       "end_time": "Godzina zakończenia",
-      "all_day_event": "Wydarzenie całodniowe",
       "calendar_select": "Kalendarz",
       "show_as": "Pokaż jako",
       "show_as_busy": "Zajęty",
@@ -5151,11 +5150,12 @@
       "cancel": "Anuluj",
       "color": "Kolor",
       "expand": "Powiększ",
-      "restore_size": "Przywróć rozmiar"
+      "restore_size": "Przywróć rozmiar",
+      "find_a_time": "Znajdź termin",
+      "description_example": "Agenda, linki, notatki"
     },
     "participants": {
       "availability": {
-        "title": "Dostępność",
         "free": "Dostępny",
         "busy": "Zajęty",
         "tentative": "Wstępnie",
@@ -5163,7 +5163,9 @@
         "unknown": "Nie jest użytkownikiem tego serwera",
         "error": "Nie udało się sprawdzić",
         "checking": "Sprawdzanie…",
-        "unavailable_on_server": "Informacje wolny/zajęty nie są dostępne na tym serwerze"
+        "unavailable_on_server": "Informacje wolny/zajęty nie są dostępne na tym serwerze",
+        "busy_at": "Zajęty {time}",
+        "tentative_at": "Wstępnie {time}"
       },
       "title": "Uczestnicy",
       "add": "Dodaj uczestnika",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Nie udało się całkowicie cofnąć scalania."
   },
   "find_time": {
-    "suggest": "Zaproponuj terminy",
     "searching": "Szukanie wolnych terminów",
-    "slots_title": "Wolne dla wszystkich, których Bulwark mógł sprawdzić",
     "slot": "{day}, od {start} do {end}",
     "none": "Brak wolnego czasu w ciągu najbliższych 10 dni roboczych.",
-    "picked": "Wydarzenie przeniesione na {slot}",
     "rate_limited": "Za dużo zapytań w ostatniej minucie. Spróbuj ponownie za minutę.",
     "unavailable": "Informacje o dostępności nie są dostępne na tym serwerze, więc Bulwark nie może zaproponować terminów.",
-    "not_checked": "Nie sprawdzono:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "spoza Twojej organizacji",
     "reason_unknown": "zajęte terminy nieznane",
     "reason_not_found": "nie znaleziono na tym serwerze",
     "reason_error": "nie udało się sprawdzić",
     "unknown_note": "Bulwark widzi zajęte terminy tylko w kalendarzach udostępnionych Tobie. U tych osób nie odróżni wolnego czasu od braku udostępnienia.",
     "directory_off": "Bulwark nie może wyszukiwać osób na tym serwerze. Administrator może włączyć zapytania do katalogu w Stalwart.",
-    "not_looked_up": "Nie udało się wyszukać adresu",
-    "found": "Znalezione wolne terminy: {count}",
-    "optional_ignored": "Zajęte terminy opcjonalnych uczestników nie są brane pod uwagę."
+    "not_looked_up": "Nie udało się wyszukać adresu"
   },
   "scheduling_assistant": {
-    "open": "Dostępność…",
     "title": "Dostępność",
-    "description": "Kliknij siatkę lub przeciągnij wydarzenie, aby je przenieść. Przeciągnij jego koniec, aby zmienić czas trwania.",
-    "previous_day": "Poprzedni dzień",
-    "next_day": "Następny dzień",
     "you": "Ty",
-    "everyone": "Wszyscy uczestnicy",
-    "optional": "Opcjonalny",
     "event": "Wydarzenie: {time}",
     "keyboard_hint": "Strzałki przesuwają wydarzenie o 15 minut. Z klawiszem Shift zmieniają czas trwania.",
-    "use_time": "Użyj tego terminu",
     "loading": "Wczytywanie zajętych terminów…",
-    "outside_hours": "Poza godzinami pracy",
-    "everyone_free": "Wszyscy wolni",
-    "not_checked": "Nieznane"
+    "you_busy": "Jesteś zajęty {time}.",
+    "you_maybe": "Możesz być zajęty {time}.",
+    "person_busy": "{name} jest zajęty(-a) {time}.",
+    "person_maybe": "{name} może być zajęty(-a) {time}.",
+    "all_free": "O tej porze wszyscy są wolni.",
+    "free_at": "Wszyscy są wolni o <times></times>.",
+    "none_free": "Tego dnia nie ma terminu, w którym wszyscy są wolni.",
+    "find_next": "Znajdź najbliższy wolny termin"
   },
   "share_notifications": {
     "someone": "Ktoś",

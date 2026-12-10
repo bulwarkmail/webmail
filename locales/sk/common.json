@@ -5125,7 +5125,6 @@
       "end_date": "Dátum ukončenia",
       "start_time": "Čas začiatku",
       "end_time": "Čas ukončenia",
-      "all_day_event": "Celodenná udalosť",
       "calendar_select": "Kalendár",
       "show_as": "Zobraziť ako",
       "show_as_busy": "Zaneprázdnený",
@@ -5151,11 +5150,12 @@
       "cancel": "Zrušiť",
       "color": "Farba",
       "expand": "Zväčšiť",
-      "restore_size": "Obnoviť veľkosť"
+      "restore_size": "Obnoviť veľkosť",
+      "find_a_time": "Nájsť čas",
+      "description_example": "Program, odkazy, poznámky"
     },
     "participants": {
       "availability": {
-        "title": "Dostupnosť",
         "free": "Voľný",
         "busy": "Zaneprázdnený",
         "tentative": "Predbežne",
@@ -5163,7 +5163,9 @@
         "unknown": "Nie je používateľom tohto servera",
         "error": "Nepodarilo sa overiť",
         "checking": "Overuje sa…",
-        "unavailable_on_server": "Informácie o voľnom/obsadenom čase nie sú na tomto serveri dostupné"
+        "unavailable_on_server": "Informácie o voľnom/obsadenom čase nie sú na tomto serveri dostupné",
+        "busy_at": "Zaneprázdnený {time}",
+        "tentative_at": "Predbežne {time}"
       },
       "title": "Účastníci",
       "add": "Pridať účastníka",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Zlúčenie sa nepodarilo úplne vrátiť."
   },
   "find_time": {
-    "suggest": "Navrhnúť časy",
     "searching": "Hľadajú sa voľné časy",
-    "slots_title": "Voľno pre všetkých, ktorých Bulwark mohol overiť",
     "slot": "{day}, {start} až {end}",
     "none": "V nasledujúcich 10 pracovných dňoch nie je voľný čas.",
-    "picked": "Udalosť presunutá na {slot}",
     "rate_limited": "V poslednej minúte bolo príliš veľa dopytov. Skúste to znova o minútu.",
     "unavailable": "Informácie o voľnom čase nie sú na tomto serveri dostupné, takže Bulwark nemôže navrhnúť časy.",
-    "not_checked": "Neoverené:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "mimo vašej organizácie",
     "reason_unknown": "obsadené časy neznáme",
     "reason_not_found": "na tomto serveri sa nenašiel",
     "reason_error": "nepodarilo sa overiť",
     "unknown_note": "Bulwark vidí obsadené časy len v kalendároch, ktoré s vami niekto zdieľa. Pri týchto ľuďoch nerozlíši voľno od nezdieľaného kalendára.",
     "directory_off": "Bulwark na tomto serveri nemôže vyhľadávať ľudí. Správca môže v Stalwarte zapnúť dopyty do adresára.",
-    "not_looked_up": "Adresu sa nepodarilo vyhľadať",
-    "found": "Nájdené voľné časy: {count}",
-    "optional_ignored": "Obsadené časy nepovinných účastníkov sa nepočítajú."
+    "not_looked_up": "Adresu sa nepodarilo vyhľadať"
   },
   "scheduling_assistant": {
-    "open": "Dostupnosť…",
     "title": "Dostupnosť",
-    "description": "Kliknite do mriežky alebo udalosť potiahnite, aby ste ju presunuli. Potiahnutím konca zmeníte dĺžku.",
-    "previous_day": "Predchádzajúci deň",
-    "next_day": "Nasledujúci deň",
     "you": "Vy",
-    "everyone": "Všetci účastníci",
-    "optional": "Voliteľný",
     "event": "Udalosť: {time}",
     "keyboard_hint": "Šípky posúvajú udalosť o 15 minút. S klávesom Shift menia jej dĺžku.",
-    "use_time": "Použiť tento čas",
     "loading": "Načítavajú sa obsadené časy…",
-    "outside_hours": "Mimo pracovného času",
-    "everyone_free": "Všetci voľní",
-    "not_checked": "Neznáme"
+    "you_busy": "Ste zaneprázdnení {time}.",
+    "you_maybe": "Možno ste zaneprázdnení {time}.",
+    "person_busy": "{name} je zaneprázdnený(-á) {time}.",
+    "person_maybe": "{name} je možno zaneprázdnený(-á) {time}.",
+    "all_free": "V tomto čase majú všetci voľno.",
+    "free_at": "Všetci majú voľno o <times></times>.",
+    "none_free": "V tento deň nemajú všetci voľno v žiadnom čase.",
+    "find_next": "Nájsť najbližší voľný čas"
   },
   "share_notifications": {
     "someone": "Niekto",

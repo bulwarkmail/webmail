@@ -5125,7 +5125,6 @@
       "end_date": "Einddatum",
       "start_time": "Starttijd",
       "end_time": "Eindtijd",
-      "all_day_event": "Hele dag evenement",
       "calendar_select": "Agenda",
       "show_as": "Weergeven als",
       "show_as_busy": "Bezet",
@@ -5151,11 +5150,12 @@
       "cancel": "Annuleren",
       "color": "Kleur",
       "expand": "Vergroten",
-      "restore_size": "Oorspronkelijke grootte"
+      "restore_size": "Oorspronkelijke grootte",
+      "find_a_time": "Tijd zoeken",
+      "description_example": "Agenda, links, notities"
     },
     "participants": {
       "availability": {
-        "title": "Beschikbaarheid",
         "free": "Beschikbaar",
         "busy": "Bezet",
         "tentative": "Voorlopig",
@@ -5163,7 +5163,9 @@
         "unknown": "Geen gebruiker op deze server",
         "error": "Kon niet controleren",
         "checking": "Controleren…",
-        "unavailable_on_server": "Vrij/bezet-informatie is niet beschikbaar op deze server"
+        "unavailable_on_server": "Vrij/bezet-informatie is niet beschikbaar op deze server",
+        "busy_at": "Bezet {time}",
+        "tentative_at": "Voorlopig {time}"
       },
       "title": "Deelnemers",
       "add": "Deelnemer toevoegen",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Het samenvoegen kon niet helemaal ongedaan worden gemaakt."
   },
   "find_time": {
-    "suggest": "Tijden voorstellen",
     "searching": "Vrije tijden zoeken",
-    "slots_title": "Vrij voor iedereen die Bulwark kon controleren",
     "slot": "{day}, {start} tot {end}",
     "none": "Geen vrije tijd in de komende 10 werkdagen.",
-    "picked": "Afspraak verplaatst naar {slot}",
     "rate_limited": "Te veel opvragingen in de afgelopen minuut. Probeer het over een minuut opnieuw.",
     "unavailable": "Vrij/bezet is niet beschikbaar op deze server, dus Bulwark kan geen tijden voorstellen.",
-    "not_checked": "Niet gecontroleerd:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "buiten je organisatie",
     "reason_unknown": "bezette tijden onbekend",
     "reason_not_found": "niet gevonden op deze server",
     "reason_error": "kon niet worden gecontroleerd",
     "unknown_note": "Bulwark ziet bezette tijden alleen in agenda’s die met je zijn gedeeld. Bij deze mensen kan het vrij niet onderscheiden van niet gedeeld.",
     "directory_off": "Bulwark kan op deze server geen mensen opzoeken. Je beheerder kan directoryquery’s aanzetten in Stalwart.",
-    "not_looked_up": "Dit adres kon niet worden opgezocht",
-    "found": "Vrije tijden gevonden: {count}",
-    "optional_ignored": "Bezette tijden van optionele deelnemers tellen niet mee."
+    "not_looked_up": "Dit adres kon niet worden opgezocht"
   },
   "scheduling_assistant": {
-    "open": "Beschikbaarheid…",
     "title": "Beschikbaarheid",
-    "description": "Klik in het raster of sleep de afspraak om hem te verplaatsen. Sleep het einde om de duur te wijzigen.",
-    "previous_day": "Vorige dag",
-    "next_day": "Volgende dag",
     "you": "Jij",
-    "everyone": "Alle deelnemers",
-    "optional": "Optioneel",
     "event": "Afspraak: {time}",
     "keyboard_hint": "De pijltjestoetsen verplaatsen de afspraak 15 minuten. Met Shift wijzigen ze de duur.",
-    "use_time": "Deze tijd gebruiken",
     "loading": "Bezette tijden laden…",
-    "outside_hours": "Buiten werktijd",
-    "everyone_free": "Iedereen vrij",
-    "not_checked": "Onbekend"
+    "you_busy": "Je bent bezet {time}.",
+    "you_maybe": "Je bent misschien bezet {time}.",
+    "person_busy": "{name} is bezet {time}.",
+    "person_maybe": "{name} is misschien bezet {time}.",
+    "all_free": "Iedereen is op dit tijdstip vrij.",
+    "free_at": "Iedereen is vrij om <times></times>.",
+    "none_free": "Op deze dag is er geen tijd waarop iedereen vrij is.",
+    "find_next": "Volgende vrije tijd zoeken"
   },
   "share_notifications": {
     "someone": "Iemand",

@@ -1,14 +1,7 @@
-import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { FindATime, suggestTimes, visibleCalendarOwners } from '../find-a-time';
-import { useAuthStore } from '@/stores/auth-store';
-import { useCalendarStore } from '@/stores/calendar-store';
-import { useSettingsStore } from '@/stores/settings-store';
+import { describe, expect, it } from 'vitest';
+import { suggestTimes, visibleCalendarOwners } from '../find-a-time';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { BusyPeriod, Calendar, Principal, PrincipalListing } from '@/lib/jmap/types';
-
-vi.mock('../free-busy-share-button', () => ({ FreeBusyShareButton: () => createElement('div', { 'data-testid': 'share-button' }) }));
 
 const HOUR = 3600_000;
 // Monday 2 November 2026, 07:00 in Berlin.
@@ -151,90 +144,5 @@ describe('visibleCalendarOwners', () => {
       { isShared: false, accountName: 'me@example.org', myRights: { mayReadItems: true } },
     ] as unknown as Calendar[];
     expect([...visibleCalendarOwners(calendars)]).toEqual(['bob@example.org']);
-  });
-});
-
-describe('FindATime', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(NOW);
-    useSettingsStore.setState({ timeZone: 'Europe/Berlin', calendarWorkingDays: [1, 2, 3, 4, 5], calendarDayStartHour: 9, calendarDayEndHour: 17, timeFormat: '24h' });
-    useCalendarStore.setState({ calendars: [] } as never);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    useAuthStore.setState({ client: null } as never);
-    useSettingsStore.setState({ timeZone: 'auto' });
-  });
-
-  it('lists slots, moves the event to the one picked, and closes on Escape with the focus back on the button', async () => {
-    const { client } = fakeClient({ periods: { bob: [busy('2026-11-02T08:00:00Z', '2026-11-02T10:00:00Z')] } });
-    useAuthStore.setState({ client } as never);
-    const onPick = vi.fn();
-    render(createElement(FindATime, {
-      attendees: [{ name: 'Bob', email: 'bob@example.org' }],
-      start: new Date('2026-11-05T09:00:00Z'),
-      end: new Date('2026-11-05T09:30:00Z'),
-      onPick,
-    }));
-    const button = screen.getByTestId('find-a-time-button');
-    fireEvent.click(button);
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    const list = await screen.findByTestId('find-a-time-slots');
-    const slots = list.querySelectorAll('button');
-    expect(slots).toHaveLength(5);
-    // The first half hour after Bob's 9-11 (Berlin).
-    expect(slots[0].getAttribute('data-slot-start')).toBe('2026-11-02T10:00:00.000Z');
-    fireEvent.click(slots[0]);
-    expect(onPick).toHaveBeenCalledWith({ start: new Date('2026-11-02T10:00:00Z'), end: new Date('2026-11-02T10:30:00Z') });
-    // Bob was checked; nothing is listed as not checked.
-    expect(screen.queryByTestId('find-a-time-not-checked')).toBeNull();
-
-    fireEvent.keyDown(screen.getByTestId('find-a-time-panel'), { key: 'Escape' });
-    expect(screen.queryByTestId('find-a-time-panel')).toBeNull();
-    expect(document.activeElement).toBe(button);
-  });
-
-  it('says how many times it found, and Escape on the button closes the list without reaching the editor', async () => {
-    const { client } = fakeClient({});
-    useAuthStore.setState({ client } as never);
-    const editorKeys = vi.fn();
-    render(createElement('div', { onKeyDown: (e: { key: string }) => editorKeys(e.key) }, createElement(FindATime, {
-      attendees: [{ name: 'Bob', email: 'bob@example.org' }],
-      start: new Date('2026-11-05T09:00:00Z'),
-      end: new Date('2026-11-05T09:30:00Z'),
-      onPick: vi.fn(),
-    })));
-    const button = screen.getByTestId('find-a-time-button');
-    fireEvent.click(button);
-    await screen.findByTestId('find-a-time-slots');
-    expect(screen.getByTestId('find-a-time-panel').querySelector('[role="status"]')).toHaveTextContent('found');
-    button.focus();
-    fireEvent.keyDown(button, { key: 'Escape' });
-    expect(screen.queryByTestId('find-a-time-panel')).toBeNull();
-    expect(editorKeys).not.toHaveBeenCalled();
-  });
-
-  it('names the people it could not check and offers to share free/busy', async () => {
-    const { client } = fakeClient({});
-    useAuthStore.setState({ client } as never);
-    render(createElement(FindATime, {
-      attendees: [{ name: 'Carol', email: 'carol@example.org' }, { name: '', email: 'x@outside.com' }],
-      start: new Date('2026-11-05T09:00:00Z'),
-      end: new Date('2026-11-05T10:00:00Z'),
-      onPick: vi.fn(),
-    }));
-    fireEvent.click(screen.getByTestId('find-a-time-button'));
-    const note = await screen.findByTestId('find-a-time-not-checked');
-    expect(note).toHaveTextContent('not_checked_item');
-    expect(note).toHaveTextContent('unknown_note');
-    expect(screen.getByTestId('share-button')).toBeInTheDocument();
-  });
-
-  it('shows nothing without attendees', () => {
-    const { client } = fakeClient({});
-    useAuthStore.setState({ client } as never);
-    const { container } = render(createElement(FindATime, { attendees: [], start: NOW, end: new Date(NOW.getTime() + HOUR), onPick: vi.fn() }));
-    expect(container).toBeEmptyDOMElement();
   });
 });

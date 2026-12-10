@@ -8,11 +8,6 @@ import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/ty
 // #1753: attendees are required or optional (JSCalendar roles.optional,
 // iCalendar ROLE=OPT-PARTICIPANT on Stalwart 1.0 and 1.1).
 
-vi.mock('../participant-availability', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../participant-availability')>()),
-  ParticipantAvailability: () => null,
-}));
-
 afterEach(cleanup);
 
 const calendars = [{

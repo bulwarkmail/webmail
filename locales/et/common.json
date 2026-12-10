@@ -5125,7 +5125,6 @@
       "end_date": "Lõpukuupäev",
       "start_time": "Algusaeg",
       "end_time": "Lõppaeg",
-      "all_day_event": "Kogu päeva sündmus",
       "calendar_select": "Kalender",
       "show_as": "Kuva kui",
       "show_as_busy": "Hõivatud",
@@ -5151,11 +5150,12 @@
       "cancel": "Tühista",
       "color": "Värv",
       "expand": "Suurenda",
-      "restore_size": "Taasta suurus"
+      "restore_size": "Taasta suurus",
+      "find_a_time": "Leia aeg",
+      "description_example": "Päevakord, lingid, märkmed"
     },
     "participants": {
       "availability": {
-        "title": "Saadavus",
         "free": "Saadaval",
         "busy": "Hõivatud",
         "tentative": "Esialgne",
@@ -5163,7 +5163,9 @@
         "unknown": "Ei ole selle serveri kasutaja",
         "error": "Ei õnnestunud kontrollida",
         "checking": "Kontrollimine…",
-        "unavailable_on_server": "Vaba/hõivatud teave pole selles serveris saadaval"
+        "unavailable_on_server": "Vaba/hõivatud teave pole selles serveris saadaval",
+        "busy_at": "Hõivatud {time}",
+        "tentative_at": "Esialgne {time}"
       },
       "title": "Osalejad",
       "add": "Lisa osaleja",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Ühendamist ei õnnestunud täielikult tagasi võtta."
   },
   "find_time": {
-    "suggest": "Soovita aegu",
     "searching": "Vabu aegu otsitakse",
-    "slots_title": "Vaba kõigile, keda Bulwark sai kontrollida",
     "slot": "{day}, {start} kuni {end}",
     "none": "Järgmise 10 tööpäeva jooksul pole vaba aega.",
-    "picked": "Sündmus viidi aega {slot}",
     "rate_limited": "Viimase minuti jooksul oli liiga palju päringuid. Proovi minuti pärast uuesti.",
     "unavailable": "Vaba/hõivatud teave pole selles serveris saadaval, seega ei saa Bulwark aegu soovitada.",
-    "not_checked": "Kontrollimata:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "väljaspool sinu organisatsiooni",
     "reason_unknown": "hõivatud ajad teadmata",
     "reason_not_found": "selles serveris ei leitud",
     "reason_error": "ei saanud kontrollida",
     "unknown_note": "Bulwark näeb hõivatud aegu ainult sinuga jagatud kalendrites. Nende inimeste puhul ei saa ta eristada vaba ajast jagamata kalendrit.",
     "directory_off": "Bulwark ei saa selles serveris inimesi otsida. Administraator saab Stalwartis kataloogipäringud sisse lülitada.",
-    "not_looked_up": "Seda aadressi ei leitud",
-    "found": "Leitud vabu aegu: {count}",
-    "optional_ignored": "Valikuliste osalejate hõivatud aegu ei arvestata."
+    "not_looked_up": "Seda aadressi ei leitud"
   },
   "scheduling_assistant": {
-    "open": "Saadavus…",
     "title": "Saadavus",
-    "description": "Klõpsake ruudustikul või lohistage sündmust, et seda liigutada. Lohistage selle lõppu, et kestust muuta.",
-    "previous_day": "Eelmine päev",
-    "next_day": "Järgmine päev",
     "you": "Teie",
-    "everyone": "Kõik osalejad",
-    "optional": "Valikuline",
     "event": "Sündmus: {time}",
     "keyboard_hint": "Nooleklahvid liigutavad sündmust 15 minuti kaupa. Koos Shiftiga muudavad nad kestust.",
-    "use_time": "Kasuta seda aega",
     "loading": "Hõivatud aegade laadimine…",
-    "outside_hours": "Väljaspool tööaega",
-    "everyone_free": "Kõik vabad",
-    "not_checked": "Teadmata"
+    "you_busy": "Oled hõivatud {time}.",
+    "you_maybe": "Võid olla hõivatud {time}.",
+    "person_busy": "{name} on hõivatud {time}.",
+    "person_maybe": "{name} võib olla hõivatud {time}.",
+    "all_free": "Sel ajal on kõik vabad.",
+    "free_at": "Kõik on vabad kell <times></times>.",
+    "none_free": "Sel päeval pole aega, mil kõik oleksid vabad.",
+    "find_next": "Leia järgmine vaba aeg"
   },
   "share_notifications": {
     "someone": "Keegi",

@@ -22,7 +22,6 @@ vi.mock('next-intl', () => {
     useFormatter: () => ({ dateTime: String, relativeTime: String, number: String }),
   };
 });
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const { EventModal } = await import('../event-modal');
 

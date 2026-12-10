@@ -9,7 +9,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // description with descriptionContentType text/html. The calendar showed its
 // markup as text; it now shows the text.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const calendar = {
   id: 'cal-1', name: 'Work', isDefault: true,

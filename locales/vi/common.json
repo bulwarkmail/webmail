@@ -5137,7 +5137,6 @@
       "end_date": "Ngày kết thúc",
       "start_time": "Thời gian bắt đầu",
       "end_time": "Thời gian kết thúc",
-      "all_day_event": "Sự kiện cả ngày",
       "calendar_select": "Lịch",
       "show_as": "Hiển thị là",
       "show_as_busy": "Bận",
@@ -5163,11 +5162,12 @@
       "cancel": "Hủy",
       "color": "Màu sắc",
       "expand": "Mở rộng",
-      "restore_size": "Khôi phục kích thước"
+      "restore_size": "Khôi phục kích thước",
+      "find_a_time": "Tìm thời gian",
+      "description_example": "Chương trình, liên kết, ghi chú"
     },
     "participants": {
       "availability": {
-        "title": "Tình trạng rảnh/bận",
         "free": "Có sẵn",
         "busy": "Bận",
         "tentative": "Tạm thời",
@@ -5175,7 +5175,9 @@
         "unknown": "Không phải là người dùng trên máy chủ này",
         "error": "Không thể kiểm tra",
         "checking": "Đang kiểm tra…",
-        "unavailable_on_server": "Rảnh/bận không có sẵn trên máy chủ này"
+        "unavailable_on_server": "Rảnh/bận không có sẵn trên máy chủ này",
+        "busy_at": "Bận {time}",
+        "tentative_at": "Tạm thời {time}"
       },
       "title": "Người tham gia",
       "add": "Thêm người tham gia",
@@ -5915,42 +5917,33 @@
     "undo_failed": "Không thể hoàn tác hết việc gộp."
   },
   "find_time": {
-    "suggest": "Gợi ý thời gian",
     "searching": "Đang tìm thời gian trống",
-    "slots_title": "Trống với mọi người mà Bulwark kiểm tra được",
     "slot": "{day}, {start} đến {end}",
     "none": "Không có thời gian trống trong 10 ngày làm việc tới.",
-    "picked": "Đã dời sự kiện sang {slot}",
     "rate_limited": "Quá nhiều lượt tra cứu trong phút vừa qua. Hãy thử lại sau một phút.",
     "unavailable": "Máy chủ này không có thông tin rảnh/bận, nên Bulwark không thể gợi ý thời gian.",
-    "not_checked": "Chưa kiểm tra:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "ngoài tổ chức của bạn",
     "reason_unknown": "không rõ giờ bận",
     "reason_not_found": "không tìm thấy trên máy chủ này",
     "reason_error": "không kiểm tra được",
     "unknown_note": "Bulwark chỉ thấy giờ bận trong các lịch được chia sẻ với bạn. Với những người này, nó không phân biệt được rảnh hay chưa chia sẻ.",
     "directory_off": "Bulwark không thể tra cứu người trên máy chủ này. Quản trị viên có thể bật truy vấn thư mục trong Stalwart.",
-    "not_looked_up": "Không tra cứu được địa chỉ này",
-    "found": "Số khung giờ trống tìm thấy: {count}",
-    "optional_ignored": "Giờ bận của người tham dự không bắt buộc không được tính."
+    "not_looked_up": "Không tra cứu được địa chỉ này"
   },
   "scheduling_assistant": {
-    "open": "Lịch rảnh…",
     "title": "Lịch rảnh",
-    "description": "Bấm vào lưới hoặc kéo sự kiện để di chuyển. Kéo phần cuối để đổi thời lượng.",
-    "previous_day": "Ngày trước",
-    "next_day": "Ngày sau",
     "you": "Bạn",
-    "everyone": "Tất cả người tham dự",
-    "optional": "Không bắt buộc",
     "event": "Sự kiện: {time}",
     "keyboard_hint": "Phím mũi tên dời sự kiện 15 phút. Kèm Shift thì đổi thời lượng.",
-    "use_time": "Dùng giờ này",
     "loading": "Đang tải giờ bận…",
-    "outside_hours": "Ngoài giờ làm việc",
-    "everyone_free": "Mọi người đều rảnh",
-    "not_checked": "Không rõ"
+    "you_busy": "Bạn bận {time}.",
+    "you_maybe": "Bạn có thể bận {time}.",
+    "person_busy": "{name} bận {time}.",
+    "person_maybe": "{name} có thể bận {time}.",
+    "all_free": "Mọi người đều rảnh vào lúc này.",
+    "free_at": "Mọi người đều rảnh lúc <times></times>.",
+    "none_free": "Ngày này không có lúc nào mọi người đều rảnh.",
+    "find_next": "Tìm thời gian rảnh tiếp theo"
   },
   "share_notifications": {
     "someone": "Ai đó",

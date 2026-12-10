@@ -5125,7 +5125,6 @@
       "end_date": "終了日",
       "start_time": "開始時刻",
       "end_time": "終了時刻",
-      "all_day_event": "終日の予定",
       "calendar_select": "カレンダー",
       "show_as": "表示方法",
       "show_as_busy": "予定あり",
@@ -5151,11 +5150,12 @@
       "cancel": "キャンセル",
       "color": "色",
       "expand": "拡大",
-      "restore_size": "元のサイズに戻す"
+      "restore_size": "元のサイズに戻す",
+      "find_a_time": "時間を探す",
+      "description_example": "議題、リンク、メモ"
     },
     "participants": {
       "availability": {
-        "title": "空き状況",
         "free": "空き",
         "busy": "予定あり",
         "tentative": "仮",
@@ -5163,7 +5163,9 @@
         "unknown": "このサーバーのユーザーではありません",
         "error": "確認できませんでした",
         "checking": "確認中…",
-        "unavailable_on_server": "このサーバーでは空き時間情報を利用できません"
+        "unavailable_on_server": "このサーバーでは空き時間情報を利用できません",
+        "busy_at": "予定あり {time}",
+        "tentative_at": "仮 {time}"
       },
       "title": "参加者",
       "add": "参加者を追加",
@@ -6561,42 +6563,33 @@
     "undo_failed": "統合を完全には元に戻せませんでした。"
   },
   "find_time": {
-    "suggest": "時間を提案",
     "searching": "空いている時間を探しています",
-    "slots_title": "Bulwark が確認できた全員が空いている時間",
     "slot": "{day} {start}～{end}",
     "none": "今後 10 営業日に空き時間はありません。",
-    "picked": "予定を {slot} に移動しました",
     "rate_limited": "直前の 1 分間の照会が多すぎます。1 分後にもう一度お試しください。",
     "unavailable": "このサーバーでは空き時間情報を利用できないため、Bulwark は時間を提案できません。",
-    "not_checked": "確認できなかった人：",
-    "not_checked_item": "{who}：{reason}",
     "reason_external": "組織外",
     "reason_unknown": "予定ありの時間は不明",
     "reason_not_found": "このサーバーに見つかりません",
     "reason_error": "確認できませんでした",
     "unknown_note": "Bulwark が予定ありの時間を確認できるのは、共有されたカレンダーだけです。これらの人については、空いているのか共有されていないのか区別できません。",
     "directory_off": "Bulwark はこのサーバーで人を検索できません。管理者は Stalwart でディレクトリ照会をオンにできます。",
-    "not_looked_up": "このアドレスを検索できません",
-    "found": "見つかった空き時間：{count}",
-    "optional_ignored": "任意の参加者の予定ありの時間は考慮しません。"
+    "not_looked_up": "このアドレスを検索できません"
   },
   "scheduling_assistant": {
-    "open": "空き状況…",
     "title": "空き状況",
-    "description": "グリッドをクリックするか予定をドラッグして移動します。終わりの端をドラッグすると長さを変えられます。",
-    "previous_day": "前の日",
-    "next_day": "次の日",
     "you": "あなた",
-    "everyone": "すべての参加者",
-    "optional": "任意",
     "event": "予定: {time}",
     "keyboard_hint": "矢印キーで予定を15分ずつ移動します。Shiftキーと一緒に押すと長さを変えます。",
-    "use_time": "この時間にする",
     "loading": "予定ありの時間を読み込み中…",
-    "outside_hours": "勤務時間外",
-    "everyone_free": "全員空き",
-    "not_checked": "不明"
+    "you_busy": "{time} はあなたに予定があります。",
+    "you_maybe": "{time} はあなたに仮の予定があります。",
+    "person_busy": "{name} さんは {time} に予定があります。",
+    "person_maybe": "{name} さんは {time} に仮の予定があります。",
+    "all_free": "この時間は全員の予定が空いています。",
+    "free_at": "全員の予定が空いている時間: <times></times>",
+    "none_free": "この日は全員の予定が空いている時間がありません。",
+    "find_next": "次の空き時間を探す"
   },
   "share_notifications": {
     "someone": "誰か",

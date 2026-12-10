@@ -9,7 +9,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // still saves. The organizer entry a save adds counts: live on 1.0, 19
 // attendees and the organizer are accepted, 20 and the organizer refused.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const calendars = [{
   id: 'cal', name: 'Work', color: '#123456', isDefault: true,

@@ -5125,7 +5125,6 @@
       "end_date": "Befejező dátum",
       "start_time": "Kezdő idő",
       "end_time": "Befejező idő",
-      "all_day_event": "Egész napos esemény",
       "calendar_select": "Naptár",
       "show_as": "Megjelenítés",
       "show_as_busy": "Foglalt",
@@ -5151,11 +5150,12 @@
       "cancel": "Mégse",
       "color": "Szín",
       "expand": "Nagyítás",
-      "restore_size": "Eredeti méret"
+      "restore_size": "Eredeti méret",
+      "find_a_time": "Időpont keresése",
+      "description_example": "Napirend, linkek, jegyzetek"
     },
     "participants": {
       "availability": {
-        "title": "Elérhetőség",
         "free": "Szabad",
         "busy": "Foglalt",
         "tentative": "Feltételes",
@@ -5163,7 +5163,9 @@
         "unknown": "Nem felhasználó ezen a kiszolgálón",
         "error": "Nem sikerült ellenőrizni",
         "checking": "Ellenőrzés…",
-        "unavailable_on_server": "A szabad/foglalt információ nem érhető el ezen a szerveren"
+        "unavailable_on_server": "A szabad/foglalt információ nem érhető el ezen a szerveren",
+        "busy_at": "Foglalt {time}",
+        "tentative_at": "Feltételes {time}"
       },
       "title": "Résztvevők",
       "add": "Résztvevő hozzáadása",
@@ -5903,42 +5905,33 @@
     "undo_failed": "Az egyesítést nem sikerült teljesen visszavonni."
   },
   "find_time": {
-    "suggest": "Időpontok javaslata",
     "searching": "Szabad időpontok keresése",
-    "slots_title": "Szabad mindenkinek, akit a Bulwark ellenőrizni tudott",
     "slot": "{day}, {start}–{end}",
     "none": "A következő 10 munkanapon nincs szabad idő.",
-    "picked": "Az esemény áthelyezve: {slot}",
     "rate_limited": "Túl sok lekérdezés az elmúlt percben. Próbálja újra egy perc múlva.",
     "unavailable": "A szabad/foglalt adatok ezen a szerveren nem érhetők el, ezért a Bulwark nem tud időpontot javasolni.",
-    "not_checked": "Nem ellenőrzött:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "a szervezetén kívül",
     "reason_unknown": "foglalt idők ismeretlenek",
     "reason_not_found": "nem található ezen a szerveren",
     "reason_error": "nem sikerült ellenőrizni",
     "unknown_note": "A Bulwark csak az Önnel megosztott naptárakban látja a foglalt időket. Ezeknél a személyeknél nem tudja megkülönböztetni a szabadot a nem megosztottól.",
     "directory_off": "A Bulwark ezen a szerveren nem tud személyeket keresni. A rendszergazda a Stalwartban bekapcsolhatja a címtár-lekérdezéseket.",
-    "not_looked_up": "A cím nem kereshető",
-    "found": "Talált szabad időpontok: {count}",
-    "optional_ignored": "A nem kötelező résztvevők foglalt idejei nem számítanak."
+    "not_looked_up": "A cím nem kereshető"
   },
   "scheduling_assistant": {
-    "open": "Elérhetőség…",
     "title": "Elérhetőség",
-    "description": "Kattintson a rácsra, vagy húzza az eseményt az áthelyezéshez. A végét húzva módosíthatja a hosszát.",
-    "previous_day": "Előző nap",
-    "next_day": "Következő nap",
     "you": "Ön",
-    "everyone": "Minden résztvevő",
-    "optional": "Nem kötelező",
     "event": "Esemény: {time}",
     "keyboard_hint": "A nyílbillentyűk 15 perccel mozgatják az eseményt. Shifttel a hosszát módosítják.",
-    "use_time": "Ez az időpont legyen",
     "loading": "Foglalt idők betöltése…",
-    "outside_hours": "Munkaidőn kívül",
-    "everyone_free": "Mindenki szabad",
-    "not_checked": "Ismeretlen"
+    "you_busy": "{time} között Ön foglalt.",
+    "you_maybe": "{time} között Ön talán foglalt.",
+    "person_busy": "{name} {time} között foglalt.",
+    "person_maybe": "{name} {time} között talán foglalt.",
+    "all_free": "Ebben az időpontban mindenki ráér.",
+    "free_at": "Mindenki ráér: <times></times>.",
+    "none_free": "Ezen a napon nincs olyan időpont, amikor mindenki ráér.",
+    "find_next": "Következő szabad időpont keresése"
   },
   "share_notifications": {
     "someone": "Valaki",

@@ -4985,7 +4985,6 @@
       "end_date": "תאריך סיום",
       "start_time": "שעת התחלה",
       "end_time": "שעת סיום",
-      "all_day_event": "אירוע כל היום",
       "calendar_select": "לוּחַ שָׁנָה",
       "show_as": "הצג כ",
       "show_as_busy": "עסוק",
@@ -5011,11 +5010,12 @@
       "cancel": "לְבַטֵל",
       "color": "צבע",
       "expand": "הרחבה",
-      "restore_size": "שחזור גודל"
+      "restore_size": "שחזור גודל",
+      "find_a_time": "מציאת זמן",
+      "description_example": "סדר יום, קישורים, הערות"
     },
     "participants": {
       "availability": {
-        "title": "זמינות",
         "free": "פנוי",
         "busy": "עסוק",
         "tentative": "טנטטיבי",
@@ -5023,7 +5023,9 @@
         "unknown": "לא משתמש בשרת זה",
         "error": "לא ניתן היה לבדוק",
         "checking": "בודק…",
-        "unavailable_on_server": "מידע פנוי/תפוס אינו זמין בשרת זה"
+        "unavailable_on_server": "מידע פנוי/תפוס אינו זמין בשרת זה",
+        "busy_at": "עסוק {time}",
+        "tentative_at": "טנטטיבי {time}"
       },
       "title": "משתתפים",
       "add": "הוסף משתתף",
@@ -6373,42 +6375,33 @@
     "undo_failed": "לא ניתן היה לבטל את המיזוג במלואו."
   },
   "find_time": {
-    "suggest": "הצע זמנים",
     "searching": "מחפש זמנים פנויים",
-    "slots_title": "פנוי לכל מי ש-Bulwark הצליח לבדוק",
     "slot": "{day}, {start} עד {end}",
     "none": "אין זמן פנוי ב-10 ימי העבודה הבאים.",
-    "picked": "האירוע הועבר אל {slot}",
     "rate_limited": "יותר מדי בדיקות בדקה האחרונה. נסו שוב בעוד דקה.",
     "unavailable": "מידע על פנוי/תפוס אינו זמין בשרת הזה, ולכן Bulwark לא יכול להציע זמנים.",
-    "not_checked": "לא נבדקו:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "מחוץ לארגון שלך",
     "reason_unknown": "זמנים תפוסים לא ידועים",
     "reason_not_found": "לא נמצא בשרת הזה",
     "reason_error": "לא ניתן היה לבדוק",
     "unknown_note": "Bulwark רואה זמנים תפוסים רק ביומנים ששותפו איתך. אצל האנשים האלה הוא לא יכול להבדיל בין פנוי ללא משותף.",
     "directory_off": "Bulwark לא יכול לחפש אנשים בשרת הזה. מנהל המערכת יכול להפעיל שאילתות ספרייה ב-Stalwart.",
-    "not_looked_up": "לא ניתן היה לחפש את הכתובת",
-    "found": "זמנים פנויים שנמצאו: {count}",
-    "optional_ignored": "זמנים תפוסים של משתתפים אופציונליים לא נלקחים בחשבון."
+    "not_looked_up": "לא ניתן היה לחפש את הכתובת"
   },
   "scheduling_assistant": {
-    "open": "זמינות…",
     "title": "זמינות",
-    "description": "לחצו על הרשת או גררו את האירוע כדי להזיז אותו. גררו את סופו כדי לשנות את המשך.",
-    "previous_day": "היום הקודם",
-    "next_day": "היום הבא",
     "you": "אתה",
-    "everyone": "כל המשתתפים",
-    "optional": "רשות",
     "event": "אירוע: {time}",
     "keyboard_hint": "מקשי החיצים מזיזים את האירוע ב־15 דקות. עם Shift הם משנים את המשך.",
-    "use_time": "להשתמש בזמן הזה",
     "loading": "טוען זמנים תפוסים…",
-    "outside_hours": "מחוץ לשעות העבודה",
-    "everyone_free": "כולם פנויים",
-    "not_checked": "לא ידוע"
+    "you_busy": "את/ה עסוק/ה {time}.",
+    "you_maybe": "ייתכן שאת/ה עסוק/ה {time}.",
+    "person_busy": "{name} עסוק/ה {time}.",
+    "person_maybe": "ייתכן ש{name} עסוק/ה {time}.",
+    "all_free": "כולם פנויים בשעה הזו.",
+    "free_at": "כולם פנויים ב-<times></times>.",
+    "none_free": "אין ביום הזה זמן שבו כולם פנויים.",
+    "find_next": "מציאת הזמן הפנוי הבא"
   },
   "share_notifications": {
     "someone": "מישהו",

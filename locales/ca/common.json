@@ -5125,7 +5125,6 @@
       "end_date": "Data de finalització",
       "start_time": "Hora d'inici",
       "end_time": "Hora de finalització",
-      "all_day_event": "Esdeveniment de tot el dia",
       "calendar_select": "Calendari",
       "show_as": "Mostra com a",
       "show_as_busy": "Ocupat",
@@ -5151,11 +5150,12 @@
       "cancel": "Cancel·la",
       "color": "Color",
       "expand": "Amplia",
-      "restore_size": "Restaura la mida"
+      "restore_size": "Restaura la mida",
+      "find_a_time": "Troba una hora",
+      "description_example": "Ordre del dia, enllaços, notes"
     },
     "participants": {
       "availability": {
-        "title": "Disponibilitat",
         "free": "Disponible",
         "busy": "Ocupat",
         "tentative": "Provisional",
@@ -5163,7 +5163,9 @@
         "unknown": "No és un usuari d'aquest servidor",
         "error": "No s'ha pogut comprovar",
         "checking": "Comprovant…",
-        "unavailable_on_server": "La informació de lliure/ocupat no està disponible en aquest servidor"
+        "unavailable_on_server": "La informació de lliure/ocupat no està disponible en aquest servidor",
+        "busy_at": "Ocupat {time}",
+        "tentative_at": "Provisional {time}"
       },
       "title": "Participants",
       "add": "Afegeix un participant",
@@ -5903,42 +5905,33 @@
     "undo_failed": "No s’ha pogut desfer del tot la combinació."
   },
   "find_time": {
-    "suggest": "Suggereix horaris",
     "searching": "S’estan cercant horaris lliures",
-    "slots_title": "Lliure per a tothom que Bulwark ha pogut comprovar",
     "slot": "{day}, de {start} a {end}",
     "none": "No hi ha temps lliure en els propers 10 dies laborables.",
-    "picked": "Esdeveniment mogut a {slot}",
     "rate_limited": "Massa consultes en l’últim minut. Torneu-ho a provar d’aquí a un minut.",
     "unavailable": "La disponibilitat no està disponible en aquest servidor, així que Bulwark no pot suggerir horaris.",
-    "not_checked": "No comprovats:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "fora de la vostra organització",
     "reason_unknown": "hores ocupades desconegudes",
     "reason_not_found": "no trobat en aquest servidor",
     "reason_error": "no s’ha pogut comprovar",
     "unknown_note": "Bulwark només veu les hores ocupades dels calendaris compartits amb vós. Per a aquestes persones no pot distingir lliure de no compartit.",
     "directory_off": "Bulwark no pot cercar persones en aquest servidor. L’administrador pot activar les consultes de directori a Stalwart.",
-    "not_looked_up": "No s’ha pogut cercar aquesta adreça",
-    "found": "Horaris lliures trobats: {count}",
-    "optional_ignored": "No es tenen en compte les hores ocupades dels assistents opcionals."
+    "not_looked_up": "No s’ha pogut cercar aquesta adreça"
   },
   "scheduling_assistant": {
-    "open": "Disponibilitat…",
     "title": "Disponibilitat",
-    "description": "Feu clic a la quadrícula o arrossegueu l’esdeveniment per moure’l. Arrossegueu-ne el final per canviar la durada.",
-    "previous_day": "Dia anterior",
-    "next_day": "Dia següent",
     "you": "Vós",
-    "everyone": "Tots els assistents",
-    "optional": "Opcional",
     "event": "Esdeveniment: {time}",
     "keyboard_hint": "Les fletxes mouen l’esdeveniment 15 minuts. Amb Maj en canvien la durada.",
-    "use_time": "Utilitza aquesta hora",
     "loading": "S’estan carregant les hores ocupades…",
-    "outside_hours": "Fora de l’horari laboral",
-    "everyone_free": "Tothom lliure",
-    "not_checked": "Desconegut"
+    "you_busy": "Esteu ocupat {time}.",
+    "you_maybe": "Potser esteu ocupat {time}.",
+    "person_busy": "{name} està ocupat {time}.",
+    "person_maybe": "Potser {name} està ocupat {time}.",
+    "all_free": "Tothom està lliure a aquesta hora.",
+    "free_at": "Tothom està lliure a les <times></times>.",
+    "none_free": "Aquest dia no hi ha cap hora lliure per a tothom.",
+    "find_next": "Troba la propera hora lliure"
   },
   "share_notifications": {
     "someone": "Algú",

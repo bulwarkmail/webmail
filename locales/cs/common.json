@@ -5125,7 +5125,6 @@
       "end_date": "Datum ukončení",
       "start_time": "Čas zahájení",
       "end_time": "Čas ukončení",
-      "all_day_event": "Celodenní událost",
       "calendar_select": "Kalendář",
       "show_as": "Zobrazit jako",
       "show_as_busy": "Zaneprázdněn",
@@ -5151,11 +5150,12 @@
       "cancel": "Zrušit",
       "color": "Barva",
       "expand": "Zvětšit",
-      "restore_size": "Obnovit velikost"
+      "restore_size": "Obnovit velikost",
+      "find_a_time": "Najít čas",
+      "description_example": "Program, odkazy, poznámky"
     },
     "participants": {
       "availability": {
-        "title": "Dostupnost",
         "free": "Volný",
         "busy": "Zaneprázdněn",
         "tentative": "Předběžně",
@@ -5163,7 +5163,9 @@
         "unknown": "Není uživatelem tohoto serveru",
         "error": "Nepodařilo se ověřit",
         "checking": "Ověřuje se…",
-        "unavailable_on_server": "Informace o volném/obsazeném čase nejsou na tomto serveru dostupné"
+        "unavailable_on_server": "Informace o volném/obsazeném čase nejsou na tomto serveru dostupné",
+        "busy_at": "Zaneprázdněn {time}",
+        "tentative_at": "Předběžně {time}"
       },
       "title": "Účastníci",
       "add": "Přidat účastníka",
@@ -6561,42 +6563,33 @@
     "undo_failed": "Sloučení se nepodařilo úplně vrátit."
   },
   "find_time": {
-    "suggest": "Navrhnout časy",
     "searching": "Hledají se volné časy",
-    "slots_title": "Volno pro všechny, které Bulwark mohl ověřit",
     "slot": "{day}, {start} až {end}",
     "none": "V příštích 10 pracovních dnech není volný čas.",
-    "picked": "Událost přesunuta na {slot}",
     "rate_limited": "V poslední minutě bylo příliš mnoho dotazů. Zkuste to za minutu znovu.",
     "unavailable": "Informace o volnu nejsou na tomto serveru k dispozici, takže Bulwark nemůže navrhnout časy.",
-    "not_checked": "Neověřeno:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "mimo vaši organizaci",
     "reason_unknown": "obsazené časy neznámé",
     "reason_not_found": "na tomto serveru nenalezen",
     "reason_error": "nelze ověřit",
     "unknown_note": "Bulwark vidí obsazené časy jen v kalendářích, které s vámi někdo sdílí. U těchto lidí nerozliší volno od nesdíleného kalendáře.",
     "directory_off": "Bulwark na tomto serveru nemůže vyhledávat lidi. Správce může ve Stalwartu zapnout dotazy do adresáře.",
-    "not_looked_up": "Adresu nelze vyhledat",
-    "found": "Nalezené volné časy: {count}",
-    "optional_ignored": "Obsazené časy nepovinných účastníků se nepočítají."
+    "not_looked_up": "Adresu nelze vyhledat"
   },
   "scheduling_assistant": {
-    "open": "Dostupnost…",
     "title": "Dostupnost",
-    "description": "Klikněte do mřížky nebo událost přetáhněte, abyste ji přesunuli. Přetažením konce změníte délku.",
-    "previous_day": "Předchozí den",
-    "next_day": "Další den",
     "you": "Vy",
-    "everyone": "Všichni účastníci",
-    "optional": "Volitelný",
     "event": "Událost: {time}",
     "keyboard_hint": "Šipky posouvají událost o 15 minut. S klávesou Shift mění její délku.",
-    "use_time": "Použít tento čas",
     "loading": "Načítání obsazených časů…",
-    "outside_hours": "Mimo pracovní dobu",
-    "everyone_free": "Všichni volní",
-    "not_checked": "Neznámé"
+    "you_busy": "Jste zaneprázdněni {time}.",
+    "you_maybe": "Možná jste zaneprázdněni {time}.",
+    "person_busy": "{name} je zaneprázdněn(a) {time}.",
+    "person_maybe": "{name} je možná zaneprázdněn(a) {time}.",
+    "all_free": "V tento čas mají všichni volno.",
+    "free_at": "Všichni mají volno v <times></times>.",
+    "none_free": "V tento den nemají všichni volno v žádný čas.",
+    "find_next": "Najít nejbližší volný čas"
   },
   "share_notifications": {
     "someone": "Někdo",
