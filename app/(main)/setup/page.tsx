@@ -987,20 +987,20 @@ function SecurityStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'co
         subtitle={t('security.subtitle')}
       />
 
-      <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5 text-sm">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{t('security.generated')}</span>
-          <button
-            type="button"
-            onClick={() => setCustomize((v) => !v)}
-            className="text-xs underline text-muted-foreground hover:text-foreground"
-          >
-            {customize ? t('hide') : t('security.customize')}
-          </button>
+      {/* A row like the toggles below it, with a check where they have a box. */}
+      <div className="flex items-start gap-3">
+        <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium">{t('security.generated')}</div>
+          <div className="text-xs text-muted-foreground mt-0.5">{t('security.generated_hint')}</div>
         </div>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t('security.generated_hint')}
-        </p>
+        <button
+          type="button"
+          onClick={() => setCustomize((v) => !v)}
+          className="text-xs underline text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
+        >
+          {customize ? t('hide') : t('security.customize')}
+        </button>
       </div>
 
       {customize && (
@@ -1037,14 +1037,12 @@ function SecurityStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'co
         disabled={!config.sessionSecret}
       />
 
-      <div className="rounded-md border border-border bg-muted/20 p-3">
-        <Toggle
-          checked={config.telemetryEnabled}
-          onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
-          label={t('security.telemetry')}
-          hint={t('security.telemetry_hint')}
-        />
-      </div>
+      <Toggle
+        checked={config.telemetryEnabled}
+        onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
+        label={t('security.telemetry')}
+        hint={t('security.telemetry_hint')}
+      />
       <Footer>
         <SecondaryButton onClick={onBack}>{t('back')}</SecondaryButton>
         <PrimaryButton type="submit" disabled={submitting}>
