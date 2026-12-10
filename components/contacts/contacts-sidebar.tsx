@@ -797,8 +797,9 @@ function SidebarRow({
       {...(onOpenMenu ? longPress.handlers : {})}
       onContextMenu={onContextMenu}
       className={cn(
-        // 32px rows, 44px on touch (R1).
-        "group w-full flex items-center ps-5 pe-1 text-sm transition-colors select-none min-h-8 pointer-coarse:min-h-11",
+        // 32px rows, 44px on touch (R1). With a mouse the ⋮ sits over the
+        // count, so rows keep the height and count column of All and Directory.
+        "group relative w-full flex items-center ps-5 pe-1 text-sm transition-colors select-none min-h-8 pointer-coarse:min-h-11",
         isActive ? "bg-accent text-accent-foreground font-medium" : "text-foreground hover:bg-muted",
         isDragOver && "bg-primary/20 ring-2 ring-primary/50",
       )}
@@ -819,14 +820,18 @@ function SidebarRow({
         {icon}
         <span className="truncate" title={label}>{label}</span>
         {extra}
-        <span className={cn("pe-2 text-xs text-muted-foreground tabular-nums", !extra && "ms-auto")}>{count}</span>
+        <span className={cn(
+          "pe-2 text-xs text-muted-foreground tabular-nums",
+          !extra && "ms-auto",
+          onOpenMenu && menuLabel && "pointer-fine:group-hover:invisible pointer-fine:group-has-[:focus-visible]:invisible",
+        )}>{count}</span>
       </button>
       {onOpenMenu && menuLabel && (
         <IconButton
           label={menuLabel}
           aria-haspopup="menu"
           onClick={(e) => onOpenMenu(e.currentTarget)}
-          className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="shrink-0 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-fine:absolute pointer-fine:end-1 pointer-fine:top-1/2 pointer-fine:-translate-y-1/2 pointer-fine:size-7"
         >
           <MoreVertical />
         </IconButton>
