@@ -1,3 +1,4 @@
+import { namespacedFolder } from "@/stores/email/routing";
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -37,15 +38,6 @@ type ArchiveMode = ReturnType<typeof useSettingsStore.getState>['archiveMode'];
 interface ArchiveRun {
   failures: Error[];
   stoppedByPlugin: boolean;
-}
-
-/** A shared folder under its store id (`accountId:id`), the server's own as originalId and its parent namespaced alike. */
-function namespacedFolder(m: Mailbox): Mailbox {
-  return {
-    ...m, id: `${m.accountId}:${jmapIdOf(m)}`,
-    originalId: jmapIdOf(m),
-    parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
-  };
 }
 
 /** The selected messages by reaching client and owner; messages of a login gone are failures. */

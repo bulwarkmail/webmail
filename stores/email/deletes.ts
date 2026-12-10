@@ -1,3 +1,4 @@
+import type { EmailStore } from "@/stores/email/types";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -5,14 +6,13 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
-import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
-import { resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
-import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
+import { namespacedFolder, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
+import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 
 /** Delete to Trash in an account that has no Trash folder; nothing was deleted. */
@@ -81,6 +81,128 @@ export function emptyFolderMovesToTrash(mailbox: Pick<Mailbox, 'role'>): boolean
   return useSettingsStore.getState().deleteAction !== 'permanent';
 }
 
+/** The messages of one login and owner a permanent delete destroys together. */
+interface DeleteGroup {
+  client?: IJMAPClient;
+  login?: string | null;
+  accountId?: string;
+  owner?: string;
+  messages: Email[];
+  confirmed: Set<string>;
+  stamped: boolean;
+}
+
+/** Where the rows of the list on screen are reached when they carry no source stamps. */
+interface DeleteView {
+  viewingLogin: string | null;
+  viewClient: IJMAPClient | undefined;
+  viewOwner: string | undefined;
+  clientFor: (login: string) => IJMAPClient | undefined;
+}
+
+/** The rows by reaching client and owner, pinned before plugin approval can yield to navigation. */
+function groupForDelete(rows: Email[], view: DeleteView): DeleteGroup[] {
+  const groups: DeleteGroup[] = [];
+  for (const email of rows) {
+    const stamped = !!email.sourceAccountId;
+    const login = stamped ? email.sourceClientAccountId : view.viewingLogin;
+    const client = stamped ? (login ? view.clientFor(login) : undefined) : view.viewClient;
+    const accountId = stamped ? email.sourceAccountId : view.viewOwner;
+    const owner = accountId ?? client?.getAccountId?.();
+    const group = groups.find(g => g.client === client && g.owner === owner && (client !== undefined || g.login === login));
+    if (group) {
+      if (!group.messages.some(e => e.id === email.id)) group.messages.push(email);
+      group.stamped ||= stamped;
+    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), stamped });
+  }
+  return groups;
+}
+
+/** Destroys one group's messages; what the server destroyed is confirmed, the rest is a failure. */
+async function destroyGroup(group: DeleteGroup, browsing: boolean, failures: BatchFailure[]): Promise<void> {
+  try {
+    if (!group.client || ((group.stamped || browsing) && group.login
+      && useAuthStore.getState().getClientForAccount(group.login) !== group.client)) throw new Error('Not connected');
+    await group.client.batchDeleteEmails(group.messages.map(e => e.id), group.accountId);
+    group.messages.forEach(e => group.confirmed.add(e.id));
+  } catch (error) {
+    if (error instanceof IncompleteDeleteError) {
+      group.messages.forEach(e => { if (error.destroyedIds.includes(e.id)) group.confirmed.add(e.id); });
+    }
+    failures.push({ ids: group.messages.filter(e => !group.confirmed.has(e.id)).map(e => e.id), error });
+  }
+}
+
+/**
+ * The list without the destroyed rows, their selection and their loaded
+ * conversation members; with `updateCounts`, the conversations' sizes too.
+ */
+function withoutDestroyedRows(state: EmailStore, wasDeleted: (email: Email) => boolean, confirmed: Email[], updateCounts: boolean): Partial<EmailStore> {
+  const remaining = state.emails.filter(e => !wasDeleted(e));
+  const selectedEmailKeys = new Set(state.selectedEmailKeys);
+  const removed = new Map<string, Email>();
+  const remember = (e: Email) => { removed.set(emailKeyFor(e), e); selectedEmailKeys.delete(emailKeyFor(e)); };
+  confirmed.forEach(e => selectedEmailKeys.delete(emailKeyFor(e)));
+  state.emails.filter(wasDeleted).forEach(remember);
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  const expandedThreadIds = new Set(state.expandedThreadIds);
+  for (const [key, members] of threadEmailsCache) {
+    const kept = members.filter(e => !wasDeleted(e));
+    if (kept.length === members.length) continue;
+    members.filter(wasDeleted).forEach(remember);
+    if (kept.length) threadEmailsCache.set(key, kept);
+    else { threadEmailsCache.delete(key); expandedThreadIds.delete(key); }
+  }
+  const threadEmailCounts = new Map(state.threadEmailCounts);
+  if (updateCounts) {
+    const byThread = new Map<string, number>();
+    for (const email of removed.values()) byThread.set(threadKeyFor(email), (byThread.get(threadKeyFor(email)) ?? 0) + 1);
+    for (const [key, count] of byThread) {
+      if (threadEmailCounts.has(key)) threadEmailCounts.set(key, Math.max(0, threadEmailCounts.get(key)! - count));
+      if (!remaining.some(e => threadKeyFor(e) === key) && !threadEmailsCache.has(key)) {
+        threadEmailCounts.delete(key); expandedThreadIds.delete(key);
+      }
+    }
+  }
+  return {
+    emails: remaining, selectedEmailKeys,
+    selectedEmail: state.selectedEmail && wasDeleted(state.selectedEmail) ? null : state.selectedEmail,
+    totalEmails: Math.max(remaining.length, state.totalEmails - (state.emails.length - remaining.length)),
+    threadEmailsCache, expandedThreadIds, threadEmailCounts,
+  };
+}
+
+/**
+ * Reads the owners' authoritative counters without switching the current
+ * mailbox or using a bare owner cache that can belong to a different
+ * authenticated client.
+ */
+async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
+  await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
+    try {
+      if (!group.client?.getMailboxes) return;
+      const fresh = await group.client.getMailboxes(group.accountId);
+      if (currentStoreEpoch() !== epoch || fresh.length === 0) return;
+      if (group.login && useAuthStore.getState().getClientForAccount(group.login) !== group.client) return;
+      const owner = group.owner ?? fresh[0]?.accountId;
+      const primary = group.client.getAccountId?.() ? owner === group.client.getAccountId() : !fresh[0]?.isShared;
+      const normalized = fresh.filter(m => !owner || m.accountId === owner || (primary && !m.accountId && !m.isShared))
+        .map(m => m.isShared ? namespacedFolder(m) : m);
+      const merge = (folders: Mailbox[]) => [...folders.filter(m => primary ? m.isShared : m.accountId !== owner), ...normalized];
+      setEmailState(state => {
+        const accountMailboxes = { ...state.accountMailboxes };
+        if (group.login) {
+          accountMailboxes[group.login] = merge(state.accountMailboxes[group.login] ?? []);
+          if (owner) accountMailboxes[sourceMailboxesKey(group.login, owner)] = normalized;
+        }
+        return { accountMailboxes, mailboxes: useAuthStore.getState().client === group.client ? merge(state.mailboxes) : state.mailboxes };
+      });
+    } catch (error) {
+      failures.push({ ids: [], error });
+    }
+  }));
+}
+
 /** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
 export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<boolean> {
   const get = emailState;
@@ -96,7 +218,6 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
   const { rows: selection, unknown } = resolveSelectionRows();
   const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
-  const viewingLogin = initial.viewingAccountId ?? useAuthStore.getState().activeAccountId;
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
   const viewMailbox = resolveActionMailboxes().find(m => m.id === initial.selectedMailbox);
@@ -106,40 +227,15 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
     if (!clients.has(login)) clients.set(login, useAuthStore.getState().getClientForAccount(login));
     return clients.get(login);
   };
-  type Group = { client?: IJMAPClient; login?: string | null; accountId?: string; owner?: string;
-    messages: Email[]; confirmed: Set<string>; stamped: boolean };
-  const groups: Group[] = [];
-  // Pin targets and reaching clients before plugin approval can yield to navigation.
-  for (const email of rows) {
-    const stamped = !!email.sourceAccountId;
-    const login = stamped ? email.sourceClientAccountId : viewingLogin;
-    const client = stamped ? (login ? clientFor(login) : undefined) : viewClient;
-    const accountId = stamped ? email.sourceAccountId : viewOwner;
-    const owner = accountId ?? client?.getAccountId?.();
-    const group = groups.find(g => g.client === client && g.owner === owner && (client !== undefined || g.login === login));
-    if (group) {
-      if (!group.messages.some(e => e.id === email.id)) group.messages.push(email);
-      group.stamped ||= stamped;
-    } else groups.push({ client, login, accountId, owner, messages: [email], confirmed: new Set(), stamped });
-  }
+  const groups = groupForDelete(rows, {
+    viewingLogin: initial.viewingAccountId ?? useAuthStore.getState().activeAccountId, viewClient, viewOwner, clientFor,
+  });
   const viewerLogin = initial.selectedEmail?.sourceClientAccountId;
   if (viewerLogin) clientFor(viewerLogin);
   if (rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0
     && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(rows.map(e => e.id))], permanent: true }))) return false;
   if (isCurrentView()) set({ isLoading: true, error: null });
-  await Promise.all(groups.map(async group => {
-    try {
-      if (!group.client || ((group.stamped || initial.viewingAccountId) && group.login
-        && useAuthStore.getState().getClientForAccount(group.login) !== group.client)) throw new Error('Not connected');
-      await group.client.batchDeleteEmails(group.messages.map(e => e.id), group.accountId);
-      group.messages.forEach(e => group.confirmed.add(e.id));
-    } catch (error) {
-      if (error instanceof IncompleteDeleteError) {
-        group.messages.forEach(e => { if (error.destroyedIds.includes(e.id)) group.confirmed.add(e.id); });
-      }
-      failures.push({ ids: group.messages.filter(e => !group.confirmed.has(e.id)).map(e => e.id), error });
-    }
-  }));
+  await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, failures)));
   const confirmed = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id)));
   const wasDeleted = (email: Email) => {
     const stamped = !!email.sourceAccountId;
@@ -149,40 +245,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
   };
   const reconcileList = (updateCounts: boolean) => {
     if (!isCurrentView() || confirmed.length === 0) return;
-    set(state => {
-      const remaining = state.emails.filter(e => !wasDeleted(e));
-      const selectedEmailKeys = new Set(state.selectedEmailKeys);
-      const removed = new Map<string, Email>();
-      const remember = (e: Email) => { removed.set(emailKeyFor(e), e); selectedEmailKeys.delete(emailKeyFor(e)); };
-      confirmed.forEach(e => selectedEmailKeys.delete(emailKeyFor(e)));
-      state.emails.filter(wasDeleted).forEach(remember);
-      const threadEmailsCache = new Map(state.threadEmailsCache);
-      const expandedThreadIds = new Set(state.expandedThreadIds);
-      for (const [key, members] of threadEmailsCache) {
-        const kept = members.filter(e => !wasDeleted(e));
-        if (kept.length === members.length) continue;
-        members.filter(wasDeleted).forEach(remember);
-        if (kept.length) threadEmailsCache.set(key, kept);
-        else { threadEmailsCache.delete(key); expandedThreadIds.delete(key); }
-      }
-      const threadEmailCounts = new Map(state.threadEmailCounts);
-      if (updateCounts) {
-        const byThread = new Map<string, number>();
-        for (const email of removed.values()) byThread.set(threadKeyFor(email), (byThread.get(threadKeyFor(email)) ?? 0) + 1);
-        for (const [key, count] of byThread) {
-          if (threadEmailCounts.has(key)) threadEmailCounts.set(key, Math.max(0, threadEmailCounts.get(key)! - count));
-          if (!remaining.some(e => threadKeyFor(e) === key) && !threadEmailsCache.has(key)) {
-            threadEmailCounts.delete(key); expandedThreadIds.delete(key);
-          }
-        }
-      }
-      return {
-        emails: remaining, selectedEmailKeys,
-        selectedEmail: state.selectedEmail && wasDeleted(state.selectedEmail) ? null : state.selectedEmail,
-        totalEmails: Math.max(remaining.length, state.totalEmails - (state.emails.length - remaining.length)),
-        threadEmailsCache, expandedThreadIds, threadEmailCounts,
-      };
-    });
+    set(state => withoutDestroyedRows(state, wasDeleted, confirmed, updateCounts));
   };
   if (currentStoreEpoch() === epoch && confirmed.length > 0) {
     // Attribute undecorated rows to their captured login even if another login is now active.
@@ -193,34 +256,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
   reconcileList(true);
   if (confirmed.length > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });
 
-  // Fetch authoritative owner counters without switching the current mailbox or
-  // using a bare owner cache that can belong to a different authenticated client.
-  await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
-    try {
-      if (!group.client?.getMailboxes) return;
-      const fresh = await group.client.getMailboxes(group.accountId);
-      if (currentStoreEpoch() !== epoch || fresh.length === 0) return;
-      if (group.login && useAuthStore.getState().getClientForAccount(group.login) !== group.client) return;
-      const owner = group.owner ?? fresh[0]?.accountId;
-      const primary = group.client.getAccountId?.() ? owner === group.client.getAccountId() : !fresh[0]?.isShared;
-      const normalized = fresh.filter(m => !owner || m.accountId === owner || (primary && !m.accountId && !m.isShared))
-        .map(m => m.isShared ? {
-          ...m, id: `${m.accountId}:${jmapIdOf(m)}`, originalId: jmapIdOf(m),
-          parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
-        } : m);
-      const merge = (folders: Mailbox[]) => [...folders.filter(m => primary ? m.isShared : m.accountId !== owner), ...normalized];
-      set(state => {
-        const accountMailboxes = { ...state.accountMailboxes };
-        if (group.login) {
-          accountMailboxes[group.login] = merge(state.accountMailboxes[group.login] ?? []);
-          if (owner) accountMailboxes[sourceMailboxesKey(group.login, owner)] = normalized;
-        }
-        return { accountMailboxes, mailboxes: useAuthStore.getState().client === group.client ? merge(state.mailboxes) : state.mailboxes };
-      });
-    } catch (error) {
-      failures.push({ ids: [], error });
-    }
-  }));
+  await refreshDeletedOwners(groups, epoch, failures);
   // Only refill a fully deleted page. A partial page must keep its unresolved
   // rows for retry; neither a refresh nor reconciliation restores cleared selections.
   if (confirmed.length > 0 && failures.length === 0 && isCurrentView() && get().hasMoreEmails) {

@@ -1,3 +1,4 @@
+import { jmapIdOf } from "@/lib/unified-mailbox";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -508,4 +509,13 @@ export function sourceMailboxes(
     ? state.mailboxes
     : state.accountMailboxes[clientAccountId];
   return (loginMailboxes ?? []).filter((mailbox) => mailbox.accountId === jmapAccountId);
+}
+
+/** A shared folder under its store id (`accountId:id`), the server's own as originalId and its parent namespaced alike. */
+export function namespacedFolder(m: Mailbox): Mailbox {
+  return {
+    ...m, id: `${m.accountId}:${jmapIdOf(m)}`,
+    originalId: jmapIdOf(m),
+    parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
+  };
 }
