@@ -220,6 +220,70 @@ export function positionsByAccount(emails: readonly Email[]): Record<string, num
   return positions;
 }
 
+/** One account's page in a fan-out; null when the account takes no part (no such folder). */
+type AccountPage = { emails: Email[]; total: number; hasMore: boolean; snippets?: SearchEmailsResult['snippets'] };
+
+/**
+ * Runs `run` for every account at once, stamps every returned email with its
+ * source account and merges the pages under `sort`. A failing account lands in
+ * `errors` and does not hide the others. Deferred search snippets are kept per
+ * account (see SearchRequestOptions.deferSnippets).
+ */
+async function fanOutPages(
+  accounts: UnifiedAccountClient[],
+  run: (account: UnifiedAccountClient) => Promise<AccountPage | null>,
+  sort: (a: Email, b: Email) => number,
+): Promise<UnifiedFetchResult> {
+  const errors = new Map<string, string>();
+
+  const promises = accounts.map(async (account) => {
+    try {
+      const result = await run(account);
+      return result ? { account, result } : null;
+    } catch (err) {
+      errors.set(account.accountId, err instanceof Error ? err.message : String(err));
+      return null;
+    }
+  });
+
+  const results = await Promise.allSettled(promises);
+
+  let mergedEmails: Email[] = [];
+  let totalSum = 0;
+  let anyHasMore = false;
+  const snippetBatches: Promise<DeferredSnippetBatch | null>[] = [];
+
+  for (const outcome of results) {
+    if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
+    const { account, result } = outcome.value;
+    if (result.snippets) {
+      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, list } : null)));
+    }
+    // Decorate shallow copies, not the shared client-returned objects. The
+    // source stamps are what routes every later action (read, move, delete,
+    // thread expansion) back to the owning account.
+    const decorated = result.emails.map((email) => ({
+      ...email,
+      accountId: account.accountId,
+      accountLabel: account.accountLabel,
+      sourceClientAccountId: account.clientAccountId,
+      sourceAccountId: account.jmapAccountId,
+      sourceFolder: resolveSourceFolderName(email, account.mailboxes),
+      sourceFolderRole: resolveSourceFolderRole(email, account.mailboxes),
+    }));
+    mergedEmails = mergedEmails.concat(decorated);
+    totalSum += result.total;
+    if (result.hasMore) anyHasMore = true;
+  }
+
+  mergedEmails.sort(sort);
+
+  const snippets = snippetBatches.length > 0
+    ? Promise.all(snippetBatches).then((batches) => batches.filter((batch): batch is DeferredSnippetBatch => batch !== null))
+    : undefined;
+  return { emails: mergedEmails, total: totalSum, hasMore: anyHasMore, errors, ...(snippets ? { snippets } : {}) };
+}
+
 /**
  * Fetches emails from all accounts for a given unified role, merges and sorts
  * them by receivedAt descending. Per-account failures are collected in the
@@ -232,79 +296,18 @@ export async function fetchUnifiedEmails(
   position: FanOutPosition,
   order: SortLevel[] = [],
 ): Promise<UnifiedFetchResult> {
-  const errors = new Map<string, string>();
-
-  // Build one fetch task per account, wrapping each in a catch so we can
-  // track per-account errors while still using Promise.allSettled.
-  type AccountResult = {
-    account: UnifiedAccountClient;
-    result: { emails: Email[]; total: number; hasMore: boolean };
-  } | null;
-
-  const promises = accounts.map(
-    async (account): Promise<AccountResult> => {
-      const mailbox = findMailboxByRole(account.mailboxes, role);
-      if (!mailbox) return null;
-
-      const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
-      try {
-        // The configured list order (#718) rides along only when set, so the
-        // default call shape stays the four-argument one.
-        const result = order.length > 0
-          ? await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account), undefined, undefined, undefined, order)
-          : await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account));
-        return { account, result };
-      } catch (err) {
-        errors.set(
-          account.accountId,
-          err instanceof Error ? err.message : String(err),
-        );
-        return null;
-      }
-    },
-  );
-
-  const results = await Promise.allSettled(promises);
-
-  let mergedEmails: Email[] = [];
-  let totalSum = 0;
-  let anyHasMore = false;
-
-  for (const outcome of results) {
-    if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
-
-    const { account, result } = outcome.value;
-
-    // Decorate each email with the source account info. The per-account client
-    // returns shared object references; decorate shallow copies instead of
-    // mutating them in place so retained callers/snapshots aren't corrupted.
-    const decorated = result.emails.map((email) => ({
-      ...email,
-      accountId: account.accountId,
-      accountLabel: account.accountLabel,
-      sourceClientAccountId: account.clientAccountId,
-      sourceAccountId: account.jmapAccountId,
-      sourceFolder: resolveSourceFolderName(email, account.mailboxes),
-      sourceFolderRole: resolveSourceFolderRole(email, account.mailboxes),
-    }));
-
-    mergedEmails = mergedEmails.concat(decorated);
-    totalSum += result.total;
-    if (result.hasMore) {
-      anyHasMore = true;
-    }
-  }
-
-  // Merge the per-account pages under the same order each server applied
-  // (receivedAt descending by default).
-  mergedEmails.sort(compareEmails(order));
-
-  return {
-    emails: mergedEmails,
-    total: totalSum,
-    hasMore: anyHasMore,
-    errors,
-  };
+  return fanOutPages(accounts, async (account) => {
+    const mailbox = findMailboxByRole(account.mailboxes, role);
+    if (!mailbox) return null;
+    const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
+    // The configured list order (#718) rides along only when set, so the
+    // default call shape stays the four-argument one.
+    return order.length > 0
+      ? await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account), undefined, undefined, undefined, order)
+      : await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account));
+  },
+  // Merged under the same order each server applied (receivedAt descending by default).
+  compareEmails(order));
 }
 
 /**
@@ -370,59 +373,10 @@ async function fanOutUnifiedQuery(
     mailbox: Mailbox,
   ) => Promise<{ emails: Email[]; total: number; hasMore: boolean }>,
 ): Promise<UnifiedFetchResult> {
-  const errors = new Map<string, string>();
-
-  type AccountResult = {
-    account: UnifiedAccountClient;
-    result: { emails: Email[]; total: number; hasMore: boolean };
-  } | null;
-
-  const promises = accounts.map(async (account): Promise<AccountResult> => {
+  return fanOutPages(accounts, async (account) => {
     const mailbox = findMailboxByRole(account.mailboxes, role);
-    if (!mailbox) return null;
-    try {
-      const result = await run(account, mailbox);
-      return { account, result };
-    } catch (err) {
-      errors.set(
-        account.accountId,
-        err instanceof Error ? err.message : String(err),
-      );
-      return null;
-    }
-  });
-
-  const results = await Promise.allSettled(promises);
-
-  let mergedEmails: Email[] = [];
-  let totalSum = 0;
-  let anyHasMore = false;
-
-  for (const outcome of results) {
-    if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
-    const { account, result } = outcome.value;
-    // Decorate shallow copies, not the shared client-returned objects.
-    const decorated = result.emails.map((email) => ({
-      ...email,
-      accountId: account.accountId,
-      accountLabel: account.accountLabel,
-      sourceClientAccountId: account.clientAccountId,
-      sourceAccountId: account.jmapAccountId,
-      sourceFolder: resolveSourceFolderName(email, account.mailboxes),
-      sourceFolderRole: resolveSourceFolderRole(email, account.mailboxes),
-    }));
-    mergedEmails = mergedEmails.concat(decorated);
-    totalSum += result.total;
-    if (result.hasMore) anyHasMore = true;
-  }
-
-  mergedEmails.sort((a, b) => {
-    const dateA = new Date(a.receivedAt).getTime();
-    const dateB = new Date(b.receivedAt).getTime();
-    return dateB - dateA;
-  });
-
-  return { emails: mergedEmails, total: totalSum, hasMore: anyHasMore, errors };
+    return mailbox ? run(account, mailbox) : null;
+  }, newestFirst);
 }
 
 /**
@@ -518,58 +472,12 @@ async function fanOutCrossQuery(
     includedJmapIds: string[],
   ) => Promise<{ emails: Email[]; total: number; hasMore: boolean }>,
 ): Promise<UnifiedFetchResult> {
-  const errors = new Map<string, string>();
-
-  type AccountResult = {
-    account: UnifiedAccountClient;
-    result: { emails: Email[]; total: number; hasMore: boolean };
-  } | null;
-
-  const promises = accounts.map(async (account): Promise<AccountResult> => {
+  return fanOutPages(accounts, async (account) => {
     const included = getCrossIncludedMailboxes(account);
     if (included.length === 0) return null;
     const jmapAccountId = account.isShared ? account.accountId : undefined;
-    const includedJmapIds = included.map((m) => jmapMailboxIdOf(account, m));
-    try {
-      const result = await run(account, jmapAccountId, includedJmapIds);
-      return { account, result };
-    } catch (err) {
-      errors.set(account.accountId, err instanceof Error ? err.message : String(err));
-      return null;
-    }
-  });
-
-  const results = await Promise.allSettled(promises);
-
-  let mergedEmails: Email[] = [];
-  let totalSum = 0;
-  let anyHasMore = false;
-
-  for (const outcome of results) {
-    if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
-    const { account, result } = outcome.value;
-    // Decorate shallow copies, not the shared client-returned objects.
-    const decorated = result.emails.map((email) => ({
-      ...email,
-      accountId: account.accountId,
-      accountLabel: account.accountLabel,
-      sourceClientAccountId: account.clientAccountId,
-      sourceAccountId: account.jmapAccountId,
-      sourceFolder: resolveSourceFolderName(email, account.mailboxes),
-      sourceFolderRole: resolveSourceFolderRole(email, account.mailboxes),
-    }));
-    mergedEmails = mergedEmails.concat(decorated);
-    totalSum += result.total;
-    if (result.hasMore) anyHasMore = true;
-  }
-
-  mergedEmails.sort((a, b) => {
-    const dateA = new Date(a.receivedAt).getTime();
-    const dateB = new Date(b.receivedAt).getTime();
-    return dateB - dateA;
-  });
-
-  return { emails: mergedEmails, total: totalSum, hasMore: anyHasMore, errors };
+    return run(account, jmapAccountId, included.map((m) => jmapMailboxIdOf(account, m)));
+  }, newestFirst);
 }
 
 /**
@@ -801,60 +709,7 @@ async function fanOutAccountQuery(
   ) => Promise<SearchEmailsResult>,
   sort: (a: Email, b: Email) => number,
 ): Promise<UnifiedFetchResult> {
-  const errors = new Map<string, string>();
-
-  type AccountResult = {
-    account: UnifiedAccountClient;
-    result: SearchEmailsResult;
-  } | null;
-
-  const promises = accounts.map(async (account): Promise<AccountResult> => {
-    const jmapAccountId = account.isShared ? account.accountId : undefined;
-    try {
-      const result = await run(account, jmapAccountId);
-      return { account, result };
-    } catch (err) {
-      errors.set(account.accountId, err instanceof Error ? err.message : String(err));
-      return null;
-    }
-  });
-
-  const results = await Promise.allSettled(promises);
-
-  let mergedEmails: Email[] = [];
-  let totalSum = 0;
-  let anyHasMore = false;
-  const snippetBatches: Promise<DeferredSnippetBatch | null>[] = [];
-
-  for (const outcome of results) {
-    if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
-    const { account, result } = outcome.value;
-    if (result.snippets) {
-      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, list } : null)));
-    }
-    // Decorate shallow copies, not the shared client-returned objects. The
-    // source stamps are what routes every later action (read, move, delete,
-    // thread expansion) back to the owning account.
-    const decorated = result.emails.map((email) => ({
-      ...email,
-      accountId: account.accountId,
-      accountLabel: account.accountLabel,
-      sourceClientAccountId: account.clientAccountId,
-      sourceAccountId: account.jmapAccountId,
-      sourceFolder: resolveSourceFolderName(email, account.mailboxes),
-      sourceFolderRole: resolveSourceFolderRole(email, account.mailboxes),
-    }));
-    mergedEmails = mergedEmails.concat(decorated);
-    totalSum += result.total;
-    if (result.hasMore) anyHasMore = true;
-  }
-
-  mergedEmails.sort(sort);
-
-  const snippets = snippetBatches.length > 0
-    ? Promise.all(snippetBatches).then((batches) => batches.filter((batch): batch is DeferredSnippetBatch => batch !== null))
-    : undefined;
-  return { emails: mergedEmails, total: totalSum, hasMore: anyHasMore, errors, ...(snippets ? { snippets } : {}) };
+  return fanOutPages(accounts, (account) => run(account, account.isShared ? account.accountId : undefined), sort);
 }
 
 /**
