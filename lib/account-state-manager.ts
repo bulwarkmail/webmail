@@ -5,10 +5,10 @@
  */
 
 import { useEmailStore } from '@/stores/email-store';
+import { accountSwitchState } from '@/stores/email/initial-state';
 import { useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useFilterStore } from '@/stores/filter-store';
-import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { useFileStore } from '@/stores/file-store';
@@ -125,33 +125,9 @@ export function clearAllStores(): void {
   // In-flight fetches of the outgoing account must not land in the stores
   // the next account is about to fill.
   bumpStoreEpoch();
-  useEmailStore.setState({
-    emails: [],
-    mailboxes: [],
-    selectedEmail: null,
-    selectedMailbox: '',
-    isLoading: false,
-    error: null,
-    searchQuery: '',
-    quota: null,
-    isPushConnected: false,
-    lastPushUpdate: null,
-    newEmailNotification: null,
-    selectedEmailKeys: new Set<string>(),
-    hasMoreEmails: false,
-    totalEmails: 0,
-    expandedThreadIds: new Set<string>(),
-    threadEmailsCache: new Map(),
-    isLoadingThread: null,
-    selectedKeyword: null,
-    tagCounts: {},
-    listOrder: [],
-    listHold: null,
-    emailListSync: null,
-    threadEmailCounts: new Map(),
-    searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-    isAdvancedSearchOpen: false,
-  });
+  // Everything the outgoing login's view held, but the per-login caches
+  // the sidebar shows for every login (accountSwitchState).
+  useEmailStore.setState(accountSwitchState());
   useIdentityStore.getState().clearIdentities();
   useContactStore.getState().clearContacts();
   // Downloaded contact photos are object URLs keyed by blobId; revoke them

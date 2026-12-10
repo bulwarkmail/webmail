@@ -165,6 +165,42 @@ describe('clearAllStores', () => {
   });
 });
 
+describe('clearAllStores and the outgoing login’s mail view', () => {
+  it('leaves nothing of the outgoing view: browsed login, unified view, tag scope, scheduled list, sections', () => {
+    useEmailStore.setState({
+      viewingAccountId: 'login-b',
+      isUnifiedView: true,
+      unifiedRole: 'inbox',
+      selectedKeywordAccountId: 'group',
+      scheduledEmails: [makeEmail({ id: 's1' })] as never,
+      scheduledTotal: 1,
+      unreadSection: { mailboxId: 'in', ids: ['a'], total: 1, position: 0 } as never,
+      mailboxSyncStates: { a: 's1' },
+      draftThreads: new Map([['d1', 't1']]),
+      isLoadingMore: true,
+      accountMailboxes: { 'login-b': [makeMailbox({ id: 'b-in' })] },
+      viewToken: 7,
+    });
+
+    clearAllStores();
+
+    const s = useEmailStore.getState();
+    expect(s.viewingAccountId).toBeNull();
+    expect(s.isUnifiedView).toBe(false);
+    expect(s.unifiedRole).toBeNull();
+    expect(s.selectedKeywordAccountId).toBeNull();
+    expect(s.scheduledEmails).toEqual([]);
+    expect(s.scheduledTotal).toBe(0);
+    expect(s.unreadSection).toBeNull();
+    expect(s.mailboxSyncStates).toEqual({});
+    expect(s.draftThreads.size).toBe(0);
+    expect(s.isLoadingMore).toBe(false);
+    // Kept: the sidebar's per-login folder lists, and a token that only grows.
+    expect(Object.keys(s.accountMailboxes)).toEqual(['login-b']);
+    expect(s.viewToken).toBe(7);
+  });
+});
+
 describe('evictAccount / evictAll', () => {
   it('evictAccount drops a single snapshot', () => {
     snapshotAccount('A');
