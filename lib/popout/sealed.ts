@@ -77,7 +77,8 @@ async function deriveKey(privateKey: CryptoKey, peer: JsonWebKey): Promise<Crypt
   return crypto.subtle.deriveKey({ name: 'ECDH', public: publicKey }, privateKey, AES, false, ['encrypt', 'decrypt']);
 }
 
-function isLegacyAnswer(sealed: unknown): sealed is LegacySealedAnswer {
+/** A `p256-aesgcm` value: no version named, and no algorithm or that one. */
+export function isLegacySealedAnswer(sealed: unknown): sealed is LegacySealedAnswer {
   if (!sealed || typeof sealed !== 'object') return false;
   const answer = sealed as Record<string, unknown>;
   // A value that names a version is never read the old way, whatever else it says.
@@ -87,7 +88,7 @@ function isLegacyAnswer(sealed: unknown): sealed is LegacySealedAnswer {
 
 /** Opens a `p256-aesgcm` value with the P-256 private key it was sealed for. */
 export async function openLegacySealed<T>(privateKey: CryptoKey, sealed: SealedAnswer): Promise<T> {
-  if (!isLegacyAnswer(sealed)) throw new Error('Not a P-256 sealed value');
+  if (!isLegacySealedAnswer(sealed)) throw new Error('Not a P-256 sealed value');
   const key = await deriveKey(privateKey, sealed.publicKey);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(sealed.iv) }, key, fromBase64(sealed.data));
   return JSON.parse(new TextDecoder().decode(plain)) as T;

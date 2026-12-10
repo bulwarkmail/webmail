@@ -28,9 +28,10 @@ import {
   storeKeyLayers,
   unlockWithHello,
   unlockWithOs,
+  takeClassicalSealNoticeHere,
   unlockWithPin,
 } from '../controller';
-import { importLockKey, LOCK_LAYER, lockLayer, seal } from '../crypto';
+import { importLockKey, LOCK_LAYER, lockLayer, mainProof, seal } from '../crypto';
 import { appLockRequired, effectiveTimeout } from '../policy';
 import { APP_LOCK_KEY, appLockBootScript, isAppLockedNow, readAppLockFile, setLockedHere } from '../state';
 import { createVault, deleteVault, openVaultWithPin, pinBlockedUntil, readVault, rotateVaultKey, sealDraft, VAULT_DB, VaultExistsError, WrongPinError } from '../vault';
@@ -310,9 +311,9 @@ describe('while locked', () => {
 });
 
 describe('a vault from before the X-Wing sealing key', () => {
-  function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>, name = VAULT_DB): Promise<T> {
     return new Promise((resolve, reject) => {
-      const opened = indexedDB.open(VAULT_DB);
+      const opened = indexedDB.open(name);
       opened.onerror = () => reject(opened.error);
       opened.onsuccess = () => {
         const request = run(opened.result.transaction(store, mode).objectStore(store));
@@ -335,7 +336,7 @@ describe('a vault from before the X-Wing sealing key', () => {
     await vaultStore('records', 'readwrite', (store) => store.put({ ...record, sealing }));
   }
 
-  it('locks with P-256, unlocks, moves to X-Wing, locks with X-Wing, and drops P-256 at the unlock after', async () => {
+  it('locks with P-256, unlocks, moves to X-Wing, locks with X-Wing, and keeps P-256 for older builds', async () => {
     await enableAppLock(PIN);
     await asBeforeXWing();
     localStorage.setItem('contact-storage', '{"state":{"contacts":[{"name":"Secret Person"}]},"version":0}');
@@ -345,19 +346,23 @@ describe('a vault from before the X-Wing sealing key', () => {
 
     await unlockWithPin(PIN);
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
+    // That lock had only P-256 to seal with: the unlock says so, once.
+    expect(takeClassicalSealNoticeHere()).toBe(true);
+    expect(takeClassicalSealNoticeHere()).toBe(false);
     const moved = (await readVault())!;
     expect(moved.sealingV2?.alg).toBe('xwing');
     expect(moved.sealing).toBeDefined();
 
     lockEverywhere();
     await vi.waitFor(() => expect(reloads).toBe(2));
-    const sealedAfter = await vaultStore<Array<{ sealed: Record<string, unknown> }>>('sealed', 'readonly', (store) => store.getAll());
+    const sealedAfter = await vaultStore<Array<{ sealed: Record<string, unknown> }>>('rows', 'readonly', (store) => store.getAll(), `${VAULT_DB}-xwing`);
     expect(sealedAfter.map((row) => `${row.sealed.v}:${row.sealed.alg}`)).toEqual(['2:xwing']);
     expect(JSON.stringify({ ...localStorage })).not.toContain('Secret Person');
 
     await unlockWithPin(PIN);
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
-    expect((await readVault())!.sealing).toBeUndefined();
+    expect(takeClassicalSealNoticeHere()).toBe(false);
+    expect((await readVault())!.sealing).toBeDefined();
   });
 });
 
@@ -604,6 +609,21 @@ describe('the desktop app\'s safeStorage on the store\'s key', () => {
   });
 });
 
+function vaultStoreRecords(run: (objects: IDBObjectStore) => IDBRequest): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const opened = indexedDB.open(VAULT_DB);
+    opened.onerror = () => reject(opened.error);
+    opened.onsuccess = () => {
+      const request = run(opened.result.transaction('records', 'readwrite').objectStore('records'));
+      request.onsuccess = () => {
+        opened.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+
 describe('changing the PIN', () => {
   it('makes a new lock key, so what an old copy of the PIN record opens opens nothing now', async () => {
     await openAccountKey('acc');
@@ -633,6 +653,20 @@ describe('changing the PIN', () => {
     expect((await readVault())?.previous).toBeUndefined();
     await expect(openAccountKey('acc', appLockKeyLayers())).resolves.toMatchObject({ fresh: false });
     expect((await getAccountRecord('acc'))?.rekey).toBe(true);
+  });
+
+  it('all or nothing in the desktop app: a vault that refuses the change leaves main on the old lock key', async () => {
+    const appLock = bridge({ status: vi.fn(async () => ({ locked: false, enrolled: true, os: null, osEnrolled: false, wrap: false })) });
+    await enableAppLock(PIN);
+    const oldProof = await mainProof(await openVaultWithPin(PIN));
+    // A P-256 key that doesn't open under the lock key: the rotation stops before writing anything.
+    const vault = (await readVault())!;
+    await vaultStoreRecords((store) => store.put({ ...vault, sealing: { ...vault.sealing!, privateKey: { iv: vault.sealing!.privateKey.iv, data: new Uint8Array(40) } } }));
+    appLock.enroll.mockClear();
+    await expect(changeAppLockPin(PIN, 'next-pin-5521')).rejects.toBeDefined();
+    const last = appLock.enroll.mock.calls.at(-1)?.[0 as never] as unknown as Uint8Array;
+    expect(Array.from(last)).toEqual(Array.from(oldProof));
+    expect(await openVaultWithPin(PIN)).toHaveLength(32);
   });
 
   it('the passkey and the OS\'s unlock wrapped the old key: they go, and the caller hears', async () => {

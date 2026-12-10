@@ -68,7 +68,10 @@ import {
   removeVaultHello,
   removeVaultPrf,
   rotateVaultKey,
+  preloadSealing,
   sealDraft,
+  sealingReady,
+  takeClassicalSealNotice,
   upgradeVaultSealing,
   vaultExists,
 } from './vault';
@@ -426,12 +429,20 @@ function openUp(): void {
 
 /**
  * Locking seals what can't stay in plain storage, with code that loads on demand (lib/pqc). Loaded
- * while the app is open, so a lock needs no network and adds no wait.
+ * while the app is open and kept, so a lock needs no network; a lock that finds it missing seals
+ * with P-256 instead (lib/app-lock/vault.ts).
  */
 function warmSealing(): void {
-  void import('@/lib/pqc/seal').then((pqc) => pqc.warmUp()).catch(() => {
-    // Tried again at the next unlock; the lock seals after loading it then.
-  });
+  void preloadSealing();
+}
+
+/** A lock had to seal something with P-256 instead of X-Wing; the unlock after it says so once. */
+let classicalSealNotice = false;
+
+export function takeClassicalSealNoticeHere(): boolean {
+  const had = classicalSealNotice;
+  classicalSealNotice = false;
+  return had;
 }
 
 // ---- Locking ----
@@ -666,6 +677,14 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   await askShell();
   await becomeHolder();
   const key = heldKey!;
+  // Before the store keys move over and the key before a PIN change goes: an X-Wing key an older
+  // build's PIN change left under that key is rewrapped from it. Skipped when the code isn't here.
+  if (await sealingReady()) {
+    await upgradeVaultSealing(key).catch(() => {
+      // Tried again at the next unlock; tabs seal with P-256 meanwhile if the key isn't usable.
+    });
+  }
+  if (!isPopoutWindow()) classicalSealNotice = await takeClassicalSealNotice().catch(() => false) || classicalSealNotice;
   await moveFromPreviousKey(key);
   await addLayerWhereMissing(key);
   await storeBackend().unlock?.(OWNER_WAIT_MS);
@@ -679,10 +698,6 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   postAppLockMessage({ type: 'unlocked' });
   openUp();
   await deliverSealedDrafts(key);
-  // After the app is open: a vault from before X-Wing gets its key, an unused P-256 key goes.
-  await upgradeVaultSealing(key).catch(() => {
-    // Tried again at the next unlock.
-  });
 }
 
 /** A pop-out is about to close and nothing listens for it with no main window: they wait for one. */
@@ -1046,11 +1061,24 @@ export async function changeAppLockPin(currentPin: string, newPin: string): Prom
   try {
     const hadKey = heldKey !== null;
     const newProof = await mainProof(newRaw);
+    const oldProof = await mainProof(oldRaw);
     if (member) {
-      await letMainGo(await mainProof(oldRaw));
-      if (!(await member.enroll(newProof))) throw new Error('The desktop app refused the lock');
+      await letMainGo(oldProof);
+      if (!(await member.enroll(newProof))) {
+        await member.enroll(oldProof).catch(() => false);
+        throw new Error('The desktop app refused the lock');
+      }
     }
-    await rotateVaultKey(newPin, oldRaw, newRaw);
+    try {
+      await rotateVaultKey(newPin, oldRaw, newRaw);
+    } catch (error) {
+      // All or nothing: main goes back to the lock key the vault still has.
+      if (member) {
+        await letMainGo(newProof).catch(() => {});
+        await member.enroll(oldProof).catch(() => false);
+      }
+      throw error;
+    }
     // Setting the new PIN went through main's count too.
     await member?.prove(newProof).catch(() => false);
     const helloOff = hadHello && !(await redoHelloWrap(newRaw, newProof));

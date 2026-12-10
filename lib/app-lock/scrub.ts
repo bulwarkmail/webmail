@@ -43,6 +43,9 @@ export async function scrubBrowserStorage(): Promise<void> {
     try {
       const value = localStorage.getItem(key);
       if (value === null) continue;
+      // Sealed with X-Wing, or with P-256 when its code can't load (lib/app-lock/vault.ts). If even
+      // that fails, the vault's database can't be written: the value goes anyway, because nothing a
+      // lock covers may stay readable. Contacts come back from the server; notices are lost.
       await sealLocal(key, value).catch(() => false);
       localStorage.removeItem(key);
     } catch {
