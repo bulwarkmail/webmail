@@ -152,6 +152,83 @@ function staticKey(url) {
   return url.origin + path + url.search;
 }
 
+// ---- Kept code: chunks a page asks to keep, offline mode or not ----
+//
+// App lock seals with code that loads on demand (lib/app-lock/vault.ts). A
+// page that starts offline, or on a network that hangs, would lock without it
+// and fall back to older encryption. So once the page has loaded that code it
+// names the chunks here, and they're answered from this cache first: they
+// are content-hashed and never change. A few dozen at most; the oldest go.
+
+const KEPT_CODE_CACHE = "bulwark-kept-code-v1";
+const KEPT_CODE_MAX = 24;
+// The kept keys, null until read from the cache.
+let keptCode = null;
+
+async function readKeptCode() {
+  if (keptCode) return keptCode;
+  try {
+    // Only looked into when it exists: opening it would create it.
+    const cache = (await caches.has(KEPT_CODE_CACHE)) ? await caches.open(KEPT_CODE_CACHE) : null;
+    keptCode = new Set(cache ? (await cache.keys()).map((request) => request.url) : []);
+  } catch (_) {
+    keptCode = new Set();
+  }
+  return keptCode;
+}
+
+async function keepCode(urls) {
+  const kept = await readKeptCode();
+  const cache = await caches.open(KEPT_CODE_CACHE);
+  for (const raw of urls.slice(0, KEPT_CODE_MAX)) {
+    let url;
+    try {
+      url = new URL(String(raw), self.location.origin);
+    } catch (_) {
+      continue;
+    }
+    if (!staticPath(url) || !url.pathname.endsWith(".js")) continue;
+    const key = staticKey(url);
+    if (kept.has(key)) continue;
+    try {
+      const response = await fetch(key);
+      if (response.ok && response.type === "basic") {
+        await cache.put(key, response);
+        kept.add(key);
+      }
+    } catch (_) {
+      // Asked again the next time the page loads the code.
+    }
+  }
+  const keys = await cache.keys();
+  for (const request of keys.slice(0, Math.max(0, keys.length - KEPT_CODE_MAX))) {
+    await cache.delete(request);
+    kept.delete(request.url);
+  }
+}
+
+function keptCodeKey(request) {
+  if (!keptCode || keptCode.size === 0 || request.method !== "GET") return null;
+  const url = new URL(request.url);
+  if (!staticPath(url)) return null;
+  const key = staticKey(url);
+  return keptCode.has(key) ? key : null;
+}
+
+async function respondWithKeptCode(request, key) {
+  try {
+    const hit = await (await caches.open(KEPT_CODE_CACHE)).match(key);
+    if (hit) return hit;
+  } catch (_) {
+    // The cache went: the network.
+  }
+  return fetch(request);
+}
+
+if (typeof caches !== "undefined" && caches && typeof caches.open === "function") {
+  readKeptCode();
+}
+
 /** Where a page of the app is kept: its address without the query. */
 function documentKey(url) {
   return url.origin + url.pathname.replace(/\/+$/, "");
@@ -547,6 +624,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(receiveShare(event.request));
     return;
   }
+  const kept = keptCodeKey(event.request);
+  if (kept) {
+    event.respondWith(respondWithKeptCode(event.request, kept));
+    return;
+  }
   // Offline mode off (known): the network, untouched, as without a worker.
   if (offlineShellOn === false) return;
   const route = offlineRoute(event.request);
@@ -593,6 +675,10 @@ self.addEventListener("message", (event) => {
   if (data.type === "app-lock") {
     const clientId = event.source && event.source.id;
     event.waitUntil(queueAppLockStep(() => writeAppLockState(data.state, clientId, data.at)));
+    return;
+  }
+  if (data.type === "keep-code") {
+    event.waitUntil(keepCode(Array.isArray(data.urls) ? data.urls : []).catch(() => {}));
     return;
   }
   if (data.type === "offline-shell") {
