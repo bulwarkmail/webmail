@@ -4291,7 +4291,7 @@
     "or": "or",
     "sections": {
       "navigation": "Navigation",
-      "actions": "Email Actions",
+      "actions": "Email actions",
       "global": "Global",
       "threads": "Threads",
       "composer": "Composer"
