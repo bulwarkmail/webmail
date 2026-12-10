@@ -118,13 +118,15 @@ describe('Files side panel', () => {
     expect(framePropsOf(frame()!)).toEqual({ view: 'files', context: { folder: { id: null, path: '/' } }, focusRequest: 0 });
   });
 
-  it('names the selected files, and keeps the button last in the selection bar', () => {
+  it('names the selected files, and keeps the panel and the button while files are selected', () => {
     offerSlots('p1', ['app-side-panel']);
     renderBrowser(['notes.txt', 'photo.png']);
-    const bar = screen.getByRole('toolbar', { name: 'selection_actions' });
-    const buttons = Array.from(bar.querySelectorAll('button'));
+    // The panel keeps its place: the selection's actions go to the bar at the foot of the list.
+    expect(frame()).not.toBeNull();
+    expect(screen.getByTestId('files-selection-bar')).toBeInTheDocument();
+    const header = screen.getByRole('toolbar', { name: 'toolbar' });
+    const buttons = Array.from(header.querySelectorAll('button'));
     expect(buttons[buttons.length - 1]).toBe(toggle());
-    expect(buttons[buttons.length - 2]).toBe(details());
     const context = framePropsOf(frame()!).context as { files: { name: string }[]; fileCount: number };
     expect(context.files.map((f) => f.name)).toEqual(['notes.txt', 'photo.png']);
     expect(context.fileCount).toBe(2);

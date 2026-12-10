@@ -70,6 +70,8 @@ export interface SelectionPaneProps {
   actions: SelectionAction[];
   /** Rows after the actions (plugins' actions). */
   extra?: React.ReactNode;
+  /** Facts about what is selected, after the actions (a file's type, size, path). */
+  details?: React.ReactNode;
   onClear: () => void;
   /** Narrow side pane: less space above. */
   compact?: boolean;
@@ -82,7 +84,7 @@ export interface SelectionPaneProps {
  * way out (Escape). The list keeps one checkbox per row; every action on the
  * selection is here.
  */
-export function SelectionPane({ title, media, subtitle, primary, actions, extra, onClear, compact = false, testId }: SelectionPaneProps) {
+export function SelectionPane({ title, media, subtitle, primary, actions, extra, details, onClear, compact = false, testId }: SelectionPaneProps) {
   const t = useTranslations("email_list");
   const PrimaryIcon = primary?.icon;
   return (
@@ -114,6 +116,7 @@ export function SelectionPane({ title, media, subtitle, primary, actions, extra,
             {extra}
           </div>
         )}
+        {details && <div className="mt-6">{details}</div>}
         <div className="mt-4">
           <Button
             type="button"

@@ -1,14 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Menu, ChevronRight, Search, X, ArrowUpDown, LayoutGrid, LayoutList,
-  PanelRight, Download, Trash2, Scissors, Copy, Clipboard,
-  MoreHorizontal, FolderOpen, Folder, RefreshCw, RotateCcw, FolderInput, TrashX, Share, CursorText, SortAscending, SortDescending, Info,
+  Menu, ChevronRight, ChevronDown, Search, ArrowUpDown, LayoutGrid, LayoutList,
+  PanelRight, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload, SortAscending, SortDescending,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton, ToolbarSearch, TOOLBAR_ACTIVE } from "@/components/ui/toolbar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -16,10 +14,8 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import { cn } from "@/lib/utils";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
-import { PluginActions } from "@/components/plugins/plugin-actions";
 import { useShowFolderOnScreen } from "@/components/files-sync/files-sync-item";
 import { useFileStore } from "@/stores/file-store";
-import type { FileResourceView } from "@/lib/plugin-types";
 
 export type SortKey = "name" | "size" | "modified";
 export type SortDir = "asc" | "desc";
@@ -32,30 +28,16 @@ export interface Crumb {
   path: string;
 }
 
-interface SelectionActions {
+/** Something is ticked: the header says how much, the side pane or the bar acts on it. */
+interface HeaderSelection {
   count: number;
-  /** Files among the selection, for the download count. */
-  fileCount: number;
-  canOpen: boolean;
-  canRename: boolean;
-  canShare: boolean;
-  onOpen: () => void;
-  onDownload: () => void;
-  onShare: () => void;
-  onRename: () => void;
-  /** Move to… a folder picked from the tree; undefined where items can't move. */
-  onMoveTo?: () => void;
-  onCut: () => void;
-  onCopy: () => void;
-  onDelete: () => void;
-  onClear: () => void;
-  /** The selection as plugins see it (file-actions). */
-  pluginFiles: FileResourceView[];
-  /** The one selected item's type, so plugins can offer type-specific actions; undefined for several. */
-  pluginMimeType?: string;
-  /** Items in the trash: Restore and Delete permanently, nothing else. */
-  trash?: boolean;
-  onRestore?: () => void;
+}
+
+/** Upload and New, where the folder on screen takes new items. */
+interface HeaderCreate {
+  onUpload: () => void;
+  /** The New menu's entries: upload a folder, new folder, new document. */
+  newMenu: (close: () => void) => ReactNode;
 }
 
 interface FilesHeaderProps {
@@ -84,7 +66,10 @@ interface FilesHeaderProps {
   compact: boolean;
   /** Hide the tools that only apply to a folder listing (Pro account picker). */
   toolsHidden?: boolean;
-  selection: SelectionActions | null;
+  selection: HeaderSelection | null;
+  create?: HeaderCreate | null;
+  /** No side pane (tablet, phone): the selection's bar at the foot of the list says it. */
+  selectionBar?: boolean;
   /** In the trash: the Empty trash button. */
   emptyTrash?: { onEmpty: () => void; disabled: boolean };
   /** The plugin side panel's button, after the details button (desktop and tablet). */
@@ -118,12 +103,14 @@ export function FilesHeader({
   compact,
   toolsHidden,
   selection,
+  create,
+  selectionBar = false,
   emptyTrash,
   panelToggle,
 }: FilesHeaderProps) {
   const t = useTranslations("files");
-  const tMenu = useTranslations("menuAudit");
   const sortMenu = useContextMenu<null>();
+  const newMenu = useContextMenu<null>();
   const overflowMenu = useContextMenu<Crumb[]>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [dropCrumb, setDropCrumb] = useState<string | null>(null);
@@ -207,88 +194,6 @@ export function FilesHeader({
     </ToolbarButton>
   );
 
-  if (selection) {
-    return (
-      <div role="toolbar" aria-label={t("selection_actions")} className={cn(headerClass, "bg-accent/40")}>
-        {/* Where you are stays, so another folder is a click away while something is ticked (pim-p3-11).
-            A phone has room for the count and the actions only: the path would
-            shrink to its first letter, so the folder button alone stays there. */}
-        {treeButton}
-        {!narrow && (<>
-        <nav aria-label={t("breadcrumbs")} className="min-w-0 shrink max-w-[40%] me-1" data-testid="selection-breadcrumbs">
-          {/* One crumb here: it shrinks fully (a last crumb's 0.25 shrink left it
-              running under the clear button on a phone). */}
-          <ol className="flex items-center text-sm min-w-0 [&>li]:!shrink">
-            {crumbs.length > 1 && (
-              <li className="flex items-center shrink-0">
-                <button
-                  type="button"
-                  className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
-                  aria-label={t("show_path")}
-                  aria-haspopup="menu"
-                  onClick={(e) => overflowMenu.openContextMenuFrom(e.currentTarget, crumbs.slice(0, -1))}
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                </button>
-              </li>
-            )}
-            {crumbs.slice(-1).map((c) => renderCrumb(c, crumbs.length > 1 ? 1 : 0))}
-          </ol>
-        </nav>
-        <div className="h-5 w-px bg-border shrink-0 me-1" aria-hidden="true" />
-        </>)}
-        <IconButton label={t("clear_selection")} onClick={selection.onClear} className="shrink-0">
-          <X />
-        </IconButton>
-        <span className="text-sm font-medium me-2 whitespace-nowrap" aria-live="polite">
-          {t("selected_count", { count: selection.count })}
-        </span>
-        <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto">
-          {selection.trash ? (
-            <>
-              {selection.onRestore && (
-                <ToolButton icon={RotateCcw} label={t("restore")} onClick={selection.onRestore} compact />
-              )}
-              <ToolButton icon={Trash2} label={t("delete_forever")} onClick={selection.onDelete} compact destructive />
-            </>
-          ) : (
-          <>
-          {/* All icons with a tooltip, as in Mail's selection bar: one kind of button. */}
-          {selection.canOpen && (
-            <ToolButton icon={FolderOpen} label={t("open")} onClick={selection.onOpen} compact />
-          )}
-          {selection.fileCount > 0 && (
-            <ToolButton icon={Download} label={t("download")} onClick={selection.onDownload} compact />
-          )}
-          {selection.canShare && (
-            <ToolButton icon={Share} label={tMenu("files_share_button")} onClick={selection.onShare} compact />
-          )}
-          {selection.canRename && (
-            <ToolButton icon={CursorText} label={t("rename")} onClick={selection.onRename} compact />
-          )}
-          {selection.onMoveTo && (
-            <ToolButton icon={FolderInput} label={t("move_to")} onClick={selection.onMoveTo} compact />
-          )}
-          {/* On a phone Cut and Copy stay in the ⋮ menu (Move to does the job
-              there), so the row fits without an icon cut at its edge. */}
-          {!narrow && <ToolButton icon={Scissors} label={t("cut")} onClick={selection.onCut} compact />}
-          {!narrow && <ToolButton icon={Copy} label={t("copy")} onClick={selection.onCopy} compact />}
-          {!compact && <ToolButton icon={Trash2} label={t("delete")} onClick={selection.onDelete} compact destructive />}
-          {!compact && <SelectionPluginActions files={selection.pluginFiles} mimeType={selection.pluginMimeType} />}
-          </>
-          )}
-        </div>
-        {/* Outside the scrolling row, so Delete and the "more" button never scroll out of sight. */}
-        {compact && !selection.trash && <ToolButton icon={Trash2} label={t("delete")} onClick={selection.onDelete} compact destructive />}
-        {compact && !selection.trash && <SelectionPluginActions files={selection.pluginFiles} mimeType={selection.pluginMimeType} overflow />}
-        <div className="flex-1" />
-        {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
-        {toggleSlot}
-        {overflowMenuEl}
-      </div>
-    );
-  }
-
   const searchField = (
     <ToolbarSearch
       ref={searchInputRef}
@@ -360,8 +265,50 @@ export function FilesHeader({
         </ol>
       </nav>
 
-      {!toolsHidden && (
+      {/* The selection in words; its actions and Clear are in the side pane. Where
+          there is none, the bar at the foot of the list says it, beside them. */}
+      {!toolsHidden && selection && !selectionBar && (
+        <div className="flex items-center gap-1 shrink-0" data-testid="files-header-selection">
+          <span className="px-1 text-sm font-medium whitespace-nowrap tabular-nums" aria-live="polite">
+            {t("selected_count", { count: selection.count })}
+          </span>
+          {toggleSlot}
+        </div>
+      )}
+      {!toolsHidden && selection && selectionBar && (
+        <div className="flex items-center gap-1 shrink-0">
+          {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
+          {toggleSlot}
+        </div>
+      )}
+
+      {!toolsHidden && !selection && (
         <div ref={toolsRef} className="flex items-center gap-1 shrink-0">
+          {create && !compact && (
+            <>
+              <Button size="xs" className="gap-1.5" onClick={create.onUpload} data-testid="files-upload">
+                <Upload className="w-4 h-4" />
+                {t("upload")}
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                className="gap-1"
+                aria-haspopup="menu"
+                aria-expanded={newMenu.contextMenu.isOpen}
+                onMouseDown={(e) => { if (newMenu.contextMenu.isOpen) e.stopPropagation(); }}
+                onClick={(e) => {
+                  if (newMenu.contextMenu.isOpen) newMenu.closeContextMenu();
+                  else newMenu.openContextMenuFrom(e.currentTarget, null, "end");
+                }}
+                data-testid="files-new"
+              >
+                <Plus className="w-4 h-4" />
+                {t("new")}
+                <ChevronDown className="w-4 h-4 text-muted-foreground" />
+              </Button>
+            </>
+          )}
           {emptyTrash && (
             <Button
               variant="outline"
@@ -386,7 +333,8 @@ export function FilesHeader({
               <Search />
             </ToolbarButton>
           ) : searchField}
-          {!narrow && <ToolbarButton
+          {/* The list sorts by its column headings; the grid has none. */}
+          {!narrow && viewMode === "grid" && <ToolbarButton
             label={t("sort_by")}
             active={sortMenu.contextMenu.isOpen}
             aria-haspopup="menu"
@@ -420,11 +368,6 @@ export function FilesHeader({
               </button>
             ))}
           </div>}
-          {!compact && (
-            <ToolbarButton label={t("refresh")} onClick={onRefresh} disabled={isLoading}>
-              <RefreshCw className={cn(isLoading && "animate-spin [animation-direction:reverse]")} />
-            </ToolbarButton>
-          )}
           {!compact && !toolsHidden && <ShowFolderOnScreen />}
           {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
           {toggleSlot}
@@ -443,6 +386,12 @@ export function FilesHeader({
             )}
           />
         </div>
+      )}
+
+      {create && (
+        <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu} label={t("new")}>
+          {create.newMenu(newMenu.closeContextMenu)}
+        </ContextMenu>
       )}
 
       <ContextMenu ref={sortMenu.menuRef} isOpen={sortMenu.contextMenu.isOpen} position={sortMenu.contextMenu.position} onClose={sortMenu.closeContextMenu}>
@@ -474,28 +423,6 @@ export function FilesHeader({
   );
 }
 
-function ToolButton({ icon: Icon, label, onClick, compact, destructive }: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  onClick: () => void;
-  compact?: boolean;
-  destructive?: boolean;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size={compact ? "icon-sm" : "xs"}
-      className={cn("shrink-0", !compact && "gap-1.5", destructive && "text-destructive hover:text-destructive hover:bg-destructive/10")}
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-    >
-      <Icon className="w-4 h-4" />
-      {!compact && <span>{label}</span>}
-    </Button>
-  );
-}
-
 function DetailsToggle({ showDetails, onToggle, label }: { showDetails: boolean; onToggle: () => void; label: string }) {
   return (
     <ToolbarButton label={label} active={showDetails} onClick={onToggle} aria-pressed={showDetails}>
@@ -511,15 +438,6 @@ function SortItem({ label, checked, onClick }: {
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return <ContextMenuCheckItem kind="radio" label={label} checked={checked} onClick={onClick} />;
-}
-
-/**
- * Plugin buttons in the selection toolbar, icon-only like the app's own. On
- * phones the toolbar has no room for them: they go behind one "more" button.
- */
-function SelectionPluginActions({ files, mimeType, overflow }: { files: FileResourceView[]; mimeType?: string; overflow?: boolean }) {
-  const context = useMemo(() => ({ files }), [files]);
-  return <PluginActions surface="file-actions" context={context} mimeType={mimeType} compact overflow={overflow} className="flex-nowrap gap-0.5 flex-shrink-0" />;
 }
 
 /** "Show in Explorer" for the folder on screen, when the drive or a synced folder has it (files-p3-9). */

@@ -6,7 +6,6 @@ import {
   Menu,
   MoreVertical,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   X, Info, Folder,
@@ -160,9 +159,6 @@ function FilesSidebarSkeleton() {
     <div className="flex flex-col h-full bg-secondary">
       <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         <Bar className="h-3.5" w="3rem" />
-        <span className="grid place-items-center w-8 h-8 shrink-0">
-          <Plus className="w-4 h-4" />
-        </span>
       </div>
       <div className="flex-1 overflow-hidden py-1">
         <div className={cn(row, "bg-accent text-accent-foreground")} style={SIDEBAR_ROW}>
@@ -188,9 +184,9 @@ function FilesSidebarSkeleton() {
 
 /**
  * FilesHeader (files-header.tsx): the drawer button on narrow panes, the
- * breadcrumb, then search (an icon on a phone), sort, the list/grid switch,
- * refresh (not on a phone), the details toggle and the phone actions. The
- * Pro account picker shows the breadcrumb alone.
+ * breadcrumb, then Upload and New (not on a phone), search (an icon on a
+ * phone), sort in the grid, the list/grid switch, the details toggle and the
+ * phone actions. The Pro account picker shows the breadcrumb alone.
  */
 function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
   const on = "bg-primary/10 text-primary";
@@ -204,9 +200,13 @@ function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
       </div>
       {picker ? null : (
         <div className="flex items-center gap-1 shrink-0">
+          {/* Upload and New, beside the search from a tablet up. */}
+          <Block className="hidden md:block h-8 w-[5.5rem] rounded-md" />
+          <Block className="hidden md:block h-8 w-[4.75rem] rounded-md" />
           <ToolIcon icon={Search} className="md:hidden" />
           <SearchFieldSkeleton className="hidden md:flex w-56" />
-          <ToolIcon icon={ArrowUpDown} />
+          {/* Sort is a button in the grid only; the list sorts by its headings. */}
+          <ToolIcon icon={ArrowUpDown} className="hidden boot-files-grid:grid" />
           <span className="flex items-center h-8 rounded-md border border-input p-0.5 shrink-0">
             <span className={cn("h-full w-7 grid place-items-center rounded", on, "boot-files-grid:bg-transparent boot-files-grid:text-muted-foreground")}>
               <LayoutList className="w-4 h-4" />
@@ -215,7 +215,6 @@ function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
               <LayoutGrid className="w-4 h-4" />
             </span>
           </span>
-          <ToolIcon icon={RefreshCw} className="hidden md:grid" />
           <ToolIcon icon={Info} className="boot-files-details:bg-primary/10 boot-files-details:text-primary" />
           <PhoneActionsSkeleton className="flex desk:hidden" />
         </div>
