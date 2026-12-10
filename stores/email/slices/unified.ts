@@ -3,7 +3,7 @@ import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
-import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
@@ -13,6 +13,62 @@ import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { projectUnifiedCounts } from "@/stores/email/unified-projection";
+
+/**
+ * The Trash (or Junk) folders an unified empty clears: the user's own
+ * logins, and the group and delegated accounts in the unified scope whose
+ * folder they may delete from (#1738), less those a plugin keeps as they are
+ * (the same gate as emptying one folder). Asked one account at a time, so a
+ * plugin that asks the user doesn't stack its prompts.
+ */
+async function allowedEmptyTargets(accounts: UnifiedAccountClient[], role: UnifiedMailboxRole): Promise<{ account: UnifiedAccountClient; mailbox: Mailbox }[]> {
+  const targets: { account: UnifiedAccountClient; mailbox: Mailbox }[] = [];
+  for (const { account, mailbox } of unifiedEmptyTargets(accounts, role).targets) {
+    if (emailHooks.onBeforeMailboxEmpty.size > 0
+      && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId: mailbox.id, role: mailbox.role ?? null }))) {
+      continue;
+    }
+    targets.push({ account, mailbox });
+  }
+  return targets;
+}
+
+/**
+ * An emptied folder's counters at zero, under the login the folder is in,
+ * routed when written: the active login's folders live in `mailboxes`, every
+ * other's in `accountMailboxes[clientAccountId]` (as liveListForAccount and
+ * applyMailboxCounterUpdate route), so after an account switch that login's
+ * list is one of `accountMailboxes`. A login with no published list keeps
+ * having none.
+ */
+function zeroedFolderPatch(state: EmailStore, clientAccountId: string, mailboxId: string): Partial<EmailStore> {
+  const zeroed = (mb: Mailbox) =>
+    mb.id === mailboxId
+      ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 }
+      : mb;
+  if (clientAccountId === useAuthStore.getState().activeAccountId) {
+    return { mailboxes: state.mailboxes.map(zeroed) };
+  }
+  const list = state.accountMailboxes[clientAccountId];
+  if (!list) return {};
+  return {
+    accountMailboxes: {
+      ...state.accountMailboxes,
+      [clientAccountId]: list.map(zeroed),
+    },
+  };
+}
+
+/** The open unified list without the deleted rows (`isGone`), `total` fewer in all. */
+function withoutEmptiedRows(state: EmailStore, isGone: (email: Email) => boolean, total: number): Partial<EmailStore> {
+  const totalEmails = Math.max(0, state.totalEmails - total);
+  return {
+    emails: state.emails.filter((email) => !isGone(email)),
+    selectedEmail: state.selectedEmail && isGone(state.selectedEmail) ? null : state.selectedEmail,
+    totalEmails,
+    hasMoreEmails: totalEmails > 0 && state.hasMoreEmails,
+  };
+}
 
 export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'fetchUnifiedEmails' | 'loadMoreUnifiedEmails' | 'refreshUnifiedCounts' | 'emptyUnifiedMailbox' | 'fetchCrossView' | 'refreshCrossCounts' | 'exitUnifiedView'> {
   return {
@@ -122,19 +178,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       const setHere = setForThisLogin(set);
       const errors = new Map<string, string>();
 
-      // The user's own logins, and the group and delegated accounts in the
-      // unified scope whose Trash they may delete from (#1738).
-      const targets: { account: UnifiedAccountClient; mailbox: Mailbox }[] = [];
-      for (const { account, mailbox } of unifiedEmptyTargets(accounts, role).targets) {
-        // The same plugin gate as emptying one folder: a plugin can keep this
-        // account's folder as it is. Asked one account at a time, so a plugin
-        // that asks the user doesn't stack its prompts.
-        if (emailHooks.onBeforeMailboxEmpty.size > 0
-          && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId: mailbox.id, role: mailbox.role ?? null }))) {
-          continue;
-        }
-        targets.push({ account, mailbox });
-      }
+      const targets = await allowedEmptyTargets(accounts, role);
 
       // Each account's count is collected into `counts` rather than accumulated
       // into a shared `total` inline: `total += await x` reads `total` BEFORE
@@ -148,29 +192,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
           const count = await account.client.emptyMailbox(jmapMailboxId, jmapAccountId);
           void emailHooks.onMailboxEmpty.emit({ mailboxId: mailbox.id, role: mailbox.role ?? null, count: mailbox.totalEmails });
-          // Same live-list routing as liveListForAccount/applyMailboxCounterUpdate:
-          // the active client's folders live in `mailboxes`, every other logged-in
-          // account's in `accountMailboxes[clientAccountId]`.
-          // Under the login the folder is in, routed when written: after an
-          // account switch that login's list is one of `accountMailboxes`.
-          set((state) => {
-            const zeroed = (mb: Mailbox) =>
-              mb.id === mailbox.id
-                ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 }
-                : mb;
-            if (account.clientAccountId === useAuthStore.getState().activeAccountId) {
-              return { mailboxes: state.mailboxes.map(zeroed) };
-            }
-            // A login with no published list keeps having none.
-            const list = state.accountMailboxes[account.clientAccountId];
-            if (!list) return {};
-            return {
-              accountMailboxes: {
-                ...state.accountMailboxes,
-                [account.clientAccountId]: list.map(zeroed),
-              },
-            };
-          });
+          set((state) => zeroedFolderPatch(state, account.clientAccountId, mailbox.id));
           emptied.push(account);
           return count;
         } catch (err) {
@@ -194,16 +216,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           const key = sourceKey(email.sourceClientAccountId, email.sourceAccountId);
           return gone.has(key) || partlyEmptied.get(key)?.has(email.id) === true;
         };
-        setHere((state) => {
-          const emails = state.emails.filter((email) => !isGone(email));
-          const totalEmails = Math.max(0, state.totalEmails - total);
-          return {
-            emails,
-            selectedEmail: state.selectedEmail && isGone(state.selectedEmail) ? null : state.selectedEmail,
-            totalEmails,
-            hasMoreEmails: totalEmails > 0 && state.hasMoreEmails,
-          };
-        });
+        setHere((state) => withoutEmptiedRows(state, isGone, total));
       }
 
       return { total, errors, emptied: emptied.map((a) => a.accountId) };
