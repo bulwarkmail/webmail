@@ -147,9 +147,17 @@ export function unifiedEmptySummary(
   };
 }
 
+/**
+ * The id the owning account's server knows a folder by: shared folders carry
+ * a namespaced store id (`accountId:id`) and the server's own as `originalId`.
+ */
+export function jmapIdOf(mailbox: Pick<Mailbox, 'id' | 'originalId'>): string {
+  return mailbox.originalId || mailbox.id;
+}
+
 /** The id a JMAP request names this entry's mailbox by (the owner's raw id for shared entries). */
 export function jmapMailboxIdOf(account: UnifiedAccountClient, mailbox: Mailbox): string {
-  return account.isShared ? (mailbox.originalId ?? mailbox.id) : mailbox.id;
+  return account.isShared ? jmapIdOf(mailbox) : mailbox.id;
 }
 
 /**
@@ -348,13 +356,10 @@ export function resolveJmapTarget(
   account: UnifiedAccountClient,
   mailbox: Mailbox,
 ): { jmapMailboxId: string; jmapAccountId: string | undefined } {
-  if (account.isShared) {
-    return {
-      jmapMailboxId: mailbox.originalId ?? mailbox.id,
-      jmapAccountId: account.accountId,
-    };
-  }
-  return { jmapMailboxId: mailbox.id, jmapAccountId: undefined };
+  return {
+    jmapMailboxId: jmapMailboxIdOf(account, mailbox),
+    jmapAccountId: account.isShared ? account.accountId : undefined,
+  };
 }
 
 async function fanOutUnifiedQuery(
@@ -524,7 +529,7 @@ async function fanOutCrossQuery(
     const included = getCrossIncludedMailboxes(account);
     if (included.length === 0) return null;
     const jmapAccountId = account.isShared ? account.accountId : undefined;
-    const includedJmapIds = included.map((m) => account.isShared ? (m.originalId ?? m.id) : m.id);
+    const includedJmapIds = included.map((m) => jmapMailboxIdOf(account, m));
     try {
       const result = await run(account, jmapAccountId, includedJmapIds);
       return { account, result };
@@ -939,7 +944,7 @@ export function dedupeUnifiedAccounts(accounts: UnifiedAccountClient[]): Unified
       continue;
     }
     const mailboxes = account.mailboxes.filter((m) => {
-      const k = key(account, m.originalId ?? m.id);
+      const k = key(account, jmapIdOf(m));
       if (seen.has(k)) return false;
       seen.add(k);
       return true;

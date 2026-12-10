@@ -27,7 +27,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { emailKeyFor, threadKeyFor, threadIdFromKey, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
 import { provideSearchResults, type ProvidedSearchResult } from "@/lib/plugin-search-results";
-import { positionsByAccount, fetchUnifiedEmails, fetchUnifiedMailboxCounts, searchUnifiedEmails, advancedSearchUnifiedEmails, fetchCrossViewEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, trashAndJunkIds, resolveJmapTarget, unifiedEmptyTargets, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts, getCrossUnreadTotal, dedupeUnifiedAccounts, unifiedServerKey, type AcrossAccountsSearchOptions, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
+import { positionsByAccount, fetchUnifiedEmails, fetchUnifiedMailboxCounts, searchUnifiedEmails, advancedSearchUnifiedEmails, fetchCrossViewEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, trashAndJunkIds, resolveJmapTarget, unifiedEmptyTargets, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts, getCrossUnreadTotal, dedupeUnifiedAccounts, jmapIdOf, unifiedServerKey, type AcrossAccountsSearchOptions, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { activeTeamFilterCondition, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
 import { teamFor } from "@/lib/team-mailboxes/team";
@@ -1127,7 +1127,7 @@ async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: Sto
   const accountId = mailbox.isShared ? mailbox.accountId : undefined;
   const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(mailbox));
   const load = (from: number) => effectiveClient.getEmails(
-    mailbox.originalId || mailbox.id,
+    jmapIdOf(mailbox),
     accountId,
     unreadSectionSize(useSettingsStore.getState().mvUnreadSectionSize),
     from,
@@ -1142,8 +1142,7 @@ async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: Sto
     position = clampUnreadSectionPosition(position, result.total, unreadSectionSize(useSettingsStore.getState().mvUnreadSectionSize));
     result = await load(position);
   }
-  const emails = await emailHooks.onEmailsFetched.transform(result.emails);
-  return { emails: annotateScheduledEmails(emails, get().scheduledSubmissionByEmailId), total: result.total, position };
+  return { emails: await prepareFetchedRows(result.emails, get), total: result.total, position };
 }
 
 function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email: Email, get: StoreGet) {
@@ -1151,7 +1150,7 @@ function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email: Email,
   const accountId = mailbox.accountId || viewedClient(client)?.getAccountId();
   if (!accountId) return;
   const muted = isMailboxMuted(
-    useSettingsStore.getState().notificationMutes, accountId, mailbox.originalId || mailbox.id,
+    useSettingsStore.getState().notificationMutes, accountId, jmapIdOf(mailbox),
   );
   if (!muted) get().handleNewEmailNotification(email);
 }
@@ -1256,13 +1255,9 @@ async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, 
     // Gone from the folder (moved/deleted) or gone entirely since the delta.
     if (!fresh || !fresh.mailboxIds?.[sync.mailboxId]) removed.add(id);
   }
-  const replacements = await emailHooks.onEmailsFetched.transform(
-    [...updatedById.values()].filter((e) => !removed.has(e.id)),
-  );
+  const replacements = await prepareFetchedRows([...updatedById.values()].filter((e) => !removed.has(e.id)), get);
   if (!isCurrentView()) return true;
-  const replacementById = new Map(
-    annotateScheduledEmails(replacements, get().scheduledSubmissionByEmailId).map((e) => [e.id, e]),
-  );
+  const replacementById = new Map(replacements.map((e) => [e.id, e]));
 
   // Nothing on the page changed: advance the baseline and leave the list be,
   // rather than hand it a new array that renders the same rows again.
@@ -1427,7 +1422,7 @@ export class ArchiveMailboxNotFoundError extends Error {
 async function restoreSentToDraft(client: IJMAPClient, known: Mailbox[], emailId: string, accountId?: string): Promise<void> {
   const { draftsMailbox, sentMailbox } = await submissionMailboxes(client, known, accountId);
   if (!draftsMailbox) return;
-  const draftsId = draftsMailbox.originalId || draftsMailbox.id;
+  const draftsId = jmapIdOf(draftsMailbox);
   const sentId = sentMailbox?.originalId || sentMailbox?.id;
   if (accountId) {
     await client.restoreEmailToDraft(emailId, draftsId, sentId, accountId);
@@ -1514,7 +1509,7 @@ async function archiveTarget(client: IJMAPClient, target: BatchActionTarget): Pr
   if (!archive) return false;
   // Never into an Archive someone else reads (or a year or month folder of
   // it): the share map isn't in the folder list, so the server is asked.
-  if (!target.userArchive && await isSharedOut(target.client, [...mailboxes, archive], archive.originalId || archive.id, target.accountId, { descendants: true })) {
+  if (!target.userArchive && await isSharedOut(target.client, [...mailboxes, archive], jmapIdOf(archive), target.accountId, { descendants: true })) {
     throw new Error('The Archive folder is shared with other people');
   }
   const hookMailboxes = [...mailboxes.filter(m => m.id !== archive.id), archive];
@@ -1522,7 +1517,7 @@ async function archiveTarget(client: IJMAPClient, target: BatchActionTarget): Pr
   if (!(await allowEmailMove(move, hookMailboxes))) return false;
   await target.client.batchArchiveEmails(
     emails.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
-    archive.originalId || archive.id, useSettingsStore.getState().archiveMode, mailboxes, target.accountId,
+    jmapIdOf(archive), useSettingsStore.getState().archiveMode, mailboxes, target.accountId,
   );
   emitEmailMove(move, hookMailboxes);
   const moved = new Set(move.emailIds);
@@ -2865,7 +2860,7 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<bo
       const primary = group.client.getAccountId?.() ? owner === group.client.getAccountId() : !fresh[0]?.isShared;
       const normalized = fresh.filter(m => !owner || m.accountId === owner || (primary && !m.accountId && !m.isShared))
         .map(m => m.isShared ? {
-          ...m, id: `${m.accountId}:${m.originalId || m.id}`, originalId: m.originalId || m.id,
+          ...m, id: `${m.accountId}:${jmapIdOf(m)}`, originalId: jmapIdOf(m),
           parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
         } : m);
       const merge = (folders: Mailbox[]) => [...folders.filter(m => primary ? m.isShared : m.accountId !== owner), ...normalized];
@@ -2960,7 +2955,7 @@ function otherAccountFolder(passedClient: IJMAPClient, toMailboxId: string): {
   if (!login) return null;
   return {
     login,
-    mailboxId: destination.originalId || destination.id,
+    mailboxId: jmapIdOf(destination),
     destJmapAccountId: destination.isShared ? destination.accountId : undefined,
     sourceJmapAccountId: viewAccount,
   };
@@ -3135,7 +3130,7 @@ async function archiveAggregateSelection(passedClient: IJMAPClient, selected: Em
       }
       await client.batchArchiveEmails(
         batch.messages.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
-        archive.originalId || archive.id,
+        jmapIdOf(archive),
         mode,
         mailboxes,
         archive.accountId,
@@ -3584,11 +3579,8 @@ export function emptyFolderMovesToTrash(mailbox: Pick<Mailbox, 'role'>): boolean
 // Plugins can trigger: window.dispatchEvent(new Event('plugin:rerender-fetched-emails'))
 if (typeof window !== 'undefined') {
   window.addEventListener('plugin:rerender-fetched-emails', async () => {
-    const state = useEmailStore.getState();
-    const transformed = await emailHooks.onEmailsFetched.transform(state.emails);
-    useEmailStore.setState({
-      emails: annotateScheduledEmails(transformed, state.scheduledSubmissionByEmailId),
-    });
+    const emails = await prepareFetchedRows(useEmailStore.getState().emails, useEmailStore.getState);
+    useEmailStore.setState({ emails });
   });
 }
 
@@ -4272,10 +4264,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         if (!isCurrentView()) return;
         const hasFilters = !isFilterEmpty(searchFilters);
         const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, 0);
-        const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
+        const enrichedEmails = await prepareFetchedRows(result.emails, get);
         if (!isCurrentView()) return;
         set({
-          emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+          emails: enrichedEmails,
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: crossView || hasFilters || searchQuery ? [] : getMessageListOrderFor(unifiedRole),
@@ -4315,10 +4307,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             ? textFilter(tagQuery)
             : undefined;
         const result = await fetchTagEmails(built, `$label:${selectedKeyword}`, emailsPerPage, 0, order, tagFilter);
-        const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
+        const enrichedEmails = await prepareFetchedRows(result.emails, get);
         if (!isCurrentView()) return;
         set({
-          emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+          emails: enrichedEmails,
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           listOrder: order,
@@ -4447,7 +4439,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         categoryFilter ?? undefined,
         order,
       );
-      const enrichedEmails = await emailHooks.onEmailsFetched.transform(result.emails);
+      const enrichedEmails = await prepareFetchedRows(result.emails, get);
       if (!isCurrentView()) return;
       // Only a plain folder list can be delta-synced; category views filter
       // server-side, and a delta cannot tell which changed rows would match
@@ -4463,7 +4455,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       const threadCounts = threadCountsPatch(enrichedEmails, result.threadCounts, get().threadEmailCounts);
       set({
         ...draftThreadsPatch(result.draftThreads),
-        emails: annotateScheduledEmails(enrichedEmails, get().scheduledSubmissionByEmailId),
+        emails: enrichedEmails,
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         listOrder: order,
@@ -4667,9 +4659,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Deduplicate: the server may return overlapping results if new emails
       // arrived between paginated requests and shifted positions.
       const existingIds = new Set(currentEmails.map(e => e.id));
-      const newEmails = annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId).filter((e: Email) => !existingIds.has(e.id));
+      const newEmails = result.emails.filter((e: Email) => !existingIds.has(e.id));
 
-      const enrichedNewEmails = await emailHooks.onEmailsFetched.transform(newEmails);
+      const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
       if (!isCurrentView()) return;
       const threadCounts = threadCountsPatch(
         enrichedNewEmails, 'threadCounts' in result ? result.threadCounts : undefined, get().threadEmailCounts,
@@ -4907,7 +4899,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
         if (trashMailbox) {
           // Use originalId for shared mailboxes if available
-          const trashId = trashMailbox.originalId || trashMailbox.id;
+          const trashId = jmapIdOf(trashMailbox);
           // So Restore can put it back where it was (lib/trash-origin.ts).
           rememberTrashOrigins([email], mailboxes);
           await effectiveClient.moveToTrash(emailId, trashId, accountId, alsoMarkRead);
@@ -5145,7 +5137,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return await get().crossAccountMoveEmails(
       new Map([[sourceAccountId, [emailId]]]),
       destAccountId,
-      destMailbox!.originalId ?? destMailbox!.id,
+      jmapIdOf(destMailbox!),
       destMailbox!.isShared ? destMailbox!.accountId : undefined,
       sourceMailbox?.isShared ? sourceMailbox.accountId : undefined,
       ...(receipts ? [{ receipts }] : []),
@@ -5313,7 +5305,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     try {
       await resolveActionClient(client).removeEmailsFromMailbox(
         move.emailIds,
-        folder.originalId || folder.id,
+        jmapIdOf(folder),
         folder.isShared ? folder.accountId : undefined,
       );
     } catch (error) {
@@ -5590,7 +5582,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     const viewLogin = state.viewingAccountId ?? auth.activeAccountId;
     // An unstamped message lives in the open folder, which may be a shared one.
     const openFolder = offered.mailboxes.find((mb) => mb.id === state.selectedMailbox);
-    const destJmapId = dest.originalId ?? dest.id;
+    const destJmapId = jmapIdOf(dest);
 
     const added: Email[] = [];
     let addLogin: string | null = null;
@@ -5667,7 +5659,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Without a known source folder only the picked message moves.
       const sourceId = moveSourceMailboxId([email], mailboxes);
       const source = sourceId ? mailboxes.find(mb => mb.id === sourceId) : undefined;
-      const sourceJmapId = source ? (source.originalId || source.id) : null;
+      const sourceJmapId = source ? (jmapIdOf(source)) : null;
       let threadEmailIds = [emailId];
       let restorePoints: EmailRestorePoint[] = [];
       if (sourceJmapId && memberIds.length > 1) {
@@ -5900,10 +5892,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
 
       if (!isCurrentSearch()) return;
-      result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
+      result.emails = await prepareFetchedRows(result.emails, get);
       if (!isCurrentSearch()) return;
       set({
-        emails: annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId),
+        emails: result.emails,
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         // Also here: a fast answer can land before the deferred loading write.
@@ -6046,10 +6038,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
 
       if (!isCurrentSearch()) return;
-      result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
+      result.emails = await prepareFetchedRows(result.emails, get);
       if (!isCurrentSearch()) return;
       set({
-        emails: annotateScheduledEmails(result.emails, get().scheduledSubmissionByEmailId),
+        emails: result.emails,
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         isLoading: false,
@@ -6712,7 +6704,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             failedAccounts++;
             return;
           }
-          const trashId = trashMailbox.originalId || trashMailbox.id;
+          const trashId = jmapIdOf(trashMailbox);
           await acctClient.batchMoveEmails(batch.ids, trashId, jmapIdFor(batch), alsoMarkRead);
           batch.messages.forEach(email => movedKeys.set(emailKeyFor(email), trashMailbox.id));
           batch.ids.forEach(id => deletedIds.add(id));
@@ -6962,8 +6954,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             ? m.accountId === group.accountId || (primaryOwner && !m.accountId && !m.isShared)
             : !m.isShared)
           .map(m => m.isShared ? {
-            ...m, id: `${m.accountId}:${m.originalId || m.id}`,
-            originalId: m.originalId || m.id,
+            ...m, id: `${m.accountId}:${jmapIdOf(m)}`,
+            originalId: jmapIdOf(m),
             parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`)
               ? `${m.accountId}:${m.parentId}` : m.parentId,
           } : m.accountId ? m : { ...m, accountId: group.accountId });
@@ -7003,7 +6995,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         } : m);
         await group.client.batchArchiveEmails(
           group.emails.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
-          archive.originalId || archive.id, mode, jmapMailboxes, group.accountId ?? archive.accountId,
+          jmapIdOf(archive), mode, jmapMailboxes, group.accountId ?? archive.accountId,
         );
         group.emails.forEach(e => group.updatedIds.add(e.id));
       } catch (error) {
@@ -7072,8 +7064,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           ? group.client.getAccountId() === owner
           : !fresh[0]?.isShared;
         const normalized = fresh.filter(m => !owner || !m.accountId || m.accountId === owner).map(m => m.isShared ? {
-          ...m, id: `${m.accountId}:${m.originalId || m.id}`,
-          originalId: m.originalId || m.id,
+          ...m, id: `${m.accountId}:${jmapIdOf(m)}`,
+          originalId: jmapIdOf(m),
           parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? `${m.accountId}:${m.parentId}` : m.parentId,
         } : m);
         set(state => {
@@ -7184,7 +7176,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     if (currentMailbox) {
       get().spamUndoCache.set(emailKey ?? emailId, {
         emailId,
-        originalMailboxId: currentMailbox.originalId || currentMailbox.id,
+        originalMailboxId: jmapIdOf(currentMailbox),
         accountId,
         sourceClientAccountId: email.sourceClientAccountId,
       });
@@ -7271,7 +7263,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         throw new Error('Inbox not found');
       }
 
-      targetMailboxId = inboxMailbox.originalId || inboxMailbox.id;
+      targetMailboxId = jmapIdOf(inboxMailbox);
     }
 
     try {
@@ -7324,7 +7316,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
   // record of where each message came from.
   batchUndoSpam: async (client: IJMAPClient, emailIds: string[]): Promise<boolean> => {
     return await runBatchSpamAction(get, set, client, emailIds, 'inbox', (actionClient, email, accountId, destination) =>
-      actionClient.undoSpam(email.id, destination!.originalId || destination!.id, accountId),
+      actionClient.undoSpam(email.id, jmapIdOf(destination!), accountId),
       (email) => !email.keywords?.$seen,
     );
   },
@@ -7375,15 +7367,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
       if (updated.length > 0) {
         const fresh = await client.getMailboxesByIds(updated, acct);
-        const freshById = new Map(fresh.map((mb) => [mb.originalId ?? mb.id, mb]));
+        const freshById = new Map(fresh.map((mb) => [jmapIdOf(mb), mb]));
         // An updated folder we don't have (or that vanished between the two
         // calls) means the local list is out of step - fall back.
         for (const id of updated) {
-          const known = mailboxes.some((mb) => mb.accountId === acct && (mb.originalId ?? mb.id) === id);
+          const known = mailboxes.some((mb) => mb.accountId === acct && (jmapIdOf(mb)) === id);
           if (!known || !freshById.has(id)) return false;
         }
         mailboxes = mailboxes.map((mb) =>
-          mb.accountId === acct ? (freshById.get(mb.originalId ?? mb.id) ?? mb) : mb,
+          mb.accountId === acct ? (freshById.get(jmapIdOf(mb)) ?? mb) : mb,
         );
         patched = true;
       }
@@ -8565,7 +8557,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         if (trashMailbox) {
           await actionClient.moveMailboxContents(
             jmapMailboxId,
-            trashMailbox.originalId || trashMailbox.id,
+            jmapIdOf(trashMailbox),
             accountId,
             markAsRead,
           );
@@ -8608,7 +8600,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
             if (ownsCounters()) {
               for (const changed of [mailbox, trashMailbox]) {
-                const counts = changed && fresh.find(mb => mb.id === (changed.originalId || changed.id));
+                const counts = changed && fresh.find(mb => mb.id === (jmapIdOf(changed)));
                 if (!changed || !counts) continue;
                 const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
                 updateMailboxes(mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb);
