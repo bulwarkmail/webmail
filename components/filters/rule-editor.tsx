@@ -256,7 +256,10 @@ export function RuleEditor({
   const draft = JSON.stringify([
     name, matchType, conditions, checklist, stopProcessing, enabled, includeSpam, applyTo, periodOn, periodStart, periodEnd,
   ]);
-  const [initialDraft] = useState(draft);
+  // What the choice of a new rule filled in is its starting point, not a change.
+  const [initialDraft, setInitialDraft] = useState(draft);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const dirty = draft !== initialDraft;
   const { confirmDiscard, discardDialog } = useDiscardChanges();
   const { dialogProps: trashDialogProps, confirm: confirmTrash } = useConfirmDialog();
@@ -530,6 +533,7 @@ export function RuleEditor({
     if (step !== "edit" || !focusAfterPick.current) return;
     const target = focusAfterPick.current === "add" ? addActionRef.current : firstValueRef.current;
     focusAfterPick.current = null;
+    setInitialDraft(draftRef.current);
     target?.focus();
   }, [step]);
 

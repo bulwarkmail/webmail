@@ -109,6 +109,23 @@ describe('starting a new rule from what should happen', () => {
     expect(screen.getByLabelText('Condition value')).toHaveValue('Invoice');
   });
 
+  it('closes on Escape right after the choice, with nothing typed, and asks once something was', async () => {
+    const onClose = vi.fn();
+    const { unmount } = render(<RuleEditor mailboxes={[]} onSave={() => {}} onClose={onClose} />);
+    pick('Star mail from someone important');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    unmount();
+
+    render(<RuleEditor mailboxes={[]} onSave={() => {}} onClose={onClose} />);
+    pick('Star mail from someone important');
+    fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'boss@acme.com' } });
+    onClose.mockClear();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(await screen.findByRole('button', { name: 'Discard' })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('offers no forwarding where the server forwards nothing', () => {
     render(<RuleEditor mailboxes={[]} maxRedirects={0} onSave={() => {}} onClose={() => {}} />);
     expect(document.querySelector('[data-intent="forward"]')).toBeNull();
