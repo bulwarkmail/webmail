@@ -152,6 +152,24 @@ describe('PopoutHost', () => {
     expect(JSON.stringify(heard)).not.toContain('Bearer main');
   });
 
+  it('answers nothing, and throws nothing, to a request whose key seals nothing', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      render(<PopoutHost />);
+      await settle();
+      const opener = await createSessionOpener();
+      const { offers: _offers, ...p256 } = opener.publicKey;
+      popout.post({ type: 'session-request', requestId: 'bad', publicKey: { ...p256, x: 'not a coordinate' } });
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(answers()).toEqual([]);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('gives no credentials while the app is locked, to a pop-out that never heard of the lock', async () => {
     render(<PopoutHost />);
     await settle();

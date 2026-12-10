@@ -7,7 +7,7 @@
 
 import { loadXWing, nativeXWing, nobleXWing } from '@/lib/pqc/xwing';
 import { sealerFor } from '@/lib/pqc/seal';
-import { compositeWith, loadCompositeHalves, nativeEd25519, nativeMlDsa65, nobleEd25519, nobleMlDsa65 } from '@/lib/pqc/signature';
+import { compositeForKnownAnswers, loadCompositeHalves, nativeEd25519, nativeMlDsa65, nobleEd25519, nobleMlDsa65 } from '@/lib/pqc/signature';
 import * as popout from '@/lib/popout/sealed';
 import * as popoutBefore from '@/lib/popout/__tests__/fixtures/sealed-before-xwing';
 import * as vault from '@/lib/app-lock/vault';
@@ -44,7 +44,7 @@ const api = {
     native: { mldsa: nativeMlDsa65, ed25519: nativeEd25519 },
     noble: { mldsa: nobleMlDsa65, ed25519: nobleEd25519 },
   },
-  compositeWith,
+  compositeForKnownAnswers,
   popout,
   popoutBefore,
   appLock: { vault, preloadSealing, withVaultLock, withVaultLockIfFree, importLockKey },

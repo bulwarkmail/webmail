@@ -323,7 +323,7 @@ describe('asking a main window for the session', () => {
     const main = openPopoutChannel((message) => {
       if (message.type === 'session-request') {
         void sealFor(message.publicKey, { activeAccountId: 'a', sessions: [] })
-          .then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+          .then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
       }
     });
     await expect(requestWindowSession({}, 1000)).resolves.toEqual({ activeAccountId: 'a', sessions: [] });
@@ -340,7 +340,7 @@ describe('asking a main window for the session', () => {
     const main = openPopoutChannel((message) => {
       if (message.type !== 'session-request') return;
       void sealFor(message.publicKey, { activeAccountId: 'a', sessions: [{ accountId: 'a', authHeader: secret }] })
-        .then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+        .then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
     });
     const answer = await requestWindowSession({ accountId: 'a', rejectedAuthHeader: refused }, 1000);
     expect(answer?.sessions[0].authHeader).toBe(secret);
@@ -354,7 +354,7 @@ describe('asking a main window for the session', () => {
     const { createSessionOpener, sealFor } = await import('@/lib/popout/sealed');
     const asker = await createSessionOpener();
     const other = await createSessionOpener();
-    const sealed = await sealFor(asker.publicKey, { secret: true });
+    const sealed = (await sealFor(asker.publicKey, { secret: true }))!;
     await expect(asker.open(sealed)).resolves.toEqual({ secret: true });
     await expect(other.open(sealed)).rejects.toThrow();
   });

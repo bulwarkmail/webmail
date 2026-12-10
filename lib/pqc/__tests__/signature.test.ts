@@ -7,14 +7,15 @@
 import { describe, expect, it } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeWith, generateCompositeKeyPair, nativeEd25519, signComposite, verifyComposite, verifyEd25519Strict } from '../signature';
+import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeForKnownAnswers, compositeWith, generateCompositeKeyPair, nativeEd25519, signComposite, verifyComposite, verifyEd25519Strict } from '../signature';
 import { SIGNATURE_CONTEXTS, type SignatureContext } from '../ids';
 import { HALVES, NATIVE_ED25519, nativeRequirement } from './implementations';
 
 nativeRequirement();
 
 const MESSAGE = new TextEncoder().encode('bundle bytes');
-const CTX = new TextEncoder().encode(SIGNATURE_CONTEXTS.pluginBundle);
+const CTX = SIGNATURE_CONTEXTS.pluginBundle;
+const CTX_BYTES = new TextEncoder().encode(CTX);
 const SPLIT_KEY = 1952;
 const SPLIT_SIGNATURE = 3309;
 
@@ -31,8 +32,8 @@ describe('across implementations', () => {
         const secretKey = crypto.getRandomValues(new Uint8Array(64));
         const publicKey = await compositeWith(signer.halves).publicKey(secretKey);
         expect(publicKey).toEqual(await compositeWith(verifier.halves).publicKey(secretKey));
-        const signature = await compositeWith(signer.halves).sign(secretKey, MESSAGE, new Uint8Array([7]));
-        expect(await compositeWith(verifier.halves).verify(publicKey, MESSAGE, signature, new Uint8Array([7]))).toBe(true);
+        const signature = await compositeWith(signer.halves).sign(secretKey, MESSAGE, CTX);
+        expect(await compositeWith(verifier.halves).verify(publicKey, MESSAGE, signature, CTX)).toBe(true);
       });
     }
   }
@@ -96,7 +97,7 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refuse
     // A signature over M' with the label of another composite algorithm, made with the same keys.
     const label = new TextEncoder().encode('COMPSIG-MLDSA65-ECDSA-P256-SHA512');
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-512', MESSAGE));
-    const m = new Uint8Array([...new TextEncoder().encode('CompositeAlgorithmSignatures2025'), ...label, CTX.length, ...CTX, ...digest]);
+    const m = new Uint8Array([...new TextEncoder().encode('CompositeAlgorithmSignatures2025'), ...label, CTX_BYTES.length, ...CTX_BYTES, ...digest]);
     const forged = new Uint8Array([
       ...(await halves.mldsa.sign(secretKey.subarray(0, 32), m, label)),
       ...(await halves.ed25519.sign(secretKey.subarray(32), m, new Uint8Array(0))),
@@ -107,7 +108,7 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refuse
   it('another message, another context, another key', async () => {
     const { publicKey, signature } = await keys;
     expect(await scheme.verify(publicKey, new TextEncoder().encode('bundle bytes!'), signature, CTX)).toBe(false);
-    expect(await scheme.verify(publicKey, MESSAGE, signature, new Uint8Array([1]))).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, signature, SIGNATURE_CONTEXTS.licence)).toBe(false);
     const other = await scheme.publicKey(crypto.getRandomValues(new Uint8Array(64)));
     expect(await scheme.verify(other, MESSAGE, signature, CTX)).toBe(false);
   });
@@ -116,7 +117,7 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refuse
     const { publicKey, signature } = await keys;
     expect(await scheme.verify(publicKey, MESSAGE, new Uint8Array([...signature, 0]), CTX)).toBe(false);
     expect(await scheme.verify(new Uint8Array([...publicKey, 0]), MESSAGE, signature, CTX)).toBe(false);
-    expect(await scheme.verify(publicKey, MESSAGE, signature, new Uint8Array(256))).toBe(false);
+    expect(await compositeForKnownAnswers(halves).verify(publicKey, MESSAGE, signature, new Uint8Array(256))).toBe(false);
   });
 });
 
@@ -154,8 +155,15 @@ describe('the loaded implementation', () => {
     }
     // The RFC 10073 layer below with an empty ctx: a valid signature, which no Bulwark caller can ask for.
     const halves = await import('../signature').then((m) => m.loadCompositeHalves());
-    const empty = await compositeWith(halves).sign(secretKey, MESSAGE, new Uint8Array(0));
-    expect(await compositeWith(halves).verify(publicKey, MESSAGE, empty, new Uint8Array(0))).toBe(true);
+    const empty = await compositeForKnownAnswers(halves).sign(secretKey, MESSAGE, new Uint8Array(0));
+    expect(await compositeForKnownAnswers(halves).verify(publicKey, MESSAGE, empty, new Uint8Array(0))).toBe(true);
+    // compositeWith takes the listed contexts only, as the public functions do.
+    const scheme = compositeWith(halves);
+    expect(await scheme.verify(publicKey, MESSAGE, empty, '' as SignatureContext)).toBe(false);
+    expect(await scheme.verify(publicKey, MESSAGE, empty, new Uint8Array(0) as unknown as SignatureContext)).toBe(false);
+    for (const context of ['', 'bulwark-licence-v2', new Uint8Array([7])] as unknown as SignatureContext[]) {
+      await expect(scheme.sign(secretKey, MESSAGE, context)).rejects.toBeInstanceOf(TypeError);
+    }
     expect(await verifyComposite(publicKey, MESSAGE, empty, '' as SignatureContext)).toBe(false);
     for (const context of Object.values(SIGNATURE_CONTEXTS)) expect(await verifyComposite(publicKey, MESSAGE, empty, context)).toBe(false);
   });

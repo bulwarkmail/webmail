@@ -25,7 +25,7 @@ describe('both windows on this build', () => {
     expect(request.offers![0].alg).toBe('xwing');
     expect(atob(request.offers![0].publicKey).length).toBe(1216);
 
-    const answer = overTheChannel(await sealFor(request, CREDENTIALS));
+    const answer = overTheChannel((await sealFor(request, CREDENTIALS))!);
     expect(answer).toMatchObject({ v: 2, alg: 'xwing' });
     expect(JSON.stringify(answer)).not.toContain('very-secret-token');
     expect(await asker.open(answer)).toEqual(CREDENTIALS);
@@ -34,7 +34,7 @@ describe('both windows on this build', () => {
   it('another window\'s request can\'t open the answer', async () => {
     const asker = await createSessionOpener();
     const listener = await createSessionOpener();
-    const answer = await sealFor(asker.publicKey, CREDENTIALS);
+    const answer = (await sealFor(asker.publicKey, CREDENTIALS))!;
     await expect(listener.open(answer)).rejects.toBeDefined();
   });
 
@@ -49,11 +49,19 @@ describe('both windows on this build', () => {
   it('a request whose X-Wing offer was stripped or spoilt gets a P-256 answer it still opens', async () => {
     const asker = await createSessionOpener();
     const { offers: _offers, ...stripped } = asker.publicKey;
-    const plain = await sealFor(stripped, CREDENTIALS);
+    const plain = (await sealFor(stripped, CREDENTIALS))!;
     expect(plain).toMatchObject({ alg: 'p256-aesgcm' });
     expect(await asker.open(plain)).toEqual(CREDENTIALS);
     const spoilt: SessionRequestKey = { ...asker.publicKey, offers: [{ alg: 'xwing', publicKey: 'short' }] };
     expect(await sealFor(spoilt, CREDENTIALS)).toMatchObject({ alg: 'p256-aesgcm' });
+  });
+
+  it('a request with a malformed P-256 key and no usable X-Wing offer gets null, not a throw', async () => {
+    const asker = await createSessionOpener();
+    const broken = { ...asker.publicKey, x: 'not a coordinate', offers: [{ alg: 'xwing', publicKey: 'short' }] } as SessionRequestKey;
+    expect(await sealFor(broken, CREDENTIALS)).toBeNull();
+    const { offers: _offers, ...noOffer } = broken;
+    expect(await sealFor({ ...noOffer, kty: 'nonsense' } as SessionRequestKey, CREDENTIALS)).toBeNull();
   });
 });
 
@@ -66,7 +74,7 @@ describe('an X-Wing offer the answering window can\'t use', () => {
     // 1216 bytes whose ML-KEM half fails the modulus check of FIPS 203 section 7.2.
     const refused = btoa(String.fromCharCode(...new Uint8Array(1216).fill(0xff)));
     for (const publicKey of [tooLong, refused]) {
-      const answer = await sealFor({ ...asker.publicKey, offers: [{ alg: 'xwing', publicKey }] }, CREDENTIALS);
+      const answer = (await sealFor({ ...asker.publicKey, offers: [{ alg: 'xwing', publicKey }] }, CREDENTIALS))!;
       expect(answer).toMatchObject({ alg: 'p256-aesgcm' });
       expect(await asker.open(answer)).toEqual(CREDENTIALS);
     }
@@ -82,7 +90,7 @@ describe('lib/pqc can\'t load in the answering window', () => {
     });
     try {
       const answering = await import('../sealed');
-      const answer = await answering.sealFor(asker.publicKey, CREDENTIALS);
+      const answer = (await answering.sealFor(asker.publicKey, CREDENTIALS))!;
       expect(answer).toMatchObject({ alg: 'p256-aesgcm' });
       expect(await asker.open(answer)).toEqual(CREDENTIALS);
     } finally {
@@ -95,7 +103,7 @@ describe('lib/pqc can\'t load in the answering window', () => {
 describe('a window opened before the deploy asks, one opened after it answers', () => {
   it('the answer is P-256, and the older window opens it', async () => {
     const asker = await before.createSessionOpener();
-    const answer = overTheChannel(await sealFor(overTheChannel(asker.publicKey), CREDENTIALS));
+    const answer = overTheChannel((await sealFor(overTheChannel(asker.publicKey), CREDENTIALS))!);
     expect((answer as { v?: number }).v).toBeUndefined();
     expect(await asker.open(answer as before.SealedAnswer)).toEqual(CREDENTIALS);
   });

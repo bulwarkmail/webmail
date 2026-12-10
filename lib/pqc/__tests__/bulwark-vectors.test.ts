@@ -73,12 +73,12 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('Bulwar
 
   it('derives the public key and verifies the signature under its context', async () => {
     expect(toHex(await scheme.publicKey(hex(v.secretKey)))).toBe(v.publicKey);
-    expect(await scheme.verify(hex(v.publicKey), hex(v.message), hex(v.signature), utf8(v.context))).toBe(true);
+    expect(await scheme.verify(hex(v.publicKey), hex(v.message), hex(v.signature), v.context as SignatureContext)).toBe(true);
   });
 
   it('signs over the representative the file spells out', async () => {
     // The Ed25519 half is deterministic: lib/pqc's must equal the file's, which signs v.representative.
-    const signature = await scheme.sign(hex(v.secretKey), hex(v.message), utf8(v.context));
+    const signature = await scheme.sign(hex(v.secretKey), hex(v.message), v.context as SignatureContext);
     expect(toHex(signature.subarray(3309))).toBe(v.signature.slice(3309 * 2));
   });
 
@@ -87,7 +87,7 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('Bulwar
   });
 
   it.each(v.mustFail.filter((entry) => entry.context !== '' && !entry.context.endsWith('-v2')).map((entry) => [entry.name, entry] as const))('composite must fail: %s', async (_caseName, entry) => {
-    expect(await scheme.verify(hex(entry.publicKey), hex(entry.message), hex(entry.signature), utf8(entry.context))).toBe(false);
+    expect(await scheme.verify(hex(entry.publicKey), hex(entry.message), hex(entry.signature), entry.context as SignatureContext)).toBe(false);
   });
 });
 

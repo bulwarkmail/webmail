@@ -153,9 +153,10 @@ export async function createSessionOpener(): Promise<SessionOpener> {
  * The answering window's side: X-Wing when the request offers it, P-256 for an older window. Also
  * P-256 when lib/pqc can't load here (a chunk gone with a deploy) or the offered key isn't one X-Wing
  * takes: the asking window takes a P-256 answer from an older window anyway, so refusing would only
- * leave it without credentials.
+ * leave it without credentials. Null when neither key seals (a request with a malformed P-256 key
+ * and no X-Wing key that works): that window gets no answer, as a stranger's request wouldn't.
  */
-export async function sealFor(requester: SessionRequestKey, value: unknown): Promise<SealedAnswer> {
+export async function sealFor(requester: SessionRequestKey, value: unknown): Promise<SealedAnswer | null> {
   const xwing = offeredXWing(requester);
   if (xwing) {
     // A key the asking window sent that X-Wing refuses only hurts that window: it gets P-256.
@@ -163,7 +164,7 @@ export async function sealFor(requester: SessionRequestKey, value: unknown): Pro
     if (sealed) return sealed;
   }
   const { offers: _offers, ...jwk } = requester;
-  return sealLegacy(jwk, value);
+  return sealLegacy(jwk, value).catch(() => null);
 }
 
 /** Says which credential the server refused without saying what it is. */

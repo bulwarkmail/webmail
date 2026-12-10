@@ -86,7 +86,7 @@ test("the standards' vectors, on every implementation this browser has", async (
     const tc = composite.tests.find((test: { tcId: string }) => test.tcId === "id-MLDSA65-Ed25519-SHA512");
     const mixes = [pqc.halves.noble, ...(halves.mldsa.implementation === "native" && halves.ed25519.implementation === "native" ? [pqc.halves.native] : [])];
     for (const [index, mix] of mixes.entries()) {
-      const scheme = pqc.compositeWith(mix);
+      const scheme = pqc.compositeForKnownAnswers(mix);
       if (pqc.toHex(await scheme.publicKey(pqc.b64(tc.sk))) !== pqc.toHex(pqc.b64(tc.pk))) out.push(`composite ${index}: public key`);
       if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s), new Uint8Array(0)))) out.push(`composite ${index}: s`);
       if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.sWithContext), pqc.b64(composite.ctx)))) out.push(`composite ${index}: sWithContext`);
@@ -147,8 +147,8 @@ test("native and noble seal for and sign for each other", async ({ page, browser
 
       const secret = crypto.getRandomValues(new Uint8Array(64));
       const message = new TextEncoder().encode("bundle");
-      const signer = pqc.compositeWith(pqc.halves[from]);
-      const verifier = pqc.compositeWith(pqc.halves[to]);
+      const signer = pqc.compositeForKnownAnswers(pqc.halves[from]);
+      const verifier = pqc.compositeForKnownAnswers(pqc.halves[to]);
       const publicKey = await verifier.publicKey(secret);
       if (pqc.toHex(publicKey) !== pqc.toHex(await signer.publicKey(secret))) out.push(`${from} and ${to} derive different public keys`);
       const ctx = new TextEncoder().encode("bulwark-plugin-bundle-v1");
@@ -219,8 +219,27 @@ test("two tabs locking at once keep exactly one copy of each stored value, and e
   }, { tab, round });
   // Odd rounds cross the two stores; the last round (even) seals both with X-Wing.
   const rounds = 13;
+  // After every round: each stored value still has a copy, and no more than one per store.
+  const copies = () => one.evaluate(async () => {
+    const read = (name: string, store: string) => new Promise<Array<{ local?: string }>>((resolve) => {
+      const opened = indexedDB.open(name);
+      opened.onsuccess = () => {
+        const request = opened.result.transaction(store, "readonly").objectStore(store).getAll();
+        request.onsuccess = () => {
+          opened.result.close();
+          resolve(request.result);
+        };
+      };
+    });
+    const rows = [...(await read("bulwark-app-lock", "sealed")), ...(await read("bulwark-app-lock-xwing", "rows"))];
+    return ["notification-center", "contact-storage"].map((key) => rows.filter((row) => row.local === key).length);
+  });
   for (let round = 0; round < rounds; round += 1) {
     await Promise.all([seal(one, "one", round), seal(two, "two", round)]);
+    for (const count of await copies()) {
+      expect(count, `round ${round}`).toBeGreaterThanOrEqual(1);
+      expect(count, `round ${round}`).toBeLessThanOrEqual(2);
+    }
   }
   const opened = await one.evaluate(async (raw) => {
     const { appLock } = window.pqc;
@@ -286,7 +305,7 @@ test("timings at a throttled CPU (printed)", async ({ page, browserName }, testI
         out[`${name} seal (encapsulate + HKDF + AES-GCM)`] = await pqc.time(15, () => sealer.seal(kept.publicKey, "bulwark-popout-seal-v2", plain));
         out[`${name} open (decapsulate + HKDF + AES-GCM)`] = await pqc.time(15, () => recipient.open(box, "bulwark-popout-seal-v2"));
         out[`${name} open from a stored seed`] = await pqc.time(15, async () => (await sealer.recipientFromSeed(kept.seed)).open(box, "bulwark-popout-seal-v2"));
-        const scheme = pqc.compositeWith(pqc.halves[name]);
+        const scheme = pqc.compositeForKnownAnswers(pqc.halves[name]);
         const secret = crypto.getRandomValues(new Uint8Array(64));
         const publicKey = await scheme.publicKey(secret);
         const ctx = new TextEncoder().encode("bulwark-plugin-bundle-v1");
@@ -297,7 +316,7 @@ test("timings at a throttled CPU (printed)", async ({ page, browserName }, testI
       // The window handover as a pop-out runs it with the browser's own choice of implementation.
       out["handover: request keys (P-256 + X-Wing)"] = await pqc.time(15, () => pqc.popout.createSessionOpener());
       const asker = await pqc.popout.createSessionOpener();
-      const answer = await pqc.popout.sealFor(asker.publicKey, { s: "x".repeat(900) });
+      const answer = (await pqc.popout.sealFor(asker.publicKey, { s: "x".repeat(900) }))!;
       out["handover: answer (seal)"] = await pqc.time(15, () => pqc.popout.sealFor(asker.publicKey, { s: "x".repeat(900) }));
       out["handover: open the answer"] = await pqc.time(15, () => asker.open(answer));
       out["before X-Wing, handover: request keys (P-256)"] = await pqc.time(15, () => pqc.popoutBefore.createSessionOpener());

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import mldsaVectors from './fixtures/ml-dsa-65.acvp.json';
 import compositeVectors from './fixtures/mldsa65-ed25519.rfc10073.json';
-import { compositeWith, nativeMlDsa65, nobleMlDsa65 } from '../signature';
+import { compositeForKnownAnswers, nativeMlDsa65, nobleMlDsa65 } from '../signature';
 import { b64, hex, HALVES, NATIVE_MLDSA, nativeRequirement, toHex } from './implementations';
 
 nativeRequirement();
@@ -55,7 +55,7 @@ describe.each(MLDSA_HALVES.map((half) => [half.implementation, half] as const))(
 });
 
 describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('RFC 10073 id-MLDSA65-Ed25519-SHA512, %s', (_name, halves) => {
-  const scheme = compositeWith(halves);
+  const scheme = compositeForKnownAnswers(halves);
 
   it('derives the composite public key from the composite secret key', async () => {
     expect(toHex(await scheme.publicKey(b64(composite.sk)))).toBe(toHex(b64(composite.pk)));

@@ -201,7 +201,12 @@ function isBytes(value: unknown): value is Uint8Array {
 }
 
 /** The composite scheme over given halves. Exported for the tests; callers use the functions below. */
-export function compositeWith(halves: CompositeHalves) {
+/**
+ * The RFC 10073 layer with any context bytes, for the standards' known-answer tests (their vectors
+ * use contexts of their own) and nothing else. Bulwark code signs and verifies through compositeWith,
+ * signComposite and verifyComposite, which take only SIGNATURE_CONTEXTS.
+ */
+export function compositeForKnownAnswers(halves: CompositeHalves) {
   return {
     async publicKey(secretKey: Uint8Array): Promise<Uint8Array> {
       if (!isBytes(secretKey) || secretKey.length !== COMPOSITE_SECRET_KEY_BYTES) throw new Error('A composite secret key is 64 bytes');
@@ -232,6 +237,25 @@ export function compositeWith(halves: CompositeHalves) {
       } catch {
         return false;
       }
+    },
+  };
+}
+
+/**
+ * The composite scheme on these halves, for one of SIGNATURE_CONTEXTS only, like signComposite and
+ * verifyComposite: `sign` throws for any other context, `verify` says false.
+ */
+export function compositeWith(halves: CompositeHalves) {
+  const scheme = compositeForKnownAnswers(halves);
+  return {
+    publicKey: scheme.publicKey,
+    async sign(secretKey: Uint8Array, message: Uint8Array, context: SignatureContext): Promise<Uint8Array> {
+      if (!isSignatureContext(context)) throw new TypeError('A signature needs one of the contexts in SIGNATURE_CONTEXTS');
+      return scheme.sign(secretKey, message, utf8(context));
+    },
+    async verify(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context: SignatureContext): Promise<boolean> {
+      if (!isSignatureContext(context)) return false;
+      return scheme.verify(publicKey, message, signature, utf8(context));
     },
   };
 }
@@ -287,12 +311,12 @@ export async function isAcceptableCompositePublicKey(publicKey: Uint8Array): Pro
 /** Signs for one use. Throws for a context that isn't one of SIGNATURE_CONTEXTS. */
 export async function signComposite(secretKey: Uint8Array, message: Uint8Array, context: SignatureContext): Promise<Uint8Array> {
   if (!isSignatureContext(context)) throw new TypeError('A signature needs one of the contexts in SIGNATURE_CONTEXTS');
-  return compositeWith(await loadCompositeHalves()).sign(secretKey, message, utf8(context));
+  return compositeWith(await loadCompositeHalves()).sign(secretKey, message, context);
 }
 
 /** False for a context that isn't one of SIGNATURE_CONTEXTS, a key that isn't acceptable, and every failure. */
 export async function verifyComposite(publicKey: Uint8Array, message: Uint8Array, signature: Uint8Array, context: SignatureContext): Promise<boolean> {
   if (!isSignatureContext(context)) return false;
   if (!(await isAcceptableCompositePublicKey(publicKey))) return false;
-  return compositeWith(await loadCompositeHalves()).verify(publicKey, message, signature, utf8(context));
+  return compositeWith(await loadCompositeHalves()).verify(publicKey, message, signature, context);
 }
