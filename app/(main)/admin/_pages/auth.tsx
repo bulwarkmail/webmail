@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles } from '@/components/icons';
+import { useConfigEditor } from './use-config-editor';
 import { apiFetch } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
@@ -14,7 +15,6 @@ import { Dialog } from '@/components/ui/dialog';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
-import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigTextItem, ConfigToggleItem, ConfigSelectItem, inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/utils';
@@ -23,22 +23,10 @@ import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { AdminAccountsSection, type AdminAccountServerOption } from './_admin-accounts-section';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
-interface ConfigEntry {
-  // Sensitive keys (sessionSecret, oauthClientSecret) come back with
-  // `value` omitted and `hasValue` set instead - the server never echoes
-  // the raw secret to the client.
-  value?: unknown;
-  source: 'admin' | 'env' | 'default';
-  hasValue?: boolean;
-}
-
-
 export function AuthPage() {
   const nav = useAdminNavText();
-  const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
-  const [edits, setEdits] = useState<Record<string, unknown>>({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const { config, setEdits, loading, saving, hasEdits, reload, handleChange, currentValue, handleSave, handleRevert } =
+    useConfigEditor({ savedText: 'Authentication settings saved.' });
   const setMessage = useAdminFeedback();
   const [configReadOnly, setConfigReadOnly] = useState(false);
 
@@ -47,7 +35,6 @@ export function AuthPage() {
   const [setupSignIn, setSetupSignIn] = useState<{ signedIn: boolean; username?: string } | null>(null);
 
   useEffect(() => {
-    fetchConfig();
     apiFetch('/api/setup/status')
       .then(res => (res.ok ? res.json() : null))
       .then(data => setConfigReadOnly(data?.readOnly === true))
@@ -62,63 +49,6 @@ export function AuthPage() {
     window.addEventListener('focus', checkSignIn);
     return () => window.removeEventListener('focus', checkSignIn);
   }, []);
-
-  // Only the first load shows the skeleton: swapping the page out after a
-  // save would throw away the scroll position.
-  async function fetchConfig() {
-    try {
-      const res = await apiFetch('/api/admin/config');
-      if (!res.ok) throw new Error();
-      setConfig(await res.json());
-    } catch {
-      setMessage({ type: 'error', text: 'Could not load the settings' });
-    }
-    setLoading(false);
-  }
-
-  function handleChange(key: string, value: unknown) {
-    setEdits(prev => withEdit(prev, key, value, config[key]?.value));
-    setMessage(null);
-  }
-
-  function currentValue(key: string): unknown {
-    if (key in edits) return edits[key];
-    return config[key]?.value;
-  }
-
-  async function handleSave() {
-    if (Object.keys(edits).length === 0) return;
-    setSaving(true);
-    setMessage(null);
-
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(edits),
-    });
-
-    if (res.ok) {
-      setMessage({ type: 'success', text: 'Authentication settings saved.' });
-      setEdits({});
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || 'Failed to save' });
-    }
-    setSaving(false);
-  }
-
-  async function handleRevert(key: string) {
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
-      setEdits(prev => { const next = { ...prev }; delete next[key]; return next; });
-      await fetchConfig();
-    }
-  }
 
   const [setupRunning, setSetupRunning] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -188,7 +118,7 @@ export function AuthPage() {
         setMessage({ type: 'success', text: oauthSetupSuccessMessage(data) });
         setEdits({});
         closeSetupDialog();
-        await fetchConfig();
+        await reload();
       } else {
         const detail = data.detail ? ` (${typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail).slice(0, 200)})` : '';
         setMessage({ type: 'error', text: (data.error || 'Setup failed') + detail });
@@ -215,7 +145,6 @@ export function AuthPage() {
     adminAccountServers.push({ url: server.url, label: server.label || server.url });
   }
 
-  const hasEdits = Object.keys(edits).length > 0;
 
   useAdminUnsavedChanges('auth', hasEdits);
 

@@ -75,6 +75,19 @@ describe('admin pages keep their content while reloading', () => {
     expect(screen.getByRole('textbox', { name: 'Application name' })).toBe(name);
   });
 
+  it('settings: a save refused with a page that is not JSON says so and does not keep saving', async () => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') return new Response('<html>Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } });
+      return json(config());
+    });
+    render(<SettingsPage />);
+    const name = await screen.findByRole('textbox', { name: 'Application name' });
+    fireEvent.change(name, { target: { value: 'Mail2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
+    expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+  });
+
   it('branding: the field stays mounted through the reload after a save', async () => {
     const { release } = holdReloads(config);
     render(<BrandingPage />);
