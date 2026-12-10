@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
-import { RecipientsRejectedError, SubmissionQuotaError } from '@/lib/jmap/client';
+import { RecipientsRejectedError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // ─── Heavy component mocks (mirrors composer-reopened-draft-signature.test.tsx) ─

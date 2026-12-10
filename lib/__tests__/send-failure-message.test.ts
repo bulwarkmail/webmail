@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NoLongerScheduledError, RecipientsRejectedError, RescheduleRestoredError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/client';
+import { RescheduleRestoredError } from '../jmap/reschedule-error';
+import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
 import { RequestTimeoutError } from '../jmap/core/errors';
 import { SendCancelledCleanupError, cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast, sendFailureMessage } from '../send-failure-message';
 

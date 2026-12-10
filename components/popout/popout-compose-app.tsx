@@ -15,7 +15,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { secondsUntilSend, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
-import { formatRejectedRecipients } from "@/lib/jmap/client";
+import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { debug } from "@/lib/debug";
 import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { JMAPClient, ScheduleTooLateError, parseHoldLimit } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { ScheduleTooLateError, parseHoldLimit } from '../jmap/email-submission';
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 const SEVEN_DAYS = 7 * 24 * 60 * 60;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSmimeEmail } from '../jmap/client';
+import { isSmimeEmail } from '../jmap/email-submission';
 import type { Email } from '../jmap/types';
 
 // A scheduled message counts as S/MIME only when it is S/MIME as a whole.

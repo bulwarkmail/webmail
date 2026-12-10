@@ -12,7 +12,7 @@ import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { debug } from "@/lib/debug";
 import { refreshRepliedThread } from "@/lib/replied-thread";
-import { formatRejectedRecipients } from "@/lib/jmap/client";
+import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
 import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";

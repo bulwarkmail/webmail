@@ -170,7 +170,7 @@ import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-id
 import { buildReplyRecipients, isSelfSent, ownReplyAddresses } from "@/lib/reply-recipients";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
 import { sendFailureMessage } from "@/lib/send-failure-message";
-import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/client";
+import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { RequestTimeoutError } from "@/lib/jmap/core/errors";
 import {
   rewriteCidImagesForEditor,

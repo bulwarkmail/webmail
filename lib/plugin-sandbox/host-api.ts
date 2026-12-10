@@ -46,7 +46,7 @@ import { apiFetch, getPathPrefix, withBasePath } from '../browser-navigation';
 import { createOAuthState, isPluginSignIn } from '../plugin-oauth';
 import { openPluginSignInInApp } from '../desktop/browser-sign-in';
 import { reportUploadProgress } from '../upload-progress';
-import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/client';
+import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/email-list';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';

@@ -43,7 +43,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore, whenPolicySettled } from '@/stores/policy-store';
 import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
-import { generateMessageId } from '@/lib/jmap/client';
+import { generateMessageId } from '@/lib/jmap/email-submission';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { isNetworkFailure, SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/core/offline';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
