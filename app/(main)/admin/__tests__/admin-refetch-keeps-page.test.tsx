@@ -88,6 +88,19 @@ describe('admin pages keep their content while reloading', () => {
     expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
   });
 
+  it('settings: a save whose request fails says so and does not keep saving', async () => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') throw new TypeError('Failed to fetch');
+      return json(config());
+    });
+    render(<SettingsPage />);
+    const name = await screen.findByRole('textbox', { name: 'Application name' });
+    fireEvent.change(name, { target: { value: 'Mail2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
+    expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+  });
+
   it('branding: the field stays mounted through the reload after a save', async () => {
     const { release } = holdReloads(config);
     render(<BrandingPage />);

@@ -61,30 +61,42 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
     setSaving(true);
     setMessage(null);
 
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(edits),
-    });
+    // Save always ends, also when the request itself fails (offline, a reset
+    // connection) or the error page isn't JSON (a proxy's).
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(edits),
+      });
 
-    if (res.ok) {
-      setMessage({ type: 'success', text: savedText });
-      setEdits({});
-      await reload();
-    } else {
-      // An error page that isn't JSON (a proxy's) must not leave Save spinning.
-      const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || 'Failed to save' });
+      if (res.ok) {
+        setMessage({ type: 'success', text: savedText });
+        setEdits({});
+        await reload();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || 'Failed to save' });
+      }
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to save' });
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function handleRevert(key: string) {
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
+    let res: Response;
+    try {
+      res = await apiFetch('/api/admin/config', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to save' });
+      return;
+    }
     if (res.ok) {
       setEdits((prev) => {
         const next = { ...prev };
