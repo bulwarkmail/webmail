@@ -312,6 +312,32 @@ describe('next and previous', () => {
     expect(openId()).toBe('m1');
   });
 
+  it("the reader's Next and Previous follow rows the list publishes after the message opened", async () => {
+    // The list draws its rows after the page and publishes them then: a new
+    // message, or a conversation unfolded with the reader open, changes the
+    // rows without the page drawing again.
+    useSettingsStore.setState({ disableThreading: false } as never);
+    const m0 = { ...message('m0', 25), threadId: 't-m1' } as Email;
+    useEmailStore.setState({ emails: [message('m1', 30), m0, message('m2', 20)], listRows: null } as never);
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    act(() => {
+      useEmailStore.setState({ listRows: [{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }] } as never);
+    });
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
+    await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m2');
+    // At the end of the list, Next is left out again.
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
+    // m1's row folded away under a header: m2 has no row above it, and Previous goes too.
+    act(() => {
+      useEmailStore.setState({ listRows: [{ key: 'm2', members: ['m2'] }] } as never);
+    });
+    await waitFor(() => expect(seen.viewer?.onNavigatePrev).toBeUndefined());
+  });
+
   it('n opens the next unread message, and says so when none is left', async () => {
     render(<MailApp />);
     await ready();
