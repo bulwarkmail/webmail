@@ -329,6 +329,15 @@ const UNIFIED_LIST_PUSH = {
   },
 };
 
+type ReplyMode = 'reply' | 'replyAll' | 'forward';
+
+/** What plugins are asked before a reply, reply all or forward opens. */
+const REPLY_HOOKS = {
+  reply: { enrich: emailHooks.onBeforeComposeOpenToReply, ask: emailHooks.onBeforeReply, pluginMode: 'reply' },
+  replyAll: { enrich: emailHooks.onBeforeComposeOpenToReplyAll, ask: emailHooks.onBeforeReplyAll, pluginMode: 'reply-all' },
+  forward: { enrich: emailHooks.onBeforeComposeOpenToForward, ask: emailHooks.onBeforeForward, pluginMode: 'forward' },
+} as const;
+
 /** A draft from outside: a mailto:, or a share with files. ParsedMailto stays JSON, for sessionStorage. */
 type DraftRequest = ParsedMailto & { initialFiles?: File[]; unedited?: boolean };
 
@@ -3306,34 +3315,41 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return true;
   };
 
-  const handleReply = async (draftText?: string, email: Email | null = selectedEmail) => {
+  // Reply, Reply all and Forward on `email`: plugins enrich it and may stop
+  // it (REPLY_HOOKS), its quote header is built, then onBeforeCompose has its
+  // say. A reply with no text of its own opens the reply draft saved for the
+  // message instead (compose-p2-6).
+  const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown) => {
     const composerWasOpen = showComposer;
     await closeOpenComposer();
     // Only a string is text to start with: a click event handed on by a
     // button skipped the reply draft (compose-p3-3).
-    if (typeof draftText !== 'string') draftText = undefined;
-    if (!draftText && await resumeReplyDraft(email, composerWasOpen)) return;
+    const text = typeof draftText === 'string' && draftText ? draftText : undefined;
+    if (mode !== 'forward' && !text && await resumeReplyDraft(email, composerWasOpen, mode)) return;
     if (email) {
+      const hooks = REPLY_HOOKS[mode];
       const formerSelected = { ...email };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReply.transform(email);
-      selectEmail(enrichedEmail);
-      const ok = await emailHooks.onBeforeReply.intercept({
+      selectEmail(await hooks.enrich.transform(email));
+      const ok = await hooks.ask.intercept({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
-        mode: 'reply' as const,
+        mode: hooks.pluginMode,
       });
-      if (!ok){ 
+      if (!ok) {
         selectEmail(formerSelected);
         return;
       }
-      await prepareComposerQuoteHeader(email, 'reply');
+      await prepareComposerQuoteHeader(email, mode);
     } else {
       setComposerQuoteHeader(null);
     }
-    await withComposeGate('reply', { source: email, body: draftText || '' }, () => {
-      openFreshComposer('reply', { draftText: draftText || "" });
+    await withComposeGate(mode, { source: email, ...(text ? { body: text } : {}) }, () => {
+      openFreshComposer(mode, { draftText: text });
     });
   };
+  const handleReply = (draftText?: string, email: Email | null = selectedEmail) => openReplyComposer('reply', email, draftText);
+  const handleReplyAll = (draftText?: string, email: Email | null = selectedEmail) => openReplyComposer('replyAll', email, draftText);
+  const handleForward = (email: Email | null = selectedEmail) => openReplyComposer('forward', email);
 
   /**
    * `source`: where the draft lives, given for a message whose send was just
@@ -3780,36 +3796,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
 
-  const handleReplyAll = async (draftText?: string, email: Email | null = selectedEmail) => {
-    const composerWasOpen = showComposer;
-    await closeOpenComposer();
-    // Only a string is text to start with: the reader's Reply all handed on
-    // its click event, which skipped the reply draft (compose-p3-3).
-    if (typeof draftText !== 'string') draftText = undefined;
-    if (!draftText && await resumeReplyDraft(email, composerWasOpen, 'replyAll')) return;
-    if (email) {
-      const formerSelected = { ...email };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToReplyAll.transform(email);
-      selectEmail(enrichedEmail);
-      const ok = await emailHooks.onBeforeReplyAll.intercept({
-        originalEmailId: email.id,
-        originalEmail: emailToReadView(email),
-        mode: 'reply-all' as const,
-      });
-      if (!ok) {
-        selectEmail(formerSelected);
-        return;
-      }
-      await prepareComposerQuoteHeader(email, 'replyAll');
-    } else {
-      setComposerQuoteHeader(null);
-    }
-    const text = typeof draftText === 'string' ? draftText : '';
-    await withComposeGate('replyAll', { source: email, ...(text ? { body: text } : {}) }, () => {
-      openFreshComposer('replyAll', { draftText: text });
-    });
-  };
-
   // A plugin's "reply with this" (api.compose.reply), for the open message only.
   const pluginReplyRef = useRef({ handleReply, handleReplyAll, openId: selectedEmail?.id ?? null });
   pluginReplyRef.current = { handleReply, handleReplyAll, openId: selectedEmail?.id ?? null };
@@ -3872,30 +3858,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   }, [isEmbedded]);
 
   replyHandlersRef.current = { reply: () => void handleReply(), replyAll: () => void handleReplyAll() };
-
-  const handleForward = async (email: Email | null = selectedEmail) => {
-    await closeOpenComposer();
-    if (email) {
-      const formerSelected = { ...email };
-      const enrichedEmail = await emailHooks.onBeforeComposeOpenToForward.transform(email);
-      selectEmail(enrichedEmail);
-      const ok = await emailHooks.onBeforeForward.intercept({
-        originalEmailId: email.id,
-        originalEmail: emailToReadView(email),
-        mode: 'forward' as const,
-      });
-      if (!ok) {
-        selectEmail(formerSelected);
-        return;
-      }
-      await prepareComposerQuoteHeader(email, 'forward');
-    } else {
-      setComposerQuoteHeader(null);
-    }
-    await withComposeGate('forward', { source: email }, () => {
-      openFreshComposer('forward');
-    });
-  };
 
   // Forward the original message as a message/rfc822 attachment instead of
   // inline-quoted text - e.g. for reporting spam to an upstream gateway
