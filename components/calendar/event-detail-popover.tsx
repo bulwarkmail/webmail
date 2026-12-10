@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } fr
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
@@ -295,22 +296,11 @@ export function EventDetailPopover({
     // No Google Maps link while third-party traffic is off (#903).
     return noThirdParty ? null : mapsUrl(action.query);
   }, [locationName, meeting, noThirdParty]);
-  const [locationCopied, setLocationCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-  }, []);
+  const { copied: locationCopied, copy: copyText } = useCopyToClipboard(1500);
+  // A refused copy (insecure context or permission) changes nothing here.
   const copyLocation = useCallback(async () => {
-    if (!locationName) return;
-    try {
-      await navigator.clipboard.writeText(locationName);
-      setLocationCopied(true);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setLocationCopied(false), 1500);
-    } catch {
-      // clipboard refused (insecure context or permission) - nothing to do
-    }
-  }, [locationName]);
+    if (locationName) await copyText(locationName);
+  }, [locationName, copyText]);
 
   const participants = useMemo(
     () => getParticipantList(event, { resolveName: resolveContactName }),

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+
 import { useTranslations } from "next-intl";
 import { Check, Copy } from "@/components/icons";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast-store";
 import { CHIP_BOX_CLASS, CHIP_ICON_CLASS } from "../attachment-chips";
@@ -22,22 +23,11 @@ interface CopyValueChipProps {
 /** A number from a booking or parcel card; a click copies it. Looks like the verification code chip. */
 export function CopyValueChip({ value, copyLabel, copiedMessage, label, className }: CopyValueChipProps) {
   const t = useTranslations("email_viewer.structured_mail");
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { copied, copy: copyText } = useCopyToClipboard();
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      toast.success(copiedMessage);
-    } catch {
-      toast.error(t("copy_failed"));
-    }
+    if (await copyText(value)) toast.success(copiedMessage);
+    else toast.error(t("copy_failed"));
   };
 
   const Icon = copied ? Check : Copy;

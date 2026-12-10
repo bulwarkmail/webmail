@@ -1,6 +1,7 @@
 "use client";
 
 import { freshLoginRequired } from "@/lib/app-lock/sign-out";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -95,7 +96,7 @@ const THEME_OPTIONS = [
 
 function VersionBadge() {
   const t = useTranslations("login.version");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -116,12 +117,7 @@ function VersionBadge() {
   // Stays English: it is pasted into bug reports.
   const versionInfo = `Version: ${APP_VERSION}\nBuild: ${GIT_COMMIT}${banner?.latest ? `\nLatest: ${banner.latest}` : ""}`;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(versionInfo).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
+  const handleCopy = () => void copy(versionInfo);
 
   const isRed = banner?.variant === "red";
   const triggerText = !banner

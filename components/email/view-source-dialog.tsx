@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Copy, Download } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { PaneSpinner } from "@/components/ui/spinner";
-import { toast } from "@/stores/toast-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { formatFileSize } from "@/lib/utils";
 
@@ -59,15 +59,7 @@ export function ViewSourceDialog({ isOpen, onClose, blobId, client, accountId, o
   const text = source.status === "ready" ? source.text : "";
   const truncated = text.length > SOURCE_DISPLAY_LIMIT;
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(tNotifications("source_copied"));
-    } catch (error) {
-      console.error("Failed to copy source:", error);
-      toast.error(t("source_copy_failed"));
-    }
-  };
+  const copy = () => copyWithToast(text, { copied: tNotifications("source_copied"), failed: t("source_copy_failed") });
 
   return (
     <Dialog

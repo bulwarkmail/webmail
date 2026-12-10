@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { copyWithToast } from "@/lib/clipboard";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -1964,23 +1965,13 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   }, [t]);
 
   const handleCopyTitle = useCallback(async (event: CalendarEvent) => {
-    try {
-      await navigator.clipboard.writeText(event.title || "");
-      toast.success(t("notifications.title_copied"));
-    } catch {
-      toast.error(t("notifications.event_error"));
-    }
+    await copyWithToast(event.title || "", { copied: t("notifications.title_copied"), failed: t("notifications.event_error") });
   }, [t]);
 
   const handleCopyMeetingLink = useCallback(async (event: CalendarEvent) => {
     const uri = findMeetingLink(event)?.uri;
     if (!uri) return;
-    try {
-      await navigator.clipboard.writeText(uri);
-      toast.success(t("notifications.link_copied"));
-    } catch {
-      toast.error(t("notifications.event_error"));
-    }
+    await copyWithToast(uri, { copied: t("notifications.link_copied"), failed: t("notifications.event_error") });
   }, [t]);
 
   const handleDeleteContextMenu = useCallback((event: CalendarEvent) => {

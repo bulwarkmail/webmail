@@ -4,12 +4,12 @@ import { useState, useRef, useEffect, useLayoutEffect, type ReactNode, type RefO
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Mail, Phone, Building, ExternalLink, Copy, Send, UserPlus } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { useContactStore, findContactByAddress, getContactNameOnly } from "@/stores/contact-store";
-import { toast } from "@/stores/toast-store";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import type { ContactCard } from "@/lib/jmap/types";
 import { useAddressContextMenu } from "./address-context-menu";
@@ -57,14 +57,7 @@ export function RecipientCard({ name, email, onViewContact, onClose, children, a
     onClose?.();
   };
 
-  const handleCopyEmail = async (addr: string) => {
-    try {
-      await navigator.clipboard.writeText(addr);
-      toast.success(t("copied"));
-    } catch {
-      toast.error(t("copy_failed"));
-    }
-  };
+  const handleCopyEmail = (addr: string) => copyWithToast(addr, { copied: t("copied"), failed: t("copy_failed") });
 
   return (
     <>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
@@ -421,7 +422,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
   // Expiry and allowed addresses are rarely needed, so they wait behind "More options".
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -466,11 +467,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
   };
 
   const handleCopySecret = () => {
-    if (!createdSecret) return;
-    navigator.clipboard.writeText(createdSecret).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    if (createdSecret) void copy(createdSecret);
   };
 
   if (isLoadingAuth) {

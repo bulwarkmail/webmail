@@ -22,6 +22,7 @@ import {
   CheckSquare,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
+import { copyWithToast } from "@/lib/clipboard";
 import { getContactPrimaryEmail } from "@/stores/contact-store";
 import { exportContact, useContactExportBusy } from "./contact-export";
 import { printContact } from "./contact-print";
@@ -120,12 +121,7 @@ export function ContactContextMenu({
 
   const handleCopy = async (value: string) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(t("detail.copied"));
-    } catch {
-      toast.error(t("detail.copy_failed"));
-    }
+    await copyWithToast(value, { copied: t("detail.copied"), failed: t("detail.copy_failed") });
   };
 
   const handleExport = () => {

@@ -2,6 +2,7 @@
 
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { copyWithToast } from "@/lib/clipboard";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, ContactCard, Identity, Mailbox } from "@/lib/jmap/types";
 import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHMENT_TEMPLATE, renamedAttachmentFilename } from "@/lib/download-filename";
@@ -552,14 +553,7 @@ export function ContactSidebarPanel({
   const addresses = contact?.addresses ? Object.values(contact.addresses) : [];
   const notes = contact?.notes ? Object.values(contact.notes) : [];
 
-  const handleCopy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(t('contact_sidebar.copied'));
-    } catch {
-      toast.error(t('contact_sidebar.copy_failed'));
-    }
-  };
+  const handleCopy = (text: string) => copyWithToast(text, { copied: t('contact_sidebar.copied'), failed: t('contact_sidebar.copy_failed') });
 
   return (
     <div className="w-[320px] shrink-0 border-s border-border bg-background flex flex-col h-full animate-in slide-in-from-right-5 duration-200">
