@@ -19,7 +19,8 @@
 
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { Identity, MailboxRights, StateChange } from '@/lib/jmap/types';
+import type { Identity, MailboxRights } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';

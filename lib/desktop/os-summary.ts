@@ -8,7 +8,8 @@
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { contentHiddenFor } from '@/lib/desktop/mail-notifications';
 import type { DesktopOsSummary, DesktopOsTrayMessage } from '@/lib/desktop/types';
-import type { CalendarEvent, Email, Mailbox, StateChange } from '@/lib/jmap/types';
+import type { CalendarEvent, Email, Mailbox } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { addStoreEventListener } from '@/lib/offline/store-events';
 import { subscribePushStateChanges } from '@/lib/push-events';

@@ -2,7 +2,8 @@ import type { ClientFeature, ClientKind, IJMAPClient, KeywordDiscoveryResult, Ke
 import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { FileNameRules } from '@/lib/file-name-rules';
 import type { JmapResponse } from '@/lib/jmap/core/protocol';
-import type { AccountInfo, Attachment, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
+import type { AccountInfo, Attachment, Email, Mailbox, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
+import type { StateChange, AccountStates } from '@/lib/jmap/core/protocol';
 import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';

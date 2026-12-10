@@ -12,7 +12,7 @@
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { NOTE_KEYWORD } from './hidden-folders';

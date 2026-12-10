@@ -697,29 +697,6 @@ export interface CalendarEventNotification extends JmapCalendarEventNotification
 
 export type CalendarEventFilter = JmapCalendarEventFilter;
 
-// JMAP Push Notification Types (RFC 8620 Section 7)
-
-export interface StateChange {
-  '@type': 'StateChange';
-  changed: {
-    [accountId: string]: {
-      Email?: string;
-      Mailbox?: string;
-      Thread?: string;
-      EmailDelivery?: string;
-      EmailSubmission?: string;
-      Identity?: string;
-      ContactCard?: string;
-      AddressBook?: string;
-      Calendar?: string;
-      CalendarEvent?: string;
-      SieveScript?: string;
-      ShareNotification?: string;
-      CalendarEventNotification?: string;
-    };
-  };
-}
-
 /**
  * A ShareNotification (RFC 9670 §3): someone changed this user's rights on
  * one of their collections. `oldRights` null = newly shared, `newRights`
@@ -752,14 +729,6 @@ export interface CollectionChanges {
   updated: string[];
   destroyed: string[];
   updatedProperties: string[] | null;
-}
-
-export interface AccountStates {
-  [accountId: string]: {
-    Email?: string;
-    Mailbox?: string;
-    Thread?: string;
-  };
 }
 
 // JMAP FileNode types (draft-ietf-jmap-filenode / Stalwart implementation)

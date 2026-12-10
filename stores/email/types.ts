@@ -1,4 +1,5 @@
-import type { Email, Mailbox, StateChange, ScheduledEmail, SendEmailResult, UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
+import type { Email, Mailbox, ScheduledEmail, SendEmailResult, UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
+import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { HeldSendCounts } from "@/lib/held-send";
 import type { IJMAPClient, RawSubmissionOptions } from "@/lib/jmap/client-interface";
 import type { MessagePriority } from "@/lib/message-priority";

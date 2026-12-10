@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
-import type { Email, Mailbox, CollectionChanges, StateChange } from '@/lib/jmap/types';
+import type { Email, Mailbox, CollectionChanges } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 /**

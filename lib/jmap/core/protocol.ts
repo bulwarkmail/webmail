@@ -56,11 +56,12 @@ export const MAIL_SHARE_CAPABILITY = 'urn:ietf:params:jmap:mail:share';
 /** A StateChange push object (RFC 8620 section 7.1): the new state of each changed data type, per account. */
 export interface StateChange {
   '@type': 'StateChange';
-  changed: Record<string, Record<string, string>>;
+  /** By account, then by data type name (Email, Mailbox, CalendarEvent ...). */
+  changed: Record<string, Partial<Record<string, string>>>;
 }
 
 /** The last state the client saw of each data type, per account. */
-export type AccountStates = Record<string, Record<string, string>>;
+export type AccountStates = Record<string, Partial<Record<string, string>>>;
 
 /** The `using` list of a request on the given capabilities' data. */
 export function usingCapabilities(...capabilities: string[]): string[] {

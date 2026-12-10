@@ -1,4 +1,4 @@
-import type { StateChange } from "@/lib/jmap/types";
+import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { emailHooks } from "@/lib/plugin-hooks";
