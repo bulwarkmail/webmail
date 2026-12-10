@@ -441,7 +441,8 @@ export function ContactsSidebar({
                     e.stopPropagation();
                     router.push('/settings/contacts');
                   }}
-                  className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-150"
+                  // A mouse gets a 24px button so the header is as tall as Groups'.
+                  className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-150 pointer-fine:size-6 pointer-fine:-my-1"
                 >
                   <Settings className="text-muted-foreground" />
                 </IconButton>
