@@ -89,14 +89,15 @@ const FOLDABLE_GROUPS = [
   { id: "headings", buttons: 2, separators: 1 },
   { id: "table", buttons: 1, separators: 0 },
   { id: "blocks", buttons: 2, separators: 0 },
+  // Last, for a phone: without them the row still had no room for More.
+  { id: "marks", buttons: 2, separators: 0 },
 ] as const;
 type FoldableGroup = (typeof FOLDABLE_GROUPS)[number]["id"];
 /**
- * Always in the row: font size, bold, italic, underline, strikethrough, the
- * two colours, the lists, link, an image's description and More (12), with
- * their 3 separators.
+ * Always in the row: font size, bold, italic, the two colours, the lists,
+ * link, an image's description and More (10), with their 3 separators.
  */
-const FIXED_TOOLBAR = { buttons: 12, separators: 3 };
+const FIXED_TOOLBAR = { buttons: 10, separators: 3 };
 
 /**
  * How many of FOLDABLE_GROUPS go behind "More formatting" for one row of
@@ -1131,6 +1132,17 @@ export function RichTextEditor({
     return null;
   };
 
+  const underlineButton = (
+    <ToolbarButton
+      item="underline"
+      pressed={editor.isActive("underline")}
+      onClick={() => editor.chain().focus().toggleUnderline().run()}
+      title={tToolbar("underline")}
+    >
+      <UnderlineIcon className="w-4 h-4" />
+    </ToolbarButton>
+  );
+
   const onToolbarKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     // Keys inside a popover are the popover's.
@@ -1330,15 +1342,8 @@ export function RichTextEditor({
         >
           <Italic className="w-4 h-4" />
         </ToolbarButton>
-        <ToolbarButton
-          item="underline"
-          pressed={editor.isActive("underline")}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          title={tToolbar("underline")}
-        >
-          <UnderlineIcon className="w-4 h-4" />
-        </ToolbarButton>
-        {!short && <>
+        {short ? underlineButton : place("marks", <>
+        {underlineButton}
         <ToolbarButton
           item="strike"
           pressed={editor.isActive("strike")}
@@ -1347,6 +1352,8 @@ export function RichTextEditor({
         >
           <Strikethrough className="w-4 h-4" />
         </ToolbarButton>
+        </>)}
+        {!short && <>
         <div ref={colorWrapperRef} className="relative">
           <ToolbarButton
             ref={colorButtonRef}
