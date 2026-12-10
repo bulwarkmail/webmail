@@ -10,10 +10,10 @@ import { ALL_HOVER_ACTIONS } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { cn } from '@/lib/utils';
-import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
+import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { MessageListOrderSettings } from './message-list-order-settings';
 import { PrivacyLinkRow } from './privacy-settings';
-import { AlertTriangle, FolderSync, Loader2 } from '@/components/icons';
+import { AlertTriangle, Check, FolderSync, Loader2 } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from '@/lib/plugin-mail-hooks';
 import type { Mailbox } from '@/lib/jmap/types';
@@ -292,48 +292,50 @@ export function MessageListSettings() {
                       : [...hoverActions, action.id];
                     updateSetting('hoverActions', newActions);
                   }}
-                  className={segment(isEnabled)}
+                  aria-pressed={isEnabled}
+                  // Several can be on, so a check mark rather than the solid
+                  // fill of a pick-one choice.
+                  className={cn(
+                    'inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
+                    isEnabled ? 'bg-accent text-accent-foreground font-medium' : 'bg-muted hover:bg-accent text-muted-foreground',
+                  )}
                 >
+                  {isEnabled && <Check className="w-3.5 h-3.5" />}
                   {t(`hover_actions.${action.labelKey}`)}
                 </button>
               );
             })}
           </div>
+        </div>
+        )}
 
-          <div className="pt-2 space-y-2">
-            <label className="text-xs font-medium text-foreground">{t('hover_actions.mode_label')}</label>
-            <div className="flex gap-2">
-              {(['inline', 'floating'] as const).map((mode) => (
+        {/* Where the buttons sit: a row like the others, its control on the right. */}
+        {isFeatureEnabled('hoverActionsConfigEnabled') && (
+          <SettingItem label={t('hover_actions.mode_label')}>
+            <RadioGroup
+              value={hoverActionsMode}
+              onChange={(mode) => updateSetting('hoverActionsMode', mode as 'inline' | 'floating')}
+              options={(['inline', 'floating'] as const).map((mode) => ({ value: mode, label: t(`hover_actions.mode_${mode}`) }))}
+            />
+          </SettingItem>
+        )}
+
+        {isFeatureEnabled('hoverActionsConfigEnabled') && hoverActionsMode === 'floating' && (
+          <SettingItem nested label={t('hover_actions.corner_label')}>
+            <div className="grid grid-cols-2 gap-1.5 w-48">
+              {(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((corner) => (
                 <button
-                  key={mode}
+                  key={corner}
                   type="button"
-                  onClick={() => updateSetting('hoverActionsMode', mode)}
-                  className={segment(hoverActionsMode === mode)}
+                  aria-pressed={hoverActionsCorner === corner}
+                  onClick={() => updateSetting('hoverActionsCorner', corner)}
+                  className={cn(segment(hoverActionsCorner === corner), 'px-2 text-center')}
                 >
-                  {t(`hover_actions.mode_${mode}`)}
+                  {t(`hover_actions.corner_${corner}`)}
                 </button>
               ))}
             </div>
-          </div>
-
-          {hoverActionsMode === 'floating' && (
-            <div className="pt-1 space-y-2">
-              <label className="text-xs font-medium text-foreground">{t('hover_actions.corner_label')}</label>
-              <div className="grid grid-cols-2 gap-2 w-48">
-                {(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((corner) => (
-                  <button
-                    key={corner}
-                    type="button"
-                    onClick={() => updateSetting('hoverActionsCorner', corner)}
-                    className={cn(segment(hoverActionsCorner === corner), 'px-2 text-center')}
-                  >
-                    {t(`hover_actions.corner_${corner}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+          </SettingItem>
         )}
 
         {touchDevice && (
