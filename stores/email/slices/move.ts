@@ -13,6 +13,151 @@ import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from 
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
 import { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
+/** A move or copy of messages into another account (crossAccountMoveEmails). */
+interface AccountTransfer {
+  destAccountId: string;
+  destClient: IJMAPClient;
+  destMailboxId: string;
+  destJmapAccountId: string | undefined;
+  sourceJmapAccountId: string | undefined;
+  keepOriginal: boolean;
+  receipts: CrossAccountMoveReceipt[] | undefined;
+}
+
+/** What a transfer did to the messages of each source. */
+interface TransferOutcome {
+  movedIds: string[];
+  /** `<login>|<JMAP account>#<id>` of each message moved. */
+  movedRows: Set<string>;
+  failures: Array<{ emailId: string; error: string }>;
+}
+
+/**
+ * Moves or copies one message into the destination; resolves with its id
+ * there. Delegated/shared folders: one client reaches both accounts, so a
+ * server-side Email/copy moves the message. A client can't stage a blob in a
+ * *delegated* account (blobNotFound), so the blob copy+import path is only
+ * valid across separate login clients/servers.
+ */
+async function transferEmail(transfer: AccountTransfer, sourceClient: IJMAPClient, emailId: string): Promise<string> {
+  const { destClient, destMailboxId, destJmapAccountId, sourceJmapAccountId, keepOriginal } = transfer;
+  if (sourceClient === destClient) {
+    return sourceClient.copyEmailAcrossAccounts(
+      emailId,
+      sourceJmapAccountId ?? sourceClient.getAccountId(),
+      destJmapAccountId ?? destClient.getAccountId(),
+      destMailboxId,
+      keepOriginal ? { keepOriginal } : undefined,
+    );
+  }
+  // Separate clients (cross-server multi-account): the email, its
+  // blob, and the destroy all live in the owner's JMAP account, not
+  // the source client's primary one.
+  const full = await sourceClient.getEmail(emailId, sourceJmapAccountId);
+  if (!full?.blobId) {
+    throw new Error('Source email has no raw blob to copy');
+  }
+  const blob = await sourceClient.fetchBlob(full.blobId, undefined, undefined, sourceJmapAccountId);
+  // Every keyword, the server's attachment ones included (see
+  // lib/jmap/server-keywords.ts).
+  const keywords: Record<string, boolean> = { ...(full.keywords ?? {}) };
+  // The original date, or the copy sorts as today's mail.
+  const copyId = await destClient.importRawEmail(blob, { [destMailboxId]: true }, keywords, destJmapAccountId, full.receivedAt);
+  if (!keepOriginal) await sourceClient.deleteEmail(emailId, sourceJmapAccountId);
+  return copyId;
+}
+
+/**
+ * Transfers the messages of one source login, all at once. JMAP has no
+ * atomic cross-account move, so a crash mid-flight could leave a duplicate;
+ * the delete on success keeps the source clean in the happy path.
+ */
+async function transferFromSource(transfer: AccountTransfer, sourceAccountId: string, emailIds: string[], outcome: TransferOutcome): Promise<void> {
+  const { destAccountId, destClient, destJmapAccountId, sourceJmapAccountId, receipts } = transfer;
+  const sourceClient = useAuthStore.getState().getClientForAccount(sourceAccountId);
+  if (!sourceClient) {
+    for (const emailId of emailIds) {
+      outcome.failures.push({ emailId, error: 'Source account not connected' });
+    }
+    return;
+  }
+  const results = await Promise.allSettled(emailIds.map(async (emailId) => {
+    const destEmailId = await transferEmail(transfer, sourceClient, emailId);
+    receipts?.push({
+      sourceLogin: sourceAccountId,
+      sourceJmapAccountId: sourceJmapAccountId ?? sourceClient.getAccountId(),
+      sourceEmailId: emailId,
+      destLogin: destAccountId,
+      destJmapAccountId: destJmapAccountId ?? destClient.getAccountId(),
+      destEmailId,
+    });
+    return emailId;
+  }));
+  const sourceAccount = sourceJmapAccountId ?? sourceClient.getAccountId?.();
+  results.forEach((result, i) => {
+    const emailId = emailIds[i];
+    if (result.status === 'fulfilled') {
+      outcome.movedIds.push(emailId);
+      outcome.movedRows.add(`${sourceAccountId}|${sourceAccount ?? ''}#${emailId}`);
+    } else {
+      const err = result.reason;
+      outcome.failures.push({
+        emailId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+}
+
+/**
+ * The list without the moved messages and their stale selection: the rows of
+ * the login and account each left, not every row with its id, which can be
+ * another account's message. Counter accuracy comes from the mailbox refresh.
+ */
+function withoutTransferredRows(state: EmailStore, movedRows: Set<string>): Partial<EmailStore> {
+  const sourceOf = listRowSource(state);
+  const moved = (e: Email) => {
+    const { login, account } = sourceOf(e);
+    return movedRows.has(`${login ?? ''}|${account ?? ''}#${e.id}`);
+  };
+  const selectedEmailKeys = new Set(state.selectedEmailKeys);
+  for (const e of state.emails) if (moved(e)) selectedEmailKeys.delete(emailKeyFor(e));
+  return {
+    emails: state.emails.filter((e) => !moved(e)),
+    selectedEmail: state.selectedEmail && moved(state.selectedEmail) ? null : state.selectedEmail,
+    selectedEmailKeys,
+    isLoading: false,
+  };
+}
+
+/**
+ * Re-reads the folder lists and counters of every login a transfer touched,
+ * in the background so the move feels instant: the counters catch up.
+ */
+function refreshTouchedLogins(logins: Iterable<string>, get: StoreGet): void {
+  const activeAccountId = useAuthStore.getState().activeAccountId;
+  for (const login of new Set(logins)) {
+    const c = useAuthStore.getState().getClientForAccount(login);
+    if (!c) continue;
+    if (login === activeAccountId) {
+      void get().fetchMailboxes(c);
+    } else {
+      void get().fetchAccountMailboxes(c, login);
+    }
+  }
+}
+
+/** The error a transfer with failures reports: the one reason, or how many failed and the first reason. */
+function transferError(failures: TransferOutcome['failures'], keepOriginal: boolean): Error {
+  const first = failures[0];
+  const verb = keepOriginal ? 'copy' : 'move';
+  return new Error(
+    failures.length === 1
+      ? `Failed to ${verb} email: ${first.error}`
+      : `Failed to ${verb} ${failures.length} email(s); first error: ${first.error}`,
+  );
+}
+
 export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'moveToMailboxCrossAware' | 'moveToMailbox' | 'moveEmailsToMailbox' | 'removeFromMailbox' | 'crossAccountMoveEmails' | 'copyEmailsToAccount' | 'copyToFolder' | 'moveThreadToMailbox' | 'restoreEmails' | 'undoMove' | 'batchMoveToMailbox'> {
   return {
     moveToMailboxCrossAware: async (client, emailId, destinationMailboxId, emailKey, receipts): Promise<boolean> => {
@@ -326,135 +471,17 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         if (!destClient) {
           throw new Error('Destination account is not connected');
         }
-
-        const movedIds: string[] = [];
-        // `<login>|<JMAP account>#<id>` of each message moved.
-        const movedRows = new Set<string>();
-        const failures: Array<{ emailId: string; error: string }> = [];
-
+        const transfer: AccountTransfer = { destAccountId, destClient, destMailboxId, destJmapAccountId, sourceJmapAccountId, keepOriginal, receipts };
+        const outcome: TransferOutcome = { movedIds: [], movedRows: new Set(), failures: [] };
         for (const [sourceAccountId, emailIds] of emailIdsBySource.entries()) {
-          const sourceClient = useAuthStore.getState().getClientForAccount(sourceAccountId);
-          if (!sourceClient) {
-            for (const emailId of emailIds) {
-              failures.push({ emailId, error: 'Source account not connected' });
-            }
-            continue;
-          }
-
-          // Fan the per-email copy/import/delete pipeline out in parallel.
-          // JMAP has no atomic cross-account move, so we accept that a crash
-          // mid-flight could leave a duplicate; the delete on success keeps
-          // the source clean in the happy path.
-          const results = await Promise.allSettled(
-            emailIds.map(async (emailId) => {
-              // Delegated/shared folders: one client reaches both accounts, so a
-              // server-side Email/copy moves the message. A client can't stage a
-              // blob in a *delegated* account (blobNotFound), so the blob
-              // copy+import path below is only valid across separate login
-              // clients/servers.
-              const receipt = (destEmailId: string) => receipts?.push({
-                sourceLogin: sourceAccountId,
-                sourceJmapAccountId: sourceJmapAccountId ?? sourceClient.getAccountId(),
-                sourceEmailId: emailId,
-                destLogin: destAccountId,
-                destJmapAccountId: destJmapAccountId ?? destClient.getAccountId(),
-                destEmailId,
-              });
-              if (sourceClient === destClient) {
-                const copyId = await sourceClient.copyEmailAcrossAccounts(
-                  emailId,
-                  sourceJmapAccountId ?? sourceClient.getAccountId(),
-                  destJmapAccountId ?? destClient.getAccountId(),
-                  destMailboxId,
-                  keepOriginal ? { keepOriginal } : undefined,
-                );
-                receipt(copyId);
-                return emailId;
-              }
-              // Separate clients (cross-server multi-account): the email, its
-              // blob, and the destroy all live in the owner's JMAP account, not
-              // the source client's primary one.
-              const full = await sourceClient.getEmail(emailId, sourceJmapAccountId);
-              if (!full?.blobId) {
-                throw new Error('Source email has no raw blob to copy');
-              }
-              const blob = await sourceClient.fetchBlob(full.blobId, undefined, undefined, sourceJmapAccountId);
-              // Every keyword, the server's attachment ones included (see
-              // lib/jmap/server-keywords.ts).
-              const keywords: Record<string, boolean> = { ...(full.keywords ?? {}) };
-              // The original date, or the copy sorts as today's mail.
-              const copyId = await destClient.importRawEmail(blob, { [destMailboxId]: true }, keywords, destJmapAccountId, full.receivedAt);
-              if (!keepOriginal) await sourceClient.deleteEmail(emailId, sourceJmapAccountId);
-              receipt(copyId);
-              return emailId;
-            }),
-          );
-
-          const sourceAccount = sourceJmapAccountId ?? sourceClient.getAccountId?.();
-          results.forEach((outcome, i) => {
-            const emailId = emailIds[i];
-            if (outcome.status === 'fulfilled') {
-              movedIds.push(emailId);
-              movedRows.add(`${sourceAccountId}|${sourceAccount ?? ''}#${emailId}`);
-            } else {
-              const err = outcome.reason;
-              failures.push({
-                emailId,
-                error: err instanceof Error ? err.message : String(err),
-              });
-            }
-          });
+          await transferFromSource(transfer, sourceAccountId, emailIds, outcome);
         }
-
-        // Drop the moved emails from the current view and clear stale selection
-        // entries: the rows of the login and account each left, not every row
-        // with its id, which can be another account's message. Counter accuracy
-        // comes from the mailbox refresh below. A copy leaves the view and the
-        // selection as they are.
+        // A copy leaves the view and the selection as they are.
         if (keepOriginal) setHere({ isLoading: false });
-        else setHere((state) => {
-          const sourceOf = listRowSource(state);
-          const moved = (e: Email) => {
-            const { login, account } = sourceOf(e);
-            return movedRows.has(`${login ?? ''}|${account ?? ''}#${e.id}`);
-          };
-          return {
-            emails: state.emails.filter((e) => !moved(e)),
-            selectedEmail: state.selectedEmail && moved(state.selectedEmail) ? null : state.selectedEmail,
-            selectedEmailKeys: (() => {
-              const next = new Set(state.selectedEmailKeys);
-              for (const e of state.emails) if (moved(e)) next.delete(emailKeyFor(e));
-              return next;
-            })(),
-            isLoading: false,
-          };
-        });
-
-        // Refresh mailbox folder lists/counters for every account we touched.
-        // Background-only so the move feels instant - counters will catch up.
-        const activeAccountId = useAuthStore.getState().activeAccountId;
-        const touched = new Set<string>(keepOriginal ? [destAccountId] : [destAccountId, ...emailIdsBySource.keys()]);
-        for (const acctId of touched) {
-          const c = useAuthStore.getState().getClientForAccount(acctId);
-          if (!c) continue;
-          if (acctId === activeAccountId) {
-            void get().fetchMailboxes(c);
-          } else {
-            void get().fetchAccountMailboxes(c, acctId);
-          }
-        }
-
-        if (move && movedIds.length > 0) emitEmailMove({ ...move, emailIds: movedIds }, hookMailboxes);
-
-        if (failures.length > 0) {
-          const first = failures[0];
-          const verb = keepOriginal ? 'copy' : 'move';
-          throw new Error(
-            failures.length === 1
-              ? `Failed to ${verb} email: ${first.error}`
-              : `Failed to ${verb} ${failures.length} email(s); first error: ${first.error}`,
-          );
-        }
+        else setHere((state) => withoutTransferredRows(state, outcome.movedRows));
+        refreshTouchedLogins(keepOriginal ? [destAccountId] : [destAccountId, ...emailIdsBySource.keys()], get);
+        if (move && outcome.movedIds.length > 0) emitEmailMove({ ...move, emailIds: outcome.movedIds }, hookMailboxes);
+        if (outcome.failures.length > 0) throw transferError(outcome.failures, keepOriginal);
       } catch (error) {
         setHere({
           isLoading: false,
