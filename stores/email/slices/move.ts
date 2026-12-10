@@ -13,7 +13,7 @@ import type { SourceActionContext} from "@/stores/email/routing";
 import { MoveFolderUnavailableError, inAccountFolder, isAggregateListView, listRowSource, moveFoldersFor, resolveActionClient, resolveActionMailboxes, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders } from "@/stores/email/routing";
 import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
-import type { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { BatchActionTarget, CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** A move or copy of messages into another account (crossAccountMoveEmails). */
 interface AccountTransfer {
@@ -158,6 +158,49 @@ function transferError(failures: TransferOutcome['failures'], keepOriginal: bool
       ? `Failed to ${verb} email: ${first.error}`
       : `Failed to ${verb} ${failures.length} email(s); first error: ${first.error}`,
   );
+}
+
+/**
+ * Moves a selection of an aggregate view. Only messages in the folder's own
+ * login and account change folders in place; the others are moved across
+ * accounts (moveSourceBatches). What could not be moved stays listed and
+ * selected, and so does a selected row found neither listed nor in an
+ * expanded thread (`unknown`, resolveSelectionRows). The folder is one of the
+ * selection's own login (moveFoldersFor): a selection of several logins moves
+ * nothing. Resolves with the ids not moved and the error to show.
+ */
+async function moveAggregateSelection(client: IJMAPClient, rows: Email[], unknown: string[], toMailboxId: string, receipts?: CrossAccountMoveReceipt[]): Promise<{ notMoved: Set<string>; error: string | null }> {
+  const offered = moveFoldersFor(rows);
+  if (offered.unavailable || !offered.mailboxes.some((mb) => mb.id === toMailboxId)) {
+    throw new MoveFolderUnavailableError(offered.unavailable ?? 'not_connected');
+  }
+  const failures = await moveRowsToMailbox(rows, resolveMoveDestination(client, toMailboxId, offered.login), client, receipts);
+  const notMoved = new Set<string>();
+  for (const failure of failures) failure.ids.forEach(id => notMoved.add(id));
+  failures.push(...notFoundFailures(unknown));
+  return { notMoved, error: failures.length > 0 ? batchFailureMessage(failures, 'move') : null };
+}
+
+/**
+ * The move request of a folder view, or of messages a caller names
+ * (`target`): those need not be loaded, so the list's source stamps cannot
+ * route them; the caller names the account and the destination's JMAP id.
+ * Otherwise to the viewed shared or group account (if any), through the
+ * active client, with the destination's bare owner id (`originalId`), as
+ * shared folders use namespaced store ids.
+ */
+async function writeFolderMove(get: StoreGet, client: IJMAPClient, target: BatchActionTarget | undefined, emailIds: string[], toMailboxId: string): Promise<void> {
+  if (target) {
+    await target.client.batchMoveEmails(emailIds, toMailboxId, target.accountId);
+    return;
+  }
+  const viewAccountId = resolveViewAccountId();
+  const destMailbox = resolveActionMailboxes().find(mb => mb.id === toMailboxId);
+  // Another login browsed: the folder is one of its own, or the move is
+  // refused (its list not loaded); the bare id names another folder.
+  if (!destMailbox && get().viewingAccountId) throw new MoveFolderUnavailableError('not_connected');
+  const jmapDestId = destMailbox?.originalId || toMailboxId;
+  await resolveActionClient(client).batchMoveEmails(emailIds, jmapDestId, viewAccountId);
 }
 
 export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'moveToMailboxCrossAware' | 'moveToMailbox' | 'moveEmailsToMailbox' | 'removeFromMailbox' | 'crossAccountMoveEmails' | 'copyEmailsToAccount' | 'copyToFolder' | 'moveThreadToMailbox' | 'restoreEmails' | 'undoMove' | 'batchMoveToMailbox'> {
@@ -819,38 +862,11 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const notMoved = new Set<string>();
 
         if (!target && isAggregateListView()) {
-          // Only messages in the folder's own login and account change folders
-          // in place; the others are moved across accounts (moveSourceBatches).
-          // What could not be moved stays listed and selected, and so does a
-          // selected row found neither listed nor in an expanded thread
-          // (resolveSelectionRows). The folder is one of the selection's own
-          // login (moveFoldersFor): a selection of several logins moves nothing.
-          const offered = moveFoldersFor(selectedEmails);
-          if (offered.unavailable || !offered.mailboxes.some((mb) => mb.id === toMailboxId)) {
-            throw new MoveFolderUnavailableError(offered.unavailable ?? 'not_connected');
-          }
-          const failures = await moveRowsToMailbox(selectedEmails, resolveMoveDestination(client, toMailboxId, offered.login), client, receipts);
-          for (const failure of failures) failure.ids.forEach(id => notMoved.add(id));
-          failures.push(...notFoundFailures(selection?.unknown ?? []));
-          setHere({ isLoading: false, error: failures.length > 0 ? batchFailureMessage(failures, 'move') : null });
+          const outcome = await moveAggregateSelection(client, selectedEmails, selection?.unknown ?? [], toMailboxId, receipts);
+          outcome.notMoved.forEach(id => notMoved.add(id));
+          setHere({ isLoading: false, error: outcome.error });
         } else {
-          if (target) {
-            // Messages named by the caller need not be loaded, so the list's
-            // source stamps cannot route them; the caller names the account and
-            // the destination's JMAP id.
-            await target.client.batchMoveEmails(emailIdsArray, toMailboxId, target.accountId);
-          } else {
-            // Non-unified: route to the viewed shared/group account (if any), reached
-            // through the active client. Resolve the destination to its bare owner id
-            // (`originalId`) since shared folders use namespaced store ids.
-            const viewAccountId = resolveViewAccountId();
-            const destMailbox = resolveActionMailboxes().find(mb => mb.id === toMailboxId);
-            // Another login browsed: the folder is one of its own, or the move
-            // is refused (its list not loaded); the bare id names another folder.
-            if (!destMailbox && get().viewingAccountId) throw new MoveFolderUnavailableError('not_connected');
-            const jmapDestId = destMailbox?.originalId || toMailboxId;
-            await resolveActionClient(client).batchMoveEmails(emailIdsArray, jmapDestId, viewAccountId);
-          }
+          await writeFolderMove(get, client, target, emailIdsArray, toMailboxId);
 
           // Update local state - remove from current view since they moved
           const moved = (e: Email) => (targetIds ? targetIds.has(e.id) : selectedEmailKeys.has(emailKeyFor(e)));
