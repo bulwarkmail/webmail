@@ -2178,17 +2178,27 @@ export function EmailComposer({
   // unmount revoke that ownership even if a plugin is already awaiting I/O.
   const autocompleteRequestRef = useRef<{ query: string; field: 'to' | 'cc' | 'bcc' } | null>(null);
   const serverSearchRef = useRef<{ pending: boolean } | null>(null);
-  // The From address sending would use (see draftSender), and the shared
-  // account it would go out from, resolved as sendEmail does. Suggestions
-  // then also offer the people that shared mailbox has written to;
-  // undefined for the user's own account.
-  const sendFromEmail = (fromOverrideEnabled && fromOverrideEmail.trim())
-    ? fromOverrideEmail.trim()
-    : currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
+  // The From a save or a send writes. A From override the user typed becomes
+  // the header From (and the MIME builder's From in the S/MIME path) and is
+  // asked for as the SMTP envelope MAIL FROM too, so the Return-Path doesn't
+  // reveal the identity's address (#1009); a server that only accepts the
+  // identity's own address there gets that instead, and the From row says so
+  // before sending. Else the identity's address, with its sub-address tag.
+  const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
+  const sender: { fromEmail?: string; fromName?: string; envelopeMailFrom?: string } = overrideActive
+    ? { fromEmail: fromOverrideEmail.trim(), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: fromOverrideEmail.trim() }
+    : {
+        fromEmail: currentIdentity?.email
+          ? subAddressTag
+            ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
+            : currentIdentity.email
+          : undefined,
+        fromName: currentIdentity?.name || undefined,
+      };
+  // The shared account that From would go out from, resolved as sendEmail
+  // does. Suggestions then also offer the people that shared mailbox has
+  // written to; undefined for the user's own account.
+  const sendFromEmail = sender.fromEmail;
   const [resolvedSendAccount, setResolvedSendAccount] = useState<{
     client: IJMAPClient; fromEmail: string | undefined; accountId: string | undefined;
   } | null>(null);
@@ -3159,29 +3169,12 @@ export function EmailComposer({
     return { uploadedAttachments: draftAttachments(attachmentSources), draftHtmlBody, draftTextBody };
   };
 
-  // Get the selected identity or primary identity
-  // Generate sub-addressed email if tag is set
-  const draftSender = () => {
-    const identityFromEmail = currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
-    const fromEmail = (fromOverrideEnabled && fromOverrideEmail.trim())
-      ? fromOverrideEmail.trim()
-      : identityFromEmail;
-    const fromName = (fromOverrideEnabled && fromOverrideEmail.trim())
-      ? (fromOverrideName.trim() || undefined)
-      : (currentIdentity?.name || undefined);
-    return { fromEmail, fromName };
-  };
-
   // The save below, for another window to make as this one closes. Null with nothing to save.
   rescueRequestRef.current = () => {
     const { toAddresses, ccAddresses, bccAddresses } = draftRecipients();
     if (!draftHasContent(toAddresses)) return null;
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent();
-    const { fromEmail, fromName } = draftSender();
+    const { fromEmail, fromName } = sender;
     const login = loginFor(currentIdentityParts.localAccountId);
     const previousLogin = draftLocalAccountIdRef.current;
     // A version saved through another login can't be replaced from this one.
@@ -3225,7 +3218,7 @@ export function EmailComposer({
 
     const attachmentSources = draftAttachmentSources();
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent(attachmentSources);
-    const { fromEmail, fromName } = draftSender();
+    const { fromEmail, fromName } = sender;
 
     // Create a hash of current data to compare with last saved. Hashing the
     // composed bodies (not the raw editor body) means a signature that changed
@@ -4330,22 +4323,7 @@ export function EmailComposer({
       finalDraftId = draftIdRef.current;
     }
 
-    const identityFromEmail = currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
-    // When the user has typed a From override, that becomes the header From
-    // (and MIME-builder From in the S/MIME path) and is asked for as the SMTP
-    // envelope MAIL FROM too, so the Return-Path doesn't reveal the identity's
-    // address (#1009). A server that only accepts the identity's own address
-    // there gets that instead; the From row says so before sending.
-    const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
-    const fromEmail = overrideActive ? fromOverrideEmail.trim() : identityFromEmail;
-    const fromName = overrideActive
-      ? (fromOverrideName.trim() || undefined)
-      : (currentIdentity?.name || undefined);
-    const envelopeMailFrom = overrideActive ? fromEmail : undefined;
+    const { fromEmail, fromName, envelopeMailFrom } = sender;
 
     // Body is already HTML from the rich text editor (or plain text in plain
     // text mode). Where the signature is already part of it (compose mode,
