@@ -44,7 +44,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
     >
       <SettingItem
         label="Out-of-office blocks the calendar"
-        description="Locked, users see the choice as set by the organisation."
+        description="Always and Never take the choice away from users."
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <select
