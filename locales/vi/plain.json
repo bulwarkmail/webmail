@@ -111,10 +111,6 @@
     "copy_failed": "Không thể sao chép. Hãy thử lại.",
     "move_error": "Không thể di chuyển các thư vào thư mục này. Hãy thử lại.",
     "tag_failed": "Không thể thêm nhãn. Hãy thử lại.",
-    "identity_create_failed": "Không thể thêm địa chỉ người gửi: {error}",
-    "identity_update_failed": "Không thể thay đổi địa chỉ người gửi: {error}",
-    "identity_delete_failed": "Không thể xóa địa chỉ người gửi: {error}",
-    "identity_unauthorized": "Bạn không được phép gửi thư từ địa chỉ email này. Hãy liên hệ quản trị viên nếu cần sử dụng địa chỉ này.",
     "vacation_save_failed": "Không thể lưu thư trả lời tự động của bạn. Hãy thử lại.",
     "filters_save_failed": "Không thể lưu các quy tắc lọc của bạn. Hãy thử lại.",
     "export_email_error": "Không thể lưu thư thành tệp. Hãy thử lại.",
@@ -178,8 +174,6 @@
       },
       "show_folder_total_count": {
         "description": "Hiển thị tổng số thư trong thư mục hoặc thẻ bên cạnh số thư chưa đọc."
-      },
-      "favicon_unread_badge": {
       },
       "show_shared_mail_accounts": {
         "description": "Hiển thị thư mục của các hộp thư được chia sẻ với bạn trong mục Đã chia sẻ của danh sách thư mục. Tắt để ẩn tất cả hoặc ẩn từng tài khoản bên dưới. Lịch và danh bạ của các tài khoản đó vẫn được giữ lại."
@@ -482,11 +476,6 @@
       }
     },
     "identities": {
-      "description": "Các địa chỉ email bạn có thể dùng để gửi thư",
-      "identities_count": {
-        "label": "Địa chỉ người gửi của bạn",
-        "description": "Các địa chỉ bạn có thể dùng để gửi thư"
-      },
       "sub_addressing": {
         "label": "Địa chỉ có thẻ",
         "description": "Thêm thẻ vào địa chỉ, như user+shop@domain.com. Thư gửi đến địa chỉ đó vẫn đến hộp thư của bạn và bạn có thể sắp xếp theo thẻ."
@@ -631,7 +620,6 @@
       "header_name": "Tên trường tiêu đề",
       "opaque_warning": "Các quy tắc này đã được thay đổi trong ứng dụng khác. Tại đây, bạn chỉ có thể chỉnh sửa chúng bằng mã.",
       "open_sieve_editor": "Chỉnh sửa quy tắc bằng mã (Sieve)",
-      "expanded_view_description": "Hiển thị từng quy tắc với đầy đủ điều kiện và thao tác",
       "reset_warning": "Thao tác này xóa tất cả quy tắc hiện tại để bạn bắt đầu lại từ đầu.",
       "validation_empty_conditions": "Thêm ít nhất một điều kiện và điền giá trị",
       "validation_empty_actions": "Thêm ít nhất một thao tác",
@@ -687,15 +675,8 @@
     "settings_error_description": "Không thể tải cài đặt của bạn. Các thay đổi bạn thực hiện lúc này có thể không được lưu."
   },
   "identities": {
-    "delete_confirm": "Xóa địa chỉ người gửi này? Bạn không thể hoàn tác.",
-    "cannot_delete": "Bạn không thể xóa địa chỉ người gửi này",
     "validation_errors": {
       "invalid_emails": "Các địa chỉ email sau không đúng: {emails}"
-    },
-    "form": {
-      "email_invalid": "Nhập địa chỉ email hợp lệ",
-      "email_immutable": "Bạn không thể thay đổi địa chỉ email sau khi thêm",
-      "signature_byte_limit_reached": "Chữ ký quá dài đối với máy chủ"
     },
     "sub_address": {
       "invalid_tag": "Chỉ dùng chữ cái, chữ số và dấu gạch ngang (-) trong thẻ"

@@ -111,10 +111,6 @@
     "copy_failed": "Could not copy. Try again.",
     "move_error": "The messages could not be moved to this folder. Try again.",
     "tag_failed": "The label could not be added. Try again.",
-    "identity_create_failed": "The sender address could not be added: {error}",
-    "identity_update_failed": "The sender address could not be changed: {error}",
-    "identity_delete_failed": "The sender address could not be deleted: {error}",
-    "identity_unauthorized": "You are not allowed to send from this email address. Ask your administrator if you need it.",
     "vacation_save_failed": "Your automatic reply could not be saved. Try again.",
     "filters_save_failed": "Your filter rules could not be saved. Try again.",
     "export_email_error": "The message could not be saved as a file. Try again.",
@@ -178,8 +174,6 @@
       },
       "show_folder_total_count": {
         "description": "Show how many messages a folder or tag has in total, next to the number of unread ones."
-      },
-      "favicon_unread_badge": {
       },
       "show_shared_mail_accounts": {
         "description": "Show the folders of mailboxes that others share with you, under Shared in the folder list. Turn this off to hide them all, or hide single accounts below. Their calendars and contacts stay."
@@ -482,11 +476,6 @@
       }
     },
     "identities": {
-      "description": "The email addresses you can send from",
-      "identities_count": {
-        "label": "Your sender addresses",
-        "description": "Addresses you can send mail from"
-      },
       "sub_addressing": {
         "label": "Addresses with a tag",
         "description": "Add a tag to your address, like user+shop@domain.com. Mail to it still reaches you, and you can sort it by the tag."
@@ -631,7 +620,6 @@
       "header_name": "Name of the header line",
       "opaque_warning": "These rules were changed in another app. You can only edit them here as code.",
       "open_sieve_editor": "Edit rules as code (Sieve)",
-      "expanded_view_description": "Show each rule with all its conditions and actions",
       "reset_warning": "This deletes all your current rules and starts again with none.",
       "validation_empty_conditions": "Add at least one condition and fill in its value",
       "validation_empty_actions": "Add at least one action",
@@ -687,15 +675,8 @@
     "settings_error_description": "Your settings could not be loaded. Changes you make now may not be saved."
   },
   "identities": {
-    "delete_confirm": "Delete this sender address? You can't undo this.",
-    "cannot_delete": "You can't delete this sender address",
     "validation_errors": {
       "invalid_emails": "These email addresses are not correct: {emails}"
-    },
-    "form": {
-      "email_invalid": "Enter a correct email address",
-      "email_immutable": "You can't change the email address after you add it",
-      "signature_byte_limit_reached": "The signature is too long for the server"
     },
     "sub_address": {
       "invalid_tag": "Use only letters, numbers and dashes (-) in the tag"

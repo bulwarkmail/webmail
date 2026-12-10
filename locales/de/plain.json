@@ -110,10 +110,6 @@
     "copy_failed": "Kopieren hat nicht geklappt. Versuchen Sie es noch einmal.",
     "move_error": "Die E-Mails konnten nicht in diesen Ordner verschoben werden. Versuchen Sie es noch einmal.",
     "tag_failed": "Das Label konnte nicht hinzugefügt werden. Versuchen Sie es noch einmal.",
-    "identity_create_failed": "Die Absenderadresse konnte nicht hinzugefügt werden: {error}",
-    "identity_update_failed": "Die Absenderadresse konnte nicht geändert werden: {error}",
-    "identity_delete_failed": "Die Absenderadresse konnte nicht gelöscht werden: {error}",
-    "identity_unauthorized": "Sie dürfen von dieser E-Mail-Adresse nicht senden. Fragen Sie Ihre Administration, wenn Sie sie brauchen.",
     "vacation_save_failed": "Ihre automatische Antwort konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
     "filters_save_failed": "Ihre Filterregeln konnten nicht gespeichert werden. Versuchen Sie es noch einmal.",
     "export_email_error": "Die E-Mail konnte nicht als Datei gespeichert werden. Versuchen Sie es noch einmal.",
@@ -177,8 +173,6 @@
       },
       "show_folder_total_count": {
         "description": "Zeigen, wie viele E-Mails ein Ordner oder Label insgesamt hat, neben der Zahl der ungelesenen."
-      },
-      "favicon_unread_badge": {
       },
       "show_shared_mail_accounts": {
         "description": "Die Ordner von Postfächern, die andere mit Ihnen teilen, in der Ordnerliste unter „Geteilt“ zeigen. Schalten Sie das aus, um alle auszublenden, oder blenden Sie unten einzelne Konten aus. Kalender und Kontakte bleiben."
@@ -480,11 +474,6 @@
       }
     },
     "identities": {
-      "description": "Die E-Mail-Adressen, von denen Sie senden können",
-      "identities_count": {
-        "label": "Ihre Absenderadressen",
-        "description": "Adressen, von denen Sie E-Mails senden können"
-      },
       "sub_addressing": {
         "label": "Adressen mit Stichwort",
         "description": "Hängen Sie ein Stichwort an Ihre Adresse, etwa user+shop@domain.com. E-Mails daran kommen trotzdem bei Ihnen an, und Sie können sie nach dem Stichwort sortieren."
@@ -627,7 +616,6 @@
       "header_name": "Name der Kopfzeile",
       "opaque_warning": "Diese Regeln wurden in einer anderen App geändert. Sie können sie hier nur als Code bearbeiten.",
       "open_sieve_editor": "Regeln als Code bearbeiten (Sieve)",
-      "expanded_view_description": "Jede Regel mit allen Bedingungen und Aktionen zeigen",
       "reset_warning": "Damit werden alle Ihre jetzigen Regeln gelöscht und Sie fangen ohne Regeln neu an.",
       "validation_empty_conditions": "Fügen Sie mindestens eine Bedingung hinzu und füllen Sie ihren Wert aus",
       "validation_empty_actions": "Fügen Sie mindestens eine Aktion hinzu",
@@ -682,15 +670,8 @@
     "settings_error_description": "Ihre Einstellungen konnten nicht geladen werden. Was Sie jetzt ändern, wird vielleicht nicht gespeichert."
   },
   "identities": {
-    "delete_confirm": "Diese Absenderadresse löschen? Das können Sie nicht rückgängig machen.",
-    "cannot_delete": "Diese Absenderadresse können Sie nicht löschen",
     "validation_errors": {
       "invalid_emails": "Diese E-Mail-Adressen sind nicht richtig: {emails}"
-    },
-    "form": {
-      "email_invalid": "Geben Sie eine richtige E-Mail-Adresse ein",
-      "email_immutable": "Die E-Mail-Adresse können Sie nach dem Hinzufügen nicht mehr ändern",
-      "signature_byte_limit_reached": "Die Signatur ist zu lang für den Server"
     },
     "sub_address": {
       "invalid_tag": "Verwenden Sie im Stichwort nur Buchstaben, Ziffern und Bindestriche (-)"
