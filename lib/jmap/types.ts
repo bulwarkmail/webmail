@@ -1,5 +1,6 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
+import type { JmapFileNode, JmapFileNodeFilter, JmapFileNodeRights, JmapFileNodeType } from './core/files';
 import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapCalendarVirtualLocation, JmapTask } from './core/calendars';
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
@@ -763,30 +764,9 @@ export interface AccountStates {
 
 // JMAP FileNode types (draft-ietf-jmap-filenode / Stalwart implementation)
 
-export type FileNodeType = 'file' | 'directory' | 'symlink';
+export type FileNodeType = JmapFileNodeType;
 
-export interface FileNode {
-  id: string;
-  parentId: string | null;
-  name: string;
-  type: string; // "d" for directory, MIME type for files
-  // Returned by Stalwart 0.16.6+; 1.0 adds symlinks. Read it through
-  // fileNodeKind(), and never send it in FileNode/set.
-  nodeType?: FileNodeType;
-  blobId: string | null;
-  size: number;
-  created: string;
-  // Last content/metadata change, server-maintained. The property is named
-  // `modified` in draft-ietf-jmap-filenode and in Stalwart - there is no
-  // `updated` on a FileNode. Asking for the wrong name silently yields
-  // undefined, which made the UI show the creation date forever (#700).
-  modified: string;
-  // JMAP Sharing (RFC 9670). Populated only when the server advertises the
-  // filenode capability and the properties are explicitly requested. A node is
-  // shared-out when `shareWith` has entries; `myRights` describes what the
-  // viewer may do (always full rights on owned nodes).
-  myRights?: FileNodeRights;
-  shareWith?: Record<string, FileNodeRights> | null;
+export interface FileNode extends JmapFileNode {
   // True when this node was fetched from another principal's account that was
   // shared with the logged-in user (mirrors Calendar.isShared / AddressBook.isShared).
   isShared?: boolean;
@@ -803,21 +783,9 @@ export interface FileNode {
   localAccountId?: string;
 }
 
-// FileNode rights as defined by Stalwart's JmapSharedObject implementation.
-export interface FileNodeRights {
-  mayRead: boolean;
-  mayAddChildren: boolean;
-  mayRename: boolean;
-  mayDelete: boolean;
-  mayModifyContent: boolean;
-  mayShare: boolean;
-}
+export type FileNodeRights = JmapFileNodeRights;
 
-export interface FileNodeFilter {
-  parentId?: string | null;
-  name?: string;
-  type?: string;
-}
+export type FileNodeFilter = JmapFileNodeFilter;
 
 // Unified mailbox virtual IDs and types
 export const UNIFIED_INBOX = '__unified_inbox__';

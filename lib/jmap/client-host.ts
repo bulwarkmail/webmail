@@ -33,4 +33,6 @@ export interface ClientHost {
   fileUsing(): string[];
   /** A FileNode server from before the draft's name rules (forbiddenNameChars). */
   isLegacyFileNodeServer(accountId: string): boolean;
+  /** Sets one principal's rights in an object's shareWith through `method` (Calendar/set, FileNode/set ...). */
+  setShareWith(method: string, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
 }

@@ -50,7 +50,8 @@ function makeClient(nodes: Record<string, Array<Record<string, unknown>>>, optio
       accounts: { me: { accountCapabilities: fileCap, isPersonal: true }, grp: { accountCapabilities: sharedCap, isPersonal: false } },
     },
   });
-  vi.spyOn(client as unknown as { getFilesCapableAccountIds: () => string[] }, 'getFilesCapableAccountIds')
+  // The file steps behind the client ask for themselves.
+  vi.spyOn((client as unknown as { files: { getFilesCapableAccountIds: () => string[] } }).files, 'getFilesCapableAccountIds')
     .mockReturnValue(['me', 'grp']);
   const calls: Call[] = [];
   let seq = 0;
