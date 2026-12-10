@@ -244,7 +244,7 @@ function PhoneScreen({ title, subtitle, backLabel, onBack, children }: {
       aria-modal="true"
       aria-labelledby={titleId}
       data-testid="address-screen"
-      className="fixed inset-0 z-[60] flex flex-col bg-background pt-[env(safe-area-inset-top)]"
+      className="fixed inset-0 z-[60] flex flex-col bg-background pt-[var(--app-top-inset)]"
     >
       <div className="flex items-center gap-2 px-2 h-14 border-b border-border flex-shrink-0">
         <IconButton ref={backRef} label={backLabel} size="icon-lg" onClick={onBack}>
