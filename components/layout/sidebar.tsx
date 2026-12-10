@@ -1,7 +1,6 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
-import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -17,7 +16,6 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-  Folder,
   FolderSync,
   User,
   X,
@@ -25,7 +23,7 @@ import {
   Plus,
   CalendarClock,
   MoreVertical,
-  Search, PanelLeftOpen, PanelLeftClose, Mail, Stack2, CursorText,
+  Search, PanelLeftOpen, PanelLeftClose, CursorText,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -37,7 +35,6 @@ import {
   hasChildKeywords,
   type KeywordNode,
 } from "@/lib/keyword-nesting";
-import { isAppShortcutBlocked, isEventInside } from "@/lib/keyboard";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useDeviceDetection } from "@/hooks/use-media-query";
@@ -47,7 +44,7 @@ import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu, type MailboxContextTarget, type MailboxNotificationActions } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
-import { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { favoriteFolderIds, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
@@ -57,7 +54,6 @@ import { unifiedLoadProgress } from "@/lib/unified-mailbox";
 import { useSettingsStore, getKeywordVisibility } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useEmailStore } from "@/stores/email-store";
-import { unifiedRoleMailboxIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
 import { AccountSwitcher } from "./account-switcher";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
@@ -77,14 +73,16 @@ import {
   type NotificationMutes,
 } from "@/lib/notification-mutes";
 import { serverSupportsEmailPush } from "@/lib/web-push";
-import { commonFolderCountMode } from "@/lib/folder-counts";
+import { useFolderArrowKeys } from "@/components/layout/sidebar/use-folder-arrow-keys";
+import { SidebarTagsSection } from "@/components/layout/sidebar/tags-section";
+import { SidebarUnifiedSection } from "@/components/layout/sidebar/unified-section";
 import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
 import { DemoBanner, VacationBanner } from "@/components/layout/sidebar/banners";
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
 import { ROLE_ICON_COLOR, RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
 import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder, subtreeHas, subtreeUnread } from "@/components/layout/sidebar/section-header";
-import { SharedAccountTags, ShowAllTagsRow, TagItem } from "@/components/layout/sidebar/tags";
+import { SharedAccountTags } from "@/components/layout/sidebar/tags";
 
 interface SidebarProps {
   mailboxes: Mailbox[];
@@ -1021,91 +1019,30 @@ function SidebarImpl({
   // The Tags section. It follows the shared mailboxes unless the admin policy
   // lists it above them, so a long list of shared mailboxes does not push the
   // tags out of sight.
-  const renderTags = () => {
-    if (!(showSecondary || mvFlat) || emailKeywords.length === 0) return null;
-    return (
-      <div data-tour="keyword-tags">
-        {/* Under Mountain View the tags continue the "Labels" list. */}
-        {!mvFlat && (
-          <SidebarSectionHeader
-            label={t("tags")}
-            expanded={tagsExpanded}
-            onToggle={toggleTags}
-            onSettings={openKeywordSettings}
-            settingsTitle={t('settings')}
-            isCollapsed={isCollapsed}
-          />
-        )}
-        {((tagsExpanded && !isCollapsed) || isCollapsed || mvFlat) && (
-          <>
-            {visibleTagTree.map((node) => (
-              <TagItem
-                key={node.id}
-                node={node}
-                selectedKeyword={personalSelectedKeyword}
-                expandedTags={expandedTags}
-                isCollapsed={isCollapsed}
-                onTagSelect={onTagSelect}
-                onToggleExpand={treeHandlers.onToggleTagExpand}
-                tagCounts={tagCounts}
-                colorful={colorfulSidebarIcons}
-              />
-            ))}
-            {(hiddenTagCount > 0 || showAllTags) && (
-              <ShowAllTagsRow
-                hiddenCount={hiddenTagCount}
-                showAll={showAllTags}
-                onToggle={() => setShowAllTags((prev) => !prev)}
-                isCollapsed={isCollapsed}
-              />
-            )}
-          </>
-        )}
-      </div>
-    );
-  };
+  const renderTags = () => (
+    <SidebarTagsSection
+      shown={(showSecondary || mvFlat) && emailKeywords.length > 0}
+      mvFlat={mvFlat}
+      label={t("tags")}
+      settingsTitle={t('settings')}
+      expanded={tagsExpanded}
+      onToggle={toggleTags}
+      onSettings={openKeywordSettings}
+      isCollapsed={isCollapsed}
+      tree={visibleTagTree}
+      selectedKeyword={personalSelectedKeyword}
+      expandedTags={expandedTags}
+      onTagSelect={onTagSelect}
+      onToggleTagExpand={treeHandlers.onToggleTagExpand}
+      tagCounts={tagCounts}
+      colorful={colorfulSidebarIcons}
+      hiddenTagCount={hiddenTagCount}
+      showAllTags={showAllTags}
+      onToggleShowAll={() => setShowAllTags((prev) => !prev)}
+    />
+  );
 
-  const getUnifiedIcon = (role: UnifiedMailboxRole) => standardRoleIcon(role) ?? Folder;
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't hijack Arrow keys while the user is typing. This is a global
-      // window listener, so without this guard typing in a new email (the
-      // contentEditable composer, the subject field, search, etc.) toggled the
-      // selected mailbox's subfolders open/closed on ArrowLeft/ArrowRight.
-      // composedPath-based so it also sees the QuotedHtml shadow island (#654).
-      if (isAppShortcutBlocked(e)) return;
-      // Only in the folder list: elsewhere the arrows belong to the message
-      // list, the reading pane or whatever has the focus.
-      if (!isEventInside(e, "[data-folder-nav]")) return;
-      if (!selectedMailbox || isCollapsed) return;
-
-      const findNode = (nodes: MailboxNode[]): MailboxNode | null => {
-        for (const node of nodes) {
-          if (node.id === selectedMailbox) return node;
-          const found = findNode(node.children);
-          if (found) return found;
-        }
-        return null;
-      };
-
-      const selectedNode = findNode(mailboxTree);
-      if (!selectedNode) return;
-
-      if (e.key === 'ArrowRight' && selectedNode.children.length > 0) {
-        if (!expandedFolders.has(selectedMailbox)) {
-          handleToggleExpand(selectedMailbox);
-        }
-      } else if (e.key === 'ArrowLeft' && selectedNode.children.length > 0) {
-        if (expandedFolders.has(selectedMailbox)) {
-          handleToggleExpand(selectedMailbox);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedMailbox, isCollapsed, expandedFolders, mailboxTree, handleToggleExpand]);
+  useFolderArrowKeys({ selectedMailbox, isCollapsed, expandedFolders, mailboxTree, handleToggleExpand });
 
   const toggleUnified = () => {
     setUnifiedExpanded((prev) => !prev);
@@ -1594,74 +1531,26 @@ function SidebarImpl({
           </div>
         )}
         {unifiedSectionShown && (
-          <div>
-            <SidebarSectionHeader
-              label={t(crossAccountActive ? "all_accounts" : "unified_mailbox")}
-              expanded={unifiedExpanded}
-              onToggle={toggleUnified}
-              isCollapsed={isCollapsed}
-              first={!favoritesShown}
-              status={unifiedProgress && (
-                <span
-                  className="ms-2 text-xs font-normal tabular-nums text-muted-foreground animate-pulse"
-                  title={t("all_accounts_loading", unifiedProgress)}
-                  data-testid="unified-accounts-loading"
-                >
-                  <span aria-hidden="true">{unifiedProgress.loaded}/{unifiedProgress.total}</span>
-                  <span className="sr-only">{t("all_accounts_loading", unifiedProgress)}</span>
-                </span>
-              )}
-            />
-            {((unifiedExpanded && !isCollapsed) || isCollapsed) && (
-              <>
-                {showUnified && unifiedCounts.map((count) => {
-                  const unifiedId = UNIFIED_MAILBOX_IDS[count.role];
-                  const Icon = getUnifiedIcon(count.role);
-                  const isSelected = !selectedKeyword && selectedMailbox === unifiedId;
-                  return (
-                    <SidebarRow
-                      key={unifiedId}
-                      icon={<Icon className={getIconClass(isSelected, false, colorfulSidebarIcons, count.role)} />}
-                      label={t(`unified_${count.role}`)}
-                      testRole={count.role}
-                      testName={`unified-${count.role}`}
-                      testMailboxId={unifiedId}
-                      depth={0}
-                      isSelected={isSelected}
-                      unread={count.unreadEmails}
-                      total={count.totalEmails}
-                      countMode={commonFolderCountMode(folderCountModes, unifiedRoleMailboxIds(unifiedScope, count.role))}
-                      onClick={() => onMailboxSelect?.(unifiedId)}
-                      onContextMenu={(e) => handleUnifiedMailboxContextMenu(e, count)}
-                      isCollapsed={isCollapsed}
-                    />
-                  );
-                })}
-                {[
-                  { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
-                  { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
-                  { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
-                ].map(({ show, id, Icon, label, unread }) => {
-                  if (!show) return null;
-                  const isSelected = !selectedKeyword && selectedMailbox === id;
-                  return (
-                    <SidebarRow
-                      key={id}
-                      icon={<Icon className={getIconClass(isSelected, false, colorfulSidebarIcons)} />}
-                      label={label}
-                      testName={id}
-                      testMailboxId={id}
-                      depth={0}
-                      isSelected={isSelected}
-                      unread={unread}
-                      onClick={() => onMailboxSelect?.(id)}
-                      isCollapsed={isCollapsed}
-                    />
-                  );
-                })}
-              </>
-            )}
-          </div>
+          <SidebarUnifiedSection
+            label={t(crossAccountActive ? "all_accounts" : "unified_mailbox")}
+            expanded={unifiedExpanded}
+            onToggle={toggleUnified}
+            isCollapsed={isCollapsed}
+            first={!favoritesShown}
+            progress={unifiedProgress}
+            counts={showUnified ? unifiedCounts : []}
+            selectedMailbox={selectedMailbox}
+            selectedKeyword={selectedKeyword}
+            colorful={colorfulSidebarIcons}
+            folderCountModes={folderCountModes}
+            unifiedScope={unifiedScope}
+            onMailboxSelect={onMailboxSelect}
+            onUnifiedContextMenu={handleUnifiedMailboxContextMenu}
+            showCrossUnread={showCrossUnread}
+            showCrossStarred={showCrossStarred}
+            showCrossAll={showCrossAll}
+            crossUnreadCount={crossUnreadCount}
+          />
         )}
 
         {useMultiAccount ? (

@@ -22,6 +22,8 @@ const mailFiles = [
   'components/layout/sidebar/tags.tsx',
   'components/layout/sidebar/favorite-folder-row.tsx',
   'components/layout/sidebar/banners.tsx',
+  'components/layout/sidebar/tags-section.tsx',
+  'components/layout/sidebar/unified-section.tsx',
   'components/email/list-row-parts.tsx',
   'components/mail/mail-search-controls.tsx',
   'components/templates/template-picker.tsx',
