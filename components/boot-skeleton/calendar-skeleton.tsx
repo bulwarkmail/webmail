@@ -55,8 +55,6 @@ export interface CalendarSkeletonText {
   tasks?: string;
   /** calendar.tasks.filter_all, _pending, _completed, _overdue */
   taskFilters?: [string, string, string, string];
-  /** calendar.tasks.create */
-  newTask?: string;
   /** calendar.tasks.quick_add_placeholder */
   quickAdd?: string;
 }
@@ -78,7 +76,6 @@ export function calendarSkeletonText(t: (key: string) => string): CalendarSkelet
     },
     tasks: t("tasks.label"),
     taskFilters: [t("tasks.filter_all"), t("tasks.filter_pending"), t("tasks.filter_completed"), t("tasks.filter_overdue")],
-    newTask: t("tasks.create"),
     quickAdd: t("tasks.quick_add_placeholder"),
   };
 }
@@ -513,15 +510,6 @@ function TasksSkeleton({ className, text }: ViewProps) {
             </span>
           ))}
         </div>
-        <div className="flex-1" />
-        {text?.newTask ? (
-          <span className="flex items-center h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-sm">
-            <Plus className="w-4 h-4 me-1" />
-            {text.newTask}
-          </span>
-        ) : (
-          <Block className="h-9" w="6.5rem" />
-        )}
       </div>
       <div className="px-4 py-2 border-b border-border">
         <div className="flex items-center gap-2 h-5">

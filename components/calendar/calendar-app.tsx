@@ -2557,10 +2557,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
                 <TaskToolbar
                   filter={taskStore.filter}
                   onFilterChange={taskStore.setFilter}
-                  onCreateTask={openCreateTaskModal}
                   taskIds={listedTaskIds}
                   compact={isMobile}
-                  showCreate={!tasksSurface}
                 />
               )}
               {/* A plugin may draw the list itself (the calendar-task-view
