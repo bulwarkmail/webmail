@@ -39,6 +39,7 @@ const { ConversationEmailBody } = await import('../thread-conversation-view');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { renderHooks, clearAllHooks } = await import('@/lib/plugin-hooks');
+const { useThemeStore } = await import('@/stores/theme-store');
 
 const HOSTILE = `
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
@@ -121,6 +122,9 @@ const FIXTURES: Record<string, Email> = {
   'nested eml': message({
     htmlBody: [], textBody: [], bodyValues: {},
     attachments: [{ partId: '2', blobId: 'eml', type: 'message/rfc822', name: 'fwd.eml', size: 300 }],
+  }),
+  'word html with its own dark styles': message({
+    bodyValues: { '1': { value: '<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style>p.MsoNormal { margin: 0 } @media (prefers-color-scheme: dark) { body { background: #000 } }</style></head><body><div class="WordSection1"><p class="MsoNormal">Hi<o:p></o:p></p><div style="height:100%">tall</div></div></body></html>' } },
   }),
 };
 
@@ -223,4 +227,20 @@ describe.each(['blocked', 'allowed'] as const)('remote content %s', (remote) => 
     pluginBody();
     expect(await conversationFrame(encrypted, remote === 'allowed', 'decrypted inline')).toMatchSnapshot();
   }, 30_000);
+});
+
+describe('dark theme', () => {
+  const { resolvedTheme, activeThemeId } = useThemeStore.getState();
+  beforeEach(() => useThemeStore.setState({ resolvedTheme: 'dark', activeThemeId: 'midnight' } as never));
+  afterEach(() => useThemeStore.setState({ resolvedTheme, activeThemeId }));
+
+  for (const name of ['hostile html with cid parts', 'word html with its own dark styles']) {
+    it(`reader: ${name}`, async () => {
+      expect(await readerFrame(FIXTURES[name], LANDED[name]?.reader)).toMatchSnapshot();
+    }, 30_000);
+
+    it(`conversation: ${name}`, async () => {
+      expect(await conversationFrame(FIXTURES[name], false, LANDED[name]?.conversation)).toMatchSnapshot();
+    }, 30_000);
+  }
 });
