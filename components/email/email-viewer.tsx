@@ -400,42 +400,6 @@ export interface EmailViewerProps {
   withListSelection?: boolean;
 }
 
-// Helper function to format recipients with contextual display
-const _formatRecipients = (
-  recipients: Array<{ name?: string; email: string }> | undefined,
-  currentUserEmail: string | undefined,
-  t: (key: string, params?: Record<string, string | number>) => string
-): string => {
-  if (!recipients || recipients.length === 0) return '';
-
-  // Check if the first recipient is the current user
-  const firstRecipient = recipients[0];
-  const isFirstRecipientMe = currentUserEmail &&
-    (firstRecipient.email.toLowerCase() === currentUserEmail.toLowerCase() ||
-     firstRecipient.email.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+'));
-
-  // If only one recipient and it's the current user, show "me"
-  if (recipients.length === 1 && isFirstRecipientMe) {
-    return t('recipient_me');
-  }
-
-  // Format up to 2 recipients by name (or email if no name)
-  const displayRecipients = recipients.slice(0, 2).map((r, index) => {
-    if (index === 0 && isFirstRecipientMe) {
-      return t('recipient_me');
-    }
-    return r.name || r.email;
-  });
-
-  // If more than 2 recipients, add count
-  if (recipients.length > 2) {
-    const displayName = displayRecipients[0];
-    return t('recipient_and_others', { name: displayName, count: recipients.length - 1 });
-  }
-
-  return displayRecipients.join(', ');
-};
-
 /** Whether the element takes up room on screen (not in a hidden tab or a display: none pane). */
 function isShownOnScreen(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') return el.checkVisibility();
