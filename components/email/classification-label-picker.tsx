@@ -51,7 +51,9 @@ export const ClassificationLabelPicker = forwardRef<ClassificationPickerHandle, 
     // Focus only when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  useOutsidePress(open, [panelRef], () => setOpen(false));
+  // The chip counts as inside: a press on it to close the picker would
+  // otherwise close it here and open it again with the click that follows.
+  useOutsidePress(open, [panelRef, triggerRef], () => setOpen(false));
 
   const close = () => {
     setOpen(false);
