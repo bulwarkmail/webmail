@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { RefreshCw, Loader2, ScrollText } from '@/components/icons';
+import { RefreshCw, Loader2, Logs } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { EmptyState } from '@/components/admin/empty-state';
@@ -80,7 +80,7 @@ export function LogsPage() {
         </div>
       ) : entries.length === 0 ? (
         <EmptyState
-          icon={ScrollText}
+          icon={Logs}
           title={loadFailed ? 'Could not load the audit log' : 'No entries found'}
           hint={loadFailed ? undefined : actionFilter ? 'Nothing matches this action filter.' : 'Admin actions show up here as they happen.'}
         />

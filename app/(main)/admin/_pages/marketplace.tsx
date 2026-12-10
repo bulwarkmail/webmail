@@ -722,7 +722,7 @@ function UpdatesSection({
           ))}
           {updates.yanked.map((y) => (
             <li key={`${y.slug}@${y.version}`} className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <Ban className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 The installed v{y.version} of{' '}
                 <AdminLink href={detailHref(y.slug)} className="font-medium hover:underline">{name(y.slug)}</AdminLink>
@@ -809,7 +809,7 @@ function InstalledView({
                     ? <Badge icon={<Upload className="h-3 w-3" />}>Uploaded</Badge>
                     : <Badge icon={<Store className="h-3 w-3" />}>Marketplace</Badge>}
                   {advisory && <Badge tone="danger" icon={<ShieldAlert className="h-3 w-3" />}>Advisory</Badge>}
-                  {yanked && <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>Withdrawn</Badge>}
+                  {yanked && <Badge tone="warning" icon={<Ban className="h-3 w-3" />}>Withdrawn</Badge>}
                 </>
               )}
               control={(

@@ -621,7 +621,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                       <td className={cn(tdClass, 'text-xs')}>
                         <div className="flex flex-col items-start gap-1">
                           {isInstalled && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><Check className="h-3 w-3" /> Installed</span>}
-                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><AlertTriangle className="h-3 w-3" /> Withdrawn</span>}
+                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><Ban className="h-3 w-3" /> Withdrawn</span>}
                           {!runs && <span className="text-muted-foreground">Not for v{CURRENT_APP_VERSION}</span>}
                           {kept && !isInstalled && <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> Kept here</span>}
                         </div>

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, ShieldCheck, KeyRound, FileText, Palette, Password, ShieldAlert } from '@/components/icons';
+import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, KeyRound, LogIn, Logs, Palette, Password, ShieldAlert } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
@@ -1525,7 +1525,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
           <SummaryRow label={t('review.stalwart')} value={config.stalwartFeaturesEnabled ? t('on') : t('off')} />
         </SummaryGroup>
 
-        <SummaryGroup icon={<ShieldCheck className="w-4 h-4" />} title={t('review.auth')}>
+        <SummaryGroup icon={<LogIn className="w-4 h-4" />} title={t('review.auth')}>
           <SummaryRow
             label={t('review.method')}
             value={
@@ -1557,7 +1557,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
           <SummaryRow label={t('review.telemetry')} value={config.telemetryEnabled ? t('on') : t('off')} />
         </SummaryGroup>
 
-        <SummaryGroup icon={<FileText className="w-4 h-4" />} title={t('review.logging')}>
+        <SummaryGroup icon={<Logs className="w-4 h-4" />} title={t('review.logging')}>
           <SummaryRow label={t('review.format')} value={config.logFormat} />
           <SummaryRow label={t('review.level')} value={config.logLevel} />
         </SummaryGroup>
