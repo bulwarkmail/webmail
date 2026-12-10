@@ -50,7 +50,7 @@ import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
 import { NO_SELECTION, dropFromSelection, nextSelectedAfterRemoval, setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords, withoutRows } from "@/stores/email/row-patches";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, countOut, movedCounts, readCounts, shiftCounts } from "@/stores/email/counters";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
   openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached, type UnreadSection,
@@ -3454,37 +3454,6 @@ async function runBatchSpamAction(
     throw failures[0] instanceof Error ? failures[0] : new Error('Batch spam action failed');
   }
   return true;
-}
-
-// Sidebar tag badges render from `tagCounts`, which is *fetched from the server*
-// (`fetchTagCounts` -> `getTagCounts`) rather than derived from `state.emails`.
-// So a read/unread mutation has to keep it in step locally, exactly as it does
-// for `mailboxes[].unreadEmails` - otherwise the tag unread count (and the bold
-// tag name) stays stale until a full page reload.
-//
-// `changes` carries one entry per email whose read state *actually changed*
-// (callers already compute that), with delta -1 when it became read and +1 when
-// it became unread. Only `unread` moves: read state never changes tag
-// membership, so `total` is left alone.
-function applyTagCountReadDelta(
-  tagCounts: Record<string, { total: number; unread: number }>,
-  changes: Array<{ keywords?: Record<string, boolean>; delta: number }>,
-): Record<string, { total: number; unread: number }> {
-  const keywordIds = useSettingsStore.getState().emailKeywords.map(k => k.id);
-  if (keywordIds.length === 0) return tagCounts;
-
-  let next: Record<string, { total: number; unread: number }> | null = null;
-  for (const { keywords, delta } of changes) {
-    if (!keywords || delta === 0) continue;
-    for (const id of keywordIds) {
-      if (!keywords[`$label:${id}`]) continue;
-      const current = (next ?? tagCounts)[id];
-      if (!current) continue; // Tag not in the fetched counts yet; nothing to adjust.
-      next = next ?? { ...tagCounts };
-      next[id] = { total: current.total, unread: Math.max(0, current.unread + delta) };
-    }
-  }
-  return next ?? tagCounts;
 }
 
 // ─── Unified-badge live projection ────────────────────────────────────────────
@@ -8179,7 +8148,6 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     set((state) => {
       const unreadSet = new Set(markedIds);
 
-
       // Update threadEmailsCache
       const newCache = new Map(state.threadEmailsCache);
       const cached = newCache.get(threadKey);
@@ -8189,21 +8157,15 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         ));
       }
 
-      // Update mailbox unread counters in the thread's own account list (#281).
-      const affectedEmails = state.emails.filter(e => unreadSet.has(e.id));
-      const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => {
-        let delta = 0;
-        for (const email of group as Email[]) {
-          if (emailInMailbox(email, mailbox)) delta -= 1;
-        }
-        return delta === 0 ? mailbox : {
-          ...mailbox,
-          unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
-          unreadThreads: Math.max(0, mailbox.unreadThreads + delta),
-        };
-      });
+      // Update mailbox unread counters in the thread's own account list (#281),
+      // for every message marked: also those in other folders (a reply in
+      // Sent), as batchMarkAsRead counts the members of expanded threads.
+      const affectedEmails = [...allEmailMap.values()].filter(e => unreadSet.has(e.id));
+      const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true)(mailbox));
 
       return {
+        // The tag badges follow, as for any message marked read.
+        tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
         ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword('$seen', true)),
         threadEmailsCache: newCache,
         ...mailboxPatch,

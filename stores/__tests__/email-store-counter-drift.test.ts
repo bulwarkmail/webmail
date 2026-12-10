@@ -3,7 +3,7 @@ import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
-import { emailKeyFor } from '@/lib/thread-utils';
+import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -125,5 +125,32 @@ describe('batch delete to Trash', () => {
     useEmailStore.setState({ selectedEmailKeys: new Set(rows.map(emailKeyFor)) });
     await useEmailStore.getState().batchDelete(client);
     expect(counters('trash')).toEqual([7, 1, 7, 1]);
+  });
+});
+
+describe('a conversation marked read', () => {
+  function unfolded() {
+    const listed = { ...row('e1', { inbox: true }, { '$label:work': true }), threadId: 't' };
+    const sent = { ...row('s1', { sent: true }, { '$label:work': true }), threadId: 't' };
+    show([listed]);
+    useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] } as never);
+    useEmailStore.setState({
+      mailboxes: [
+        ...useEmailStore.getState().mailboxes,
+        folder('sent', 'sent', { totalEmails: 2, unreadEmails: 1, totalThreads: 2, unreadThreads: 1 }),
+      ],
+      threadEmailsCache: new Map([[threadKeyFor(listed), [listed, sent]]]),
+      tagCounts: { work: { total: 2, unread: 2 } },
+    });
+    (client as unknown as Record<string, unknown>).batchMarkAsRead = vi.fn().mockResolvedValue(undefined);
+    return threadKeyFor(listed);
+  }
+
+  it('counts every marked message out of the unread count of its folder and the tag badge', async () => {
+    const key = unfolded();
+    await useEmailStore.getState().markThreadAsRead(client, key);
+    expect(counters('inbox')[1]).toBe(1);
+    expect(counters('sent')[1]).toBe(0);
+    expect(useEmailStore.getState().tagCounts.work).toEqual({ total: 2, unread: 0 });
   });
 });
