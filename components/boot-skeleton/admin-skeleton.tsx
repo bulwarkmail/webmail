@@ -6,7 +6,7 @@
  * real when the shell passes them (`names`, from the catalog); where no
  * catalog is loaded yet they are placeholders, like the rest.
  */
-import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, UserShield } from "@/components/icons";
+import { ArrowLeft, ChevronRight, LogOut, Search, UserShield, Password } from "@/components/icons";
 import { ADMIN_GROUPS, ADMIN_PAGE_ICONS } from "@/components/admin/admin-page-icons";
 import type { AdminNavText } from "@/components/admin/admin-nav-text";
 import { ADMIN_PAGES, type AdminPageDef, type AdminPageId } from "@/lib/admin/admin-nav";
@@ -70,7 +70,7 @@ export function AdminSessionLinksSkeleton({ mobile, labels }: { mobile: boolean;
   return (
     <>
       <span aria-hidden="true" className={item}>
-        <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Password className="h-4 w-4 shrink-0 text-muted-foreground" />
         {labels ? labels.changePassword : <Bar w="7rem" />}
       </span>
       <span aria-hidden="true" className={item}>

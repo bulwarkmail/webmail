@@ -17,15 +17,13 @@ import {
   Scale,
   ScrollText,
   Server,
-  Share2,
   Shield,
-  ShieldCheck,
   Smartphone,
   Store,
   SwatchBook,
   SpellCheck,
   Users,
-  type AppIcon, Calendar, LabelIcon, Signature,
+  type AppIcon, Calendar, LabelIcon, Signature, Share,
 } from '@/components/icons';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 
@@ -38,8 +36,8 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
   organisation: Building2,
   'org-signatures': Signature,
   'org-templates': LayoutTemplate,
-  'org-security': ShieldCheck,
-  'org-sharing': Share2,
+  'org-security': Shield,
+  'org-sharing': Share,
   'org-labels': LabelIcon,
   'org-proofreading': SpellCheck,
   'org-team-mailboxes': Users,

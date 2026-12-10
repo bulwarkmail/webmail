@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, X, UserShield } from '@/components/icons';
+import { ArrowLeft, ChevronRight, LogOut, Search, X, UserShield, Password } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { NavigationRail } from '@/components/layout/navigation-rail';
 import { AboutFooter } from '@/components/settings/about-data-settings';
@@ -237,7 +237,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
           onChangePassword ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted',
         )}
       >
-        <KeyRound className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
+        <Password className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
         {tAdmin('change_password')}
       </AdminLink>
       <button

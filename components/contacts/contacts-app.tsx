@@ -6,7 +6,7 @@ import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "rea
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { ArrowLeft, Users, AlertTriangle, Plus, UserPlus, Upload, BookPlus, Printer, Merge, UsersPlus } from "@/components/icons";
+import { ArrowLeft, Users, Plus, UserPlus, Upload, BookPlus, Printer, Merge, UsersPlus, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1309,7 +1309,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
     return (
       <div className="flex h-dvh items-center justify-center bg-background p-6">
         <div className="max-w-lg text-center space-y-3">
-          <AlertTriangle className="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
+          <Lock className="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
           <p className="text-sm font-medium">{t("disabled_title")}</p>
           <p className="text-xs text-muted-foreground">{t("disabled_description")}</p>
         </div>

@@ -448,7 +448,7 @@ function AccountRow({
             {toUnicodeEmail(text.title)}
           </span>
           {account.isDefault && (
-            <Star className="w-3 h-3 text-amber-500 flex-shrink-0 fill-amber-500" aria-label={labels.default} />
+            <Star className="w-3 h-3 flex-shrink-0 fill-current text-muted-foreground" aria-label={labels.default} />
           )}
         </div>
         {text.subtitle && (

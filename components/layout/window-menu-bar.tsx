@@ -7,7 +7,7 @@ import {
   ChevronRight, Clipboard, Copy, Download, ExternalLink, FolderInput, Forward, Inbox, Info, Keyboard,
   Lock, LogOut, Mail, MailOpen, Maximize2, Minus, Paperclip, PanelRight, Printer, RefreshCw, Reply, ReplyAll, Save, Scissors,
   Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, ZoomIn, ZoomOut,
-  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot,
+  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot, ArrowUpCircle,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -62,7 +62,7 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "go.back": ArrowLeft, "go.forward": ArrowRight, "go.today": CalendarDot, "go.nextPeriod": ChevronRight,
   "go.previousPeriod": ChevronLeft,
   "window.minimize": Minus, "role.minimize": Minus, "window.cycle": AppWindow,
-  "help.shortcuts": Keyboard, "help.docs": HelpCircle, "help.updates": Download, "help.restart": RefreshCw, "help.about": Info,
+  "help.shortcuts": Keyboard, "help.docs": HelpCircle, "help.updates": ArrowUpCircle, "help.restart": RefreshCw, "help.about": Info,
   "role.about": Info, "app.lock": Lock, "file.unlock": Lock, "app.logout": LogOut,
 };
 const ENABLED_LINE = `${LINE}:not([aria-disabled="true"])`;

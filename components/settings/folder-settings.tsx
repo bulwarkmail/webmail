@@ -14,8 +14,8 @@ import {
   Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
   Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
   NotebookPen, CalendarClock, CheckSquare, Square,
-  MoreVertical, Palette, ListOrdered, EyeOff,
-  type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText,
+  MoreVertical, ListOrdered, EyeOff,
+  type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText, Icons,
 } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -841,7 +841,7 @@ export function FolderSettings() {
           <ContextMenuItem icon={CursorText} label={t('rename')} onClick={run(() => startEdit(mb))} />
         )}
         {folderIconsAllowed && (
-          <ContextMenuItem icon={Palette} label={t('change_icon')} onClick={run(() => setIconPickerId(mb.id))} />
+          <ContextMenuItem icon={Icons} label={t('change_icon')} onClick={run(() => setIconPickerId(mb.id))} />
         )}
         <ContextMenuSubMenu icon={ListOrdered} label={t('counter')}>
           {countModeOptions.map((option) => (

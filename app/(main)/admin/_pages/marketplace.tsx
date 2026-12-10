@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, AlertTriangle,
-  ArrowUpCircle, ExternalLink, RefreshCw, Ban, ShieldAlert, Info, Upload,
+  ArrowUpCircle, ExternalLink, Ban, ShieldAlert, Info, Upload,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions } from '@/lib/version-compare';
@@ -646,7 +646,7 @@ function UpdatesSection({
           {updates.updates.length > 1 && (
             <div className="flex justify-end">
               <Button size="sm" className="gap-1.5" onClick={onUpdateAll} disabled={busy}>
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUpCircle className="h-3.5 w-3.5" />}
                 Update all
               </Button>
             </div>

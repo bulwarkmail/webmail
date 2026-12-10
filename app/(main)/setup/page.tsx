@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, ShieldCheck, KeyRound, FileText, Palette, Lock, ShieldAlert } from '@/components/icons';
+import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, ShieldCheck, KeyRound, FileText, Palette, Password, ShieldAlert } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
@@ -1577,7 +1577,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
       <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex items-start gap-3 mb-3">
           <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" />
+            <Password className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{t('review.password_title')}</div>

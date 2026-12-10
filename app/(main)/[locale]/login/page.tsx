@@ -27,7 +27,7 @@ import { useConfig } from "@/hooks/use-config";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { apiFetch, getPathPrefix, toRouterPath, withBasePath } from "@/lib/browser-navigation";
 import { cn } from "@/lib/utils";
-import { Accessibility, AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Copy, KeyRound } from "@/components/icons";
+import { Accessibility, AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Copy, Password } from "@/components/icons";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { type OAuthMetadata } from "@/lib/oauth/discovery";
 import { generateCodeVerifier, generateCodeChallenge, generateState } from "@/lib/oauth/pkce";
@@ -2058,7 +2058,7 @@ function LoginPageContent() {
                   }}
                   className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <KeyRound className="w-3.5 h-3.5" />
+                  <Password className="w-3.5 h-3.5" />
                   {t("password_toggle")}
                 </button>
               )}
@@ -2344,7 +2344,7 @@ function LoginPageContent() {
                       }}
                       className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <KeyRound className="w-3.5 h-3.5" />
+                      <Password className="w-3.5 h-3.5" />
                       {signInWithToken ? t("password_toggle") : t("token_toggle")}
                     </button>
                   );

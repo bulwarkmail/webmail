@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import * as OTPAuth from 'otpauth';
-import { Shield, Key, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, CheckCircle, Loader2, ChevronDown, QrCode, Unlock, RefreshCw, KeyRound } from '@/components/icons';
+import { Shield, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, CheckCircle, Loader2, ChevronDown, QrCode, Unlock, RefreshCw, KeyRound, Password } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SettingsSection, SettingItem, ToggleSwitch, AdvancedOnly } from './settings-section';
@@ -84,7 +84,7 @@ function PasswordChangeSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-2">
-        <Key className="w-4 h-4 text-muted-foreground" />
+        <Password className="w-4 h-4 text-muted-foreground" />
         <h4 data-search-label={t('password.title')} className="text-sm font-medium text-foreground">{t('password.title')}</h4>
       </div>
       <form onSubmit={handleSubmit} className="space-y-3">
@@ -586,7 +586,7 @@ function AppPasswordsSection() {
   const { appPasswords, createAppPassword, removeAppPassword } = useAccountSecurityStore();
   return (
     <CredentialSection
-      icon={Smartphone}
+      icon={Password}
       i18nNamespace="app_passwords"
       entries={appPasswords}
       onCreate={createAppPassword}

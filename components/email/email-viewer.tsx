@@ -107,8 +107,6 @@ import {
   Printer,
   ExternalLink,
   FileText,
-  File,
-  Shield,
   Image,
   Tag,
   X,
@@ -136,7 +134,7 @@ import {
   BookOpen,
   ArrowLeft,
   Pencil,
-  Inbox, FilePen, UserCheck,
+  Inbox, FilePen, UserCheck, Hand,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useLocale, useTranslations } from "next-intl";
@@ -4699,7 +4697,7 @@ export function EmailViewer({
                   <span>{tDemoWelcome('feature_shortcuts')}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-primary shrink-0" />
+                  <Hand className="w-4 h-4 text-primary shrink-0" />
                   <span>{tDemoWelcome('feature_privacy')}</span>
                 </div>
               </div>

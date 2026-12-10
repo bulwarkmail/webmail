@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Sparkles } from '@/components/icons';
+import { Loader2, Wand } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
@@ -254,7 +254,7 @@ export function AuthPage() {
               onClick={handleAutoSetup}
               disabled={setupRunning || !setupOriginValid || !setupIssuerValid || !setupCredentialReady}
             >
-              {setupRunning ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Sparkles className="w-4 h-4" aria-hidden="true" />}
+              {setupRunning ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Wand className="w-4 h-4" aria-hidden="true" />}
               {setupRunning ? 'Configuring…' : 'Configure'}
             </Button>
           </>
@@ -379,7 +379,7 @@ export function AuthPage() {
           >
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <Button type="button" size="sm" className="gap-2" onClick={openSetupDialog} disabled={setupRunning || configReadOnly}>
-                {setupRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {setupRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand className="w-4 h-4" />}
                 {setupRunning ? 'Configuring…' : 'Set up with Stalwart'}
               </Button>
               {configReadOnly && (

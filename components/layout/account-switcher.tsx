@@ -480,7 +480,7 @@ export function AccountSwitcher({
                       </span>
                       {account.isDefault && accounts.length > 1 && (
                         <span title={tAccounts("default_badge")} className="flex-shrink-0 inline-flex">
-                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" aria-label={tAccounts("default_badge")} />
+                          <Star className="w-3 h-3 fill-current text-muted-foreground" aria-label={tAccounts("default_badge")} />
                         </span>
                       )}
                       <UnreadBadge count={unreadFor(account)} />
