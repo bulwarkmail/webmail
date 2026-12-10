@@ -76,6 +76,9 @@ describe('values sealed by earlier versions', () => {
     // Each is bound to its own associated data.
     expect(verifyAdminSession(SEALED.device)).toBeNull();
     expect(verifyAdminSession(SEALED.session)).toBeNull();
+    // Nor does an admin token pass as a mailbox session cookie.
+    expect(decryptSession(SEALED.admin)).toBeNull();
+    expect(decryptSession(SEALED.device)).toBeNull();
   });
 
   it('opens synced settings', async () => {

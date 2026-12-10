@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { encryptSession } from '@/lib/auth/crypto';
 
 // What GET and PUT /api/auth/session answer without a usable remembered
 // session: no cookie, a cookie that doesn't open, or one holding the master
@@ -38,6 +39,7 @@ async function call(method: 'GET' | 'PUT', headers: Record<string, string> = FET
 beforeEach(() => {
   jar.clear();
   deleted.length = 0;
+  vi.unstubAllEnvs();
 });
 
 describe.each(['GET', 'PUT'] as const)('%s /api/auth/session', (method) => {
@@ -48,6 +50,16 @@ describe.each(['GET', 'PUT'] as const)('%s /api/auth/session', (method) => {
 
   it('clears a cookie that does not open, with its context', async () => {
     jar.set('jmap_session_1', 'not-a-sealed-session');
+    expect(await call(method)).toEqual({ status: 401, body: { error: 'Invalid session' } });
+    expect(deleted).toContain('jmap_session_1');
+    expect(deleted).toContain('jmap_stalwart_ctx_1');
+  });
+
+  it('clears a cookie holding the impersonation master password', async () => {
+    vi.stubEnv('BULWARK_JWT_AUTH_SECRET', 'j'.repeat(64));
+    vi.stubEnv('BULWARK_STALWART_MASTER_USER', 'master');
+    vi.stubEnv('BULWARK_STALWART_MASTER_PASSWORD', 'master-secret');
+    jar.set('jmap_session_1', encryptSession('https://mail.example.org', 'alice@example.org', 'master-secret'));
     expect(await call(method)).toEqual({ status: 401, body: { error: 'Invalid session' } });
     expect(deleted).toContain('jmap_session_1');
     expect(deleted).toContain('jmap_stalwart_ctx_1');
