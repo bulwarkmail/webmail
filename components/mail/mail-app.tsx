@@ -16,6 +16,7 @@ import { ReplyDock } from "@/components/mail/reply-dock";
 import { useComposerSession } from "@/components/mail/use-composer-session";
 import { useMailboxNavigation } from "@/components/mail/use-mailbox-navigation";
 import { useFolderActions } from "@/components/mail/use-folder-actions";
+import { useMailAttachments } from "@/components/mail/use-mail-attachments";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { addEcho, isUndoWindow, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
@@ -172,8 +173,7 @@ import { SearchBox, type ContactSearchField } from "@/components/search/search-b
 import { FilterPanelHost } from "@/components/search/filter-panel-host";
 import { SearchFilterPanel, SELECT_CLASS } from "@/components/search/search-filter-panel";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
-import type { Attachment, SendEmailResult } from "@/lib/jmap/types";
-import { peekListAttachments, requestListAttachments, type ListAttachmentSource, type LoadListAttachments } from "@/lib/list-attachments";
+import type { SendEmailResult } from "@/lib/jmap/types";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { FirstStartNoticeBar } from "@/components/ui/first-start-notice";
@@ -195,11 +195,8 @@ import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { takeHandedOffComposeDraft, useProTabStore } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
-import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
-import { isFilePreviewable } from "@/lib/file-preview";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
-import { isPhishingMarked } from "@/lib/phishing-links";
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { automaticLabel, classifyOutgoing, labelSourceHeaders } from "@/lib/outgoing/classification";
 import { loadEnglishMessages } from "@/i18n/english-catalog";
@@ -223,7 +220,7 @@ import { mailTitleContext, mailboxTitleLine } from "@/lib/tab-title";
 import { useOtherAccountsUnread } from "@/hooks/use-all-inboxes-unread";
 import { usePluginStore } from "@/stores/plugin-store";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
-import { canDownload, canExport } from "@/lib/device-policy";
+import { canExport } from "@/lib/device-policy";
 import { useSaveEmails } from "@/hooks/use-message-file-actions";
 import { consumePendingMailto, mailLinkAccountId, subscribeToPendingMailto } from "@/lib/protocol-handlers/session";
 import { setNotificationReplyOpener } from "@/lib/pwa-notify/page-actions";
@@ -434,11 +431,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [conversationEmails, setConversationEmails] = useState<Email[]>([]);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
-  // linksOff: the attachment of a message reported as phishing.
-  const [previewAttachment, setPreviewAttachment] = useState<{ blobId: string; name: string; type?: string; accountId?: string; client: NonNullable<typeof client>; linksOff?: boolean; policyAccount?: string | null } | null>(null);
-  // Office attachments open read-only in the configured WOPI editor (#1047).
-  const [officeAttachment, setOfficeAttachment] = useState<{ blobId: string; name: string; type?: string; size?: number; accountId: string; slot: number | null } | null>(null);
-  const wopiStatus = useWopiStatus(true);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
   const markAsReadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -4685,145 +4677,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     };
   }, []);
 
-  // Resolve from the originating message, including direct shared folders.
-  const resolveBlobSource = useCallback((email: typeof selectedEmail) => {
-    const { client: blobClient, accountId, clientAccountId } = resolveEmailBlobContext(email, client);
-    return { blobClient, accountId, clientAccountId };
-  }, [client]);
-
-  // Opens an attachment the built-in preview cannot render but the office
-  // editor can (docx, odt, xlsx, ...). The launch route runs server-side with
-  // one login's cookie, so it needs that login's slot and an explicit
-  // accountId (the client's default one when the message is not delegated).
-  const openOfficeAttachment = useCallback((
-    blobClient: NonNullable<typeof client>,
-    attachment: { blobId: string; name: string; type?: string; size?: number },
-    accountId: string | undefined,
-    clientAccountId: string | undefined,
-  ): boolean => {
-    if (isFilePreviewable(attachment.name, attachment.type) || !canWopiOpen(wopiStatus, attachment.name)) return false;
-    const slot = clientAccountId
-      ? (useAccountStore.getState().getAccountById(clientAccountId)?.cookieSlot ?? null)
-      : null;
-    setOfficeAttachment({ ...attachment, accountId: accountId || blobClient.getAccountId(), slot });
-    return true;
-  }, [wopiStatus]);
-
-  // Opening an attachment straight from a list row. Deliberately resolves
-  // the blob source from that row's own email rather than the selected one:
-  // in the unified inbox each row can belong to a different account, and
-  // the selected message may be from another one entirely — or none.
-  const handleOpenListAttachment = useCallback(async (email: Email, attachment: Attachment) => {
-    const { blobClient, accountId, clientAccountId } = resolveBlobSource(email);
-    const name = attachment.name;
-    if (!blobClient || !name) return;
-    try {
-      const { mailAttachmentAction } = useSettingsStore.getState();
-      // The row's own account decides (Organisation > Devices): without
-      // downloads, whatever can be previewed is, and nothing else opens.
-      const downloadsOff = !canDownload(clientAccountId ?? email);
-      if ((mailAttachmentAction === 'preview' || downloadsOff) && isFilePreviewable(name, attachment.type)) {
-        setPreviewAttachment({ blobId: attachment.blobId, name, type: attachment.type, accountId, client: blobClient, linksOff: isPhishingMarked(email), policyAccount: clientAccountId ?? email.sourceClientAccountId ?? null });
-        return;
-      }
-      if ((mailAttachmentAction === 'preview' || downloadsOff) && openOfficeAttachment(
-        blobClient, { blobId: attachment.blobId, name, type: attachment.type, size: attachment.size }, accountId, clientAccountId,
-      )) return;
-      await blobClient.downloadBlob(attachment.blobId, name, attachment.type, accountId);
-    } catch (error) {
-      console.error("Failed to open attachment from the list:", error);
-    }
-  }, [resolveBlobSource, openOfficeAttachment]);
-
-  // Where a list row's attachment parts are fetched from: the same routing
-  // the viewer uses to open that row (source stamps first, then the account
-  // being browsed, then a shared folder's owner). Read through a ref so the
-  // loader stays stable and rows do not re-request on every folder count
-  // change. A layout effect, because the rows ask from their own (passive)
-  // effects in the same commit.
-  const listRowSourceRef = useRef<(email: Email) => { source: ListAttachmentSource; accountId?: string } | null>(() => null);
-  useLayoutEffect(() => {
-    listRowSourceRef.current = (email) => {
-      const auth = useAuthStore.getState();
-      if (email.sourceClientAccountId) {
-        const source = auth.getClientForAccount(email.sourceClientAccountId);
-        return source ? { source, accountId: email.sourceAccountId } : null;
-      }
-      // The login browsed, else the active one; none while it has no client.
-      const source = clientForLogin(viewingAccountId, client);
-      if (!source) return null;
-      const accountId = email.sourceAccountId
-        ?? resolveUnstampedEmailAccountId({
-            mailboxes: viewMailboxes,
-            selectedMailbox,
-            searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-            searchMailboxId,
-          });
-      return { source, accountId };
-    };
-  }, [client, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId]);
-
-  const loadListAttachments = useMemo<LoadListAttachments>(() => {
-    const load: LoadListAttachments = (email, onLoad) => {
-      const target = listRowSourceRef.current(email);
-      if (!target) return () => {};
-      return requestListAttachments(target.source, target.accountId, email.id, onLoad);
-    };
-    load.peek = (email) => {
-      const target = listRowSourceRef.current(email);
-      return target ? peekListAttachments(target.source, target.accountId, email.id) : undefined;
-    };
-    return load;
-  }, []);
-
-  const handleDownloadAttachment = async (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext) => {
-    const { client: blobClient, accountId, clientAccountId } = source ?? resolveEmailBlobContext(selectedEmail, client);
-    if (!blobClient) return;
-
-    try {
-      const { mailAttachmentAction } = useSettingsStore.getState();
-      // The message's own account decides (Organisation > Devices).
-      const downloadsOff = !canDownload(clientAccountId ?? { client: blobClient });
-      const previews = mailAttachmentAction === 'preview' || downloadsOff;
-
-      if (!forceDownload && previews && isFilePreviewable(name, type)) {
-        setPreviewAttachment({ blobId, name, type, accountId, client: blobClient, linksOff: isPhishingMarked(selectedEmail), policyAccount: clientAccountId ?? null });
-        return;
-      }
-      if (!forceDownload && previews && openOfficeAttachment(
-        blobClient, { blobId, name, type }, accountId, clientAccountId,
-      )) return;
-
-      await blobClient.downloadBlob(blobId, name, type, accountId);
-    } catch (error) {
-      console.error("Failed to download attachment:", error);
-      toast.error(t("files.download_error"));
-    }
-  };
-
-  const handleDownloadConversationAttachment = (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) =>
-    handleDownloadAttachment(blobId, name, type, false, source);
-
-  const handlePreviewAttachmentDownload = useCallback(async () => {
-    const c = previewAttachment?.client;
-    if (!c || !previewAttachment) return;
-
-    await c.downloadBlob(previewAttachment.blobId, previewAttachment.name, previewAttachment.type, previewAttachment.accountId);
-  }, [previewAttachment]);
-
-  const getPreviewAttachmentContent = useCallback(async () => {
-    const c = previewAttachment?.client;
-    if (!c || !previewAttachment) {
-      throw new Error('No attachment selected');
-    }
-
-    const blob = await c.fetchBlob(previewAttachment.blobId, previewAttachment.name, previewAttachment.type, previewAttachment.accountId);
-
-    return {
-      blob,
-      contentType: previewAttachment.type || blob.type || 'application/octet-stream',
-    };
-  }, [previewAttachment]);
+  const {
+    handleOpenListAttachment, loadListAttachments, handleDownloadAttachment, handleDownloadConversationAttachment,
+    previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent,
+    officeAttachment, setOfficeAttachment,
+  } = useMailAttachments({
+    client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
+  });
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
   const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string }) => {
