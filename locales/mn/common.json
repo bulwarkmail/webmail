@@ -5113,6 +5113,8 @@
       "description": "Тодорхойлолт",
       "location": "Байршил",
       "meeting_link": "Уулзалтын холбоос",
+      "title_example": "Багийн үдийн хоол",
+      "location_example": "Төв оффис, 2-р өрөө",
       "start_date": "Эхлэх огноо",
       "end_date": "Төгсгөлийн огноо",
       "start_time": "Эхлэх цаг",

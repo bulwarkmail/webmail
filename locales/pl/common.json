@@ -5113,6 +5113,8 @@
       "description": "Opis",
       "location": "Lokalizacja",
       "meeting_link": "Link do spotkania",
+      "title_example": "Lunch zespołu",
+      "location_example": "Biuro główne, sala 2",
       "start_date": "Data rozpoczęcia",
       "end_date": "Data zakończenia",
       "start_time": "Godzina rozpoczęcia",

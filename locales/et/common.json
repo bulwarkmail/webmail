@@ -5113,6 +5113,8 @@
       "description": "Kirjeldus",
       "location": "Asukoht",
       "meeting_link": "Koosoleku link",
+      "title_example": "Meeskonna lõuna",
+      "location_example": "Peakontor, ruum 2",
       "start_date": "Alguskuupäev",
       "end_date": "Lõpukuupäev",
       "start_time": "Algusaeg",

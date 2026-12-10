@@ -5127,6 +5127,8 @@
       "description": "Opis",
       "location": "Lokacija",
       "meeting_link": "Povezava do sestanka",
+      "title_example": "Kosilo ekipe",
+      "location_example": "Glavna pisarna, soba 2",
       "start_date": "Datum začetka",
       "end_date": "Datum konca",
       "start_time": "Čas začetka",

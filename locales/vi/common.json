@@ -5125,6 +5125,8 @@
       "description": "Mô tả",
       "location": "Địa điểm",
       "meeting_link": "Liên kết cuộc họp",
+      "title_example": "Ăn trưa cùng nhóm",
+      "location_example": "Văn phòng chính, phòng 2",
       "start_date": "Ngày bắt đầu",
       "end_date": "Ngày kết thúc",
       "start_time": "Thời gian bắt đầu",

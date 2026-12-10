@@ -5113,6 +5113,8 @@
       "description": "描述",
       "location": "地点",
       "meeting_link": "会议链接",
+      "title_example": "团队午餐",
+      "location_example": "总部 2 号会议室",
       "start_date": "开始日期",
       "end_date": "结束日期",
       "start_time": "开始时间",

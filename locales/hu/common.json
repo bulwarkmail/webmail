@@ -5113,6 +5113,8 @@
       "description": "Leírás",
       "location": "Helyszín",
       "meeting_link": "Találkozó link",
+      "title_example": "Csapatebéd",
+      "location_example": "Központi iroda, 2-es terem",
       "start_date": "Kezdő dátum",
       "end_date": "Befejező dátum",
       "start_time": "Kezdő idő",

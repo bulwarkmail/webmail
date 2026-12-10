@@ -5113,6 +5113,8 @@
       "description": "描述",
       "location": "地點",
       "meeting_link": "會議連結",
+      "title_example": "團隊午餐",
+      "location_example": "總部 2 號會議室",
       "start_date": "開始日期",
       "end_date": "結束日期",
       "start_time": "開始時間",

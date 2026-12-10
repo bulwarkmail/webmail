@@ -36,7 +36,7 @@ describe('EventModal form-save hook', () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Sync' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Sync' } });
     const save = screen.getByText('form.save');
     fireEvent.click(save);
     fireEvent.click(save);

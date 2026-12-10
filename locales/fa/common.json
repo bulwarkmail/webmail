@@ -5113,6 +5113,8 @@
       "description": "توضیحات",
       "location": "مکان",
       "meeting_link": "لینک جلسه",
+      "title_example": "ناهار تیمی",
+      "location_example": "دفتر مرکزی، اتاق ۲",
       "start_date": "تاریخ شروع",
       "end_date": "تاریخ پایان",
       "start_time": "زمان شروع",

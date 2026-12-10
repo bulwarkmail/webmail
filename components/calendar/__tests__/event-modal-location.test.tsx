@@ -31,8 +31,8 @@ describe('EventModal location', () => {
   it('sends a new location with its name only', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal calendars={calendars} defaultDate={new Date('2026-11-20T10:00:00')} defaultCalendarId="cal-1" onSave={onSave} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Sync' } });
-    fireEvent.change(screen.getByPlaceholderText('form.location'), { target: { value: 'Room 4' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Sync' } });
+    fireEvent.change(screen.getByPlaceholderText('form.location_example'), { target: { value: 'Room 4' } });
 
     const data = await savedData(onSave);
     expect(data.locations).toEqual({ loc1: { '@type': 'Location', name: 'Room 4' } });
@@ -47,7 +47,7 @@ describe('EventModal location', () => {
     } as unknown as CalendarEvent;
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText('form.location'), { target: { value: 'HQ Berlin' } });
+    fireEvent.change(screen.getByPlaceholderText('form.location_example'), { target: { value: 'HQ Berlin' } });
 
     const data = await savedData(onSave);
     expect(data.locations).toEqual({

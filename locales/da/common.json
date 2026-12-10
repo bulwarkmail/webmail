@@ -5113,6 +5113,8 @@
       "description": "Beskrivelse",
       "location": "Sted",
       "meeting_link": "Mødelink",
+      "title_example": "Frokost med teamet",
+      "location_example": "Hovedkontoret, lokale 2",
       "start_date": "Startdato",
       "end_date": "Slutdato",
       "start_time": "Starttidspunkt",

@@ -5113,6 +5113,8 @@
       "description": "Beschrijving",
       "location": "Locatie",
       "meeting_link": "Vergaderlink",
+      "title_example": "Teamlunch",
+      "location_example": "Hoofdkantoor, zaal 2",
       "start_date": "Startdatum",
       "end_date": "Einddatum",
       "start_time": "Starttijd",

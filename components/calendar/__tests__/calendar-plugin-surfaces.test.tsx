@@ -125,7 +125,7 @@ describe('calendar-event-form', () => {
       id: 'e1', uid: 'uid-1', calendarId: 'cal-1', title: 'Planning', start: '2026-10-12T10:00:00', duration: 'PT1H', isAllDay: false,
     });
 
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Planning v2' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Planning v2' } });
     await waitFor(() => {
       expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ title: 'Planning v2' });
     });

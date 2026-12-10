@@ -5113,6 +5113,8 @@
       "description": "Descriere",
       "location": "Locație",
       "meeting_link": "Link către întâlnire",
+      "title_example": "Prânz cu echipa",
+      "location_example": "Sediul central, sala 2",
       "start_date": "Data de începere",
       "end_date": "Data de încheiere",
       "start_time": "Ora de începere",

@@ -101,7 +101,7 @@ describe('event attachments in the editor', () => {
     useClient(true);
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal event={makeEvent()} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Site visit 2' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Site visit 2' } });
     const data = await savedData(onSave);
     expect('links' in data).toBe(false);
   });

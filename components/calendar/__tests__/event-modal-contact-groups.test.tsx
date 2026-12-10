@@ -15,7 +15,7 @@ beforeEach(() => useContactStore.setState({
 async function saveAfterSelecting(queries: string | string[], maxParticipants?: number) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   render(<EventModal calendars={createDemoCalendars()} onSave={onSave} onClose={vi.fn()} currentUserEmails={['nora@meridianlabs.example']} maxParticipants={maxParticipants} />);
-  fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Issue 1505 synthetic reproduction' } });
+  fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Issue 1505 synthetic reproduction' } });
   for (const query of typeof queries === 'string' ? [queries] : queries) {
     fireEvent.change(screen.getByPlaceholderText('email_placeholder'), { target: { value: query } });
     const option = await waitFor(() => within(screen.getByRole('listbox')).getAllByRole('option', { name: new RegExp(query) })[0]);

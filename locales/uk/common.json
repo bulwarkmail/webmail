@@ -5113,6 +5113,8 @@
       "description": "опис",
       "location": "Розташування",
       "meeting_link": "Посилання на зустріч",
+      "title_example": "Обід з командою",
+      "location_example": "Головний офіс, кімната 2",
       "start_date": "Дата початку",
       "end_date": "Кінцева дата",
       "start_time": "Час початку",

@@ -23,7 +23,7 @@ const client = { getAccountId: () => 'acct' } as unknown as IJMAPClient;
 describe('calendar dialogs', () => {
   it('opens a new event with the cursor in Title', () => {
     render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(document.activeElement).toBe(screen.getByPlaceholderText('form.title'));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('form.title_example'));
   });
 
   it('closes the import dialog with Escape, wherever the focus is', () => {

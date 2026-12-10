@@ -5128,6 +5128,8 @@
       "description": "Beskrivning",
       "location": "Plats",
       "meeting_link": "Möteslänk",
+      "title_example": "Teamlunch",
+      "location_example": "Huvudkontoret, rum 2",
       "start_date": "Startdatum",
       "end_date": "Slutdatum",
       "start_time": "Starttid",

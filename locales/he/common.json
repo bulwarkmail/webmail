@@ -4973,6 +4973,8 @@
       "description": "תיאור",
       "location": "מיקום",
       "meeting_link": "קישור לפגישה",
+      "title_example": "ארוחת צהריים של הצוות",
+      "location_example": "המשרד הראשי, חדר 2",
       "start_date": "תאריך התחלה",
       "end_date": "תאריך סיום",
       "start_time": "שעת התחלה",

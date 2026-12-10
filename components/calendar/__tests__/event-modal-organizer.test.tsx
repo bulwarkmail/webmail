@@ -165,7 +165,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
 
   it('keeps the answers when the title changes', async () => {
     const data = await save(own(), () => {
-      fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Planning, room 2' } });
+      fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Planning, room 2' } });
     });
 
     expect(data.title).toBe('Planning, room 2');

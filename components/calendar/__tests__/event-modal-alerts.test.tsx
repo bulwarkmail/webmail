@@ -143,7 +143,7 @@ describe('EventModal calendar default alerts', () => {
     render(
       <EventModal calendars={withDefaults} defaultDate={new Date('2026-11-20T10:00:00')} defaultCalendarId="cal-1" onSave={onSave} onClose={vi.fn()} />,
     );
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Sync' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Sync' } });
     return onSave;
   }
 

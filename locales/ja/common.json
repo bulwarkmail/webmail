@@ -5113,6 +5113,8 @@
       "description": "説明",
       "location": "場所",
       "meeting_link": "会議リンク",
+      "title_example": "チームランチ",
+      "location_example": "本社 会議室2",
       "start_date": "開始日",
       "end_date": "終了日",
       "start_time": "開始時刻",

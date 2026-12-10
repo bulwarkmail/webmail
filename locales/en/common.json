@@ -5113,6 +5113,8 @@
       "description": "Description",
       "location": "Location",
       "meeting_link": "Meeting link",
+      "title_example": "Team lunch",
+      "location_example": "Main office, room 2",
       "start_date": "Start date",
       "end_date": "End date",
       "start_time": "Start time",

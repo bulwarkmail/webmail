@@ -5121,6 +5121,8 @@
       "description": "Skildring",
       "location": "Stad",
       "meeting_link": "Møtelenkje",
+      "title_example": "Teamlunsj",
+      "location_example": "Hovudkontoret, rom 2",
       "start_date": "Startdato",
       "end_date": "Sluttdato",
       "start_time": "Starttid",

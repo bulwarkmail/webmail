@@ -5112,6 +5112,8 @@
       "description": "Apraksts",
       "location": "Vieta",
       "meeting_link": "Sapulces saite",
+      "title_example": "Komandas pusdienas",
+      "location_example": "Galvenais birojs, 2. telpa",
       "start_date": "Sākuma datums",
       "end_date": "Beigu datums",
       "start_time": "Sākuma laiks",

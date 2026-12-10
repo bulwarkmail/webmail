@@ -5113,6 +5113,8 @@
       "description": "Beskrivelse",
       "location": "Sted",
       "meeting_link": "Møtelenke",
+      "title_example": "Teamlunsj",
+      "location_example": "Hovedkontoret, rom 2",
       "start_date": "Startdato",
       "end_date": "Sluttdato",
       "start_time": "Starttid",

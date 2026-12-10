@@ -5113,6 +5113,8 @@
       "description": "Popis",
       "location": "Místo",
       "meeting_link": "Odkaz na schůzku",
+      "title_example": "Týmový oběd",
+      "location_example": "Hlavní kancelář, místnost 2",
       "start_date": "Datum zahájení",
       "end_date": "Datum ukončení",
       "start_time": "Čas zahájení",

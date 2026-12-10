@@ -5113,6 +5113,8 @@
       "description": "Açıklama",
       "location": "Konum",
       "meeting_link": "Toplantı bağlantısı",
+      "title_example": "Ekip öğle yemeği",
+      "location_example": "Merkez ofis, oda 2",
       "start_date": "Başlangıç tarihi",
       "end_date": "Bitiş tarihi",
       "start_time": "Başlangıç saati",

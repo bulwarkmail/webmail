@@ -114,9 +114,9 @@ describe('the calendar\'s editors across an account switch', () => {
   it('closes the editor of an event, and saves nothing through the new login', async () => {
     render(<CalendarApp />);
     openEditorOnStandup();
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Standup moved' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
     switchToLoginB();
-    await waitFor(() => expect(screen.queryByPlaceholderText('form.title')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     await saveIfOpen();
     expect(store.updateEvent).not.toHaveBeenCalled();
     // No question about the typed changes is left standing either.
@@ -126,7 +126,7 @@ describe('the calendar\'s editors across an account switch', () => {
   it('a Save pressed right after the switch writes nothing through the new login', async () => {
     render(<CalendarApp />);
     openEditorOnStandup();
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Standup moved' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
     switchToLoginB();
     await saveIfOpen();
     expect(store.updateEvent.mock.calls.filter((call) => call[0] === clientB)).toEqual([]);
@@ -135,9 +135,9 @@ describe('the calendar\'s editors across an account switch', () => {
   it('closes the editor of a new event, and creates nothing in the new login\'s calendar with that id', async () => {
     render(<CalendarApp />);
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Lunch' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     switchToLoginB();
-    await waitFor(() => expect(screen.queryByPlaceholderText('form.title')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     await saveIfOpen();
     expect(store.createEvent).not.toHaveBeenCalled();
   });
@@ -163,11 +163,11 @@ describe('the calendar\'s editors across an account switch', () => {
   it('keeps an editor open while the same login stays active, as before', async () => {
     render(<CalendarApp />);
     openEditorOnStandup();
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Standup moved' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
     act(() => {
       useAuthStore.setState({ username: 'ann@example.org' });
     });
-    expect(screen.getByPlaceholderText('form.title')).toHaveValue('Standup moved');
+    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'form.save' })); });
     await waitFor(() => expect(store.updateEvent).toHaveBeenCalled());
     expect(store.updateEvent.mock.calls[0][0]).toBe(clientA);

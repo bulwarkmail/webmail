@@ -5113,6 +5113,8 @@
       "description": "Descripción",
       "location": "Ubicación",
       "meeting_link": "Enlace de reunión",
+      "title_example": "Comida de equipo",
+      "location_example": "Oficina central, sala 2",
       "start_date": "Fecha de inicio",
       "end_date": "Fecha de fin",
       "start_time": "Hora de inicio",

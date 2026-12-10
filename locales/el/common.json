@@ -5125,6 +5125,8 @@
       "description": "Περιγραφή",
       "location": "Τοποθεσία",
       "meeting_link": "Σύνδεσμος συνάντησης",
+      "title_example": "Γεύμα ομάδας",
+      "location_example": "Κεντρικό γραφείο, αίθουσα 2",
       "start_date": "Ημερομηνία έναρξης",
       "end_date": "Ημερομηνία λήξης",
       "start_time": "Ώρα έναρξης",

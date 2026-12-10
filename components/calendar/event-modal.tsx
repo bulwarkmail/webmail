@@ -1630,7 +1630,7 @@ export function EventModal({
               ref={titleRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("form.title")}
+              placeholder={t("form.title_example")}
               maxLength={500}
             />
           </div>
@@ -1889,7 +1889,7 @@ export function EventModal({
               id={labelFor("location")}
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder={t("form.location")}
+              placeholder={t("form.location_example")}
               maxLength={500}
             />
           </div>
@@ -2060,7 +2060,6 @@ export function EventModal({
               id={labelFor("description")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("form.description")}
               rows={expanded ? 12 : 6}
               maxLength={10000}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-y focus:outline-hidden"

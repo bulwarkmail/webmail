@@ -5113,6 +5113,8 @@
       "description": "Description",
       "location": "Lieu",
       "meeting_link": "Lien de réunion",
+      "title_example": "Déjeuner d'équipe",
+      "location_example": "Siège, salle 2",
       "start_date": "Date de début",
       "end_date": "Date de fin",
       "start_time": "Heure de début",

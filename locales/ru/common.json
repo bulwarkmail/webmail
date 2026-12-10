@@ -5113,6 +5113,8 @@
       "description": "Описание",
       "location": "Место",
       "meeting_link": "Ссылка на встречу",
+      "title_example": "Обед с командой",
+      "location_example": "Главный офис, комната 2",
       "start_date": "Дата начала",
       "end_date": "Дата окончания",
       "start_time": "Время начала",

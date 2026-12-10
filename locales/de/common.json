@@ -5113,6 +5113,8 @@
       "description": "Beschreibung",
       "location": "Ort",
       "meeting_link": "Meeting-Link",
+      "title_example": "Team-Mittagessen",
+      "location_example": "Hauptbüro, Raum 2",
       "start_date": "Startdatum",
       "end_date": "Enddatum",
       "start_time": "Startzeit",

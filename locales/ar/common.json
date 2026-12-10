@@ -5113,6 +5113,8 @@
       "description": "الوصف",
       "location": "الموقع",
       "meeting_link": "رابط الاجتماع",
+      "title_example": "غداء الفريق",
+      "location_example": "المكتب الرئيسي، الغرفة 2",
       "start_date": "تاريخ البدء",
       "end_date": "تاريخ الانتهاء",
       "start_time": "وقت البدء",

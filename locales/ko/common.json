@@ -5113,6 +5113,8 @@
       "description": "설명",
       "location": "위치",
       "meeting_link": "화상 회의 링크",
+      "title_example": "팀 점심",
+      "location_example": "본사 2번 회의실",
       "start_date": "시작 날짜",
       "end_date": "종료 날짜",
       "start_time": "시작 시간",

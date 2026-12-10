@@ -5113,6 +5113,8 @@
       "description": "Descrizione",
       "location": "Luogo",
       "meeting_link": "Link riunione",
+      "title_example": "Pranzo di squadra",
+      "location_example": "Sede centrale, sala 2",
       "start_date": "Data di inizio",
       "end_date": "Data di fine",
       "start_time": "Ora di inizio",

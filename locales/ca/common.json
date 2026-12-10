@@ -5113,6 +5113,8 @@
       "description": "Descripció",
       "location": "Ubicació",
       "meeting_link": "Enllaç de la reunió",
+      "title_example": "Dinar d'equip",
+      "location_example": "Oficina central, sala 2",
       "start_date": "Data d'inici",
       "end_date": "Data de finalització",
       "start_time": "Hora d'inici",

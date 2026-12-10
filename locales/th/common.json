@@ -4510,6 +4510,8 @@
       "description": "คำอธิบาย",
       "location": "สถานที่",
       "meeting_link": "ลิงก์การประชุม",
+      "title_example": "มื้อกลางวันของทีม",
+      "location_example": "สำนักงานใหญ่ ห้อง 2",
       "start_date": "วันที่เริ่มต้น",
       "end_date": "วันที่สิ้นสุด",
       "start_time": "เวลาเริ่มต้น",
