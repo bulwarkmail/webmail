@@ -17,6 +17,8 @@ export interface ClientHost {
   readonly accounts: Record<string, JmapAccount>;
   /** Offline mode answers every call (signed in without a network). */
   readonly offlineOnly: boolean;
+  /** The session's server-wide capabilities. */
+  readonly capabilities: Record<string, unknown>;
   /** The client's public API. */
   readonly api: IJMAPClient;
   /** Refetches the body values a list fetch cut short (see getEmail). */

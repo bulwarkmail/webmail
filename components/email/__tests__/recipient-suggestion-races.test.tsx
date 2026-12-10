@@ -149,7 +149,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useAccountStore } from '@/stores/account-store';
 import { contactHooks } from '@/lib/plugin-hooks';
-import { JMAPClient } from '@/lib/jmap/client';
+import { MailListSteps } from '@/lib/jmap/mail-lists';
+import type { ClientHost } from '@/lib/jmap/client-host';
 
 type JMAPMethodCall = [string, Record<string, unknown>, string];
 type JMAPResponse = { methodResponses: [string, Record<string, unknown>, string][] };
@@ -204,8 +205,9 @@ function mockClient(id = 'A') {
     hasDelayedSend: () => false,
     getMaxDelayedSend: () => 0,
     getIdentities: vi.fn(async () => [{ id: 'id', name: `Sender ${id}`, email: `sender-${id}@example.test` }]),
+    // The real query, in the list steps, over this fake's request and account.
     searchSentRecipients: vi.fn((q: string, mailbox: string) =>
-      JMAPClient.prototype.searchSentRecipients.call(self as unknown as JMAPClient, q, mailbox)),
+      new MailListSteps({ transport: { request: self.request }, accountId: self.accountId } as unknown as ClientHost).searchSentRecipients(q, mailbox)),
   };
   clients.set(id, self as unknown as IJMAPClient);
   return { self, requests };
