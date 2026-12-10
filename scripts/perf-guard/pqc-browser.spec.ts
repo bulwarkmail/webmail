@@ -18,6 +18,8 @@ const fixtures = join(root, "lib", "pqc", "__tests__", "fixtures");
 const xwingVectors = JSON.parse(readFileSync(join(fixtures, "xwing.draft-11.json"), "utf8"));
 const composite = JSON.parse(readFileSync(join(fixtures, "mldsa65-ed25519.rfc10073.json"), "utf8"));
 const mldsa = JSON.parse(readFileSync(join(fixtures, "ml-dsa-65.acvp.json"), "utf8"));
+const bulwarkSeal = JSON.parse(readFileSync(join(fixtures, "bulwark-seal.vectors.json"), "utf8"));
+const bulwarkComposite = JSON.parse(readFileSync(join(fixtures, "mldsa65-ed25519.bulwark.json"), "utf8"));
 
 let bundle = "";
 
@@ -58,7 +60,7 @@ test("Chromium does X-Wing, ML-DSA-65 and Ed25519 natively; the others fall back
 
 test("the standards' vectors, on every implementation this browser has", async ({ page }) => {
   await open(page);
-  const failures = await page.evaluate(async ({ xwingVectors, composite, mldsa }) => {
+  const failures = await page.evaluate(async ({ xwingVectors, composite, mldsa, bulwarkSeal, bulwarkComposite }) => {
     const { pqc } = window;
     const out: string[] = [];
     const halves = await pqc.loadCompositeHalves();
@@ -87,9 +89,21 @@ test("the standards' vectors, on every implementation this browser has", async (
       if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s)))) out.push(`composite ${index}: s`);
       if (!(await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.sWithContext), pqc.b64(composite.ctx)))) out.push(`composite ${index}: sWithContext`);
       if (await scheme.verify(pqc.b64(tc.pk), pqc.b64(composite.m), pqc.b64(tc.s), pqc.b64(composite.ctx))) out.push(`composite ${index}: accepted under the wrong context`);
+      const own = bulwarkComposite;
+      if (pqc.toHex(await scheme.publicKey(pqc.hex(own.secretKey))) !== own.publicKey) out.push(`Bulwark composite ${index}: public key`);
+      if (!(await scheme.verify(pqc.hex(own.publicKey), pqc.hex(own.message), pqc.hex(own.signature)))) out.push(`Bulwark composite ${index}: signature`);
+      if (!(await scheme.verify(pqc.hex(own.publicKey), pqc.hex(own.message), pqc.hex(own.signatureWithContext), pqc.hex(own.context)))) out.push(`Bulwark composite ${index}: signatureWithContext`);
+    }
+    for (const sealer of [pqc.sealers.noble, ...((await pqc.loadXWing()).implementation === "native" ? [pqc.sealers.native] : [])]) {
+      for (const vector of bulwarkSeal.vectors) {
+        const recipient = await sealer.recipientFromSeed(pqc.hex(vector.seed));
+        if (pqc.toHex(recipient.publicKey) !== vector.publicKey) out.push(`Bulwark seal ${vector.name}: public key`);
+        const opened = await recipient.open(vector.box, vector.purpose).then(pqc.toHex, () => null);
+        if (opened !== vector.plaintext) out.push(`Bulwark seal ${vector.name}: box`);
+      }
     }
     return out;
-  }, { xwingVectors, composite, mldsa });
+  }, { xwingVectors, composite, mldsa, bulwarkSeal, bulwarkComposite });
   expect(failures).toEqual([]);
 });
 
