@@ -272,13 +272,12 @@ export function CalendarAgendaView({
                 "block text-[0.6875rem] font-medium break-words first-letter:uppercase",
                 today ? "text-primary" : "text-muted-foreground",
               )}>
-                {intlFormatter.dateTime(group.date, { month: "short", weekday: "short" })}
+                {intlFormatter.dateTime(group.date, { weekday: "short" })}
               </span>
-              {relativeLabel && (
-                <span className={cn("block text-[0.6875rem] truncate", today ? "text-primary" : "text-muted-foreground")}>
-                  {relativeLabel}
-                </span>
-              )}
+              {/* Today and tomorrow need no month name. */}
+              <span className={cn("block text-[0.6875rem] truncate", today ? "text-primary" : "text-muted-foreground")}>
+                {relativeLabel || intlFormatter.dateTime(group.date, { month: "short" })}
+              </span>
             </span>
           </div>
 
