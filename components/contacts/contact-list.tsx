@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, BookUser, Trash2, Users, Download, X, UserPlus, CheckSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge } from "@/components/icons";
+import { Search, BookUser, Trash2, Users, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -616,10 +616,11 @@ export function ContactList({
             }}
             className="p-1 rounded hover:bg-muted/50 transition-colors"
           >
+            {/* The bar only shows with a selection: all, or some (mixed). */}
             {allSelected ? (
               <CheckSquare className="w-4 h-4 text-primary" />
             ) : (
-              <Square className="w-4 h-4 text-muted-foreground" />
+              <MinusSquare className="w-4 h-4 text-primary" />
             )}
           </button>
           <span className="text-xs font-medium text-foreground whitespace-nowrap">

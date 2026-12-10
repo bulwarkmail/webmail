@@ -300,3 +300,13 @@ describe('ContactList', () => {
     }
   });
 });
+
+describe('ContactList — bulk bar checkbox', () => {
+  it('shows a partly selected list as mixed, not as an empty box', () => {
+    render(<ContactList {...defaultProps} selectedContactIds={new Set(['1'])} />);
+    const box = screen.getByRole('checkbox', { name: 'bulk.select_all' });
+    expect(box).toHaveAttribute('aria-checked', 'mixed');
+    expect(box.querySelector('.tabler-icon-square-minus')).not.toBeNull();
+    expect(box.querySelector('.tabler-icon-square')).toBeNull();
+  });
+});

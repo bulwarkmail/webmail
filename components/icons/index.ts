@@ -70,6 +70,7 @@ export {
   IconCircleCheck as CheckCircle,
   IconCircleCheck as CheckCircle2,
   IconSquareCheck as CheckSquare,
+  IconSquareMinus as MinusSquare,
   IconChevronDown as ChevronDown,
   IconChevronLeft as ChevronLeft,
   IconChevronRight as ChevronRight,

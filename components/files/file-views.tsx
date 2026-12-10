@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUp, ArrowDown, MoreVertical, Download, Share2, Star, Check } from "@/components/icons";
+import { ArrowUp, ArrowDown, MoreVertical, Download, Share2, Star, Check, Minus } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-button";
 import type { FileResource } from "@/stores/file-store";
@@ -96,8 +96,10 @@ function useTouchPress(touch: boolean, selecting: boolean, resource: FileResourc
   };
 }
 
-function SelectBox({ checked, visible, onToggle, label }: {
+function SelectBox({ checked, mixed = false, visible, onToggle, label }: {
   checked: boolean;
+  /** Some but not all items selected (the header box). */
+  mixed?: boolean;
   visible: boolean;
   onToggle: () => void;
   label: string;
@@ -106,7 +108,7 @@ function SelectBox({ checked, visible, onToggle, label }: {
     <button
       type="button"
       role="checkbox"
-      aria-checked={checked}
+      aria-checked={mixed ? "mixed" : checked}
       aria-label={label}
       data-item-action
       onClick={(e) => { e.stopPropagation(); onToggle(); }}
@@ -115,13 +117,13 @@ function SelectBox({ checked, visible, onToggle, label }: {
         "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-opacity",
         // A 44px hit area on touch, as every Button has (R1).
         TOUCH_HIT_AREA,
-        checked ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
+        checked || mixed ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
         // Shown on hover, and also when the keyboard is in the item or on a
         // touch screen, where there is no hover (WCAG 2.4.7).
-        visible || checked ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+        visible || checked || mixed ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
       )}
     >
-      {checked && <Check className="w-3 h-3" strokeWidth={3} />}
+      {checked ? <Check className="w-3 h-3" strokeWidth={3} /> : mixed && <Minus className="w-3 h-3" strokeWidth={3} />}
     </button>
   );
 }
@@ -175,6 +177,7 @@ export function FileListView({
         <div role="columnheader" className="flex items-center">
           <SelectBox
             checked={allSelected}
+            mixed={someSelected && !allSelected}
             visible={selecting || !touch}
             onToggle={onToggleAll}
             label={allSelected ? t("clear_selection") : t("select_all")}
