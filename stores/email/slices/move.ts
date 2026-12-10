@@ -1,5 +1,5 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { setForThisLogin } from "@/stores/email/list-requests";
+import { captureEmailListView, setForThisLogin } from "@/stores/email/list-requests";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
@@ -808,6 +808,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (move.emailIds.length > 0 && !(await allowEmailMove(move, hookMailboxes))) return false;
 
       setHere({ isLoading: true, error: null });
+      // The list the move started in: one opened meanwhile isn't this one.
+      const isSameList = captureEmailListView();
       try {
         // Ids of an account group whose move failed.
         const notMoved = new Set<string>();
@@ -848,10 +850,10 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
           // Update local state - remove from current view since they moved
           const moved = (e: Email) => (targetIds ? targetIds.has(e.id) : selectedEmailKeys.has(emailKeyFor(e)));
-          const remainingEmails = emails.filter(e => !moved(e));
-
+          // The list as it is now, and only the list the move started in: a
+          // refresh may have landed, or another folder opened, while the move was out.
           setHere({
-            emails: remainingEmails,
+            ...(isSameList() ? { emails: get().emails.filter(e => !moved(e)) } : {}),
             // A targeted call only drops the moved messages from the selection.
             selectedEmailKeys: target ? dropFromSelection(get(), moved) : new Set(),
             isLoading: false

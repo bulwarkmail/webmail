@@ -362,3 +362,43 @@ describe('a batch delete while the list refreshes', () => {
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['new', 'e2']);
   });
 });
+
+describe('a batch move while the list changes', () => {
+  function holdMove() {
+    let finish!: () => void;
+    (client as unknown as Record<string, unknown>).batchMoveEmails = vi.fn(() => new Promise<void>((r) => { finish = r; }));
+    // The refresh after the move stays out, so the move's own write is what shows.
+    (client as unknown as Record<string, unknown>).getEmails = vi.fn(() => new Promise(() => {}));
+    return () => finish();
+  }
+
+  it('keeps the rows a refresh brought while the move was out', async () => {
+    const rows = [row('e1'), row('e2', { inbox: true }, { $seen: true })];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0])]) });
+    const finish = holdMove();
+    const done = useEmailStore.getState().batchMoveToMailbox(client, 'work');
+    await vi.waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalled());
+    useEmailStore.setState({ emails: [row('new'), ...useEmailStore.getState().emails] });
+    finish();
+    await vi.waitFor(() => expect(useEmailStore.getState().isLoading).toBe(false));
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['new', 'e2']);
+    void done;
+  });
+
+  it('leaves the list of a folder opened while the move was out', async () => {
+    const rows = [row('e1'), row('e2', { inbox: true }, { $seen: true })];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0])]) });
+    const finish = holdMove();
+    const done = useEmailStore.getState().batchMoveToMailbox(client, 'work');
+    await vi.waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalled());
+    const workList = [row('w1', { work: true })];
+    useEmailStore.getState().selectMailbox('work');
+    useEmailStore.setState({ emails: workList });
+    finish();
+    await vi.waitFor(() => expect(useEmailStore.getState().isLoading).toBe(false));
+    expect(useEmailStore.getState().emails).toBe(workList);
+    void done;
+  });
+});
