@@ -199,6 +199,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return 'server';
   }
 
+  hasClientFeature(): boolean {
+    return true;
+  }
+
   enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
     this.renewPasswordWith(async () => {
       if (!basePassword) return null;

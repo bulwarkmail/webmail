@@ -1,7 +1,7 @@
-import type { BlobBatch, ClientKind, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
+import type { BlobBatch, ClientFeature, ClientKind, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, UploadedEmailImport, UploadedEmailImportResult } from '@/lib/jmap/client-interface';
 import type { FileNameRules } from '@/lib/file-name-rules';
 import type { JmapResponse } from '@/lib/jmap/core/protocol';
-import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
+import type { AccountInfo, Attachment, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
 import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
@@ -222,6 +222,11 @@ export class DemoJMAPClient implements IJMAPClient {
 
   hasCapability(capability: string): boolean { return capability in this.getCapabilities(); }
   getClientKind(): ClientKind { return 'demo'; }
+  // No deltas, no list-row attachment chips, no message files to open.
+  hasClientFeature(_feature: ClientFeature): boolean { return false; }
+  async getEmailChanges(): Promise<CollectionChanges | null> { return null; }
+  async getEmailAttachments(): Promise<Map<string, Attachment[]>> { return new Map(); }
+  async parseEmailBlob(): Promise<Email | null> { return null; }
   // No session behind the demo: nothing to keep for offline mode, nothing to send.
   getBasicPassword(): string | null { return null; }
   isOfflineOnly(): boolean { return false; }

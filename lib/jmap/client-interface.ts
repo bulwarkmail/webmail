@@ -122,6 +122,14 @@ export interface SearchEmailsResult {
 /** What stands behind a client (IJMAPClient.getClientKind). */
 export type ClientKind = 'server' | 'demo';
 
+/**
+ * What a client may not offer (IJMAPClient.hasClientFeature):
+ * - emailChanges: Email/changes deltas (getEmailChanges);
+ * - listAttachments: attachment chips for list rows (getEmailAttachments);
+ * - parseEmailBlob: opening a message from a file (parseEmailBlob).
+ */
+export type ClientFeature = 'emailChanges' | 'listAttachments' | 'parseEmailBlob';
+
 export interface IJMAPClient {
   // ── Connection lifecycle ──────────────────────────────────────
   connect(): Promise<void>;
@@ -143,6 +151,8 @@ export interface IJMAPClient {
    * page (no session to keep, nothing to send to a network).
    */
   getClientKind(): ClientKind;
+  /** Whether the client offers `feature`; without it the member answers as if there were nothing. */
+  hasClientFeature(feature: ClientFeature): boolean;
   /** The password of a plain Basic session, or null (bearer, or a password that expires). */
   getBasicPassword(): string | null;
   /** Started from the session kept with the offline data, answering from this device only (#523). */
@@ -285,7 +295,7 @@ export interface IJMAPClient {
   /** Mailbox/changes since `sinceState`; null when the server cannot compute the delta. */
   getMailboxChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
   /** Email/changes since `sinceState`; null when the server cannot compute the delta. */
-  getEmailChanges?(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
+  getEmailChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
   createMailbox(name: string, parentId?: string, accountId?: string, options?: { role?: string }): Promise<Mailbox>;
   updateMailbox(mailboxId: string, changes: { name?: string; parentId?: string | null; role?: string | null; sortOrder?: number; isSubscribed?: boolean }, accountId?: string): Promise<void>;
   // Many folder updates in as few Mailbox/set calls as the server allows.
@@ -354,14 +364,14 @@ export interface IJMAPClient {
    * folder: its id is the blobId, and it has no folders or keywords. Null when
    * the blob isn't a message. Throws when the server can't be asked.
    */
-  parseEmailBlob?(blobId: string, accountId?: string): Promise<Email | null>;
+  parseEmailBlob(blobId: string, accountId?: string): Promise<Email | null>;
   getSomeEmails(emailsId: string[], accountId?: string): Promise<Email[]>
   /**
    * Attachment parts per email id for list-row chips, fetched lazily because
    * the server reads each full raw message to answer it (#1089). Optional:
    * clients whose list emails already carry `attachments` need not implement it.
    */
-  getEmailAttachments?(emailIds: string[], accountId?: string): Promise<Map<string, Attachment[]>>;
+  getEmailAttachments(emailIds: string[], accountId?: string): Promise<Map<string, Attachment[]>>;
   /**
    * Total / unread message counts per tag id. `accountId` scopes the count to
    * a group/shared account reached through this client (defaults to the
