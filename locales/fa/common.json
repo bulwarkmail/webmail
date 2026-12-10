@@ -4340,7 +4340,8 @@
       "global_search": "جستجو در همه جا",
       "extend_selection": "گسترش انتخاب به پایین / بالا",
       "accessibility_panel": "باز کردن گزینه‌های دسترس‌پذیری",
-      "focus_notification": "رفتن به آخرین اعلان"
+      "focus_notification": "رفتن به آخرین اعلان",
+      "switch_account": "رفتن به حساب ۱ تا ۹ در فهرست حساب‌ها"
     },
     "threads": {
       "expand_collapse": "باز/بسته کردن رشته",

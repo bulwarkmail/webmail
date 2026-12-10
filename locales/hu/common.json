@@ -4340,7 +4340,8 @@
       "global_search": "Keresés mindenben",
       "extend_selection": "Kijelölés bővítése lefelé / felfelé",
       "accessibility_panel": "Kisegítő lehetőségek megnyitása",
-      "focus_notification": "Ugrás a legújabb értesítésre"
+      "focus_notification": "Ugrás a legújabb értesítésre",
+      "switch_account": "Váltás a fióklista 1–9. fiókjára"
     },
     "threads": {
       "expand_collapse": "Beszélgetés kibontása/összecsukása",

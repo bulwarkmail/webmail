@@ -4340,7 +4340,8 @@
       "global_search": "Meklēt visā",
       "extend_selection": "Paplašināt atlasi uz leju / uz augšu",
       "accessibility_panel": "Atvērt pieejamības opcijas",
-      "focus_notification": "Pāriet uz jaunāko paziņojumu"
+      "focus_notification": "Pāriet uz jaunāko paziņojumu",
+      "switch_account": "Pārslēgties uz 1.–9. kontu sarakstā"
     },
     "threads": {
       "expand_collapse": "Izvērst/sairt sarunu",

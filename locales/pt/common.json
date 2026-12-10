@@ -4340,7 +4340,8 @@
       "global_search": "Pesquisar em tudo",
       "extend_selection": "Expandir a seleção para baixo / cima",
       "accessibility_panel": "Abrir as opções de acessibilidade",
-      "focus_notification": "Ir para a notificação mais recente"
+      "focus_notification": "Ir para a notificação mais recente",
+      "switch_account": "Alternar para a conta 1 a 9 da lista de contas"
     },
     "threads": {
       "expand_collapse": "Expandir/recolher conversa",

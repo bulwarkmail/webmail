@@ -4340,7 +4340,8 @@
       "global_search": "Alles doorzoeken",
       "extend_selection": "Selectie omlaag / omhoog uitbreiden",
       "accessibility_panel": "Toegankelijkheidsopties openen",
-      "focus_notification": "Naar de nieuwste melding gaan"
+      "focus_notification": "Naar de nieuwste melding gaan",
+      "switch_account": "Naar account 1 t/m 9 in de accountlijst wisselen"
     },
     "threads": {
       "expand_collapse": "Gesprek uitklappen/inklappen",

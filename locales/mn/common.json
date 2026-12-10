@@ -4340,7 +4340,8 @@
       "global_search": "Бүгдийг хайх",
       "extend_selection": "Сонголтыг доош / дээш өргөтгөх",
       "accessibility_panel": "Хүртээмжийн сонголтуудыг нээх",
-      "focus_notification": "Хамгийн сүүлийн мэдэгдэл рүү очих"
+      "focus_notification": "Хамгийн сүүлийн мэдэгдэл рүү очих",
+      "switch_account": "Бүртгэлийн жагсаалтын 1–9 дэх бүртгэл рүү шилжих"
     },
     "threads": {
       "expand_collapse": "Хэлхээсийг дэлгэх/хумих",

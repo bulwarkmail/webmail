@@ -4352,7 +4352,8 @@
       "global_search": "Tìm kiếm mọi thứ",
       "extend_selection": "Mở rộng lựa chọn xuống/lên",
       "accessibility_panel": "Mở các tùy chọn hỗ trợ tiếp cận",
-      "focus_notification": "Đi đến thông báo mới nhất"
+      "focus_notification": "Đi đến thông báo mới nhất",
+      "switch_account": "Chuyển sang tài khoản 1 đến 9 trong danh sách tài khoản"
     },
     "threads": {
       "expand_collapse": "Mở rộng/thu gọn cuộc trò chuyện",

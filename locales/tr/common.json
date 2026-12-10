@@ -4340,7 +4340,8 @@
       "global_search": "Her yerde ara",
       "extend_selection": "Seçimi aşağı / yukarı genişlet",
       "accessibility_panel": "Erişilebilirlik seçeneklerini aç",
-      "focus_notification": "En son bildirime git"
+      "focus_notification": "En son bildirime git",
+      "switch_account": "Hesap listesindeki 1 ile 9 arasındaki hesaba geç"
     },
     "threads": {
       "expand_collapse": "İleti dizisini genişlet/daralt",

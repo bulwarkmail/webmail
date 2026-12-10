@@ -4340,7 +4340,8 @@
       "global_search": "Hľadať všade",
       "extend_selection": "Rozšíriť výber nadol / nahor",
       "accessibility_panel": "Otvoriť možnosti prístupnosti",
-      "focus_notification": "Prejsť na najnovšie upozornenie"
+      "focus_notification": "Prejsť na najnovšie upozornenie",
+      "switch_account": "Prepnúť na účet 1 až 9 v zozname účtov"
     },
     "threads": {
       "expand_collapse": "Rozbaliť/zbaliť vlákno",

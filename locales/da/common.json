@@ -4340,7 +4340,8 @@
       "global_search": "Søg i alt",
       "extend_selection": "Udvid markering ned / op",
       "accessibility_panel": "Åbn indstillinger for tilgængelighed",
-      "focus_notification": "Gå til den seneste notifikation"
+      "focus_notification": "Gå til den seneste notifikation",
+      "switch_account": "Skift til konto 1 til 9 på kontolisten"
     },
     "threads": {
       "expand_collapse": "Udvid/skjul tråd",

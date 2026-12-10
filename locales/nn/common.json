@@ -4348,7 +4348,8 @@
       "global_search": "Søk i alt",
       "extend_selection": "Utvid utvalet nedover / oppover",
       "accessibility_panel": "Opne tilgjengealternativa",
-      "focus_notification": "Gå til det siste varselet"
+      "focus_notification": "Gå til det siste varselet",
+      "switch_account": "Byt til konto 1 til 9 i kontolista"
     },
     "threads": {
       "expand_collapse": "Utvid / fold saman tråd",
