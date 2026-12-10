@@ -657,8 +657,11 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
         const jmapMailboxId = mailbox?.originalId || mailboxId;
 
+        // The folder list of the login browsed now: the server answers after
+        // the user may have browsed another login, whose folders the ids name too.
+        const browsed = get().viewingAccountId;
         const updateMailboxes = (update: (mb: Mailbox) => Mailbox) => {
-          const viewingId = get().viewingAccountId;
+          const viewingId = browsed;
           if (viewingId) {
             set((state) => ({
               accountMailboxes: {
@@ -747,9 +750,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
         if (currentStoreEpoch() !== epoch) return false;
 
-        // Clear emails from local state if we're viewing this mailbox
+        // Clear emails from local state if we're viewing this mailbox, in the
+        // list the empty started in: another login's folder can have its id.
         const currentMailbox = get().selectedMailbox;
-        if (currentMailbox === mailboxId) {
+        if (isCurrentView() && currentMailbox === mailboxId) {
           set({ emails: [], selectedEmail: null });
         }
 

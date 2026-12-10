@@ -318,3 +318,31 @@ describe('an answer that arrives after an account switch', () => {
     expect(useEmailStore.getState().quota).toBeNull();
   });
 });
+
+describe('emptying a folder while the browsed login changes', () => {
+  it('clears the folder of the login it was started in, not the namesake of the login browsed now', async () => {
+    show([]);
+    let finish!: () => void;
+    const other = { ...makeClient(), emptyMailbox: vi.fn(() => new Promise<void>((r) => { finish = r; })) } as unknown as IJMAPClient;
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' || id === 'login-c' ? other : undefined),
+    } as never);
+    useEmailStore.setState({
+      viewingAccountId: 'login-b',
+      accountMailboxes: {
+        'login-b': [folder('junk', 'junk', { totalEmails: 3, unreadEmails: 3, totalThreads: 3, unreadThreads: 3 })],
+        'login-c': [folder('junk', 'junk', { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
+      },
+    });
+    const done = useEmailStore.getState().emptyMailbox(client, 'junk');
+    await vi.waitFor(() => expect(other.emptyMailbox).toHaveBeenCalled());
+    const listOfC = [row('c1', { junk: true })];
+    useEmailStore.setState({ viewingAccountId: 'login-c', selectedMailbox: 'junk', emails: listOfC });
+    finish();
+    await done;
+    const s = useEmailStore.getState();
+    expect(s.accountMailboxes['login-b'][0].totalEmails).toBe(0);
+    expect(s.accountMailboxes['login-c'][0].totalEmails).toBe(4);
+    expect(s.emails).toBe(listOfC);
+  });
+});
