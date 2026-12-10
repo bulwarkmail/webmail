@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
+import { signInAsStalwartAdmin } from "@/lib/admin/stalwart-sign-in";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -67,12 +68,10 @@ export function useStalwartAdmin(): boolean {
           if (!asked.current.has(slot)) return;
           admin.current = { slot, autoLogin: data.stalwartAutoLogin === true };
           setIsStalwartAdmin(true);
+          // Shared with whoever else on the page asks for it (the admin
+          // pages' layout, the other bar), so one session is opened.
           if (!data.authenticated && data.stalwartAutoLogin === true) {
-            apiFetch('/api/admin/auth', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...headers },
-              body: JSON.stringify({ stalwartAuth: true }),
-            }).catch(() => {});
+            signInAsStalwartAdmin(slot).catch(() => {});
           }
         })
         // Unanswered: ask this login again the next time the set changes.

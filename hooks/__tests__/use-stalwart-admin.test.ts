@@ -13,6 +13,7 @@ vi.mock('@/stores/auth-store', async () => {
 
 import { useStalwartAdmin } from '../use-stalwart-admin';
 import { useAccountStore } from '@/stores/account-store';
+import { resetStalwartSignInsForTests } from '@/lib/admin/stalwart-sign-in';
 
 const answer = (body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -43,6 +44,7 @@ const slotsAsked = () => apiFetch.mock.calls
 describe('useStalwartAdmin', () => {
   beforeEach(() => {
     apiFetch.mockReset();
+    resetStalwartSignInsForTests();
     authStore.current.setState({ activeAccountId: 'user@example.com', connectedAccountsRevision: 0 });
     useAccountStore.setState({
       accounts: [account('user@example.com', 0, true)],

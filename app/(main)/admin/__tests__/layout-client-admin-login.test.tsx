@@ -25,6 +25,7 @@ vi.mock('../_unsaved-changes-guard', () => ({ UnsavedChangesGuard: () => null })
 const { AdminLayoutClient } = await import('../_layout-client');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useAuthStore } = await import('@/stores/auth-store');
+const { resetStalwartSignInsForTests } = await import('@/lib/admin/stalwart-sign-in');
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -41,6 +42,7 @@ describe('admin layout with several logins', () => {
   beforeEach(() => {
     replace.mockReset();
     apiFetch.mockReset();
+    resetStalwartSignInsForTests();
     sessionStorage.clear();
     useAccountStore.setState({
       accounts: [account('user@example.com', 0), account('admin@example.com', 1)],
