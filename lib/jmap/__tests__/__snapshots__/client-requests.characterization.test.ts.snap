@@ -5423,7 +5423,13 @@ exports[`JMAPClient requests, server mode errnodesc > moveEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to move email: serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -13351,7 +13357,13 @@ exports[`JMAPClient requests, server mode error > moveEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to move email: Email/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -84271,7 +84283,13 @@ exports[`JMAPClient requests, server mode seterror > moveEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to move email: Email/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
