@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient, RequestTimeoutError } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { RequestTimeoutError } from '../jmap/core/errors';
 import { jmapErrorFailedIds, jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 
 const refused = { type: 'invalidProperties', properties: ['id'], description: 'Synthetic refusal' };

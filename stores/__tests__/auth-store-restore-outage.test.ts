@@ -36,7 +36,7 @@ vi.mock('@/lib/jmap/client', () => {
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
-import { RequestTimeoutError } from '@/lib/jmap/client';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 

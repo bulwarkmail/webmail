@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { RateLimitError } from '../client';
+import { RateLimitError } from '../core/errors';
 import { retryAfterMinutes, retryAfterMs, uploadRateLimit, uploadRefusedError } from '../upload-errors';
 import { fileErrorKind } from '@/lib/file-errors';
 import { jmapSetError } from '../core/errors';

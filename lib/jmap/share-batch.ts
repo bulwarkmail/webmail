@@ -7,7 +7,7 @@
  */
 
 import type { JmapMethodCall, JmapMethodResponse } from './core/protocol';
-import { batched } from './request-limits';
+import { batched } from './core/request-limits';
 import type { AnyRights, ShareKind } from './share-rights';
 
 /** One shareable item of the user's own account, with its grants. */

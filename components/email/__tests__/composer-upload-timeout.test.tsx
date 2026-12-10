@@ -215,7 +215,7 @@ vi.mock('@/components/email/quoted-html', () => ({
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
 
 
-import { RequestTimeoutError } from '@/lib/jmap/client';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { UploadXHR, uploadClient } from '@/lib/__tests__/helpers/upload-xhr';
 import { toast } from '@/stores/toast-store';
 import { emailHooks } from '@/lib/plugin-hooks';

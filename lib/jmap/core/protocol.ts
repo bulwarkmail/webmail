@@ -51,6 +51,15 @@ export const PRINCIPALS_CAPABILITY = 'urn:ietf:params:jmap:principals';
 export const PRINCIPALS_OWNER_CAPABILITY = 'urn:ietf:params:jmap:principals:owner';
 export const FILENODE_CAPABILITY = 'urn:ietf:params:jmap:filenode';
 
+/** A StateChange push object (RFC 8620 section 7.1): the new state of each changed data type, per account. */
+export interface StateChange {
+  '@type': 'StateChange';
+  changed: Record<string, Record<string, string>>;
+}
+
+/** The last state the client saw of each data type, per account. */
+export type AccountStates = Record<string, Record<string, string>>;
+
 /** The `using` list of a request on the given capabilities' data. */
 export function usingCapabilities(...capabilities: string[]): string[] {
   return [CORE_CAPABILITY, ...capabilities];
