@@ -66,11 +66,9 @@ interface ConfigTextItemProps extends ConfigItemBase {
   placeholder?: string;
   type?: 'text' | 'url' | 'password' | 'number';
   mono?: boolean;
-  /** Wider field, for URLs and lists. */
-  wide?: boolean;
 }
 
-export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, wide, advanced, disabled, term }: ConfigTextItemProps) {
+export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, advanced, disabled, term }: ConfigTextItemProps) {
   const id = useId();
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
@@ -86,7 +84,8 @@ export function ConfigTextItem({ label, description, configKey, value, source, o
           aria-label={label}
           autoComplete="off"
           spellCheck={false}
-          className={cn(inputClass, 'w-full min-w-0', wide ? 'sm:w-80' : 'sm:w-64', mono && 'font-mono')}
+          // One width for every field, so the fields of a page line up.
+          className={cn(inputClass, 'w-full min-w-0 sm:w-80', mono && 'font-mono')}
         />
         {source === 'admin' && onRevert && <RevertButton onClick={() => onRevert(configKey)} />}
       </div>
