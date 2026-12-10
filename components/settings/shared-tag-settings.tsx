@@ -222,7 +222,7 @@ function SharedAccountTagEditor({ scope, name }: { scope: TagScope; name: string
     return (
       <div
         key={tag.id}
-        className="flex min-h-[44px] flex-wrap items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 sm:min-h-0 sm:flex-nowrap"
+        className="flex min-h-[44px] flex-wrap items-center gap-2 rounded-md px-3 py-1.5 hover:bg-muted/50 sm:min-h-0 sm:flex-nowrap"
         data-testid="shared-tag-row"
         data-tag-id={tag.id}
       >

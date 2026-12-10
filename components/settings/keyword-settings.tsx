@@ -16,7 +16,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useFilterStore } from "@/stores/filter-store";
 import { SettingsSection, SettingItem, ToggleSwitch, Select, AdvancedOnly } from './settings-section';
-import { Plus, Pencil, Trash2, GripVertical, Check, X, Loader2, Search, ArrowDownAZ } from "@/components/icons";
+import { Plus, Pencil, Trash2, GripVertical, Check, X, Loader2, Search } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
@@ -196,9 +196,10 @@ function KeywordRow({
       onDrop={onDrop}
       onDragEnd={onDragEnd}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-md border bg-background group transition-opacity sm:flex-nowrap",
+        // A plain row like the folder list above it, not a box.
+        "flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5 px-3 rounded-md group transition-opacity sm:flex-nowrap hover:bg-muted/50",
         isDragging ? "opacity-40" : "opacity-100",
-        isDragOver ? "border-primary" : "border-border"
+        isDragOver && "bg-accent"
       )}
     >
       <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab max-sm:hidden" />
@@ -873,7 +874,6 @@ export function KeywordSettings() {
                 className="text-muted-foreground hover:text-foreground"
                 data-testid="tags-sort-az"
               >
-                <ArrowDownAZ />
                 {t("sort_az")}
               </Button>
             )}
