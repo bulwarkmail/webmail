@@ -96,15 +96,23 @@ export type ErrorPolicy<T> =
    * Throw an Error with `message`; with `serverReason`, the server's
    * description (or error type) of a method error comes first.
    */
-  | { onError: 'throw'; message: string; serverReason?: boolean }
+  | {
+      onError: 'throw';
+      message: string;
+      serverReason?: boolean;
+      /** What a call that got no answer at all reads as, instead of throwing. */
+      ifUnanswered?: T;
+    }
   /** Read a refusal or a missing answer as `empty`. */
   | { onError: 'empty'; empty: T };
 
 /** The result of the answer at `index` when it is `method`'s; otherwise what `policy` says. */
 export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0): T {
-  const result = resultOf(answerAt(response, index), method);
+  const answer = answerAt(response, index);
+  const result = resultOf(answer, method);
   if (result) return result as T;
   if (policy.onError === 'empty') return policy.empty;
+  if ('ifUnanswered' in policy && !answer) return policy.ifUnanswered as T;
   throw new Error(policy.serverReason ? methodErrorMessage(response, policy.message) : policy.message);
 }
 

@@ -1,6 +1,7 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
+import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
 
 
 /**
@@ -561,14 +562,8 @@ export interface ContactRelation {
   relation?: Record<string, boolean>;
 }
 
-export interface AddressBook {
-  id: string;
+export interface AddressBook extends JmapAddressBook {
   originalId?: string;
-  name: string;
-  description?: string | null;
-  sortOrder?: number;
-  isDefault?: boolean;
-  isSubscribed?: boolean;
   myRights?: AddressBookRights;
   shareWith?: Record<string, AddressBookRights> | null;
   accountId?: string;
@@ -578,12 +573,7 @@ export interface AddressBook {
   localAccountId?: string;
 }
 
-export interface AddressBookRights {
-  mayRead: boolean;
-  mayWrite: boolean;
-  mayShare?: boolean;
-  mayDelete: boolean;
-}
+export interface AddressBookRights extends JmapAddressBookRights {}
 
 // JMAP Principals (RFC 9670)
 export interface Principal extends JmapPrincipal {

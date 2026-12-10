@@ -49,6 +49,7 @@ import * as identities from "./core/identities";
 import * as quota from "./core/quota";
 import * as mail from "./core/mail";
 import * as principals from "./core/principals";
+import * as contacts from "./core/contacts";
 import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
@@ -87,18 +88,6 @@ import { type JMAPMailbox, MAILBOX_PROPERTIES, MAILBOX_TREE_ATTEMPTS, MailboxLis
 import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, numberedFileName, toLegacyRights, withDecodedName } from "./filenode-wire";
 import { icsDateLine, imipCalendar } from "./imip";
 
-// Stalwart's default property list for AddressBook/get omits shareWith, so
-// existing shares would be invisible after a fresh login.
-const ADDRESS_BOOK_PROPERTIES = [
-  "id",
-  "name",
-  "description",
-  "sortOrder",
-  "isDefault",
-  "isSubscribed",
-  "shareWith",
-  "myRights",
-] as const;
 
 
 // How Stalwart 1.0 words its refusal of Principal/query while the
@@ -5002,10 +4991,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     this.contactBlobMediaRejected.add(accountId || this.getContactsAccountId());
   }
 
-  private contactUsing(): string[] {
-    return this.usingWithOwner(CONTACTS_CAPABILITY);
-  }
-
   private calendarUsing(): string[] {
     return this.usingWithOwner(CALENDARS_CAPABILITY);
   }
@@ -5020,17 +5005,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async getAddressBooks(options?: { throwOnError?: boolean }): Promise<AddressBook[]> {
     try {
-      const accountId = this.getContactsAccountId();
-      const response = await this.request([
-        ["AddressBook/get", { accountId, properties: ADDRESS_BOOK_PROPERTIES }, "0"]
-      ], this.contactUsing());
-
-      const addressBookResult = resultOf(answerAt(response), "AddressBook/get");
-      if (addressBookResult) {
-        return (addressBookResult.list || []) as AddressBook[];
-      }
-      const methodError = answerAt(response)?.[1];
-      throw new Error(methodError?.description || methodError?.type || "AddressBook/get failed");
+      const result = await contacts.getAddressBooks(this.transport, this.getContactsAccountId(), {
+        onError: 'throw', message: "AddressBook/get failed", serverReason: true,
+      });
+      return (result.list || []) as AddressBook[];
     } catch (error) {
       console.error('Failed to get address books:', error);
       // Callers that would treat an empty list as "nothing exists yet" must be
@@ -5057,14 +5035,12 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         const account = this.accounts[accountId];
 
         try {
-          const response = await this.request([
-            ["AddressBook/get", { accountId, properties: ADDRESS_BOOK_PROPERTIES }, "0"]
-          ], this.contactUsing());
-
-          const addressBookResult = resultOf(answerAt(response), "AddressBook/get");
-          if (addressBookResult) {
-            const rawBooks = (addressBookResult.list || []) as AddressBook[];
-            const books = rawBooks.map((book) => ({
+          // A refusal fails this account; no answer at all lists nothing for it.
+          const result = await contacts.getAddressBooks(this.transport, accountId, {
+            onError: 'throw', message: "AddressBook/get failed", serverReason: true, ifUnanswered: null,
+          });
+          if (result) {
+            const books = ((result.list || []) as AddressBook[]).map((book) => ({
               ...book,
               id: isPrimary ? book.id : scopedId(accountId, book.id),
               originalId: book.id,
@@ -5073,9 +5049,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
               isShared: !isPrimary,
             }));
             allBooks.push(...books);
-          } else if (methodErrorOf(answerAt(response))) {
-            const refused = methodErrorOf(answerAt(response));
-            throw new Error(refused?.description || refused?.type || "AddressBook/get failed");
           }
         } catch (error) {
           console.error(`Failed to fetch address books for account ${accountId}:`, error);
@@ -5093,24 +5066,16 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   async createAddressBook(name: string): Promise<AddressBook> {
-    const accountId = this.getContactsAccountId();
-    const response = await this.request([
-      ["AddressBook/set", {
-        accountId,
-        create: { "new-book": { name } },
-      }, "0"]
-    ], this.contactUsing());
-
-    const result = resultOf(answerAt(response), "AddressBook/set");
-    if (result) {
-      const created = result.created?.["new-book"];
-      if (created) {
-        return { id: created.id, name, ...created } as AddressBook;
-      }
-      const err = result.notCreated?.["new-book"];
-      throw new Error(err?.description || "Failed to create address book");
+    const result = await contacts.setAddressBooks(this.transport, this.getContactsAccountId(), {
+      create: { "new-book": { name } },
+    }, { onError: 'throw', message: "Failed to create address book" });
+    const created = result.created?.["new-book"];
+    if (created) {
+      // The server answers a create with the id and what it set by itself.
+      return { id: created.id, name, ...(created as unknown as Record<string, unknown>) } as AddressBook;
     }
-    throw new Error("Failed to create address book");
+    const err = result.notCreated?.["new-book"];
+    throw new Error(err?.description || "Failed to create address book");
   }
 
   async updateAddressBook(addressBookId: string, updates: Partial<AddressBook>, targetAccountId?: string): Promise<void> {
@@ -5125,22 +5090,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (sortOrder !== undefined) patch.sortOrder = sortOrder;
     if (color !== undefined) patch.color = color;
 
-    const response = await this.request([
-      ["AddressBook/set", {
-        accountId,
-        update: { [addressBookId]: patch },
-      }, "0"]
-    ], this.contactUsing());
-
-    const result = resultOf(answerAt(response), "AddressBook/set");
-    if (result) {
-      if (result.notUpdated?.[addressBookId]) {
-        const error = result.notUpdated[addressBookId];
-        throw new Error(error.description || "Failed to update address book");
-      }
-      return;
+    const result = await contacts.setAddressBooks(this.transport, accountId, {
+      update: { [addressBookId]: patch },
+    }, { onError: 'throw', message: "Failed to update address book" });
+    if (result.notUpdated?.[addressBookId]) {
+      const error = result.notUpdated[addressBookId];
+      throw new Error(error.description || "Failed to update address book");
     }
-    throw new Error("Failed to update address book");
   }
 
   /**
@@ -5150,7 +5106,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    */
   async setDefaultAddressBook(addressBookId: string, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
-    await this.setDefaultIn("AddressBook/set", accountId, addressBookId, this.contactUsing(), "Failed to set default address book");
+    await this.setDefaultIn("AddressBook/set", accountId, addressBookId, contacts.contactsUsing(this.transport), "Failed to set default address book");
   }
 
   /**
@@ -5172,15 +5128,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const accountId = targetAccountId || this.getContactsAccountId();
     // Without onDestroyRemoveContents a book that still holds cards is
     // refused with `addressBookHasContents` (RFC 9610 §2.3).
-    const response = await this.request([
-      ["AddressBook/set", {
-        accountId,
-        destroy: [addressBookId],
-        ...(options?.removeContents ? { onDestroyRemoveContents: true } : {}),
-      }, "0"],
-    ], this.contactUsing());
-
-    const result = answerAt(response)?.[1];
+    const result = await contacts.setAddressBooks(this.transport, accountId, {
+      destroy: [addressBookId],
+      ...(options?.removeContents ? { onDestroyRemoveContents: true } : {}),
+    }, { onError: 'empty', empty: null });
     if (result?.notDestroyed?.[addressBookId]) {
       const err = result.notDestroyed[addressBookId];
       throw new Error(err.description || "Failed to delete address book");
@@ -5707,7 +5658,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     targetAccountId?: string,
   ): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
-    await this.setShareWith("AddressBook/set", accountId, addressBookId, principalId, rights, this.contactUsing(), "Failed to update address book share");
+    await this.setShareWith("AddressBook/set", accountId, addressBookId, principalId, rights, contacts.contactsUsing(this.transport), "Failed to update address book share");
   }
 
   // ── Mailbox sharing (urn:ietf:params:jmap:mail:share) ─────────────
@@ -5922,7 +5873,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (include.contacts !== false && this.supportsContacts(contactsAccountId)) {
       accounts.addressBook = contactsAccountId;
       calls.push(["AddressBook/get", { accountId: contactsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "a"]);
-      for (const u of this.contactUsing()) using.add(u);
+      for (const u of contacts.contactsUsing(this.transport)) using.add(u);
     }
 
     const readCollections = async (): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> => {
@@ -5971,7 +5922,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const usingFor: Record<string, string[]> = {
       [SET_METHOD.mailbox]: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY],
       [SET_METHOD.calendar]: this.calendarUsing(),
-      [SET_METHOD.addressBook]: this.contactUsing(),
+      [SET_METHOD.addressBook]: contacts.contactsUsing(this.transport),
       [SET_METHOD.file]: this.fileUsing(),
     };
     const results: ShareChangeResult[] = [];
@@ -6013,55 +5964,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     accountId: string,
     filter?: Record<string, unknown>,
   ): Promise<ContactCard[]> {
-    const batchSize = this.getMaxObjectsInGet();
-    const allIds: string[] = [];
-    let position = 0;
-
-    // Paginate ContactCard/query to collect all IDs
-    for (;;) {
-      const queryArgs: Record<string, unknown> = { accountId, position, limit: batchSize };
-      if (filter) {
-        queryArgs.filter = filter;
-      }
-
-      const response = await this.request([
-        ["ContactCard/query", queryArgs, "q"],
-      ], this.contactUsing());
-
-      const queryResult = answerAt(response);
-      // A refused call isn't an empty address book: the caller keeps what it has.
-      if (queryResult?.[0] === "error") throw new Error(queryResult[1]?.description || queryResult[1]?.type || "ContactCard/query failed");
-      if (queryResult?.[0] !== "ContactCard/query") break;
-
-      const ids: string[] = queryResult[1].ids || [];
-      allIds.push(...ids);
-
-      const total: number = queryResult[1].total ?? -1;
-      if (ids.length < batchSize || (total > 0 && allIds.length >= total)) {
-        break;
-      }
-      position += ids.length;
-    }
-
-    if (allIds.length === 0) return [];
-
-    // Batch ContactCard/get to respect maxObjectsInGet
-    const allContacts: ContactCard[] = [];
-    for (let i = 0; i < allIds.length; i += batchSize) {
-      const chunk = allIds.slice(i, i + batchSize);
-      const response = await this.request([
-        ["ContactCard/get", { accountId, ids: chunk }, "g"],
-      ], this.contactUsing());
-
-      const getResult = answerAt(response);
-      if (getResult?.[0] === "error") throw new Error(getResult[1]?.description || getResult[1]?.type || "ContactCard/get failed");
-      if (getResult?.[0] === "ContactCard/get") {
-        const list = (getResult[1].list || []) as ContactCard[];
-        allContacts.push(...list.map(contactFromWire));
-      }
-    }
-
-    return allContacts;
+    const ids = await contacts.queryContactCardIds(this.transport, accountId, filter);
+    if (ids.length === 0) return [];
+    const cards = await contacts.getContactCards(this.transport, accountId, ids);
+    return cards.map((card) => contactFromWire(card as unknown as ContactCard));
   }
 
   async getContacts(addressBookId?: string, options?: { throwOnError?: boolean }): Promise<ContactCard[]> {
@@ -6122,20 +6028,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async getContact(contactId: string, accountId?: string): Promise<ContactCard | null> {
     try {
-      const targetAccountId = accountId || this.getContactsAccountId();
-      const response = await this.request([
-        ["ContactCard/get", {
-          accountId: targetAccountId,
-          ids: [contactId],
-        }, "0"]
-      ], this.contactUsing());
-
-      const contactCardResult = resultOf(answerAt(response), "ContactCard/get");
-      if (contactCardResult) {
-        const list = (contactCardResult.list || []) as ContactCard[];
-        return list[0] ? contactFromWire(list[0]) : null;
-      }
-      return null;
+      const result = await contacts.getContactCard(this.transport, accountId || this.getContactsAccountId(), contactId, { onError: 'empty', empty: null });
+      const card = result?.list?.[0];
+      return card ? contactFromWire(card as unknown as ContactCard) : null;
     } catch (error) {
       console.error('Failed to get contact:', error);
       return null;
@@ -6155,86 +6050,50 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
     const contactData = contactToWire(contact, 'create');
 
-    const response = await this.request([
-      ["ContactCard/set", {
-        accountId,
-        create: {
-          "new-contact": {
-            ...contactData,
-            //  Stalwart stores the card without one if omitted (#644)
-            uid: contact.uid || `urn:uuid:${generateUUID()}`,
-            addressBookIds,
-          }
+    const result = await contacts.setContactCards(this.transport, accountId, {
+      create: {
+        "new-contact": {
+          ...contactData,
+          //  Stalwart stores the card without one if omitted (#644)
+          uid: contact.uid || `urn:uuid:${generateUUID()}`,
+          addressBookIds,
         }
-      }, "0"]
-    ], this.contactUsing());
-
-    const result = resultOf(answerAt(response), "ContactCard/set");
-    if (result) {
-
-      if (result.notCreated?.["new-contact"]) {
-        const error = result.notCreated["new-contact"];
-        throw jmapError(error.description || "Failed to create contact", error);
       }
+    }, { onError: 'throw', message: "Failed to create contact" });
 
-      const createdId = result.created?.["new-contact"]?.id;
-      if (createdId) {
-        const created = await this.getContact(createdId, accountId);
-        if (created) return created;
-      }
+    if (result.notCreated?.["new-contact"]) {
+      const error = result.notCreated["new-contact"];
+      throw jmapError(error.description || "Failed to create contact", error);
     }
 
+    const createdId = result.created?.["new-contact"]?.id;
+    if (createdId) {
+      const created = await this.getContact(createdId, accountId);
+      if (created) return created;
+    }
     throw new Error("Failed to create contact");
   }
 
   async updateContact(contactId: string, updates: Partial<ContactCard>, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
-
-    const cleanUpdates = contactToWire(updates, 'update');
-
-    const response = await this.request([
-      ["ContactCard/set", {
-        accountId,
-        update: {
-          [contactId]: cleanUpdates
-        }
-      }, "0"]
-    ], this.contactUsing());
-
-    const result = resultOf(answerAt(response), "ContactCard/set");
-    if (result) {
-
-      if (result.notUpdated?.[contactId]) {
-        const error = result.notUpdated[contactId];
-        throw jmapError(error.description || "Failed to update contact", error);
-      }
-      return;
+    const result = await contacts.setContactCards(this.transport, accountId, {
+      update: { [contactId]: contactToWire(updates, 'update') },
+    }, { onError: 'throw', message: "Failed to update contact" });
+    if (result.notUpdated?.[contactId]) {
+      const error = result.notUpdated[contactId];
+      throw jmapError(error.description || "Failed to update contact", error);
     }
-
-    throw new Error("Failed to update contact");
   }
 
   async deleteContact(contactId: string, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.getContactsAccountId();
-
-    const response = await this.request([
-      ["ContactCard/set", {
-        accountId,
-        destroy: [contactId]
-      }, "0"]
-    ], this.contactUsing());
-
-    const result = resultOf(answerAt(response), "ContactCard/set");
-    if (result) {
-
-      if (result.notDestroyed?.[contactId]) {
-        const error = result.notDestroyed[contactId];
-        throw new Error(error.description || "Failed to delete contact");
-      }
-      return;
+    const result = await contacts.setContactCards(this.transport, accountId, {
+      destroy: [contactId],
+    }, { onError: 'throw', message: "Failed to delete contact" });
+    if (result.notDestroyed?.[contactId]) {
+      const error = result.notDestroyed[contactId];
+      throw new Error(error.description || "Failed to delete contact");
     }
-
-    throw new Error("Failed to delete contact");
   }
 
   async searchContacts(query: string): Promise<ContactCard[]> {
@@ -6248,23 +6107,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         const account = this.accounts[accountId];
 
         try {
-          const response = await this.request([
-            ["ContactCard/query", {
-              accountId,
-              // Same text rules as mail search (see splitSearchText).
-              filter: textFilter(query),
-              limit: 50,
-            }, "0"],
-            ["ContactCard/get", {
-              accountId,
-              "#ids": { resultOf: "0", name: "ContactCard/query", path: "/ids" },
-            }, "1"]
-          ], this.contactUsing());
-
-          const contactResult = resultOf(answerAt(response, 1), "ContactCard/get");
-          if (contactResult) {
-            const rawContacts = (contactResult.list || []) as ContactCard[];
-            const contacts = rawContacts.map(contactFromWire).map((contact) => ({
+          // Same text rules as mail search (see splitSearchText).
+          const rawContacts = await contacts.searchContactCards(this.transport, accountId, textFilter(query), 50);
+          if (rawContacts) {
+            const found = rawContacts.map((card) => contactFromWire(card as unknown as ContactCard)).map((contact) => ({
               ...contact,
               id: isPrimary ? contact.id : scopedId(accountId, contact.id),
               originalId: contact.id,
@@ -6272,7 +6118,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
               accountName: account?.name || (isPrimary ? this.username : accountId),
               isShared: !isPrimary,
             }));
-            allResults.push(...contacts);
+            allResults.push(...found);
           }
         } catch (error) {
           console.error(`Failed to search contacts for account ${accountId}:`, error);
