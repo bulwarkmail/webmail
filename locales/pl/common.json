@@ -1469,15 +1469,6 @@
     "email_tagged": "Wiadomość oznaczona etykietą",
     "emails_tagged": "{count} wiadomości oznaczonych etykietą",
     "tag_failed": "Oznaczanie etykietą nie powiodło się",
-    "identity_created": "Tożsamość utworzona",
-    "identity_updated": "Tożsamość zaktualizowana",
-    "identity_deleted": "Tożsamość usunięta",
-    "identity_set_primary": "Główna tożsamość zaktualizowana",
-    "identity_create_failed": "Nie udało się utworzyć tożsamości: {error}",
-    "identity_update_failed": "Nie udało się zaktualizować tożsamości: {error}",
-    "identity_delete_failed": "Nie udało się usunąć tożsamości: {error}",
-    "identity_unauthorized": "Nie masz uprawnień do wysyłania z tego adresu e-mail",
-    "identity_not_found": "Nie znaleziono tożsamości",
     "vacation_saved": "Ustawienia nieobecności zapisane",
     "vacation_save_failed": "Nie udało się zapisać ustawień nieobecności",
     "filters_saved": "Filtry zapisane",
@@ -2524,9 +2515,6 @@
         "title": "Udostępnione mnie",
         "description": "Konta grupowe i udostępnione, którymi możesz zarządzać. Wybierz jedno, aby edytować jego filtry, odpowiedź wakacyjną, kalendarze i kontakty.",
         "shared_label": "Konto udostępnione"
-      },
-      "sections": {
-        "addresses": "Adresy e-mail"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Zarządzaj adresami e-mail, z których możesz wysyłać wiadomości",
-      "identities_count": {
-        "label": "Twoje tożsamości",
-        "description": "Adresy e-mail skonfigurowane do wysyłania",
-        "count_zero": "Brak tożsamości",
-        "count_one": "1 tożsamość",
-        "count_other": "{count} tożsamości"
-      },
-      "manage": "Zarządzaj tożsamościami",
       "sub_addressing": {
         "label": "Subadresowanie",
-        "description": "Używaj tagów takich jak user+tag@domain.com, aby organizować pocztę przychodzącą",
-        "learn_more": "Dowiedz się więcej"
+        "description": "Używaj tagów takich jak user+tag@domain.com, aby organizować pocztę przychodzącą"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Wróć do odpowiedzi"
   },
   "identities": {
-    "modal_title": "Zarządzaj tożsamościami nadawcy",
-    "create_new": "Utwórz nową tożsamość",
-    "edit_identity": "Edytuj tożsamość",
-    "delete_confirm": "Usunąć tę tożsamość? Tej operacji nie można cofnąć.",
-    "cannot_delete": "Tej tożsamości nie można usunąć",
-    "primary_identity": "Główna",
-    "set_as_primary": "Ustaw jako główną",
-    "no_identities": "Nie znaleziono tożsamości",
-    "display": {
-      "reply_to": "Odpowiedz-do:",
-      "bcc": "UDW:",
-      "signature": "Podpis:",
-      "preview": "Podgląd:"
-    },
     "validation_errors": {
-      "invalid_emails": "Nieprawidłowe adresy e-mail: {emails}",
-      "unknown_error": "Nieznany błąd"
+      "invalid_emails": "Nieprawidłowe adresy e-mail: {emails}"
     },
     "form": {
-      "name_label": "Nazwa wyświetlana",
-      "name_placeholder": "np. Służbowy e-mail, Prywatny",
-      "name_required": "Nazwa jest wymagana",
       "email_label": "Adres e-mail",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Adres e-mail jest wymagany",
-      "email_invalid": "Wprowadź prawidłowy adres e-mail",
-      "email_immutable": "Adresu e-mail nie można zmienić po utworzeniu",
-      "reply_to_label": "Odpowiedz-do (opcjonalnie)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automatyczne UDW (opcjonalnie)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Podpis tekstowy",
-      "html_signature_label": "Podpis HTML",
-      "signature_byte_counter": "{bytes} / {max} bajtów",
-      "signature_byte_limit_reached": "Osiągnięto limit serwera",
-      "save": "Zapisz tożsamość",
-      "cancel": "Anuluj",
-      "creating": "Tworzenie...",
-      "updating": "Aktualizowanie..."
+      "cancel": "Anuluj"
     },
     "sub_address": {
       "button_tooltip": "Użyj podadresu",
@@ -4442,9 +4388,7 @@
       "identity_name": "Wysłano przy użyciu tożsamości: {name}",
       "identity_short": "przez {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Usuń",
-    "delete_confirm_title": "Usuń tożsamość"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Dodawane przy wysyłaniu",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Adresy, z których możesz wysyłać, każdy z własną nazwą i podpisem.",
-      "label": "Twoje adresy",
-      "count": "{count, plural, =0 {Jeszcze brak adresów} one {# adres} few {# adresy} many {# adresów} other {# adresu}}",
-      "manage": "Edytuj adresy…",
-      "modal_title": "Twoje adresy e-mail",
+      "title": "Adresy i podpisy",
+      "offer_label": "Używaj do nowych wiadomości",
+      "offer_hint": "Wyłączone: tylko do odpowiedzi na pocztę wysłaną na ten adres.",
+      "reply_to": "Adres do odpowiedzi",
+      "reply_to_placeholder": "Taki jak nadawca",
+      "bcc": "Zawsze UDW do",
+      "bcc_placeholder": "Nikt",
+      "default_label": "Adres domyślny",
+      "default_is": "To jest Twój adres domyślny",
+      "default_set": "Ustaw jako domyślny",
+      "delete": "Usuń adres",
+      "delete_message": "Nie będziesz już mógł wysyłać z {address}.",
+      "cannot_delete": "Tym adresem zarządza serwer. Nie można go usunąć.",
+      "delete_failed": "Nie udało się usunąć adresu. Spróbuj ponownie.",
+      "add_failed": "Nie udało się dodać adresu. {reason}",
+      "save_failed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+      "filter": "Filtruj adresy",
+      "none": "Nie masz jeszcze adresu, z którego można wysyłać.",
       "add": "Dodaj adres",
-      "edit": "Edytuj adres",
       "added": "Dodano adres.",
       "saved": "Zapisano adres.",
       "deleted": "Usunięto adres.",
-      "delete_title": "Usunąć ten adres?",
-      "offer_new_mail": "Proponuj dla nowych wiadomości. Wyłączone: tylko do odpowiedzi na pocztę wysłaną na ten adres.",
-      "offer_new_mail_named": "Proponuj {address} dla nowych wiadomości"
+      "delete_title": "Usunąć ten adres?"
     },
     "signatures": {
       "title": "Podpisy",
-      "description": "Dodawany na końcu pisanych wiadomości. Każdy adres ma własny albo używa podpisu innego adresu.",
+      "link_description": "Każdy adres ma własny podpis, na stronie Konto.",
       "saved": "Zapisano podpis.",
       "error": "Nie udało się zapisać podpisu. Spróbuj ponownie.",
-      "no_addresses": "Nie masz jeszcze adresu, z którego można wysyłać.",
       "use_label": "Podpis",
       "own": "Własny podpis",
       "same_as": "Taki sam jak {address}",
-      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam.",
-      "edit": "Edytuj",
-      "done": "Gotowe",
-      "filter": "Filtruj adresy",
-      "empty": "Brak podpisu"
+      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam."
     },
     "search": {
       "addresses": "tożsamość tożsamości alias nadawca adres nadawcy adres od identity sender",

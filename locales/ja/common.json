@@ -1469,15 +1469,6 @@
     "email_tagged": "メールにタグを付けました",
     "emails_tagged": "{count}件のメールにタグを付けました",
     "tag_failed": "タグ付けに失敗しました",
-    "identity_created": "送信者情報を作成しました",
-    "identity_updated": "送信者情報を更新しました",
-    "identity_deleted": "送信者情報を削除しました",
-    "identity_set_primary": "プライマリ送信者情報を更新しました",
-    "identity_create_failed": "送信者情報の作成に失敗しました: {error}",
-    "identity_update_failed": "送信者情報の更新に失敗しました: {error}",
-    "identity_delete_failed": "送信者情報の削除に失敗しました: {error}",
-    "identity_unauthorized": "このメールアドレスからの送信は許可されていません",
-    "identity_not_found": "送信者情報が見つかりません",
     "vacation_saved": "不在の設定を保存しました",
     "vacation_save_failed": "不在の設定の保存に失敗しました",
     "filters_saved": "フィルターを保存しました",
@@ -2524,9 +2515,6 @@
         "title": "自分と共有",
         "description": "管理できるグループアカウントと共有アカウントです。1つ選択して、フィルター、不在応答、カレンダー、連絡先を編集します。",
         "shared_label": "共有アカウント"
-      },
-      "sections": {
-        "addresses": "メールアドレス"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "送信に使用するメールアドレスを管理",
-      "identities_count": {
-        "label": "送信者情報",
-        "description": "送信用に設定されたメールアドレス",
-        "count_zero": "送信者情報なし",
-        "count_one": "1件",
-        "count_other": "{count}件"
-      },
-      "manage": "送信者情報を管理",
       "sub_addressing": {
         "label": "サブアドレス",
-        "description": "user+tag@domain.comのようなタグを使用して受信メールを整理",
-        "learn_more": "詳細"
+        "description": "user+tag@domain.comのようなタグを使用して受信メールを整理"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "返信に戻る"
   },
   "identities": {
-    "modal_title": "送信者情報を管理",
-    "create_new": "新しい送信者情報を作成",
-    "edit_identity": "送信者情報を編集",
-    "delete_confirm": "この送信者情報を削除しますか？この操作は元に戻せません。",
-    "cannot_delete": "この送信者情報は削除できません",
-    "primary_identity": "プライマリ",
-    "set_as_primary": "プライマリに設定",
-    "no_identities": "送信者情報が見つかりません",
-    "display": {
-      "reply_to": "返信先:",
-      "bcc": "BCC:",
-      "signature": "署名:",
-      "preview": "プレビュー:"
-    },
     "validation_errors": {
-      "invalid_emails": "無効なメールアドレス: {emails}",
-      "unknown_error": "不明なエラー"
+      "invalid_emails": "無効なメールアドレス: {emails}"
     },
     "form": {
-      "name_label": "表示名",
-      "name_placeholder": "例: 仕事用、個人用",
-      "name_required": "名前は必須です",
       "email_label": "メールアドレス",
       "email_placeholder": "your.email@example.com",
-      "email_required": "メールアドレスは必須です",
-      "email_invalid": "有効なメールアドレスを入力してください",
-      "email_immutable": "メールアドレスは作成後に変更できません",
-      "reply_to_label": "返信先（オプション）",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "自動BCC（オプション）",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "テキスト署名",
-      "html_signature_label": "HTML署名",
-      "signature_byte_counter": "{bytes} / {max} バイト",
-      "signature_byte_limit_reached": "サーバーの上限に達しました",
-      "save": "送信者情報を保存",
-      "cancel": "キャンセル",
-      "creating": "作成中...",
-      "updating": "更新中..."
+      "cancel": "キャンセル"
     },
     "sub_address": {
       "button_tooltip": "サブアドレスを使用",
@@ -4442,9 +4388,7 @@
       "identity_name": "送信者情報を使用して送信: {name}",
       "identity_short": "{name}経由",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "削除",
-    "delete_confirm_title": "IDの削除"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "送信時に追加されます",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "送信に使えるアドレスです。アドレスごとに名前と署名があります。",
-      "label": "あなたのアドレス",
-      "count": "{count, plural, =0 {まだアドレスはありません} other {# 件のアドレス}}",
-      "manage": "アドレスを編集…",
-      "modal_title": "あなたのメールアドレス",
+      "title": "アドレスと署名",
+      "offer_label": "新規メールで使う",
+      "offer_hint": "オフ: このアドレス宛てのメールへの返信にのみ使います。",
+      "reply_to": "返信先アドレス",
+      "reply_to_placeholder": "送信者と同じ",
+      "bcc": "常にBCCで送る宛先",
+      "bcc_placeholder": "なし",
+      "default_label": "既定のアドレス",
+      "default_is": "これが既定のアドレスです",
+      "default_set": "既定にする",
+      "delete": "アドレスを削除",
+      "delete_message": "{address} から送信できなくなります。",
+      "cannot_delete": "このアドレスはサーバーが管理しているため削除できません。",
+      "delete_failed": "アドレスを削除できませんでした。もう一度お試しください。",
+      "add_failed": "アドレスを追加できませんでした。{reason}",
+      "save_failed": "変更を保存できませんでした。もう一度お試しください。",
+      "filter": "アドレスを絞り込む",
+      "none": "送信に使えるアドレスがまだありません。",
       "add": "アドレスを追加",
-      "edit": "アドレスを編集",
       "added": "アドレスを追加しました。",
       "saved": "アドレスを保存しました。",
       "deleted": "アドレスを削除しました。",
-      "delete_title": "このアドレスを削除しますか?",
-      "offer_new_mail": "新規メールで選択肢に表示。オフ: このアドレス宛てのメールへの返信にのみ使います。",
-      "offer_new_mail_named": "{address} を新規メールで選択肢に表示"
+      "delete_title": "このアドレスを削除しますか?"
     },
     "signatures": {
       "title": "署名",
-      "description": "書いたメッセージの最後に付きます。アドレスごとに別の署名を使うか、他のアドレスの署名を使えます。",
+      "link_description": "署名はアドレスごとに、アカウントのページで設定します。",
       "saved": "署名を保存しました。",
       "error": "署名を保存できませんでした。もう一度お試しください。",
-      "no_addresses": "送信に使えるアドレスがまだありません。",
       "use_label": "署名",
       "own": "このアドレス専用の署名",
       "same_as": "{address} と同じ",
-      "shared_note": "{address} の署名を使っています。編集はそちらで行います。",
-      "edit": "編集",
-      "done": "完了",
-      "filter": "アドレスを絞り込む",
-      "empty": "署名なし"
+      "shared_note": "{address} の署名を使っています。編集はそちらで行います。"
     },
     "search": {
       "addresses": "ID アイデンティティ エイリアス 差出人 差出人アドレス 送信元アドレス identity alias sender",

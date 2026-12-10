@@ -1469,15 +1469,6 @@
     "email_tagged": "E-kiri märgistati",
     "emails_tagged": "{count} e-kirja märgistati",
     "tag_failed": "Märgistamine ebaõnnestus",
-    "identity_created": "Identiteet loodud",
-    "identity_updated": "Identiteet uuendatud",
-    "identity_deleted": "Identiteet kustutati",
-    "identity_set_primary": "Peamine identiteet uuendati",
-    "identity_create_failed": "Identiteedi loomine ebaõnnestus: {error}",
-    "identity_update_failed": "Identiteedi uuendamine ebaõnnestus: {error}",
-    "identity_delete_failed": "Identiteedi kustutamine ebaõnnestus: {error}",
-    "identity_unauthorized": "Sul ei ole õigust sellelt e-posti aadressilt saata",
-    "identity_not_found": "Identiteeti ei leitud",
     "vacation_saved": "Puhkusevastaja seaded salvestati",
     "vacation_save_failed": "Puhkusevastaja seadete salvestamine ebaõnnestus",
     "filters_saved": "Filtrid salvestatud",
@@ -2527,9 +2518,6 @@
         "title": "Minuga jagatud",
         "description": "Grupi- ja jagatud kontod, mida saad hallata. Vali üks, et muuta selle filtreid, puhkusevastust, kalendreid ja kontakte.",
         "shared_label": "Jagatud konto"
-      },
-      "sections": {
-        "addresses": "E-posti aadressid"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Halda e-posti aadresse, millelt saad kirju saata",
-      "identities_count": {
-        "label": "Sinu identiteedid",
-        "description": "Saatmiseks seadistatud e-posti aadressid",
-        "count_zero": "Identiteete pole",
-        "count_one": "1 identiteet",
-        "count_other": "{count} identiteeti"
-      },
-      "manage": "Halda identiteete",
       "sub_addressing": {
         "label": "Alamaadressimine",
-        "description": "Kasuta silte, näiteks user+tag@domain.com, sisenevate kirjade korraldamiseks",
-        "learn_more": "Loe lähemalt"
+        "description": "Kasuta silte, näiteks user+tag@domain.com, sisenevate kirjade korraldamiseks"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Tagasi vastuse juurde"
   },
   "identities": {
-    "modal_title": "Halda saatja identiteete",
-    "create_new": "Loo uus identiteet",
-    "edit_identity": "Muuda identiteeti",
-    "delete_confirm": "Kustutada see identiteet? Seda ei saa tagasi võtta.",
-    "cannot_delete": "Seda identiteeti ei saa kustutada",
-    "primary_identity": "Peamine",
-    "set_as_primary": "Määra peamiseks",
-    "no_identities": "Identiteete ei leitud",
-    "display": {
-      "reply_to": "Vastamisaadress:",
-      "bcc": "BCC:",
-      "signature": "Allkiri:",
-      "preview": "Eelvaade:"
-    },
     "validation_errors": {
-      "invalid_emails": "Vigased e-posti aadressid: {emails}",
-      "unknown_error": "Tundmatu viga"
+      "invalid_emails": "Vigased e-posti aadressid: {emails}"
     },
     "form": {
-      "name_label": "Kuvatav nimi",
-      "name_placeholder": "nt Töö e-post, Isiklik",
-      "name_required": "Nimi on kohustuslik",
       "email_label": "E-posti aadress",
       "email_placeholder": "your.email@example.com",
-      "email_required": "E-posti aadress on kohustuslik",
-      "email_invalid": "Palun sisesta kehtiv e-posti aadress",
-      "email_immutable": "E-posti aadressi ei saa pärast loomist muuta",
-      "reply_to_label": "Vastamisaadress (valikuline)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automaatne BCC (valikuline)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Tekstiallkiri",
-      "html_signature_label": "HTML-allkiri",
-      "signature_byte_counter": "{bytes} / {max} baiti",
-      "signature_byte_limit_reached": "Serveri piirmäär on täis",
-      "save": "Salvesta identiteet",
-      "cancel": "Tühista",
-      "creating": "Loomine...",
-      "updating": "Uuendamine..."
+      "cancel": "Tühista"
     },
     "sub_address": {
       "button_tooltip": "Kasuta alamaadressi",
@@ -4442,9 +4388,7 @@
       "identity_name": "Saadetud identiteediga: {name}",
       "identity_short": "{name} kaudu",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Kustuta",
-    "delete_confirm_title": "Kustuta identiteet"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Lisatakse saatmisel",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Aadressid, millelt saate saata, igaühel oma nimi ja allkiri.",
-      "label": "Teie aadressid",
-      "count": "{count, plural, =0 {Aadresse veel pole} one {# aadress} other {# aadressi}}",
-      "manage": "Muuda aadresse…",
-      "modal_title": "Teie e-posti aadressid",
+      "title": "Aadressid ja allkirjad",
+      "offer_label": "Kasuta uute kirjade jaoks",
+      "offer_hint": "Väljas: ainult vastamiseks sellele aadressile saadetud kirjadele.",
+      "reply_to": "Vastuse aadress",
+      "reply_to_placeholder": "Sama mis saatja",
+      "bcc": "Alati pimekoopia",
+      "bcc_placeholder": "Mitte keegi",
+      "default_label": "Vaikeaadress",
+      "default_is": "See on sinu vaikeaadress",
+      "default_set": "Määra vaikeaadressiks",
+      "delete": "Kustuta aadress",
+      "delete_message": "Sa ei saa enam aadressilt {address} saata.",
+      "cannot_delete": "Seda aadressi haldab server. Seda ei saa kustutada.",
+      "delete_failed": "Aadressi ei saanud kustutada. Proovi uuesti.",
+      "add_failed": "Aadressi ei saanud lisada. {reason}",
+      "save_failed": "Muudatust ei saanud salvestada. Proovi uuesti.",
+      "filter": "Filtreeri aadresse",
+      "none": "Teil pole veel aadressi, millelt saata.",
       "add": "Lisa aadress",
-      "edit": "Muuda aadressi",
       "added": "Aadress lisatud.",
       "saved": "Aadress salvestatud.",
       "deleted": "Aadress kustutatud.",
-      "delete_title": "Kas kustutada see aadress?",
-      "offer_new_mail": "Paku uute kirjade jaoks. Väljas: ainult vastamiseks sellele aadressile saadetud kirjadele.",
-      "offer_new_mail_named": "Paku aadressi {address} uute kirjade jaoks"
+      "delete_title": "Kas kustutada see aadress?"
     },
     "signatures": {
       "title": "Allkirjad",
-      "description": "Lisatakse teie kirjutatud kirjade lõppu. Igal aadressil on oma või see kasutab teise aadressi allkirja.",
+      "link_description": "Igal aadressil on oma allkiri, lehel Konto.",
       "saved": "Allkiri salvestatud.",
       "error": "Allkirja ei õnnestunud salvestada. Proovige uuesti.",
-      "no_addresses": "Teil pole veel aadressi, millelt saata.",
       "use_label": "Allkiri",
       "own": "Oma allkiri",
       "same_as": "Sama mis {address}",
-      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal.",
-      "edit": "Muuda",
-      "done": "Valmis",
-      "filter": "Filtreeri aadresse",
-      "empty": "Allkiri puudub"
+      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal."
     },
     "search": {
       "addresses": "identiteet identiteedid alias saatja saatja aadress saatja nimi identity alias sender",

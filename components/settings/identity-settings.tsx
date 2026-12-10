@@ -1,12 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
-import { SettingsSection, SettingItem, Select } from './settings-section';
-import { IdentityManagerModal } from '@/components/identity/identity-manager-modal';
+import { SettingItem, Select } from './settings-section';
+import { AddressesSection } from './addresses-section';
 import { SignatureDetailsSection } from './signature-details-section';
-import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
   SUPPORTED_SUB_ADDRESS_DELIMITERS,
@@ -18,36 +15,18 @@ const CUSTOM_DELIMITER_SENTINEL = '__custom__';
 const DEFAULT_CUSTOM_DELIMITER = '~';
 
 /**
- * The Account page's "Email addresses" section: the identities you send
- * from (each with its name and signature), sub-addressing and, with
- * Advanced on, the delimiter the server uses for it. Was its own
- * Identities tab, with the delimiter over on Composing.
+ * The Account page's "Addresses and signatures" section: the addresses you
+ * send from, each with its name and signature (addresses-section.tsx),
+ * sub-addressing and, with Advanced on, the delimiter the server uses for it.
  */
 export function EmailAddressesSection() {
   const t = useTranslations('settings.identities');
-  const tAccount = useTranslations('settings.account');
   const tEmail = useTranslations('settings.email_behavior');
-  const tAddr = useTranslations('uxs2_ident.addresses');
-  const { identities } = useIdentityStore();
   const { subAddressDelimiter, updateSetting } = useSettingsStore();
-  const [showModal, setShowModal] = useState(false);
 
   return (
     <>
-      {/* The section says what the addresses are; the row under it doesn't
-          say it again (settings-p2-18). No "identity": a developer word. */}
-      <SettingsSection id="addresses" title={tAccount('sections.addresses')} description={tAddr('description')}>
-        <SettingItem label={tAddr('label')}>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-foreground">
-              {tAddr('count', { count: identities.length })}
-            </span>
-            <Button onClick={() => setShowModal(true)} size="sm">
-              {tAddr('manage')}
-            </Button>
-          </div>
-        </SettingItem>
-
+      <AddressesSection>
         {/* Sub-Addressing Info: the description says it all. Its "Learn
             more" opened the identity manager, which says nothing about it. */}
         <SettingItem
@@ -102,16 +81,10 @@ export function EmailAddressesSection() {
             )}
           </div>
         </SettingItem>
-      </SettingsSection>
+      </AddressesSection>
 
       {/* The details the organisation signature asks for, if it asks. */}
       <SignatureDetailsSection />
-
-      {/* Identity Manager Modal */}
-      <IdentityManagerModal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-      />
     </>
   );
 }

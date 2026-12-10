@@ -1483,15 +1483,6 @@
     "email_tagged": "Sporočilo je označeno",
     "emails_tagged": "Označena sporočila: {count}",
     "tag_failed": "Označevanje ni uspelo",
-    "identity_created": "Identiteta je ustvarjena",
-    "identity_updated": "Identiteta je posodobljena",
-    "identity_deleted": "Identiteta je izbrisana",
-    "identity_set_primary": "Glavna identiteta je posodobljena",
-    "identity_create_failed": "Ustvarjanje identitete ni uspelo: {error}",
-    "identity_update_failed": "Posodobitev identitete ni uspela: {error}",
-    "identity_delete_failed": "Brisanje identitete ni uspelo: {error}",
-    "identity_unauthorized": "Nimate dovoljenja za pošiljanje s tega e-poštnega naslova",
-    "identity_not_found": "Identitete ni mogoče najti",
     "vacation_saved": "Nastavitve odsotnosti so shranjene",
     "vacation_save_failed": "Shranjevanje nastavitev odsotnosti ni uspelo",
     "filters_saved": "Filtri so shranjeni",
@@ -2541,9 +2532,6 @@
         "title": "Deljeno z mano",
         "description": "Skupinski in deljeni računi, ki jih lahko upravljate. Izberite enega, da uredite njegove filtre, samodejni odgovor ob odsotnosti, koledarje in stike.",
         "shared_label": "Deljeni račun"
-      },
-      "sections": {
-        "addresses": "E-poštni naslovi"
       }
     },
     "scoped": {
@@ -2776,19 +2764,9 @@
       }
     },
     "identities": {
-      "description": "Upravljajte e-poštne naslove, s katerih lahko pošiljate",
-      "identities_count": {
-        "label": "Vaše identitete",
-        "description": "E-poštni naslovi, nastavljeni za pošiljanje",
-        "count_zero": "Ni identitet",
-        "count_one": "1 identiteta",
-        "count_other": "Identitete: {count}"
-      },
-      "manage": "Upravljaj identitete",
       "sub_addressing": {
         "label": "Podnaslavljanje",
-        "description": "Za razvrščanje dohodne pošte uporabite oznake, kot je uporabnik+oznaka@domain.com",
-        "learn_more": "Več o tem"
+        "description": "Za razvrščanje dohodne pošte uporabite oznake, kot je uporabnik+oznaka@domain.com"
       }
     },
     "vacation": {
@@ -4393,45 +4371,13 @@
     "back_to_reply": "Nazaj na odgovor"
   },
   "identities": {
-    "modal_title": "Upravljanje identitet za pošiljanje",
-    "create_new": "Nova identiteta",
-    "edit_identity": "Uredi identiteto",
-    "delete_confirm": "Izbrišem to identiteto? Tega ni mogoče razveljaviti.",
-    "cannot_delete": "Te identitete ni mogoče izbrisati",
-    "primary_identity": "Glavna",
-    "set_as_primary": "Nastavi kot glavno",
-    "no_identities": "Ni najdenih identitet",
-    "display": {
-      "reply_to": "Odgovor na:",
-      "bcc": "Skp:",
-      "signature": "Podpis:",
-      "preview": "Predogled:"
-    },
     "validation_errors": {
-      "invalid_emails": "Neveljavni naslovi: {emails}",
-      "unknown_error": "Neznana napaka"
+      "invalid_emails": "Neveljavni naslovi: {emails}"
     },
     "form": {
-      "name_label": "Prikazno ime",
-      "name_placeholder": "npr. Službena pošta, Osebno",
-      "name_required": "Ime je obvezno",
       "email_label": "E-poštni naslov",
       "email_placeholder": "vas.naslov@example.com",
-      "email_required": "E-poštni naslov je obvezen",
-      "email_invalid": "Vnesite veljaven e-poštni naslov",
-      "email_immutable": "E-poštnega naslova po ustvarjanju ni mogoče spremeniti",
-      "reply_to_label": "Odgovor na (neobvezno)",
-      "reply_to_placeholder": "drug@example.com",
-      "bcc_label": "Samodejna skp (neobvezno)",
-      "bcc_placeholder": "arhiv@example.com",
-      "text_signature_label": "Besedilni podpis",
-      "html_signature_label": "Podpis HTML",
-      "signature_byte_counter": "{bytes} / {max} bajtov",
-      "signature_byte_limit_reached": "Dosežena je omejitev strežnika",
-      "save": "Shrani",
-      "cancel": "Prekliči",
-      "creating": "Ustvarjanje...",
-      "updating": "Posodabljanje..."
+      "cancel": "Prekliči"
     },
     "sub_address": {
       "button_tooltip": "Uporabi podnaslov",
@@ -4456,9 +4402,7 @@
       "identity_name": "Poslano z identiteto: {name}",
       "identity_short": "prek {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Izbriši",
-    "delete_confirm_title": "Izbrišem identiteto?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Dodano ob pošiljanju",
@@ -8104,33 +8048,39 @@
     },
     "addresses": {
       "description": "Naslovi, s katerih lahko pošiljate, vsak s svojim imenom in podpisom.",
-      "label": "Vaši naslovi",
-      "count": "{count, plural, =0 {Ni še naslovov} one {# naslov} two {# naslova} few {# naslovi} other {# naslovov}}",
-      "manage": "Uredi naslove…",
-      "modal_title": "Vaši e-poštni naslovi",
+      "title": "Naslovi in podpisi",
+      "offer_label": "Uporabi za novo pošto",
+      "offer_hint": "Izklopljeno: uporablja se samo za odgovarjanje na pošto, poslano na ta naslov.",
+      "reply_to": "Naslov za odgovor",
+      "reply_to_placeholder": "Enako kot pošiljatelj",
+      "bcc": "Vedno skrita kopija",
+      "bcc_placeholder": "Nihče",
+      "default_label": "Privzeti naslov",
+      "default_is": "To je vaš privzeti naslov",
+      "default_set": "Nastavi kot privzeto",
+      "delete": "Izbriši naslov",
+      "delete_message": "Z naslova {address} ne boste mogli več pošiljati.",
+      "cannot_delete": "Ta naslov upravlja strežnik. Izbrisati ga ni mogoče.",
+      "delete_failed": "Naslova ni bilo mogoče izbrisati. Poskusite znova.",
+      "add_failed": "Naslova ni bilo mogoče dodati. {reason}",
+      "save_failed": "Spremembe ni bilo mogoče shraniti. Poskusite znova.",
+      "filter": "Filtriraj naslove",
+      "none": "Ni še naslova za pošiljanje.",
       "add": "Dodaj naslov",
-      "edit": "Uredi naslov",
       "added": "Naslov je dodan.",
       "saved": "Naslov je shranjen.",
       "deleted": "Naslov je izbrisan.",
-      "delete_title": "Izbrišem ta naslov?",
-      "offer_new_mail": "Ponudi za novo pošto. Izklopljeno: uporablja se samo za odgovarjanje na pošto, poslano na ta naslov.",
-      "offer_new_mail_named": "Ponudi {address} za novo pošto"
+      "delete_title": "Izbrišem ta naslov?"
     },
     "signatures": {
       "title": "Podpisi",
-      "description": "Dodajo se na konec sporočil, ki jih napišete. Vsak naslov ima svojega ali uporablja podpis drugega naslova.",
+      "link_description": "Vsak naslov ima svoj podpis, na strani Račun.",
       "saved": "Podpis je shranjen.",
       "error": "Podpisa ni bilo mogoče shraniti. Poskusite znova.",
-      "no_addresses": "Ni še naslova za pošiljanje.",
       "use_label": "Podpis",
       "own": "Lasten podpis",
       "same_as": "Enako kot {address}",
-      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam.",
-      "edit": "Uredi",
-      "done": "Končano",
-      "filter": "Filtriraj naslove",
-      "empty": "Brez podpisa"
+      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam."
     },
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",

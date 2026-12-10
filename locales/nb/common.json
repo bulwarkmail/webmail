@@ -1469,15 +1469,6 @@
     "email_tagged": "E-posten er merket med en etikett",
     "emails_tagged": "{count} e-poster er merket med en etikett",
     "tag_failed": "Kunne ikke legge til etiketten",
-    "identity_created": "Identiteten er opprettet",
-    "identity_updated": "Identiteten er oppdatert",
-    "identity_deleted": "Identiteten er slettet",
-    "identity_set_primary": "Hovedidentiteten er oppdatert",
-    "identity_create_failed": "Kunne ikke opprette identitet: {error}",
-    "identity_update_failed": "Kunne ikke oppdatere identitet: {error}",
-    "identity_delete_failed": "Kunne ikke slette identitet: {error}",
-    "identity_unauthorized": "Du er ikke autorisert til å sende fra denne e-postadressen",
-    "identity_not_found": "Finner ikke identiteten",
     "vacation_saved": "Fraværsinnstillinger er lagret",
     "vacation_save_failed": "Kunne ikke lagre fraværsinnstillingene",
     "filters_saved": "Filtrene er lagret",
@@ -2527,9 +2518,6 @@
         "title": "Delt med meg",
         "description": "Gruppekontoer og delte kontoer du kan administrere. Velg en konto for å redigere filtre, feriesvar, kalendere og kontakter.",
         "shared_label": "Delt konto"
-      },
-      "sections": {
-        "addresses": "E-postadresser"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Administrer e-postadresser du kan sende fra",
-      "identities_count": {
-        "label": "Dine identiteter",
-        "description": "E-postadresser som er satt opp for sending",
-        "count_zero": "Ingen identiteter",
-        "count_one": "1 identitet",
-        "count_other": "{count} identiteter"
-      },
-      "manage": "Administrer identiteter",
       "sub_addressing": {
         "label": "Underadressering",
-        "description": "Bruk koder som user+tag@domain.com for å organisere innkommende e-post",
-        "learn_more": "Lær mer"
+        "description": "Bruk koder som user+tag@domain.com for å organisere innkommende e-post"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Tilbake til svaret ditt"
   },
   "identities": {
-    "modal_title": "Administrer avsenderidentiteter",
-    "create_new": "Opprett ny identitet",
-    "edit_identity": "Rediger identitet",
-    "delete_confirm": "Vil du slette denne identiteten? Dette kan ikke angres.",
-    "cannot_delete": "Denne identiteten kan ikke slettes",
-    "primary_identity": "Hovedidentitet",
-    "set_as_primary": "Angi som hovedidentitet",
-    "no_identities": "Ingen identiteter",
-    "display": {
-      "reply_to": "Svar til:",
-      "bcc": "BCC:",
-      "signature": "Signatur:",
-      "preview": "Forhåndsvisning:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ugyldige e-postadresser: {emails}",
-      "unknown_error": "Ukjent feil"
+      "invalid_emails": "Ugyldige e-postadresser: {emails}"
     },
     "form": {
-      "name_label": "Visningsnavn",
-      "name_placeholder": "f.eks. jobb, privat",
-      "name_required": "Navn må fylles ut",
       "email_label": "E-postadresse",
       "email_placeholder": "your.email@example.com",
-      "email_required": "E-postadresse må fylles ut",
-      "email_invalid": "Skriv inn en gyldig e-postadresse",
-      "email_immutable": "E-postadressen kan ikke endres etter at identiteten er opprettet",
-      "reply_to_label": "Svar til (valgfritt)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automatisk blindkopi (valgfritt)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Signatur i ren tekst",
-      "html_signature_label": "HTML-signatur",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Serverens grense er nådd",
-      "save": "Lagre identitet",
-      "cancel": "Avbryt",
-      "creating": "Oppretter...",
-      "updating": "Oppdaterer..."
+      "cancel": "Avbryt"
     },
     "sub_address": {
       "button_tooltip": "Bruk underadresse",
@@ -4442,9 +4388,7 @@
       "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Slett",
-    "delete_confirm_title": "Slett identitet"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Legges til når du sender",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Adressene du kan sende fra, hver med sitt eget navn og sin egen signatur.",
-      "label": "Adressene dine",
-      "count": "{count, plural, =0 {Ingen adresser ennå} one {# adresse} other {# adresser}}",
-      "manage": "Rediger adresser…",
-      "modal_title": "E-postadressene dine",
+      "title": "Adresser og signaturer",
+      "offer_label": "Bruk for ny e-post",
+      "offer_hint": "Av: brukes bare til å svare på e-post sendt til denne adressen.",
+      "reply_to": "Svaradresse",
+      "reply_to_placeholder": "Samme som avsender",
+      "bcc": "Alltid blindkopi til",
+      "bcc_placeholder": "Ingen",
+      "default_label": "Standardadresse",
+      "default_is": "Dette er standardadressen din",
+      "default_set": "Gjør til standard",
+      "delete": "Slett adresse",
+      "delete_message": "Du kan ikke lenger sende fra {address}.",
+      "cannot_delete": "Serveren styrer denne adressen. Den kan ikke slettes.",
+      "delete_failed": "Adressen kunne ikke slettes. Prøv igjen.",
+      "add_failed": "Adressen kunne ikke legges til. {reason}",
+      "save_failed": "Endringen kunne ikke lagres. Prøv igjen.",
+      "filter": "Filtrer adresser",
+      "none": "Det finnes ingen adresse å sende fra ennå.",
       "add": "Legg til adresse",
-      "edit": "Rediger adresse",
       "added": "Adressen er lagt til.",
       "saved": "Adressen er lagret.",
       "deleted": "Adressen er slettet.",
-      "delete_title": "Vil du slette denne adressen?",
-      "offer_new_mail": "Tilby for ny e-post. Av: brukes bare til å svare på e-post sendt til denne adressen.",
-      "offer_new_mail_named": "Tilby {address} for ny e-post"
+      "delete_title": "Vil du slette denne adressen?"
     },
     "signatures": {
       "title": "Signaturer",
-      "description": "Legges til på slutten av meldingene du skriver. Hver adresse har sin egen eller bruker signaturen til en annen adresse.",
+      "link_description": "Hver adresse har sin egen signatur, på Konto-siden.",
       "saved": "Signaturen er lagret.",
       "error": "Signaturen kunne ikke lagres. Prøv igjen.",
-      "no_addresses": "Det finnes ingen adresse å sende fra ennå.",
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruker signaturen til {address}. Rediger den der.",
-      "edit": "Rediger",
-      "done": "Ferdig",
-      "filter": "Filtrer adresser",
-      "empty": "Ingen signatur"
+      "shared_note": "Bruker signaturen til {address}. Rediger den der."
     },
     "search": {
       "addresses": "identitet identiteter alias avsender avsenderadresse fra-adresse identity sender",

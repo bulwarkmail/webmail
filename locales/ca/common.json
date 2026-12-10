@@ -1469,15 +1469,6 @@
     "email_tagged": "Correu etiquetat",
     "emails_tagged": "{count} correus etiquetats",
     "tag_failed": "No s'ha pogut etiquetar",
-    "identity_created": "Identitat creada",
-    "identity_updated": "Identitat actualitzada",
-    "identity_deleted": "Identitat suprimida",
-    "identity_set_primary": "Identitat principal actualitzada",
-    "identity_create_failed": "No s'ha pogut crear la identitat: {error}",
-    "identity_update_failed": "No s'ha pogut actualitzar la identitat: {error}",
-    "identity_delete_failed": "No s'ha pogut suprimir la identitat: {error}",
-    "identity_unauthorized": "No teniu autorització per enviar des d'aquesta adreça electrònica",
-    "identity_not_found": "No s'ha trobat la identitat",
     "vacation_saved": "S'ha desat la configuració d'absència",
     "vacation_save_failed": "No s'ha pogut desar la configuració d'absència",
     "filters_saved": "Filtres desats",
@@ -2527,9 +2518,6 @@
         "title": "Compartit amb mi",
         "description": "Comptes de grup i compartits que podeu gestionar. Seleccioneu-ne un per editar-ne els filtres, la resposta automàtica, els calendaris i els contactes.",
         "shared_label": "Compte compartit"
-      },
-      "sections": {
-        "addresses": "Adreces de correu"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Gestioneu les adreces electròniques des de les quals podeu enviar",
-      "identities_count": {
-        "label": "Les vostres identitats",
-        "description": "Adreces electròniques configurades per a l'enviament",
-        "count_zero": "Cap identitat",
-        "count_one": "1 identitat",
-        "count_other": "{count} identitats"
-      },
-      "manage": "Gestiona les identitats",
       "sub_addressing": {
         "label": "Subadreçament",
-        "description": "Utilitzeu etiquetes com user+tag@domain.com per organitzar el correu entrant",
-        "learn_more": "Més informació"
+        "description": "Utilitzeu etiquetes com user+tag@domain.com per organitzar el correu entrant"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Torna a la resposta"
   },
   "identities": {
-    "modal_title": "Gestiona les identitats d'enviament",
-    "create_new": "Crea una identitat nova",
-    "edit_identity": "Edita la identitat",
-    "delete_confirm": "Voleu suprimir aquesta identitat? Això no es pot desfer.",
-    "cannot_delete": "Aquesta identitat no es pot suprimir",
-    "primary_identity": "Principal",
-    "set_as_primary": "Estableix com a principal",
-    "no_identities": "No s'ha trobat cap identitat",
-    "display": {
-      "reply_to": "Respon a:",
-      "bcc": "CCO:",
-      "signature": "Signatura:",
-      "preview": "Previsualització:"
-    },
     "validation_errors": {
-      "invalid_emails": "Correus electrònics no vàlids: {emails}",
-      "unknown_error": "Error desconegut"
+      "invalid_emails": "Correus electrònics no vàlids: {emails}"
     },
     "form": {
-      "name_label": "Nom mostrat",
-      "name_placeholder": "p. ex., Correu de feina, Personal",
-      "name_required": "El nom és obligatori",
       "email_label": "Adreça electrònica",
       "email_placeholder": "el.vostre.correu@exemple.com",
-      "email_required": "El correu electrònic és obligatori",
-      "email_invalid": "Introduïu una adreça electrònica vàlida",
-      "email_immutable": "L'adreça electrònica no es pot canviar després de crear-la",
-      "reply_to_label": "Respon a (opcional)",
-      "reply_to_placeholder": "diferent@exemple.com",
-      "bcc_label": "CCO automàtica (opcional)",
-      "bcc_placeholder": "arxiu@exemple.com",
-      "text_signature_label": "Signatura de text",
-      "html_signature_label": "Signatura HTML",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "S'ha arribat al límit del servidor",
-      "save": "Desa la identitat",
-      "cancel": "Cancel·la",
-      "creating": "Creant...",
-      "updating": "Actualitzant..."
+      "cancel": "Cancel·la"
     },
     "sub_address": {
       "button_tooltip": "Utilitza subadreça",
@@ -4442,9 +4388,7 @@
       "identity_name": "Enviat mitjançant la identitat: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Suprimeix",
-    "delete_confirm_title": "Suprimeix la identitat"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "S'afegeix en enviar",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Les adreces des de les quals podeu enviar, cadascuna amb el seu nom i la seva signatura.",
-      "label": "Les vostres adreces",
-      "count": "{count, plural, =0 {Encara no hi ha adreces} one {# adreça} other {# adreces}}",
-      "manage": "Edita les adreces…",
-      "modal_title": "Les vostres adreces de correu",
+      "title": "Adreces i signatures",
+      "offer_label": "Fes-la servir per a correus nous",
+      "offer_hint": "Desactivat: només per respondre correus enviats a aquesta adreça.",
+      "reply_to": "Adreça de resposta",
+      "reply_to_placeholder": "La mateixa que el remitent",
+      "bcc": "Sempre en Cco a",
+      "bcc_placeholder": "Ningú",
+      "default_label": "Adreça predeterminada",
+      "default_is": "Aquesta és la teva adreça predeterminada",
+      "default_set": "Fes-la predeterminada",
+      "delete": "Suprimeix l'adreça",
+      "delete_message": "Ja no podràs enviar des de {address}.",
+      "cannot_delete": "El servidor gestiona aquesta adreça. No es pot suprimir.",
+      "delete_failed": "No s'ha pogut suprimir l'adreça. Torna-ho a provar.",
+      "add_failed": "No s'ha pogut afegir l'adreça. {reason}",
+      "save_failed": "No s'ha pogut desar el canvi. Torna-ho a provar.",
+      "filter": "Filtra les adreces",
+      "none": "Encara no teniu cap adreça per enviar.",
       "add": "Afegeix una adreça",
-      "edit": "Edita l'adreça",
       "added": "S'ha afegit l'adreça.",
       "saved": "S'ha desat l'adreça.",
       "deleted": "S'ha suprimit l'adreça.",
-      "delete_title": "Voleu suprimir aquesta adreça?",
-      "offer_new_mail": "Oferir per a correus nous. Desactivat: només per respondre correus enviats a aquesta adreça.",
-      "offer_new_mail_named": "Oferir {address} per a correus nous"
+      "delete_title": "Voleu suprimir aquesta adreça?"
     },
     "signatures": {
       "title": "Signatures",
-      "description": "S'afegeix al final dels missatges que escriviu. Cada adreça té la seva o fa servir la signatura d'una altra adreça.",
+      "link_description": "Cada adreça té la seva pròpia signatura, a la pàgina Compte.",
       "saved": "S'ha desat la signatura.",
       "error": "No s'ha pogut desar la signatura. Torneu-ho a provar.",
-      "no_addresses": "Encara no teniu cap adreça per enviar.",
       "use_label": "Signatura",
       "own": "La seva pròpia signatura",
       "same_as": "La mateixa que {address}",
-      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà.",
-      "edit": "Edita",
-      "done": "Fet",
-      "filter": "Filtra les adreces",
-      "empty": "Sense signatura"
+      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà."
     },
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",

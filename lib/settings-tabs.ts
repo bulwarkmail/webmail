@@ -56,4 +56,6 @@ export const MOVED_SECTIONS: Record<string, { tab: SettingsSearchTab; section: s
   'general/desktop-troubleshooting': { tab: 'troubleshooting', section: 'debug' },
   'backup/fix': { tab: 'troubleshooting', section: 'fix' },
   'backup/debug': { tab: 'troubleshooting', section: 'debug' },
+  // Signatures went to their address on Account > Addresses and signatures (2026-12).
+  'composing/signatures': { tab: 'account', section: 'addresses' },
 };

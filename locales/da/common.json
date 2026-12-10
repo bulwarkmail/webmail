@@ -1469,15 +1469,6 @@
     "email_tagged": "E-mail tagget",
     "emails_tagged": "{count} e-mails tagget",
     "tag_failed": "Tagning mislykkedes",
-    "identity_created": "Identitet oprettet",
-    "identity_updated": "Identitet opdateret",
-    "identity_deleted": "Identitet slettet",
-    "identity_set_primary": "Primær identitet opdateret",
-    "identity_create_failed": "Kunne ikke oprette identitet: {error}",
-    "identity_update_failed": "Kunne ikke opdatere identitet: {error}",
-    "identity_delete_failed": "Kunne ikke slette identitet: {error}",
-    "identity_unauthorized": "Du er ikke autoriseret til at sende fra denne e-mailadresse",
-    "identity_not_found": "Identitet ikke fundet",
     "vacation_saved": "Fraværsindstillinger gemt",
     "vacation_save_failed": "Kunne ikke gemme fraværsindstillinger",
     "filters_saved": "Filtre gemt",
@@ -2527,9 +2518,6 @@
         "title": "Delt med mig",
         "description": "Gruppe- og delte konti, du kan administrere. Vælg en for at redigere dens filtre, autosvar ved fravær, kalendere og kontakter.",
         "shared_label": "Delt konto"
-      },
-      "sections": {
-        "addresses": "E-mailadresser"
       }
     },
     "security": {
@@ -2758,19 +2746,9 @@
       }
     },
     "identities": {
-      "description": "Administrér e-mailadresser du kan sende fra",
-      "identities_count": {
-        "label": "Dine identiteter",
-        "description": "E-mailadresser konfigureret til afsendelse",
-        "count_zero": "Ingen identiteter",
-        "count_one": "1 identitet",
-        "count_other": "{count} identiteter"
-      },
-      "manage": "Administrér identiteter",
       "sub_addressing": {
         "label": "Underadressering",
-        "description": "Brug tags som bruger+tag@domæne.dk til at organisere indkommende mail",
-        "learn_more": "Lær mere"
+        "description": "Brug tags som bruger+tag@domæne.dk til at organisere indkommende mail"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Tilbage til dit svar"
   },
   "identities": {
-    "modal_title": "Administrér afsenderidentiteter",
-    "create_new": "Opret ny identitet",
-    "edit_identity": "Redigér identitet",
-    "delete_confirm": "Slet denne identitet? Dette kan ikke fortrydes.",
-    "cannot_delete": "Denne identitet kan ikke slettes",
-    "primary_identity": "Primær",
-    "set_as_primary": "Angiv som primær",
-    "no_identities": "Ingen identiteter fundet",
-    "display": {
-      "reply_to": "Svar-til:",
-      "bcc": "BCC:",
-      "signature": "Signatur:",
-      "preview": "Forhåndsvisning:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ugyldige e-mails: {emails}",
-      "unknown_error": "Ukendt fejl"
+      "invalid_emails": "Ugyldige e-mails: {emails}"
     },
     "form": {
-      "name_label": "Visningsnavn",
-      "name_placeholder": "f.eks. Arbejdsmail, Privat",
-      "name_required": "Navn er påkrævet",
       "email_label": "E-mailadresse",
       "email_placeholder": "din.email@example.com",
-      "email_required": "E-mail er påkrævet",
-      "email_invalid": "Indtast en gyldig e-mailadresse",
-      "email_immutable": "E-mailadresse kan ikke ændres efter oprettelse",
-      "reply_to_label": "Svar-til (valgfrit)",
-      "reply_to_placeholder": "anden@email.dk",
-      "bcc_label": "Auto BCC (valgfrit)",
-      "bcc_placeholder": "arkiv@email.dk",
-      "text_signature_label": "Tekstsignatur",
-      "html_signature_label": "HTML-signatur",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Servergrænse nået",
-      "save": "Gem identitet",
-      "cancel": "Annuller",
-      "creating": "Opretter...",
-      "updating": "Opdaterer..."
+      "cancel": "Annuller"
     },
     "sub_address": {
       "button_tooltip": "Brug underadresse",
@@ -4442,9 +4388,7 @@
       "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Slet",
-    "delete_confirm_title": "Slet identitet"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Tilføjes, når du sender",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
-      "label": "Dine adresser",
-      "count": "{count, plural, =0 {Ingen adresser endnu} one {# adresse} other {# adresser}}",
-      "manage": "Rediger adresser…",
-      "modal_title": "Dine e-mailadresser",
+      "title": "Adresser og signaturer",
+      "offer_label": "Brug til ny post",
+      "offer_hint": "Fra: bruges kun til at svare på post sendt til denne adresse.",
+      "reply_to": "Svaradresse",
+      "reply_to_placeholder": "Samme som afsender",
+      "bcc": "Altid Bcc til",
+      "bcc_placeholder": "Ingen",
+      "default_label": "Standardadresse",
+      "default_is": "Dette er din standardadresse",
+      "default_set": "Gør til standard",
+      "delete": "Slet adresse",
+      "delete_message": "Du kan ikke længere sende fra {address}.",
+      "cannot_delete": "Serveren styrer denne adresse. Den kan ikke slettes.",
+      "delete_failed": "Adressen kunne ikke slettes. Prøv igen.",
+      "add_failed": "Adressen kunne ikke tilføjes. {reason}",
+      "save_failed": "Ændringen kunne ikke gemmes. Prøv igen.",
+      "filter": "Filtrer adresser",
+      "none": "Der er endnu ingen adresse at sende fra.",
       "add": "Tilføj adresse",
-      "edit": "Rediger adresse",
       "added": "Adressen er tilføjet.",
       "saved": "Adressen er gemt.",
       "deleted": "Adressen er slettet.",
-      "delete_title": "Slet denne adresse?",
-      "offer_new_mail": "Tilbyd til ny post. Fra: bruges kun til at svare på post sendt til denne adresse.",
-      "offer_new_mail_named": "Tilbyd {address} til ny post"
+      "delete_title": "Slet denne adresse?"
     },
     "signatures": {
       "title": "Signaturer",
-      "description": "Tilføjes i slutningen af de beskeder, du skriver. Hver adresse har sin egen eller bruger signaturen fra en anden adresse.",
+      "link_description": "Hver adresse har sin egen signatur, på siden Konto.",
       "saved": "Signaturen er gemt.",
       "error": "Signaturen kunne ikke gemmes. Prøv igen.",
-      "no_addresses": "Der er endnu ingen adresse at sende fra.",
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
-      "edit": "Rediger",
-      "done": "Færdig",
-      "filter": "Filtrer adresser",
-      "empty": "Ingen signatur"
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",

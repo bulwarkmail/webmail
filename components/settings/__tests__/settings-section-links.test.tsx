@@ -58,7 +58,7 @@ vi.mock('@/components/settings/account-settings', () => ({
   AccountSettings: () => (
     <div>
       <div data-settings-section="profile"><h3>Profile</h3></div>
-      <div data-settings-section="addresses"><h3>Email addresses</h3></div>
+      <div data-settings-section="addresses"><h3>Addresses and signatures</h3></div>
     </div>
   ),
 }));
@@ -174,6 +174,19 @@ describe('settings section links', () => {
     render(<SettingsApp linkSegments={['backup', 'offline']} />);
     expect(screen.getByTestId('settings-tab-offline')).toHaveAttribute('aria-current', 'page');
     await waitFor(() => expect(scrolled).toContain('offline'));
+  });
+
+  // ui-pass settings-02 (2026-12): each signature is on its address now.
+  it('lands an old link to the signatures on Composing at the addresses on Account', async () => {
+    const first = render(<SettingsApp linkSegments={['composing', 'signatures']} />);
+    expect(screen.getByTestId('settings-tab-account')).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(scrolled).toContain('addresses'));
+    first.unmount();
+    scrolled.length = 0;
+    render(<SettingsApp linkSegments={['appearance']} />);
+    act(() => { window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'composing', section: 'signatures' } })); });
+    expect(screen.getByTestId('settings-tab-account')).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(scrolled).toContain('addresses'));
   });
 
   it('lands old links to remote images and read receipts on Privacy', async () => {

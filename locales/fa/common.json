@@ -1469,15 +1469,6 @@
     "email_tagged": "ایمیل برچسب‌گذاری شد",
     "emails_tagged": "{count} ایمیل برچسب‌گذاری شد",
     "tag_failed": "برچسب‌گذاری ناموفق بود",
-    "identity_created": "هویت ایجاد شد",
-    "identity_updated": "هویت به‌روزرسانی شد",
-    "identity_deleted": "هویت حذف شد",
-    "identity_set_primary": "هویت اصلی به‌روزرسانی شد",
-    "identity_create_failed": "ایجاد هویت ناموفق بود: {error}",
-    "identity_update_failed": "به‌روزرسانی هویت ناموفق بود: {error}",
-    "identity_delete_failed": "حذف هویت ناموفق بود: {error}",
-    "identity_unauthorized": "شما مجاز به ارسال از این آدرس ایمیل نیستید",
-    "identity_not_found": "هویت یافت نشد",
     "vacation_saved": "تنظیمات غیبت ذخیره شد",
     "vacation_save_failed": "ذخیره تنظیمات غیبت ناموفق بود",
     "filters_saved": "فیلترها ذخیره شدند",
@@ -2527,9 +2518,6 @@
         "title": "اشتراکی با من",
         "description": "حساب‌های گروهی",
         "shared_label": "حساب اشتراکی"
-      },
-      "sections": {
-        "addresses": "نشانی‌های ایمیل"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "مدیریت آدرس‌های ایمیلی که می‌توانید از آنها ارسال کنید",
-      "identities_count": {
-        "label": "هویت‌های شما",
-        "description": "آدرس‌های ایمیل پیکربندی شده برای ارسال",
-        "count_zero": "بدون هویت",
-        "count_one": "۱ هویت",
-        "count_other": "{count} هویت"
-      },
-      "manage": "مدیریت هویت‌ها",
       "sub_addressing": {
         "label": "زیرآدرس‌دهی",
-        "description": "استفاده از برچسب‌هایی مثل user+tag@domain.com برای سازمان‌دهی ایمیل‌های ورودی",
-        "learn_more": "بیشتر بدانید"
+        "description": "استفاده از برچسب‌هایی مثل user+tag@domain.com برای سازمان‌دهی ایمیل‌های ورودی"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "بازگشت به پاسخ شما"
   },
   "identities": {
-    "modal_title": "مدیریت هویت‌های ارسال",
-    "create_new": "ایجاد هویت جدید",
-    "edit_identity": "ویرایش هویت",
-    "delete_confirm": "حذف این هویت؟ قابل بازگشت نیست.",
-    "cannot_delete": "این هویت قابل حذف نیست",
-    "primary_identity": "اصلی",
-    "set_as_primary": "تنظیم به عنوان اصلی",
-    "no_identities": "هویتی یافت نشد",
-    "display": {
-      "reply_to": "پاسخ به:",
-      "bcc": "رونوشت مخفی:",
-      "signature": "امضا:",
-      "preview": "پیش‌نمایش:"
-    },
     "validation_errors": {
-      "invalid_emails": "ایمیل‌های نامعتبر: {emails}",
-      "unknown_error": "خطای ناشناس"
+      "invalid_emails": "ایمیل‌های نامعتبر: {emails}"
     },
     "form": {
-      "name_label": "نام نمایشی",
-      "name_placeholder": "مثال: ایمیل کاری، شخصی",
-      "name_required": "نام الزامی است",
       "email_label": "آدرس ایمیل",
       "email_placeholder": "your.email@example.com",
-      "email_required": "ایمیل الزامی است",
-      "email_invalid": "ایمیل معتبر وارد کنید",
-      "email_immutable": "پس از ایجاد قابل تغییر نیست",
-      "reply_to_label": "پاسخ به (اختیاری)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "رونوشت مخفی خودکار (اختیاری)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "امضای متنی",
-      "html_signature_label": "امضای HTML",
-      "signature_byte_counter": "{bytes} / {max} بایت",
-      "signature_byte_limit_reached": "حد سرور",
-      "save": "ذخیره هویت",
-      "cancel": "انصراف",
-      "creating": "در حال ایجاد...",
-      "updating": "در حال به‌روزرسانی..."
+      "cancel": "انصراف"
     },
     "sub_address": {
       "button_tooltip": "استفاده از زیرآدرس",
@@ -4442,9 +4388,7 @@
       "identity_name": "ارسال با هویت: {name}",
       "identity_short": "از طریق {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "حذف",
-    "delete_confirm_title": "حذف هویت"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "هنگام ارسال افزوده می‌شود",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "نشانی‌هایی که می‌توانید از آن‌ها نامه بفرستید، هر کدام با نام و امضای خودش.",
-      "label": "نشانی‌های شما",
-      "count": "{count, plural, =0 {هنوز نشانی‌ای نیست} one {# نشانی} other {# نشانی}}",
-      "manage": "ویرایش نشانی‌ها…",
-      "modal_title": "نشانی‌های ایمیل شما",
+      "title": "نشانی‌ها و امضاها",
+      "offer_label": "استفاده برای ایمیل جدید",
+      "offer_hint": "خاموش: فقط برای پاسخ به ایمیل‌هایی که به این نشانی فرستاده شده‌اند.",
+      "reply_to": "نشانی پاسخ",
+      "reply_to_placeholder": "همان فرستنده",
+      "bcc": "همیشه رونوشت پنهان به",
+      "bcc_placeholder": "هیچ‌کس",
+      "default_label": "نشانی پیش‌فرض",
+      "default_is": "این نشانی پیش‌فرض شماست",
+      "default_set": "پیش‌فرض شود",
+      "delete": "حذف نشانی",
+      "delete_message": "دیگر نمی‌توانید از {address} ایمیل بفرستید.",
+      "cannot_delete": "این نشانی را سرور نگه می‌دارد و حذف‌شدنی نیست.",
+      "delete_failed": "نشانی حذف نشد. دوباره امتحان کنید.",
+      "add_failed": "نشانی افزوده نشد. {reason}",
+      "save_failed": "تغییر ذخیره نشد. دوباره امتحان کنید.",
+      "filter": "فیلتر نشانی‌ها",
+      "none": "هنوز نشانی‌ای برای فرستادن ندارید.",
       "add": "افزودن نشانی",
-      "edit": "ویرایش نشانی",
       "added": "نشانی افزوده شد.",
       "saved": "نشانی ذخیره شد.",
       "deleted": "نشانی حذف شد.",
-      "delete_title": "این نشانی حذف شود؟",
-      "offer_new_mail": "برای ایمیل جدید پیشنهاد شود. خاموش: فقط برای پاسخ به ایمیل‌هایی که به این نشانی فرستاده شده‌اند.",
-      "offer_new_mail_named": "پیشنهاد {address} برای ایمیل جدید"
+      "delete_title": "این نشانی حذف شود؟"
     },
     "signatures": {
       "title": "امضاها",
-      "description": "به انتهای پیام‌هایی که می‌نویسید افزوده می‌شود. هر نشانی امضای خودش را دارد یا از امضای نشانی دیگری استفاده می‌کند.",
+      "link_description": "هر نشانی امضای خودش را دارد، در صفحه حساب.",
       "saved": "امضا ذخیره شد.",
       "error": "امضا ذخیره نشد. دوباره امتحان کنید.",
-      "no_addresses": "هنوز نشانی‌ای برای فرستادن ندارید.",
       "use_label": "امضا",
       "own": "امضای خودش",
       "same_as": "مانند {address}",
-      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید.",
-      "edit": "ویرایش",
-      "done": "انجام شد",
-      "filter": "فیلتر نشانی‌ها",
-      "empty": "بدون امضا"
+      "shared_note": "از امضای {address} استفاده می‌کند. آن را همان‌جا ویرایش کنید."
     },
     "search": {
       "addresses": "هویت هویت‌ها نام مستعار فرستنده نشانی فرستنده نشانی از identity alias sender",

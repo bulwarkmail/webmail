@@ -1469,15 +1469,6 @@
     "email_tagged": "郵件已加標籤",
     "emails_tagged": "{count} 封郵件已加標籤",
     "tag_failed": "加上標籤失敗",
-    "identity_created": "已建立寄件身分",
-    "identity_updated": "已更新寄件身分",
-    "identity_deleted": "已刪除寄件身分",
-    "identity_set_primary": "已更新主要寄件身分",
-    "identity_create_failed": "無法建立寄件身分：{error}",
-    "identity_update_failed": "無法更新寄件身分：{error}",
-    "identity_delete_failed": "無法刪除寄件身分：{error}",
-    "identity_unauthorized": "您沒有使用此電子郵件地址寄信的權限",
-    "identity_not_found": "找不到寄件身分",
     "vacation_saved": "外出設定已儲存",
     "vacation_save_failed": "無法儲存外出設定",
     "filters_saved": "篩選規則已儲存",
@@ -2527,9 +2518,6 @@
         "title": "與我共用",
         "description": "您可以管理的群組與共用帳號。選取一個帳號，即可編輯其篩選規則、休假自動回覆、行事曆與聯絡人。",
         "shared_label": "共用帳號"
-      },
-      "sections": {
-        "addresses": "電子郵件地址"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "管理可用來寄信的電子郵件地址",
-      "identities_count": {
-        "label": "您的寄件身分",
-        "description": "已設定用來寄信的電子郵件地址",
-        "count_zero": "尚無寄件身分",
-        "count_one": "1 個寄件身分",
-        "count_other": "{count} 個寄件身分"
-      },
-      "manage": "管理寄件身分",
       "sub_addressing": {
         "label": "子地址功能",
-        "description": "使用 user+tag@domain.com 這類標籤來整理收到的郵件",
-        "learn_more": "瞭解更多"
+        "description": "使用 user+tag@domain.com 這類標籤來整理收到的郵件"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "返回回覆"
   },
   "identities": {
-    "modal_title": "管理寄件身分",
-    "create_new": "建立新的寄件身分",
-    "edit_identity": "編輯寄件身分",
-    "delete_confirm": "要刪除此寄件身分嗎？此動作無法復原。",
-    "cannot_delete": "無法刪除此寄件身分",
-    "primary_identity": "主要",
-    "set_as_primary": "設為主要",
-    "no_identities": "找不到寄件身分",
-    "display": {
-      "reply_to": "回覆地址：",
-      "bcc": "密件副本：",
-      "signature": "簽名檔：",
-      "preview": "預覽："
-    },
     "validation_errors": {
-      "invalid_emails": "無效電子郵件地址：{emails}",
-      "unknown_error": "未知錯誤"
+      "invalid_emails": "無效電子郵件地址：{emails}"
     },
     "form": {
-      "name_label": "顯示名稱",
-      "name_placeholder": "例如，工作信箱、個人信箱",
-      "name_required": "名稱為必填欄位",
       "email_label": "電子郵件地址",
       "email_placeholder": "your.email@example.com",
-      "email_required": "電子郵件地址為必填欄位",
-      "email_invalid": "請輸入有效的電子郵件地址",
-      "email_immutable": "寄件身分建立後，無法變更電子郵件地址",
-      "reply_to_label": "回覆地址（選填）",
-      "reply_to_placeholder": "reply@example.com",
-      "bcc_label": "自動密件副本（選填）",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "純文字簽名檔",
-      "html_signature_label": "HTML 簽名檔",
-      "signature_byte_counter": "{bytes} / {max} 位元組",
-      "signature_byte_limit_reached": "已達伺服器限制",
-      "save": "儲存寄件身分",
-      "cancel": "取消",
-      "creating": "正在建立…",
-      "updating": "正在更新…"
+      "cancel": "取消"
     },
     "sub_address": {
       "button_tooltip": "使用子地址",
@@ -4442,9 +4388,7 @@
       "identity_name": "使用寄件身分傳送：{name}",
       "identity_short": "透過 {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "刪除",
-    "delete_confirm_title": "刪除寄件身分"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "傳送時加入",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "你可以用來寄信的地址,每個地址都有自己的名稱和簽名。",
-      "label": "你的地址",
-      "count": "{count, plural, =0 {還沒有地址} other {# 個地址}}",
-      "manage": "編輯地址…",
-      "modal_title": "你的電子郵件地址",
+      "title": "地址和簽名",
+      "offer_label": "用於新郵件",
+      "offer_hint": "關閉後：只在回覆寄到此地址的郵件時使用。",
+      "reply_to": "回覆地址",
+      "reply_to_placeholder": "與寄件者相同",
+      "bcc": "一律密件副本給",
+      "bcc_placeholder": "無",
+      "default_label": "預設地址",
+      "default_is": "這是你的預設地址",
+      "default_set": "設為預設",
+      "delete": "刪除地址",
+      "delete_message": "你將無法再從 {address} 寄信。",
+      "cannot_delete": "此地址由伺服器管理，無法刪除。",
+      "delete_failed": "無法刪除地址。請再試一次。",
+      "add_failed": "無法新增地址。{reason}",
+      "save_failed": "無法儲存變更。請再試一次。",
+      "filter": "篩選地址",
+      "none": "還沒有可以寄信的地址。",
       "add": "新增地址",
-      "edit": "編輯地址",
       "added": "已新增地址。",
       "saved": "已儲存地址。",
       "deleted": "已刪除地址。",
-      "delete_title": "要刪除這個地址嗎?",
-      "offer_new_mail": "用於新郵件。關閉後：只在回覆寄到此地址的郵件時使用。",
-      "offer_new_mail_named": "將 {address} 用於新郵件"
+      "delete_title": "要刪除這個地址嗎?"
     },
     "signatures": {
       "title": "簽名",
-      "description": "加在你所寫郵件的結尾。每個地址都有自己的簽名，或使用另一個地址的簽名。",
+      "link_description": "每個地址都有自己的簽名，在「帳號」頁面。",
       "saved": "已儲存簽名。",
       "error": "無法儲存簽名。請再試一次。",
-      "no_addresses": "還沒有可以寄信的地址。",
       "use_label": "簽名",
       "own": "自己的簽名",
       "same_as": "與 {address} 相同",
-      "shared_note": "使用 {address} 的簽名。請在那裡編輯。",
-      "edit": "編輯",
-      "done": "完成",
-      "filter": "篩選地址",
-      "empty": "無簽名"
+      "shared_note": "使用 {address} 的簽名。請在那裡編輯。"
     },
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",

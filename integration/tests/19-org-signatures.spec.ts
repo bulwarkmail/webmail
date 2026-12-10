@@ -259,9 +259,8 @@ test("org-alice's reply carries them once too", async ({ browser }) => {
 test("the locked editor says it's set by the organisation", async ({ browser }) => {
   const alice = await userPage(browser, ORG.alice);
   await fillDetails(alice);
-  await alice.getByRole('button', { name: 'Manage' }).first().click();
-  await alice.getByRole('button', { name: 'Edit Identity' }).first().click();
-  const locked = alice.getByTestId('identity-locked-signature');
+  // The first address is open beside the list on Account > Addresses and signatures.
+  const locked = alice.getByTestId('address-detail').getByTestId('identity-locked-signature');
   await expect(locked).toContainText(SIGNATURE_MARK);
   await expect(locked).toContainText(PHONE);
   await expect(locked).toContainText('Set by your organisation');

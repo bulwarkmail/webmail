@@ -48,6 +48,7 @@ const { useCalendarStore } = await import('@/stores/calendar-store');
 const { useContactStore } = await import('@/stores/contact-store');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useAccountStore } = await import('@/stores/account-store');
+const { useIdentityStore } = await import('@/stores/identity-store');
 const { useFilesSyncStore } = await import('@/stores/files-sync-store');
 const { TourProvider } = await import('@/components/tour/tour-provider');
 const { SETTINGS_TAB_IDS } = await import('@/lib/settings-tabs');
@@ -148,7 +149,9 @@ const TAB_PAGES: Record<string, string[]> = {
 /** The stores every page reads, answering as a signed-in account with every feature. */
 function setUpStores() {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network')));
-    useAuthStore.setState({ isAuthenticated: true, authMode: 'basic', client: CLIENT, activeAccountId: 'acc' } as never);
+    useAuthStore.setState({ isAuthenticated: true, authMode: 'basic', client: CLIENT, activeAccountId: 'acc', refreshIdentities: vi.fn() } as never);
+    // An address to send from: Account draws its name, signature and reply-to beside the list.
+    useIdentityStore.setState({ identities: [{ id: 'i', name: 'User', email: 'user@example.com', mayDelete: true }] } as never);
     useVacationStore.setState({ isSupported: true, isLoading: false, forwardAvailable: true, fetchVacationResponse: vi.fn(async () => {}) } as never);
     useFilterStore.setState({ isSupported: true, isLoading: false, rules: [], selectAccount: vi.fn(async () => {}) } as never);
     useAccountSecurityStore.setState({ isStalwart: true, isProbing: false, probe: vi.fn(async () => true), fetchAll: vi.fn(), fetchAuthInfo: vi.fn(), fetchPublicKeys: vi.fn(), fetchCryptoInfo: vi.fn() } as never);

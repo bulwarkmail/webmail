@@ -1469,15 +1469,6 @@
     "email_tagged": "Correo etiquetado",
     "emails_tagged": "{count} correos etiquetados",
     "tag_failed": "Error al etiquetar",
-    "identity_created": "Identidad creada",
-    "identity_updated": "Identidad actualizada",
-    "identity_deleted": "Identidad eliminada",
-    "identity_set_primary": "Identidad principal actualizada",
-    "identity_create_failed": "Error al crear identidad: {error}",
-    "identity_update_failed": "Error al actualizar identidad: {error}",
-    "identity_delete_failed": "Error al eliminar identidad: {error}",
-    "identity_unauthorized": "No está autorizado para enviar desde esta dirección de correo",
-    "identity_not_found": "Identidad no encontrada",
     "vacation_saved": "Configuración de ausencia guardada",
     "vacation_save_failed": "Error al guardar la configuración de ausencia",
     "filters_saved": "Filtros guardados",
@@ -2524,9 +2515,6 @@
         "title": "Compartido conmigo",
         "description": "Cuentas de grupo y compartidas que puedes gestionar. Selecciona una para editar sus filtros, respuesta de vacaciones, calendarios y contactos.",
         "shared_label": "Cuenta compartida"
-      },
-      "sections": {
-        "addresses": "Direcciones de correo"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Administre las direcciones de correo desde las que puede enviar",
-      "identities_count": {
-        "label": "Sus Identidades",
-        "description": "Direcciones de correo configuradas para enviar",
-        "count_zero": "Sin identidades",
-        "count_one": "1 identidad",
-        "count_other": "{count} identidades"
-      },
-      "manage": "Administrar Identidades",
       "sub_addressing": {
         "label": "Subdireccionamiento",
-        "description": "Use etiquetas como usuario+etiqueta@dominio.com para organizar el correo entrante",
-        "learn_more": "Más Información"
+        "description": "Use etiquetas como usuario+etiqueta@dominio.com para organizar el correo entrante"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Volver a tu respuesta"
   },
   "identities": {
-    "modal_title": "Administrar Identidades de Envío",
-    "create_new": "Crear Nueva Identidad",
-    "edit_identity": "Editar Identidad",
-    "delete_confirm": "¿Eliminar esta identidad? Esto no se puede deshacer.",
-    "cannot_delete": "Esta identidad no se puede eliminar",
-    "primary_identity": "Principal",
-    "set_as_primary": "Establecer como principal",
-    "no_identities": "No se encontraron identidades",
-    "display": {
-      "reply_to": "Responder a:",
-      "bcc": "CCO:",
-      "signature": "Firma:",
-      "preview": "Vista previa:"
-    },
     "validation_errors": {
-      "invalid_emails": "Correos inválidos: {emails}",
-      "unknown_error": "Error desconocido"
+      "invalid_emails": "Correos inválidos: {emails}"
     },
     "form": {
-      "name_label": "Nombre para Mostrar",
-      "name_placeholder": "ej., Correo de Trabajo, Personal",
-      "name_required": "El nombre es obligatorio",
       "email_label": "Dirección de Correo",
       "email_placeholder": "su.correo@ejemplo.com",
-      "email_required": "El correo es obligatorio",
-      "email_invalid": "Por favor ingrese una dirección de correo válida",
-      "email_immutable": "La dirección de correo no se puede cambiar después de la creación",
-      "reply_to_label": "Responder a (opcional)",
-      "reply_to_placeholder": "diferente@correo.com",
-      "bcc_label": "CCO Automático (opcional)",
-      "bcc_placeholder": "archivo@correo.com",
-      "text_signature_label": "Firma de Texto",
-      "html_signature_label": "Firma HTML",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Límite del servidor alcanzado",
-      "save": "Guardar Identidad",
-      "cancel": "Cancelar",
-      "creating": "Creando...",
-      "updating": "Actualizando..."
+      "cancel": "Cancelar"
     },
     "sub_address": {
       "button_tooltip": "Usar sub-dirección",
@@ -4442,9 +4388,7 @@
       "identity_name": "Enviado usando identidad: {name}",
       "identity_short": "vía {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Eliminar",
-    "delete_confirm_title": "Eliminar identidad"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Se añade al enviar",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Las direcciones desde las que puedes enviar, cada una con su propio nombre y firma.",
-      "label": "Tus direcciones",
-      "count": "{count, plural, =0 {Todavía no hay direcciones} one {# dirección} other {# direcciones}}",
-      "manage": "Editar direcciones…",
-      "modal_title": "Tus direcciones de correo",
+      "title": "Direcciones y firmas",
+      "offer_label": "Usar para correo nuevo",
+      "offer_hint": "Desactivado: solo para responder a correo enviado a esta dirección.",
+      "reply_to": "Dirección de respuesta",
+      "reply_to_placeholder": "La misma que el remitente",
+      "bcc": "Siempre en CCO a",
+      "bcc_placeholder": "Nadie",
+      "default_label": "Dirección predeterminada",
+      "default_is": "Esta es tu dirección predeterminada",
+      "default_set": "Hacer predeterminada",
+      "delete": "Eliminar dirección",
+      "delete_message": "Ya no podrás enviar desde {address}.",
+      "cannot_delete": "El servidor gestiona esta dirección. No se puede eliminar.",
+      "delete_failed": "No se pudo eliminar la dirección. Inténtalo de nuevo.",
+      "add_failed": "No se pudo añadir la dirección. {reason}",
+      "save_failed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+      "filter": "Filtrar direcciones",
+      "none": "Todavía no hay ninguna dirección desde la que enviar.",
       "add": "Añadir dirección",
-      "edit": "Editar dirección",
       "added": "Dirección añadida.",
       "saved": "Dirección guardada.",
       "deleted": "Dirección eliminada.",
-      "delete_title": "¿Eliminar esta dirección?",
-      "offer_new_mail": "Ofrecer para correo nuevo. Desactivado: solo para responder a correo enviado a esta dirección.",
-      "offer_new_mail_named": "Ofrecer {address} para correo nuevo"
+      "delete_title": "¿Eliminar esta dirección?"
     },
     "signatures": {
       "title": "Firmas",
-      "description": "Se añade al final de los mensajes que escribes. Cada dirección tiene la suya o usa la firma de otra dirección.",
+      "link_description": "Cada dirección tiene su propia firma, en la página Cuenta.",
       "saved": "Firma guardada.",
       "error": "No se ha podido guardar la firma. Inténtalo de nuevo.",
-      "no_addresses": "Todavía no hay ninguna dirección desde la que enviar.",
       "use_label": "Firma",
       "own": "Su propia firma",
       "same_as": "La misma que {address}",
-      "shared_note": "Usa la firma de {address}. Edítala allí.",
-      "edit": "Editar",
-      "done": "Listo",
-      "filter": "Filtrar direcciones",
-      "empty": "Sin firma"
+      "shared_note": "Usa la firma de {address}. Edítala allí."
     },
     "search": {
       "addresses": "identidad identidades alias remitente dirección del remitente dirección de envío identity alias sender",

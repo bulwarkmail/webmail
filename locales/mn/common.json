@@ -1469,15 +1469,6 @@
     "email_tagged": "И-мэйл хаяглагдсан",
     "emails_tagged": "{count} мэйл хаяглагдсан",
     "tag_failed": "Табга хийж чадсангүй",
-    "identity_created": "Таниулбарыг үүсгэлээ",
-    "identity_updated": "Таниулбарыг шинэчиллээ",
-    "identity_deleted": "Таниулбарыг устгалаа",
-    "identity_set_primary": "Үндсэн таниулбар шинэчлэгдсэн",
-    "identity_create_failed": "Таниулбар үүсгэж чадсангүй: {error}",
-    "identity_update_failed": "Таниулбарыг шинэчилж чадсангүй: {error}",
-    "identity_delete_failed": "Таниулбарыг устгаж чадсангүй: {error}",
-    "identity_unauthorized": "Та энэ имэйл хаягаас илгээх эрхгүй",
-    "identity_not_found": "Таниулбар олдсонгүй",
     "vacation_saved": "Эзгүй байх тохиргоог хадгалсан",
     "vacation_save_failed": "Эзгүй байх тохиргоог хадгалж чадсангүй",
     "filters_saved": "Шүүлтүүрийг хадгаллаа",
@@ -2527,9 +2518,6 @@
         "title": "Надтай хуваалцсан",
         "description": "Бүлэг болон хуваалцсан акаунтуудыг удирдах боломжтой. Шүүлтүүр, амралтын хариулагч, хуанли, харилцагчдыг засахын тулд нэгийг нь сонгоно уу.",
         "shared_label": "Хуваалцсан бүртгэл"
-      },
-      "sections": {
-        "addresses": "Имэйл хаягууд"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Таны илгээх боломжтой имэйл хаягаа удирдах",
-      "identities_count": {
-        "label": "Таны таних тэмдэг",
-        "description": "Имэйл хаягуудыг илгээхээр тохируулсан",
-        "count_zero": "Хувийн мэдээлэл байхгүй",
-        "count_one": "1 таних тэмдэг",
-        "count_other": "{count} таних тэмдэг"
-      },
-      "manage": "Identities удирдах",
       "sub_addressing": {
         "label": "Дэд хаяглалт",
-        "description": "Ирж буй имэйлийг цэгцлэхийн тулд user+tag@domain.com гэх мэт хаягуудыг ашиглана уу",
-        "learn_more": "Дэлгэрэнгүй үзэх"
+        "description": "Ирж буй имэйлийг цэгцлэхийн тулд user+tag@domain.com гэх мэт хаягуудыг ашиглана уу"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Хариулт руу буцах"
   },
   "identities": {
-    "modal_title": "Илгээж буй таниулбаруудыг удирдах",
-    "create_new": "Шинэ таниулбар үүсгэх",
-    "edit_identity": "Таниулбар засах",
-    "delete_confirm": "Энэ таниулбарыг устгах уу? Үүнийг буцаах боломжгүй.",
-    "cannot_delete": "Энэ таниулбарыг устгах боломжгүй",
-    "primary_identity": "Үндсэн",
-    "set_as_primary": "Үндсэн гэж тохируулах",
-    "no_identities": "Таниулбар олдсонгүй",
-    "display": {
-      "reply_to": "Хариулт:",
-      "bcc": "BCC:",
-      "signature": "Гарын үсэг:",
-      "preview": "Урьдчилан үзэх:"
-    },
     "validation_errors": {
-      "invalid_emails": "Буруу имэйл: {emails}",
-      "unknown_error": "Үл мэдэгдэх алдаа"
+      "invalid_emails": "Буруу имэйл: {emails}"
     },
     "form": {
-      "name_label": "Дэлгэцийн нэр",
-      "name_placeholder": "жишээ нь, Ажлын имэйл, Хувийн",
-      "name_required": "Нэр оруулах шаардлагатай",
       "email_label": "Имэйл хаяг",
       "email_placeholder": "your.email@example.com",
-      "email_required": "И-мэйл шаардлагатай",
-      "email_invalid": "Хүчинтэй имэйл хаяг оруулна уу",
-      "email_immutable": "И-мэйл хаягийг үүсгэсний дараа өөрчлөх боломжгүй",
-      "reply_to_label": "Хариу бичих (заавал биш)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Авто BCC (заавал биш)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Текст гарын үсэг",
-      "html_signature_label": "HTML гарын үсэг",
-      "signature_byte_counter": "{bytes} / {max} байт",
-      "signature_byte_limit_reached": "Серверийн хязгаарт хүрсэн",
-      "save": "Таниулбарыг хадгалах",
-      "cancel": "Цуцлах",
-      "creating": "Бүтээж байна...",
-      "updating": "Шинэчилж байна..."
+      "cancel": "Цуцлах"
     },
     "sub_address": {
       "button_tooltip": "Дэд хаяг ашиглах",
@@ -4442,9 +4388,7 @@
       "identity_name": "{name} таниулбараар илгээсэн",
       "identity_short": "{name}-ээр дамжуулан",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Устгах",
-    "delete_confirm_title": "Таниулбар устгах"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Илгээх үед нэмэгдэнэ",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Таны илгээж болох хаягууд, тус бүр өөрийн нэр, гарын үсэгтэй.",
-      "label": "Таны хаягууд",
-      "count": "{count, plural, =0 {Одоогоор хаяг алга} one {# хаяг} other {# хаяг}}",
-      "manage": "Хаягуудыг засах…",
-      "modal_title": "Таны имэйл хаягууд",
+      "title": "Хаяг ба гарын үсэг",
+      "offer_label": "Шинэ захидалд ашиглах",
+      "offer_hint": "Унтраалттай: зөвхөн энэ хаяг руу ирсэн захидалд хариулахад.",
+      "reply_to": "Хариу хаяг",
+      "reply_to_placeholder": "Илгээгчтэй ижил",
+      "bcc": "Үргэлж нууц хуулбар",
+      "bcc_placeholder": "Хэн ч биш",
+      "default_label": "Үндсэн хаяг",
+      "default_is": "Энэ таны үндсэн хаяг",
+      "default_set": "Үндсэн болгох",
+      "delete": "Хаяг устгах",
+      "delete_message": "Та {address} хаягаас дахин илгээх боломжгүй болно.",
+      "cannot_delete": "Энэ хаягийг сервер удирддаг тул устгах боломжгүй.",
+      "delete_failed": "Хаягийг устгаж чадсангүй. Дахин оролдоно уу.",
+      "add_failed": "Хаягийг нэмж чадсангүй. {reason}",
+      "save_failed": "Өөрчлөлтийг хадгалж чадсангүй. Дахин оролдоно уу.",
+      "filter": "Хаяг шүүх",
+      "none": "Илгээх хаяг одоогоор алга.",
       "add": "Хаяг нэмэх",
-      "edit": "Хаягийг засах",
       "added": "Хаяг нэмэгдлээ.",
       "saved": "Хаяг хадгалагдлаа.",
       "deleted": "Хаяг устгагдлаа.",
-      "delete_title": "Энэ хаягийг устгах уу?",
-      "offer_new_mail": "Шинэ захидалд санал болгох. Унтраалттай: зөвхөн энэ хаяг руу ирсэн захидалд хариулахад.",
-      "offer_new_mail_named": "{address}-г шинэ захидалд санал болгох"
+      "delete_title": "Энэ хаягийг устгах уу?"
     },
     "signatures": {
       "title": "Гарын үсгүүд",
-      "description": "Таны бичсэн захидлын төгсгөлд нэмэгдэнэ. Хаяг бүр өөрийн гарын үсэгтэй, эсвэл өөр хаягийн гарын үсгийг ашиглана.",
+      "link_description": "Хаяг бүр өөрийн гарын үсэгтэй, Данс хуудсанд.",
       "saved": "Гарын үсэг хадгалагдлаа.",
       "error": "Гарын үсгийг хадгалж чадсангүй. Дахин оролдоно уу.",
-      "no_addresses": "Илгээх хаяг одоогоор алга.",
       "use_label": "Гарын үсэг",
       "own": "Өөрийн гарын үсэг",
       "same_as": "{address}-тай адил",
-      "shared_note": "{address}-ийн гарын үсгийг ашиглаж байна. Тэнд нь засна уу.",
-      "edit": "Засах",
-      "done": "Болсон",
-      "filter": "Хаяг шүүх",
-      "empty": "Гарын үсэггүй"
+      "shared_note": "{address}-ийн гарын үсгийг ашиглаж байна. Тэнд нь засна уу."
     },
     "search": {
       "addresses": "хувийн мэдээлэл таних тэмдэг өөр нэр илгээгч илгээгчийн хаяг хэнээс хаяг identity alias sender",

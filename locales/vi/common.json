@@ -1481,15 +1481,6 @@
     "email_tagged": "Email được gắn thẻ",
     "emails_tagged": "{count} email được gắn thẻ",
     "tag_failed": "Gắn thẻ không thành công",
-    "identity_created": "Đã tạo danh tính",
-    "identity_updated": "Đã cập nhật danh tính",
-    "identity_deleted": "Đã xóa danh tính",
-    "identity_set_primary": "Đã cập nhật danh tính chính",
-    "identity_create_failed": "Không tạo được danh tính: {error}",
-    "identity_update_failed": "Không cập nhật được danh tính: {error}",
-    "identity_delete_failed": "Không xóa được danh tính: {error}",
-    "identity_unauthorized": "Bạn không được phép gửi từ địa chỉ email này",
-    "identity_not_found": "Không tìm thấy danh tính",
     "vacation_saved": "Đã lưu cài đặt vắng mặt",
     "vacation_save_failed": "Không lưu được cài đặt vắng mặt",
     "filters_saved": "Đã lưu bộ lọc",
@@ -2539,9 +2530,6 @@
         "title": "Đã chia sẻ với tôi",
         "description": "Các tài khoản nhóm và tài khoản dùng chung mà bạn có thể quản lý. Chọn một tài khoản để chỉnh sửa bộ lọc, trả lời tự động khi vắng mặt, lịch và danh bạ.",
         "shared_label": "Tài khoản được chia sẻ"
-      },
-      "sections": {
-        "addresses": "Địa chỉ email"
       }
     },
     "scoped": {
@@ -2774,19 +2762,9 @@
       }
     },
     "identities": {
-      "description": "Quản lý địa chỉ email bạn có thể gửi từ",
-      "identities_count": {
-        "label": "Danh tính của bạn",
-        "description": "Địa chỉ email được định cấu hình để gửi",
-        "count_zero": "Không có danh tính",
-        "count_one": "1 danh tính",
-        "count_other": "{count} danh tính"
-      },
-      "manage": "Quản lý danh tính",
       "sub_addressing": {
         "label": "Địa chỉ phụ",
-        "description": "Sử dụng các thẻ như user+tag@domain.com để sắp xếp thư đến",
-        "learn_more": "Tìm hiểu thêm"
+        "description": "Sử dụng các thẻ như user+tag@domain.com để sắp xếp thư đến"
       }
     },
     "vacation": {
@@ -4391,45 +4369,13 @@
     "back_to_reply": "Quay lại thư trả lời"
   },
   "identities": {
-    "modal_title": "Quản lý danh tính gửi thư",
-    "create_new": "Danh tính mới",
-    "edit_identity": "Chỉnh sửa danh tính",
-    "delete_confirm": "Xóa danh tính này? Điều này không thể hoàn tác được.",
-    "cannot_delete": "Danh tính này không thể bị xóa",
-    "primary_identity": "Chính",
-    "set_as_primary": "Đặt làm chính",
-    "no_identities": "Không tìm thấy danh tính",
-    "display": {
-      "reply_to": "Reply-To:",
-      "bcc": "BCC:",
-      "signature": "Chữ ký:",
-      "preview": "Xem trước:"
-    },
     "validation_errors": {
-      "invalid_emails": "Email không hợp lệ: {emails}",
-      "unknown_error": "Lỗi không xác định"
+      "invalid_emails": "Email không hợp lệ: {emails}"
     },
     "form": {
-      "name_label": "Tên hiển thị",
-      "name_placeholder": "Ví dụ: Email công việc, cá nhân",
-      "name_required": "Tên là bắt buộc",
       "email_label": "Địa chỉ email",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Email là bắt buộc",
-      "email_invalid": "Vui lòng nhập địa chỉ email hợp lệ",
-      "email_immutable": "Địa chỉ email không thể thay đổi sau khi tạo",
-      "reply_to_label": "Địa chỉ trả lời (tùy chọn)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "BCC tự động (tùy chọn)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Chữ ký văn bản",
-      "html_signature_label": "Chữ ký HTML",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Đã đạt đến giới hạn máy chủ",
-      "save": "Lưu",
-      "cancel": "Hủy",
-      "creating": "Đang tạo...",
-      "updating": "Đang cập nhật..."
+      "cancel": "Hủy"
     },
     "sub_address": {
       "button_tooltip": "Sử dụng địa chỉ phụ",
@@ -4454,9 +4400,7 @@
       "identity_name": "Đã gửi bằng danh tính: {name}",
       "identity_short": "Qua {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Xóa",
-    "delete_confirm_title": "Xóa danh tính?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Đã thêm khi bạn gửi",
@@ -8102,33 +8046,39 @@
     },
     "addresses": {
       "description": "Các địa chỉ bạn có thể gửi thư, mỗi địa chỉ có tên và chữ ký riêng.",
-      "label": "Địa chỉ của bạn",
-      "count": "{count, plural, =0 {Chưa có địa chỉ nào} other {# địa chỉ}}",
-      "manage": "Sửa địa chỉ…",
-      "modal_title": "Địa chỉ email của bạn",
+      "title": "Địa chỉ và chữ ký",
+      "offer_label": "Dùng cho thư mới",
+      "offer_hint": "Tắt: chỉ dùng để trả lời thư gửi đến địa chỉ này.",
+      "reply_to": "Địa chỉ trả lời",
+      "reply_to_placeholder": "Giống người gửi",
+      "bcc": "Luôn Bcc tới",
+      "bcc_placeholder": "Không ai",
+      "default_label": "Địa chỉ mặc định",
+      "default_is": "Đây là địa chỉ mặc định của bạn",
+      "default_set": "Đặt làm mặc định",
+      "delete": "Xóa địa chỉ",
+      "delete_message": "Bạn sẽ không thể gửi từ {address} nữa.",
+      "cannot_delete": "Máy chủ quản lý địa chỉ này nên không thể xóa.",
+      "delete_failed": "Không xóa được địa chỉ. Hãy thử lại.",
+      "add_failed": "Không thêm được địa chỉ. {reason}",
+      "save_failed": "Không lưu được thay đổi. Hãy thử lại.",
+      "filter": "Lọc địa chỉ",
+      "none": "Chưa có địa chỉ nào để gửi.",
       "add": "Thêm địa chỉ",
-      "edit": "Sửa địa chỉ",
       "added": "Đã thêm địa chỉ.",
       "saved": "Đã lưu địa chỉ.",
       "deleted": "Đã xóa địa chỉ.",
-      "delete_title": "Xóa địa chỉ này?",
-      "offer_new_mail": "Đề xuất cho thư mới. Tắt: chỉ dùng để trả lời thư gửi đến địa chỉ này.",
-      "offer_new_mail_named": "Đề xuất {address} cho thư mới"
+      "delete_title": "Xóa địa chỉ này?"
     },
     "signatures": {
       "title": "Chữ ký",
-      "description": "Được thêm vào cuối thư bạn viết. Mỗi địa chỉ có chữ ký riêng hoặc dùng chữ ký của địa chỉ khác.",
+      "link_description": "Mỗi địa chỉ có chữ ký riêng, trên trang Tài khoản.",
       "saved": "Đã lưu chữ ký.",
       "error": "Không lưu được chữ ký. Hãy thử lại.",
-      "no_addresses": "Chưa có địa chỉ nào để gửi.",
       "use_label": "Chữ ký",
       "own": "Chữ ký riêng",
       "same_as": "Giống {address}",
-      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó.",
-      "edit": "Sửa",
-      "done": "Xong",
-      "filter": "Lọc địa chỉ",
-      "empty": "Không có chữ ký"
+      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó."
     },
     "search": {
       "addresses": "danh tính bí danh người gửi địa chỉ người gửi địa chỉ gửi từ identity alias sender",

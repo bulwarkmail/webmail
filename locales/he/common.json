@@ -1413,15 +1413,6 @@
     "email_tagged": "אימייל מתויג",
     "emails_tagged": "דוא\"ל{count}מתויג",
     "tag_failed": "התיוג נכשל",
-    "identity_created": "הזהות נוצרה",
-    "identity_updated": "הזהות עודכנה",
-    "identity_deleted": "הזהות נמחקה",
-    "identity_set_primary": "הזהות הראשית עודכנה",
-    "identity_create_failed": "יצירת זהות נכשלה:{error}",
-    "identity_update_failed": "עדכון הזהות נכשל:{error}",
-    "identity_delete_failed": "מחיקת הזהות נכשלה:{error}",
-    "identity_unauthorized": "אינך מורשה לשלוח מכתובת דוא\"ל זו",
-    "identity_not_found": "זהות לא נמצאה",
     "vacation_saved": "הגדרות ההיעדרות נשמרו",
     "vacation_save_failed": "שמירת הגדרות ההיעדרות נכשלה",
     "filters_saved": "המסננים נשמרו",
@@ -2468,9 +2459,6 @@
         "title": "משותף איתי",
         "description": "חשבונות קבוצתיים ומשותפים שאתה יכול לנהל. בחר אחד כדי לערוך את המסננים, המגיב לחופשה, לוחות השנה והאנשים שלו.",
         "shared_label": "חשבון משותף"
-      },
-      "sections": {
-        "addresses": "כתובות אימייל"
       }
     },
     "security": {
@@ -2699,19 +2687,9 @@
       }
     },
     "identities": {
-      "description": "נהל כתובות דוא\"ל שמהן תוכל לשלוח",
-      "identities_count": {
-        "label": "הזהויות שלך",
-        "description": "כתובות דוא\"ל מוגדרות לשליחה",
-        "count_zero": "אין זהויות",
-        "count_one": "1 זהות",
-        "count_other": "זהויות{count}"
-      },
-      "manage": "ניהול זהויות",
       "sub_addressing": {
         "label": "כתובת משנה",
-        "description": "השתמש בתגים כמוuser+tag@domain.comכדי לארגן דואר נכנס",
-        "learn_more": "למידע נוסף"
+        "description": "השתמש בתגים כמוuser+tag@domain.comכדי לארגן דואר נכנס"
       }
     },
     "vacation": {
@@ -4239,45 +4217,13 @@
     "back_to_reply": "חזרה לתשובה שלך"
   },
   "identities": {
-    "modal_title": "ניהול זהויות שליחה",
-    "create_new": "צור זהות חדשה",
-    "edit_identity": "ערוך זהות",
-    "delete_confirm": "למחוק את הזהות הזו? לא ניתן לבטל זאת.",
-    "cannot_delete": "לא ניתן למחוק את הזהות הזו",
-    "primary_identity": "ראשוני",
-    "set_as_primary": "הגדר כראשי",
-    "no_identities": "לא נמצאו זהויות",
-    "display": {
-      "reply_to": "תגובה ל:",
-      "bcc": "עותק נסתר:",
-      "signature": "חתימה:",
-      "preview": "תצוגה מקדימה:"
-    },
     "validation_errors": {
-      "invalid_emails": "הודעות אימייל לא חוקיות:{emails}",
-      "unknown_error": "שגיאה לא ידועה"
+      "invalid_emails": "הודעות אימייל לא חוקיות:{emails}"
     },
     "form": {
-      "name_label": "שם תצוגה",
-      "name_placeholder": "למשל, אימייל לעבודה, אישי",
-      "name_required": "נדרש שם",
       "email_label": "כתובת אימייל",
       "email_placeholder": "your.email@example.com",
-      "email_required": "יש צורך באימייל",
-      "email_invalid": "נא להזין כתובת אימייל חוקית",
-      "email_immutable": "לא ניתן לשנות כתובת אימייל לאחר היצירה",
-      "reply_to_label": "תגובה ל (אופציונלי)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "עותק מוסתר אוטומטי (אופציונלי)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "חתימת טקסט",
-      "html_signature_label": "חתימת HTML",
-      "save": "שמור זהות",
-      "cancel": "לְבַטֵל",
-      "creating": "יוצר...",
-      "updating": "מעדכן...",
-      "signature_byte_counter": "{bytes} / {max} בתים",
-      "signature_byte_limit_reached": "הגבול של השרת הושג"
+      "cancel": "לְבַטֵל"
     },
     "sub_address": {
       "button_tooltip": "השתמש בכתובת משנה",
@@ -4302,9 +4248,7 @@
       "identity_name": "נשלח באמצעות זהות:{name}",
       "identity_short": "דרך{name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "לִמְחוֹק",
-    "delete_confirm_title": "מחק זהות"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "מתווסף בעת השליחה",
@@ -8091,33 +8035,39 @@
     },
     "addresses": {
       "description": "הכתובות שמהן אפשר לשלוח, לכל אחת שם וחתימה משלה.",
-      "label": "הכתובות שלכם",
-      "count": "{count, plural, =0 {עדיין אין כתובות} one {כתובת אחת} two {# כתובות} other {# כתובות}}",
-      "manage": "עריכת כתובות…",
-      "modal_title": "כתובות הדואר שלכם",
+      "title": "כתובות וחתימות",
+      "offer_label": "שימוש להודעות חדשות",
+      "offer_hint": "כבוי: רק לתשובה להודעות שנשלחו לכתובת הזו.",
+      "reply_to": "כתובת לתשובה",
+      "reply_to_placeholder": "כמו השולח",
+      "bcc": "תמיד עותק מוסתר אל",
+      "bcc_placeholder": "אף אחד",
+      "default_label": "כתובת ברירת מחדל",
+      "default_is": "זו כתובת ברירת המחדל שלך",
+      "default_set": "הגדרה כברירת מחדל",
+      "delete": "מחיקת הכתובת",
+      "delete_message": "לא תוכל עוד לשלוח מ-{address}.",
+      "cannot_delete": "השרת מנהל את הכתובת הזו. אי אפשר למחוק אותה.",
+      "delete_failed": "לא ניתן היה למחוק את הכתובת. נסו שוב.",
+      "add_failed": "לא ניתן היה להוסיף את הכתובת. {reason}",
+      "save_failed": "לא ניתן היה לשמור את השינוי. נסו שוב.",
+      "filter": "סינון כתובות",
+      "none": "עדיין אין כתובת לשליחה.",
       "add": "הוספת כתובת",
-      "edit": "עריכת כתובת",
       "added": "הכתובת נוספה.",
       "saved": "הכתובת נשמרה.",
       "deleted": "הכתובת נמחקה.",
-      "delete_title": "למחוק את הכתובת הזו?",
-      "offer_new_mail": "להציע להודעות חדשות. כבוי: רק לתשובה להודעות שנשלחו לכתובת הזו.",
-      "offer_new_mail_named": "להציע את {address} להודעות חדשות"
+      "delete_title": "למחוק את הכתובת הזו?"
     },
     "signatures": {
       "title": "חתימות",
-      "description": "נוספת בסוף ההודעות שאתם כותבים. לכל כתובת חתימה משלה, או שהיא משתמשת בחתימה של כתובת אחרת.",
+      "link_description": "לכל כתובת חתימה משלה, בעמוד החשבון.",
       "saved": "החתימה נשמרה.",
       "error": "לא ניתן היה לשמור את החתימה. נסו שוב.",
-      "no_addresses": "עדיין אין כתובת לשליחה.",
       "use_label": "חתימה",
       "own": "חתימה משלה",
       "same_as": "כמו {address}",
-      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם.",
-      "edit": "עריכה",
-      "done": "סיום",
-      "filter": "סינון כתובות",
-      "empty": "ללא חתימה"
+      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם."
     },
     "search": {
       "addresses": "זהות זהויות כינוי שולח כתובת השולח כתובת מאת identity alias sender",

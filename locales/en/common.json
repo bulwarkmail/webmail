@@ -1469,15 +1469,6 @@
     "email_tagged": "Email tagged",
     "emails_tagged": "{count} emails tagged",
     "tag_failed": "Tagging failed",
-    "identity_created": "Identity created",
-    "identity_updated": "Identity updated",
-    "identity_deleted": "Identity deleted",
-    "identity_set_primary": "Primary identity updated",
-    "identity_create_failed": "Failed to create identity: {error}",
-    "identity_update_failed": "Failed to update identity: {error}",
-    "identity_delete_failed": "Failed to delete identity: {error}",
-    "identity_unauthorized": "You are not authorized to send from this email address",
-    "identity_not_found": "Identity not found",
     "vacation_saved": "Out of office settings saved",
     "vacation_save_failed": "Failed to save out of office settings",
     "filters_saved": "Filters saved",
@@ -2527,9 +2518,6 @@
         "title": "Shared with me",
         "description": "Group and shared accounts you can manage. Select one to edit its filters, vacation responder, calendars, and contacts.",
         "shared_label": "Shared account"
-      },
-      "sections": {
-        "addresses": "Email addresses"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Manage email addresses you can send from",
-      "identities_count": {
-        "label": "Your identities",
-        "description": "Email addresses configured for sending",
-        "count_zero": "No identities",
-        "count_one": "1 identity",
-        "count_other": "{count} identities"
-      },
-      "manage": "Manage identities",
       "sub_addressing": {
         "label": "Sub-addressing",
-        "description": "Use tags like user+tag@domain.com to organize incoming mail",
-        "learn_more": "Learn more"
+        "description": "Use tags like user+tag@domain.com to organize incoming mail"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Back to your reply"
   },
   "identities": {
-    "modal_title": "Manage sending identities",
-    "create_new": "New identity",
-    "edit_identity": "Edit identity",
-    "delete_confirm": "Delete this identity? This cannot be undone.",
-    "cannot_delete": "This identity cannot be deleted",
-    "primary_identity": "Primary",
-    "set_as_primary": "Set as primary",
-    "no_identities": "No identities found",
-    "display": {
-      "reply_to": "Reply-To:",
-      "bcc": "BCC:",
-      "signature": "Signature:",
-      "preview": "Preview:"
-    },
     "validation_errors": {
-      "invalid_emails": "Invalid emails: {emails}",
-      "unknown_error": "Unknown error"
+      "invalid_emails": "Invalid emails: {emails}"
     },
     "form": {
-      "name_label": "Display name",
-      "name_placeholder": "e.g., Work Email, Personal",
-      "name_required": "Name is required",
       "email_label": "Email address",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Email is required",
-      "email_invalid": "Please enter a valid email address",
-      "email_immutable": "Email address cannot be changed after creation",
-      "reply_to_label": "Reply-To (optional)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Auto BCC (optional)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Text signature",
-      "html_signature_label": "HTML signature",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Server limit reached",
-      "save": "Save",
-      "cancel": "Cancel",
-      "creating": "Creating...",
-      "updating": "Updating..."
+      "cancel": "Cancel"
     },
     "sub_address": {
       "button_tooltip": "Use sub-address",
@@ -4442,9 +4388,7 @@
       "identity_name": "Sent using identity: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Delete",
-    "delete_confirm_title": "Delete identity?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Added when you send",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",
-      "label": "Your addresses",
-      "count": "{count, plural, =0 {No addresses yet} one {# address} other {# addresses}}",
-      "manage": "Edit addresses…",
-      "modal_title": "Your email addresses",
+      "title": "Addresses and signatures",
+      "offer_label": "Use for new mail",
+      "offer_hint": "Off: only used to reply to mail sent to this address.",
+      "reply_to": "Reply-to address",
+      "reply_to_placeholder": "Same as sender",
+      "bcc": "Always Bcc",
+      "bcc_placeholder": "Nobody",
+      "default_label": "Default address",
+      "default_is": "This is your default",
+      "default_set": "Make default",
+      "delete": "Delete address",
+      "delete_message": "You can no longer send from {address}.",
+      "cannot_delete": "The server keeps this address. It can't be deleted.",
+      "delete_failed": "The address could not be deleted. Try again.",
+      "add_failed": "The address could not be added. {reason}",
+      "save_failed": "The change could not be saved. Try again.",
+      "filter": "Filter addresses",
+      "none": "There is no address to send from yet.",
       "add": "Add address",
-      "edit": "Edit address",
       "added": "Address added.",
       "saved": "Address saved.",
       "deleted": "Address deleted.",
-      "delete_title": "Delete this address?",
-      "offer_new_mail": "Offer for new mail. Off: only used to reply to mail sent to this address.",
-      "offer_new_mail_named": "Offer {address} for new mail"
+      "delete_title": "Delete this address?"
     },
     "signatures": {
       "title": "Signatures",
-      "description": "Added at the end of the messages you write. Each address has its own, or uses the signature of another address.",
+      "link_description": "Each address has its own signature, on the Account page.",
       "saved": "Signature saved.",
       "error": "The signature could not be saved. Try again.",
-      "no_addresses": "There is no address to send from yet.",
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there.",
-      "edit": "Edit",
-      "done": "Done",
-      "filter": "Filter addresses",
-      "empty": "No signature"
+      "shared_note": "Uses the signature of {address}. Edit it there."
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",

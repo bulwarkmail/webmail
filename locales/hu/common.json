@@ -1469,15 +1469,6 @@
     "email_tagged": "E-mail címkézve",
     "emails_tagged": "{count} e-mail címkézve",
     "tag_failed": "Címkézés sikertelen",
-    "identity_created": "Identitás létrehozva",
-    "identity_updated": "Identitás frissítve",
-    "identity_deleted": "Identitás törölve",
-    "identity_set_primary": "Elsődleges identitás frissítve",
-    "identity_create_failed": "Nem sikerült létrehozni az identitást: {error}",
-    "identity_update_failed": "Nem sikerült frissíteni az identitást: {error}",
-    "identity_delete_failed": "Nem sikerült törölni az identitást: {error}",
-    "identity_unauthorized": "Nem vagy jogosult erről az e-mail címről küldeni",
-    "identity_not_found": "Identitás nem található",
     "vacation_saved": "Távolléti beállítások elmentve",
     "vacation_save_failed": "Nem sikerült menteni a távolléti beállításokat",
     "filters_saved": "Szűrők elmentve",
@@ -2527,9 +2518,6 @@
         "title": "Velem megosztva",
         "description": "Csoportos és megosztott fiókok, amelyeket kezelhet. Válasszon egyet a szűrői, távolléti válasza, naptárai és névjegyei szerkesztéséhez.",
         "shared_label": "Megosztott fiók"
-      },
-      "sections": {
-        "addresses": "E-mail-címek"
       }
     },
     "security": {
@@ -2758,19 +2746,9 @@
       }
     },
     "identities": {
-      "description": "Azon e-mail címek kezelése, amelyekről küldhetsz",
-      "identities_count": {
-        "label": "Azonosságaid",
-        "description": "Küldésre beállított e-mail címek",
-        "count_zero": "Nincs azonosság",
-        "count_one": "1 azonosság",
-        "count_other": "{count} azonosság"
-      },
-      "manage": "Azonosságok kezelése",
       "sub_addressing": {
         "label": "Alcímzés",
-        "description": "Címkék használata, mint pl. felhasználó+tag@domain.com a bejövő levelek rendezéséhez",
-        "learn_more": "További információk"
+        "description": "Címkék használata, mint pl. felhasználó+tag@domain.com a bejövő levelek rendezéséhez"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Vissza a válaszhoz"
   },
   "identities": {
-    "modal_title": "Küldő azonosságok kezelése",
-    "create_new": "Új azonosság létrehozása",
-    "edit_identity": "Azonosság szerkesztése",
-    "delete_confirm": "Törlöd ezt az azonosságot? Ez nem vonható vissza.",
-    "cannot_delete": "Ez az azonosság nem törölhető",
-    "primary_identity": "Elsődleges",
-    "set_as_primary": "Beállítás elsődlegesként",
-    "no_identities": "Nincs azonosság",
-    "display": {
-      "reply_to": "Válaszcím:",
-      "bcc": "Titkos másolat:",
-      "signature": "Aláírás:",
-      "preview": "Előnézet:"
-    },
     "validation_errors": {
-      "invalid_emails": "Érvénytelen e-mailek: {emails}",
-      "unknown_error": "Ismeretlen hiba"
+      "invalid_emails": "Érvénytelen e-mailek: {emails}"
     },
     "form": {
-      "name_label": "Megjelenített név",
-      "name_placeholder": "pl. Munkahelyi e-mail, Személyes",
-      "name_required": "Név megadása kötelező",
       "email_label": "E-mail cím",
       "email_placeholder": "your.email@example.com",
-      "email_required": "E-mail megadása kötelező",
-      "email_invalid": "Kérjük, adj meg egy érvényes e-mail címet",
-      "email_immutable": "Az e-mail cím létrehozás után nem módosítható",
-      "reply_to_label": "Válaszcím (opcionális)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automatikus titkos másolat (opcionális)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Szöveges aláírás",
-      "html_signature_label": "HTML aláírás",
-      "signature_byte_counter": "{bytes} / {max} bájt",
-      "signature_byte_limit_reached": "Szerverkorlát elérve",
-      "save": "Azonosság mentése",
-      "cancel": "Mégse",
-      "creating": "Létrehozás...",
-      "updating": "Frissítés..."
+      "cancel": "Mégse"
     },
     "sub_address": {
       "button_tooltip": "Alcím használata",
@@ -4442,9 +4388,7 @@
       "identity_name": "Küldve azonossággal: {name}",
       "identity_short": "{name} néven",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Törlés",
-    "delete_confirm_title": "Azonosság törlése"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Küldéskor kerül hozzá",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "A címek, amelyekről küldhet, mindegyik saját névvel és aláírással.",
-      "label": "Az Ön címei",
-      "count": "{count, plural, =0 {Még nincs cím} one {# cím} other {# cím}}",
-      "manage": "Címek szerkesztése…",
-      "modal_title": "Az Ön e-mail-címei",
+      "title": "Címek és aláírások",
+      "offer_label": "Új levelekhez",
+      "offer_hint": "Ki: csak az erre a címre küldött levelek megválaszolására.",
+      "reply_to": "Válaszcím",
+      "reply_to_placeholder": "Ugyanaz, mint a feladó",
+      "bcc": "Mindig titkos másolat ide",
+      "bcc_placeholder": "Senki",
+      "default_label": "Alapértelmezett cím",
+      "default_is": "Ez az alapértelmezett címed",
+      "default_set": "Legyen alapértelmezett",
+      "delete": "Cím törlése",
+      "delete_message": "Erről a címről többé nem küldhetsz: {address}.",
+      "cannot_delete": "Ezt a címet a szerver kezeli. Nem törölhető.",
+      "delete_failed": "A címet nem sikerült törölni. Próbáld újra.",
+      "add_failed": "A címet nem sikerült hozzáadni. {reason}",
+      "save_failed": "A módosítást nem sikerült menteni. Próbáld újra.",
+      "filter": "Címek szűrése",
+      "none": "Még nincs cím, amelyről küldhetne.",
       "add": "Cím hozzáadása",
-      "edit": "Cím szerkesztése",
       "added": "Cím hozzáadva.",
       "saved": "Cím mentve.",
       "deleted": "Cím törölve.",
-      "delete_title": "Törli ezt a címet?",
-      "offer_new_mail": "Felajánlás új levelekhez. Ki: csak az erre a címre küldött levelek megválaszolására.",
-      "offer_new_mail_named": "{address} felajánlása új levelekhez"
+      "delete_title": "Törli ezt a címet?"
     },
     "signatures": {
       "title": "Aláírások",
-      "description": "Az Ön által írt üzenetek végére kerül. Minden címnek saját aláírása van, vagy egy másik cím aláírását használja.",
+      "link_description": "Minden címnek saját aláírása van, a Fiók oldalon.",
       "saved": "Aláírás mentve.",
       "error": "Az aláírást nem sikerült menteni. Próbálja újra.",
-      "no_addresses": "Még nincs cím, amelyről küldhetne.",
       "use_label": "Aláírás",
       "own": "Saját aláírás",
       "same_as": "Ugyanaz, mint: {address}",
-      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti.",
-      "edit": "Szerkesztés",
-      "done": "Kész",
-      "filter": "Címek szűrése",
-      "empty": "Nincs aláírás"
+      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti."
     },
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",

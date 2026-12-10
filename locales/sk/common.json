@@ -1469,15 +1469,6 @@
     "email_tagged": "E-mail bol označený štítkom",
     "emails_tagged": "{count} e-mailov bolo označených štítkom",
     "tag_failed": "Označovanie štítkom zlyhalo",
-    "identity_created": "Identita bola vytvorená",
-    "identity_updated": "Identita bola aktualizovaná",
-    "identity_deleted": "Identita bola odstránená",
-    "identity_set_primary": "Hlavná identita bola aktualizovaná",
-    "identity_create_failed": "Vytvorenie identity zlyhalo: {error}",
-    "identity_update_failed": "Aktualizácia identity zlyhala: {error}",
-    "identity_delete_failed": "Odstránenie identity zlyhalo: {error}",
-    "identity_unauthorized": "Nemáte oprávnenie odosielať z tejto e-mailovej adresy",
-    "identity_not_found": "Identita sa nenašla",
     "vacation_saved": "Nastavenia neprítomnosti boli uložené",
     "vacation_save_failed": "Uloženie nastavení neprítomnosti zlyhalo",
     "filters_saved": "Filtre uložené",
@@ -2527,9 +2518,6 @@
         "title": "Zdieľané so mnou",
         "description": "Skupinové a zdieľané účty, ktoré môžete spravovať.",
         "shared_label": "Zdieľaný účet"
-      },
-      "sections": {
-        "addresses": "E-mailové adresy"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "Správa e-mailových adries, z ktorých môžete odosielať správy",
-      "identities_count": {
-        "label": "Vaše identity",
-        "description": "E-mailové adresy nakonfigurované na odosielanie",
-        "count_zero": "Žiadne identity",
-        "count_one": "1 identita",
-        "count_other": "{count} identít"
-      },
-      "manage": "Spravovať identity",
       "sub_addressing": {
         "label": "Podadresovanie",
-        "description": "Používajte štítky ako pouzivatel+stitok@domena.sk na organizáciu prichádzajúcej pošty",
-        "learn_more": "Zistiť viac"
+        "description": "Používajte štítky ako pouzivatel+stitok@domena.sk na organizáciu prichádzajúcej pošty"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Späť na odpoveď"
   },
   "identities": {
-    "modal_title": "Správa identít odosielateľa",
-    "create_new": "Vytvoriť novú identitu",
-    "edit_identity": "Upraviť identitu",
-    "delete_confirm": "Odstrániť túto identitu? Túto akciu nie je možné vrátiť.",
-    "cannot_delete": "Túto identitu nie je možné odstrániť",
-    "primary_identity": "Hlavná",
-    "set_as_primary": "Nastaviť ako hlavnú",
-    "no_identities": "Neboli nájdené žiadne identity",
-    "display": {
-      "reply_to": "Odpovedať na:",
-      "bcc": "Skrytá kópia:",
-      "signature": "Podpis:",
-      "preview": "Náhľad:"
-    },
     "validation_errors": {
-      "invalid_emails": "Neplatné e-mailové adresy: {emails}",
-      "unknown_error": "Neznáma chyba"
+      "invalid_emails": "Neplatné e-mailové adresy: {emails}"
     },
     "form": {
-      "name_label": "Zobrazované meno",
-      "name_placeholder": "napr. Pracovný e-mail, Súkromný",
-      "name_required": "Meno je povinné",
       "email_label": "E-mailová adresa",
       "email_placeholder": "vas.email@example.com",
-      "email_required": "E-mailová adresa je povinná",
-      "email_invalid": "Zadajte platnú e-mailovú adresu",
-      "email_immutable": "E-mailovú adresu nie je možné po vytvorení zmeniť",
-      "reply_to_label": "Odpovedať na (voliteľné)",
-      "reply_to_placeholder": "iny@example.com",
-      "bcc_label": "Automatická skrytá kópia (voliteľné)",
-      "bcc_placeholder": "archiv@example.com",
-      "text_signature_label": "Textový podpis",
-      "html_signature_label": "HTML podpis",
-      "signature_byte_counter": "{bytes} / {max} bajtov",
-      "signature_byte_limit_reached": "Dosiahnutý limit servera",
-      "save": "Uložiť identitu",
-      "cancel": "Zrušiť",
-      "creating": "Vytváranie...",
-      "updating": "Aktualizovanie..."
+      "cancel": "Zrušiť"
     },
     "sub_address": {
       "button_tooltip": "Použiť podadresu",
@@ -4442,9 +4388,7 @@
       "identity_name": "Odoslané pomocou identity: {name}",
       "identity_short": "cez {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Odstrániť",
-    "delete_confirm_title": "Odstrániť identitu"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Pridá sa pri odoslaní",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
-      "label": "Vaše adresy",
-      "count": "{count, plural, =0 {Zatiaľ žiadne adresy} one {# adresa} few {# adresy} many {# adresy} other {# adries}}",
-      "manage": "Upraviť adresy…",
-      "modal_title": "Vaše e-mailové adresy",
+      "title": "Adresy a podpisy",
+      "offer_label": "Používať pre nové e-maily",
+      "offer_hint": "Vypnuté: len na odpovede na poštu poslanú na túto adresu.",
+      "reply_to": "Adresa pre odpoveď",
+      "reply_to_placeholder": "Rovnaká ako odosielateľ",
+      "bcc": "Vždy skrytá kópia",
+      "bcc_placeholder": "Nikto",
+      "default_label": "Predvolená adresa",
+      "default_is": "Toto je vaša predvolená adresa",
+      "default_set": "Nastaviť ako predvolenú",
+      "delete": "Odstrániť adresu",
+      "delete_message": "Z adresy {address} už nebudete môcť odosielať.",
+      "cannot_delete": "Túto adresu spravuje server. Nedá sa odstrániť.",
+      "delete_failed": "Adresu sa nepodarilo odstrániť. Skúste to znova.",
+      "add_failed": "Adresu sa nepodarilo pridať. {reason}",
+      "save_failed": "Zmenu sa nepodarilo uložiť. Skúste to znova.",
+      "filter": "Filtrovať adresy",
+      "none": "Zatiaľ nemáte adresu, z ktorej sa dá odosielať.",
       "add": "Pridať adresu",
-      "edit": "Upraviť adresu",
       "added": "Adresa pridaná.",
       "saved": "Adresa uložená.",
       "deleted": "Adresa odstránená.",
-      "delete_title": "Odstrániť túto adresu?",
-      "offer_new_mail": "Ponúkať pre nové e-maily. Vypnuté: len na odpovede na poštu poslanú na túto adresu.",
-      "offer_new_mail_named": "Ponúkať {address} pre nové e-maily"
+      "delete_title": "Odstrániť túto adresu?"
     },
     "signatures": {
       "title": "Podpisy",
-      "description": "Pridá sa na koniec správ, ktoré píšete. Každá adresa má vlastný, alebo používa podpis inej adresy.",
+      "link_description": "Každá adresa má vlastný podpis, na stránke Účet.",
       "saved": "Podpis uložený.",
       "error": "Podpis sa nepodarilo uložiť. Skúste to znova.",
-      "no_addresses": "Zatiaľ nemáte adresu, z ktorej sa dá odosielať.",
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
-      "edit": "Upraviť",
-      "done": "Hotovo",
-      "filter": "Filtrovať adresy",
-      "empty": "Bez podpisu"
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",

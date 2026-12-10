@@ -1469,15 +1469,6 @@
     "email_tagged": "Vēstulei pievienots tags",
     "emails_tagged": "{count} vēstulēm pievienots tags",
     "tag_failed": "Tagu pievienošanas kļūda",
-    "identity_created": "Identitāte izveidota",
-    "identity_updated": "Identitāte atjaunināta",
-    "identity_deleted": "Identitāte izdzēsta",
-    "identity_set_primary": "Galvenā identitāte atjaunināta",
-    "identity_create_failed": "Neizdevās izveidot identitāti: {error}",
-    "identity_update_failed": "Neizdevās atjaunināt identitāti: {error}",
-    "identity_delete_failed": "Neizdevās izdzēst identitāti: {error}",
-    "identity_unauthorized": "Jums nav tiesību sūtīt no šīs e-pasta adreses",
-    "identity_not_found": "Identitāte netika atrasta",
     "vacation_saved": "Prombūtnes iestatījumi saglabāti",
     "vacation_save_failed": "Neizdevās saglabāt prombūtnes iestatījumus",
     "filters_saved": "Filtri saglabāti",
@@ -2524,9 +2515,6 @@
         "title": "Kopīgots ar mani",
         "description": "Grupas un kopīgotie konti, kurus varat pārvaldīt. Atlasiet vienu, lai rediģētu tā filtrus, prombūtnes atbildētāju, kalendārus un kontaktus.",
         "shared_label": "Kopīgots konts"
-      },
-      "sections": {
-        "addresses": "E-pasta adreses"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Pārvaldiet e-pasta adreses, no kurām varat sūtīt vēstules",
-      "identities_count": {
-        "label": "Jūsu identitātes",
-        "description": "Konfigurētās sūtīšanas adreses",
-        "count_zero": "Nav identitāšu",
-        "count_one": "1 identitāte",
-        "count_other": "{count} identitātes"
-      },
-      "manage": "Pārvaldīt identitātes",
       "sub_addressing": {
         "label": "Apakšadresēšana (Sub-addressing)",
-        "description": "Izmantojiet lietotajs+tags@domens.lv, lai organizētu ienākošo pastu",
-        "learn_more": "Uzzināt vairāk"
+        "description": "Izmantojiet lietotajs+tags@domens.lv, lai organizētu ienākošo pastu"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Atpakaļ pie atbildes"
   },
   "identities": {
-    "modal_title": "Pārvaldīt sūtītāja identitātes",
-    "create_new": "Izveidot jaunu identitāti",
-    "edit_identity": "Rediģēt identitāti",
-    "delete_confirm": "Vai dzēst šo identitāti? Šo darbību nevar atcelt.",
-    "cannot_delete": "Šo identitāti nevar dzēst",
-    "primary_identity": "Galvenā",
-    "set_as_primary": "Iestatīt kā galveno",
-    "no_identities": "Identitātes nav atrastas",
-    "display": {
-      "reply_to": "Atbildēt uz:",
-      "bcc": "SK:",
-      "signature": "Paraksts:",
-      "preview": "Priekšskatījums:"
-    },
     "validation_errors": {
-      "invalid_emails": "Nederīgas adreses: {emails}",
-      "unknown_error": "Nezināma kļūda"
+      "invalid_emails": "Nederīgas adreses: {emails}"
     },
     "form": {
-      "name_label": "Redzamais vārds",
-      "name_placeholder": "piem., Darba e-pasts, Personīgais",
-      "name_required": "Vārds ir obligāts",
       "email_label": "E-pasta adrese",
       "email_placeholder": "lietotajs@example.com",
-      "email_required": "E-pasts ir obligāts",
-      "email_invalid": "Ievadiet derīgu e-pasta adresi",
-      "email_immutable": "E-pasta adresi nevar mainīt pēc izveides",
-      "reply_to_label": "Atbildēt uz (pēc izvēles)",
-      "reply_to_placeholder": "cits@e-pasts.lv",
-      "bcc_label": "Automātiska SK (pēc izvēles)",
-      "bcc_placeholder": "arhivs@example.com",
-      "text_signature_label": "Teksta paraksts",
-      "html_signature_label": "HTML paraksts",
-      "signature_byte_counter": "{bytes} / {max} baiti",
-      "signature_byte_limit_reached": "Sasniegts servera ierobežojums",
-      "save": "Saglabāt identitāti",
-      "cancel": "Atcelt",
-      "creating": "Izveido...",
-      "updating": "Atjaunina..."
+      "cancel": "Atcelt"
     },
     "sub_address": {
       "button_tooltip": "Izmantot apakšadresi",
@@ -4442,9 +4388,7 @@
       "identity_name": "Sūtīts caur identitāti: {name}",
       "identity_short": "caur {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Dzēst",
-    "delete_confirm_title": "Dzēst identitāti"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Tiek pievienots, kad sūtāt",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Adreses, no kurām varat sūtīt, katrai savs vārds un paraksts.",
-      "label": "Jūsu adreses",
-      "count": "{count, plural, =0 {Vēl nav adrešu} zero {# adrešu} one {# adrese} other {# adreses}}",
-      "manage": "Rediģēt adreses…",
-      "modal_title": "Jūsu e-pasta adreses",
+      "title": "Adreses un paraksti",
+      "offer_label": "Izmantot jaunām vēstulēm",
+      "offer_hint": "Izslēgts: tikai atbildēm uz vēstulēm, kas sūtītas uz šo adresi.",
+      "reply_to": "Atbildes adrese",
+      "reply_to_placeholder": "Tāda pati kā sūtītājam",
+      "bcc": "Vienmēr diskrētā kopija",
+      "bcc_placeholder": "Neviens",
+      "default_label": "Noklusējuma adrese",
+      "default_is": "Šī ir jūsu noklusējuma adrese",
+      "default_set": "Iestatīt kā noklusējumu",
+      "delete": "Dzēst adresi",
+      "delete_message": "No {address} vairs nevarēsiet sūtīt.",
+      "cannot_delete": "Šo adresi pārvalda serveris. To nevar izdzēst.",
+      "delete_failed": "Adresi neizdevās izdzēst. Mēģiniet vēlreiz.",
+      "add_failed": "Adresi neizdevās pievienot. {reason}",
+      "save_failed": "Izmaiņas neizdevās saglabāt. Mēģiniet vēlreiz.",
+      "filter": "Filtrēt adreses",
+      "none": "Vēl nav adreses, no kuras sūtīt.",
       "add": "Pievienot adresi",
-      "edit": "Rediģēt adresi",
       "added": "Adrese pievienota.",
       "saved": "Adrese saglabāta.",
       "deleted": "Adrese izdzēsta.",
-      "delete_title": "Vai dzēst šo adresi?",
-      "offer_new_mail": "Piedāvāt jaunām vēstulēm. Izslēgts: tikai atbildēm uz vēstulēm, kas sūtītas uz šo adresi.",
-      "offer_new_mail_named": "Piedāvāt {address} jaunām vēstulēm"
+      "delete_title": "Vai dzēst šo adresi?"
     },
     "signatures": {
       "title": "Paraksti",
-      "description": "Tiek pievienots jūsu rakstīto ziņojumu beigās. Katrai adresei ir savs, vai tā izmanto citas adreses parakstu.",
+      "link_description": "Katrai adresei ir savs paraksts, lapā Konts.",
       "saved": "Paraksts saglabāts.",
       "error": "Parakstu neizdevās saglabāt. Mēģiniet vēlreiz.",
-      "no_addresses": "Vēl nav adreses, no kuras sūtīt.",
       "use_label": "Paraksts",
       "own": "Savs paraksts",
       "same_as": "Tāds pats kā {address}",
-      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur.",
-      "edit": "Rediģēt",
-      "done": "Gatavs",
-      "filter": "Filtrēt adreses",
-      "empty": "Nav paraksta"
+      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur."
     },
     "search": {
       "addresses": "identitāte identitātes aizstājvārds sūtītājs sūtītāja adrese no adrese identity alias sender",

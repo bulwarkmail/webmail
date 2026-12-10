@@ -1469,15 +1469,6 @@
     "email_tagged": "E-posta etiketlendi",
     "emails_tagged": "{count} e-posta etiketlendi",
     "tag_failed": "Etiketleme başarısız",
-    "identity_created": "Kimlik oluşturuldu",
-    "identity_updated": "Kimlik güncellendi",
-    "identity_deleted": "Kimlik silindi",
-    "identity_set_primary": "Birincil kimlik güncellendi",
-    "identity_create_failed": "Kimlik oluşturulamadı: {error}",
-    "identity_update_failed": "Kimlik güncellenemedi: {error}",
-    "identity_delete_failed": "Kimlik silinemedi: {error}",
-    "identity_unauthorized": "Bu e-posta adresinden gönderme yetkiniz yok",
-    "identity_not_found": "Kimlik bulunamadı",
     "vacation_saved": "Ofis dışında ayarları kaydedildi",
     "vacation_save_failed": "Ofis dışında ayarları kaydedilemedi",
     "filters_saved": "Filtreler kaydedildi",
@@ -2524,9 +2515,6 @@
         "title": "Benimle paylaşılanlar",
         "description": "Yönetebileceğiniz grup ve paylaşılan hesaplar. Filtrelerini, tatil yanıtlayıcısını, takvimlerini ve kişilerini düzenlemek için birini seçin.",
         "shared_label": "Paylaşılan hesap"
-      },
-      "sections": {
-        "addresses": "E-posta adresleri"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Gönderebildiğiniz e-posta adreslerini yönetin",
-      "identities_count": {
-        "label": "Kimlikleriniz",
-        "description": "Gönderme için yapılandırılmış e-posta adresleri",
-        "count_zero": "Kimlik yok",
-        "count_one": "1 kimlik",
-        "count_other": "{count} kimlik"
-      },
-      "manage": "Kimlikleri Yönet",
       "sub_addressing": {
         "label": "Alt Adresleme",
-        "description": "Gelen postayı düzenlemek için user+etiket@domain.com gibi etiketler kullanın",
-        "learn_more": "Daha Fazla Bilgi"
+        "description": "Gelen postayı düzenlemek için user+etiket@domain.com gibi etiketler kullanın"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Yanıtınıza dönün"
   },
   "identities": {
-    "modal_title": "Gönderme Kimliklerini Yönet",
-    "create_new": "Yeni Kimlik Oluştur",
-    "edit_identity": "Kimliği Düzenle",
-    "delete_confirm": "Bu kimlik silinsin mi? Bu geri alınamaz.",
-    "cannot_delete": "Bu kimlik silinemez",
-    "primary_identity": "Birincil",
-    "set_as_primary": "Birincil olarak ayarla",
-    "no_identities": "Kimlik bulunamadı",
-    "display": {
-      "reply_to": "Yanıt Adresi:",
-      "bcc": "GGK:",
-      "signature": "İmza:",
-      "preview": "Önizleme:"
-    },
     "validation_errors": {
-      "invalid_emails": "Geçersiz e-postalar: {emails}",
-      "unknown_error": "Bilinmeyen hata"
+      "invalid_emails": "Geçersiz e-postalar: {emails}"
     },
     "form": {
-      "name_label": "Görünen Ad",
-      "name_placeholder": "ör. İş E-postası, Kişisel",
-      "name_required": "Ad gerekli",
       "email_label": "E-posta Adresi",
       "email_placeholder": "sizin.adresiniz@example.com",
-      "email_required": "E-posta gerekli",
-      "email_invalid": "Lütfen geçerli bir e-posta adresi girin",
-      "email_immutable": "E-posta adresi oluşturulduktan sonra değiştirilemez",
-      "reply_to_label": "Yanıt Adresi (isteğe bağlı)",
-      "reply_to_placeholder": "baska@example.com",
-      "bcc_label": "Otomatik GGK (isteğe bağlı)",
-      "bcc_placeholder": "arsiv@example.com",
-      "text_signature_label": "Metin İmzası",
-      "html_signature_label": "HTML İmzası",
-      "signature_byte_counter": "{bytes} / {max} bayt",
-      "signature_byte_limit_reached": "Sunucu sınırına ulaşıldı",
-      "save": "Kimliği Kaydet",
-      "cancel": "İptal",
-      "creating": "Oluşturuluyor...",
-      "updating": "Güncelleniyor..."
+      "cancel": "İptal"
     },
     "sub_address": {
       "button_tooltip": "Alt adres kullan",
@@ -4442,9 +4388,7 @@
       "identity_name": "Kimlik kullanılarak gönderildi: {name}",
       "identity_short": "{name} üzerinden",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Sil",
-    "delete_confirm_title": "Kimliği Sil"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Gönderirken eklenir",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Gönderebileceğiniz adresler; her birinin kendi adı ve imzası var.",
-      "label": "Adresleriniz",
-      "count": "{count, plural, =0 {Henüz adres yok} one {# adres} other {# adres}}",
-      "manage": "Adresleri düzenle…",
-      "modal_title": "E-posta adresleriniz",
+      "title": "Adresler ve imzalar",
+      "offer_label": "Yeni postalarda kullan",
+      "offer_hint": "Kapalı: yalnızca bu adrese gönderilen postaları yanıtlamak için.",
+      "reply_to": "Yanıt adresi",
+      "reply_to_placeholder": "Gönderenle aynı",
+      "bcc": "Her zaman Gizli kopya",
+      "bcc_placeholder": "Kimse",
+      "default_label": "Varsayılan adres",
+      "default_is": "Bu, varsayılan adresiniz",
+      "default_set": "Varsayılan yap",
+      "delete": "Adresi sil",
+      "delete_message": "Artık {address} adresinden gönderemezsiniz.",
+      "cannot_delete": "Bu adresi sunucu yönetir. Silinemez.",
+      "delete_failed": "Adres silinemedi. Tekrar deneyin.",
+      "add_failed": "Adres eklenemedi. {reason}",
+      "save_failed": "Değişiklik kaydedilemedi. Tekrar deneyin.",
+      "filter": "Adresleri filtrele",
+      "none": "Henüz gönderebileceğiniz bir adres yok.",
       "add": "Adres ekle",
-      "edit": "Adresi düzenle",
       "added": "Adres eklendi.",
       "saved": "Adres kaydedildi.",
       "deleted": "Adres silindi.",
-      "delete_title": "Bu adres silinsin mi?",
-      "offer_new_mail": "Yeni postalar için sun. Kapalı: yalnızca bu adrese gönderilen postaları yanıtlamak için.",
-      "offer_new_mail_named": "{address} adresini yeni postalar için sun"
+      "delete_title": "Bu adres silinsin mi?"
     },
     "signatures": {
       "title": "İmzalar",
-      "description": "Yazdığınız iletilerin sonuna eklenir. Her adresin kendi imzası vardır ya da başka bir adresin imzasını kullanır.",
+      "link_description": "Her adresin kendi imzası var, Hesap sayfasında.",
       "saved": "İmza kaydedildi.",
       "error": "İmza kaydedilemedi. Yeniden deneyin.",
-      "no_addresses": "Henüz gönderebileceğiniz bir adres yok.",
       "use_label": "İmza",
       "own": "Kendi imzası",
       "same_as": "{address} ile aynı",
-      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin.",
-      "edit": "Düzenle",
-      "done": "Bitti",
-      "filter": "Adresleri filtrele",
-      "empty": "İmza yok"
+      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin."
     },
     "search": {
       "addresses": "kimlik kimlikler takma ad gönderen gönderen adresi kimden adresi identity alias sender",

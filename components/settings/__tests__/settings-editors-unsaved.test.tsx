@@ -1,12 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { RuleEditor } from '@/components/filters/rule-editor';
 import { SieveEditorModal } from '@/components/filters/sieve-editor-modal';
-import { IdentityManagerModal } from '@/components/identity/identity-manager-modal';
-import { useAuthStore } from '@/stores/auth-store';
-import { useIdentityStore } from '@/stores/identity-store';
 
-// R5: the identity, filter rule and Sieve editors ask "Discard changes?"
+// R5: the filter rule and Sieve editors ask "Discard changes?"
 // before dropping what was typed, whatever closes them, and ignore a click
 // outside while they hold unsaved input. R4: they render in a portal on
 // <body>, so their backdrop covers the whole window.
@@ -77,47 +74,6 @@ describe('Sieve editor', () => {
 
     pressEscape();
     fireEvent.click(await screen.findByRole('button', { name: 'discard' }));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-  });
-});
-
-describe('identity dialog', () => {
-  const initial = { auth: useAuthStore.getState(), identity: useIdentityStore.getState() };
-  beforeEach(() => {
-    useAuthStore.setState({ client: null, refreshIdentities: vi.fn(), syncIdentities: vi.fn() } as never);
-    useIdentityStore.setState({ identities: [] } as never);
-  });
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useIdentityStore.setState(initial.identity, true);
-  });
-
-  it('keeps a half-filled new identity through a click outside and asks on Escape', async () => {
-    const onClose = vi.fn();
-    render(
-      <div>
-        <IdentityManagerModal isOpen onClose={onClose} />
-      </div>,
-    );
-    // In a portal on body, not inside the settings page.
-    expect(screen.getByRole('dialog').parentElement?.parentElement).toBe(document.body);
-
-    // "Add address" and "Your name" (settings-p2-2, p2-3), no placeholder.
-    fireEvent.click(screen.getByRole('button', { name: 'add' }));
-    fireEvent.change(screen.getByLabelText('label'), { target: { value: 'Work' } });
-
-    clickOutside();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByDisplayValue('Work')).toBeTruthy();
-
-    // Escape closes the form first, after asking; the dialog stays open.
-    pressEscape();
-    fireEvent.click(await screen.findByRole('button', { name: 'discard' }));
-    await waitFor(() => expect(screen.queryByDisplayValue('Work')).toBeNull());
-    expect(onClose).not.toHaveBeenCalled();
-
-    // Nothing typed any more: Escape closes the dialog.
-    act(() => { pressEscape(); });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });

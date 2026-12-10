@@ -1469,15 +1469,6 @@
     "email_tagged": "E-mail gelabeld",
     "emails_tagged": "{count} e-mails gelabeld",
     "tag_failed": "Labelen mislukt",
-    "identity_created": "Identiteit aangemaakt",
-    "identity_updated": "Identiteit bijgewerkt",
-    "identity_deleted": "Identiteit verwijderd",
-    "identity_set_primary": "Primaire identiteit bijgewerkt",
-    "identity_create_failed": "Kan identiteit niet aanmaken: {error}",
-    "identity_update_failed": "Kan identiteit niet bijwerken: {error}",
-    "identity_delete_failed": "Kan identiteit niet verwijderen: {error}",
-    "identity_unauthorized": "Je bent niet geautoriseerd om vanaf dit e-mailadres te verzenden",
-    "identity_not_found": "Identiteit niet gevonden",
     "vacation_saved": "Afwezigheidsinstellingen opgeslagen",
     "vacation_save_failed": "Kan afwezigheidsinstellingen niet opslaan",
     "filters_saved": "Filters opgeslagen",
@@ -2524,9 +2515,6 @@
         "title": "Gedeeld met mij",
         "description": "Groeps- en gedeelde accounts die u kunt beheren. Selecteer er een om de filters, afwezigheidsassistent, agenda's en contacten te bewerken.",
         "shared_label": "Gedeeld account"
-      },
-      "sections": {
-        "addresses": "E-mailadressen"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Beheer e-mailadressen van waaruit je kunt verzenden",
-      "identities_count": {
-        "label": "Je identiteiten",
-        "description": "E-mailadressen geconfigureerd voor verzenden",
-        "count_zero": "Geen identiteiten",
-        "count_one": "1 identiteit",
-        "count_other": "{count} identiteiten"
-      },
-      "manage": "Identiteiten beheren",
       "sub_addressing": {
         "label": "Sub-adressering",
-        "description": "Gebruik tags zoals gebruiker+tag@domein.nl om inkomende mail te organiseren",
-        "learn_more": "Meer informatie"
+        "description": "Gebruik tags zoals gebruiker+tag@domein.nl om inkomende mail te organiseren"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Terug naar je antwoord"
   },
   "identities": {
-    "modal_title": "Verzendidentiteiten beheren",
-    "create_new": "Nieuwe identiteit aanmaken",
-    "edit_identity": "Identiteit bewerken",
-    "delete_confirm": "Deze identiteit verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "cannot_delete": "Deze identiteit kan niet worden verwijderd",
-    "primary_identity": "Primair",
-    "set_as_primary": "Instellen als primair",
-    "no_identities": "Geen identiteiten gevonden",
-    "display": {
-      "reply_to": "Antwoord naar:",
-      "bcc": "BCC:",
-      "signature": "Handtekening:",
-      "preview": "Voorbeeld:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ongeldige e-mails: {emails}",
-      "unknown_error": "Onbekende fout"
+      "invalid_emails": "Ongeldige e-mails: {emails}"
     },
     "form": {
-      "name_label": "Weergavenaam",
-      "name_placeholder": "bijv. Werk-e-mail, Persoonlijk",
-      "name_required": "Naam is vereist",
       "email_label": "E-mailadres",
       "email_placeholder": "jouw.email@voorbeeld.nl",
-      "email_required": "E-mail is vereist",
-      "email_invalid": "Voer een geldig e-mailadres in",
-      "email_immutable": "E-mailadres kan niet worden gewijzigd na aanmaak",
-      "reply_to_label": "Antwoord naar (optioneel)",
-      "reply_to_placeholder": "ander@email.nl",
-      "bcc_label": "Automatische BCC (optioneel)",
-      "bcc_placeholder": "archief@email.nl",
-      "text_signature_label": "Teksthandtekening",
-      "html_signature_label": "HTML-handtekening",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Serverlimiet bereikt",
-      "save": "Identiteit opslaan",
-      "cancel": "Annuleren",
-      "creating": "Aanmaken...",
-      "updating": "Bijwerken..."
+      "cancel": "Annuleren"
     },
     "sub_address": {
       "button_tooltip": "Sub-adres gebruiken",
@@ -4442,9 +4388,7 @@
       "identity_name": "Verzonden met identiteit: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Verwijderen",
-    "delete_confirm_title": "Identiteit verwijderen"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Wordt bij verzenden toegevoegd",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",
-      "label": "Uw adressen",
-      "count": "{count, plural, =0 {Nog geen adressen} one {# adres} other {# adressen}}",
-      "manage": "Adressen bewerken…",
-      "modal_title": "Uw e-mailadressen",
+      "title": "Adressen en handtekeningen",
+      "offer_label": "Gebruiken voor nieuwe mail",
+      "offer_hint": "Uit: alleen om te antwoorden op mail aan dit adres.",
+      "reply_to": "Antwoordadres",
+      "reply_to_placeholder": "Zelfde als afzender",
+      "bcc": "Altijd Bcc aan",
+      "bcc_placeholder": "Niemand",
+      "default_label": "Standaardadres",
+      "default_is": "Dit is je standaardadres",
+      "default_set": "Als standaard instellen",
+      "delete": "Adres verwijderen",
+      "delete_message": "Je kunt dan niet meer verzenden vanaf {address}.",
+      "cannot_delete": "De server beheert dit adres. Het kan niet worden verwijderd.",
+      "delete_failed": "Het adres kon niet worden verwijderd. Probeer het opnieuw.",
+      "add_failed": "Het adres kon niet worden toegevoegd. {reason}",
+      "save_failed": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+      "filter": "Adressen filteren",
+      "none": "Er is nog geen adres om vanaf te verzenden.",
       "add": "Adres toevoegen",
-      "edit": "Adres bewerken",
       "added": "Adres toegevoegd.",
       "saved": "Adres opgeslagen.",
       "deleted": "Adres verwijderd.",
-      "delete_title": "Dit adres verwijderen?",
-      "offer_new_mail": "Aanbieden voor nieuwe mail. Uit: alleen om te antwoorden op mail aan dit adres.",
-      "offer_new_mail_named": "{address} aanbieden voor nieuwe mail"
+      "delete_title": "Dit adres verwijderen?"
     },
     "signatures": {
       "title": "Handtekeningen",
-      "description": "Komt onder de berichten die u schrijft. Elk adres heeft een eigen handtekening of gebruikt die van een ander adres.",
+      "link_description": "Elk adres heeft een eigen handtekening, op de pagina Account.",
       "saved": "Handtekening opgeslagen.",
       "error": "De handtekening kon niet worden opgeslagen. Probeer het opnieuw.",
-      "no_addresses": "Er is nog geen adres om vanaf te verzenden.",
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
-      "edit": "Bewerken",
-      "done": "Klaar",
-      "filter": "Adressen filteren",
-      "empty": "Geen handtekening"
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",

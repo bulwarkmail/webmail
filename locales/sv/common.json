@@ -1484,15 +1484,6 @@
     "email_tagged": "E-postmeddelandet etiketterades",
     "emails_tagged": "{count} e-postmeddelanden etiketterades",
     "tag_failed": "Etiketteringen misslyckades",
-    "identity_created": "Identiteten skapades",
-    "identity_updated": "Identiteten uppdaterades",
-    "identity_deleted": "Identiteten togs bort",
-    "identity_set_primary": "Primär identitet uppdaterades",
-    "identity_create_failed": "Det gick inte att skapa identiteten: {error}",
-    "identity_update_failed": "Det gick inte att uppdatera identiteten: {error}",
-    "identity_delete_failed": "Det gick inte att ta bort identiteten: {error}",
-    "identity_unauthorized": "Du har inte behörighet att skicka från den här e-postadressen",
-    "identity_not_found": "Identiteten hittades inte",
     "vacation_saved": "Inställningarna för frånvarosvar sparades",
     "vacation_save_failed": "Det gick inte att spara inställningarna för frånvarosvar",
     "filters_saved": "Filtren sparades",
@@ -2542,9 +2533,6 @@
         "title": "Delat med mig",
         "description": "Grupp- och delade konton som du kan hantera. Välj ett för att redigera dess filter, frånvarosvar, kalendrar och kontakter.",
         "shared_label": "Delat konto"
-      },
-      "sections": {
-        "addresses": "E-postadresser"
       }
     },
     "scoped": {
@@ -2777,19 +2765,9 @@
       }
     },
     "identities": {
-      "description": "Hantera e-postadresser som du kan skicka från",
-      "identities_count": {
-        "label": "Dina identiteter",
-        "description": "E-postadresser som är konfigurerade för sändning",
-        "count_zero": "Inga identiteter",
-        "count_one": "1 identitet",
-        "count_other": "{count} identiteter"
-      },
-      "manage": "Hantera identiteter",
       "sub_addressing": {
         "label": "Underadressering",
-        "description": "Använd taggar som user+tag@domain.com för att organisera inkommande e-post",
-        "learn_more": "Läs mer"
+        "description": "Använd taggar som user+tag@domain.com för att organisera inkommande e-post"
       }
     },
     "vacation": {
@@ -4394,45 +4372,13 @@
     "back_to_reply": "Tillbaka till ditt svar"
   },
   "identities": {
-    "modal_title": "Hantera avsändaridentiteter",
-    "create_new": "Ny identitet",
-    "edit_identity": "Redigera identitet",
-    "delete_confirm": "Radera den här identiteten? Det går inte att ångra.",
-    "cannot_delete": "Den här identiteten kan inte raderas",
-    "primary_identity": "Primär",
-    "set_as_primary": "Ange som primär",
-    "no_identities": "Inga identiteter hittades",
-    "display": {
-      "reply_to": "Svara till:",
-      "bcc": "Hemlig kopia:",
-      "signature": "Signatur:",
-      "preview": "Förhandsgranskning:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ogiltiga e-postadresser: {emails}",
-      "unknown_error": "Okänt fel"
+      "invalid_emails": "Ogiltiga e-postadresser: {emails}"
     },
     "form": {
-      "name_label": "Visningsnamn",
-      "name_placeholder": "t.ex. Arbete, Privat",
-      "name_required": "Namn krävs",
       "email_label": "E-postadress",
       "email_placeholder": "din.epost@example.com",
-      "email_required": "E-postadress krävs",
-      "email_invalid": "Ange en giltig e-postadress",
-      "email_immutable": "E-postadressen kan inte ändras efter att den skapats",
-      "reply_to_label": "Svara till (valfritt)",
-      "reply_to_placeholder": "annan@example.com",
-      "bcc_label": "Automatisk hemlig kopia (valfritt)",
-      "bcc_placeholder": "arkiv@example.com",
-      "text_signature_label": "Textsignatur",
-      "html_signature_label": "HTML-signatur",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Serverns gräns har nåtts",
-      "save": "Spara",
-      "cancel": "Avbryt",
-      "creating": "Skapar...",
-      "updating": "Uppdaterar..."
+      "cancel": "Avbryt"
     },
     "sub_address": {
       "button_tooltip": "Använd underadress",
@@ -4457,9 +4403,7 @@
       "identity_name": "Skickat med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Radera",
-    "delete_confirm_title": "Radera identiteten?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Läggs till när du skickar",
@@ -8105,33 +8049,39 @@
     },
     "addresses": {
       "description": "Adresserna du kan skicka från, var och en med sitt eget namn och sin egen signatur.",
-      "label": "Dina adresser",
-      "count": "{count, plural, =0 {Inga adresser än} one {# adress} other {# adresser}}",
-      "manage": "Redigera adresser…",
-      "modal_title": "Dina e-postadresser",
+      "title": "Adresser och signaturer",
+      "offer_label": "Använd för ny e-post",
+      "offer_hint": "Av: används bara för att svara på e-post som skickats till den här adressen.",
+      "reply_to": "Svarsadress",
+      "reply_to_placeholder": "Samma som avsändaren",
+      "bcc": "Alltid hemlig kopia till",
+      "bcc_placeholder": "Ingen",
+      "default_label": "Standardadress",
+      "default_is": "Det här är din standardadress",
+      "default_set": "Gör till standard",
+      "delete": "Ta bort adress",
+      "delete_message": "Du kan inte längre skicka från {address}.",
+      "cannot_delete": "Servern hanterar den här adressen. Den kan inte tas bort.",
+      "delete_failed": "Adressen kunde inte tas bort. Försök igen.",
+      "add_failed": "Adressen kunde inte läggas till. {reason}",
+      "save_failed": "Ändringen kunde inte sparas. Försök igen.",
+      "filter": "Filtrera adresser",
+      "none": "Det finns ingen adress att skicka från än.",
       "add": "Lägg till adress",
-      "edit": "Redigera adress",
       "added": "Adressen lades till.",
       "saved": "Adressen sparades.",
       "deleted": "Adressen raderades.",
-      "delete_title": "Radera den här adressen?",
-      "offer_new_mail": "Erbjud för ny e-post. Av: används bara för att svara på e-post som skickats till den här adressen.",
-      "offer_new_mail_named": "Erbjud {address} för ny e-post"
+      "delete_title": "Radera den här adressen?"
     },
     "signatures": {
       "title": "Signaturer",
-      "description": "Läggs till i slutet av meddelandena du skriver. Varje adress har sin egen, eller använder en annan adress signatur.",
+      "link_description": "Varje adress har sin egen signatur, på sidan Konto.",
       "saved": "Signaturen sparades.",
       "error": "Signaturen kunde inte sparas. Försök igen.",
-      "no_addresses": "Det finns ingen adress att skicka från än.",
       "use_label": "Signatur",
       "own": "Egen signatur",
       "same_as": "Samma som {address}",
-      "shared_note": "Använder signaturen för {address}. Redigera den där.",
-      "edit": "Redigera",
-      "done": "Klar",
-      "filter": "Filtrera adresser",
-      "empty": "Ingen signatur"
+      "shared_note": "Använder signaturen för {address}. Redigera den där."
     },
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",

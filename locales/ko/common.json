@@ -1469,15 +1469,6 @@
     "email_tagged": "태그가 추가되었어요",
     "emails_tagged": "{count}개의 메일에 태그가 추가되었어요",
     "tag_failed": "태그 추가에 실패했어요",
-    "identity_created": "보내는 사람이 추가되었어요",
-    "identity_updated": "보내는 사람 정보가 업데이트되었어요",
-    "identity_deleted": "보내는 사람이 삭제되었어요",
-    "identity_set_primary": "기본 보내는 사람이 변경되었어요",
-    "identity_create_failed": "보내는 사람 추가 실패: {error}",
-    "identity_update_failed": "보내는 사람 업데이트 실패: {error}",
-    "identity_delete_failed": "보내는 사람 삭제 실패: {error}",
-    "identity_unauthorized": "이 이메일 주소로 메일을 보낼 권한이 없어요",
-    "identity_not_found": "해당 계정을 찾을 수 없어요",
     "vacation_saved": "부재중 설정이 저장되었어요",
     "vacation_save_failed": "부재중 설정을 저장하지 못했어요",
     "filters_saved": "필터가 저장되었어요",
@@ -2524,9 +2515,6 @@
         "title": "나와 공유됨",
         "description": "관리할 수 있는 그룹 및 공유 계정입니다. 하나를 선택하여 필터, 부재 중 자동 응답, 캘린더, 연락처를 편집하세요.",
         "shared_label": "공유 계정"
-      },
-      "sections": {
-        "addresses": "이메일 주소"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "메일을 보낼 때 사용할 이메일 주소를 관리해요",
-      "identities_count": {
-        "label": "내 이메일 주소",
-        "description": "메일을 보낼 수 있도록 설정된 주소들이에요",
-        "count_zero": "설정된 주소가 없어요",
-        "count_one": "1개의 주소",
-        "count_other": "{count}개의 주소"
-      },
-      "manage": "보내는 사람 관리",
       "sub_addressing": {
         "label": "서브 어드레싱",
-        "description": "user+tag@domain.com 처럼 태그를 사용해서 수신 메일을 정리해 보세요",
-        "learn_more": "자세히 알아보기"
+        "description": "user+tag@domain.com 처럼 태그를 사용해서 수신 메일을 정리해 보세요"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "답장으로 돌아가기"
   },
   "identities": {
-    "modal_title": "보내는 사람 관리",
-    "create_new": "새 보내는 사람 추가",
-    "edit_identity": "정보 수정",
-    "delete_confirm": "이 주소를 삭제할까요? 이 작업은 되돌릴 수 없어요.",
-    "cannot_delete": "이 주소는 삭제할 수 없어요",
-    "primary_identity": "기본",
-    "set_as_primary": "기본값으로 설정",
-    "no_identities": "저장된 주소가 없어요",
-    "display": {
-      "reply_to": "회신 주소 (Reply-To):",
-      "bcc": "숨은 참조 (BCC):",
-      "signature": "서명:",
-      "preview": "미리보기:"
-    },
     "validation_errors": {
-      "invalid_emails": "잘못된 이메일: {emails}",
-      "unknown_error": "알 수 없는 오류"
+      "invalid_emails": "잘못된 이메일: {emails}"
     },
     "form": {
-      "name_label": "표시 이름",
-      "name_placeholder": "예: 업무용 메일, 개인",
-      "name_required": "이름을 입력해 주세요",
       "email_label": "이메일 주소",
       "email_placeholder": "your.email@example.com",
-      "email_required": "이메일 주소가 필요해요",
-      "email_invalid": "올바른 이메일 주소를 입력해 주세요",
-      "email_immutable": "한 번 만든 이메일 주소는 바꿀 수 없어요",
-      "reply_to_label": "회신 주소 (선택 사항)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "자동 숨은 참조 (선택 사항)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "텍스트 서명",
-      "html_signature_label": "HTML 서명",
-      "signature_byte_counter": "{bytes} / {max} 바이트",
-      "signature_byte_limit_reached": "서버 한도 도달",
-      "save": "저장",
-      "cancel": "취소",
-      "creating": "만드는 중...",
-      "updating": "업데이트 중..."
+      "cancel": "취소"
     },
     "sub_address": {
       "button_tooltip": "서브 어드레스 사용",
@@ -4442,9 +4388,7 @@
       "identity_name": "다음 주소로 전송됨: {name}",
       "identity_short": "{name} 주소 사용",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "삭제",
-    "delete_confirm_title": "주소 삭제"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "보낼 때 추가됨",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "보낼 때 쓸 수 있는 주소입니다. 주소마다 이름과 서명이 따로 있습니다.",
-      "label": "내 주소",
-      "count": "{count, plural, =0 {아직 주소가 없습니다} other {주소 #개}}",
-      "manage": "주소 편집…",
-      "modal_title": "내 이메일 주소",
+      "title": "주소 및 서명",
+      "offer_label": "새 메일에 사용",
+      "offer_hint": "끄면: 이 주소로 온 메일에 답장할 때만 사용해요.",
+      "reply_to": "회신 주소",
+      "reply_to_placeholder": "보낸 사람과 같음",
+      "bcc": "항상 숨은 참조",
+      "bcc_placeholder": "없음",
+      "default_label": "기본 주소",
+      "default_is": "기본 주소예요",
+      "default_set": "기본으로 설정",
+      "delete": "주소 삭제",
+      "delete_message": "{address}에서 더 이상 보낼 수 없어요.",
+      "cannot_delete": "서버가 관리하는 주소라서 삭제할 수 없어요.",
+      "delete_failed": "주소를 삭제하지 못했어요. 다시 시도하세요.",
+      "add_failed": "주소를 추가하지 못했어요. {reason}",
+      "save_failed": "변경 사항을 저장하지 못했어요. 다시 시도하세요.",
+      "filter": "주소 필터",
+      "none": "아직 보낼 수 있는 주소가 없습니다.",
       "add": "주소 추가",
-      "edit": "주소 편집",
       "added": "주소를 추가했습니다.",
       "saved": "주소를 저장했습니다.",
       "deleted": "주소를 삭제했습니다.",
-      "delete_title": "이 주소를 삭제할까요?",
-      "offer_new_mail": "새 메일에 표시. 끄면: 이 주소로 온 메일에 답장할 때만 사용해요.",
-      "offer_new_mail_named": "새 메일에 {address} 표시"
+      "delete_title": "이 주소를 삭제할까요?"
     },
     "signatures": {
       "title": "서명",
-      "description": "작성한 메시지 끝에 붙습니다. 주소마다 서명이 따로 있거나 다른 주소의 서명을 씁니다.",
+      "link_description": "서명은 주소마다 계정 페이지에 있어요.",
       "saved": "서명을 저장했습니다.",
       "error": "서명을 저장하지 못했습니다. 다시 시도하세요.",
-      "no_addresses": "아직 보낼 수 있는 주소가 없습니다.",
       "use_label": "서명",
       "own": "이 주소의 서명",
       "same_as": "{address}와 같음",
-      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요.",
-      "edit": "편집",
-      "done": "완료",
-      "filter": "주소 필터",
-      "empty": "서명 없음"
+      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요."
     },
     "search": {
       "addresses": "ID 아이덴티티 별칭 보낸 사람 보낸 사람 주소 발신 주소 identity alias sender",

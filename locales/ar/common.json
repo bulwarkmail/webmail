@@ -1469,15 +1469,6 @@
     "email_tagged": "تم وسم الرسالة",
     "emails_tagged": "تم وسم {count} رسالة",
     "tag_failed": "فشل الوسم",
-    "identity_created": "تم إنشاء الهوية",
-    "identity_updated": "تم تحديث الهوية",
-    "identity_deleted": "تم حذف الهوية",
-    "identity_set_primary": "تم تحديث الهوية الأساسية",
-    "identity_create_failed": "فشل إنشاء الهوية: {error}",
-    "identity_update_failed": "فشل تحديث الهوية: {error}",
-    "identity_delete_failed": "فشل حذف الهوية: {error}",
-    "identity_unauthorized": "غير مخوّل لك الإرسال من عنوان البريد الإلكتروني هذا",
-    "identity_not_found": "الهوية غير موجودة",
     "vacation_saved": "تم حفظ إعدادات الغياب",
     "vacation_save_failed": "فشل حفظ إعدادات الغياب",
     "filters_saved": "تم حفظ المرشحات",
@@ -2527,9 +2518,6 @@
         "title": "مشترك معي",
         "description": "الحسابات الجماعية والمشتركة التي يمكنك إدارتها. اختر واحدًا لتعديل مرشحاته، والرد التلقائي أثناء الغياب، والتقويمات، وجهات الاتصال.",
         "shared_label": "حساب مشترك"
-      },
-      "sections": {
-        "addresses": "عناوين البريد الإلكتروني"
       }
     },
     "scoped": {
@@ -2762,19 +2750,9 @@
       }
     },
     "identities": {
-      "description": "إدارة عناوين البريد الإلكتروني التي يمكنك الإرسال منها",
-      "identities_count": {
-        "label": "هوياتك",
-        "description": "عناوين البريد الإلكتروني المُعدَّة للإرسال",
-        "count_zero": "لا توجد هويات",
-        "count_one": "هوية واحدة",
-        "count_other": "{count} هويات"
-      },
-      "manage": "إدارة الهويات",
       "sub_addressing": {
         "label": "العنونة الفرعية",
-        "description": "استخدم وسومًا مثل user+tag@domain.com لتنظيم البريد الوارد",
-        "learn_more": "معرفة المزيد"
+        "description": "استخدم وسومًا مثل user+tag@domain.com لتنظيم البريد الوارد"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "العودة إلى ردك"
   },
   "identities": {
-    "modal_title": "إدارة هويات الإرسال",
-    "create_new": "إنشاء هوية جديدة",
-    "edit_identity": "تعديل الهوية",
-    "delete_confirm": "حذف هذه الهوية؟ لا يمكن التراجع عن هذا.",
-    "cannot_delete": "لا يمكن حذف هذه الهوية",
-    "primary_identity": "أساسية",
-    "set_as_primary": "تعيين كأساسية",
-    "no_identities": "لم يتم العثور على هويات",
-    "display": {
-      "reply_to": "الرد إلى:",
-      "bcc": "نسخة مخفية:",
-      "signature": "التوقيع:",
-      "preview": "معاينة:"
-    },
     "validation_errors": {
-      "invalid_emails": "عناوين بريد غير صالحة: {emails}",
-      "unknown_error": "خطأ غير معروف"
+      "invalid_emails": "عناوين بريد غير صالحة: {emails}"
     },
     "form": {
-      "name_label": "الاسم المعروض",
-      "name_placeholder": "مثال: بريد العمل، شخصي",
-      "name_required": "الاسم مطلوب",
       "email_label": "عنوان البريد الإلكتروني",
       "email_placeholder": "your.email@example.com",
-      "email_required": "البريد الإلكتروني مطلوب",
-      "email_invalid": "يرجى إدخال عنوان بريد إلكتروني صالح",
-      "email_immutable": "لا يمكن تغيير عنوان البريد الإلكتروني بعد الإنشاء",
-      "reply_to_label": "الرد إلى (اختياري)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "نسخة مخفية تلقائية (اختياري)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "توقيع نصي",
-      "html_signature_label": "توقيع HTML",
-      "signature_byte_counter": "{bytes} / {max} بايت",
-      "signature_byte_limit_reached": "تم بلوغ حد الخادم",
-      "save": "حفظ الهوية",
-      "cancel": "إلغاء",
-      "creating": "جارٍ الإنشاء...",
-      "updating": "جارٍ التحديث..."
+      "cancel": "إلغاء"
     },
     "sub_address": {
       "button_tooltip": "استخدام عنوان فرعي",
@@ -4442,9 +4388,7 @@
       "identity_name": "أُرسلت باستخدام هوية: {name}",
       "identity_short": "عبر {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "حذف",
-    "delete_confirm_title": "حذف الهوية"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "يُضاف عند الإرسال",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "العناوين التي يمكنك الإرسال منها، لكل منها اسمه وتوقيعه.",
-      "label": "عناوينك",
-      "count": "{count, plural, =0 {لا توجد عناوين بعد} zero {# عنوان} one {عنوان واحد} two {عنوانان} few {# عناوين} many {# عنوانًا} other {# عنوان}}",
-      "manage": "تعديل العناوين…",
-      "modal_title": "عناوين بريدك الإلكتروني",
+      "title": "العناوين والتوقيعات",
+      "offer_label": "استخدامه للرسائل الجديدة",
+      "offer_hint": "عند الإيقاف: يُستخدم فقط للرد على الرسائل المرسلة إلى هذا العنوان.",
+      "reply_to": "عنوان الرد",
+      "reply_to_placeholder": "مثل المرسل",
+      "bcc": "نسخة مخفية دائمًا إلى",
+      "bcc_placeholder": "لا أحد",
+      "default_label": "العنوان الافتراضي",
+      "default_is": "هذا هو عنوانك الافتراضي",
+      "default_set": "تعيين كافتراضي",
+      "delete": "حذف العنوان",
+      "delete_message": "لن تتمكن بعد ذلك من الإرسال من {address}.",
+      "cannot_delete": "يحتفظ الخادم بهذا العنوان، ولا يمكن حذفه.",
+      "delete_failed": "تعذّر حذف العنوان. حاول مرة أخرى.",
+      "add_failed": "تعذّرت إضافة العنوان. {reason}",
+      "save_failed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
+      "filter": "تصفية العناوين",
+      "none": "لا يوجد عنوان للإرسال منه بعد.",
       "add": "إضافة عنوان",
-      "edit": "تعديل العنوان",
       "added": "تمت إضافة العنوان.",
       "saved": "تم حفظ العنوان.",
       "deleted": "تم حذف العنوان.",
-      "delete_title": "حذف هذا العنوان؟",
-      "offer_new_mail": "عرضه للرسائل الجديدة. عند الإيقاف: يُستخدم فقط للرد على الرسائل المرسلة إلى هذا العنوان.",
-      "offer_new_mail_named": "عرض {address} للرسائل الجديدة"
+      "delete_title": "حذف هذا العنوان؟"
     },
     "signatures": {
       "title": "التوقيعات",
-      "description": "يُضاف في نهاية الرسائل التي تكتبها. لكل عنوان توقيعه الخاص، أو يستخدم توقيع عنوان آخر.",
+      "link_description": "لكل عنوان توقيعه الخاص، في صفحة الحساب.",
       "saved": "تم حفظ التوقيع.",
       "error": "تعذّر حفظ التوقيع. حاول مرة أخرى.",
-      "no_addresses": "لا يوجد عنوان للإرسال منه بعد.",
       "use_label": "التوقيع",
       "own": "توقيعه الخاص",
       "same_as": "مثل {address}",
-      "shared_note": "يستخدم توقيع {address}. عدّله هناك.",
-      "edit": "تعديل",
-      "done": "تم",
-      "filter": "تصفية العناوين",
-      "empty": "بلا توقيع"
+      "shared_note": "يستخدم توقيع {address}. عدّله هناك."
     },
     "search": {
       "addresses": "هوية هويات اسم مستعار مرسل عنوان المرسل عنوان من identity alias sender",

@@ -1469,15 +1469,6 @@
     "email_tagged": "Email etichettata",
     "emails_tagged": "{count} email etichettate",
     "tag_failed": "Etichettatura fallita",
-    "identity_created": "Identità creata",
-    "identity_updated": "Identità aggiornata",
-    "identity_deleted": "Identità eliminata",
-    "identity_set_primary": "Identità principale aggiornata",
-    "identity_create_failed": "Impossibile creare l'identità: {error}",
-    "identity_update_failed": "Impossibile aggiornare l'identità: {error}",
-    "identity_delete_failed": "Impossibile eliminare l'identità: {error}",
-    "identity_unauthorized": "Non sei autorizzato a inviare da questo indirizzo email",
-    "identity_not_found": "Identità non trovata",
     "vacation_saved": "Impostazioni di assenza salvate",
     "vacation_save_failed": "Impossibile salvare le impostazioni di assenza",
     "filters_saved": "Filtri salvati",
@@ -2524,9 +2515,6 @@
         "title": "Condivisi con me",
         "description": "Account di gruppo e condivisi che puoi gestire. Selezionane uno per modificarne filtri, risponditore automatico, calendari e contatti.",
         "shared_label": "Account condiviso"
-      },
-      "sections": {
-        "addresses": "Indirizzi email"
       }
     },
     "security": {
@@ -2755,19 +2743,9 @@
       }
     },
     "identities": {
-      "description": "Gestisci gli indirizzi email da cui puoi inviare",
-      "identities_count": {
-        "label": "Le tue identità",
-        "description": "Indirizzi email configurati per l'invio",
-        "count_zero": "Nessuna identità",
-        "count_one": "1 identità",
-        "count_other": "{count} identità"
-      },
-      "manage": "Gestisci identità",
       "sub_addressing": {
         "label": "Sotto-indirizzamento",
-        "description": "Usa tag come utente+tag@dominio.com per organizzare la posta in arrivo",
-        "learn_more": "Scopri di più"
+        "description": "Usa tag come utente+tag@dominio.com per organizzare la posta in arrivo"
       }
     },
     "vacation": {
@@ -4379,45 +4357,13 @@
     "back_to_reply": "Torna alla risposta"
   },
   "identities": {
-    "modal_title": "Gestisci identità di invio",
-    "create_new": "Crea nuova identità",
-    "edit_identity": "Modifica identità",
-    "delete_confirm": "Eliminare questa identità? Questa azione non può essere annullata.",
-    "cannot_delete": "Questa identità non può essere eliminata",
-    "primary_identity": "Principale",
-    "set_as_primary": "Imposta come principale",
-    "no_identities": "Nessuna identità trovata",
-    "display": {
-      "reply_to": "Rispondi a:",
-      "bcc": "CCN:",
-      "signature": "Firma:",
-      "preview": "Anteprima:"
-    },
     "validation_errors": {
-      "invalid_emails": "Email non valide: {emails}",
-      "unknown_error": "Errore sconosciuto"
+      "invalid_emails": "Email non valide: {emails}"
     },
     "form": {
-      "name_label": "Nome visualizzato",
-      "name_placeholder": "es. Email lavoro, Personale",
-      "name_required": "Il nome è obbligatorio",
       "email_label": "Indirizzo email",
       "email_placeholder": "tua.email@esempio.com",
-      "email_required": "L'email è obbligatoria",
-      "email_invalid": "Inserisci un indirizzo email valido",
-      "email_immutable": "L'indirizzo email non può essere modificato dopo la creazione",
-      "reply_to_label": "Rispondi a (facoltativo)",
-      "reply_to_placeholder": "diversa@example.com",
-      "bcc_label": "CCN automatica (facoltativo)",
-      "bcc_placeholder": "archivio@example.com",
-      "text_signature_label": "Firma di testo",
-      "html_signature_label": "Firma HTML",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Limite del server raggiunto",
-      "save": "Salva identità",
-      "cancel": "Annulla",
-      "creating": "Creazione...",
-      "updating": "Aggiornamento..."
+      "cancel": "Annulla"
     },
     "sub_address": {
       "button_tooltip": "Usa sotto-indirizzo",
@@ -4442,9 +4388,7 @@
       "identity_name": "Inviato usando identità: {name}",
       "identity_short": "tramite {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Elimina",
-    "delete_confirm_title": "Elimina identità"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Aggiunto all'invio",
@@ -8090,33 +8034,39 @@
     },
     "addresses": {
       "description": "Gli indirizzi da cui puoi inviare, ognuno con il proprio nome e la propria firma.",
-      "label": "I tuoi indirizzi",
-      "count": "{count, plural, =0 {Ancora nessun indirizzo} one {# indirizzo} other {# indirizzi}}",
-      "manage": "Modifica indirizzi…",
-      "modal_title": "I tuoi indirizzi email",
+      "title": "Indirizzi e firme",
+      "offer_label": "Usa per le nuove email",
+      "offer_hint": "Disattivato: solo per rispondere alle email inviate a questo indirizzo.",
+      "reply_to": "Indirizzo di risposta",
+      "reply_to_placeholder": "Uguale al mittente",
+      "bcc": "Sempre in Ccn a",
+      "bcc_placeholder": "Nessuno",
+      "default_label": "Indirizzo predefinito",
+      "default_is": "Questo è il tuo indirizzo predefinito",
+      "default_set": "Rendi predefinito",
+      "delete": "Elimina indirizzo",
+      "delete_message": "Non potrai più inviare da {address}.",
+      "cannot_delete": "Questo indirizzo è gestito dal server. Non si può eliminare.",
+      "delete_failed": "Impossibile eliminare l'indirizzo. Riprova.",
+      "add_failed": "Impossibile aggiungere l'indirizzo. {reason}",
+      "save_failed": "Impossibile salvare la modifica. Riprova.",
+      "filter": "Filtra indirizzi",
+      "none": "Non c'è ancora un indirizzo da cui inviare.",
       "add": "Aggiungi indirizzo",
-      "edit": "Modifica indirizzo",
       "added": "Indirizzo aggiunto.",
       "saved": "Indirizzo salvato.",
       "deleted": "Indirizzo eliminato.",
-      "delete_title": "Eliminare questo indirizzo?",
-      "offer_new_mail": "Proponi per le nuove email. Disattivato: solo per rispondere alle email inviate a questo indirizzo.",
-      "offer_new_mail_named": "Proponi {address} per le nuove email"
+      "delete_title": "Eliminare questo indirizzo?"
     },
     "signatures": {
       "title": "Firme",
-      "description": "Aggiunta alla fine dei messaggi che scrivi. Ogni indirizzo ha la sua o usa la firma di un altro indirizzo.",
+      "link_description": "Ogni indirizzo ha la sua firma, nella pagina Account.",
       "saved": "Firma salvata.",
       "error": "Non è stato possibile salvare la firma. Riprova.",
-      "no_addresses": "Non c'è ancora un indirizzo da cui inviare.",
       "use_label": "Firma",
       "own": "La sua firma",
       "same_as": "Uguale a {address}",
-      "shared_note": "Usa la firma di {address}. Modificala lì.",
-      "edit": "Modifica",
-      "done": "Fatto",
-      "filter": "Filtra indirizzi",
-      "empty": "Nessuna firma"
+      "shared_note": "Usa la firma di {address}. Modificala lì."
     },
     "search": {
       "addresses": "identità alias mittente indirizzo del mittente indirizzo da identity sender",

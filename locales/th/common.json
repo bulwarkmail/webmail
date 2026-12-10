@@ -749,15 +749,6 @@
     "email_tagged": "เพิ่มป้ายกำกับแล้ว",
     "emails_tagged": "{count} อีเมลถูกเพิ่มป้ายกำกับแล้ว",
     "tag_failed": "เพิ่มป้ายกำกับไม่สำเร็จ",
-    "identity_created": "สร้างข้อมูลประจำตัวแล้ว",
-    "identity_updated": "อัปเดตข้อมูลประจำตัวแล้ว",
-    "identity_deleted": "ลบข้อมูลประจำตัวแล้ว",
-    "identity_set_primary": "ตั้งเป็นข้อมูลประจำตัวหลักแล้ว",
-    "identity_create_failed": "สร้างข้อมูลประจำตัวไม่สำเร็จ: {error}",
-    "identity_update_failed": "อัปเดตข้อมูลประจำตัวไม่สำเร็จ: {error}",
-    "identity_delete_failed": "ลบข้อมูลประจำตัวไม่สำเร็จ: {error}",
-    "identity_unauthorized": "คุณไม่มีสิทธิ์ส่งอีเมลจากที่อยู่นี้",
-    "identity_not_found": "ไม่พบข้อมูลประจำตัว",
     "vacation_saved": "บันทึกการตั้งค่าตอบกลับอัตโนมัติแล้ว",
     "vacation_save_failed": "บันทึกการตั้งค่าตอบกลับอัตโนมัติไม่สำเร็จ",
     "filters_saved": "บันทึกตัวกรองแล้ว",
@@ -1266,45 +1257,13 @@
     "tip_single_keys_off": "เปิดกลับได้ที่ การตั้งค่า > การเข้าถึง"
   },
   "identities": {
-    "modal_title": "จัดการข้อมูลประจำตัวผู้ส่ง",
-    "create_new": "สร้างข้อมูลประจำตัวใหม่",
-    "edit_identity": "แก้ไขข้อมูลประจำตัว",
-    "delete_confirm": "ต้องการลบข้อมูลประจำตัวนี้หรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้",
-    "cannot_delete": "ข้อมูลประจำตัวนี้ไม่สามารถลบได้",
-    "primary_identity": "หลัก",
-    "set_as_primary": "ตั้งเป็นข้อมูลประจำตัวหลัก",
-    "no_identities": "ไม่พบข้อมูลประจำตัว",
-    "display": {
-      "reply_to": "ที่อยู่ตอบกลับ (Reply-To):",
-      "bcc": "สำเนาลับ (BCC):",
-      "signature": "ลายเซ็น:",
-      "preview": "ตัวอย่าง:"
-    },
     "validation_errors": {
-      "invalid_emails": "อีเมลไม่ถูกต้อง: {emails}",
-      "unknown_error": "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ"
+      "invalid_emails": "อีเมลไม่ถูกต้อง: {emails}"
     },
     "form": {
-      "name_label": "ชื่อที่แสดง",
-      "name_placeholder": "เช่น ชื่อ-นามสกุล หรือ แผนกงาน",
-      "name_required": "จำเป็นต้องระบุชื่อที่แสดง",
       "email_label": "ที่อยู่อีเมล",
       "email_placeholder": "your.email@example.com",
-      "email_required": "จำเป็นต้องระบุที่อยู่อีเมล",
-      "email_invalid": "กรุณาระบุที่อยู่อีเมลที่ถูกต้อง",
-      "email_immutable": "ที่อยู่อีเมลไม่สามารถแก้ไขได้หลังจากสร้างแล้ว",
-      "reply_to_label": "ตอบกลับไปยัง (ไม่บังคับ)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "สำเนาลับอัตโนมัติ (ไม่บังคับ)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "ลายเซ็นข้อความธรรมดา",
-      "html_signature_label": "ลายเซ็น HTML",
-      "signature_byte_counter": "{bytes} / {max} ไบต์",
-      "signature_byte_limit_reached": "เกินขีดจำกัดขนาดของเซิร์ฟเวอร์",
-      "save": "บันทึกข้อมูลประจำตัว",
-      "cancel": "ยกเลิก",
-      "creating": "กำลังสร้าง...",
-      "updating": "กำลังอัปเดต..."
+      "cancel": "ยกเลิก"
     },
     "sub_address": {
       "button_tooltip": "ใช้ที่อยู่ย่อย (Sub-address)",
@@ -1329,9 +1288,7 @@
       "identity_name": "ส่งโดยใช้ข้อมูลประจำตัว: {name}",
       "identity_short": "ผ่าน {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "ลบ",
-    "delete_confirm_title": "ลบข้อมูลประจำตัว"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "เพิ่มเมื่อคุณส่ง",
@@ -6020,9 +5977,6 @@
         "title": "ที่แชร์กับฉัน",
         "description": "บัญชีกลุ่มและบัญชีที่แชร์ที่คุณสามารถจัดการได้ เลือกบัญชีเพื่อแก้ไขตัวกรอง การตอบกลับอัตโนมัติ ปฏิทิน และผู้ติดต่อ",
         "shared_label": "บัญชีที่แชร์"
-      },
-      "sections": {
-        "addresses": "ที่อยู่อีเมล"
       }
     },
     "scoped": {
@@ -6030,19 +5984,9 @@
       "managing": "กำลังจัดการ: {name}"
     },
     "identities": {
-      "description": "จัดการที่อยู่อีเมลที่คุณสามารถใช้ส่งได้",
-      "identities_count": {
-        "label": "ข้อมูลประจำตัวของคุณ",
-        "description": "ที่อยู่อีเมลที่กำหนดค่าไว้สำหรับการส่ง",
-        "count_zero": "ไม่มีข้อมูลประจำตัว",
-        "count_one": "1 ข้อมูลประจำตัว",
-        "count_other": "{count} ข้อมูลประจำตัว"
-      },
-      "manage": "จัดการข้อมูลประจำตัว",
       "sub_addressing": {
         "label": "การใช้ที่อยู่ย่อย",
-        "description": "ใช้แท็กเช่น user+tag@domain.com เพื่อจัดระเบียบอีเมลขาเข้า",
-        "learn_more": "เรียนรู้เพิ่มเติม"
+        "description": "ใช้แท็กเช่น user+tag@domain.com เพื่อจัดระเบียบอีเมลขาเข้า"
       }
     },
     "vacation": {
@@ -8098,33 +8042,39 @@
     },
     "addresses": {
       "description": "ที่อยู่ที่คุณใช้ส่งได้ แต่ละที่อยู่มีชื่อและลายเซ็นของตัวเอง",
-      "label": "ที่อยู่ของคุณ",
-      "count": "{count, plural, =0 {ยังไม่มีที่อยู่} other {# ที่อยู่}}",
-      "manage": "แก้ไขที่อยู่…",
-      "modal_title": "ที่อยู่อีเมลของคุณ",
+      "title": "ที่อยู่และลายเซ็น",
+      "offer_label": "ใช้สำหรับอีเมลใหม่",
+      "offer_hint": "ปิด: ใช้เฉพาะตอบกลับอีเมลที่ส่งมาที่ที่อยู่นี้",
+      "reply_to": "ที่อยู่สำหรับตอบกลับ",
+      "reply_to_placeholder": "เหมือนผู้ส่ง",
+      "bcc": "สำเนาลับถึงเสมอ",
+      "bcc_placeholder": "ไม่มี",
+      "default_label": "ที่อยู่เริ่มต้น",
+      "default_is": "นี่คือที่อยู่เริ่มต้นของคุณ",
+      "default_set": "ตั้งเป็นค่าเริ่มต้น",
+      "delete": "ลบที่อยู่",
+      "delete_message": "คุณจะส่งจาก {address} ไม่ได้อีก",
+      "cannot_delete": "เซิร์ฟเวอร์ดูแลที่อยู่นี้ จึงลบไม่ได้",
+      "delete_failed": "ลบที่อยู่ไม่ได้ ลองอีกครั้ง",
+      "add_failed": "เพิ่มที่อยู่ไม่ได้ {reason}",
+      "save_failed": "บันทึกการเปลี่ยนแปลงไม่ได้ ลองอีกครั้ง",
+      "filter": "กรองที่อยู่",
+      "none": "ยังไม่มีที่อยู่สำหรับส่ง",
       "add": "เพิ่มที่อยู่",
-      "edit": "แก้ไขที่อยู่",
       "added": "เพิ่มที่อยู่แล้ว",
       "saved": "บันทึกที่อยู่แล้ว",
       "deleted": "ลบที่อยู่แล้ว",
-      "delete_title": "ลบที่อยู่นี้หรือไม่",
-      "offer_new_mail": "แสดงสำหรับอีเมลใหม่ ปิด: ใช้เฉพาะตอบกลับอีเมลที่ส่งมาที่ที่อยู่นี้",
-      "offer_new_mail_named": "แสดง {address} สำหรับอีเมลใหม่"
+      "delete_title": "ลบที่อยู่นี้หรือไม่"
     },
     "signatures": {
       "title": "ลายเซ็น",
-      "description": "ใส่ไว้ท้ายข้อความที่คุณเขียน แต่ละที่อยู่มีลายเซ็นของตัวเอง หรือใช้ลายเซ็นของที่อยู่อื่น",
+      "link_description": "แต่ละที่อยู่มีลายเซ็นของตัวเอง อยู่ในหน้าบัญชี",
       "saved": "บันทึกลายเซ็นแล้ว",
       "error": "บันทึกลายเซ็นไม่ได้ ลองอีกครั้ง",
-      "no_addresses": "ยังไม่มีที่อยู่สำหรับส่ง",
       "use_label": "ลายเซ็น",
       "own": "ลายเซ็นของตัวเอง",
       "same_as": "เหมือนกับ {address}",
-      "shared_note": "ใช้ลายเซ็นของ {address} แก้ไขได้ที่นั่น",
-      "edit": "แก้ไข",
-      "done": "เสร็จ",
-      "filter": "กรองที่อยู่",
-      "empty": "ไม่มีลายเซ็น"
+      "shared_note": "ใช้ลายเซ็นของ {address} แก้ไขได้ที่นั่น"
     },
     "search": {
       "addresses": "ข้อมูลประจำตัว นามแฝง ผู้ส่ง ที่อยู่ผู้ส่ง ที่อยู่จาก identity alias sender",
