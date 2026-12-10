@@ -2749,9 +2749,10 @@ exports[`JMAPClient requests, server mode errnodesc > getCategoryUnreadCounts 1`
     },
   ],
   "result": {
-    "value": {
-      "all": 0,
-      "promo": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get category tab counts: serverFail",
+      "name": "Error",
     },
   },
 }
@@ -4573,15 +4574,10 @@ exports[`JMAPClient requests, server mode errnodesc > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "blue": {
-        "total": 0,
-        "unread": 0,
-      },
-      "red": {
-        "total": 0,
-        "unread": 0,
-      },
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get tag counts: serverFail",
+      "name": "Error",
     },
   },
 }
@@ -10689,9 +10685,10 @@ exports[`JMAPClient requests, server mode error > getCategoryUnreadCounts 1`] = 
     },
   ],
   "result": {
-    "value": {
-      "all": 0,
-      "promo": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get category tab counts: Email/query refused",
+      "name": "Error",
     },
   },
 }
@@ -12513,15 +12510,10 @@ exports[`JMAPClient requests, server mode error > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "blue": {
-        "total": 0,
-        "unread": 0,
-      },
-      "red": {
-        "total": 0,
-        "unread": 0,
-      },
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get tag counts: Email/query refused",
+      "name": "Error",
     },
   },
 }
@@ -19689,9 +19681,10 @@ exports[`JMAPClient requests, server mode firstok > getCategoryUnreadCounts 1`] 
     },
   ],
   "result": {
-    "value": {
-      "all": 2,
-      "promo": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get category tab counts: Email/query refused",
+      "name": "Error",
     },
   },
 }
@@ -22137,15 +22130,10 @@ exports[`JMAPClient requests, server mode firstok > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "blue": {
-        "total": 0,
-        "unread": 0,
-      },
-      "red": {
-        "total": 2,
-        "unread": 0,
-      },
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to get tag counts: Email/query refused",
+      "name": "Error",
     },
   },
 }
@@ -37096,9 +37084,9 @@ exports[`JMAPClient requests, server mode missing > getCategoryUnreadCounts 1`] 
     },
   ],
   "result": {
-    "value": {
-      "all": 0,
-      "promo": 0,
+    "error": {
+      "message": "Failed to get category tab counts: no answer",
+      "name": "Error",
     },
   },
 }
@@ -38919,15 +38907,9 @@ exports[`JMAPClient requests, server mode missing > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "blue": {
-        "total": 0,
-        "unread": 0,
-      },
-      "red": {
-        "total": 0,
-        "unread": 0,
-      },
+    "error": {
+      "message": "Failed to get tag counts: no answer",
+      "name": "Error",
     },
   },
 }

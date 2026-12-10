@@ -1075,6 +1075,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
     const CALLS_PER_TAG = 2;
     const perRequest = itemsPerRequest(this.getMaxCallsInRequest(), CALLS_PER_TAG);
+    // A count the server didn't give fails the call: read as 0 it showed a
+    // wrong zero, while every caller keeps the count it had on a failure.
+    let refused: JmapErrorInfo | undefined;
 
     for (const batch of batched(tagIds, perRequest)) {
       try {
@@ -1111,11 +1114,15 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         const response = await this.request(methodCalls);
 
         for (let i = 0; i < batch.length; i++) {
-          const totalResp = answerAt(response, i * 2)?.[1];
-          const unreadResp = answerAt(response, i * 2 + 1)?.[1];
+          const totalResp = resultOf(answerAt(response, i * 2), "Email/query");
+          const unreadResp = resultOf(answerAt(response, i * 2 + 1), "Email/query");
+          if (!totalResp || !unreadResp) {
+            refused ??= methodErrorOf(answerAt(response, totalResp ? i * 2 + 1 : i * 2)) ?? {};
+            continue;
+          }
           result[batch[i]] = {
-            total: totalResp?.total ?? 0,
-            unread: unreadResp?.total ?? 0,
+            total: totalResp.total ?? 0,
+            unread: unreadResp.total ?? 0,
           };
         }
       } catch (error) {
@@ -1123,6 +1130,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       }
     }
 
+    if (refused) throw jmapError(`Failed to get tag counts: ${refused.description || refused.type || 'no answer'}`, refused);
     return result;
   }
 
@@ -1329,6 +1337,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (tabs.length === 0) return {};
     const targetAccountId = accountId || this.accountId;
     const result: Record<string, number> = {};
+    // As in getTagCounts: a count the server didn't give fails the call.
+    let refused: JmapErrorInfo | undefined;
 
     for (const batch of batched(tabs, this.getMaxCallsInRequest())) {
       try {
@@ -1349,13 +1359,19 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
         const response = await this.request(methodCalls);
         for (let i = 0; i < batch.length; i++) {
-          result[batch[i].id] = answerAt(response, i)?.[1]?.total ?? 0;
+          const counted = resultOf(answerAt(response, i), "Email/query");
+          if (!counted) {
+            refused ??= methodErrorOf(answerAt(response, i)) ?? {};
+            continue;
+          }
+          result[batch[i].id] = counted.total ?? 0;
         }
       } catch (error) {
         console.error('Failed to get category tab counts:', error);
       }
     }
 
+    if (refused) throw jmapError(`Failed to get category tab counts: ${refused.description || refused.type || 'no answer'}`, refused);
     return result;
   }
 
