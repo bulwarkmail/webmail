@@ -97,11 +97,15 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     if (isMobile) setActiveView('viewer');
   }, [isMobile, setActiveView]);
 
-  /** A fresh session in `mode`, with the draft or the text to start from. */
+  /**
+   * A fresh session in `mode`, with the draft or the text to start from. No
+   * text means none: a new message or a forward after a reply that started
+   * with text began with that text too.
+   */
   const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string } = {}) => {
     startFreshComposerSession();
     if (start.draft) setPendingDraft(start.draft);
-    if (start.draftText !== undefined) setComposerDraftText(start.draftText);
+    setComposerDraftText(start.draftText ?? '');
     revealComposer(mode);
   }, [startFreshComposerSession, revealComposer]);
 

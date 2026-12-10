@@ -261,6 +261,46 @@ describe("a list row's Reply, Reply all and Forward", () => {
   });
 });
 
+describe('a composer opened after a reply with text was sent', () => {
+  beforeEach(() => {
+    useEmailStore.setState({
+      sendEmail: vi.fn().mockResolvedValue({ emailId: 'sent-1' }),
+      refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined),
+      markEmailKeyword: vi.fn().mockResolvedValue(undefined),
+    } as never);
+  });
+
+  const sendReplyWithText = async () => {
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as (text?: string) => Promise<void>)('Thanks!'); });
+    await composer();
+    expect(seen.composer?.initialDraftText).toBe('Thanks!');
+    await act(async () => {
+      await (seen.composer!.onSend as (data: Record<string, unknown>) => Promise<unknown>)({
+        to: ['ann@example.org'], cc: [], bcc: [], subject: 'Re: Subject m1', body: 'Thanks!',
+      });
+    });
+    await waitFor(() => expect(screen.queryByTestId('composer')).not.toBeInTheDocument());
+  };
+
+  it('starts a new message empty', async () => {
+    await sendReplyWithText();
+    fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+    await composer();
+    expect(seen.composer?.mode).toBe('compose');
+    expect(seen.composer?.initialDraftText).toBe('');
+  });
+
+  it('starts a forward empty', async () => {
+    await sendReplyWithText();
+    await act(async () => { await (seen.viewer!.onForward as () => Promise<void>)(); });
+    await composer();
+    expect(seen.composer?.mode).toBe('forward');
+    expect(seen.composer?.initialDraftText).toBe('');
+  });
+});
+
 describe('the phone conversation', () => {
   beforeEach(() => {
     device.current = { isMobile: true, isCompact: false };
