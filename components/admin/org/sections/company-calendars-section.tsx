@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { MIN_FEED_REFRESH_MINUTES, type CompanyFeed } from '@/lib/admin/organisation-policy';
@@ -85,7 +85,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
           />
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-9 px-2 hover:text-red-600" aria-label={`Remove ${feed.name || 'calendar'}`}>
-          <Trash2 className="me-1 h-4 w-4" /> Remove
+          <X className="me-1 h-4 w-4" /> Remove
         </Button>
       </div>
       {!feed.name.trim() && <p className="text-xs text-red-600 dark:text-red-400">A calendar without a name is not saved. Give it one.</p>}

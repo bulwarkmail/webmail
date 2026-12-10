@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect, useId } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useLocale, useTranslations } from "next-intl";
-import { X, Plus, ChevronDown, ChevronRight, User, Building, MapPin, Globe, Cake, Heart, Tag, StickyNote, Mail, Phone, Calendar, UserCircle, Book, Camera, Trash2, MoreHorizontal } from "@/components/icons";
+import { X, Plus, ChevronDown, ChevronRight, User, Building, MapPin, Globe, Cake, Heart, Tag, StickyNote, Mail, Phone, Calendar, UserCircle, Book, Camera, MoreVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -948,7 +948,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                   onClick={handlePhotoRemove}
                   className="inline-flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-destructive transition-colors"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <X className="w-3 h-3" />
                   {t("remove_photo")}
                 </button>
               )}
@@ -1349,7 +1349,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
           </FormSection>
 
           {/* Fields most cards don't use, collapsed unless one has a value. */}
-          <FormSection icon={MoreHorizontal} title={tx("more_fields")} collapsible defaultOpen={hasMoreFields}>
+          <FormSection icon={MoreVertical} title={tx("more_fields")} collapsible defaultOpen={hasMoreFields}>
             <div className="divide-y divide-border/60 -my-5">
             {/* Online Services */}
             <FormSection icon={Globe} title={t("online_services")}>

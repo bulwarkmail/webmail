@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Plus, Trash2, ChevronDown, ChevronRight } from '@/components/icons';
+import { Plus, ChevronDown, ChevronRight, X } from '@/components/icons';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
@@ -228,7 +228,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     title="Remove server"
                     aria-label="Remove server"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

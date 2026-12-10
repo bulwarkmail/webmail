@@ -20,7 +20,7 @@ import { Button as AppButton } from '@/components/ui/button';
 import { Input as AppInput } from '@/components/ui/input';
 import { getFileIconByName, getFolderIcon } from '@/components/files/file-icons';
 import { iconForName } from '@/components/icons/named';
-import { Check, ChevronDown, ChevronRight, ChevronUp, Loader2, Puzzle, Search, X } from '@/components/icons';
+import { Check, ChevronDown, ChevronRight, Loader2, Puzzle, Search, X } from '@/components/icons';
 import {
   isFloatingDropdownSupported,
   openFloatingDropdown,
@@ -606,7 +606,7 @@ export function Combobox({
             aria-label={isOpen ? kitString('close') : kitString('open')}
             className="p-1 rounded hover:text-foreground focus:outline-hidden disabled:opacity-50"
           >
-            {isOpen ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>

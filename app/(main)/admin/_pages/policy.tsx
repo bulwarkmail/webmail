@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, ArrowUp, ArrowDown } from '@/components/icons';
+import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
@@ -391,7 +391,7 @@ export function PolicyPage() {
                         title="Remove relay"
                         aria-label="Remove relay"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -621,7 +621,7 @@ export function PolicyPage() {
                         title="Remove app"
                         aria-label="Remove app"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { Loader2, Trash2, ChevronDown, Share } from "@/components/icons";
+import { Loader2, ChevronDown, Share, X } from "@/components/icons";
 import { Dialog } from "@/components/ui/dialog";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Principal, PrincipalDirectoryStatus } from "@/lib/jmap/types";
@@ -219,7 +219,7 @@ export function ShareCollectionDialog({
                     >
                       {savingId === principalId
                         ? <Loader2 className="w-4 h-4 animate-spin" />
-                        : <Trash2 className="w-4 h-4" />}
+                        : <X className="w-4 h-4" />}
                     </button>
                   </li>
                 );

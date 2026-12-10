@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "next-intl";
-import { AlertCircle, AlertTriangle, Bell, CheckCheck, ExternalLink, Puzzle, Trash2, X } from "@/components/icons";
+import { AlertCircle, AlertTriangle, Bell, CheckCheck, ExternalLink, Puzzle, X, ClearAll } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { isDocumentRTL } from "@/i18n/direction";
@@ -94,7 +94,7 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
           <span className={cn(sheet && "max-sm:sr-only")}>{t("mark_all_read")}</span>
         </Button>
         <Button variant="ghost" size="xs" onClick={clear} disabled={entries.length === 0} className="gap-1 px-2 text-xs text-muted-foreground shrink-0" title={t("clear")}>
-          <Trash2 className="w-4 h-4" />
+          <ClearAll className="w-4 h-4" />
           <span className={cn(sheet && "max-sm:sr-only")}>{t("clear")}</span>
         </Button>
         </>}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/admin/config-items';
 import { withBasePath } from '@/lib/browser-navigation';
@@ -100,7 +100,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                 aria-label={`Remove ${label}`}
                 title="Remove"
               >
-                <Trash2 className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
             {checked && 'error' in checked && (

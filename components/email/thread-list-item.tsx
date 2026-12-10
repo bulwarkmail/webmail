@@ -16,7 +16,7 @@ import type { Attachment } from "@/lib/jmap/types";
 import { densityShowsAttachmentChips, densityShowsAvatar } from "@/lib/density";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 import { SelectableAvatar } from "@/components/email/selectable-avatar";
-import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder, Archive, Trash2, MailOpen, ShieldAlert, MoreHorizontal } from "@/components/icons";
+import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder, Archive, Trash2, MailOpen, ShieldAlert, MoreVertical } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { useSettingsStore, KEYWORD_PALETTE } from "@/stores/settings-store";
 import { useShallow } from "zustand/react/shallow";
@@ -861,7 +861,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
               title={tStatus('row_actions')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+              <MoreVertical className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -1619,7 +1619,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                 title={tStatus('row_actions')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                <MoreVertical className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}

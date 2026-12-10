@@ -35,7 +35,6 @@ import {
   Plus,
   CalendarClock,
   BellOff,
-  MoreHorizontal,
   MoreVertical,
   Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail, FilePen, ShieldAlert, LabelImportant, Stack2, CursorText,
 } from "@/components/icons";
@@ -1014,7 +1013,7 @@ function MailboxTreeRows({
     ))}
     {visibleCount < rows.length && (
       <SidebarRow
-        icon={<MoreHorizontal className="w-4 h-4 text-muted-foreground" />}
+        icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
         label={t('show_more')}
         depth={0}
         isSelected={false}
@@ -1169,7 +1168,7 @@ function ShowAllTagsRow({
 
   return (
     <SidebarRow
-      icon={<MoreHorizontal className="w-4 h-4 text-muted-foreground" />}
+      icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
       label={showAll ? t('show_fewer_tags') : t('show_all_tags', { count: hiddenCount })}
       depth={0}
       onClick={onToggle}
@@ -3356,7 +3355,7 @@ function SidebarImpl({
                     className="absolute end-1 top-1/2 -translate-y-1/2"
                     onClick={(event) => savedSearchMenu.openContextMenuFrom(event.currentTarget, search, "end")}
                   >
-                    <MoreHorizontal className="size-4" />
+                    <MoreVertical className="size-4" />
                   </IconButton>
                 )}
               </div>

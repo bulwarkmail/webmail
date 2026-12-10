@@ -85,6 +85,7 @@ export {
   IconChevronsRight as ChevronsRight,
   IconCircle as Circle,
   IconCircleDashed as CircleDashed,
+  IconClearAll as ClearAll,
   IconClipboard as Clipboard,
   IconClipboardCopy as ClipboardCopy,
   IconClock as Clock,

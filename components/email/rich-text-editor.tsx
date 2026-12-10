@@ -71,7 +71,7 @@ import {
   Rows3,
   ChevronRight,
   ImageIcon,
-  Ellipsis, TextDirectionRtl, RowInsertTop, RowInsertBottom, ColumnInsertLeft, ColumnInsertRight, RowRemove, ColumnRemove, TableOff,
+  TextDirectionRtl, RowInsertTop, RowInsertBottom, ColumnInsertLeft, ColumnInsertRight, RowRemove, ColumnRemove, TableOff, MoreVertical,
 } from "@/components/icons";
 
 /**
@@ -1745,7 +1745,7 @@ export function RichTextEditor({
               onClick={() => setMoreOpen((v) => !v)}
               title={tWindows("more_formatting")}
             >
-              <Ellipsis className="w-4 h-4" />
+              <MoreVertical className="w-4 h-4" />
             </ToolbarButton>
             {moreOpen && (
               <ToolbarPopover

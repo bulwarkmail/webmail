@@ -6,7 +6,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  ExternalLink,
+  ExternalLink, ArrowUpCircle,
 } from '@/components/icons';
 import { SettingsSection, SettingItem } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ function severityChip(severity: UpdateSeverity): { label: string; tone: BadgeTon
     case 'deprecated':
       return { label: 'Deprecated', tone: 'danger', Icon: AlertTriangle };
     case 'normal':
-      return { label: 'Update available', tone: 'warning', Icon: AlertTriangle };
+      return { label: 'Update available', tone: 'warning', Icon: ArrowUpCircle };
     case 'unknown':
       return { label: 'Unknown', tone: 'muted', Icon: AlertTriangle };
     case 'none':

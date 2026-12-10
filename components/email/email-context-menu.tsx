@@ -16,9 +16,7 @@ import {
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginActions, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
 import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
-import {
-  MoreHorizontal,
-} from "@/components/icons";
+import { MoreVertical } from "@/components/icons";
 import { rowMenuSections, useMessageActionList, useSelectionActionList, type MessageActionEntry, type MessageActionKey } from "./message-actions";
 import { restoreTarget, restoreTargetForAll } from "@/lib/trash-origin";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -512,7 +510,7 @@ export function EmailContextMenu({
   const moreMenu = (entries: MessageActionEntry[], batch: boolean) => (
     <>
       <ContextMenuSeparator />
-      <ContextMenuSubMenu icon={MoreHorizontal} label={tViewer("more_actions")} testId="ctx-more">
+      <ContextMenuSubMenu icon={MoreVertical} label={tViewer("more_actions")} testId="ctx-more">
         {renderEntries(entries, "more-", batch)}
         {pluginEntries}
       </ContextMenuSubMenu>

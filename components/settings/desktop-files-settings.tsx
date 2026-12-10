@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, Trash2, type AppIcon, Files, Upload, Download,
+  AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, type AppIcon, Files, Upload, Download, ClearAll,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -667,7 +667,7 @@ function ActivitySection() {
             onClick={() => controller?.clearActivity(account ?? undefined)}
             data-testid="files-sync-clear-activity"
           >
-            <Trash2 className="w-4 h-4" />{t("activity.clear")}
+            <ClearAll className="w-4 h-4" />{t("activity.clear")}
           </Button>
         </div>
       )}

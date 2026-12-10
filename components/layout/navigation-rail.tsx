@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Mail, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, MoreHorizontal, Calendar, ListCheck, BookUser, Files } from "@/components/icons";
+import { Mail, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, Calendar, ListCheck, BookUser, Files, MoreVertical } from "@/components/icons";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { AccountSwitcher } from "./account-switcher";
 import { iconForName } from "@/components/icons";
@@ -993,7 +993,7 @@ export function NavigationRail({
             title={collapsed ? t("more_apps") : undefined}
             style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
           >
-            <MoreHorizontal className={cn("w-[18px] h-[18px] flex-shrink-0", moreCurrent && "text-primary")} />
+            <MoreVertical className={cn("w-[18px] h-[18px] flex-shrink-0", moreCurrent && "text-primary")} />
             {!collapsed && <span className="truncate">{t("more_apps")}</span>}
             {moreMarked && (
               <span aria-hidden="true" data-testid="rail-more-dot" className={cn(
