@@ -462,16 +462,13 @@ function CenteredCard({ children }: { children: ReactNode }) {
 function ErrorBanner({ error, onDismiss }: { error: string; onDismiss: () => void }) {
   const t = useTranslations('setup');
   return (
-    <div className="mb-4 p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-      <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-        <AlertCircle className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0 self-center">
-        <p className="text-sm text-destructive leading-relaxed">{friendlyError(error, t)}</p>
+    <div className="mb-4 flex items-start gap-3">
+      <div className="flex-1 min-w-0">
+        <Notice tone="error" title={friendlyError(error, t)} />
       </div>
       <button
         onClick={onDismiss}
-        className="self-center text-xs text-muted-foreground hover:text-foreground underline shrink-0"
+        className="text-xs text-muted-foreground hover:text-foreground underline shrink-0 mt-0.5"
         type="button"
       >
         {t('dismiss')}
@@ -708,7 +705,44 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       <Field label={t('server.app_name')}>
         <Input value={config.appName} onChange={(v) => setConfig({ ...config, appName: v })} required />
       </Field>
-      <Field label={t('server.url_label')} hint={t('server.url_hint')}>
+      <Field
+        label={t('server.url_label')}
+        hint={t('server.url_hint')}
+        after={
+          <>
+            {probe && probe.url === config.jmapServerUrl && (
+              probe.status === 'jmap_detected' ? (
+                <Notice tone="success" title={probe.message} />
+              ) : probe.status === 'reachable_no_jmap' ? (
+                <Notice tone="warning" title={probe.message}>
+                  <p>{t('server.not_jmap_hint')}</p>
+                  <label className="mt-2 flex items-center gap-2 cursor-pointer text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={confirmedNonJmap}
+                      onChange={(e) => setConfirmedNonJmap(e.target.checked)}
+                      className="h-4 w-4"
+                    />
+                    <span>{t('server.not_jmap_confirm')}</span>
+                  </label>
+                </Notice>
+              ) : (
+                <Notice tone="error" title={probe.message} />
+              )
+            )}
+            {isInsecureHttpUrl(config.jmapServerUrl) && (
+              <Notice tone="warning" title={t('server.http_title')}>
+                {t.rich('server.http_body', { https: 'https://', code })}
+              </Notice>
+            )}
+            {isPrivateOrLocalHostUrl(config.jmapServerUrl) && (
+              <Notice tone="warning" title={t('server.local_title')}>
+                {t.rich('server.local_body', { example: 'https://mail.example.com', code })}
+              </Notice>
+            )}
+          </>
+        }
+      >
         <div className="flex gap-2">
           <Input
             value={config.jmapServerUrl}
@@ -733,80 +767,6 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
             {probing ? t('server.testing') : t('server.test')}
           </button>
         </div>
-        {isInsecureHttpUrl(config.jmapServerUrl) && (
-          <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 self-center">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                {t('server.http_title')}
-              </p>
-              <p className="text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                {t.rich('server.http_body', { https: 'https://', code })}
-              </p>
-            </div>
-          </div>
-        )}
-        {isPrivateOrLocalHostUrl(config.jmapServerUrl) && (
-          <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 self-center">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                {t('server.local_title')}
-              </p>
-              <p className="text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                {t.rich('server.local_body', { example: 'https://mail.example.com', code })}
-              </p>
-            </div>
-          </div>
-        )}
-        {probe && probe.url === config.jmapServerUrl && (
-          probe.status === 'jmap_detected' ? (
-            <div className="mt-2 p-3 rounded-xl border border-success/20 bg-success/5 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-success/15 text-success flex items-center justify-center flex-shrink-0 shadow-sm">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-foreground leading-relaxed">{probe.message}</p>
-              </div>
-            </div>
-          ) : probe.status === 'reachable_no_jmap' ? (
-            <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="flex-1 min-w-0 self-center">
-                  <p className="text-sm font-medium text-foreground leading-relaxed">{probe.message}</p>
-                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                    {t('server.not_jmap_hint')}
-                  </p>
-                </div>
-              </div>
-              <label className="mt-3 ms-[3.25rem] flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmedNonJmap}
-                  onChange={(e) => setConfirmedNonJmap(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <span className="text-sm text-foreground">{t('server.not_jmap_confirm')}</span>
-              </label>
-            </div>
-          ) : (
-            <div className="mt-2 p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-destructive leading-relaxed">{probe.message}</p>
-              </div>
-            </div>
-          )
-        )}
       </Field>
 
       {/* Additional servers (optional) */}
@@ -1579,16 +1539,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
         </div>
       </details>
 
-      {localError && (
-        <div className="p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0 self-center">
-            <p className="text-sm text-destructive leading-relaxed">{localError}</p>
-          </div>
-        </div>
-      )}
+      {localError && <Notice tone="error" title={localError} />}
 
       <Footer>
         <SecondaryButton onClick={onBack} disabled={submitting}>{t('back')}</SecondaryButton>
@@ -1638,7 +1589,7 @@ function StepHeader({ title, subtitle }: { title: string; subtitle?: string }) {
 // is read with that control.
 const FieldContext = createContext<{ id: string; hintId?: string } | null>(null);
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label, hint, after, children }: { label: string; hint?: string; after?: ReactNode; children: ReactNode }) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   return (
@@ -1646,6 +1597,23 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <label htmlFor={id} className="block text-sm font-medium mb-1">{label}</label>
       <FieldContext.Provider value={{ id, hintId }}>{children}</FieldContext.Provider>
       {hint && <p id={hintId} className="text-xs text-muted-foreground mt-1">{hint}</p>}
+      {/* Results and warnings about the value, below its hint. */}
+      {after && <div className="mt-3 space-y-3 empty:hidden">{after}</div>}
+    </div>
+  );
+}
+
+/** A result or warning as a plain line: a small icon and the text, no box. */
+function Notice({ tone, title, children }: { tone: 'error' | 'warning' | 'success'; title?: ReactNode; children?: ReactNode }) {
+  const Icon = tone === 'error' ? AlertCircle : tone === 'warning' ? AlertTriangle : CheckCircle2;
+  const color = tone === 'error' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-success';
+  return (
+    <div role={tone === 'error' ? 'alert' : undefined} className="flex items-start gap-2 text-sm leading-relaxed">
+      <Icon className={'w-4 h-4 mt-[0.1875rem] shrink-0 ' + color} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        {title && <p className={tone === 'error' ? 'text-destructive' : 'font-medium text-foreground'}>{title}</p>}
+        {children && <div className="text-muted-foreground">{children}</div>}
+      </div>
     </div>
   );
 }
