@@ -10,11 +10,13 @@
  *
  * So the frame's HTML carries every link's address in HELD_HREF_ATTR and no
  * href (holdFrameLinks): until the app wires the frame, nothing opens. Then
- * releaseFrameLinks probes whether the frame's listeners run. Where they do
- * (Chromium, Firefox), every href comes back as it was and the click
- * listener gates it as before. Where they don't, each link gets the address
- * `route` gives it, one the browser can only reach through a gate of the
- * app's own, or stays without an href.
+ * releaseFrameLinks probes whether the frame's listeners run and asks
+ * `route` what each link may carry. A link only gets back an href the
+ * browser may open by itself, whatever way the user activates it: a click,
+ * a middle click, "Open link in new tab", a drag to the tab bar. A link at
+ * one of the message's own parts (a blob: URL), a relative path or data:
+ * keeps no href; where the listeners run, its address stays in
+ * HELD_HREF_ATTR for the click listener, the only way it opens.
  *
  * The sanitizer drops every data-* attribute a sender writes, so a mail
  * can't plant HELD_HREF_ATTR itself.
@@ -31,7 +33,8 @@ export const HELD_HREF_ATTR = 'data-bulwark-href';
 export const HELD_LINK_CSS = `:where(a[${HELD_HREF_ATTR}], area[${HELD_HREF_ATTR}]){color:LinkText;text-decoration:underline;cursor:pointer}`;
 
 const LINKS = 'a[href], area[href]';
-const HELD_LINKS = `a[${HELD_HREF_ATTR}], area[${HELD_HREF_ATTR}]`;
+/** Held links: still waiting for the gate, or kept without an href by it. */
+export const HELD_LINKS = `a[${HELD_HREF_ATTR}], area[${HELD_HREF_ATTR}]`;
 
 /**
  * The frame's body HTML with every link's href moved into HELD_HREF_ATTR.
@@ -71,31 +74,46 @@ export function frameListenersRun(doc: Document): boolean {
   return ran;
 }
 
-/** A link the gate is asked about when the frame's listeners don't run. */
-export type FrameLinkRoute = (link: HTMLAnchorElement | HTMLAreaElement, href: string) => string | null;
+/**
+ * The href a held link may carry, or null for none. `listenersRun` says
+ * whether the frame's click listener sees the link's clicks.
+ */
+export type FrameLinkRoute = (link: HTMLAnchorElement | HTMLAreaElement, href: string, listenersRun: boolean) => string | null;
+
+/** A link's address: the held one, else its href. */
+export function frameLinkAddress(link: Element): string {
+  return link.getAttribute(HELD_HREF_ATTR) ?? link.getAttribute('href') ?? '';
+}
 
 /**
- * Give the held links in `doc` their addresses. 'listener': the frame's
- * listeners run, every href is back as it was and the caller's click
- * listener is the gate. 'routed': they don't, and each link has what
- * `route` returned (a link that opens in a new tab when it's a web
- * address), or no href when it returned null.
+ * Give the held links in `doc` what `route` lets them carry. 'listener':
+ * the frame's listeners run; a link whose href is its own address loses
+ * HELD_HREF_ATTR, any other keeps its address there for the click listener
+ * (with no href, or the gate's own address). A link to a message part also
+ * becomes focusable, so the keyboard reaches it without an href. 'routed':
+ * they don't; each link has what `route` returned (a link that opens in a
+ * new tab when it's a web address), or no href when it returned null.
  */
 export function releaseFrameLinks(doc: Document, route: FrameLinkRoute): 'listener' | 'routed' {
   const held = Array.from(doc.querySelectorAll<HTMLAnchorElement | HTMLAreaElement>(HELD_LINKS));
   const listenersRun = frameListenersRun(doc);
   for (const link of held) {
     const href = link.getAttribute(HELD_HREF_ATTR) ?? '';
-    link.removeAttribute(HELD_HREF_ATTR);
-    if (listenersRun) {
+    let target: string | null = null;
+    try {
+      target = route(link, href, listenersRun);
+    } catch {
+      target = null;
+    }
+    if (target === href) {
+      link.removeAttribute(HELD_HREF_ATTR);
       link.setAttribute('href', href);
       continue;
     }
-    let target: string | null = null;
-    try {
-      target = route(link, href);
-    } catch {
-      target = null;
+    if (!listenersRun) link.removeAttribute(HELD_HREF_ATTR);
+    else if (target === null && href.startsWith('blob:')) {
+      link.setAttribute('tabindex', '0');
+      link.setAttribute('role', 'link');
     }
     if (target === null) continue;
     link.setAttribute('href', target);

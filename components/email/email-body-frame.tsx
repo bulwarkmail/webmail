@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { releaseFrameLinks } from "@/lib/email-frame-links";
+import { HELD_HREF_ATTR, HELD_LINKS, frameLinkAddress, releaseFrameLinks } from "@/lib/email-frame-links";
 import { gateMessageLink } from "@/lib/link-gate-holder";
 import { applyNewTabToAnchor, isOpenableLinkHref } from "@/lib/email-links";
 import { linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
@@ -266,12 +266,17 @@ export function EmailBodyFrame({
       // the email body before navigation happens. Bound on the iframe doc so
       // it survives later DOM mutations.
       const onLinkClick = async (ev: MouseEvent) => {
-        // A middle-click opens a link too, through the link check while one
-        // listens; other buttons are left alone.
-        if (ev.type === 'auxclick' && (ev.button !== 1 || !linkCheckActive())) return;
-        const targetEl = (ev.target as Element | null)?.closest?.('a[href], area[href]') as HTMLAnchorElement | HTMLAreaElement | null;
+        // Other buttons than the middle one are left alone.
+        if (ev.type === 'auxclick' && ev.button !== 1) return;
+        const targetEl = (ev.target as Element | null)?.closest?.(`a[href], area[href], ${HELD_LINKS}`) as HTMLAnchorElement | HTMLAreaElement | null;
         if (!targetEl) return;
-        const href = targetEl.getAttribute('href') || '';
+        // A held link's address is private (releaseFrameLinks): it has no
+        // href, or the open-link page's, and only this listener opens it,
+        // for a middle click too. A link with its own address opens on a
+        // middle click by itself, through the link check while one listens.
+        const held = targetEl.hasAttribute(HELD_HREF_ATTR);
+        if (ev.type === 'auxclick' && !held && !linkCheckActive()) return;
+        const href = frameLinkAddress(targetEl);
         if (!href || href.startsWith('#')) return;
         if (/^mailto:/i.test(href)) {
           const mention = onMention ? mentionFromLink(targetEl as HTMLElement) : null;
@@ -327,6 +332,14 @@ export function EmailBodyFrame({
       };
       doc.addEventListener('click', onLinkClick, true);
       doc.addEventListener('auxclick', onLinkClick, true);
+      // A link to a message part has no href, so Enter doesn't click it by itself.
+      doc.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter') return;
+        const link = (ev.target as Element | null)?.closest?.(HELD_LINKS) as HTMLElement | null;
+        if (!link || link.hasAttribute('href')) return;
+        ev.preventDefault();
+        link.click();
+      }, true);
       // A press in the body closes a mention's card. The page never sees
       // it: the focus is already inside the iframe, so there is no blur.
       if (onMention) doc.addEventListener('mousedown', () => onMention(null), true);
