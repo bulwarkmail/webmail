@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "Přepínač účtů nahoře v postranním panelu",
         "description": "Zobrazí přepínač účtů nad složkami a kulaté tlačítko Napsat nad seznamem zpráv. Po vypnutí bude tlačítko Napsat nad složkami."
-      },
-      "compose_placement": {
-        "label": "Tlačítko Napsat",
-        "description": "Kde je tlačítko Napsat na počítači. V telefonu je vždy nad seznamem zpráv.",
-        "floating": "Nad seznamem zpráv",
-        "sidebar": "Nahoře v panelu složek",
-        "rail": "Nahoře v navigačním panelu"
-      },
+      },
       "show_rail_account_list": {
         "label": "Zobrazovat avatary účtů v navigačním panelu",
         "description": "Zobrazovat samostatné ikony účtů ve spodní části navigačního panelu pro rychlé přepínání, s tlačítkem odhlášení níže."

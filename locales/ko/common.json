@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "사이드바 상단의 계정 전환기",
         "description": "폴더 위에 계정 전환기를, 메일 목록 위에 둥근 메일 쓰기 버튼을 보여줘요. 끄면 메일 쓰기가 대신 폴더 위에 표시돼요."
-      },
-      "compose_placement": {
-        "label": "메일 쓰기 버튼",
-        "description": "컴퓨터에서 메일 쓰기 버튼의 위치입니다. 휴대폰에서는 항상 메시지 목록 위에 있습니다.",
-        "floating": "메시지 목록 위",
-        "sidebar": "폴더 사이드바 상단",
-        "rail": "내비게이션 바 상단"
-      },
+      },
       "show_rail_account_list": {
         "label": "내비게이션 바에 계정 아바타 표시",
         "description": "내비게이션 바 아래에 계정 프로필을 표시해서 빠르게 전환할 수 있어요."

@@ -21,7 +21,6 @@ import { DEFAULT_FILES_SETTINGS, normalizeFilesSettings, type FilesSettings } fr
 import { orderForMailbox, sanitizeSortLevels, type MessageListOrderScope, type SortLevel } from '@/lib/message-list-order';
 import { isSearchDefaultScope, type SearchDefaultScope } from '@/lib/search-default-scope';
 import { UNREAD_SECTION_SIZE, isUnreadSectionSize } from '@/lib/unread-first';
-import { DEFAULT_COMPOSE_PLACEMENT, isComposePlacement, type ComposePlacement } from '@/lib/compose-placement';
 import { EMPTY_SIGNATURE_DETAILS, sanitizeSignatureDetails, type SignatureDetails } from '@/lib/org-signature';
 import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import {
@@ -1051,8 +1050,6 @@ interface SettingsState extends AccessibilitySettings {
   // The account switcher at the head of the folder sidebar. Off leaves the
   // rail's avatar as the one switcher.
   sidebarAccountSwitcher: boolean;
-  // Where Compose sits on a desktop in the default layout.
-  composePlacement: ComposePlacement;
   showRailAccountList: boolean;
   proInterface: boolean;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
@@ -1451,7 +1448,6 @@ const DEFAULT_SETTINGS = {
   showToolbarLabels: true,
   hideAccountSwitcher: false,
   sidebarAccountSwitcher: true,
-  composePlacement: DEFAULT_COMPOSE_PLACEMENT,
   showRailAccountList: false,
   proInterface: false,
   showAdvancedSettings: false,
@@ -1483,7 +1479,7 @@ const DEFAULT_SETTINGS = {
   tintListRowsByTag: false,
   tintListRowsByAccount: false,
   showAccountDot: true,
-  showFolderTotalCount: true,
+  showFolderTotalCount: false,
   hideUnsubscribedFolders: false,
   showSharedMailAccounts: true,
   compactSharedMailboxes: false,
@@ -1685,7 +1681,6 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(value as string)) return false;
   if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return false;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return false;
-  if (key === 'composePlacement' && !isComposePlacement(value)) return false;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return false;
   if (key === 'messageDoubleClick' && !MESSAGE_DOUBLE_CLICK.includes(value as MessageDoubleClick)) return false;
   if (key === 'density' && !isDensity(value)) return false;
@@ -2078,7 +2073,6 @@ export const useSettingsStore = create<SettingsState>()(
           toolbarPosition: state.toolbarPosition,
           hideAccountSwitcher: state.hideAccountSwitcher,
           sidebarAccountSwitcher: state.sidebarAccountSwitcher,
-          composePlacement: state.composePlacement,
           showRailAccountList: state.showRailAccountList,
           showAdvancedSettings: state.showAdvancedSettings,
           // proInterface is intentionally omitted - it's a per-device choice
@@ -2395,9 +2389,6 @@ export const useSettingsStore = create<SettingsState>()(
                 return;
               }
               if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(settings[key])) {
-                return;
-              }
-              if (key === 'composePlacement' && !isComposePlacement(settings[key])) {
                 return;
               }
               if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(settings[key])) {

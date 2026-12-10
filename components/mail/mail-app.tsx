@@ -593,7 +593,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
-  const composePlacement = useSettingsStore((state) => state.composePlacement);
   // Mountain View reads a thread as one conversation in the viewer, on the
   // phone as on the desktop, so both show the same order and details. (#1224)
   // With "Show the whole conversation" off the reader shows the opened
@@ -1592,6 +1591,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       else keyboardHandlers.onFocusSearch?.();
     },
     'all-inboxes': () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox),
+    // The account menu's open account, picked while "All accounts" is shown:
+    // back to that account's own Inbox.
+    'account-inbox': () => {
+      const inbox = mailboxes.find((m) => m.role === 'inbox' && !m.isShared);
+      if (inbox) handleMailboxSelect(inbox.id);
+    },
     'show-list': () => {
       if (!isMobile) return;
       if (sidebarOpen) setSidebarOpen(false);
@@ -6752,7 +6757,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
             <StableNavigationRail
               collapsed
-              onCompose={composePlacement === 'rail' ? () => void handleCompose() : undefined}
+              onCompose={() => void handleCompose()}
               quota={quota}
               isPushConnected={isPushConnected}
               onLogout={handleLogout}
@@ -7288,9 +7293,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
 
             {/* Floating Compose Button (see floatingComposeShown). */}
-            {floatingComposeShown({ mvShell, composerOpen: showComposer, isMobile, isEmbedded, placement: composePlacement }) && (
+            {floatingComposeShown({ mvShell, mvMobile, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
-                kind={mvMobile ? 'mv-phone' : isMobile ? 'phone' : isEmbedded ? 'pane' : 'desktop'}
+                kind={mvMobile ? 'mv-phone' : 'pane'}
                 onCompose={() => {
                   void handleCompose();
                 }}
@@ -7632,6 +7637,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           {isMobile && mobileView !== "viewer" && !isEmbedded && (
             <NavigationRail
               orientation="horizontal"
+              onCompose={() => void handleCompose()}
               onManageApps={handleManageApps}
               onInlineApp={handleInlineApp}
               onCloseInlineApp={closeInlineApp}

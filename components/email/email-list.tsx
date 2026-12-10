@@ -46,7 +46,6 @@ import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
 import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
-import { useIsDesktop } from "@/hooks/use-media-query";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useListRowShape } from "@/hooks/use-list-row-shape";
@@ -264,9 +263,7 @@ export function EmailList({
   const tRoot = useTranslations();
   const tUnread = useTranslations('account_unread');
   const mountainViewList = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
-  const isDesktopPane = useIsDesktop();
   const isEmbeddedList = useIsEmbedded();
-  const floatingCompose = useSettingsStore((state) => state.composePlacement === 'floating');
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations('email_list.confirm_remove');
   const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
@@ -1504,13 +1501,11 @@ export function EmailList({
     `${items.length}:${renderedRows[0]?.index ?? -1}-${renderedRows[renderedRows.length - 1]?.index ?? -1}:${expandedThreadIds.size}:${paged ? page : -1}`,
   );
 
-  // Room under the last row for the floating Compose button, which would
-  // otherwise sit on that row's actions. Phones and Pro panes always have that
-  // button, a desktop unless Compose is set to the folder sidebar or the app
-  // rail; Mountain View has Compose in its folder column. A spacer and not
-  // padding on the list: padding is a minimum height the list can't go under,
-  // and on a short screen it pushed the rows over the tab bar.
-  const composeButtonRoom = !mountainViewList && (!isDesktopPane || isEmbeddedList || floatingCompose) ? <div aria-hidden="true" className="h-20" /> : null;
+  // Room under the last row for a Pro pane's floating Compose button, which
+  // would otherwise sit on that row's actions. Everywhere else Compose heads
+  // the app rail or the phone's tab bar. A spacer and not padding on the
+  // list: padding is a minimum height the list can't go under.
+  const composeButtonRoom = !mountainViewList && isEmbeddedList ? <div aria-hidden="true" className="h-20" /> : null;
 
   return (
     <RowTranslatorsProvider>

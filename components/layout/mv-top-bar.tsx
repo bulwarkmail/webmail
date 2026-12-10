@@ -27,11 +27,11 @@ import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
 import { cn } from "@/lib/utils";
-import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
-import { openKeyboardShortcuts, parkAppCommand, requestAppCommand } from "@/lib/app-commands";
+import { interceptLeave } from "@/lib/leave-guard";
+import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useAccountStore } from "@/stores/account-store";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
+import { useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
 import { SearchBox, type ContactSearchField } from "@/components/search/search-box";
@@ -86,15 +86,6 @@ interface MvTopBarProps {
   allInboxesSelected?: boolean;
 }
 
-/** Whether the merged inbox can be built: the terms the mail sidebar's unified section uses. */
-function useAllInboxesReachable(): boolean {
-  const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
-  const unifiedCrossAccount = useSettingsStore((s) => s.unifiedCrossAccount);
-  const gate = usePolicyStore((s) => s.isFeatureEnabled("unifiedCrossAccountEnabled"));
-  const connected = useAccountStore((s) => s.accounts.filter((a) => a.isConnected).length);
-  return enableUnifiedMailbox && unifiedCrossAccount && gate && connected > 1;
-}
-
 /**
  * Mountain View's global header: one 64px row that owns the hamburger, the
  * brand, the search field and the account cluster. It only renders on
@@ -119,19 +110,12 @@ export function MvTopBar({
   const tShell = useTranslations("shell");
   const pathname = usePathname();
   const router = useRouter();
-  const allInboxesReachable = useAllInboxesReachable();
+  const allInboxesReachable = useAllAccountsReachable();
+  const runMailCommand = useMailCommand();
   // Every app gets the same cluster: shortcuts and "All inboxes" work from
   // Calendar, Contacts, Files and Settings too, not only from mail.
   const showShortcuts = onShowShortcuts ?? openKeyboardShortcuts;
-  const selectAllInboxes = onSelectAllInboxes ?? (allInboxesReachable
-    ? () => {
-        if (requestAppCommand("all-inboxes")) return;
-        leaveWhenAllowed(() => {
-          parkAppCommand("all-inboxes");
-          router.push("/");
-        });
-      }
-    : undefined);
+  const selectAllInboxes = onSelectAllInboxes ?? (allInboxesReachable ? () => runMailCommand("all-inboxes") : undefined);
   const { appName, appLogoLightUrl, appLogoDarkUrl } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);

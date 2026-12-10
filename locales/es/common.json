@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "Selector de cuentas en la parte superior de la barra lateral",
         "description": "Muestra el selector de cuentas encima de las carpetas y el botón redondo Redactar sobre la lista de mensajes. Desactívelo para poner Redactar encima de las carpetas."
-      },
-      "compose_placement": {
-        "label": "Botón Redactar",
-        "description": "Dónde está el botón Redactar en un ordenador. En el móvil siempre está sobre la lista de mensajes.",
-        "floating": "Sobre la lista de mensajes",
-        "sidebar": "Arriba en la barra de carpetas",
-        "rail": "Arriba en la barra de navegación"
-      },
+      },
       "show_rail_account_list": {
         "label": "Mostrar avatares de cuentas en la barra de navegación",
         "description": "Mostrar círculos de cuentas individuales en la parte inferior de la barra de navegación para un cambio rápido, con un botón de cerrar sesión debajo."

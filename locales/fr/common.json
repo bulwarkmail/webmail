@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "Sélecteur de compte en haut de la barre latérale",
         "description": "Affiche le sélecteur de compte au-dessus des dossiers et le bouton rond Composer sur la liste des messages. Désactivez cette option pour placer Composer au-dessus des dossiers."
-      },
-      "compose_placement": {
-        "label": "Bouton Composer",
-        "description": "Où se trouve le bouton Composer sur un ordinateur. Sur un téléphone, il est toujours sur la liste des messages.",
-        "floating": "Sur la liste des messages",
-        "sidebar": "En haut de la barre des dossiers",
-        "rail": "En haut de la barre de navigation"
-      },
+      },
       "show_rail_account_list": {
         "label": "Afficher les avatars de compte sur la barre de navigation",
         "description": "Afficher les cercles de comptes individuels en bas de la barre de navigation pour un changement rapide, avec un bouton de déconnexion en dessous."

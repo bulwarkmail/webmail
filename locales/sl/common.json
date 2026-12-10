@@ -1820,13 +1820,6 @@
         "label": "Izbirnik računa na vrhu stranske vrstice",
         "description": "Pokaži izbirnik računa nad mapami in okrogel gumb Novo sporočilo nad seznamom sporočil. Izklopite, da bo gumb Novo sporočilo nad mapami."
       },
-      "compose_placement": {
-        "label": "Gumb Novo sporočilo",
-        "description": "Kje je gumb Novo sporočilo na računalniku. Na telefonih je vedno nad seznamom sporočil.",
-        "floating": "Nad seznamom sporočil",
-        "sidebar": "Na vrhu stranske vrstice z mapami",
-        "rail": "Na vrhu navigacijske vrstice"
-      },
       "show_rail_account_list": {
         "label": "Pokaži avatarje računov v navigacijski vrstici",
         "description": "Na dnu navigacijske vrstice prikaži krogce posameznih računov za hiter preklop in pod njimi gumb za odjavo."

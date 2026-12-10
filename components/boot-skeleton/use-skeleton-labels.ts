@@ -13,6 +13,7 @@ export function useSkeletonLabels(): { label: string; labels: RailLabels } {
   return {
     label: t("common.loading"),
     labels: {
+      compose: t("sidebar.compose"),
       mail: t("sidebar.mail"),
       calendar: t("sidebar.calendar"),
       tasks: t("sidebar.tasks"),

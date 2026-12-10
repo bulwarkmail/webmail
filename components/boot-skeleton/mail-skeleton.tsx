@@ -127,7 +127,8 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
               {/* A compact desktop folds the sidebar to its icons (sidebarFolded). */}
               <PanelLeftOpen className="w-4 h-4 hidden desk:max-lg:block" />
             </span>
-            <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden desk:boot-sidebar-compose:hidden">
+            {/* The account switcher; with it off the rail's avatar is the one switcher. */}
+            <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden boot-no-sidebar-switcher:invisible">
               <Circle className="w-9 h-9" />
               <span className="min-w-0 flex-1">
                 <TextLine className="text-sm" w="70%" />
@@ -135,18 +136,6 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
             </span>
-            {/* Compose in place of the account switcher (sidebarAccountSwitcher off). */}
-            <Block className="hidden desk:boot-sidebar-compose:block desk:max-lg:hidden flex-1 min-w-0 h-9 rounded-md" />
-          </div>
-          {/* With Compose set to the sidebar: under the account switcher, and
-              the folded sidebar's own button. */}
-          <div className="hidden boot-compose-sidebar:contents">
-            <div className="hidden desk:block desk:max-lg:hidden desk:boot-sidebar-compose:hidden px-2 pb-2">
-              <Block className="w-full h-9 rounded-full" />
-            </div>
-            <div className="hidden desk:max-lg:flex justify-center pb-2">
-              <Block className="w-10 h-10 rounded-md" />
-            </div>
           </div>
         </div>
       )}
@@ -660,18 +649,16 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
             {!embedded && <MobileHeaderSkeleton />}
             <ListToolbarSkeleton embedded={embedded} />
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className={cn("flex-1 overflow-hidden bg-background relative pb-20", !embedded && "desk:pb-0")}>
+              <div className={cn("flex-1 overflow-hidden bg-background relative", embedded && "pb-20")}>
                 <MailListRowsSkeleton />
               </div>
             </div>
-            {/* The round Compose button (Mountain View's sits in its navigation). */}
+            {/* The floating Compose button of a Pro pane and of a Mountain View
+                phone; everywhere else Compose heads the rail or the tab bar. */}
             <Circle
               className={cn(
-                "absolute z-40 shadow-lg bottom-4 end-4 h-12 w-12 max-desk:h-14 max-desk:w-14",
-                "max-desk:mv:w-36 max-desk:mv:rounded-2xl",
-                // A desktop has it only with Compose set to float over the
-                // list, and then with its label; a Pro pane keeps the round one.
-                !embedded && "desk:hidden desk:boot-compose-floating:block desk:w-32",
+                "absolute z-40 shadow-lg bottom-4 end-4",
+                embedded ? "h-12 w-12" : "hidden max-desk:mv:block h-14 w-36 rounded-2xl",
               )}
             />
           </div>

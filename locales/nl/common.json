@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "Accountwisselaar boven in de zijbalk",
         "description": "Toont de accountwisselaar boven de mappen en de ronde knop Nieuw bericht boven de berichtenlijst. Zet dit uit om Nieuw bericht in plaats daarvan boven de mappen te zetten."
-      },
-      "compose_placement": {
-        "label": "Knop Nieuw bericht",
-        "description": "Waar de knop Nieuw bericht op een computer staat. Op de telefoon staat hij altijd boven de berichtenlijst.",
-        "floating": "Boven de berichtenlijst",
-        "sidebar": "Boven in de mappenbalk",
-        "rail": "Boven in de navigatiebalk"
-      },
+      },
       "show_rail_account_list": {
         "label": "Accountavatars tonen op navigatiebalk",
         "description": "Toon individuele accountcirkels onderaan de navigatiebalk voor snel wisselen, met een afmeldknop eronder."

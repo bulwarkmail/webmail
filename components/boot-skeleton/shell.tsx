@@ -14,12 +14,13 @@ import {
   Keyboard,
   Mail,
   Menu,
+  PenSquare,
   Plus,
   Search,
   Settings, Calendar, ListCheck, BookUser, UserShield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, SkeletonRegion, type SkeletonSurface } from "./kit";
+import { Bar, Circle, SkeletonRegion, type SkeletonSurface } from "./kit";
 import { LoginSkeleton } from "./login-skeleton";
 import { ProFrameSkeleton } from "./pro-skeleton";
 import { PRO_SURFACES, type BootSurface } from "@/lib/boot-skeleton/surfaces";
@@ -31,7 +32,7 @@ export type RailApp = "mail" | "calendar" | "tasks" | "contacts" | "files" | "se
 export type RailActive = RailApp | "admin";
 
 /** Translated rail labels for the phone bottom bar; bars are drawn where one is missing. */
-export type RailLabels = Partial<Record<RailApp | "admin", string>>;
+export type RailLabels = Partial<Record<RailApp | "admin" | "compose", string>>;
 
 const RAIL_BORDER = { borderRight: "1px solid rgba(128, 128, 128, 0.3)" } as const;
 const DIVIDER = { borderColor: "rgba(128, 128, 128, 0.3)" } as const;
@@ -81,12 +82,10 @@ export function RailSkeleton({
     <div aria-hidden="true" className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
       <div className="flex flex-col h-full items-center">
         <div className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
-          {/* Compose at the top of the rail (composePlacement "rail"); not on
-              the Pro shell's rail or the admin panel's. */}
+          {/* Compose heads the rail; not on the Pro shell's rail or the admin panel's. */}
           {search || active === "admin" ? null : (
-            <span className="hidden boot-compose-rail:flex flex-col items-center gap-1">
-              <Block className="w-10 h-10 rounded-xl" />
-              <span className="w-8 my-1 border-t" style={DIVIDER} />
+            <span className="flex items-center justify-center w-10 h-10 mb-2 rounded-lg bg-primary text-primary-foreground">
+              <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
             </span>
           )}
           {search ? (
@@ -163,6 +162,19 @@ export function BottomBarSkeleton({
         className,
       )}
     >
+      {/* Compose first, as on the rail; Mountain View's phone has its floating button. */}
+      {active === "admin" ? null : (
+        <span className="mv:hidden flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] shrink-0 w-16 text-primary">
+          <span className="flex items-center justify-center w-12 h-7 -my-1 rounded-full bg-primary text-primary-foreground">
+            <PenSquare className="w-5 h-5" />
+          </span>
+          {labels?.compose ? (
+            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels.compose}</span>
+          ) : (
+            <Bar className="h-2 my-px" w="2rem" />
+          )}
+        </span>
+      )}
       {items.map(({ id, icon: Icon }) => (
         <span
           key={id}

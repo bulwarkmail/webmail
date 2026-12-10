@@ -1813,14 +1813,7 @@
       "sidebar_account_switcher": {
         "label": "Kontobytar øvst i sidefeltet",
         "description": "Vis kontobytaren over mappene og den runde Skriv-knappen over meldingslista. Slå av for å setje Skriv over mappene i staden."
-      },
-      "compose_placement": {
-        "label": "Skriv-knappen",
-        "description": "Kvar Skriv-knappen er på ei datamaskin. På telefonen ligg han alltid over meldingslista.",
-        "floating": "Over meldingslista",
-        "sidebar": "Øvst i mappefeltet",
-        "rail": "Øvst i navigasjonsfeltet"
-      },
+      },
       "show_rail_account_list": {
         "label": "Vis kontoavatarar i navigasjonsfeltet",
         "description": "Vis enkeltkontoar som sirklar nedst i navigasjonsfeltet for rask byting, med ein utloggingsknapp under."

@@ -1806,13 +1806,6 @@
         "label": "Kontovahetaja külgriba ülaosas",
         "description": "Näita kontovahetajat kaustade kohal ja ümmargust nuppu Koosta kirjade loendi kohal. Lülita see välja, et nupp Koosta oleks hoopis kaustade kohal."
       },
-      "compose_placement": {
-        "label": "Nupp Koosta",
-        "description": "Kus nupp Koosta arvutis asub. Telefonis on see alati kirjade loendi kohal.",
-        "floating": "Kirjade loendi kohal",
-        "sidebar": "Kaustade riba ülaosas",
-        "rail": "Navigeerimisriba ülaosas"
-      },
       "show_rail_account_list": {
         "label": "Näita kontode avatare navigeerimisribal",
         "description": "Kuva navigeerimisriba allosas eraldi kontoringid kiireks vahetamiseks ning nende all väljalogimise nupp."

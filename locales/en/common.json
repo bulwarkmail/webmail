@@ -193,7 +193,7 @@
     "unified_trash": "All Trash",
     "unified_archive": "All Archive",
     "unified_junk": "All Junk",
-    "all_accounts": "All Accounts",
+    "all_accounts": "All accounts",
     "all_accounts_loading": "Loading accounts: {loaded} of {total}",
     "unified_mailbox": "Unified Mailbox",
     "expand": "Expand",
@@ -1805,14 +1805,7 @@
       "sidebar_account_switcher": {
         "label": "Account switcher at the top of the sidebar",
         "description": "Show the account switcher above the folders and the round Compose button over the message list. Turn this off to put Compose above the folders instead."
-      },
-      "compose_placement": {
-        "label": "Compose button",
-        "description": "Where the Compose button sits on a computer. Phones always show it over the message list.",
-        "floating": "Over the message list",
-        "sidebar": "Top of the folder sidebar",
-        "rail": "Top of the navigation rail"
-      },
+      },
       "show_rail_account_list": {
         "label": "Show account avatars on the navigation rail",
         "description": "Display individual account circles at the bottom of the navigation rail for quick switching, with a sign-out button below."

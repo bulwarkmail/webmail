@@ -1805,14 +1805,7 @@
       "sidebar_account_switcher": {
         "label": "側邊欄頂端的帳號切換器",
         "description": "在信件匣上方顯示帳號切換器，並在郵件列表上顯示圓形的「寫郵件」按鈕。關閉後，「寫郵件」會改為顯示在信件匣上方。"
-      },
-      "compose_placement": {
-        "label": "寫郵件按鈕",
-        "description": "在電腦上寫郵件按鈕的位置。手機上它一律位於郵件清單上方。",
-        "floating": "郵件清單上方",
-        "sidebar": "資料夾側邊欄頂端",
-        "rail": "導覽列頂端"
-      },
+      },
       "show_rail_account_list": {
         "label": "在導覽列顯示帳號頭像",
         "description": "在導覽列底部顯示各帳號的圓形頭像，方便快速切換，並在下方顯示登出按鈕。"

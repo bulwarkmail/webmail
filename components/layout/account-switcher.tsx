@@ -23,6 +23,7 @@ import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
+import { isAllAccountsMailbox, useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 
 interface AccountSwitcherProps {
   /** "rail" = small avatar only (NavigationRail), "expanded" = avatar + name + email (Sidebar) */
@@ -53,6 +54,30 @@ function AccountAvatar({ account, accounts, size = "sm" }: { account: AccountEnt
       disableFavicon
       fallbackColor={account.avatarColor}
     />
+  );
+}
+
+/** "All accounts": the first two accounts' avatars, one over the other's corner. */
+function AllAccountsAvatar({ accounts, size = "sm" }: { accounts: AccountEntry[]; size?: "sm" | "md" }) {
+  const shown = accounts.filter((account) => account.isConnected).slice(0, 2);
+  return (
+    <span data-testid="all-accounts-avatar" className={cn("relative block flex-shrink-0", size === "md" ? "w-9 h-9" : "w-8 h-8")}>
+      {shown.map((account, index) => (
+        <Avatar
+          key={account.id}
+          name={accountAvatarName(account, accounts)}
+          email={account.email || account.username}
+          size="sm"
+          className={cn(
+            "absolute",
+            size === "md" ? "!w-6 !h-6 !text-[0.625rem]" : "!w-[22px] !h-[22px] !text-[0.5625rem]",
+            index === 0 ? "top-0 start-0" : "bottom-0 end-0 ring-2 ring-background",
+          )}
+          disableFavicon
+          fallbackColor={account.avatarColor}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -122,6 +147,13 @@ export function AccountSwitcher({
   const [, noteWaitsChanged] = useState(0);
   useEffect(() => onRefusedLoginsChanged(() => noteWaitsChanged((count) => count + 1)), []);
   const waiting = siblingWaits(activeAccountId);
+  // "All accounts", the folders of every account as one, is the first choice
+  // of the default layout's menu when they can be merged. Picking an account
+  // goes back to its own folders, the open one included.
+  const allAccountsReachable = useAllAccountsReachable() && !mvPopover;
+  const allAccountsShown = useEmailStore((s) => isAllAccountsMailbox(s.selectedMailbox) && !s.selectedKeyword);
+  const allAccountsOn = allAccountsReachable && allAccountsShown;
+  const runMailCommand = useMailCommand();
 
   const updatePosition = useCallback(() => {
     if (!buttonRef.current) return;
@@ -199,9 +231,19 @@ export function AccountSwitcher({
   }, [open, popoverRef]);
 
   const handleSwitch = async (accountId: string) => {
-    if (accountId === activeAccountId) return;
+    if (accountId === activeAccountId) {
+      if (!allAccountsOn) return;
+      setOpen(false);
+      runMailCommand("account-inbox");
+      return;
+    }
     setOpen(false);
     await switchAccount(accountId);
+  };
+
+  const handleAllAccounts = () => {
+    setOpen(false);
+    runMailCommand("all-inboxes");
   };
 
   const handleAddAccount = () => {
@@ -278,8 +320,8 @@ export function AccountSwitcher({
   // its address under it, so its name stays put when another account is
   // added (settings-14).
   const activeText = activeAccount ? accountRowText(activeAccount, [activeAccount]) : null;
-  const displayName = toUnicodeEmail(activeText?.title || "");
-  const displaySubtitle = toUnicodeEmail(activeText?.subtitle || "");
+  const displayName = allAccountsOn ? t("all_accounts") : toUnicodeEmail(activeText?.title || "");
+  const displaySubtitle = allAccountsOn ? "" : toUnicodeEmail(activeText?.subtitle || "");
   const displayEmail = toUnicodeEmail(activeAccount?.email || activeAccount?.username || "");
 
   // Mountain View leads its popover with the account you are already in - large avatar,
@@ -303,7 +345,8 @@ export function AccountSwitcher({
   const allInboxesUnread = totalInboxUnread(connectedIds, unreadByAccount);
   // What waits in the accounts not on screen: a dot on the avatar says so.
   const othersUnread = totalInboxUnread(connectedIds.filter((id) => id !== activeAccountId), unreadByAccount);
-  const othersUnreadText = othersUnread > 0 ? tUnread("others", { count: othersUnread }) : null;
+  // With every account on screen there are no others to point at.
+  const othersUnreadText = othersUnread > 0 && !allAccountsOn ? tUnread("others", { count: othersUnread }) : null;
 
   return (
     <>
@@ -331,7 +374,11 @@ export function AccountSwitcher({
         {activeAccount ? (
           <>
             <span className="relative flex-shrink-0">
-              <AccountAvatar account={activeAccount} accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              {allAccountsOn ? (
+                <AllAccountsAvatar accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              ) : (
+                <AccountAvatar account={activeAccount} accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              )}
               {othersUnreadText && (
                 <span
                   aria-hidden="true"
@@ -432,8 +479,35 @@ export function AccountSwitcher({
               mvPopover && listedAccounts.length === 0 && "hidden"
             )}
           >
+            {allAccountsReachable && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleAllAccounts}
+                data-testid="all-accounts"
+                className={cn(
+                  "w-full flex items-center gap-3 px-3 py-2.5 text-start transition-colors",
+                  allAccountsOn ? "bg-accent/50" : "hover:bg-muted"
+                )}
+                disabled={allAccountsOn}
+              >
+                <div className="relative flex-shrink-0">
+                  <AllAccountsAvatar accounts={accounts} size="md" />
+                  {allAccountsOn && (
+                    <div className="absolute -bottom-0.5 -end-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
+                      <Check className="w-3 h-3 text-primary-foreground" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 flex items-center gap-1">
+                  <span className="text-sm font-medium truncate">{t("all_accounts")}</span>
+                  <UnreadBadge count={allInboxesUnread} />
+                </div>
+              </button>
+            )}
             {listedAccounts.map((account) => {
-              const isActive = account.id === activeAccountId;
+              // Drawn as the open one only while its own folders are shown.
+              const isActive = account.id === activeAccountId && !allAccountsOn;
               const isDraggable = !account.isDefault && accounts.length > 2;
               const text = accountRowText(account, accounts);
               return (

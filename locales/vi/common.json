@@ -1818,13 +1818,6 @@
         "label": "Bộ chuyển tài khoản ở đầu thanh bên",
         "description": "Hiện bộ chuyển tài khoản phía trên các thư mục và nút Soạn thư hình tròn trên danh sách thư. Tắt tùy chọn này để đặt Soạn thư phía trên các thư mục."
       },
-      "compose_placement": {
-        "label": "Nút Soạn thư",
-        "description": "Vị trí nút Soạn thư trên máy tính. Trên điện thoại, nút luôn nằm trên danh sách thư.",
-        "floating": "Trên danh sách thư",
-        "sidebar": "Đầu thanh thư mục",
-        "rail": "Đầu thanh điều hướng"
-      },
       "show_rail_account_list": {
         "label": "Hiển thị ảnh đại diện tài khoản trên thanh điều hướng",
         "description": "Hiển thị ảnh đại diện từng tài khoản ở cuối thanh điều hướng để chuyển nhanh, cùng nút đăng xuất bên dưới."

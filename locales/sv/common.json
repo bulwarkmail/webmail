@@ -1820,14 +1820,7 @@
       "sidebar_account_switcher": {
         "label": "Kontoväxlare högst upp i sidofältet",
         "description": "Visa kontoväxlaren ovanför mapparna och den runda Skriv-knappen över meddelandelistan. Stäng av detta för att i stället placera Skriv ovanför mapparna."
-      },
-      "compose_placement": {
-        "label": "Skriv-knapp",
-        "description": "Var Skriv-knappen sitter på en dator. Telefoner visar den alltid över meddelandelistan.",
-        "floating": "Över meddelandelistan",
-        "sidebar": "Högst upp i mappsidofältet",
-        "rail": "Högst upp i navigeringsraden"
-      },
+      },
       "show_rail_account_list": {
         "label": "Visa kontots avatarer i navigeringsraden",
         "description": "Visa enskilda kontocirklar längst ner i navigeringsraden för snabbt byte, med en utloggningsknapp nedanför."

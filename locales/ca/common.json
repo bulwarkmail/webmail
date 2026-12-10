@@ -1805,14 +1805,7 @@
       "sidebar_account_switcher": {
         "label": "Selector de comptes a la part superior de la barra lateral",
         "description": "Mostra el selector de comptes damunt de les carpetes i el botó rodó Redacta damunt de la llista de missatges. Desactiveu-ho per posar Redacta damunt de les carpetes."
-      },
-      "compose_placement": {
-        "label": "Botó Redacta",
-        "description": "On és el botó Redacta en un ordinador. Al mòbil sempre és sobre la llista de missatges.",
-        "floating": "Sobre la llista de missatges",
-        "sidebar": "A dalt de la barra de carpetes",
-        "rail": "A dalt de la barra de navegació"
-      },
+      },
       "show_rail_account_list": {
         "label": "Mostra els avatars dels comptes a la barra de navegació",
         "description": "Mostra cercles individuals per a cada compte a la part inferior de la barra de navegació per canviar-hi ràpidament, amb un botó de tancament de sessió a sota."

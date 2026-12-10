@@ -1802,14 +1802,7 @@
       "sidebar_account_switcher": {
         "label": "Seletor de conta no topo da barra lateral",
         "description": "Mostra o seletor de conta acima das pastas e o botão redondo Escrever sobre a lista de mensagens. Desative para colocar Escrever acima das pastas."
-      },
-      "compose_placement": {
-        "label": "Botão Escrever",
-        "description": "Onde fica o botão Escrever no computador. No celular, ele fica sempre sobre a lista de mensagens.",
-        "floating": "Sobre a lista de mensagens",
-        "sidebar": "No topo da barra de pastas",
-        "rail": "No topo da barra de navegação"
-      },
+      },
       "show_rail_account_list": {
         "label": "Mostrar avatares de conta na barra de navegação",
         "description": "Exibir círculos de contas individuais na parte inferior da barra de navegação para troca rápida, com um botão de sair abaixo."
