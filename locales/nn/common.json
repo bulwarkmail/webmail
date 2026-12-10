@@ -3911,6 +3911,7 @@
       "title": "Alt er klart",
       "body": "{appName} er sett opp og klar til bruk.",
       "admin_sign_in": "Logg inn på administrasjonspanelet",
+      "open_admin": "Opne administrasjonspanelet",
       "webmail_login": "Opne innlogginga til nettposten"
     },
     "already": {

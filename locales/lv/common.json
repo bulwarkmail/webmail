@@ -3903,6 +3903,7 @@
       "title": "Viss gatavs",
       "body": "{appName} ir iestatīts un gatavs lietošanai.",
       "admin_sign_in": "Pieteikties administrēšanas panelī",
+      "open_admin": "Atvērt administrēšanas paneli",
       "webmail_login": "Atvērt tīmekļa pasta pieteikšanos"
     },
     "already": {

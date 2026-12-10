@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
-import { initAdminPassword, verifyAdminPassword, updateLastLogin, isAdminEnabled, getAdminMeta } from '@/lib/admin/password';
+import { initAdminPassword, verifyAdminPassword, isAdminEnabled, getAdminMeta } from '@/lib/admin/password';
+import { signInAdmin } from '@/lib/admin/sign-in';
 import { setAdminSessionCookie, clearAdminSessionCookie, requireAdminAuth, getClientIP, isSameOriginRequest, getAdminDeviceId, setAdminDeviceCookie, currentAdminActor } from '@/lib/admin/session';
 import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
@@ -399,10 +400,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
     }
 
-    await setAdminSessionCookie(request);
-    await setAdminDeviceCookie(request);
-    await updateLastLogin();
-    await auditLog('admin.login', {}, ip, { via: 'password' });
+    await signInAdmin(request, ip);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

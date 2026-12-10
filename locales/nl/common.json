@@ -3903,6 +3903,7 @@
       "title": "Alles is klaar",
       "body": "{appName} is ingesteld en klaar voor gebruik.",
       "admin_sign_in": "Aanmelden bij het beheerdashboard",
+      "open_admin": "Beheerdashboard openen",
       "webmail_login": "De webmailaanmelding openen"
     },
     "already": {

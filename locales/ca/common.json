@@ -3903,6 +3903,7 @@
       "title": "Tot a punt",
       "body": "{appName} està configurat i a punt per fer servir.",
       "admin_sign_in": "Inicia la sessió al tauler d’administració",
+      "open_admin": "Obre el tauler d’administració",
       "webmail_login": "Obre l’inici de sessió del correu web"
     },
     "already": {

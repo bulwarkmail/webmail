@@ -3903,6 +3903,7 @@
       "title": "Tout est prêt",
       "body": "{appName} est configuré et prêt à l’emploi.",
       "admin_sign_in": "Se connecter au tableau de bord d’administration",
+      "open_admin": "Ouvrir le tableau de bord d’administration",
       "webmail_login": "Ouvrir la connexion au webmail"
     },
     "already": {

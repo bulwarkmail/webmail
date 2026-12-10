@@ -8,6 +8,8 @@ import { setInitialAdminPassword } from '@/lib/admin/password';
 import { clearSetupToken } from '@/lib/setup/token';
 import { ensureConfigDir, getConfigPath } from '@/lib/admin/paths';
 import { auditLog } from '@/lib/admin/audit';
+import { signInAdmin } from '@/lib/admin/sign-in';
+import { getClientIP } from '@/lib/admin/session';
 import { logger } from '@/lib/logger';
 import { isSharedMode } from '@/lib/shared-store';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
@@ -20,7 +22,8 @@ export const dynamic = 'force-dynamic';
  * Final wizard step. Validates that required config is in place, hashes the
  * admin password, marks setup complete, deletes the setup token (which
  * invalidates the wizard cookie), and optionally drops a `.config-locked`
- * marker so the operator remembers they intended to mount :ro.
+ * marker so the operator remembers they intended to mount :ro. Then signs
+ * the admin in with the new password (`signedIn` in the answer).
  *
  * Body: { adminPassword: string, lockConfig?: boolean }
  */
@@ -103,7 +106,21 @@ export async function POST(request: NextRequest) {
       null,
     );
 
-    const response = NextResponse.json({ ok: true, lockConfig });
+    // 5. Sign the admin in with the password this request just set, the
+    //    way the admin login does, so the dashboard opens without typing it
+    //    again. Setup is finished either way: if this fails, the admin signs
+    //    in on the login page instead.
+    let signedIn = false;
+    try {
+      await signInAdmin(request, getClientIP(request), { method: 'setup' });
+      signedIn = true;
+    } catch (error) {
+      logger.warn('Could not sign the admin in after setup', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+
+    const response = NextResponse.json({ ok: true, lockConfig, signedIn });
     response.cookies.delete(SETUP_COOKIE);
     return response;
   } catch (error) {

@@ -110,6 +110,7 @@ export default function SetupWizardPage() {
   const [config, setConfig] = useState<WizardConfig>(EMPTY_CONFIG);
   const [stepIndex, setStepIndex] = useState(0);
   const [completed, setCompleted] = useState(false);
+  const [adminSignedIn, setAdminSignedIn] = useState(false);
   // Resolved in a post-mount effect, not at render, so the server-rendered
   // HTML (where window is absent) matches the client's first paint and
   // doesn't trip a hydration mismatch.
@@ -216,7 +217,7 @@ export default function SetupWizardPage() {
   }
 
   if (completed) {
-    return <CompletedScreen />;
+    return <CompletedScreen adminSignedIn={adminSignedIn} />;
   }
 
   if (state !== 'bootstrap') {
@@ -277,7 +278,10 @@ export default function SetupWizardPage() {
               }}
               onBack={() => setStepIndex((i) => Math.max(i - 1, 1))}
               // The finished screen stays until the admin picks where to go.
-              onFinish={() => setCompleted(true)}
+              onFinish={(signedIn) => {
+                setAdminSignedIn(signedIn);
+                setCompleted(true);
+              }}
             />
           )}
         </div>
@@ -338,7 +342,7 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
   );
 }
 
-function CompletedScreen() {
+function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
   const t = useTranslations('setup');
   return (
     <CenteredCard>
@@ -352,11 +356,12 @@ function CompletedScreen() {
         </p>
       </div>
       <div className="mt-6 space-y-2">
+        {/* The finish signed the admin in: the dashboard opens without the password. */}
         <a
-          href={`${getPathPrefix()}/admin/login`}
+          href={`${getPathPrefix()}${adminSignedIn ? '/admin' : '/admin/login'}`}
           className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
         >
-          {t('done.admin_sign_in')}
+          {t(adminSignedIn ? 'done.open_admin' : 'done.admin_sign_in')}
         </a>
         <a
           href={`${getPathPrefix()}/`}
@@ -530,7 +535,7 @@ interface StepProps {
   setConfig: React.Dispatch<React.SetStateAction<WizardConfig>>;
   onNext: (step: string, values: Record<string, unknown>) => Promise<void>;
   onBack: () => void;
-  onFinish: () => void;
+  onFinish: (adminSignedIn: boolean) => void;
 }
 
 function StepContent({ stepIndex, config, setConfig, onNext, onBack, onFinish }: StepProps) {
@@ -1368,7 +1373,7 @@ function BrandingAsset({
 
 // ─── Review / finish step ─────────────────────────────────────────────────
 
-function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack: () => void; onFinish: () => void }) {
+function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack: () => void; onFinish: (adminSignedIn: boolean) => void }) {
   const t = useTranslations('setup');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminConfirm, setAdminConfirm] = useState('');
@@ -1400,7 +1405,8 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
         setLocalError(data.error ?? t('errors.finish_failed', { status: res.status }));
         return;
       }
-      onFinish();
+      const data = await res.json().catch(() => ({}));
+      onFinish(data?.signedIn === true);
     } catch (e) {
       setLocalError(humanError(e, t));
     } finally {

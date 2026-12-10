@@ -3903,6 +3903,7 @@
       "title": "一切就緒",
       "body": "{appName} 已設定完成，可以使用了。",
       "admin_sign_in": "登入管理儀表板",
+      "open_admin": "開啟管理儀表板",
       "webmail_login": "開啟網頁郵件登入頁"
     },
     "already": {

@@ -3903,6 +3903,7 @@
       "title": "準備ができました",
       "body": "{appName} の設定が完了し、使用できます。",
       "admin_sign_in": "管理ダッシュボードにサインイン",
+      "open_admin": "管理ダッシュボードを開く",
       "webmail_login": "Web メールのログインを開く"
     },
     "already": {

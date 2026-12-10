@@ -3903,6 +3903,7 @@
       "title": "모두 준비되었어요",
       "body": "{appName}이(가) 설정되어 사용할 준비가 되었어요.",
       "admin_sign_in": "관리 대시보드에 로그인",
+      "open_admin": "관리 대시보드 열기",
       "webmail_login": "웹메일 로그인 열기"
     },
     "already": {

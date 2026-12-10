@@ -3903,6 +3903,7 @@
       "title": "Her şey hazır",
       "body": "{appName} yapılandırıldı ve kullanıma hazır.",
       "admin_sign_in": "Yönetim paneline giriş yapın",
+      "open_admin": "Yönetim panelini aç",
       "webmail_login": "Webmail oturum açma sayfasını açın"
     },
     "already": {

@@ -3903,6 +3903,7 @@
       "title": "Está tudo pronto",
       "body": "O {appName} está configurado e pronto para uso.",
       "admin_sign_in": "Entrar no painel de administração",
+      "open_admin": "Abrir o painel de administração",
       "webmail_login": "Abrir a página de login do webmail"
     },
     "already": {

@@ -3918,6 +3918,7 @@
       "title": "Allt är klart",
       "body": "{appName} är konfigurerat och redo att användas.",
       "admin_sign_in": "Logga in i adminpanelen",
+      "open_admin": "Öppna adminpanelen",
       "webmail_login": "Öppna webmailens inloggning"
     },
     "already": {

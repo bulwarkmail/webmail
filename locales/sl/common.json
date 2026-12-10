@@ -3917,6 +3917,7 @@
       "title": "Vse je pripravljeno",
       "body": "{appName} je nastavljen in pripravljen za uporabo.",
       "admin_sign_in": "Prijava v skrbniško nadzorno ploščo",
+      "open_admin": "Odpri skrbniško nadzorno ploščo",
       "webmail_login": "Odpri prijavo v spletno pošto"
     },
     "already": {

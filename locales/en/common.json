@@ -3903,6 +3903,7 @@
       "title": "You're all set",
       "body": "{appName} is configured and ready to use.",
       "admin_sign_in": "Sign in to the admin dashboard",
+      "open_admin": "Open the admin dashboard",
       "webmail_login": "Open the webmail login"
     },
     "already": {

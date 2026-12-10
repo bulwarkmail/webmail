@@ -3903,6 +3903,7 @@
       "title": "Totul este gata",
       "body": "{appName} este configurat și gata de utilizare.",
       "admin_sign_in": "Conectați-vă la panoul de administrare",
+      "open_admin": "Deschideți panoul de administrare",
       "webmail_login": "Deschideți autentificarea în webmail"
     },
     "already": {
