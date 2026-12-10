@@ -2288,6 +2288,10 @@
         "label": "Slå alltid sammen sitert tekst",
         "description": "Skjuler sitert tekst bak •••, også når det kommer et svar eller en signatur etter den. Når dette er av, slås bare et sitat på slutten av en melding sammen."
       },
+      "show_conversation": {
+        "label": "Vis hele samtalen",
+        "description": "Åpner en melding sammen med de andre meldingene i samtalen. Når dette er av, vises bare meldingen du åpner."
+      },
       "external_content": {
         "label": "Eksternt innhold",
         "description": "Hvordan håndtere bilder og eksternt innhold",

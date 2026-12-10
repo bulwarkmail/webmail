@@ -2288,6 +2288,10 @@
         "label": "Idézett szöveg összecsukása mindig",
         "description": "Az idézett szöveget a ••• mögé rejti akkor is, ha válasz vagy aláírás követi. Kikapcsolva csak az üzenet végén álló idézet csukódik össze."
       },
+      "show_conversation": {
+        "label": "A teljes beszélgetés megjelenítése",
+        "description": "Az üzenetet a beszélgetés többi üzenetével együtt nyitja meg. Kikapcsolva csak a megnyitott üzenet látható."
+      },
       "external_content": {
         "label": "Külső tartalom",
         "description": "Képek és külső tartalmak kezelése",

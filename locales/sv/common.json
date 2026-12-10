@@ -2303,6 +2303,10 @@
         "label": "Komprimera alltid citerad text",
         "description": "Döljer citerad text bakom •••, även när ett svar eller en signatur följer efter den. När det är av komprimeras bara ett citat i slutet av ett meddelande."
       },
+      "show_conversation": {
+        "label": "Visa hela konversationen",
+        "description": "Öppnar ett meddelande tillsammans med de andra meddelandena i konversationen. När det är av visas bara meddelandet du öppnar."
+      },
       "external_content": {
         "label": "Externt innehåll",
         "description": "Hur bilder och externt innehåll ska hanteras",

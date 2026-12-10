@@ -1,7 +1,7 @@
 // mail-p2-6: the phone listed a conversation newest first while every other
 // layout reads it oldest first. It now reads oldest first too, with the
 // newest message (your own reply as well) open at the bottom.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { formatDate } from '@/lib/utils';
 
@@ -10,6 +10,7 @@ vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => ()
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 const { ThreadConversationView } = await import('@/components/email/thread-conversation-view');
+const { useSettingsStore } = await import('@/stores/settings-store');
 
 const mail = (n: number, extra: Record<string, unknown> = {}) => ({
   id: `e${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
@@ -45,6 +46,30 @@ describe('phone conversation order', () => {
       .filter((el) => el.querySelector('[aria-expanded="true"]'))
       .map((el) => el.getAttribute('data-thread-email-id'));
     expect(expanded).toEqual(['e3']);
+  });
+});
+
+// Unread messages open too, unless "Show the whole conversation" is off:
+// then one message is open and the others are rows to open one at a time.
+describe('unread messages of a phone conversation', () => {
+  const expanded = (c: HTMLElement) => [...c.querySelectorAll('[data-thread-email-id]')]
+    .filter((el) => el.querySelector('[aria-expanded="true"]'))
+    .map((el) => el.getAttribute('data-thread-email-id'));
+  const unread = { keywords: {} };
+
+  afterEach(() => {
+    useSettingsStore.setState({ showConversationInReader: true });
+  });
+
+  it('open with the newest one', () => {
+    const { container } = renderView([mail(3), mail(2, unread), mail(1, unread)]);
+    expect(expanded(container)).toEqual(['e1', 'e2', 'e3']);
+  });
+
+  it('stay folded when the reader shows one message', () => {
+    useSettingsStore.setState({ showConversationInReader: false });
+    const { container } = renderView([mail(3), mail(2, unread), mail(1, unread)]);
+    expect(expanded(container)).toEqual(['e3']);
   });
 });
 

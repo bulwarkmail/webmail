@@ -2288,6 +2288,10 @@
         "label": "一律摺疊引用文字",
         "description": "即使引用文字後面還有回覆或簽名，也將其隱藏在 ••• 後面。關閉時，只摺疊郵件結尾的引用。"
       },
+      "show_conversation": {
+        "label": "顯示整個對話",
+        "description": "開啟郵件時一併顯示同一對話中的其他郵件。關閉後，只顯示你開啟的郵件。"
+      },
       "external_content": {
         "label": "外部內容",
         "description": "選擇如何處理圖片與外部內容",

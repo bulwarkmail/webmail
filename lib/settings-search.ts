@@ -271,6 +271,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.mark_read_on_reply.label' },
     { label: 'settings.email_behavior.message_double_click.label', when: 'messagePopouts' },
     { label: 'settings.email_behavior.return_to_list_after_action.label' },
+    { label: 'settings.email_behavior.show_conversation.label' },
     { label: 'settings.reading_page.sections.display' },
     { label: 'settings.email_behavior.message_spacing.label' },
     { label: 'settings.reading_page.plain_text_font_link.label' },

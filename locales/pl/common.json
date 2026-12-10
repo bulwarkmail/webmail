@@ -2285,6 +2285,10 @@
         "label": "Zawsze zwijaj cytowany tekst",
         "description": "Ukrywa cytowany tekst za •••, także gdy następuje po nim odpowiedź lub podpis. Gdy wyłączone, zwijany jest tylko cytat na końcu wiadomości."
       },
+      "show_conversation": {
+        "label": "Pokazuj całą rozmowę",
+        "description": "Otwiera wiadomość razem z pozostałymi wiadomościami z rozmowy. Po wyłączeniu widoczna jest tylko otwarta wiadomość."
+      },
       "external_content": {
         "label": "Treści zewnętrzne",
         "description": "Jak obsługiwać obrazy i treści zewnętrzne",

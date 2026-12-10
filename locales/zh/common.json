@@ -2285,6 +2285,10 @@
         "label": "始终折叠引用文本",
         "description": "即使引用文本后面还有回复或签名，也将其隐藏在 ••• 后面。关闭时，只折叠邮件末尾的引用。"
       },
+      "show_conversation": {
+        "label": "显示整个会话",
+        "description": "打开邮件时一并显示同一会话中的其他邮件。关闭后，只显示你打开的邮件。"
+      },
       "external_content": {
         "label": "外部内容",
         "description": "如何处理图像和外部内容",

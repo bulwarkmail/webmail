@@ -383,7 +383,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   // A message window reads the message in its conversation (mail-p2-5).
   const disableThreading = useSettingsStore((s) => s.disableThreading);
-  const conversationView = !!conversation && !disableThreading;
+  const showConversationInReader = useSettingsStore((s) => s.showConversationInReader);
+  const conversationView = !!conversation && !disableThreading && showConversationInReader;
   const viewConversation = useViewConversation({ enabled: conversationView, email, source: blobSource, onChanged: onMailChanged });
 
   const forwardMessage = useCallback((target: Email) => {

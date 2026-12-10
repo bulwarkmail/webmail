@@ -2285,6 +2285,10 @@
         "label": "Vienmēr sakļaut citēto tekstu",
         "description": "Paslēpj citēto tekstu aiz ••• arī tad, ja tam seko atbilde vai paraksts. Ja izslēgts, tiek sakļauts tikai citāts ziņas beigās."
       },
+      "show_conversation": {
+        "label": "Rādīt visu sarunu",
+        "description": "Atver ziņu kopā ar pārējām sarunas ziņām. Ja izslēgts, tiek rādīta tikai atvērtā ziņa."
+      },
       "external_content": {
         "label": "Ārējais saturs",
         "description": "Kā apstrādāt attēlus un ārējo saturu",

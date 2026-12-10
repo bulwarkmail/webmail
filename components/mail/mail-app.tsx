@@ -596,7 +596,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const composePlacement = useSettingsStore((state) => state.composePlacement);
   // Mountain View reads a thread as one conversation in the viewer, on the
   // phone as on the desktop, so both show the same order and details. (#1224)
-  const mvConversationView = mvShell || mvMobile;
+  // With "Show the whole conversation" off the reader shows the opened
+  // message alone, in every layout.
+  const showConversationInReader = useSettingsStore((state) => state.showConversationInReader);
+  const mvConversationView = (mvShell || mvMobile) && showConversationInReader;
   // Pane hosting (Pro shell). When this app renders inside a Pro pane, the
   // pane publishes its width and id; `isMobile` above is then pane-based,
   // and layout that would use viewport-fixed positioning must scope itself
@@ -917,9 +920,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The default layout reads a thread as one conversation in the reading pane
   // too, as Mountain View does, on every width but a phone's (those keep their
   // own conversation view). The list then has one row per conversation.
-  // "Show emails as individual messages" keeps the single message.
+  // "Show emails as individual messages" keeps the single message, and so
+  // does "Show the whole conversation" off: the list then unfolds a
+  // conversation into its messages.
   const disableThreading = useSettingsStore((s) => s.disableThreading);
-  const paneConversationView = interfaceLayout !== 'mountain-view' && !isMobile && !disableThreading && !isScheduledView;
+  const paneConversationView = interfaceLayout !== 'mountain-view' && !isMobile && !disableThreading && !isScheduledView && showConversationInReader;
   const readerConversationView = mvConversationView || paneConversationView;
   // In an account-scoped scheduled view the visible rows are a filtered subset
   // of the loaded page, so "has more" must reflect that account's own total

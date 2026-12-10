@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ThreadListItem } from '../thread-list-item';
 import { useSettingsStore, DEFAULT_KEYWORDS } from '@/stores/settings-store';
@@ -37,6 +37,7 @@ function renderRow(conversationInReader: boolean) {
   const onEmailSelect = vi.fn();
   const onToggleExpand = vi.fn();
   const onCollapseAllThreads = vi.fn();
+  const onOpenConversation = vi.fn();
   const thread = conversation();
   render(
     <ThreadListItem
@@ -45,17 +46,18 @@ function renderRow(conversationInReader: boolean) {
       onToggleExpand={onToggleExpand}
       onCollapseAllThreads={onCollapseAllThreads}
       onEmailSelect={onEmailSelect}
+      onOpenConversation={onOpenConversation}
       conversationInReader={conversationInReader}
     />,
   );
-  return { onEmailSelect, onToggleExpand, onCollapseAllThreads, thread };
+  return { onEmailSelect, onToggleExpand, onCollapseAllThreads, onOpenConversation, thread };
 }
 
 beforeEach(() => {
   useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
   useSettingsStore.setState({
     emailKeywords: [...DEFAULT_KEYWORDS], showPreview: true, mailLayout: 'split',
-    interfaceLayout: 'default', listColumns: false,
+    interfaceLayout: 'default', listColumns: false, showConversationInReader: true,
   });
   useEmailStore.setState({ selectedEmailKeys: new Set<string>(), selectedMailbox: 'inbox', isUnifiedView: false });
 });
@@ -93,5 +95,43 @@ describe('A conversation row with the conversation in the reading pane', () => {
     expect(screen.getByRole('button', { name: /expand_named/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('row'));
     expect(onToggleExpand).toHaveBeenCalled();
+  });
+});
+
+// Mountain View's reader shows the conversation too, unless "Show the whole
+// conversation" is off: then the list leads to the conversation's messages.
+describe('A Mountain View conversation row', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'focus' });
+  });
+
+  it('opens the newest message, whose reader shows the conversation', () => {
+    const { onEmailSelect, onToggleExpand, thread } = renderRow(false);
+    fireEvent.click(screen.getByRole('row'));
+    expect(onEmailSelect).toHaveBeenCalledWith(thread.latestEmail);
+    expect(onToggleExpand).not.toHaveBeenCalled();
+  });
+
+  it('unfolds in the list as well when the reader shows one message', () => {
+    useSettingsStore.setState({ showConversationInReader: false });
+    const { onEmailSelect, onToggleExpand, thread } = renderRow(false);
+    fireEvent.click(screen.getByRole('row'));
+    expect(onToggleExpand).toHaveBeenCalled();
+    expect(onEmailSelect).toHaveBeenCalledWith(thread.latestEmail);
+  });
+
+  it('opens the reader on the phone, and the conversation view when the reader shows one message', () => {
+    useUIStore.setState({ isMobile: true, isCompact: true, isDesktop: false });
+    const shown = renderRow(false);
+    fireEvent.click(screen.getByRole('row'));
+    expect(shown.onEmailSelect).toHaveBeenCalledWith(shown.thread.latestEmail);
+    expect(shown.onOpenConversation).not.toHaveBeenCalled();
+    cleanup();
+
+    useSettingsStore.setState({ showConversationInReader: false });
+    const alone = renderRow(false);
+    fireEvent.click(screen.getByRole('row'));
+    expect(alone.onOpenConversation).toHaveBeenCalledWith(alone.thread);
+    expect(alone.onEmailSelect).not.toHaveBeenCalled();
   });
 });

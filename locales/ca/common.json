@@ -2288,6 +2288,10 @@
         "label": "Replega sempre el text citat",
         "description": "Amaga el text citat darrere de •••, encara que el segueixi una resposta o una signatura. Si està desactivat, només es replega una citació al final del missatge."
       },
+      "show_conversation": {
+        "label": "Mostra tota la conversa",
+        "description": "Obre un missatge amb la resta de missatges de la conversa. Si està desactivat, només es mostra el missatge que obriu."
+      },
       "external_content": {
         "label": "Contingut extern",
         "description": "Com gestionar les imatges i el contingut extern",

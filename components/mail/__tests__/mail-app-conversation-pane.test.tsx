@@ -146,7 +146,7 @@ const press = (key: string) => act(() => { fireEvent.keyDown(window, { key }); }
 
 describe('The reading pane in the default layout', () => {
   beforeEach(() => {
-    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: false } as never);
+    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: false, showConversationInReader: true } as never);
     client.getThread = vi.fn(async (threadId: string) => ({
       id: threadId, emailIds: threadId === 't-m1' ? ['m0', 'm1'] : [threadId.slice(2)],
     }));
@@ -217,6 +217,41 @@ describe('The reading pane in the default layout', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     expect(reader).toHaveTextContent('no conversation');
     expect(client.getThread).not.toHaveBeenCalled();
+  });
+
+  it('shows the message alone with "Show the whole conversation" off', async () => {
+    useSettingsStore.setState({ showConversationInReader: false } as never);
+    render(<MailApp />);
+    const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
+    expect(reader).toHaveAttribute('data-pane', 'message');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(reader).toHaveTextContent('no conversation');
+    expect(client.getThread).not.toHaveBeenCalled();
+  });
+
+  it('shows the message alone in Mountain View too with it off', async () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'focus' } as never);
+    const { unmount } = render(<MailApp />);
+    const withConversation = await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(withConversation).toHaveTextContent('m0,m1'));
+    unmount();
+    (client.getThread as ReturnType<typeof vi.fn>).mockClear();
+
+    useSettingsStore.setState({ showConversationInReader: false } as never);
+    render(<MailApp />);
+    const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(reader).toHaveTextContent('no conversation');
+    expect(client.getThread).not.toHaveBeenCalled();
+  });
+
+  it('unfolds the conversation in the list with x when the reader shows one message', async () => {
+    useSettingsStore.setState({ showConversationInReader: false } as never);
+    useEmailStore.setState({ expandedThreadIds: new Set(), fetchThreadEmails: vi.fn().mockResolvedValue(undefined) } as never);
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await press('x');
+    expect([...useEmailStore.getState().expandedThreadIds]).toEqual(['t-m1']);
   });
 
   it('does not unfold the conversation in the list with x', async () => {

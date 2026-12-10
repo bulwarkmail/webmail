@@ -1174,6 +1174,11 @@ interface SettingsState extends AccessibilitySettings {
   // signature follows it; off, only a quote at the end starts folded.
   alwaysCollapseQuotes: boolean;
 
+  // Read a message with the rest of its conversation around it. Off, the
+  // reader shows the opened message alone and the list unfolds a conversation
+  // into its messages.
+  showConversationInReader: boolean;
+
   // Render image attachments as thumbnail cards (preview the actual image
   // contents inside the chip) instead of generic file icons.
   attachmentImagePreviewsEnabled: boolean;
@@ -1538,6 +1543,7 @@ const DEFAULT_SETTINGS = {
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,
+  showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
 
   // Sidebar Apps
@@ -2121,6 +2127,7 @@ export const useSettingsStore = create<SettingsState>()(
           sharedSentRecipientSuggestions: state.sharedSentRecipientSuggestions,
           hideInlineImageAttachments: state.hideInlineImageAttachments,
           alwaysCollapseQuotes: state.alwaysCollapseQuotes,
+          showConversationInReader: state.showConversationInReader,
           attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
           sidebarApps: state.sidebarApps,
           keepAppsLoaded: state.keepAppsLoaded,

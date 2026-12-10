@@ -2288,6 +2288,10 @@
         "label": "Vždy zbaliť citovaný text",
         "description": "Skryje citovaný text za •••, aj keď za ním nasleduje odpoveď alebo podpis. Ak je vypnuté, zbalí sa len citácia na konci správy."
       },
+      "show_conversation": {
+        "label": "Zobrazovať celú konverzáciu",
+        "description": "Otvorí správu spolu s ostatnými správami jej konverzácie. Keď je vypnuté, zobrazí sa len správa, ktorú otvoríte."
+      },
       "external_content": {
         "label": "Externý obsah",
         "description": "Ako zaobchádzať s obrázkami a externým obsahom",

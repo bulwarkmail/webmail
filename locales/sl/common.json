@@ -2302,6 +2302,10 @@
         "label": "Citirano besedilo vedno strni",
         "description": "Skrije citirano besedilo za •••, tudi ko mu sledi odgovor ali podpis. Ko je izklopljeno, je strnjen samo citat na koncu sporočila."
       },
+      "show_conversation": {
+        "label": "Prikaži celoten pogovor",
+        "description": "Sporočilo odpre skupaj z drugimi sporočili pogovora. Ko je izklopljeno, je prikazano samo sporočilo, ki ga odprete."
+      },
       "external_content": {
         "label": "Zunanja vsebina",
         "description": "Kako ravnati s slikami in zunanjo vsebino",

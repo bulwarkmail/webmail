@@ -2288,6 +2288,10 @@
         "label": "Ahenda tsiteeritud tekst alati",
         "description": "Peidab tsiteeritud teksti ••• taha ka siis, kui sellele järgneb vastus või allkiri. Kui see on välja lülitatud, ahendatakse ainult kirja lõpus olev tsitaat."
       },
+      "show_conversation": {
+        "label": "Näita kogu vestlust",
+        "description": "Avab kirja koos vestluse teiste kirjadega. Kui see on välja lülitatud, näidatakse ainult avatud kirja."
+      },
       "external_content": {
         "label": "Väline sisu",
         "description": "Kuidas käsitleda pilte ja välist sisu",

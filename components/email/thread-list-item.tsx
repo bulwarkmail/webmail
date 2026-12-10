@@ -1300,6 +1300,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // together.
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
+    // Mountain View's reader shows the conversation around the open message,
+    // unless "Show the whole conversation" is off.
+    const mvReadsConversation = useSettingsStore((state) => state.showConversationInReader);
     const trimmedPreview = cleanMailListPreview(latestEmail.preview);
     const inlinePreview = showPreview && trimmedPreview ? ` ${trimmedPreview}` : '';
     // In a search the matched mail need not be the thread's latest one: show
@@ -1502,13 +1505,14 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       // Mountain View opens the conversation in the reading pane, as Gmail
       // does, rather than unfolding it inside the list. On the phone too: the
       // separate phone thread view would list it newest first. (#1224)
-      if (isMobile && onOpenConversation && !mvMobileRow) {
+      // A reader that shows one message leaves the conversation to that view.
+      if (isMobile && onOpenConversation && !(mvMobileRow && mvReadsConversation)) {
         onOpenConversation(thread);
         return;
       }
 
       // So does the default layout, whose reading pane shows the conversation.
-      if (mvRow || mvMobileRow || conversationInReader) {
+      if (((mvRow || mvMobileRow) && mvReadsConversation) || conversationInReader) {
         // Desktop keeps the ticked rows while the conversation is read (#1231).
         onEmailSelect(latestEmail);
         return;

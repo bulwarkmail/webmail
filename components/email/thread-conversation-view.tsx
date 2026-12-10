@@ -257,7 +257,9 @@ export function ThreadConversationView({
   const scrolledThreadRef = useRef<string | null>(null);
 
   // Auto-expand the newest email (your own reply too) AND all unread emails
-  // when the thread opens.
+  // when the thread opens. With "Show the whole conversation" off only the
+  // newest opens; the others stay rows to open one at a time.
+  const opensUnread = useSettingsStore((state) => state.showConversationInReader);
   useEffect(() => {
     if (ordered.length > 0) {
       const idsToExpand = new Set<string>();
@@ -265,15 +267,17 @@ export function ThreadConversationView({
       if (newestId) idsToExpand.add(newestId);
 
       // Also expand all unread emails
-      ordered.forEach(email => {
-        if (!email.keywords?.$seen && !email.keywords?.$draft) {
-          idsToExpand.add(email.id);
-        }
-      });
+      if (opensUnread) {
+        ordered.forEach(email => {
+          if (!email.keywords?.$seen && !email.keywords?.$draft) {
+            idsToExpand.add(email.id);
+          }
+        });
+      }
 
       setExpandedIds(idsToExpand);
     }
-  }, [ordered, newestId]);
+  }, [ordered, newestId, opensUnread]);
 
   // Once per conversation, show the newest message: it is at the bottom.
   useEffect(() => {

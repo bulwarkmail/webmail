@@ -2285,6 +2285,10 @@
         "label": "Sempre recolher o texto citado",
         "description": "Oculta o texto citado atrás de •••, mesmo quando há uma resposta ou assinatura depois dele. Quando desativado, só uma citação no fim da mensagem é recolhida."
       },
+      "show_conversation": {
+        "label": "Mostrar a conversa inteira",
+        "description": "Abre uma mensagem junto com as outras mensagens da conversa. Quando desativado, só a mensagem que você abre é mostrada."
+      },
       "external_content": {
         "label": "Conteúdo externo",
         "description": "Como lidar com imagens e conteúdo externo",

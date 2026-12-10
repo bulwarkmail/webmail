@@ -2285,6 +2285,10 @@
         "label": "Alıntılanan metni her zaman daralt",
         "description": "Alıntılanan metni, ardından bir yanıt veya imza gelse bile ••• arkasına gizler. Kapalıyken yalnızca iletinin sonundaki alıntı daraltılır."
       },
+      "show_conversation": {
+        "label": "Konuşmanın tamamını göster",
+        "description": "İletiyi, konuşmasındaki diğer iletilerle birlikte açar. Kapalıyken yalnızca açtığınız ileti gösterilir."
+      },
       "external_content": {
         "label": "Harici İçerik",
         "description": "Görsel ve harici içerikle nasıl başa çıkılacağı",

@@ -2285,6 +2285,10 @@
         "label": "Toujours réduire le texte cité",
         "description": "Masque le texte cité derrière •••, même lorsqu'une réponse ou une signature le suit. Si l'option est désactivée, seule une citation en fin de message est réduite."
       },
+      "show_conversation": {
+        "label": "Afficher toute la conversation",
+        "description": "Ouvre un message avec les autres messages de sa conversation. Lorsque cette option est désactivée, seul le message ouvert est affiché."
+      },
       "external_content": {
         "label": "Contenu externe",
         "description": "Comment gérer les images et le contenu externe",

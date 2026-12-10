@@ -2300,6 +2300,10 @@
         "label": "Luôn thu gọn văn bản trích dẫn",
         "description": "Ẩn văn bản trích dẫn sau ••• ngay cả khi có câu trả lời hoặc chữ ký ở phía sau. Khi tắt, chỉ phần trích dẫn ở cuối thư được thu gọn."
       },
+      "show_conversation": {
+        "label": "Hiển thị toàn bộ cuộc trò chuyện",
+        "description": "Mở thư cùng với các thư khác trong cuộc trò chuyện. Khi tắt, chỉ thư bạn mở được hiển thị."
+      },
       "external_content": {
         "label": "Nội dung bên ngoài",
         "description": "Cách xử lý hình ảnh và nội dung bên ngoài",

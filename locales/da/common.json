@@ -2288,6 +2288,10 @@
         "label": "Fold altid citeret tekst sammen",
         "description": "Skjuler citeret tekst bag •••, også når der følger et svar eller en signatur efter den. Når indstillingen er slået fra, foldes kun et citat i slutningen af en besked sammen."
       },
+      "show_conversation": {
+        "label": "Vis hele samtalen",
+        "description": "Åbner en besked sammen med de andre beskeder i samtalen. Når det er slået fra, vises kun den besked, du åbner."
+      },
       "external_content": {
         "label": "Eksternt indhold",
         "description": "Hvordan billeder og eksternt indhold håndteres",

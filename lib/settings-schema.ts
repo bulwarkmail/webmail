@@ -264,6 +264,7 @@ const ENTRIES: SettingSchemaEntry[] = [
   choice('messageSpacing', 'reading', `${EB}message_spacing.label`, opts(`${EB}message_spacing.`, ['auto', 'always', 'edge'])),
   bool('emailAlwaysLightMode', 'reading', `${EB}always_light_mode.label`),
   bool('alwaysCollapseQuotes', 'reading', `${EB}always_collapse_quotes.label`),
+  bool('showConversationInReader', 'reading', `${EB}show_conversation.label`),
   choice('mailAttachmentAction', 'reading', `${EB}attachment_click_action.label`,
     opts(`${EB}attachment_click_action.`, ['preview', 'download'])),
   bool('attachmentImagePreviewsEnabled', 'reading', `${EB}attachment_image_previews.label`),
