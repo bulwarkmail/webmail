@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Book, BookPlus, MoreVertical, Pencil, Star, Tag, Trash2, CursorText, Share } from "@/components/icons";
+import { Book, MoreVertical, Pencil, Star, Tag, Trash2, CursorText, Share } from "@/components/icons";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
@@ -357,7 +357,7 @@ export function AddressBookManagementSettings() {
             onClick={() => setCreating(true)}
             className="flex items-center gap-2 py-2.5 px-3 w-full rounded-md border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
-            <BookPlus className="w-4 h-4 flex-shrink-0" />
+            <Book className="w-4 h-4 flex-shrink-0" />
             {t("create")}
           </button>
         )}

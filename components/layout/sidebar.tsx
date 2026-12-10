@@ -28,7 +28,7 @@ import {
   RotateCcw,
   Tag,
   FlaskConical,
-  PlayCircle,
+  Play,
   Loader2,
   NotebookPen,
   PenSquare,
@@ -1472,7 +1472,7 @@ function DemoBanner({ ruled }: { ruled: boolean }) {
       <FlaskConical className="w-4 h-4 flex-shrink-0" />
       <span className="flex-1 truncate">{t("demo_banner")}</span>
       <IconButton label={t("demo_tour")} onClick={handleStartTour} className={buttonClass}>
-        <PlayCircle className="w-3.5 h-3.5" />
+        <Play className="w-3.5 h-3.5" />
       </IconButton>
       <IconButton label={t("demo_reset")} onClick={handleReset} disabled={isResetting} className={buttonClass}>
         {isResetting ? (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload, Loader2, SwatchBook, Lock, Store, Power, PowerOff } from '@/components/icons';
+import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
 import type { ColorMode, SettingsPolicy, ThemePolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -309,7 +309,7 @@ export function ThemesPage() {
                     <Power className="h-3.5 w-3.5" /> Enable all
                   </Button>
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => setAll(false)}>
-                    <PowerOff className="h-3.5 w-3.5" /> Disable all
+                    <Power className="h-3.5 w-3.5" /> Disable all
                   </Button>
                 </div>
               )}

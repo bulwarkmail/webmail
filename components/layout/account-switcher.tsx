@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, LogOut, Mails, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
+import { Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -416,7 +416,7 @@ export function AccountSwitcher({
                   allInboxesSelected ? "bg-accent/50 font-medium" : "hover:bg-muted"
                 )}
               >
-                <Mails className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                <Inbox className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                 <span className="truncate">{t("unified_inbox")}</span>
                 <UnreadBadge count={allInboxesUnread} />
               </button>

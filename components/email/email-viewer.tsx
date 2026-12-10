@@ -124,7 +124,7 @@ import {
   FolderInput,
   Sun,
   Moon,
-  PlayCircle,
+  Play,
   CalendarClock,
   CalendarX,
   Maximize2,
@@ -4705,7 +4705,7 @@ export function EmailViewer({
                 onClick={startTour}
                 className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
               >
-                <PlayCircle className="w-4 h-4" />
+                <Play className="w-4 h-4" />
                 {tWelcome('start_tour')}
               </button>
               <p className="text-xs text-muted-foreground mt-2">{tDemoWelcome('hint')}</p>

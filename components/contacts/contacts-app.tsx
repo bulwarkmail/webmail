@@ -6,7 +6,7 @@ import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "rea
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { ArrowLeft, Users, Plus, UserPlus, Upload, BookPlus, Printer, Merge, UsersPlus, Lock } from "@/components/icons";
+import { ArrowLeft, Users, Plus, UserPlus, Upload, Book, Printer, Merge, UsersPlus, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1091,7 +1091,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
     { id: "import", label: t("import.title"), icon: Upload, run: () => setShowImportDialog(true) },
     { id: "find-duplicates", label: tMerge("find_duplicates"), icon: Merge, run: () => guard(() => setView("duplicates"))() },
     { id: "new-group", label: t("groups.create"), icon: UsersPlus, run: () => guard(handleCreateGroup)() },
-    { id: "new-address-book", label: t("address_books.create"), icon: BookPlus, run: () => setCreatingAddressBook(true), when: () => !!client },
+    { id: "new-address-book", label: t("address_books.create"), icon: Book, run: () => setCreatingAddressBook(true), when: () => !!client },
   ], contactsEnabled);
 
   const handleBulkAddToGroupConfirm = async (groupId: string) => {
