@@ -1,5 +1,6 @@
 import type { IJMAPClient, KeywordDiscoveryResult, KeywordMigration } from '@/lib/jmap/client-interface';
 import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from '@/lib/jmap/types';
+import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
 import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
 import type { AnyRights, ShareKind } from '@/lib/jmap/share-rights';
@@ -513,7 +514,7 @@ export class DemoJMAPClient implements IJMAPClient {
       unreadThreads: 0,
       parentId,
       isSubscribed: true,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
+      myRights: { ...DEFAULT_MAILBOX_RIGHTS },
     };
     this.data.mailboxes.push(mb);
     return mb;
@@ -942,7 +943,7 @@ export class DemoJMAPClient implements IJMAPClient {
     const existing = folders.find((m) => m.name === name && !m.role && !m.parentId);
     if (existing) return existing.id;
     const id = generateDemoId('mailbox');
-    folders.push({ id, name, sortOrder: 90, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: false, myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true } });
+    folders.push({ id, name, sortOrder: 90, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: false, myRights: { ...DEFAULT_MAILBOX_RIGHTS } });
     return id;
   }
 

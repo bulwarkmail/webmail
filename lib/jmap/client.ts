@@ -14,12 +14,13 @@ import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeFilter, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { SieveScript, SieveCapabilities } from "./sieve-types";
+import { DEFAULT_MAILBOX_RIGHTS } from "./types";
 import type { BlobBatch, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
 import { textConditions, textFilter } from "./search-utils";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
 import { batched, batchedBySize, itemsPerRequest } from "./request-limits";
-import { keywordPointer, pointerToken } from "./patch-pointer";
+import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
 import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
 import { normalizeCalendarEventLike, normalizeStalwartPropertyNames, parseDurationSeconds } from "@/lib/calendar-event-normalization";
@@ -69,7 +70,7 @@ import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
-import { isThreadingMessageId } from "@/lib/email-threading";
+import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { HiddenFolderRegistry, splitHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 
@@ -165,18 +166,6 @@ function absoluteOrigin(url: string | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Parse a recipient string that may be "Name <email>" or bare "email" into
- * { name?, email }. The display name is unquoted and stripped of any address
- * it carries inline: JMAP takes the name and the address as separate fields,
- * so leaving the quoting or a second copy of the address in there makes the
- * server emit an invalid To/Cc mailbox, which it then re-parses into a
- * malformed envelope recipient (#672).
- */
-function parseRecipientString(s: string): { name?: string; email: string } {
-  return splitMailbox(s);
 }
 
 /**
@@ -464,18 +453,6 @@ export interface CalendarSetError {
   description?: string;
 }
 
-const DEFAULT_MAILBOX_RIGHTS = {
-  mayReadItems: true,
-  mayAddItems: true,
-  mayRemoveItems: true,
-  maySetSeen: true,
-  maySetKeywords: true,
-  mayCreateChild: true,
-  mayRename: true,
-  mayDelete: true,
-  maySubmit: true,
-} as const;
-
 const EMAIL_LIST_PROPERTIES = [
   "id",
   "threadId",
@@ -668,24 +645,6 @@ const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 const DIRECTORY_QUERIES_OFF = "The administrator has disabled directory queries.";
 
 /**
- * Detect whether a calendar object returned by the server is actually a
- * task (VTODO) rather than an event (VEVENT).  CalDAV clients like
- * Thunderbird create VTODOs that Stalwart exposes through the
- * CalendarEvent endpoints without a reliable `@type` discriminator.
- */
-function isTaskObject(obj: { '@type'?: string; progress?: unknown; due?: unknown; percentComplete?: unknown }): boolean {
-  const type = obj['@type'];
-  if (typeof type === 'string' && type.toLowerCase() === 'task') return true;
-  // CalDAV-created tasks may lack @type='Task' - detect by task-specific fields
-  if (type !== 'Event' && (
-    ('progress' in obj && typeof obj.progress === 'string') ||
-    ('due' in obj && obj.due != null) ||
-    ('percentComplete' in obj)
-  )) return true;
-  return false;
-}
-
-/**
  * Whether a calendar method error means the account grants this user no
  * calendar access at all - the expected answer from a shared account the
  * fan-out probed on suspicion (see getCalendarCapableAccountIds). Stalwart
@@ -751,7 +710,7 @@ const OVERRIDE_PROPERTIES = ['id', 'recurrenceOverrides'] as const;
 
 // getCalendarEvents' callers (import de-duplication, clearing a calendar,
 // iCal subscription refresh) match events by uid and calendar only; the task
-// keys let isTaskObject keep tasks out.
+// keys let isTaskLikeObject keep tasks out.
 const CALENDAR_EVENT_IDENTITY_PROPERTIES = [
   'id',
   '@type',
@@ -1040,7 +999,7 @@ function draftThreadCalls(accountId: string): JmapMethodCall[] {
   return [
     ["Email/query", {
       accountId,
-      filter: { hasKeyword: "$draft" },
+      filter: { hasKeyword: KEYWORD_DRAFT },
       sort: [{ property: "receivedAt", isAscending: false }],
       limit: DRAFT_THREADS_LIMIT,
     }, "draftIds"],
@@ -1446,12 +1405,6 @@ export function isSmimeEmail(email: Pick<Email, 'bodyStructure' | 'attachments'>
     && (root.subParts ?? []).some((sub) => PKCS7_SIGNATURE.has(mediaType(sub.type)));
 }
 
-// JMAP RFC 8621 stores Message-IDs without angle brackets. Strip any that
-// snuck in (e.g. when echoing values that originated from RFC 5322 headers).
-function stripMessageIdBrackets(id: string): string {
-  return id.trim().replace(/^<+/, '').replace(/>+$/, '').trim();
-}
-
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 /**
@@ -1517,21 +1470,12 @@ function buildInCalendarFilter(calendarIds: string[]): Record<string, unknown> {
   };
 }
 
-// Some servers (notably Stalwart) return Identity.name in RFC 5322 mailbox
-// form: `Display Name <addr@example.com>`. Re-emitting that as the JMAP
-// from.name field produces a doubled From header (`"Name <addr>" <addr>`)
-// whose display-name is invalid per RFC 5322 §3.4 and gets rejected by the
-// submission validator - the email then sits forever in Drafts.
-function sanitizeIdentityDisplayName(name: string | undefined | null): string {
-  return sanitizeDisplayName(name);
-}
-
 function normalizeEnvelopeRecipients(recipients?: Array<string | EmailAddress>): Array<{ email: string }> {
   // The JMAP envelope rcptTo/mailFrom take a bare addr-spec, not an RFC 5322
   // mailbox. `to`/`cc`/`bcc` may arrive as "Name <addr>"; strip the display
   // name or the submission validator rejects the whole envelope (#…).
   return (recipients || [])
-    .map((recipient) => typeof recipient === 'string' ? parseRecipientString(recipient).email : recipient.email)
+    .map((recipient) => typeof recipient === 'string' ? splitMailbox(recipient).email : recipient.email)
     .map((email) => email.trim())
     .filter(Boolean)
     .map((email) => ({ email }));
@@ -3160,7 +3104,7 @@ export class JMAPClient implements IJMAPClient {
   /** The probe's three calls (see resolveKeywordSortPolarity). */
   private keywordSortProbeCalls(accountId: string): JmapMethodCall[] {
     const sortFor = (isAscending: boolean) => [
-      { property: "hasKeyword", keyword: "$seen", isAscending },
+      { property: "hasKeyword", keyword: KEYWORD_SEEN, isAscending },
       { property: "receivedAt", isAscending: false },
     ];
     return [
@@ -3195,7 +3139,7 @@ export class JMAPClient implements IJMAPClient {
     if (!first || first.id !== ascIds[0]) return null;
     // Ascending put a $seen message first: the server sorts has-keyword first
     // on isAscending: true, the inverse of the RFC's false < true reading.
-    return first.keywords?.$seen ? "inverted" : "rfc";
+    return first.keywords?.[KEYWORD_SEEN] ? "inverted" : "rfc";
   }
 
   /**
@@ -3443,7 +3387,7 @@ export class JMAPClient implements IJMAPClient {
               operator: "AND",
               conditions: [
                 { hasKeyword: keyword },
-                { notKeyword: "$seen" },
+                { notKeyword: KEYWORD_SEEN },
                 ...exclusion,
               ],
             },
@@ -3680,7 +3624,7 @@ export class JMAPClient implements IJMAPClient {
         const methodCalls: JmapMethodCall[] = batch.map((tab, i) => {
           const conditions: Record<string, unknown>[] = [
             { inMailbox: mailboxId },
-            { notKeyword: "$seen" },
+            { notKeyword: KEYWORD_SEEN },
           ];
           if (tab.filter) conditions.push(tab.filter);
           return ["Email/query", {
@@ -3777,7 +3721,7 @@ export class JMAPClient implements IJMAPClient {
       blobId,
       threadId: '',
       mailboxIds: {},
-      keywords: { $seen: true },
+      keywords: { [KEYWORD_SEEN]: true },
       receivedAt: parsed.sentAt || new Date().toISOString(),
       hasAttachment: !!parsed.hasAttachment,
       size: parsed.size ?? 0,
@@ -3957,7 +3901,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: targetAccountId,
         update: {
           [emailId]: {
-            "keywords/$seen": read ? true : null,
+            [keywordPointer(KEYWORD_SEEN)]: read ? true : null,
           },
         },
       }, "0"],
@@ -3972,7 +3916,7 @@ export class JMAPClient implements IJMAPClient {
     const responses: JmapResponse[] = [];
     let requestError: unknown;
     for (const batch of batches) {
-      const updates = Object.fromEntries(batch.map(id => [id, { "keywords/$seen": read ? true : null }]));
+      const updates = Object.fromEntries(batch.map(id => [id, { [keywordPointer(KEYWORD_SEEN)]: read ? true : null }]));
       try {
         responses.push(await this.request([
           ["Email/set", { accountId: accountId || this.accountId, update: updates }, "0"],
@@ -3991,7 +3935,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: accountId || this.accountId,
         update: {
           [emailId]: {
-            "keywords/$flagged": starred ? true : null,
+            [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null,
           },
         },
       }, "0"],
@@ -4271,7 +4215,7 @@ export class JMAPClient implements IJMAPClient {
   async moveToTrash(emailId: string, trashMailboxId: string, accountId?: string, markAsRead?: boolean): Promise<void> {
     const targetAccountId = accountId || this.accountId;
     const patch: Record<string, unknown> = { mailboxIds: { [trashMailboxId]: true } };
-    if (markAsRead) patch["keywords/$seen"] = true;
+    if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
     const response = await this.request([
       ["Email/set", {
         accountId: targetAccountId,
@@ -4331,7 +4275,7 @@ export class JMAPClient implements IJMAPClient {
 
     const buildPatch = () => {
       const patch: Record<string, unknown> = { mailboxIds: { [toMailboxId]: true } };
-      if (markAsRead) patch["keywords/$seen"] = true;
+      if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
       return patch;
     };
     // A refused batch doesn't stop the others, and the error names every
@@ -4582,7 +4526,7 @@ export class JMAPClient implements IJMAPClient {
     for (const batch of batched(emails, this.getMaxObjectsInSet())) {
       const update = Object.fromEntries(batch.map(email => [email.id, {
         mailboxIds: email.mailboxIds,
-        ...(email.seen === undefined ? {} : { 'keywords/$seen': email.seen ? true : null }),
+        ...(email.seen === undefined ? {} : { [keywordPointer(KEYWORD_SEEN)]: email.seen ? true : null }),
       }]));
       const response = await this.request([
         ["Email/set", { accountId: accountId || this.accountId, update }, "0"],
@@ -4668,7 +4612,7 @@ export class JMAPClient implements IJMAPClient {
     const targetAccountId = accountId || this.accountId;
     const batchSize = Math.min(500, this.getMaxObjectsInGet(), this.getMaxObjectsInSet());
     const patch: Record<string, unknown> = { mailboxIds: { [toMailboxId]: true } };
-    if (markAsRead) patch["keywords/$seen"] = true;
+    if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
     const movedIds: string[] = [];
     const notMoved: Record<string, JmapErrorInfo> = {};
     let refusal: unknown;
@@ -4749,7 +4693,7 @@ export class JMAPClient implements IJMAPClient {
             operator: "AND",
             conditions: [
               { inMailbox: mailboxId },
-              { notKeyword: "$seen" },
+              { notKeyword: KEYWORD_SEEN },
             ],
           },
           limit: pageSize,
@@ -4760,7 +4704,7 @@ export class JMAPClient implements IJMAPClient {
       if (ids.length === 0) break;
 
       const updates = Object.fromEntries(
-        ids.map((id) => [id, { "keywords/$seen": true }])
+        ids.map((id) => [id, { [keywordPointer(KEYWORD_SEEN)]: true }])
       );
 
       // A refused update leaves the ids unread, and the next query would
@@ -4789,7 +4733,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Email/query", {
           accountId: targetAccountId,
-          filter: { notKeyword: "$seen" },
+          filter: { notKeyword: KEYWORD_SEEN },
           limit: pageSize,
           position,
         }, "0"],
@@ -4818,7 +4762,7 @@ export class JMAPClient implements IJMAPClient {
 
       if (targetIds.length > 0) {
         const updates = Object.fromEntries(
-          targetIds.map((id) => [id, { "keywords/$seen": true }])
+          targetIds.map((id) => [id, { [keywordPointer(KEYWORD_SEEN)]: true }])
         );
         const setResponse = await this.request([
           ["Email/set", { accountId: targetAccountId, update: updates }, "0"],
@@ -4864,7 +4808,7 @@ export class JMAPClient implements IJMAPClient {
       "keywords/$junk": true,
       "keywords/$notjunk": null,
     };
-    if (markAsRead) patch["keywords/$seen"] = true;
+    if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
     for (const keyword of keywords ?? []) patch[`keywords/${keyword}`] = true;
 
     const response = await this.request([
@@ -5452,7 +5396,7 @@ export class JMAPClient implements IJMAPClient {
       const identityResult = resultOf(answerAt(response), "Identity/get");
       if (identityResult) {
         const list = (identityResult.list || []) as Identity[];
-        return list.map((id) => ({ ...id, name: sanitizeIdentityDisplayName(id.name) }));
+        return list.map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
       }
 
       return [];
@@ -5686,7 +5630,7 @@ export class JMAPClient implements IJMAPClient {
       [header: `header:${string}`]: string;
     }
 
-    const sanitizedFromName = sanitizeIdentityDisplayName(fromName);
+    const sanitizedFromName = sanitizeDisplayName(fromName);
     // A reply draft keeps its thread: re-opened or re-sent after Undo, it has
     // nothing else to rebuild In-Reply-To / References from. An id with white
     // space or a control character in it is dropped (isThreadingMessageId).
@@ -5695,16 +5639,16 @@ export class JMAPClient implements IJMAPClient {
     const emailData: EmailDraft = {
       // Fixed here: when the connection breaks on the way, this is how the
       // device later finds out whether the server took the draft after all.
-      messageId: [generateMessageId(parseRecipientString(fromEmail || this.username).email)],
+      messageId: [generateMessageId(splitMailbox(fromEmail || this.username).email)],
       from: [{ ...(sanitizedFromName ? { name: sanitizedFromName } : {}), email: fromEmail || this.username }],
       // "Name <addr>" must be split into the two JMAP fields: storing the whole
       // mailbox as the address makes the server treat the display name as part
       // of the addr-spec, and the draft goes out to `Name<addr` (#672).
-      to: to.map(parseRecipientString),
-      cc: cc?.length ? cc.map(parseRecipientString) : undefined,
-      bcc: bcc?.length ? bcc.map(parseRecipientString) : undefined,
+      to: to.map((recipient) => splitMailbox(recipient)),
+      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
+      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
       subject,
-      keywords: { ...outgoingKeywordMap(options?.keywords), "$seen": true, "$draft": true },
+      keywords: { ...outgoingKeywordMap(options?.keywords), [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
       mailboxIds: { [draftsMailbox.id]: true },
       bodyValues: htmlBody
         ? { "text": { value: body }, "html": { value: htmlBody } }
@@ -5865,7 +5809,7 @@ export class JMAPClient implements IJMAPClient {
       throw new Error('No drafts mailbox found');
     }
 
-    const requestedMailFrom = envelopeMailFrom ? parseRecipientString(envelopeMailFrom).email : undefined;
+    const requestedMailFrom = envelopeMailFrom ? splitMailbox(envelopeMailFrom).email : undefined;
     let finalIdentityId = identityId;
     let identityReplyTo: EmailAddress[] | undefined;
     let identityEmail: string | undefined;
@@ -5914,7 +5858,7 @@ export class JMAPClient implements IJMAPClient {
           if (!matchingIdentity && fromEmail) {
             // A sub-addressed From or one covered by a wildcard identity, the
             // other ways resolveSendAccountId picks an account.
-            const from = parseRecipientString(fromEmail).email.toLowerCase();
+            const from = splitMailbox(fromEmail).email.toLowerCase();
             matchingIdentity = identities.find((id) => identityEmailIsSubAddressOf(id.email, from))
               ?? identities.find((id) => identityEmailIsWildcardFor(id.email, from));
           }
@@ -5931,13 +5875,13 @@ export class JMAPClient implements IJMAPClient {
     // server would refuse the message only after it was saved and submitted.
     const concreteIdentityEmail = identityEmail && !identityEmail.includes('*') ? identityEmail : undefined;
     const senderEmail = fromEmail || concreteIdentityEmail || this.username;
-    if (!parseRecipientString(senderEmail).email.includes('@')) {
+    if (!splitMailbox(senderEmail).email.includes('@')) {
       throw new Error('No sender address could be found for this message. Reload the page and try again.');
     }
     // The MAIL FROM the server derives from the identity when the envelope is
     // omitted. A wildcard identity (RFC 8621 §6, "*@example.com") names no
     // concrete address, so the header From stands in for it.
-    const identityMailFrom = concreteIdentityEmail ?? parseRecipientString(senderEmail).email;
+    const identityMailFrom = concreteIdentityEmail ?? splitMailbox(senderEmail).email;
 
     // Per RFC 8621 §4.1.2.3 inReplyTo/references are arrays of bare msg-ids
     // (no angle brackets). Stalwart may return them either way, so normalize.
@@ -5946,23 +5890,23 @@ export class JMAPClient implements IJMAPClient {
     const normalizedInReplyTo = inReplyTo?.map(stripMessageIdBrackets).filter(isThreadingMessageId);
     const normalizedReferences = references?.map(stripMessageIdBrackets).filter(isThreadingMessageId);
 
-    const sanitizedFromName = sanitizeIdentityDisplayName(fromEmail ? fromName : fromName || identityName);
+    const sanitizedFromName = sanitizeDisplayName(fromEmail ? fromName : fromName || identityName);
     // Always create a new email with the final body content
     const emailCreate: Record<string, unknown> = {
       from: [{ ...(sanitizedFromName ? { name: sanitizedFromName } : {}), email: senderEmail }],
       replyTo: identityReplyTo?.length ? identityReplyTo : undefined,
-      to: to.map(parseRecipientString),
+      to: to.map((recipient) => splitMailbox(recipient)),
       // RFC 5322 §3.6.3: To/Cc carry an address-list (non-empty). Sending
       // cc:[] makes the server emit a literal `Cc:` header with no addresses,
       // which is malformed and a spam signal. Omit the field when empty.
-      cc: cc?.length ? cc.map(parseRecipientString) : undefined,
-      bcc: bcc?.length ? bcc.map(parseRecipientString) : undefined,
+      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
+      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
       subject,
       messageId: [options?.messageId ?? generateMessageId(senderEmail)],
       inReplyTo: normalizedInReplyTo?.length ? normalizedInReplyTo : undefined,
       references: normalizedReferences?.length ? normalizedReferences : undefined,
       // Plugins' keywords first, so none can stand in for the host's own.
-      keywords: { ...outgoingKeywordMap(options?.keywords), "$seen": true, "$draft": true },
+      keywords: { ...outgoingKeywordMap(options?.keywords), [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
       mailboxIds: { [draftsMailbox.id]: true },
     };
 
@@ -6012,7 +5956,7 @@ export class JMAPClient implements IJMAPClient {
     const onSuccessUpdateEmail = {
       "#1": {
         ...mailboxIdsReplacement(sentMailbox.id),
-        "keywords/$draft": null,
+        [keywordPointer(KEYWORD_DRAFT)]: null,
       },
     };
     // Without a Sent copy the copy goes once the submission is made.
@@ -6421,7 +6365,7 @@ export class JMAPClient implements IJMAPClient {
       to: message.to,
       subject: message.subject,
       messageId: [generateMessageId(message.from.email)],
-      keywords: { "$seen": true, "$draft": true },
+      keywords: { [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
       mailboxIds: { [message.mailboxes.drafts.id]: true },
       bodyStructure: {
         // RFC 6047 §3 requires multipart/mixed when a text/calendar part is present.
@@ -6453,7 +6397,7 @@ export class JMAPClient implements IJMAPClient {
         onSuccessUpdateEmail: {
           "#sub-1": {
             ...mailboxIdsReplacement(message.mailboxes.sent.id),
-            "keywords/$draft": null,
+            [keywordPointer(KEYWORD_DRAFT)]: null,
           },
         },
       }, "1"],
@@ -6815,7 +6759,7 @@ export class JMAPClient implements IJMAPClient {
       ["Email/import", {
         accountId: targetAccountId,
         emails: {
-          [creationId]: { blobId, mailboxIds, keywords: keywords || { "$seen": true } },
+          [creationId]: { blobId, mailboxIds, keywords: keywords || { [KEYWORD_SEEN]: true } },
         },
       }, "0"],
     ]);
@@ -6871,7 +6815,7 @@ export class JMAPClient implements IJMAPClient {
     const emailId = await this.importEmail(
       blobId,
       { [targetMailbox.id]: true },
-      { "$seen": true },
+      { [KEYWORD_SEEN]: true },
       targetAccountId
     );
     if (!emailId) throw new Error('MDN import failed');
@@ -7298,7 +7242,7 @@ export class JMAPClient implements IJMAPClient {
    */
   async resolveSendAccountId(fromEmail?: string): Promise<string> {
     if (!fromEmail) return this.accountId;
-    const from = parseRecipientString(fromEmail).email.toLowerCase();
+    const from = splitMailbox(fromEmail).email.toLowerCase();
     const named = Object.keys(this.accounts).find(id => this.accounts[id]?.name?.toLowerCase() === from);
     if (named) return named;
 
@@ -9630,7 +9574,7 @@ export class JMAPClient implements IJMAPClient {
 
     const allEvents = await this.fetchCalendarEventsById(accountId, ids, CALENDAR_EVENT_IDENTITY_PROPERTIES, { timeZone });
     return (allEvents as unknown as CalendarEvent[])
-      .filter((event) => !isTaskObject(event))
+      .filter((event) => !isTaskLikeObject(event as unknown as ScannedCalendarObject))
       .map((event) => normalizeCalendarEventLike(event));
   }
 
@@ -9932,7 +9876,7 @@ export class JMAPClient implements IJMAPClient {
       timeZone,
     });
     const normalized = (allEvents as unknown as CalendarEvent[])
-      .filter((event) => !isTaskObject(event))
+      .filter((event) => !isTaskLikeObject(event as unknown as ScannedCalendarObject))
       .map((event) => normalizeCalendarEventLike(event));
     const filtered = expandRecurrences
       ? await this.hydrateExpandedOccurrences(normalized, accountId, timeZone)
@@ -12478,7 +12422,7 @@ export class JMAPClient implements IJMAPClient {
           'smime-import': {
             blobId,
             mailboxIds,
-            keywords: keywords ?? { '$seen': true },
+            keywords: keywords ?? { [KEYWORD_SEEN]: true },
             ...(receivedAt ? { receivedAt } : {}),
           },
         },
@@ -12588,7 +12532,7 @@ export class JMAPClient implements IJMAPClient {
           'raw-import': {
             blobId,
             mailboxIds: { [importMailboxId]: true },
-            keywords: draftMailboxId ? { '$seen': true, '$draft': true } : { '$seen': true },
+            keywords: draftMailboxId ? { [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true } : { [KEYWORD_SEEN]: true },
           },
         },
       }, '0'],
@@ -12607,7 +12551,7 @@ export class JMAPClient implements IJMAPClient {
           onSuccessUpdateEmail: {
             '#raw-submit': {
               ...mailboxIdsReplacement(sentMailboxId),
-              'keywords/$draft': null,
+              [keywordPointer(KEYWORD_DRAFT)]: null,
             },
           },
         } : {}),
@@ -12665,7 +12609,7 @@ export class JMAPClient implements IJMAPClient {
           'temp-submit': {
             blobId,
             mailboxIds: { [draftsMailbox.id]: true },
-            keywords: { '$draft': true },
+            keywords: { [KEYWORD_DRAFT]: true },
           },
         },
       }, '0'],
@@ -13025,7 +12969,7 @@ export class JMAPClient implements IJMAPClient {
               onSuccessUpdateEmail: {
                 '#replacement': {
                   ...mailboxIdsReplacement(sentMailbox.id),
-                  'keywords/$draft': null,
+                  [keywordPointer(KEYWORD_DRAFT)]: null,
                 },
               },
             } : {}),
@@ -13142,8 +13086,8 @@ export class JMAPClient implements IJMAPClient {
   async restoreEmailToDraft(emailId: string, draftMailboxId: string, _sentMailboxId?: string, accountId?: string): Promise<void> {
     const update: Record<string, unknown> = {
       ...mailboxIdsReplacement(draftMailboxId),
-      'keywords/$draft': true,
-      'keywords/$seen': true,
+      [keywordPointer(KEYWORD_DRAFT)]: true,
+      [keywordPointer(KEYWORD_SEEN)]: true,
     };
     const response = await this.request([
       ['Email/set', {

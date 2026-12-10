@@ -305,6 +305,22 @@ export interface MailboxRights {
   maySetMetadata?: boolean;
 }
 
+/**
+ * Every right on a mailbox but sharing it: the user's own folders, and the
+ * rights assumed for a folder the server lists without `myRights`.
+ */
+export const DEFAULT_MAILBOX_RIGHTS: Readonly<MailboxRights> = {
+  mayReadItems: true,
+  mayAddItems: true,
+  mayRemoveItems: true,
+  maySetSeen: true,
+  maySetKeywords: true,
+  mayCreateChild: true,
+  mayRename: true,
+  mayDelete: true,
+  maySubmit: true,
+};
+
 export interface Thread {
   id: string;
   emailIds: string[];
