@@ -121,7 +121,6 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const errors = new Map<string, string>();
-      const activeId = useAuthStore.getState().activeAccountId;
 
       // The user's own logins, and the group and delegated accounts in the
       // unified scope whose Trash they may delete from (#1738).
@@ -152,12 +151,14 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           // Same live-list routing as liveListForAccount/applyMailboxCounterUpdate:
           // the active client's folders live in `mailboxes`, every other logged-in
           // account's in `accountMailboxes[clientAccountId]`.
-          setHere((state) => {
+          // Under the login the folder is in, routed when written: after an
+          // account switch that login's list is one of `accountMailboxes`.
+          set((state) => {
             const zeroed = (mb: Mailbox) =>
               mb.id === mailbox.id
                 ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 }
                 : mb;
-            if (account.clientAccountId === activeId) {
+            if (account.clientAccountId === useAuthStore.getState().activeAccountId) {
               return { mailboxes: state.mailboxes.map(zeroed) };
             }
             // A login with no published list keeps having none.

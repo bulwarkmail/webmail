@@ -191,8 +191,9 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           selectedEmailKeys: dropFromSelection(state, e => e.id === emailId),
         }));
       }
+      // The send in its Undo time outlives an account switch: it is gone either way.
       if (get().pendingUndoSend?.submissionId === submissionId) {
-        setHere({ pendingUndoSend: null });
+        set({ pendingUndoSend: null });
       }
       await get().fetchScheduledEmails(client);
     },
@@ -205,8 +206,9 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // The message lives beside its submission (see getScheduledEmails).
       const accountId = email.scheduledAccountId;
       await client.cancelEmailSubmission(submissionId, accountId);
+      // The send in its Undo time outlives an account switch: it is gone either way.
       if (get().pendingUndoSend?.submissionId === submissionId) {
-        setHere({ pendingUndoSend: null });
+        set({ pendingUndoSend: null });
       }
       // Nothing goes out any more; a failure from here on is not a failed cancel.
       try {
@@ -243,8 +245,10 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && inAccount(email.scheduledAccountId));
         result = await client.rescheduleEmailSubmission(submissionId, emailId, identityId, delayedUntil, accountId ?? owner?.scheduledAccountId);
         const pendingUndoSend = get().pendingUndoSend;
+        // The send in its Undo time outlives an account switch: Undo must cancel
+        // the submission that exists now, also after one.
         if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
-          setHere({ pendingUndoSend: { ...pendingUndoSend, submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil } });
+          set({ pendingUndoSend: { ...pendingUndoSend, submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil } });
         }
         return result;
       } catch (error) {
@@ -252,7 +256,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (error instanceof RescheduleRestoredError) {
           const pendingUndoSend = get().pendingUndoSend;
           if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
-            setHere({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
+            set({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
           }
         }
         throw error;

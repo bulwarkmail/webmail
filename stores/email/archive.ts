@@ -285,7 +285,8 @@ export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPCli
     const client = resolveActionClient(fallbackClient);
     const mailboxes = await client.getMailboxes();
     if (viewingId) {
-      write((state) => ({
+      // Kept per login, so it is written under that login also after an account switch.
+      setEmailState((state) => ({
         accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
       }));
     } else {

@@ -155,3 +155,33 @@ describe('fetches an action of the previous login starts after an account switch
     expectNothingOfAOnScreen();
   });
 });
+
+describe('what outlives an account switch', () => {
+  const pending = { submissionId: 's1', sendAt: '2026-12-11T10:00:00Z', isSmime: false };
+
+  it('a reschedule that answers after a switch moves the Undo to the new submission', async () => {
+    useEmailStore.setState({ pendingUndoSend: pending });
+    mk(a).rescheduleEmailSubmission = vi.fn();
+    await answerAfterSwitch('rescheduleEmailSubmission',
+      () => useEmailStore.getState().rescheduleScheduledEmail(a, 's1', 'e1', 'id-1', '2026-12-11T12:00:00Z'),
+      { emailSubmissionId: 's2', sendAt: '2026-12-11T12:00:00Z' });
+    expect(useEmailStore.getState().pendingUndoSend).toMatchObject({ submissionId: 's2', sendAt: '2026-12-11T12:00:00Z' });
+  });
+
+  it('a cancel that answers after a switch ends the Undo of the cancelled send', async () => {
+    useEmailStore.setState({ pendingUndoSend: pending });
+    await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmail(a, 's1'));
+    expect(useEmailStore.getState().pendingUndoSend).toBeNull();
+  });
+
+  it('emptying the unified Trash zeroes the previous login’s folder in its own list after a switch', async () => {
+    mk(a).emptyMailbox = vi.fn();
+    const trash = { ...folder('trash', 'trash', 'A-Trash'), totalEmails: 4 };
+    const account = { accountId: 'login-a', accountLabel: 'A', client: a, mailboxes: [trash], clientAccountId: 'login-a', jmapAccountId: 'me', isShared: false };
+    useEmailStore.setState({ mailboxes: [trash], accountMailboxes: { 'login-a': [trash] } });
+    await answerAfterSwitch('emptyMailbox', () => useEmailStore.getState().emptyUnifiedMailbox([account] as never, 'trash'), 4);
+    const s = useEmailStore.getState();
+    expect(s.accountMailboxes['login-a'][0].totalEmails).toBe(0);
+    expect(s.mailboxes.map((m) => m.name)).toEqual(['B-Inbox']);
+  });
+});
