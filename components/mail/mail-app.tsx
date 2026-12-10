@@ -5338,6 +5338,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setOpenedSavedSearch({ id, accountId: activeAccountId, viewToken: state.viewToken });
   };
 
+  // Save and Update, in the filter panel's button row beside Search and in
+  // its size. Not in the unified view, whose results span several logins.
+  const saveSearchButtons = isUnifiedView ? null : (
+    <>
+      <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
+        aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined} onClick={() => void saveSearch()}>
+        {tSaved("save")}
+      </Button>
+      {selectedSavedSearch && (
+        <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
+          aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined}
+          onClick={() => void saveSearch(selectedSavedSearch)}>
+          {tSaved("update")}
+        </Button>
+      )}
+    </>
+  );
+
   const openSavedSearch = async (search: SavedSearch) => {
     if (!client || !activeAccountId || viewingAccountId) return;
     const folder = mailboxes.find((mailbox) => mailbox.id === selectedMailbox)
@@ -7078,21 +7096,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                         setMobileSearchOpen(false);
                       }}
                       folderSelect={!isUnifiedView ? renderSearchFolderSelect(SELECT_CLASS, true) : undefined}
+                      footerStart={saveSearchButtons}
                     />
                   )}
-                  {!isUnifiedView && (
+                  {!isUnifiedView && (mvShell || savedSearchHelp) && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button type="button" size="sm" variant="outline" disabled={!canSaveSearch}
-                        aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined} onClick={() => void saveSearch()}>
-                        {tSaved("save")}
-                      </Button>
-                      {selectedSavedSearch && (
-                        <Button type="button" size="sm" variant="outline" disabled={!canSaveSearch}
-                          aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined}
-                          onClick={() => void saveSearch(selectedSavedSearch)}>
-                          {tSaved("update")}
-                        </Button>
-                      )}
+                      {mvShell && saveSearchButtons}
                       {savedSearchHelp && <p id={savedSearchHelpId} className="text-xs text-muted-foreground">{savedSearchHelp}</p>}
                     </div>
                   )}
