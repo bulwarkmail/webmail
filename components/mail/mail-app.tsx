@@ -15,6 +15,7 @@ import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock } from "@/components/mail/reply-dock";
 import { useComposerSession } from "@/components/mail/use-composer-session";
 import { usePhoneConversation } from "@/components/mail/use-phone-conversation";
+import { useEmailActions } from "@/components/mail/use-email-actions";
 import { useMailboxNavigation } from "@/components/mail/use-mailbox-navigation";
 import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { useMailAttachments } from "@/components/mail/use-mail-attachments";
@@ -74,27 +75,23 @@ import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store
 import { severalLogins, soleLogin } from "@/lib/sole-login";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore, whenPolicySettled } from "@/stores/policy-store";
-import { isArchiveActionEnabled, useArchiveActionEnabled } from "@/lib/archive-gate";
+import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { connectedAccountsGrew } from "@/lib/unified-mailbox";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, isAggregateListView, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
+import { mailboxesInView, resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, emailLinkSource, isAggregateListView, moveFoldersFor } from "@/stores/email/routing";
 import { annotateScheduledEmails, annotateScheduledEmail } from "@/stores/email/scheduled";
 import { pendingInitialData } from "@/stores/email/folder-list";
 import { buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { captureViewToken } from "@/stores/email/list-requests";
-import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
+import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { type EmailBlobContext, type EmailWriteSource, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
-import { bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
-import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
-import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
-import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { type EmailBlobContext, type EmailWriteSource, type CrossAccountMoveReceipt } from "@/stores/email/types";
+import { restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
-import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { toast } from "@/stores/toast-store";
 import { fileReplyWithOriginal, fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -106,7 +103,7 @@ import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { subscribePushStateChanges } from "@/lib/push-events";
 import { createMailPushListener } from "@/lib/mail-push-listener";
-import { keywordRestorePoints, markSelectionReadWithUndo, recordQuietUndo, runBatchEmailAction, setConversationTagsWithUndo, setSelectionStarredWithUndo, toastWithUndo, undoKeywordAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { keywordRestorePoints, markSelectionReadWithUndo, recordQuietUndo, runBatchEmailAction, setSelectionStarredWithUndo, toastWithUndo, undoKeywordAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
 import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
@@ -138,7 +135,6 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { composerDataForEditAsNew, composerDataFromDraft, withReplyAllRecipients } from "@/lib/draft-composer-data";
 import { ownReplyAddresses } from "@/lib/reply-recipients";
 import { useUndoShortcut } from "@/hooks/use-undo-shortcut";
-import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
@@ -150,9 +146,8 @@ import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
 import { cn, formatDateTime, getMailboxPath } from "@/lib/utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, conversationInList, emailKeyFor, getThreadTagIds, groupEmailsByThread, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
+import { conversationInList, emailKeyFor, groupEmailsByThread, threadKeyFor } from "@/lib/thread-utils";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
-import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { clientForLogin, loginClientOf } from "@/lib/login-client";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
@@ -244,7 +239,6 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // conversation and reply draft) used to draw the whole page once more for nothing.
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { prefetchEmailContent, requestEmailContent } from "@/lib/email-prefetch";
-import { createMailboxWithHooks } from "@/lib/plugin-mail-hooks";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
@@ -591,12 +585,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     fetchEmails,
     fetchQuota,
     sendEmail,
-    deleteEmail,
     markAsRead,
-    toggleStar,
-    patchEmailKeywords,
-    moveToMailboxCrossAware,
-    moveThreadToMailbox,
     searchQuery,
     setSearchQuery,
     isLoading,
@@ -606,8 +595,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     finishOpenEmail,
     abandonOpenEmail,
     handleStateChange,
-    markAsSpam,
-    undoSpam,
     searchFilters,
     searchMailboxId,
     isAdvancedSearchOpen,
@@ -644,7 +631,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     refreshUnifiedCounts,
     refreshCrossCounts,
     crossUnreadCount,
-    batchDelete,
     batchArchive,
     batchMarkAsSpam,
     batchUndoSpam,
@@ -670,12 +656,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     fetchEmails: state.fetchEmails,
     fetchQuota: state.fetchQuota,
     sendEmail: state.sendEmail,
-    deleteEmail: state.deleteEmail,
     markAsRead: state.markAsRead,
-    toggleStar: state.toggleStar,
-    patchEmailKeywords: state.patchEmailKeywords,
-    moveToMailboxCrossAware: state.moveToMailboxCrossAware,
-    moveThreadToMailbox: state.moveThreadToMailbox,
     searchQuery: state.searchQuery,
     setSearchQuery: state.setSearchQuery,
     isLoading: state.isLoading,
@@ -685,8 +666,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     finishOpenEmail: state.finishOpenEmail,
     abandonOpenEmail: state.abandonOpenEmail,
     handleStateChange: state.handleStateChange,
-    markAsSpam: state.markAsSpam,
-    undoSpam: state.undoSpam,
     searchFilters: state.searchFilters,
     searchMailboxId: state.searchMailboxId,
     isAdvancedSearchOpen: state.isAdvancedSearchOpen,
@@ -723,7 +702,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     refreshUnifiedCounts: state.refreshUnifiedCounts,
     refreshCrossCounts: state.refreshCrossCounts,
     crossUnreadCount: state.crossUnreadCount,
-    batchDelete: state.batchDelete,
     batchArchive: state.batchArchive,
     batchMarkAsSpam: state.batchMarkAsSpam,
     batchUndoSpam: state.batchUndoSpam,
@@ -1051,32 +1029,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     buildUrl: buildMailUrl,
   });
 
-  // A read or star change the server refused (a read-only shared folder)
-  // leaves the message as it was; say so rather than fail silently.
-  const toastUpdateFailure = (error: unknown) => {
-    console.error("Failed to update email:", error);
-    toast.error(t('notifications.error_updating'));
-  };
-
-  // A message the user marks read or unread, or stars: no toast, but Ctrl+Z
-  // puts it back and a screen reader hears what happened. Not for the
-  // automatic mark-as-read on opening a message. A conversation row passes
-  // all of its messages: it stays bold while any of them is unread (#1683).
-  const markReadWithUndo = async (target: Email | Email[], read: boolean): Promise<void> => {
-    if (!client) return;
-    const emails = Array.isArray(target) ? target : [target];
-    const changing = emails.filter((email) => (email.keywords?.$seen ?? false) !== read);
-    // A single message already in that state still goes to the store, as before.
-    const sent = changing.length > 0 ? changing : emails.slice(0, 1);
-    const results = await Promise.all(sent.map((email) => markAsRead(client, email.id, read, emailKeyFor(email))));
-    const done = sent.filter((_, i) => results[i]);
-    if (done.length === 0) return;
-    const points = keywordRestorePoints(done, ['$seen'], { $seen: read });
-    recordQuietUndo(
-      t(read ? 'notifications.email_marked_read' : 'notifications.email_marked_unread'),
-      undoKeywordAction(client, points, undo),
-    );
-  };
   // What the list row of the open message stands for: with one row per
   // conversation, every message of that conversation the list holds.
   const selectedRowEmails = useMemo((): Email[] => {
@@ -1084,21 +1036,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!readerConversationView || disableThreading || isScheduledView) return [selectedEmail];
     return conversationInList(selectedEmail, activeEmails);
   }, [selectedEmail, readerConversationView, disableThreading, isScheduledView, activeEmails]);
-  // A conversation row's star covers its whole conversation (#1985).
-  const toggleStarWithUndo = async (email: Email, conversation?: Email[]): Promise<void> => {
-    if (!client) return;
-    const changing = starToggleTargets(email, conversation);
-    const wasStarred = changing[0].keywords?.$flagged === true;
-    const points = keywordRestorePoints(changing, ['$flagged']);
-    const results = await Promise.all(changing.map((e) => toggleStar(client, e.id, emailKeyFor(e))));
-    const done = points.filter((_, i) => results[i]);
-    if (done.length === 0) return;
-    recordQuietUndo(
-      t(wasStarred ? 'notifications.email_unstarred' : 'notifications.email_starred'),
-      undoKeywordAction(client, done, undo),
-    );
-  };
-
   // The open message's list key, kept after the reader closes.
   const lastOpenedKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1120,25 +1057,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       stepByRows ? listRows : null,
     );
   };
-  // Delete on the ticked rows: the batch delete, asked first as the
-  // settings say, with Undo. False when the user said no.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void } = {}): Promise<boolean> => {
-    if (!client) return false;
-    const count = useEmailStore.getState().selectedEmailKeys.size;
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
-    if (!(await confirmBatchDelete({ count, permanent, folder: currentMailbox, confirm: confirmDialog, t, tRemove }))) return false;
-    const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
-    const restore = permanent ? null : restoreBatchesForSelection(client);
-    opts.beforeDelete?.();
-    await runBatchEmailAction(() => batchDelete(client, permanent), {
-      success: batchToastTitle(t, permanent ? 'delete' : 'trash', rows, disableThreading),
-      error: t('notifications.error_deleting'),
-      undo: undoMoveAction(client, restore, undo, undefined, opts.reopen),
-    });
-    return true;
-  };
-
   // The shortcuts are memoised on a few values; Reply reads state that comes
   // later, such as the reply draft found for the open message (#2022). They
   // call the handlers of the latest render, as the reader's buttons do.
@@ -3955,466 +3873,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     clearSelection(); // only on success - a vetoed/no-op attempt keeps the selection
   };
 
-  // Taking the open message out of the folder (delete, archive, move, spam,
-  // not spam, remove from folder) returns to the list (Gmail-style), not the
-  // next email, unless the user turned the setting off. Called once
-  // the action is confirmed and right before the store removes the row: with
-  // nothing selected its remove-and-advance opens nothing, so the next message
-  // is not loaded and marked read on the way. A Mountain View cursor is no
-  // open message and moves on to the next row. A message the list no longer
-  // holds (a quick filter dropped it) stays selected: the store finds it
-  // through the selection (#695), and with no row to go on from it opens
-  // nothing after it anyway. (#1458)
-  //
-  // Left alone, the setting follows the layout (lib/return-to-list): with the
-  // list beside the reading pane the next message opens instead, as in
-  // Outlook. With the conversation in the reading pane that is the next
-  // conversation down the list (the one above at the end), as its row opens it.
-  const returnsToList = () => returnToListAfterAction(
-    !fullscreenReading && listBesideReader({ mailLayout, interfaceLayout, isMobile }),
-  );
-  const leaveIfOpen = (email: Email) => {
-    const { selectedEmail: open, emails: rows, listRows } = useEmailStore.getState();
-    const key = emailKeyFor(email);
-    if (!open || emailKeyFor(open) !== key || (mvShell && cursorOnly)) return;
-    if (!rows.some((row) => emailKeyFor(row) === key)) return;
-    if (returnsToList()) {
-      handleMobileBack();
-      return;
-    }
-    if (!paneConversationView || !listRows) return;
-    const below = stepListEmail(rows, key, 1, listRows);
-    const next = below && emailKeyFor(below) !== key ? below : stepListEmail(rows, key, -1, listRows);
-    if (!next || emailKeyFor(next) === key || threadKeyFor(next) === threadKeyFor(email)) return;
-    handleMobileBack();
-    void handleEmailSelect(next);
-  };
-  // Undo puts back the message that was open, and opens it again, where it
-  // was open in the reading pane. Phones stay in the list.
-  const reopenEmailRef = useRef<((email: Email) => Promise<unknown>) | null>(null);
-  const reopenAfterUndo = (email: Email) => {
-    const { selectedEmail: open, emails: rows } = useEmailStore.getState();
-    if (isMobile || !open || emailKeyFor(open) !== emailKeyFor(email)) return undefined;
-    const key = emailKeyFor(email);
-    // What was unread before the action: the message opened in its place gets
-    // marked read by opening, and Undo leaves it for the one put back, so it
-    // gets its unread mark back (mail-p3-6).
-    const unreadBefore = new Set(rows.filter((e) => !e.keywords?.$seen).map(emailKeyFor));
-    const actionClient = client;
-    // The message the action opens next; one the user picks after it keeps its mark.
-    let opened: string | null = null;
-    const stopWatching = useEmailStore.subscribe((state, prev) => {
-      if (state.selectedEmail === prev.selectedEmail || !state.selectedEmail) return;
-      const next = emailKeyFor(state.selectedEmail);
-      if (next === key) return;
-      opened = next;
-      stopWatching();
-    });
-    setTimeout(stopWatching, 60_000);
-    return () => {
-      stopWatching();
-      const state = useEmailStore.getState();
-      const shown = state.selectedEmail;
-      if (actionClient && shown && opened !== null && emailKeyFor(shown) === opened) {
-        const thread = threadKeyFor(shown);
-        for (const e of state.emails) {
-          if (threadKeyFor(e) !== thread || !e.keywords?.$seen || !unreadBefore.has(emailKeyFor(e))) continue;
-          void state.markAsRead(actionClient, e.id, false, emailKeyFor(e)).catch((error) => {
-            debug.error('Failed to mark unread again after Undo:', error);
-          });
-        }
-      }
-      const restored = state.emails.find((e) => emailKeyFor(e) === key);
-      if (restored) void reopenEmailRef.current?.(restored);
-    };
-  };
-
-  const handleDelete = async (emailToDelete: Email | null = selectedEmail) => {
-    if (!client || !emailToDelete) return;
-
-    // The trash destination and current-folder check come from the email's own
-    // login and account, as the delete itself is routed: its source in a list
-    // that mixes accounts, else the folder being browsed. Never the list cached
-    // under the bare account id, which can be another server's account. (#281)
-    let action: ReturnType<typeof resolveEmailActionContext>;
-    try {
-      action = resolveEmailActionContext(emailToDelete, client);
-    } catch (error) {
-      toast.error(t('notifications.error_deleting'), error instanceof Error ? error.message : undefined);
-      return;
-    }
-    const actionMailboxes = action.mailboxes;
-
-    // Check if we're currently in the trash or junk folder. In unified view the
-    // "current folder" is the unified role within the email's account.
-    const currentMailbox = isUnifiedView
-      ? (actionMailboxes.find(m => m.role === unifiedRole && emailToDelete.mailboxIds?.[m.id])
-          ?? actionMailboxes.find(m => m.role === unifiedRole))
-      : actionMailboxes.find(m => m.id === selectedMailbox);
-    const isInTrash = currentMailbox?.role === 'trash';
-    // Trash, Junk with "permanently delete junk", or the "Delete permanently"
-    // setting: the mail is destroyed, so ask first, as the batch delete does.
-    // A move to Trash gets Undo instead.
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
-    const restore = permanent ? null : restoreBatchesFor([emailToDelete], client);
-
-    if (permanent) {
-      const confirmed = await confirmDialog({
-        title: t('mail_p3_actions.delete_forever_title'),
-        message: t('mail_p3_actions.delete_forever_message'),
-        confirmText: t('reader_actions.delete_forever'),
-        variant: "destructive",
-      });
-      if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove))) {
-      return;
-    }
-
-    const reopen = reopenAfterUndo(emailToDelete);
-    leaveIfOpen(emailToDelete);
-
-    // The store's delete reads the "Delete action" setting: move to the
-    // email's own account's trash (marking it read when asked), or destroy
-    // it. In Trash it always destroys. (#281 for the account routing)
-    try {
-      // false: a plugin stopped it and said why, so no "deleted" here.
-      if (await deleteEmail(client, emailToDelete.id, isInTrash, emailKeyFor(emailToDelete))) {
-        toastWithUndo(permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'), undoMoveAction(client, restore, undo, undefined, reopen));
-      }
-    } catch (error) {
-      console.error("Failed to delete email:", error);
-      toast.error(
-        t('notifications.error_deleting'),
-        error instanceof TrashMailboxNotFoundError ? t('notifications.trash_not_found') : error instanceof Error ? error.message : undefined,
-      );
-    }
-  };
-
-  // "Delete conversation" in the reader (#1885): what ticking the
-  // conversation's row in the list and Delete do, for the messages of it the
-  // list holds (`members`), with the batch delete's question and Undo. Once
-  // the user said yes, `leave` moves on as after Delete.
-  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void) => {
-    if (!client || members.length < 2) return;
-    const before = useEmailStore.getState().selectedEmailKeys;
-    useEmailStore.setState({ selectedEmailKeys: new Set(members.map(emailKeyFor)) });
-    const done = await deleteSelectedRows({ beforeDelete: leave, reopen });
-    if (!done) useEmailStore.setState({ selectedEmailKeys: before });
-  };
-
-  const handleArchive = async (emailToArchive: Email | null = selectedEmail) => {
-    if (!client || !emailToArchive) return;
-    // In Archive, E and Archive's place in the menus bring it back to the
-    // Inbox instead (mail-p3-4). The folder on screen is one of the browsed
-    // login's folders (viewMailboxes): the same id names another folder in
-    // the active login's list.
-    const archiveInbox = isUnifiedView ? undefined : archiveInboxTarget(viewMailboxes, selectedMailbox);
-    if (archiveInbox) {
-      await handleMoveToMailbox(emailToArchive.id, archiveInbox.id, emailKeyFor(emailToArchive));
-      return;
-    }
-    if (!isArchiveActionEnabled()) return;
-    if (!(await confirmMailRemoval('archive', 1, confirmDialog, tRemove))) return;
-
-    // In a list that mixes accounts (the unified views, a tag view) the archive
-    // folder (and any year/month subfolders we create) must live in the email's
-    // own account, reached through the login it is reachable via
-    // (`sourceClientAccountId`) and routed to its owning JMAP account
-    // (`sourceAccountId`), with that source's own folder list. For personal
-    // sources these resolve to the account itself, so behavior is unchanged. (#281)
-    const archiveClientId = emailToArchive.sourceAccountId ? emailToArchive.sourceClientAccountId : undefined;
-    const archiveAccountId = archiveClientId ? emailToArchive.sourceAccountId : undefined;
-    // An unstamped row of another login's folder (browsed in the Pro sidebar)
-    // is that login's message, and the move goes through that login (see
-    // resolveEmailActionContext): its Archive is found, or made, in that
-    // login's folders and through its client. Folder ids repeat across
-    // logins, so the active login's Archive id names another folder there.
-    const viewLogin = archiveClientId ? null : useEmailStore.getState().viewingAccountId;
-    const otherLogin = viewLogin && viewLogin !== useAuthStore.getState().activeAccountId ? viewLogin : null;
-    const archiveClient = archiveClientId
-      ? useAuthStore.getState().getClientForAccount(archiveClientId)
-      : clientForLogin(otherLogin, client);
-    if (!archiveClient) {
-      toast.error(t('notifications.error_archiving'), t('notifications.not_connected'));
-      return;
-    }
-    // Read fresh mailboxes from the store – batch archive calls this in a loop,
-    // and each iteration needs to see folders created by prior iterations.
-    const readMailboxes = () => archiveAccountId || otherLogin
-      ? resolveEmailActionContext(emailToArchive, client).mailboxes
-      : useEmailStore.getState().mailboxes;
-    const refreshMailboxes = () =>
-      archiveAccountId
-        ? useEmailStore.getState().fetchAccountMailboxes(archiveClient, archiveAccountId, archiveClientId)
-        : otherLogin
-          ? useEmailStore.getState().fetchAccountMailboxes(archiveClient, otherLogin)
-          : fetchMailboxes(client);
-
-    const currentMailboxes = readMailboxes();
-
-    const { archiveMode } = useSettingsStore.getState();
-
-    try {
-      // Scope like batchArchive: the owning account in unified view, otherwise
-      // the selected shared folder's owner, otherwise the user's own archive
-      // (#889); created on first use when the account has none (#578).
-      const archiveMailbox = await ensureArchiveMailbox({
-        client: archiveClient,
-        mailboxes: currentMailboxes,
-        selectedMailboxId: selectedMailbox,
-        accountId: archiveAccountId,
-        refresh: async () => {
-          await refreshMailboxes();
-          return readMailboxes();
-        },
-      });
-      if (!archiveMailbox) return; // a plugin refused the Archive folder
-
-      let destination: Mailbox;
-      if (archiveMode === 'single') {
-        destination = archiveMailbox;
-      } else {
-        const emailDate = new Date(emailToArchive.receivedAt);
-        const year = emailDate.getFullYear().toString();
-        const month = (emailDate.getMonth() + 1).toString().padStart(2, '0');
-        const archiveId = archiveMailbox.originalId || archiveMailbox.id;
-        // By the server's ids: the list names a shared account's folders and
-        // their parents `account:id`, so a group's year folder was never
-        // found again. The folders go in the Archive's own account, and only
-        // that account's are looked at: the own folders have server ids too.
-        const parentOf = (m: Mailbox) => (m.parentId && m.accountId && m.parentId.startsWith(`${m.accountId}:`)
-          ? m.parentId.slice(m.accountId.length + 1)
-          : m.parentId);
-        const folderAccountId = archiveMailbox.accountId ?? archiveAccountId;
-        const isFolder = (m: Mailbox, name: string, parentId: string) =>
-          m.name === name && parentOf(m) === parentId && (!folderAccountId || m.accountId === folderAccountId);
-
-        let yearMailbox = currentMailboxes.find(m => isFolder(m, year, archiveId)) ?? null;
-        if (!yearMailbox) {
-          yearMailbox = await createMailboxWithHooks(archiveClient, year, archiveId, folderAccountId);
-          if (!yearMailbox) return; // a plugin refused the folder
-          await refreshMailboxes();
-        }
-
-        if (archiveMode === 'year') {
-          destination = yearMailbox;
-        } else {
-          const yearId = yearMailbox.originalId || yearMailbox.id;
-          const afterYear = readMailboxes();
-          let monthMailbox = afterYear.find(m => isFolder(m, month, yearId)) ?? null;
-          if (!monthMailbox) {
-            monthMailbox = await createMailboxWithHooks(archiveClient, month, yearId, folderAccountId);
-            if (!monthMailbox) return; // a plugin refused the folder
-            await refreshMailboxes();
-          }
-          destination = monthMailbox;
-        }
-      }
-
-      let restore: EmailRestoreBatch[] | null = null;
-      const reopen = reopenAfterUndo(emailToArchive);
-      leaveIfOpen(emailToArchive);
-      const archived = await moveThreadToMailbox(client, emailToArchive.id, destination.id, emailKeyFor(emailToArchive), (batches) => { restore = batches; });
-      if (!archived) return;
-
-      if (conversationThread && conversationThread.threadKey === threadKeyFor(emailToArchive)) closePhoneConversation();
-
-      toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(client, restore, undo, undefined, reopen));
-      void refreshMailboxes();
-    } catch (error) {
-      console.error("Failed to archive email:", error);
-      if (error instanceof ArchiveMailboxNotFoundError) {
-        toast.error(t('email_viewer.archive_mailbox_not_found'));
-        return;
-      }
-      toast.error(t('notifications.error_archiving'), error instanceof Error ? error.message : undefined);
-    }
-  };
-
-  // "Remove from this folder" for the open message (#615): only when it is
-  // in the folder the list shows and in another one too.
-  const removeFromFolder = useRemoveFromFolder();
-  const folderToLeave = useEmailStore(removalFolder);
-  const openEmailCanLeaveFolder = !!selectedEmail && canRemoveFromFolder(selectedEmail, folderToLeave);
-
-  const handleMoveToMailbox = async (emailId: string, mailboxId: string, emailKey?: string) => {
-    if (!client) return;
-    // Undo: back to its folders; a move to another account moves back the
-    // same way (the receipts).
-    const email = useEmailStore.getState().emails.find(e => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId));
-    // The folder is one of the message's own login (moveFoldersFor), the
-    // list the move looks it up in: the toast names the folder it went to.
-    const offered = moveFoldersFor(email ? [email] : []);
-    if (offered.unavailable) {
-      toast.error(t('notifications.move_failed'), moveUnavailableHint(offered.unavailable));
-      return;
-    }
-    const destinationList = offered.mailboxes;
-    const destination = destinationList.find(m => m.id === mailboxId);
-    const restore = email ? restoreBatchesFor([email], client) : null;
-    const receipts: CrossAccountMoveReceipt[] = [];
-    if (email) leaveIfOpen(email);
-    try {
-      if (!(await moveToMailboxCrossAware(client, emailId, mailboxId, emailKey, receipts))) return;
-      // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
-      toastWithUndo(
-        destination
-          ? t('mail_list_extra.moved_to', { mailbox: getMailboxPath(destination, destinationList) })
-          : t('notifications.email_moved'),
-        undoMoveAction(client, restore, undo, receipts),
-      );
-    } catch (error) {
-      console.error("Failed to move email:", error);
-      const reason = error instanceof Error && error.name === 'MoveFolderUnavailableError'
-        ? moveUnavailableHint((error as MoveFolderUnavailableError).reason)
-        : undefined;
-      toast.error(t('notifications.move_failed'), reason ?? t('notifications.move_error'));
-    }
-  };
-
-  const handleToggleStar = async () => {
-    if (!client || !selectedEmail) return;
-
-    try {
-      await toggleStarWithUndo(selectedEmail);
-    } catch (error) {
-      console.error("Failed to toggle star:", error);
-      toast.error(t('notifications.error_updating'));
-    }
-  };
-
-  const handleMarkAsSpam = async (emailToMark: Email | null = selectedEmail) => {
-    if (!client || !emailToMark) return;
-
-    // Undo puts it back in its own folders, read state included, as every
-    // other Undo does.
-    const restore = restoreBatchesFor([emailToMark], client);
-    leaveIfOpen(emailToMark);
-    try {
-      if (!(await markAsSpam(client, emailToMark.id, emailKeyFor(emailToMark)))) return;
-      toastWithUndo(t('email_viewer.spam.toast_success'), undoMoveAction(client, restore, undo));
-    } catch (_error) {
-      console.error("Failed to mark as spam:", _error);
-      toast.error(t('email_viewer.spam.error'));
-    }
-  };
-
-  const handleUndoSpam = async (emailToRestore: Email | null = selectedEmail) => {
-    if (!client || !emailToRestore) return;
-
-    const restore = restoreBatchesFor([emailToRestore], client);
-    leaveIfOpen(emailToRestore);
-    try {
-      if (!(await undoSpam(client, emailToRestore.id, emailKeyFor(emailToRestore)))) return;
-      toastWithUndo(t('email_viewer.spam.toast_not_spam_success'), undoMoveAction(client, restore, undo));
-    } catch (_error) {
-      console.error("Failed to restore email:", _error);
-      toast.error(t('email_viewer.spam.error_not_spam'));
-    }
-  };
-
-  const handleTogglePinned = async (emailToPin: Email) => {
-    if (!client) return;
-
-    try {
-      const email = emails.find(e => emailKeyFor(e) === emailKeyFor(emailToPin)) ?? emailToPin;
-      const isPinned = email.keywords?.['$pinned'] === true;
-
-      // Same routing as tags: the write goes to the email's own account, and
-      // the local patch flips the icon immediately. Then refetch the first page
-      // so the mail floats/sinks per the server's pinned-first sort. Skip the
-      // refetch where that sort does not apply (unified views) or where it
-      // would replace a tag-filtered list (refreshCurrentMailbox fetches by
-      // folder only). (#281)
-      // Only $pinned changes; the row's other keywords may be stale.
-      await patchEmailKeywords(client, email.id, { $pinned: !isPinned }, emailKeyFor(email));
-      if (!isUnifiedView && !useEmailStore.getState().selectedKeyword) {
-        void refreshCurrentMailbox(client);
-      }
-    } catch (error) {
-      console.error("Failed to toggle pin:", error);
-      toast.error(t('notifications.error_updating'));
-    }
-  };
-
-  // `conversation`: every message of a collapsed conversation row, which the
-  // change covers. The row shows a tag while any of them has it, so taking it
-  // off takes it off all of them, and putting it on puts it on all. (#460)
-  const handleSetTag = async (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => {
-    if (!client) return;
-
-    if (conversation && conversation.length > 1) {
-      try {
-        const current = getThreadTagIds(conversation);
-        const add = tagId !== null && !current.includes(tagId);
-        const tagIds = tagId === null ? current : [tagId];
-        await setConversationTagsWithUndo(client, conversation, tagIds, add, {
-          describe: () => t(add ? 'notifications.email_tagged' : 'notifications.tag_removed'),
-          labels: undo,
-        });
-      } catch (error) {
-        console.error("Failed to set tag:", error);
-        toast.error(t('notifications.tag_failed'));
-      }
-      return;
-    }
-
-    try {
-      // Remove any existing tag keywords. By the row's key when given: the bare
-      // id can also be another account's message in a merged view.
-      const email = emailKey ? emails.find(e => emailKeyFor(e) === emailKey) : emails.find(e => e.id === emailId);
-      if (!email) return;
-
-      // Only the tag keywords change: writing the whole set from this row
-      // would undo keywords another client set since ($seen, $answered).
-      const keywords = email.keywords ?? {};
-      const changes: Record<string, boolean> = {};
-
-      if (tagId === null) {
-        // Remove all tag keywords
-        Object.keys(keywords).forEach(key => {
-          if (keywords[key] && (key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY))) {
-            changes[key] = false;
-          }
-        });
-      } else {
-        // Both prefixes name the same tag when read, so taking one off has to
-        // clear whichever spellings are actually set.
-        const activeKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId]
-          .filter(key => keywords[key]);
-        if (activeKeys.length > 0) {
-          activeKeys.forEach(key => {
-            changes[key] = false;
-          });
-        } else {
-          // Add the tag without disturbing others
-          changes[KEYWORD_PREFIX + tagId] = true;
-        }
-      }
-
-      // Routes the write to the email's own account, then patches the email in
-      // place so the list keeps its scroll/pagination state instead of being
-      // reset to the first page by a full refetch. Resolving the account at the
-      // call site covered only the unified view, so a tag set on a directly
-      // selected shared folder was written to the reaching account and silently
-      // dropped by the server. (#281)
-      const names = Object.keys(changes);
-      const points = keywordRestorePoints([email], names);
-      if (await patchEmailKeywords(client, emailId, changes, emailKeyFor(email)) && names.length > 0) {
-        // Ctrl+Z puts the tags back as they were.
-        const added = Object.values(changes).some(Boolean);
-        recordQuietUndo(t(added ? 'notifications.email_tagged' : 'notifications.tag_removed'), undoKeywordAction(client, points, undo));
-      }
-
-      // Refresh tag counts
-      fetchTagCounts(client);
-    } catch (error) {
-      // The message keeps its old tags. Stalwart 1.0 refuses keywords over
-      // 128 bytes and more than 100 on one message.
-      console.error("Failed to set tag:", error);
-      toast.error(t('notifications.tag_failed'));
-    }
-  };
+  const {
+    toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
+    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleArchive, removeFromFolder,
+    openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
+    handleTogglePinned, handleSetTag,
+  } = useEmailActions({
+    client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
+    disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
+    interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
+    // Defined further down, with the reader's open and back.
+    backToList: () => handleMobileBack(),
+    openEmail: (email) => handleEmailSelect(email),
+  });
 
   // Whenever the global active account changes, drop any non-active viewing
   // override so we don't leave the email list pointed at a now-stale id.
