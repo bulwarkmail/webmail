@@ -57,6 +57,7 @@ afterEach(() => {
 function typeNewRule() {
   render(<FilterSettings />);
   fireEvent.click(screen.getByText('add_rule'));
+  fireEvent.click(document.querySelector<HTMLElement>('[data-intent="star"]')!);
   const name = screen.getByLabelText('rule_name');
   name.focus();
   fireEvent.change(name, { target: { value: 'News' } });
@@ -81,7 +82,7 @@ describe('typing in a dialog on the filter page while things happen in the backg
     // The raw editor is an advanced tool (settings-13).
     useSettingsStore.setState({ showAdvancedSettings: true });
     render(<FilterSettings />);
-    fireEvent.click(screen.getByText('raw_editor'));
+    fireEvent.click(screen.getByTestId('filter-raw-editor'));
     const script = screen.getByLabelText('script_content');
     script.focus();
     act(() => useAuthStore.setState({ connectionLost: false }));
@@ -99,7 +100,7 @@ describe('typing in a dialog on the filter page while things happen in the backg
   it('keeps the Sieve editor and what was typed through a reload of the filters', () => {
     useSettingsStore.setState({ showAdvancedSettings: true });
     render(<FilterSettings />);
-    fireEvent.click(screen.getByText('raw_editor'));
+    fireEvent.click(screen.getByTestId('filter-raw-editor'));
     fireEvent.change(screen.getByLabelText('script_content'), { target: { value: 'keep;' } });
     act(() => useFilterStore.setState({ isLoading: true }));
     act(() => useFilterStore.setState({ isLoading: false }));

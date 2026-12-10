@@ -76,7 +76,9 @@ describe('deleting a filter rule', () => {
     });
     render(<FilterSettings />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'delete_rule' })[1]);
+    // From the rule's editor, which the row opens.
+    fireEvent.click(screen.getByText('Rule b'));
+    fireEvent.click(screen.getByRole('button', { name: 'delete_rule' }));
 
     // No inline Delete/Cancel strip: the rule is gone and saved without it.
     expect(screen.queryByText('confirm_delete')).toBeNull();

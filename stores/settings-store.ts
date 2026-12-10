@@ -954,9 +954,6 @@ interface SettingsState extends AccessibilitySettings {
   // the device (contact store: trustedSendersBookUnavailable).
   trustedSendersAddressBook: boolean;
 
-  // Filters
-  expandedFilterView: boolean;
-
   // Calendar
   showTimeInMonthView: boolean;
   /** Events as a light tint of their colour with a bar at the start (the Outlook look), not solid blocks. */
@@ -1381,9 +1378,6 @@ const DEFAULT_SETTINGS = {
   sessionTimeout: 0, // Never
   trustedSenders: [] as string[],
   trustedSendersAddressBook: true,
-
-  // Filters
-  expandedFilterView: false,
 
   // Calendar
   showTimeInMonthView: false,
@@ -2053,7 +2047,6 @@ export const useSettingsStore = create<SettingsState>()(
           sortContactsByLastName: state.sortContactsByLastName,
           showContactsDirectory: state.showContactsDirectory,
           filesSettings: state.filesSettings,
-          expandedFilterView: state.expandedFilterView,
           showTimeInMonthView: state.showTimeInMonthView,
           calendarTintedEvents: state.calendarTintedEvents,
           calendarMonthTimedEvents: state.calendarMonthTimedEvents,

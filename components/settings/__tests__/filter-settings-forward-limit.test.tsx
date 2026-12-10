@@ -66,21 +66,26 @@ function openSettings(rules: FilterRule[]) {
   render(<FilterSettings />);
 }
 
+/** Forwarding among what a new rule can start from. */
+const forwardOffered = () => !!document.querySelector('[data-intent="forward"]');
+/** Forwarding under "Add an action" in the editor. */
 const forwardOption = (dialog: ReturnType<typeof within>) =>
-  dialog.getByLabelText('action_types.forward') as HTMLInputElement;
+  [...(dialog.getByLabelText('add_action') as HTMLSelectElement).options].find((o) => o.value === 'forward')!;
+const moreOptions = (dialog: ReturnType<typeof within>) => fireEvent.click(dialog.getByRole('button', { name: 'more_options' }));
 
 describe('the redirect limit on the settings page', () => {
   it('offers forwarding in a new rule below one that forwards and stops', () => {
     openSettings([vendor()]);
     fireEvent.click(screen.getByText('add_rule'));
-    const dialog = within(screen.getByRole('dialog'));
-    expect(forwardOption(dialog).disabled).toBe(false);
+    expect(forwardOffered()).toBe(true);
     expect(screen.queryByText('forward_limit')).toBeNull();
   });
 
   it('keeps forwarding locked below a rule that forwards and lets messages go on', () => {
     openSettings([vendor(false)]);
     fireEvent.click(screen.getByText('add_rule'));
+    expect(forwardOffered()).toBe(false);
+    fireEvent.click(document.querySelector<HTMLElement>('[data-intent="other"]')!);
     expect(forwardOption(within(screen.getByRole('dialog'))).disabled).toBe(true);
   });
 
@@ -133,10 +138,13 @@ describe('the redirect limit on the settings page', () => {
     const archive: FilterAction = { type: 'forward', value: 'archive@example.org' };
     openSettings([{ ...rule('ext', 'Managed elsewhere', [archive], true), origin: 'external' }]);
     fireEvent.click(screen.getByText('add_rule'));
-    const dialog = within(screen.getByRole('dialog'));
     // A message the new rule matches still reaches the one below it ...
+    expect(forwardOffered()).toBe(false);
+    fireEvent.click(document.querySelector<HTMLElement>('[data-intent="other"]')!);
+    const dialog = within(screen.getByRole('dialog'));
     expect(forwardOption(dialog).disabled).toBe(true);
     // ... unless the new rule stops.
+    moreOptions(dialog);
     fireEvent.click(dialog.getByLabelText('continue_rules'));
     expect(forwardOption(dialog).disabled).toBe(false);
   });
@@ -147,6 +155,7 @@ describe('the redirect limit on the settings page', () => {
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.queryByText('forward_limit')).toBeNull();
     // Without its stop, a vendor report also reaches the rule below.
+    moreOptions(dialog);
     fireEvent.click(dialog.getByLabelText('continue_rules'));
     expect(dialog.getByText('forward_limit')).toBeInTheDocument();
   });

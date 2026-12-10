@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { parseScript } from '@/lib/sieve/parser';
@@ -58,10 +58,14 @@ describe('server rules on the filters page', () => {
     const parsed = parseScript(SCRIPT);
     expect(parsed.rules).toEqual([]);
     openSettings(parsed.serverRules ?? '');
-    const card = screen.getByTestId('server-rules');
-    expect(card).toHaveTextContent('server_rules');
-    expect(card).toHaveTextContent('redirect :copy "archive@host.example";');
-    expect(card).toHaveTextContent('include :personal :optional "host-rules";');
+    const row = screen.getByTestId('server-rules');
+    expect(row).toHaveTextContent('server_rules');
+    // The script itself opens on demand, read-only.
+    fireEvent.click(within(row).getByRole('button', { name: 'show_script' }));
+    const view = screen.getByTestId('filter-script-view');
+    expect(view).toHaveTextContent('redirect :copy "archive@host.example";');
+    expect(view).toHaveTextContent('include :personal :optional "host-rules";');
+    expect(within(view).queryByRole('button', { name: 'open_sieve_editor' })).toBeNull();
   });
 
   it('shows nothing without a region', () => {

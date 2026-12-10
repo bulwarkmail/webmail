@@ -44,6 +44,7 @@ const rule: FilterRule = {
 it('reads a time the browser zone skips at its DST change on the clock of the user zone', () => {
   const onSave = vi.fn();
   render(<RuleEditor mailboxes={[]} rule={rule} periodsSupported onSave={onSave} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
   fireEvent.click(screen.getByLabelText('period_toggle'));
   // 02:30 on 29 March does not exist in Berlin; in New York it is 02:30 EDT.
   fireEvent.change(screen.getByLabelText('period_end'), { target: { value: '2026-03-29T02:30' } });

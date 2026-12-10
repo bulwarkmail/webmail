@@ -459,8 +459,8 @@ export const DENIED_SETTINGS: readonly string[] = [
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
   // Security, debugging and sync.
   'sessionTimeout', 'debugMode', 'debugCategories', 'settingsSyncDisabled',
-  // Tags (they have their own keywords.* actions), filters and add-ons.
-  'emailKeywords', 'nestedTags', 'expandedFilterView', 'sidebarApps', 'keepAppsLoaded',
+  // Tags (they have their own keywords.* actions) and add-ons.
+  'emailKeywords', 'nestedTags', 'sidebarApps', 'keepAppsLoaded',
 ];
 
 /**

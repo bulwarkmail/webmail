@@ -40,6 +40,7 @@ describe('filter rule dialog', () => {
   it('ignores a click outside and asks before Escape drops a typed name', async () => {
     const onClose = vi.fn();
     render(<RuleEditor mailboxes={[]} onSave={vi.fn()} onClose={onClose} />);
+    fireEvent.click(document.querySelector<HTMLElement>('[data-intent="other"]')!);
     fireEvent.change(screen.getByLabelText('rule_name'), { target: { value: 'Newsletters' } });
 
     clickOutside();

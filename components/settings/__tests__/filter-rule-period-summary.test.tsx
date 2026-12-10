@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { getBrowserTimeZone } from '@/lib/timezone';
 import { useSettingsStore } from '@/stores/settings-store';
-import { RuleSummary, VisualRuleSummary } from '../filter-settings';
+import { RuleSummary } from '../filter-settings';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
@@ -51,34 +51,20 @@ describe('filter rule period (list)', () => {
     ['scheduled', { activeFrom: '2026-10-12T06:00:00.000Z' }, '12 Oct 2026, 08:00 – …'],
   ] as const;
 
-  it.each(periods)('shows a %s period in the detailed view', (status, period, range) => {
-    render(<VisualRuleSummary rule={rule(period)} />);
-    expect(screen.getByText('period_title')).toBeInTheDocument();
-    expect(screen.getByText(range)).toBeInTheDocument();
-    expect(screen.getByText(`(period_status_${status})`)).toBeInTheDocument();
-  });
-
-  it.each(periods)('shows a %s period in the compact view', (status, period, range) => {
+  it.each(periods)('shows a %s period after the rule', (status, period, range) => {
     render(<RuleSummary rule={rule(period)} />);
-    expect(screen.getByText(`· ${range} (period_status_${status})`)).toBeInTheDocument();
+    expect(screen.getByText(`(${range}, period_status_${status})`)).toBeInTheDocument();
   });
 
   it('shows the period of a rule that is off without saying it is active', () => {
     const off = rule({ enabled: false, activeFrom: '2026-10-05T06:00:00.000Z', activeUntil: '2026-10-16T16:00:00.000Z' });
-    const { unmount } = render(<VisualRuleSummary rule={off} />);
-    expect(screen.getByText('5 Oct 2026, 08:00 – 16 Oct 2026, 18:00')).toBeInTheDocument();
-    expect(screen.queryByText(/period_status_/)).toBeNull();
-    unmount();
     render(<RuleSummary rule={off} />);
-    expect(screen.getByText('· 5 Oct 2026, 08:00 – 16 Oct 2026, 18:00')).toBeInTheDocument();
+    expect(screen.getByText('(5 Oct 2026, 08:00 – 16 Oct 2026, 18:00)')).toBeInTheDocument();
     expect(screen.queryByText(/period_status_/)).toBeNull();
   });
 
   it('shows no period for a rule without one', () => {
-    const { unmount } = render(<VisualRuleSummary rule={rule()} />);
-    expect(screen.queryByText('period_title')).toBeNull();
-    unmount();
     const { container } = render(<RuleSummary rule={rule()} />);
-    expect(container.textContent).not.toContain('·');
+    expect(container.textContent).not.toContain('(');
   });
 });
