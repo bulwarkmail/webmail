@@ -9,7 +9,7 @@ import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
-import { applyBatchMailboxCounterUpdate, countOut } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { namespacedFolder, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
@@ -251,7 +251,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
     // Attribute undecorated rows to their captured login even if another login is now active.
     const counterRows = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id))
       .map(e => ({ ...e, sourceClientAccountId: g.login ?? undefined })));
-    set(state => applyBatchMailboxCounterUpdate(state, counterRows, countOut));
+    set(state => applyBatchMailboxCounterUpdate(state, counterRows, (mb, group) => countOut(mb, group, knownMessages(state))));
   }
   reconcileList(true);
   if (confirmed.length > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });

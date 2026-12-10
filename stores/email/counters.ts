@@ -40,24 +40,56 @@ type CountedEmail = Pick<Email, 'id' | 'threadId' | 'mailboxIds' | 'sourceAccoun
 
 const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.[KEYWORD_SEEN];
 
-/** The conversation a message counts toward; a message without one is its own. */
-const conversationOf = (email: Pick<Email, 'id' | 'threadId'>) => email.threadId ?? `#${email.id}`;
+/** The conversation a message counts toward, in its account; a message without one is its own. */
+const conversationOf = (email: Pick<Email, 'id' | 'threadId' | 'sourceAccountId'>) =>
+  `${email.sourceAccountId ?? ''}|${email.threadId ?? `#${email.id}`}`;
+
+const messageKey = (email: Pick<Email, 'id' | 'sourceAccountId'>) => `${email.sourceAccountId ?? ''}#${email.id}`;
+
+/**
+ * The messages the store knows of besides those an action changes: the
+ * list's rows and the loaded members of unfolded conversations. They tell
+ * whether a conversation keeps other messages in a folder, or already has
+ * some there.
+ */
+export function knownMessages(state: { emails: Email[]; threadEmailsCache: Map<string, Email[]> }): Email[] {
+  const known = [...state.emails];
+  for (const members of state.threadEmailsCache.values()) known.push(...members);
+  return known;
+}
+
+/** The conversations of `staying` messages (all but `changed`) in `mailbox`: all of them, and the unread ones. */
+function conversationsIn(mailbox: Mailbox, staying: readonly CountedEmail[], changed: readonly CountedEmail[]): { all: Set<string>; unread: Set<string> } {
+  const changedKeys = new Set(changed.map(messageKey));
+  const all = new Set<string>();
+  const unread = new Set<string>();
+  for (const email of staying) {
+    if (changedKeys.has(messageKey(email)) || !emailInMailbox(email, mailbox)) continue;
+    all.add(conversationOf(email));
+    if (isUnseen(email)) unread.add(conversationOf(email));
+  }
+  return { all, unread };
+}
 
 /**
  * Messages and conversations a set of messages adds (`sign` 1) or takes away
- * (-1). A conversation counts once however many of its messages are in the
- * set: in a threaded list one row selects all of its messages in the folder,
- * and the folder's conversation count is what "Select all" shows.
+ * (-1) in `mailbox`. A conversation counts once however many of its messages
+ * are in the set: in a threaded list one row selects all of its messages in
+ * the folder, and the folder's conversation count is what "Select all"
+ * shows. A conversation with other known messages in the folder (`others`)
+ * neither leaves it nor arrives anew; one the store knows nothing more of
+ * counts as wholly moved, and the folder's next read corrects that.
  */
-function countSet<T extends CountedEmail>(emails: readonly T[], isUnread: (email: T) => boolean, sign: 1 | -1): Required<CountDelta> {
+function countSet<T extends CountedEmail>(emails: readonly T[], isUnread: (email: T) => boolean, sign: 1 | -1, others: { all: Set<string>; unread: Set<string> }): Required<CountDelta> {
   const threads = new Set<string>();
   const unreadThreads = new Set<string>();
   let unread = 0;
   for (const email of emails) {
-    threads.add(conversationOf(email));
+    const conversation = conversationOf(email);
+    if (!others.all.has(conversation)) threads.add(conversation);
     if (isUnread(email)) {
       unread++;
-      unreadThreads.add(conversationOf(email));
+      if (!others.unread.has(conversation)) unreadThreads.add(conversation);
     }
   }
   return { total: sign * emails.length, unread: sign * unread, threads: sign * threads.size, unreadThreads: sign * unreadThreads.size };
@@ -67,9 +99,9 @@ const plus = (a: Required<CountDelta>, b: Required<CountDelta>): Required<CountD
   total: a.total + b.total, unread: a.unread + b.unread, threads: a.threads + b.threads, unreadThreads: a.unreadThreads + b.unreadThreads,
 });
 
-/** What `emails` add to the folder they arrive in (arrivesUnread: unread there). */
-export function arrivalCounts<T extends CountedEmail>(emails: readonly T[], arrivesUnread: (email: T) => boolean = isUnseen): CountDelta {
-  return countSet(emails, arrivesUnread, 1);
+/** What `emails` add to `mailbox`, the folder they arrive in (arrivesUnread: unread there); `staying`: knownMessages. */
+export function arrivalCounts<T extends CountedEmail>(emails: readonly T[], mailbox: Mailbox, staying: readonly CountedEmail[] = [], arrivesUnread: (email: T) => boolean = isUnseen): CountDelta {
+  return countSet(emails, arrivesUnread, 1, conversationsIn(mailbox, staying, emails));
 }
 
 /**
@@ -77,41 +109,48 @@ export function arrivalCounts<T extends CountedEmail>(emails: readonly T[], arri
  * `destinationOf` names (null or undefined: nowhere, as a permanent delete).
  * A message already in its destination leaves and arrives there, so that
  * folder's count stays. `arrivesUnread`: whether it arrives unread (a move
- * that marks read too). `isUnread`: its read state when it left.
+ * that marks read too). `isUnread`: its read state when it left. `staying`:
+ * the messages known to stay where they are (knownMessages).
  */
 export function movedCounts<T extends CountedEmail>(
   emails: readonly T[],
   destinationOf: (email: T) => string | null | undefined,
   arrivesUnread: (email: T) => boolean = isUnseen,
   isUnread: (email: T) => boolean = isUnseen,
+  staying: readonly CountedEmail[] = [],
 ): (mailbox: Mailbox) => Mailbox {
   return (mailbox) => {
     const leaving = emails.filter((email) => emailInMailbox(email, mailbox));
     const arriving = emails.filter((email) => destinationOf(email) === mailbox.id);
-    return shiftCounts(mailbox, plus(countSet(leaving, isUnread, -1), countSet(arriving, arrivesUnread, 1)));
+    const others = conversationsIn(mailbox, staying, emails);
+    return shiftCounts(mailbox, plus(countSet(leaving, isUnread, -1, others), countSet(arriving, arrivesUnread, 1, others)));
   };
 }
 
-/** Counters for messages that leave their folders for none of them (a batch delete or move out). */
-export function countOut<T extends CountedEmail>(mailbox: Mailbox, group: readonly T[]): Mailbox {
-  return movedCounts(group, () => null)(mailbox);
+/** Counters for messages that leave their folders for none of them (a batch delete or move out); `staying`: knownMessages. */
+export function countOut<T extends CountedEmail>(mailbox: Mailbox, group: readonly T[], staying: readonly CountedEmail[] = []): Mailbox {
+  return movedCounts(group, () => null, undefined, undefined, staying)(mailbox);
 }
 
 /**
  * Counters for messages whose read state changed to `read`: each folder that
  * holds some gains or loses them as unread messages, and their conversations
- * as unread conversations (each once).
+ * as unread conversations (each once). `staying`: knownMessages.
  */
-export function readCounts<T extends Pick<Email, 'id' | 'threadId' | 'mailboxIds' | 'sourceAccountId'>>(
+export function readCounts<T extends CountedEmail>(
   emails: readonly T[],
   read: boolean,
+  staying: readonly CountedEmail[] = [],
 ): (mailbox: Mailbox) => Mailbox {
   return (mailbox) => {
     const held = emails.filter((email) => emailInMailbox(email, mailbox));
     if (held.length === 0) return mailbox;
     const sign = read ? -1 : 1;
     const delta = sign * held.length;
-    const threadDelta = sign * new Set(held.map(conversationOf)).size;
+    // A conversation with other unread known messages in the folder stays
+    // unread when some are read, and was unread already when one is unread.
+    const others = conversationsIn(mailbox, staying, emails).unread;
+    const threadDelta = sign * new Set(held.map(conversationOf).filter((conversation) => !others.has(conversation))).size;
     return {
       ...mailbox,
       unreadEmails: Math.max(0, mailbox.unreadEmails + delta),

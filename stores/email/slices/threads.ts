@@ -9,7 +9,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { threadKeyFor, threadIdFromKey } from "@/lib/thread-utils";
-import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, readCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
@@ -213,7 +213,8 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // for every message marked: also those in other folders (a reply in
         // Sent), as batchMarkAsRead counts the members of expanded threads.
         const affectedEmails = [...allEmailMap.values()].filter(e => unreadSet.has(e.id));
-        const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true)(mailbox));
+        const known = knownMessages(state);
+        const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
 
         return {
           // The tag badges follow, as for any message marked read.

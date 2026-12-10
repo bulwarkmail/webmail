@@ -6,7 +6,7 @@ import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
-import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
 import type { SourceActionContext} from "@/stores/email/routing";
@@ -350,10 +350,11 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // Adjust counters and drop moved emails from the current view.
         setHere((state) => {
           // Decrement source folders per the email's own account list (#281).
-          const patch = applyBatchMailboxCounterUpdate(state, affected, countOut);
+          const known = knownMessages(state);
+          const patch = applyBatchMailboxCounterUpdate(state, affected, (mb, group) => countOut(mb, group, known));
           // The destination folder (picked from the active/viewing list) gains them.
           patch.mailboxes = patch.mailboxes.map(mb => mb.id === destinationMailboxId
-            ? shiftCounts(mb, arrivalCounts(affected))
+            ? shiftCounts(mb, arrivalCounts(affected, mb, known))
             : mb);
           return {
             emails: state.emails.filter(e => !idSet.has(e.id)),

@@ -5,7 +5,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { applyBatchMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { findRoleMailbox } from "@/stores/email/moves";
 import { isAggregateListView, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
@@ -107,7 +107,7 @@ export async function runBatchSpamAction(
     write(s => {
       // Counters change in the email's own account list (#281).
       const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
-        movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread)(mb));
+        movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread, undefined, knownMessages(s))(mb));
       const isMoved = (e: Email) => destinationByKey.has(emailKeyFor(e));
       return {
         emails: s.emails.filter(e => !isMoved(e)),

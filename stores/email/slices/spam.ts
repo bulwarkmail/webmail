@@ -7,7 +7,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { runBatchSpamAction } from "@/stores/email/batch-writes";
-import { applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
+import { applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { captureViewToken } from "@/stores/email/list-requests";
 import { isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
@@ -76,7 +76,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         setHere(state => {
           // Counter changes go to the email's own account list; source and junk
           // live in the same account. (#281)
-          const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => junkMailbox?.id, () => arrivesUnread));
+          const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => junkMailbox?.id, () => arrivesUnread, undefined, knownMessages(state)));
 
           return { ...withoutRows(state, isTarget), ...mailboxPatch };
         });

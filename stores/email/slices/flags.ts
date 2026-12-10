@@ -6,12 +6,11 @@ import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { keywordChangeLists } from "@/lib/plugin-mail-hooks";
-import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-pointer";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, readCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isAggregateListView, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
@@ -107,8 +106,9 @@ function readStatePatch(
 
   // The selection's rows include the members of expanded threads.
   const affectedEmails = (target ? emails : selectedEmails).filter(changed);
+  const known = knownMessages(get());
   const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) =>
-    readCounts(group.filter(email => (email.keywords?.[KEYWORD_SEEN] ?? false) !== read), read)(mailbox));
+    readCounts(group.filter(email => (email.keywords?.[KEYWORD_SEEN] ?? false) !== read), read, known)(mailbox));
 
   // Tag badges follow the same delta as the folder counters, counting only
   // the emails whose read state actually changed.
@@ -225,15 +225,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           // Adjust the unread counter on the folder(s) holding this email, in the
           // email's *own* account's mailbox list (#281). -1 marking read, +1 unread.
           const delta = read ? -1 : 1;
-          const mailboxPatch = applyMailboxCounterUpdate(state, emailInState, (mailbox) =>
-            emailInMailbox(emailInState, mailbox)
-              ? {
-                  ...mailbox,
-                  unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
-                  unreadThreads: Math.max(0, mailbox.unreadThreads + delta),
-                }
-              : mailbox,
-          );
+          const mailboxPatch = applyMailboxCounterUpdate(state, emailInState, readCounts([emailInState], read, knownMessages(state)));
 
           // In the unread cross view, a mail just marked read no longer matches the
           // filter. Retain it so the row stays put (status + counter update only)
@@ -480,13 +472,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
               ...previous,
               sourceClientAccountId: previous.sourceClientAccountId ?? source?.clientAccountId
                 ?? state.viewingAccountId ?? undefined,
-            }, (mailbox) => emailInMailbox(previous, mailbox)
-              ? {
-                  ...mailbox,
-                  unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
-                  unreadThreads: Math.max(0, mailbox.unreadThreads + delta),
-                }
-              : mailbox)
+            }, readCounts([previous], delta < 0, knownMessages(state)))
           : {};
 
         return {

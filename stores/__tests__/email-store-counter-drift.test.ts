@@ -429,3 +429,38 @@ describe('removing from a folder while the browsed login changes', () => {
     expect(s.accountMailboxes['login-c'][0].totalEmails).toBe(4);
   });
 });
+
+describe('part of a conversation', () => {
+  const member = (id: string, mailboxIds: Record<string, boolean> = { inbox: true }, keywords: Record<string, boolean> = {}) =>
+    ({ ...row(id, mailboxIds, keywords), threadId: 'conv' });
+
+  it('a message deleted while another of its conversation stays listed leaves the conversation in the folder', async () => {
+    show([member('e1'), member('e2', { inbox: true }, { $seen: true })]);
+    (client as unknown as Record<string, unknown>).moveToTrash = vi.fn().mockResolvedValue(undefined);
+    await useEmailStore.getState().deleteEmail(client, 'e1');
+    // One message and its unread state leave; the conversation stays, read.
+    expect(counters('inbox')).toEqual([2, 1, 3, 1]);
+  });
+
+  it('two of three messages moved leave the conversation in the folder', async () => {
+    show([member('e1'), member('e2'), member('e3', { inbox: true }, { $seen: true })]);
+    await useEmailStore.getState().moveEmailsToMailbox(client, ['e1', 'e2'], 'work');
+    expect(counters('inbox')).toEqual([1, 0, 3, 1]);
+    expect(counters('work')).toEqual([3, 3, 2, 2]);
+  });
+
+  it('a message moved into a folder that already holds its conversation adds no conversation there', async () => {
+    const already = member('w1', { work: true });
+    show([member('e1')]);
+    useEmailStore.setState({ threadEmailsCache: new Map([['conv-key', [member('e1'), already]]]) });
+    await useEmailStore.getState().moveToMailbox(client, 'e1', 'work');
+    expect(counters('work')).toEqual([2, 2, 1, 1]);
+  });
+
+  it('one of two unread messages read leaves the conversation unread', async () => {
+    (client as unknown as Record<string, unknown>).markAsRead = vi.fn().mockResolvedValue(undefined);
+    show([member('e1'), member('e2')]);
+    await useEmailStore.getState().markAsRead(client, 'e1', true);
+    expect(counters('inbox')).toEqual([3, 1, 3, 2]);
+  });
+});

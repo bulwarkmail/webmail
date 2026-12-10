@@ -9,7 +9,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { TrashMailboxNotFoundError, bulkDeleteIsPermanent, findTrashMailbox, permanentlyDeleteSelection, viewedFolder } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
@@ -78,7 +78,7 @@ function deletedRowPatch(state: EmailStore, target: DeleteTarget, destination: s
   const matches = target.matcherFor ? target.matcherFor(state) : target.isTarget;
   const listedRow = target.matcherFor ? state.emails.find(matches) : target.row;
   const mailboxPatch = listedRow?.mailboxIds
-    ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => destination, () => arrivesUnread, () => isUnread))
+    ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => destination, () => arrivesUnread, () => isUnread, knownMessages(state)))
     : {};
   return { ...withoutRows(state, matches), ...mailboxPatch };
 }
@@ -223,7 +223,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const viewAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
         const { deletedIds, movedKeys, failedAccounts } = await moveSelectionToTrash(client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
         const intoTrash = (mailbox: Mailbox, group: Email[]) =>
-          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN])(mailbox);
+          movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN], undefined, knownMessages(get()))(mailbox);
 
         if (failedAccounts > 0 && movedKeys.size === 0) {
           // Nothing moved - bail out so the UI doesn't drop the emails from view.

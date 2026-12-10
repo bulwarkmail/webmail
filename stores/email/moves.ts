@@ -9,7 +9,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCounts, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, movedCounts, shiftCounts } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveViewAccountId } from "@/stores/email/routing";
 import { withoutRows } from "@/stores/email/row-patches";
@@ -166,12 +166,13 @@ export async function moveRowsToMailbox(rows: Email[], destination: MoveDestinat
   const { moved, failures } = await moveSourceBatches(groupBySource(rows), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
-  const arrive = (mailbox: Mailbox) => (mailbox.id === destination.storeId
-    ? shiftCounts(mailbox, arrivalCounts(moved))
-    : mailbox);
   write((state) => {
     // Out of each message's own account list, into the folder's login's list.
-    const patch = applyBatchMailboxCounterUpdate(state, moved, countOut);
+    const known = knownMessages(state);
+    const arrive = (mailbox: Mailbox) => (mailbox.id === destination.storeId
+      ? shiftCounts(mailbox, arrivalCounts(moved, mailbox, known))
+      : mailbox);
+    const patch = applyBatchMailboxCounterUpdate(state, moved, (mb, group) => countOut(mb, group, known));
     const activeId = useAuthStore.getState().activeAccountId;
     if (!destination.localAccountId || destination.localAccountId === activeId) {
       patch.mailboxes = patch.mailboxes.map(arrive);
@@ -253,7 +254,7 @@ export function movedEmailState(
   const arrivesUnread = !email.keywords?.[KEYWORD_SEEN] && !arrivesRead;
   // Counter changes go to the email's own account list; source and
   // destination live in the same account. (#281)
-  const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread));
+  const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread, undefined, knownMessages(state)));
 
   return { ...withoutRows(state, isTarget), ...mailboxPatch };
 }
