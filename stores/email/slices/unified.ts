@@ -1,3 +1,4 @@
+import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { Email, Mailbox } from "@/lib/jmap/types";
@@ -78,10 +79,10 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         // message with a listed id is a row of its own.
         const listedKeys = new Set(get().emails.map(emailKeyFor));
         const newEmails = await prepareFetchedRows(result.emails.filter(e => !listedKeys.has(emailKeyFor(e))), get);
-        const currentEmails = get().emails;
 
         set({
-          emails: [...currentEmails, ...newEmails],
+          // Against the list as it is now: a refresh may have listed some meanwhile.
+          emails: withNewRows(get().emails, newEmails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           isLoadingMore: false,

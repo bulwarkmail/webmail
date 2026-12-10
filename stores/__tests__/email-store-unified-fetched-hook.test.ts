@@ -15,8 +15,9 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
 
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
+import { useAuthStore } from '../auth-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import type { Email } from '@/lib/jmap/types';
+import type { Email, Mailbox } from '@/lib/jmap/types';
 
 const makeEmail = (id: string): Email => ({
   id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: {}, subject: id,
@@ -84,5 +85,62 @@ describe('another account’s message with a listed id', () => {
     await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
     await useEmailStore.getState().loadMoreEmails({} as never);
     expect(ids()).toEqual(['login-a:u1', 'login-b:u1']);
+  });
+});
+
+describe('a page that waits on a slow plugin', () => {
+  let release: (() => void) | undefined;
+  const slowPlugin = () => {
+    release = undefined;
+    emailHooks.onEmailsFetched.register('slow', ((emails: Email[]) =>
+      new Promise((r) => { release = () => r(emails); })) as never);
+  };
+  const ids = () => useEmailStore.getState().emails.map((e) => e.id);
+
+  it('lists a row a refresh brought meanwhile once (unified page)', async () => {
+    fetchUnifiedMock.mockResolvedValueOnce(page('u1')).mockResolvedValueOnce(page('u2'));
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    slowPlugin();
+    const more = useEmailStore.getState().loadMoreUnifiedEmails([]);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    useEmailStore.setState({ emails: [...useEmailStore.getState().emails, makeEmail('u2')] });
+    release!();
+    await more;
+    expect(ids()).toEqual(['u1', 'u2']);
+  });
+
+  it('keeps what a refresh brought meanwhile (list in a unified view)', async () => {
+    fetchUnifiedMock.mockResolvedValueOnce(page('u1')).mockResolvedValueOnce(page('u2'));
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    slowPlugin();
+    const more = useEmailStore.getState().loadMoreEmails({} as never);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    useEmailStore.setState({ emails: [...useEmailStore.getState().emails, makeEmail('u9'), makeEmail('u2')] });
+    release!();
+    await more;
+    expect(ids()).toEqual(['u1', 'u9', 'u2']);
+  });
+
+  it('keeps a row deleted meanwhile out of a folder', async () => {
+    const plain = (id: string) => ({ ...makeEmail(id), sourceClientAccountId: undefined, sourceAccountId: undefined }) as Email;
+    const client = {
+      getAccountId: () => 'me',
+      getEmails: vi.fn().mockResolvedValue({ emails: [plain('e3')], hasMore: false, total: 3 }),
+      getThreads: vi.fn().mockResolvedValue([]),
+    };
+    useAuthStore.setState({ activeAccountId: 'login-a', client, getClientForAccount: () => client } as never);
+    useEmailStore.setState({
+      selectedMailbox: 'inbox', mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox],
+      emails: [plain('e1'), plain('e2')], hasMoreEmails: true, totalEmails: 3,
+      searchQuery: '', selectedKeyword: null, viewingAccountId: null, retainedInViewIds: new Set(), unreadSection: null,
+    });
+    slowPlugin();
+    const more = useEmailStore.getState().loadMoreEmails(client as never);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    // The user deletes e1 while the plugin works on the page.
+    useEmailStore.setState({ emails: useEmailStore.getState().emails.filter((e) => e.id !== 'e1') });
+    release!();
+    await more;
+    expect(ids()).toEqual(['e2', 'e3']);
   });
 });

@@ -1,3 +1,4 @@
+import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
 import { Email, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -425,7 +426,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
           if (!isCurrentView()) return;
           set({
-            emails: [...currentEmails, ...enrichedNewEmails],
+            // Against the list as it is now: a refresh or a delete may have landed meanwhile.
+            emails: withNewRows(get().emails, enrichedNewEmails),
             hasMoreEmails: result.hasMore,
             totalEmails: result.total,
             isLoadingMore: false,
@@ -559,15 +561,11 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           if (unreadSection !== get().unreadSection) set({ unreadSection });
         }
 
-        // Use fresh state when merging to avoid overwriting concurrent updates
-        // (e.g. refreshCurrentMailbox running during the load)
-        const currentEmails = get().emails;
-
         // Deduplicate: the server may return overlapping results if new emails
         // arrived between paginated requests and shifted positions. By row
         // key: a tag view or a search across folders lists several accounts,
         // whose ids repeat.
-        const existingKeys = new Set(currentEmails.map(emailKeyFor));
+        const existingKeys = new Set(get().emails.map(emailKeyFor));
         const newEmails = result.emails.filter((e: Email) => !existingKeys.has(emailKeyFor(e)));
 
         const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
@@ -576,7 +574,9 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           enrichedNewEmails, 'threadCounts' in result ? result.threadCounts : undefined, get().threadEmailCounts,
         );
         set({
-          emails: [...currentEmails, ...enrichedNewEmails],
+          // Merged into the list as it is now, not as it was before the
+          // plugins ran: a refresh or a delete may have landed meanwhile.
+          emails: withNewRows(get().emails, enrichedNewEmails),
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           ...threadCounts,

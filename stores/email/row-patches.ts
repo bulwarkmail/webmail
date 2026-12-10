@@ -52,6 +52,18 @@ export function nextSelectedAfterRemoval(state: ListState, isRemoved: (email: Em
   return null;
 }
 
+/**
+ * `current` with the rows of `page` it doesn't list yet, by row key (ids
+ * repeat across accounts); `current` itself when none is new. Called with
+ * the list as it is when the page is added, not as it was when it was asked
+ * for: a refresh or a delete may have landed meanwhile.
+ */
+export function withNewRows(current: Email[], page: Email[]): Email[] {
+  const listed = new Set(current.map(emailKeyFor));
+  const fresh = page.filter(e => !listed.has(emailKeyFor(e)));
+  return fresh.length === 0 ? current : [...current, ...fresh];
+}
+
 /** The list without the rows `isRemoved` matches, and the message shown next (nextSelectedAfterRemoval). */
 export function withoutRows(state: ListState, isRemoved: (email: Email) => boolean): ListState {
   return {
