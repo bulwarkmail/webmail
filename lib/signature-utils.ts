@@ -1,4 +1,5 @@
-import { parseHtmlSafely, sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { parseHtmlSafely } from '@/lib/email-text';
 import { textToHtmlLines } from '@/lib/html-escape';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { wantsSignatureSeparator } from '@/lib/signature-delimiter';

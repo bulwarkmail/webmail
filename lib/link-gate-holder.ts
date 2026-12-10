@@ -1,6 +1,6 @@
 import { withBasePath } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
-import { isOpenableLinkHref } from '@/lib/email-sanitization';
+import { isOpenableLinkHref } from '@/lib/email-links';
 import type { FrameLinkRoute } from '@/lib/email-frame-links';
 import { linkText, resolveExternalLink } from '@/lib/plugin-hook-result';
 import type { ExternalLinkContext } from '@/lib/plugin-types';

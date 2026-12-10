@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
-import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-sanitization";
+import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-external-resources";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";

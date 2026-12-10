@@ -10,7 +10,7 @@ import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
  * (Settings > Privacy, the "load" button, trusted senders); the gate only
  * changes where it is fetched from.
  *
- * Shared by the sanitizer (lib/email-sanitization.ts), the viewers and the
+ * Shared by the sanitizer (lib/email-external-resources.ts), the viewers and the
  * route (app/api/remote-content/[token]/route.ts), so it has no imports.
  */
 

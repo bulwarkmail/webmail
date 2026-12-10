@@ -4,28 +4,34 @@ import {
   sanitizeEmailHtml,
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
-  parseHtmlSafely,
-  hasRichFormatting,
-  plainTextToSafeHtml,
   sanitizePlainTextRenderedHtml,
   EMAIL_SANITIZE_CONFIG,
   EMAIL_IFRAME_SANITIZE_CONFIG,
-  isExternalResourceUrl,
+  sanitizeI18nHtml,
+  sanitizePluginBodyHtml,
+  restrictDataUriResourcesOnNode,
+  sanitizeEmailHtmlForIframe,
+  sanitizeEmailBodyForIframe,
+} from '../email-sanitization';
+import {
   isHttpLinkHref,
   isOpenableLinkHref,
   applyNewTabToAnchor,
-  sanitizeI18nHtml,
-  sanitizePluginBodyHtml,
+} from '../email-links';
+import {
+  isExternalResourceUrl,
   decodeCssEscapes,
   styleHasExternalUrl,
   stripExternalCssUrls,
   stripExternalStyleSheetCss,
   blockExternalResourcesOnNode,
-  restrictDataUriResourcesOnNode,
-  sanitizeEmailHtmlForIframe,
-  sanitizeEmailBodyForIframe,
   TRANSPARENT_BLOCKED_PIXEL,
-} from '../email-sanitization';
+} from '../email-external-resources';
+import {
+  parseHtmlSafely,
+  hasRichFormatting,
+  plainTextToSafeHtml,
+} from '../email-text';
 
 describe('email-sanitization', () => {
   describe('sanitizeEmailHtml', () => {

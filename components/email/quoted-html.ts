@@ -7,7 +7,8 @@ import type { Editor } from "@tiptap/react";
 
 import { addParagraphSpacing, addTrailingParagraphBreaks } from "@/components/email/paragraph-breaks";
 import { buildSignatureBlock } from "@/components/email/signature-markers";
-import { parkRemoteResources, restoreRemoteResources, sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
+import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
+import { parkRemoteResources, restoreRemoteResources } from "@/lib/email-external-resources";
 import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";

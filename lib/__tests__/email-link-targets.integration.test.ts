@@ -2,11 +2,15 @@ import { describe, it, expect } from 'vitest';
 import DOMPurify from 'dompurify';
 import {
   EMAIL_IFRAME_SANITIZE_CONFIG,
-  applyNewTabToAnchor,
-  plainTextToSafeHtml,
   sanitizePlainTextRenderedHtml,
-  parseHtmlSafely,
 } from '../email-sanitization';
+import {
+  applyNewTabToAnchor,
+} from '../email-links';
+import {
+  plainTextToSafeHtml,
+  parseHtmlSafely,
+} from '../email-text';
 
 /**
  * Regression guard for "email links open in a new tab". The at-risk links are

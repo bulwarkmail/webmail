@@ -170,7 +170,6 @@ vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtmlForDisplay: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
   sanitizePluginBodyHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 vi.mock('@/lib/html-escape', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/html-escape')>()),

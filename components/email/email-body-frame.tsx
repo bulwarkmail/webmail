@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, ty
 import { useTranslations } from "next-intl";
 import { releaseFrameLinks } from "@/lib/email-frame-links";
 import { gateMessageLink } from "@/lib/link-gate-holder";
-import { applyNewTabToAnchor, isOpenableLinkHref } from "@/lib/email-sanitization";
+import { applyNewTabToAnchor, isOpenableLinkHref } from "@/lib/email-links";
 import { linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
 import { isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
