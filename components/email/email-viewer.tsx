@@ -2513,9 +2513,10 @@ export function EmailViewer({
     moveUnavailableHint: onMoveToMailbox ? undefined : moveUnavailableHint,
     canRemoveFromFolder: !!onRemoveFromFolder,
     onReply: onReply ? () => onReply() : undefined,
-    onReplyAll,
-    onForward,
-    onForwardAsAttachment,
+    // With no arguments: the mail page's handlers read an optional draft text first.
+    onReplyAll: onReplyAll ? () => onReplyAll() : undefined,
+    onForward: onForward ? () => onForward() : undefined,
+    onForwardAsAttachment: onForwardAsAttachment ? () => onForwardAsAttachment() : undefined,
     onEditDraft,
     onEditAsNew,
     onArchive,

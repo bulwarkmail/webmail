@@ -1512,7 +1512,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
 
           {canForward && (
             <button
-              onClick={onForward}
+              onClick={() => onForward?.()}
               data-testid="invitation-forward"
               className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
             >
