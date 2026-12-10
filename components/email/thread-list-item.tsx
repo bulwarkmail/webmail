@@ -627,6 +627,9 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const brandDomain = useBrandDomain(showRecipient || pluginSender ? undefined : email);
     // Show the originating folder in the aggregate "All …" views.
     const showSourceFolder = useShowSourceFolder(email.sourceFolder);
+    // A folder chip fills a tight sender line: the tags go named in front of
+    // the subject rather than shrinking to a letter.
+    const tagsBesideSubject = tagPlacement === 'subject' || (senderLineTight && showSourceFolder);
     const getAccountById = useAccountStore((state) => state.getAccountById);
     const account = email.accountId ? getAccountById(email.accountId) : undefined;
     const accountColor = account?.avatarColor;
@@ -1068,10 +1071,10 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     )}>
                       {sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown}
                     </span>
-                    {showTagChips && tagPlacement === 'sender' && tagIds.length > 0 && (
+                    {showTagChips && !tagsBesideSubject && tagIds.length > 0 && (
                       <span className={ROW_TAG_GROUP_CLASS}>
                         {tagIds.map((id) => (
-                          <TagBadge key={id} tagId={id} variant={senderLineTight && (showSourceFolder || tagIds.length > 1) ? 'dot' : tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
+                          <TagBadge key={id} tagId={id} variant={senderLineTight && tagIds.length > 1 ? 'dot' : tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
                         ))}
                       </span>
                   )}
@@ -1131,7 +1134,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                 </div>
 
                 <div className="mb-1 flex min-w-0 items-center gap-1.5">
-                  {showTagChips && tagPlacement === 'subject' && tagIds.length > 0 && (
+                  {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                       <span className={ROW_TAG_GROUP_CLASS}>
                         {tagIds.map((id) => (
                           <TagBadge key={id} tagId={id} variant={tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
@@ -1419,6 +1422,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // A collapsed row speaks for every message under it, so it carries their tags too.
     const tagIds = sortTagIds(getThreadTagIds(thread.emails));
     const { variant: tagVariant, placement: tagPlacement, tight: senderLineTight } = useRowTagDisplay((showTagChips && tagIds.length > 0) || !!latestEmail.sourceFolder);
+    // A folder chip fills a tight sender line: the tags go named in front of
+    // the subject rather than shrinking to a letter.
+    const tagsBesideSubject = tagPlacement === 'subject' || (senderLineTight && showSourceFolder);
     const tintListRowsByTag = useSettingsStore((state) => state.tintListRowsByTag);
     const tintListRowsByAccount = useSettingsStore((state) => state.tintListRowsByAccount);
     // The tint replaces the dot, and the dot can be switched off on its own (#912).
@@ -1896,10 +1902,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       )}>
                         {displayNames.join(", ")}
                       </span>
-                      {showTagChips && tagPlacement === 'sender' && tagIds.length > 0 && (
+                      {showTagChips && !tagsBesideSubject && tagIds.length > 0 && (
                         <span className={ROW_TAG_GROUP_CLASS}>
                           {tagIds.map((id) => (
-                            <TagBadge key={id} tagId={id} variant={senderLineTight && (showSourceFolder || tagIds.length > 1) ? 'dot' : tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
+                            <TagBadge key={id} tagId={id} variant={senderLineTight && tagIds.length > 1 ? 'dot' : tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
                           ))}
                         </span>
                       )}
@@ -1965,7 +1971,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                   </div>
 
                   <div className="mb-1 flex min-w-0 items-center gap-1.5">
-                    {showTagChips && tagPlacement === 'subject' && tagIds.length > 0 && (
+                    {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                         <span className={ROW_TAG_GROUP_CLASS}>
                           {tagIds.map((id) => (
                             <TagBadge key={id} tagId={id} variant={tagVariant} scope={tagScope} className="max-w-[min(12rem,100%)]" />
