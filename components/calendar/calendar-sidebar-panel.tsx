@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
+import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
@@ -28,35 +29,6 @@ import { readableTextOn } from "@/lib/color-transform";
 import { shareRecipientNames, useShareRecipientLabels } from "@/hooks/use-share-recipient-labels";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-
-/**
- * Split a per-account calendar list into "owned" (the user's own) and
- * "shared" sub-buckets, then group shared by the owning principal so each
- * delegator gets its own sub-section.
- */
-type AccountCalendarSplit = {
-  owned: Calendar[];
-  sharedGroups: { label: string; calendars: Calendar[] }[];
-};
-
-function splitAccountCalendars(list: Calendar[]): AccountCalendarSplit {
-  const owned: Calendar[] = [];
-  const sharedBuckets = new Map<string, { label: string; calendars: Calendar[] }>();
-  for (const cal of list) {
-    if (cal.isShared) {
-      const key = cal.accountId || cal.accountName || cal.id;
-      const bucket = sharedBuckets.get(key);
-      if (bucket) {
-        bucket.calendars.push(cal);
-      } else {
-        sharedBuckets.set(key, { label: cal.accountName || key, calendars: [cal] });
-      }
-    } else {
-      owned.push(cal);
-    }
-  }
-  return { owned, sharedGroups: Array.from(sharedBuckets.values()) };
-}
 
 interface CalendarSidebarPanelProps {
   calendars: Calendar[];
@@ -212,7 +184,7 @@ export function CalendarSidebarPanel({
       list.push(cal);
       byAccount.set(key, list);
     }
-    const ordered: { key: string; label: string; name: string; split: AccountCalendarSplit }[] = [];
+    const ordered: { key: string; label: string; name: string; split: OwnedAndShared<Calendar> }[] = [];
     // Active account first.
     if (activeLocalAccountId && byAccount.has(activeLocalAccountId)) {
       const acct = localAccounts.find(a => a.id === activeLocalAccountId);
@@ -221,7 +193,7 @@ export function CalendarSidebarPanel({
         // By address (pim-p2-3): two accounts of one person share a name.
         label: accountAddress(acct) || activeLocalAccountId,
         name: acct?.displayName || acct?.label || '',
-        split: splitAccountCalendars(byAccount.get(activeLocalAccountId)!),
+        split: splitOwnedAndShared(byAccount.get(activeLocalAccountId)!),
       });
       byAccount.delete(activeLocalAccountId);
     }
@@ -232,7 +204,7 @@ export function CalendarSidebarPanel({
         key: acct.id,
         label: accountAddress(acct),
         name: acct.displayName || acct.label || '',
-        split: splitAccountCalendars(byAccount.get(acct.id)!),
+        split: splitOwnedAndShared(byAccount.get(acct.id)!),
       });
       byAccount.delete(acct.id);
     }
@@ -241,7 +213,7 @@ export function CalendarSidebarPanel({
       const fallbackLabel = key === '__other__'
         ? t('my_calendars')
         : list[0]?.accountName || key;
-      ordered.push({ key, label: fallbackLabel, name: '', split: splitAccountCalendars(list) });
+      ordered.push({ key, label: fallbackLabel, name: '', split: splitOwnedAndShared(list) });
     }
     return ordered;
   }, [multiAccountMode, eventCalendars, localAccounts, activeLocalAccountId, t]);
@@ -692,7 +664,7 @@ export function CalendarSidebarPanel({
                           {sg.label}
                         </div>
                         <div>
-                          {sg.calendars.map((cal) => renderCalendarItem(cal))}
+                          {sg.items.map((cal) => renderCalendarItem(cal))}
                         </div>
                       </div>
                     ))}
