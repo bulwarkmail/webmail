@@ -82,7 +82,8 @@ describe('plugin list filters in the message list', () => {
 
   it('does not call the folder empty while a filter hides its mail', async () => {
     render(<EmailList emails={[]} />);
-    expect(await screen.findByText('no_emails_description')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'no_emails_description' })).toBeInTheDocument();
+    expect(screen.queryByText('no_emails')).toBeNull();
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Open' })); });
     expect(screen.getByText('no_emails')).toBeInTheDocument();
     expect(screen.queryByText('no_emails_description')).toBeNull();
