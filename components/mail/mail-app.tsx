@@ -6149,7 +6149,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           label: name,
           detail: where ? t('command_palette.in_place', { name: where }) : undefined,
           icon: moveMailboxIcon(mb.role),
-          keywords: [t('context_menu.go_to_folder', { folder: name })],
+          keywords: [t('context_menu.go_to_folder', { folder: name }), ...(where ? [where] : [])],
           run: () => void handleMailboxSelect(mb.id),
         };
       }),
