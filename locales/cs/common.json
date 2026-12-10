@@ -1148,6 +1148,8 @@
     "attach_from_device": "Nahrát z tohoto zařízení",
     "templates_menu": "Šablony",
     "insert_template": "Vložit šablonu…",
+    "signature": "Podpis",
+    "insert_signature": "Vložit podpis",
     "options": "Možnosti",
     "tags": "Štítky",
     "option_plain_text": "Prostý text",

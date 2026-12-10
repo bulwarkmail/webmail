@@ -1151,6 +1151,8 @@
     "attach_from_device": "Feltöltés erről az eszközről",
     "templates_menu": "Sablonok",
     "insert_template": "Sablon beszúrása…",
+    "signature": "Aláírás",
+    "insert_signature": "Aláírás beszúrása",
     "options": "Beállítások",
     "tags": "Címkék",
     "option_plain_text": "Egyszerű szöveg",

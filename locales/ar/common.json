@@ -1151,6 +1151,8 @@
     "attach_from_device": "رفع من هذا الجهاز",
     "templates_menu": "القوالب",
     "insert_template": "إدراج قالب…",
+    "signature": "التوقيع",
+    "insert_signature": "إدراج التوقيع",
     "options": "الخيارات",
     "tags": "الوسوم",
     "option_plain_text": "نص عادي",

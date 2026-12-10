@@ -1148,6 +1148,8 @@
     "attach_from_device": "Subir desde este dispositivo",
     "templates_menu": "Plantillas",
     "insert_template": "Insertar plantilla…",
+    "signature": "Firma",
+    "insert_signature": "Insertar firma",
     "options": "Opciones",
     "tags": "Etiquetas",
     "option_plain_text": "Texto sin formato",

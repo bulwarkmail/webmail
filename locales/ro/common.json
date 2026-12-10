@@ -1151,6 +1151,8 @@
     "attach_from_device": "Încarcă de pe acest dispozitiv",
     "templates_menu": "Șabloane",
     "insert_template": "Inserează șablon…",
+    "signature": "Semnătură",
+    "insert_signature": "Inserează semnătura",
     "options": "Opțiuni",
     "tags": "Etichete",
     "option_plain_text": "Text simplu",

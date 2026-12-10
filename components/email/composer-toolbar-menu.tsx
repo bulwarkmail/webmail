@@ -69,6 +69,32 @@ export function ComposerToolbarMenu({ icon: Icon, label, activeCount = 0, testId
   );
 }
 
+/** A bar button that acts at once, labelled like the ones that open a menu. */
+export function ComposerToolbarButton({ icon: Icon, label, title, onClick, testId }: {
+  icon: AppIcon;
+  label: string;
+  /** What the click does, where the word on the bar is shorter. */
+  title?: string;
+  onClick: () => void;
+  testId?: string;
+}) {
+  const bar = useComposerBarLabels();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onClick}
+      className="h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5"
+      title={title ?? label}
+      aria-label={title ?? label}
+      data-testid={testId}
+    >
+      <Icon className="w-4 h-4" />
+      <span className={cn(bar.label, "text-sm")}>{label}</span>
+    </Button>
+  );
+}
+
 interface ItemProps {
   icon?: AppIcon;
   onSelect: () => void;

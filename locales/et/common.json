@@ -1152,6 +1152,8 @@
     "attach_from_device": "Laadi üles sellest seadmest",
     "templates_menu": "Mallid",
     "insert_template": "Lisa mall…",
+    "signature": "Allkiri",
+    "insert_signature": "Lisa allkiri",
     "options": "Valikud",
     "tags": "Sildid",
     "option_plain_text": "Lihttekst",

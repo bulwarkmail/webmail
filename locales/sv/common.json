@@ -1152,6 +1152,8 @@
     "attach_from_device": "Ladda upp från den här enheten",
     "templates_menu": "Mallar",
     "insert_template": "Infoga mall…",
+    "signature": "Signatur",
+    "insert_signature": "Infoga signatur",
     "options": "Alternativ",
     "tags": "Etiketter",
     "option_plain_text": "Oformaterad text",

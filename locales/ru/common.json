@@ -1148,6 +1148,8 @@
     "attach_from_device": "Загрузить с этого устройства",
     "templates_menu": "Шаблоны",
     "insert_template": "Вставить шаблон…",
+    "signature": "Подпись",
+    "insert_signature": "Вставить подпись",
     "options": "Параметры",
     "tags": "Теги",
     "option_plain_text": "Обычный текст",

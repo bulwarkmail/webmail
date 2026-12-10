@@ -1151,6 +1151,8 @@
     "attach_from_device": "Bu cihazdan yükle",
     "templates_menu": "Şablonlar",
     "insert_template": "Şablon ekle…",
+    "signature": "İmza",
+    "insert_signature": "İmza ekle",
     "options": "Seçenekler",
     "tags": "Etiketler",
     "option_plain_text": "Düz metin",

@@ -1148,6 +1148,8 @@
     "attach_from_device": "Von diesem Gerät hochladen",
     "templates_menu": "Vorlagen",
     "insert_template": "Vorlage einfügen…",
+    "signature": "Signatur",
+    "insert_signature": "Signatur einfügen",
     "options": "Optionen",
     "tags": "Tags",
     "option_plain_text": "Nur Text",

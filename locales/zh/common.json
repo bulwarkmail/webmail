@@ -1148,6 +1148,8 @@
     "attach_from_device": "从此设备上传",
     "templates_menu": "模板",
     "insert_template": "插入模板…",
+    "signature": "签名",
+    "insert_signature": "插入签名",
     "options": "选项",
     "tags": "标签",
     "option_plain_text": "纯文本",

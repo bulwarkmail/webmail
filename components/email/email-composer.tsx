@@ -44,14 +44,14 @@ import {
   Eye,
   ArrowLeftRight,
   UserPlus,
-  Tag, WindowMinimize, CursorText, Folder,
+  Tag, WindowMinimize, CursorText, Folder, Signature,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
 import { KEYWORD_PREFIX, getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
 import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
-import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarMenu, ComposerToolbarMenuItem, ComposerToolbarMenuCheckItem } from "@/components/email/composer-toolbar-menu";
+import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarButton, ComposerToolbarMenu, ComposerToolbarMenuItem, ComposerToolbarMenuCheckItem } from "@/components/email/composer-toolbar-menu";
 import { ComposerHeaderPluginActions } from "@/components/email/composer-header-plugin-actions";
 import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolbar-menu";
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
@@ -90,6 +90,9 @@ import { containsEmbeddedSignature } from "@/components/email/signature-markers"
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
+  insertEmbeddedSignature,
+  insertPlainTextSignature,
+  plainComposeBodyHasSignature,
   plainComposeBodyToHtml,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
@@ -2102,14 +2105,17 @@ export function EmailComposer({
   // it. The latter is what a re-opened draft looks like: drafts are always
   // re-opened in `compose` mode, so mode alone says nothing about whether this
   // particular body has a signature (#823).
+  // A plain-text reply can carry it above the quote too, where Signature in
+  // the bar puts it with the signature set to go there.
+  const quoteHeaderLine = getQuoteHeaderLine();
   const bodyCarriesSignature = useMemo(
     () => plainTextMode
-      ? plainTextBodyHasSignature(body, signatureIdentity)
+      ? plainComposeBodyHasSignature(body, signatureIdentity, quoteHeaderLine)
       : containsEmbeddedSignature(body),
     // Keyed on the signature fields rather than the identity object so an
     // unrelated identity edit doesn't recompute the (sanitizing) plain-text path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature],
+    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, quoteHeaderLine],
   );
 
   const signatureAlreadyInBody =
@@ -2117,6 +2123,39 @@ export function EmailComposer({
     ((mode === 'reply' || mode === 'replyAll' || mode === 'forward') &&
       signaturePosition === 'above_quote') ||
     bodyCarriesSignature;
+
+  // Signature in the bar puts the signature into a message that has none and
+  // gets none when it is sent: automatic signatures are off, or it was
+  // deleted from the text. It goes where the signature setting puts it.
+  const canInsertSignature =
+    !!(signatureIdentity?.htmlSignature || signatureIdentity?.textSignature)
+    && !bodyCarriesSignature
+    && (signatureAlreadyInBody || !autoSignatureEnabled);
+  const insertSignature = () => {
+    if (plainTextMode) {
+      setBody((prev) => insertPlainTextSignature(prev, signatureIdentity, {
+        separator: signatureSeparatorEnabled,
+        position: signaturePosition,
+        quoteHeader: quoteHeaderLine,
+      }));
+      return;
+    }
+    const editor = editorRef.current;
+    if (!editor || editor.isDestroyed) return;
+    // serializeEditorContent, as where the signature follows From: the
+    // quoted message is kept as it is.
+    const currentHtml = serializeEditorContent(editor);
+    const nextHtml = insertEmbeddedSignature(currentHtml, buildEmbeddedSignatureHtml(signatureIdentity, {
+      embed: true,
+      separator: signatureSeparatorEnabled,
+    }), { position: signaturePosition, quoteHeader: quoteHeaderLine });
+    if (nextHtml === currentHtml) return;
+    editor.commands.setContent(nextHtml, { emitUpdate: true });
+    // Back to the end of the user's text, above the signature.
+    const end = userTextEnd(editor.state);
+    if (end === null) editor.commands.focus('end');
+    else editor.chain().setTextSelection(end).focus().run();
+  };
 
   const getAutocomplete = useContactStore((s) => s.getAutocomplete);
   const getGroupRecipients = useContactStore((s) => s.getGroupRecipients);
@@ -6938,6 +6977,17 @@ export function EmailComposer({
                 </div>
               )}
             </ComposerToolbarMenu>
+            {/* Last of the bar's own tools: it goes away once used, and nothing
+                of them slides under the pointer then. */}
+            {canInsertSignature && (
+              <ComposerToolbarButton
+                icon={Signature}
+                label={t('signature')}
+                title={t('insert_signature')}
+                onClick={insertSignature}
+                testId="composer-insert-signature"
+              />
+            )}
             <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
           </div>

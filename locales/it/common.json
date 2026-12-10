@@ -1148,6 +1148,8 @@
     "attach_from_device": "Carica da questo dispositivo",
     "templates_menu": "Modelli",
     "insert_template": "Inserisci modello…",
+    "signature": "Firma",
+    "insert_signature": "Inserisci firma",
     "options": "Opzioni",
     "tags": "Etichette",
     "option_plain_text": "Testo semplice",

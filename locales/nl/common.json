@@ -1148,6 +1148,8 @@
     "attach_from_device": "Uploaden vanaf dit apparaat",
     "templates_menu": "Sjablonen",
     "insert_template": "Sjabloon invoegen…",
+    "signature": "Handtekening",
+    "insert_signature": "Handtekening invoegen",
     "options": "Opties",
     "tags": "Labels",
     "option_plain_text": "Platte tekst",

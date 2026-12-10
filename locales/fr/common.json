@@ -1148,6 +1148,8 @@
     "attach_from_device": "Téléverser depuis cet appareil",
     "templates_menu": "Modèles",
     "insert_template": "Insérer un modèle…",
+    "signature": "Signature",
+    "insert_signature": "Insérer la signature",
     "options": "Options",
     "tags": "Étiquettes",
     "option_plain_text": "Texte brut",

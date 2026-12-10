@@ -199,6 +199,65 @@ export function replacePlainTextSignatureAboveQuote(
 }
 
 /**
+ * The HTML body with the signature put in by hand (Signature in the
+ * composer's bar), where the signature setting would have put it: above the
+ * quote, or at the end of the message. A body that already has one gets it
+ * replaced where it is.
+ */
+export function insertEmbeddedSignature(
+  html: string,
+  signatureHtml: string,
+  options: { position: 'above_quote' | 'below_quote'; quoteHeader?: string },
+): string {
+  if (!signatureHtml) return html;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (options.position === 'above_quote' || doc.body.querySelector(`[${SIGNATURE_RANGE_MARKER}]`)) {
+    return replaceEmbeddedSignature(html, signatureHtml, { quoteHeader: options.quoteHeader });
+  }
+  // An empty body keeps a line to type on above the signature (#1503).
+  const hasLine = Array.from(doc.body.childNodes).some((node) => node.nodeType === 1
+    ? (node as Element).tagName !== 'BR'
+    : !!node.textContent?.trim());
+  return `${hasLine ? doc.body.innerHTML : '<p></p>'}${signatureHtml}`;
+}
+
+/** The part of a plain-text reply or forward above its quote header. */
+function plainTextHeadAboveQuote(body: string, quoteHeader: string): string | null {
+  const at = quoteHeader ? body.indexOf(quoteHeader) : -1;
+  return at < 0 ? null : body.slice(0, at).replace(/\n+$/, '');
+}
+
+/**
+ * Whether a plain-text compose body carries the signature: at its end, or at
+ * the end of the part above the quote header of a reply or forward.
+ */
+export function plainComposeBodyHasSignature(
+  body: string,
+  identity: SignatureIdentityLike,
+  quoteHeader = '',
+): boolean {
+  if (plainTextBodyHasSignature(body, identity)) return true;
+  const head = plainTextHeadAboveQuote(body, quoteHeader);
+  return head !== null && plainTextBodyHasSignature(head, identity);
+}
+
+/**
+ * insertEmbeddedSignature for a plain-text body: above the quote header when
+ * the signature goes there and the header is found, else at the end.
+ */
+export function insertPlainTextSignature(
+  body: string,
+  identity: SignatureIdentityLike,
+  options: { separator: boolean; position: 'above_quote' | 'below_quote'; quoteHeader?: string },
+): string {
+  if (plainComposeBodyHasSignature(body, identity, options.quoteHeader)) return body;
+  if (options.position === 'above_quote' && plainTextHeadAboveQuote(body, options.quoteHeader ?? '') !== null) {
+    return replacePlainTextSignatureAboveQuote(body, options.quoteHeader!, null, identity, options);
+  }
+  return appendPlainTextSignature(body.replace(/\n+$/, ''), identity, options);
+}
+
+/**
  * Convert the rich-text editor's body to a plain-text body. Formatting is
  * dropped (that is the point of plain text); an embedded signature comes back
  * as the identity's plain-text signature so the body still "carries" it.

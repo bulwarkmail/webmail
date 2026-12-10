@@ -1615,6 +1615,8 @@
     "attach_from_device": "อัปโหลดจากอุปกรณ์นี้",
     "templates_menu": "แม่แบบข้อความ",
     "insert_template": "แทรกแม่แบบ…",
+    "signature": "ลายเซ็น",
+    "insert_signature": "แทรกลายเซ็น",
     "options": "ตัวเลือก",
     "tags": "ป้ายกำกับ",
     "option_plain_text": "ข้อความธรรมดา (Plain text)",

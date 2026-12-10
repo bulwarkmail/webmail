@@ -1152,6 +1152,8 @@
     "attach_from_device": "Naloži iz te naprave",
     "templates_menu": "Predloge",
     "insert_template": "Vstavi predlogo…",
+    "signature": "Podpis",
+    "insert_signature": "Vstavi podpis",
     "options": "Možnosti",
     "tags": "Oznake",
     "option_plain_text": "Navadno besedilo",

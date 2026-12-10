@@ -1148,6 +1148,8 @@
     "attach_from_device": "Завантажити з цього пристрою",
     "templates_menu": "Шаблони",
     "insert_template": "Вставити шаблон…",
+    "signature": "Підпис",
+    "insert_signature": "Вставити підпис",
     "options": "Параметри",
     "tags": "Теги",
     "option_plain_text": "Звичайний текст",

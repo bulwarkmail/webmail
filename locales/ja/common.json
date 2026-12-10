@@ -1148,6 +1148,8 @@
     "attach_from_device": "このデバイスからアップロード",
     "templates_menu": "テンプレート",
     "insert_template": "テンプレートを挿入…",
+    "signature": "署名",
+    "insert_signature": "署名を挿入",
     "options": "オプション",
     "tags": "タグ",
     "option_plain_text": "プレーンテキスト",

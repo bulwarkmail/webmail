@@ -1151,6 +1151,8 @@
     "attach_from_device": "Энэ төхөөрөмжөөс байршуулах",
     "templates_menu": "Загварууд",
     "insert_template": "Загвар оруулах…",
+    "signature": "Гарын үсэг",
+    "insert_signature": "Гарын үсэг оруулах",
     "options": "Тохиргоо",
     "tags": "Тагууд",
     "option_plain_text": "Энгийн текст",

@@ -1148,6 +1148,8 @@
     "attach_from_device": "이 기기에서 업로드",
     "templates_menu": "템플릿",
     "insert_template": "템플릿 삽입…",
+    "signature": "서명",
+    "insert_signature": "서명 삽입",
     "options": "옵션",
     "tags": "태그",
     "option_plain_text": "일반 텍스트",
