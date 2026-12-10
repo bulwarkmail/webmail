@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Mail, UserPlus, BookUser, Printer } from "@/components/icons";
+import { Mail, UserPlus, Printer, Building } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/toolbar";
@@ -23,7 +23,7 @@ export function DirectoryEntryDetail({ entry, onCompose, onAddToContacts, onPrin
   if (!entry) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground p-6 text-center">
-        <BookUser className="w-8 h-8" />
+        <Building className="w-8 h-8" />
         <p className="text-sm">{t("select_hint")}</p>
       </div>
     );

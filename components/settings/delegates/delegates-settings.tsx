@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { BookUser, Calendar, FileText, Folder, Loader2, UserPlus, X } from "@/components/icons";
+import { Calendar, FileText, Folder, Loader2, UserPlus, X, Book } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -250,7 +250,7 @@ export function DelegatesSettings() {
           <ul className="divide-y divide-border rounded-md border border-border" data-testid="shared-items-list">
             {items.map((item) => {
               const { kind, accountId, id } = item.target;
-              const Icon = kind === "mailbox" ? Folder : kind === "calendar" ? Calendar : kind === "addressBook" ? BookUser : FileText;
+              const Icon = kind === "mailbox" ? Folder : kind === "calendar" ? Calendar : kind === "addressBook" ? Book : FileText;
               const name = itemName(item);
               return (
                 <li key={`${kind}:${accountId}:${id}`} className="space-y-1.5 px-3 py-2.5" data-testid="shared-item-row">

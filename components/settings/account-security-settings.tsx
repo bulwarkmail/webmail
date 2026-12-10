@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import * as OTPAuth from 'otpauth';
-import { Shield, Key, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, CheckCircle, Loader2, Terminal, ChevronDown, QrCode, Unlock, RefreshCw } from '@/components/icons';
+import { Shield, Key, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, CheckCircle, Loader2, ChevronDown, QrCode, Unlock, RefreshCw, KeyRound } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SettingsSection, SettingItem, ToggleSwitch, AdvancedOnly } from './settings-section';
@@ -599,7 +599,7 @@ function ApiKeysSection() {
   const { apiKeys, createApiKey, removeApiKey } = useAccountSecurityStore();
   return (
     <CredentialSection
-      icon={Terminal}
+      icon={KeyRound}
       i18nNamespace="api_keys"
       entries={apiKeys}
       onCreate={createApiKey}

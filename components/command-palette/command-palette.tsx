@@ -12,9 +12,8 @@ import {
   Search,
   Settings,
   Sun,
-  UserCircle,
   X,
-  iconForName, Calendar, ListCheck, BookUser, Files,
+  iconForName, Calendar, ListCheck, BookUser, Files, User,
 } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -257,7 +256,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
       list.push({
         id: `account:${entry.id}`,
         group: account,
-        icon: UserCircle,
+        icon: User,
         label: t("switch_to", { account: name }),
         keywords: [tSidebar("switch_account"), entry.email],
         run: () => { void useAuthStore.getState().switchAccount(entry.id); },

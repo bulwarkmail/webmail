@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Merge, Users } from "@/components/icons";
+import { Merge } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
@@ -33,7 +33,7 @@ export function ContactDuplicatesView({ groups, addressBooks, onMerge, onOpen }:
         <p className="text-sm text-muted-foreground mt-1">{t("duplicates_hint")}</p>
       </div>
       {groups.length === 0 ? (
-        <EmptyState compact icon={Users} title={t("duplicates_none")} />
+        <EmptyState compact icon={Merge} title={t("duplicates_none")} />
       ) : (
         <ul className="flex-1 overflow-y-auto p-4 space-y-3">
           {groups.map((group) => (

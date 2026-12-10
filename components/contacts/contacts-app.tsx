@@ -6,7 +6,7 @@ import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "rea
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { ArrowLeft, Users, UsersRound, AlertTriangle, Plus, UserPlus, Upload, BookPlus, Printer, Merge } from "@/components/icons";
+import { ArrowLeft, Users, AlertTriangle, Plus, UserPlus, Upload, BookPlus, Printer, Merge, UsersPlus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1090,7 +1090,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
     { id: "new-contact", label: t("create_new"), icon: UserPlus, run: () => guard(handleCreateNew)() },
     { id: "import", label: t("import.title"), icon: Upload, run: () => setShowImportDialog(true) },
     { id: "find-duplicates", label: tMerge("find_duplicates"), icon: Merge, run: () => guard(() => setView("duplicates"))() },
-    { id: "new-group", label: t("groups.create"), icon: UsersRound, run: () => guard(handleCreateGroup)() },
+    { id: "new-group", label: t("groups.create"), icon: UsersPlus, run: () => guard(handleCreateGroup)() },
     { id: "new-address-book", label: t("address_books.create"), icon: BookPlus, run: () => setCreatingAddressBook(true), when: () => !!client },
   ], contactsEnabled);
 
@@ -1236,7 +1236,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 className="w-full flex items-center gap-3 px-6 py-3 text-start hover:bg-muted transition-colors"
               >
                 <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <UsersRound className="w-4 h-4 text-primary" />
+                  <UsersPlus className="w-4 h-4 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0 text-sm font-medium">{t("bulk.new_group")}</div>
               </button>
@@ -1592,7 +1592,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                   phoneMenuItems={(close) => (
                     // On the phone these are otherwise only in the drawer's "+".
                     <>
-                      <ContextMenuItem icon={UsersRound} label={t("groups.create")} onClick={() => { close(); guard(handleCreateGroup)(); }} />
+                      <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { close(); guard(handleCreateGroup)(); }} />
                       <ContextMenuItem icon={Upload} label={tUxContact("import_menu")} onClick={() => { close(); setShowImportDialog(true); }} />
                       <ContextMenuItem icon={Merge} label={tMerge("find_duplicates")} onClick={() => { close(); guard(() => setView("duplicates"))(); }} />
                       {!printOff && <ContextMenuItem icon={Printer} label={tCommon("print")} onClick={() => { close(); void requestPrint({ kind: "contact-list" }); }} />}

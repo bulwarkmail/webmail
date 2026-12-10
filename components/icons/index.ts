@@ -309,6 +309,7 @@ export {
   IconUserPlus as UserPlus,
   IconUsers as Users,
   IconUserShield as UserShield,
+  IconUsersPlus as UsersPlus,
   IconUsers as UsersRound,
   IconVideo as Video,
   IconVolume2 as Volume2,

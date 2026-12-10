@@ -13,12 +13,11 @@ import {
   Mail,
   Phone,
   Download,
-  Users,
   Trash2,
   Merge,
   Printer,
   FolderInput,
-  CheckSquare, Copy,
+  CheckSquare, Copy, UsersPlus,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactPrimaryEmail } from "@/stores/contact-store";
@@ -150,7 +149,7 @@ export function ContactContextMenu({
           </>
         )}
         <ContextMenuItem
-          icon={Users}
+          icon={UsersPlus}
           label={tMenu("contacts_bulk_add_to_group")}
           onClick={handle(() => onBatchAddToGroup?.())}
           disabled={!onBatchAddToGroup}
@@ -204,7 +203,7 @@ export function ContactContextMenu({
       {!inDetail && <ContextMenuSeparator />}
       {onAddToGroup && (
         <ContextMenuItem
-          icon={Users}
+          icon={UsersPlus}
           label={tMenu("contacts_add_to_group")}
           onClick={handle(onAddToGroup)}
         />

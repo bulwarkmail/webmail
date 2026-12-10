@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, BookUser, Trash2, Users, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge } from "@/components/icons";
+import { Search, BookUser, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -628,7 +628,7 @@ export function ContactList({
           </span>
           <div className="flex-1" />
           <Button variant="ghost" size="xs" onClick={onBulkAddToGroup} aria-label={t("bulk.add_to_group")} title={t("bulk.add_to_group")} className="shrink-0">
-            <Users className="w-3.5 h-3.5 @md:me-1" />
+            <UsersPlus className="w-3.5 h-3.5 @md:me-1" />
             <span className="hidden @md:inline">{t("bulk.add_to_group")}</span>
           </Button>
           {onMoveContacts && (
