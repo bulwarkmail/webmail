@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown } from '@/components/icons';
+import { putPolicy } from './put-policy';
 import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
@@ -230,27 +231,18 @@ export function PolicyPage() {
     setMessage(null);
 
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-
-      if (res.ok) {
-        policyETag.current = res.headers.get('ETag');
-        // The server sanitises; continue from what it stored.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) {
-          setPolicy(stored);
-          setSavedPolicy(stored);
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        if (result.stored) {
+          setPolicy(result.stored);
+          setSavedPolicy(result.stored);
         } else {
           setSavedPolicy(policy);
         }
         setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
         setDirty(false);
       } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Could not save the policy' });
+        setMessage({ type: 'error', text: result.error || 'Could not save the policy' });
       }
     } catch {
       setMessage({ type: 'error', text: 'Could not save the policy' });
