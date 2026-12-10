@@ -40,5 +40,6 @@ export function formatAuditDetail(detail: Record<string, unknown> | null | undef
     return shorten(detail.changes.map((c: { key?: unknown }) => String(c?.key)).join(', '));
   }
   if (detail.restrictionCount !== undefined) return `${detail.restrictionCount} restriction(s)`;
-  return shorten(JSON.stringify(detail));
+  // Anything else: its fields as "name: value", not the raw entry.
+  return shorten(Object.entries(detail).map(([name, value]) => `${name}: ${show(value)}`).join(', '));
 }

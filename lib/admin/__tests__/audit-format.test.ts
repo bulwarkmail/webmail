@@ -29,6 +29,11 @@ describe('formatAuditDetail', () => {
     expect(formatAuditDetail({ method: 'stalwart', reason: 'auto_login_disabled', mode: 'password' })).toBe('auto_login_disabled');
   });
 
+  it('writes the fields of any other entry as "name: value"', () => {
+    expect(formatAuditDetail({ action: 'created', clientId: 'bulwark-webmail', scopes: ['openid', 'email'] }))
+      .toBe('action: created, clientId: bulwark-webmail, scopes: ["openid","email"]');
+  });
+
   it('is empty without a detail', () => {
     expect(formatAuditDetail({})).toBe('');
     expect(formatAuditDetail(undefined)).toBe('');
