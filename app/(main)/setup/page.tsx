@@ -594,9 +594,9 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       } else if (data.status === 'reachable_no_jmap') {
         entry = { status: 'reachable_no_jmap', message: t('server.probe_not_jmap'), url: config.jmapServerUrl };
       } else if (data.status === 'invalid_url') {
-        entry = { status: 'invalid_url', message: data.message ?? t('server.probe_invalid'), url: config.jmapServerUrl };
+        entry = { status: 'invalid_url', message: t('server.probe_invalid'), url: config.jmapServerUrl };
       } else {
-        entry = { status: 'unreachable', message: data.message ?? t('server.probe_unreachable'), url: config.jmapServerUrl };
+        entry = { status: 'unreachable', message: unreachableMessage(data, t), url: config.jmapServerUrl };
       }
       setProbe(entry);
       return entry;
@@ -1886,6 +1886,15 @@ function detectInsecureContext(): boolean {
     return false;
   }
   return true;
+}
+
+const PROBE_FAILURES = ['dns', 'refused', 'refused_local', 'timeout', 'tls', 'port', 'redirect'] as const;
+
+/** Why the connection test failed and what to fix, from the probe's reason. */
+function unreachableMessage(data: { reason?: unknown; host?: unknown }, t: SetupT): string {
+  const reason = PROBE_FAILURES.find((r) => r === data.reason);
+  if (!reason || typeof data.host !== 'string') return t('server.probe_unreachable');
+  return t(`server.unreachable_${reason}`, { host: data.host });
 }
 
 function humanError(e: unknown, t: SetupT): string {

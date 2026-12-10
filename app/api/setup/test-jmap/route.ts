@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { detectSetupState } from '@/lib/setup/state';
 import { wizardSessionRefusal } from '@/lib/setup/session';
+import { classifyProbeError } from '@/lib/setup/probe-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,10 +72,10 @@ export async function POST(request: NextRequest) {
   try {
     parsed = new URL(raw);
   } catch {
-    return NextResponse.json({ status: 'invalid_url', message: 'URL is not well-formed' });
+    return NextResponse.json({ status: 'invalid_url', reason: 'malformed', message: 'URL is not well-formed' });
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return NextResponse.json({ status: 'invalid_url', message: 'URL must use http or https' });
+    return NextResponse.json({ status: 'invalid_url', reason: 'scheme', message: 'URL must use http or https' });
   }
 
   const base = raw.replace(/\/+$/, '');
@@ -112,6 +113,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json({
       status: 'unreachable',
+      // What went wrong, so the wizard can say what to fix; the message
+      // stays for logs and older clients.
+      reason: classifyProbeError(error, parsed.hostname),
+      host: parsed.host,
       message: error instanceof Error ? error.message : 'Connection failed',
     });
   }
