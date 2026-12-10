@@ -5173,7 +5173,7 @@
       "needs_action": "Потребує дії",
       "remove": "видалити",
       "edit": "Редагувати",
-      "email_placeholder": "Додайте електронну адресу або знайдіть контакти",
+      "email_placeholder": "Ім'я або електронна адреса",
       "send_invitations": "Надішліть запрошення учасникам",
       "status_summary": "{accepted} прийнято, {pending} очікує на розгляд",
       "invited_by": "Запрошення від {name}",

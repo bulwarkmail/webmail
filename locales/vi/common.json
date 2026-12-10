@@ -5185,7 +5185,7 @@
       "needs_action": "Cần hành động",
       "remove": "Xóa",
       "edit": "Chỉnh sửa",
-      "email_placeholder": "Thêm địa chỉ email hoặc tìm kiếm liên hệ",
+      "email_placeholder": "Tên hoặc địa chỉ email",
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",

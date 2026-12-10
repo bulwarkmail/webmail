@@ -5173,7 +5173,7 @@
       "needs_action": "En attente de réponse",
       "remove": "Retirer",
       "edit": "Modifier",
-      "email_placeholder": "Ajouter une adresse e-mail ou chercher des contacts",
+      "email_placeholder": "Nom ou adresse e-mail",
       "send_invitations": "Envoyer les invitations aux participants",
       "status_summary": "{accepted} accepté(s), {pending} en attente",
       "invited_by": "Invitation de {name}",

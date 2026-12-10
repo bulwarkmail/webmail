@@ -4570,7 +4570,7 @@
       "needs_action": "รอการตอบรับ",
       "remove": "ลบออก",
       "edit": "แก้ไข",
-      "email_placeholder": "เพิ่มที่อยู่อีเมลหรือค้นหาจากผู้ติดต่อ",
+      "email_placeholder": "ชื่อหรือที่อยู่อีเมล",
       "send_invitations": "ส่งคำเชิญไปยังผู้เข้าร่วม",
       "status_summary": "ตอบรับแล้ว {accepted} คน, รอดำเนินการ {pending} คน",
       "invited_by": "คำเชิญจาก {name}",

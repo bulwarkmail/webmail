@@ -5172,7 +5172,7 @@
       "needs_action": "Nepieciešama atbilde",
       "remove": "Noņemt",
       "edit": "Rediģēt",
-      "email_placeholder": "Pievienojiet adresi vai kontaktu",
+      "email_placeholder": "Vārds vai e-pasta adrese",
       "send_invitations": "Sūtīt uzaicinājumus dalībniekiem",
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",

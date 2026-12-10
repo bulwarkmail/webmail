@@ -5173,7 +5173,7 @@
       "needs_action": "بحاجة إلى رد",
       "remove": "إزالة",
       "edit": "تعديل",
-      "email_placeholder": "أضف عنوان بريد إلكتروني أو ابحث في جهات الاتصال",
+      "email_placeholder": "الاسم أو عنوان البريد الإلكتروني",
       "send_invitations": "إرسال الدعوات إلى المشاركين",
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",

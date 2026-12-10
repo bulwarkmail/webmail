@@ -5188,7 +5188,7 @@
       "needs_action": "Behöver åtgärd",
       "remove": "Ta bort",
       "edit": "Redigera",
-      "email_placeholder": "Lägg till e-postadress eller sök kontakter",
+      "email_placeholder": "Namn eller e-postadress",
       "send_invitations": "Skicka inbjudningar till deltagare",
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",

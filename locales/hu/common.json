@@ -5173,7 +5173,7 @@
       "needs_action": "Művelet szükséges",
       "remove": "Eltávolítás",
       "edit": "Szerkesztés",
-      "email_placeholder": "E-mail cím hozzáadása vagy névjegy keresése",
+      "email_placeholder": "Név vagy e-mail-cím",
       "send_invitations": "Meghívók küldése a résztvevőknek",
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",

@@ -5181,7 +5181,7 @@
       "needs_action": "Treng handling",
       "remove": "Fjern",
       "edit": "Rediger",
-      "email_placeholder": "Legg til e-postadresse eller søk i kontaktar",
+      "email_placeholder": "Namn eller e-postadresse",
       "send_invitations": "Send invitasjonar til deltakarane",
       "status_summary": "{accepted} har godteke, {pending} ventar",
       "invited_by": "Invitasjon frå {name}",

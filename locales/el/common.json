@@ -5185,7 +5185,7 @@
       "needs_action": "Χρειάζεται δράση",
       "remove": "Αφαίρεση",
       "edit": "Επεξεργασία",
-      "email_placeholder": "Προσθήκη διεύθυνσης email ή αναζήτηση επαφών",
+      "email_placeholder": "Όνομα ή διεύθυνση email",
       "send_invitations": "Αποστολή προσκλήσεων σε συμμετέχοντες",
       "status_summary": "{accepted} αποδεκτό, {pending} σε εκκρεμότητα",
       "invited_by": "Πρόσκληση από {name}",

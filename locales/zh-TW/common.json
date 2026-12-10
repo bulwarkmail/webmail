@@ -5173,7 +5173,7 @@
       "needs_action": "待處理",
       "remove": "移除",
       "edit": "編輯",
-      "email_placeholder": "新增電子郵件地址或搜尋聯絡人",
+      "email_placeholder": "姓名或電子郵件地址",
       "send_invitations": "向參與者傳送邀請",
       "status_summary": "{accepted} 已接受，{pending} 待處理",
       "invited_by": "來自 {name} 的邀請",

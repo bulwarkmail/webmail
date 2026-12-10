@@ -5032,7 +5032,7 @@
       "tentative": "טנטטיבי",
       "needs_action": "צריך פעולה",
       "remove": "הסר",
-      "email_placeholder": "הוסף כתובת אימייל או חפש אנשי קשר",
+      "email_placeholder": "שם או כתובת דוא\"ל",
       "send_invitations": "שלח הזמנות למשתתפים",
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",

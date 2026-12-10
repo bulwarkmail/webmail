@@ -5187,7 +5187,7 @@
       "needs_action": "Čaka na odgovor",
       "remove": "Odstrani",
       "edit": "Uredi",
-      "email_placeholder": "Dodajte e-poštni naslov ali iščite po stikih",
+      "email_placeholder": "Ime ali e-poštni naslov",
       "send_invitations": "Pošlji vabila udeležencem",
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",

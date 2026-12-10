@@ -5173,7 +5173,7 @@
       "needs_action": "نیاز به اقدام",
       "remove": "حذف",
       "edit": "ویرایش",
-      "email_placeholder": "آدرس ایمیل را وارد کنید یا مخاطبین را جستجو کنید",
+      "email_placeholder": "نام یا نشانی ایمیل",
       "send_invitations": "ارسال دعوت‌نامه به شرکت‌کنندگان",
       "status_summary": "{accepted} پذیرفته، {pending} در انتظار",
       "invited_by": "دعوت از طرف {name}",

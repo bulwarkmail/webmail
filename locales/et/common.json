@@ -5173,7 +5173,7 @@
       "needs_action": "Vajab vastust",
       "remove": "Eemalda",
       "edit": "Muuda",
-      "email_placeholder": "Lisa e-posti aadress või otsi kontaktidest",
+      "email_placeholder": "Nimi või e-posti aadress",
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",

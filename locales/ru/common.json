@@ -5173,7 +5173,7 @@
       "needs_action": "Требует ответа",
       "remove": "Удалить",
       "edit": "Редактировать",
-      "email_placeholder": "Добавьте адрес или найдите контакт",
+      "email_placeholder": "Имя или адрес эл. почты",
       "send_invitations": "Отправить приглашения участникам",
       "status_summary": "{accepted} принято, {pending} ожидает",
       "invited_by": "Приглашение от {name}",

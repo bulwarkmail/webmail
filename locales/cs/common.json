@@ -5173,7 +5173,7 @@
       "needs_action": "Vyžaduje akci",
       "remove": "Odstranit",
       "edit": "Upravit",
-      "email_placeholder": "Přidejte e-mailovou adresu nebo vyhledejte kontakty",
+      "email_placeholder": "Jméno nebo e-mailová adresa",
       "send_invitations": "Odeslat pozvánky účastníkům",
       "status_summary": "{accepted} přijato, {pending} čeká",
       "invited_by": "Pozvánka od {name}",
