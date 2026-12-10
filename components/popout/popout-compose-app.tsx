@@ -381,14 +381,16 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     const result = await sendComposerMessage(useEmailStore.getState().sendEmail, sendClient, data);
     announceSent(result, data);
 
-    if (payload.sourceEmailId && (mode === "reply" || mode === "replyAll" || mode === "forward")) {
+    // Flags the message a reply or forward answered.
+    const markOriginal = async () => {
+      if (!payload.sourceEmailId || !(mode === "reply" || mode === "replyAll" || mode === "forward")) return;
       const keyword = mode === "forward" ? "$forwarded" : "$answered";
       try {
         await useEmailStore.getState().markEmailKeyword(client, payload.sourceEmailId, keyword, payload.sourceEmailSource ?? undefined);
       } catch (error) {
         debug.error(`Failed to set ${keyword} keyword:`, error);
       }
-    }
+    };
 
     const accountId = data.localAccountId ?? useAuthStore.getState().activeAccountId;
     const pending = useEmailStore.getState().pendingUndoSend;
@@ -401,6 +403,11 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     if (keepHere) {
       heldRef.current = keepHere;
       useEmailStore.setState({ pendingUndoSend: null });
+      // The flag waits until the message really goes, as on the mail page
+      // (mail-p2-8): Undo takes it back, unflagged.
+      heldSettleRef.current = markOriginal;
+    } else {
+      await markOriginal();
     }
     const rejectedRecipients = result.rejectedRecipients?.length ? formatRejectedRecipients(result.rejectedRecipients) : undefined;
     const taken = await announceSentToMainWindow({
@@ -440,8 +447,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     await discardSavedDraft(draftId, draft, client, () => toast.error(t("email_composer.discard_signed_out")));
   }, [client, t]);
 
-  // A send held for undo, kept in this window until it runs out.
+  // A send held for undo, kept in this window until it runs out, and what
+  // waits for it to go.
   const heldRef = useRef<HeldSend | null>(null);
+  const heldSettleRef = useRef<(() => Promise<void>) | null>(null);
   const [held, setHeld] = useState<HeldSend | null>(null);
 
   const handleClose = useCallback(() => {
@@ -454,13 +463,19 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
   }, []);
 
   const heldGone = useCallback(() => {
-    announceMailChanged(useAuthStore.getState().activeAccountId);
-    closePopoutWindow();
+    const settle = heldSettleRef.current;
+    heldSettleRef.current = null;
+    void (async () => {
+      await settle?.();
+      announceMailChanged(useAuthStore.getState().activeAccountId);
+      closePopoutWindow();
+    })();
   }, []);
 
   const heldUndone = useCallback((restored: Email | null) => {
     const sent = heldRef.current;
     heldRef.current = null;
+    heldSettleRef.current = null;
     const login = sent?.localAccountId ?? useAuthStore.getState().activeAccountId;
     announceMailChanged(login);
     if (!restored || !login) {
