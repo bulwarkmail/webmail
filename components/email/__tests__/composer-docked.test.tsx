@@ -352,11 +352,26 @@ describe('a reply docked under its message', () => {
     }
   });
 
-  // At 900 px the To row is narrow: the typing space beside a chip may get
-  // small before it wraps under it, which made the row two lines high.
-  it('lets the To input get narrow beside its chips', () => {
-    render(<EmailComposer initialData={DATA} docked />);
-    expect(screen.getByRole('combobox', { name: 'to:' }).className).toMatch(/(^|\s)min-w-12(\s|$)/);
+  // Beside chips the empty input wanted 120px and wrapped onto a line of its
+  // own: the To row was a line taller than its addresses, on a phone under a
+  // single chip. It takes no room until focused, then room for the caret,
+  // and typed text the width it needs.
+  const classes = (el: Element) => el.className.split(/\s+/);
+  it.each([['docked', true], ['full', false]] as const)('lets the %s To input fit beside its chips', (_name, docked) => {
+    render(<EmailComposer initialData={DATA} docked={docked} />);
+    const input = screen.getByRole('combobox', { name: 'to:' }) as HTMLInputElement;
+    expect(classes(input)).not.toContain('min-w-[120px]');
+    expect(classes(input)).toEqual(expect.arrayContaining(['min-w-0', 'focus:min-w-4']));
+    fireEvent.change(input, { target: { value: 'carol@exa' } });
+    expect(classes(input)).toContain('min-w-4');
+    expect(input.style.minWidth).toBe('min(10ch, 100%)');
+  });
+
+  it('keeps room for the placeholder in a To field without chips', () => {
+    render(<EmailComposer initialData={{ ...DATA, to: '' }} />);
+    const input = screen.getByRole('combobox', { name: 'to:' });
+    expect(classes(input)).toContain('min-w-[120px]');
+    expect((input as HTMLInputElement).style.minWidth).toBe('');
   });
 
   // #1758: on a wide screen the To field stops at a readable width, so
@@ -382,7 +397,6 @@ describe('a reply docked under its message', () => {
 
   it('keeps every line when not docked', () => {
     const { container } = render(<EmailComposer initialData={DATA} />);
-    expect(screen.getByRole('combobox', { name: 'to:' }).className).not.toMatch(/(^|\s)min-w-12(\s|$)/);
     expect(hidden(container.querySelector('[data-composer-subject]'))).toBe(false);
     expect(hidden(container.querySelector('[data-composer-from]'))).toBe(false);
   });

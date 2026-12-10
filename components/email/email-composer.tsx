@@ -6582,7 +6582,6 @@ export function EmailComposer({
               validationMessage={t('validation.recipient_required')}
               onTab={focusAfterRecipients}
               onMoveChip={handleMoveChip}
-              narrowInput={dockCompact}
               // On a wide screen the field stops at a readable width, so
               // Contacts, Cc and Bcc stay next to the addresses instead of at
               // the far edge (#1758). A docked reply and Mountain View's
@@ -7368,7 +7367,6 @@ export function RecipientChipInput({
   validationMessage,
   onTab,
   onMoveChip,
-  narrowInput = false,
   className,
 }: {
   /** The id of the field's visible label ("To:"), which names the input and the chip list. */
@@ -7397,8 +7395,6 @@ export function RecipientChipInput({
   validationMessage?: string;
   onTab?: () => void;
   onMoveChip: (recipient: Recipient, fromField: 'to' | 'cc' | 'bcc', toField: 'to' | 'cc' | 'bcc', toIndex?: number) => void;
-  /** A narrow row (a docked reply's To): the typing space beside the chips may get small before it wraps under them. */
-  narrowInput?: boolean;
   /** Extra classes for the field's outer box, such as a maximum width. */
   className?: string;
 }) {
@@ -7991,7 +7987,20 @@ export function RecipientChipInput({
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             onBlur={handleBlur}
-            className={cn("flex-1 min-w-[120px] border-0 outline-none h-7 text-sm bg-transparent text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none", narrowInput && chips.length > 0 && "min-w-12")}
+            // Beside chips the input takes only the room it needs, or it
+            // wrapped onto a line of its own under the chips and the row was
+            // a line taller than its addresses (a minimum of 120px did that
+            // under the first chip on a phone). Empty and not focused it needs
+            // none, so it fits after a chip that fills the line (the negative
+            // margin cancels the gap before it); focused, it keeps room for
+            // the caret, and typed text takes the width it needs and wraps
+            // under the chips when the line is full. The placeholder of an
+            // empty field needs the room.
+            className={cn(
+              "flex-1 border-0 outline-none h-7 text-sm bg-transparent text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+              chips.length === 0 ? "min-w-[120px]" : inputText ? "min-w-4" : "min-w-0 -ms-1 focus:min-w-4 focus:ms-0",
+            )}
+            style={chips.length > 0 && inputText ? { minWidth: `min(${inputText.length + 1}ch, 100%)` } : undefined}
             role="combobox"
             aria-expanded={activeAutoField === field && autocompleteResults.length > 0}
             aria-autocomplete="list"
