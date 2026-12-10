@@ -2,6 +2,7 @@ import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
 import { resolveThreadRoute } from "@/lib/thread-routing";
@@ -139,10 +140,14 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         .map(e => e.id);
 
       if (unreadIds.length === 0) return;
+      // The messages, and the counts below, are this login's: an account
+      // switch meanwhile leaves the stores to another login (batchMarkAsRead).
+      const epoch = currentStoreEpoch();
       if (emailHooks.onBeforeEmailReadStateChange.size > 0
         && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds: [...unreadIds], read: true }))) {
         return;
       }
+      if (currentStoreEpoch() !== epoch) return;
 
       // Group the unread ids by the client and the JMAP account that own them.
       // Ids repeat across accounts (#847): a write without the owner's account
@@ -181,6 +186,11 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       }
       const markedIds = unreadIds.filter(id => !refused.has(id));
       if (markedIds.length === 0) return;
+      // The write went through, but none of it is on screen any more.
+      if (currentStoreEpoch() !== epoch) {
+        void emailHooks.onEmailReadStateChange.emit({ emailIds: markedIds, read: true });
+        return;
+      }
 
       // Update local state
       set((state) => {

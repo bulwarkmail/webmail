@@ -4,6 +4,7 @@ import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { clearAllStores } from '@/lib/account-state-manager';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -190,5 +191,28 @@ describe('marking a folder read while another login is browsed', () => {
     const s = useEmailStore.getState();
     expect(s.accountMailboxes['login-b'][0].unreadEmails).toBe(0);
     expect(counters('inbox')).toEqual([3, 2, 3, 2]);
+  });
+});
+
+describe('a conversation marked read while the login changes', () => {
+  it('leaves the counts of the next login alone', async () => {
+    let resolveWrite!: () => void;
+    (client as unknown as Record<string, unknown>).batchMarkAsRead = vi.fn(() => new Promise<void>((r) => { resolveWrite = r; }));
+    const listed = { ...row('e1', { a: true }), threadId: 't' };
+    const member = { ...row('e2', { a: true }), threadId: 't' };
+    useEmailStore.setState({
+      selectedMailbox: 'a', emails: [listed],
+      threadEmailsCache: new Map([[threadKeyFor(listed), [listed, member]]]),
+      mailboxes: [folder('a', 'inbox', { totalEmails: 5, unreadEmails: 5, totalThreads: 5, unreadThreads: 5 })],
+    });
+    const done = useEmailStore.getState().markThreadAsRead(client, threadKeyFor(listed));
+    await vi.waitFor(() => expect(client.batchMarkAsRead).toHaveBeenCalled());
+    // Login B, whose Inbox has the same id, takes over the stores.
+    clearAllStores();
+    useAuthStore.setState({ activeAccountId: 'login-b' } as never);
+    useEmailStore.setState({ mailboxes: [folder('a', 'inbox', { totalEmails: 7, unreadEmails: 7, totalThreads: 7, unreadThreads: 7 })], emails: [] });
+    resolveWrite();
+    await done;
+    expect(counters('a')).toEqual([7, 7, 7, 7]);
   });
 });
