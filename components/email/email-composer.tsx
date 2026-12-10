@@ -22,7 +22,6 @@ import {
   Check,
   Loader2,
   AlertCircle,
-  FileText,
   CalendarClock,
   ChevronDown,
   Search,
@@ -30,7 +29,6 @@ import {
   SlidersHorizontal,
   LayoutTemplate,
   Upload,
-  FolderOpen,
   Type,
   Minus,
   Maximize2,
@@ -48,7 +46,7 @@ import {
   UserPen,
   ArrowLeftRight,
   UserPlus,
-  Tag, WindowMinimize,
+  Tag, WindowMinimize, Files,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -6764,7 +6762,7 @@ export function EmailComposer({
                   </ComposerToolbarMenuItem>
                   {filesEnabled && composerClient?.supportsFiles?.() && (
                     <ComposerToolbarMenuItem
-                      icon={FolderOpen}
+                      icon={Files}
                       onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
                       testId="composer-attach-from-files"
                     >
@@ -6816,7 +6814,7 @@ export function EmailComposer({
             {templatesEnabled && (
               <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
                 {(close) => <>
-                  <ComposerToolbarMenuItem icon={FileText} onSelect={() => { close(); setShowTemplatePicker(true); }}>
+                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); setShowTemplatePicker(true); }}>
                     {t('insert_template')}
                   </ComposerToolbarMenuItem>
                   {!personalTemplatesHidden && (

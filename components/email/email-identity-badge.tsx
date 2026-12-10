@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Mail, Tag } from '@/components/icons';
+import { Tag, Id } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import type { Email, Identity } from '@/lib/jmap/types';
 import { parseSubAddress } from '@/lib/sub-addressing';
@@ -102,7 +102,7 @@ export function EmailIdentityBadge({
           )}
           title={t('identity_name', { name: matchingIdentity.name })}
         >
-          <Mail className="w-3 h-3" />
+          <Id className="w-3 h-3" />
           <span className="truncate max-w-[100px]">{matchingIdentity.name}</span>
         </div>
       );

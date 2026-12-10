@@ -56,7 +56,6 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
-  ArrowLeftRight,
   Link as LinkIcon,
   Undo,
   Redo,
@@ -69,13 +68,10 @@ import {
   Table as TableIcon,
   Baseline,
   Highlighter,
-  Trash2,
   Rows3,
-  Columns3,
-  Palette,
   ChevronRight,
   ImageIcon,
-  Ellipsis,
+  Ellipsis, TextDirectionRtl, RowInsertTop, RowInsertBottom, ColumnInsertLeft, ColumnInsertRight, RowRemove, ColumnRemove, TableOff,
 } from "@/components/icons";
 
 /**
@@ -1540,7 +1536,7 @@ export function RichTextEditor({
             }}
             title={tToolbar("text_direction")}
           >
-            <ArrowLeftRight className="w-4 h-4" />
+            <TextDirectionRtl className="w-4 h-4" />
           </ToolbarButton>
         )}
 
@@ -1604,10 +1600,10 @@ export function RichTextEditor({
                 className="p-2 min-w-[200px]"
               >
                 <div className="flex flex-col gap-0.5">
-                  {tableMenuItem(<Rows3 className="w-4 h-4" aria-hidden />, tToolbar("add_row_above"), () => editor.chain().focus().addRowBefore().run())}
-                  {tableMenuItem(<Rows3 className="w-4 h-4" aria-hidden />, tToolbar("add_row_below"), () => editor.chain().focus().addRowAfter().run())}
-                  {tableMenuItem(<Columns3 className="w-4 h-4" aria-hidden />, tToolbar("add_column_before"), () => editor.chain().focus().addColumnBefore().run())}
-                  {tableMenuItem(<Columns3 className="w-4 h-4" aria-hidden />, tToolbar("add_column_after"), () => editor.chain().focus().addColumnAfter().run())}
+                  {tableMenuItem(<RowInsertTop className="w-4 h-4" aria-hidden />, tToolbar("add_row_above"), () => editor.chain().focus().addRowBefore().run())}
+                  {tableMenuItem(<RowInsertBottom className="w-4 h-4" aria-hidden />, tToolbar("add_row_below"), () => editor.chain().focus().addRowAfter().run())}
+                  {tableMenuItem(<ColumnInsertLeft className="w-4 h-4" aria-hidden />, tToolbar("add_column_before"), () => editor.chain().focus().addColumnBefore().run())}
+                  {tableMenuItem(<ColumnInsertRight className="w-4 h-4" aria-hidden />, tToolbar("add_column_after"), () => editor.chain().focus().addColumnAfter().run())}
                   {/* Cell background colour - its own submenu so the
                       palette does not crowd the insert/delete items. The
                       nested popover renders inside this menu's DOM, so
@@ -1622,7 +1618,7 @@ export function RichTextEditor({
                       className="flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-accent focus-visible:bg-accent text-start w-full"
                       onClick={() => setCellBgMenuOpen((v) => !v)}
                     >
-                      <Palette className="w-4 h-4" aria-hidden /> {tToolbar("cell_background")}
+                      <Highlighter className="w-4 h-4" aria-hidden /> {tToolbar("cell_background")}
                       <ChevronRight className="w-3 h-3 ms-auto opacity-60" aria-hidden />
                     </button>
                     {cellBgMenuOpen && (
@@ -1652,11 +1648,11 @@ export function RichTextEditor({
                     )}
                   </div>
                   <div className="h-px bg-border my-1" role="separator" />
-                  {tableMenuItem(<Trash2 className="w-4 h-4" aria-hidden />, tToolbar("delete_row"), () => editor.chain().focus().deleteRow().run())}
-                  {tableMenuItem(<Trash2 className="w-4 h-4" aria-hidden />, tToolbar("delete_column"), () => editor.chain().focus().deleteColumn().run())}
+                  {tableMenuItem(<RowRemove className="w-4 h-4" aria-hidden />, tToolbar("delete_row"), () => editor.chain().focus().deleteRow().run())}
+                  {tableMenuItem(<ColumnRemove className="w-4 h-4" aria-hidden />, tToolbar("delete_column"), () => editor.chain().focus().deleteColumn().run())}
                   {tableMenuItem(<Rows3 className="w-4 h-4" aria-hidden />, tToolbar("toggle_header_row"), () => editor.chain().focus().toggleHeaderRowStyled().run())}
                   <div className="h-px bg-border my-1" role="separator" />
-                  {tableMenuItem(<Trash2 className="w-4 h-4" aria-hidden />, tToolbar("delete_table"), () => editor.chain().focus().deleteTable().run(), true)}
+                  {tableMenuItem(<TableOff className="w-4 h-4" aria-hidden />, tToolbar("delete_table"), () => editor.chain().focus().deleteTable().run(), true)}
                 </div>
               </ToolbarPopover>
             ) : (

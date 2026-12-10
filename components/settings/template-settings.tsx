@@ -10,9 +10,8 @@ import { useTemplateSources } from '@/hooks/use-template-sources';
 import { toast } from '@/stores/toast-store';
 import { debug } from '@/lib/debug';
 import {
-  FileText,
   Download,
-  Upload,
+  Upload, LayoutTemplate,
 } from '@/components/icons';
 
 const MAX_IMPORT_FILE_SIZE = 1 * 1024 * 1024;
@@ -84,7 +83,7 @@ export function TemplateSettings() {
       <SettingsSection id="templates" title={t('title')} description={t('description')}>
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <FileText className="w-4 h-4" />
+            <LayoutTemplate className="w-4 h-4" />
             <span>
               {t('count', { count: total })}
             </span>

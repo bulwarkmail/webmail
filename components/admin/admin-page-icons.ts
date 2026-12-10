@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Palette,
-  PenLine,
   Puzzle,
   Scale,
   ScrollText,
@@ -26,7 +25,7 @@ import {
   SwatchBook,
   SpellCheck,
   Users,
-  type AppIcon, Calendar, LabelIcon,
+  type AppIcon, Calendar, LabelIcon, Signature,
 } from '@/components/icons';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 
@@ -37,7 +36,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
   branding: Palette,
   policy: Scale,
   organisation: Building2,
-  'org-signatures': PenLine,
+  'org-signatures': Signature,
   'org-templates': LayoutTemplate,
   'org-security': ShieldCheck,
   'org-sharing': Share2,

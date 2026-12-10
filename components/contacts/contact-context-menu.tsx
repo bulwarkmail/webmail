@@ -12,14 +12,13 @@ import {
   Pencil,
   Mail,
   Phone,
-  ClipboardCopy,
   Download,
   Users,
   Trash2,
   Merge,
   Printer,
   FolderInput,
-  CheckSquare,
+  CheckSquare, Copy,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactPrimaryEmail } from "@/stores/contact-store";
@@ -222,14 +221,14 @@ export function ContactContextMenu({
       )}
       {email && (
         <ContextMenuItem
-          icon={ClipboardCopy}
+          icon={Copy}
           label={t("detail.copy_email")}
           onClick={handle(() => handleCopy(email))}
         />
       )}
       {phone && (
         <ContextMenuItem
-          icon={ClipboardCopy}
+          icon={Copy}
           label={t("detail.copy_phone")}
           onClick={handle(() => handleCopy(phone))}
         />
