@@ -137,11 +137,29 @@ function newChunks(before: Set<string>, requested: string[]): string[] {
   return [...found];
 }
 
+let keepMessage: { type: 'keep-code'; buildId: string; urls: string[] } | null = null;
+
+/**
+ * Names the chunks to the worker that controls the page, and again to each worker that takes over
+ * later (a deploy's): the one before may have kept them where the new one doesn't look.
+ */
 function keepOffline(urls: string[]): void {
+  if (urls.length === 0 || typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+  const first = keepMessage === null;
+  keepMessage = { type: 'keep-code', buildId: currentBuildId(), urls };
+  if (first) {
+    try {
+      navigator.serviceWorker.addEventListener?.('controllerchange', postKeep);
+    } catch {
+      // Named to the worker there is now, then.
+    }
+  }
+  postKeep();
+}
+
+function postKeep(): void {
   try {
-    const worker = typeof navigator !== 'undefined' ? navigator.serviceWorker?.controller : null;
-    if (!worker || urls.length === 0) return;
-    worker.postMessage({ type: 'keep-code', buildId: currentBuildId(), urls });
+    if (keepMessage) navigator.serviceWorker?.controller?.postMessage(keepMessage);
   } catch {
     // No worker: the code loads from the network next time.
   }
@@ -150,6 +168,7 @@ function keepOffline(urls: string[]): void {
 /** Test only: the module as a new page has it. */
 export function resetSealingCodeForTests(): void {
   loadedPqc = null;
+  keepMessage = null;
   sealingLoad = null;
   loaded = new Promise<Pqc>((resolve) => {
     resolveLoaded = resolve;

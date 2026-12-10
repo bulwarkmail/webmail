@@ -223,6 +223,11 @@ async function keepCode(urls, buildId, clientId) {
   for (const key of wanted) {
     if (kept.get(key) === name) continue;
     try {
+      // Kept already, by another worker of this origin (the one before a deploy, say).
+      if (await cache.match(key)) {
+        kept.set(key, name);
+        continue;
+      }
       const response = await fetch(key);
       if (response.ok && response.type === "basic" && !response.redirected && isJavaScript(response)) {
         await cache.put(key, response);

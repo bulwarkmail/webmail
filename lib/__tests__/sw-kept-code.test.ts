@@ -61,6 +61,20 @@ describe('kept code', () => {
     expect(await (await second.request({ url: CHUNK }))?.text()).toBe('sealing code');
   });
 
+  it('a worker that started before another one kept the code takes it from the cache when named again, without the network', async () => {
+    const caches = new FakeCaches();
+    await offlineMode(caches, false);
+    // The next build's worker reads the caches first; the one before keeps the code after.
+    const next = loadWorker({ buildId: 'b', caches, clients: [{ id: 'tab-1' }], fetch: vi.fn(async () => { throw new TypeError('offline'); }) });
+    await settle();
+    const before = loadWorker({ buildId: 'a', caches, clients: [{ id: 'tab-1' }], fetch: vi.fn(async () => answer('sealing code')) });
+    await before.dispatch('message', keep([CHUNK], 'b'));
+    expect(await next.request({ url: CHUNK })).toBeNull();
+    // The page names it again once the next worker controls it.
+    await next.dispatch('message', keep([CHUNK], 'b'));
+    expect(await (await next.request({ url: CHUNK }))?.text()).toBe('sealing code');
+  });
+
   it('keeps only JavaScript that came straight from this origin\'s static files', async () => {
     const caches = new FakeCaches();
     await offlineMode(caches, false);

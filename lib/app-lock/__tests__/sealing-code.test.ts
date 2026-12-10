@@ -36,16 +36,15 @@ function addScript(src: string) {
 }
 
 let posted: unknown[] = [];
+let serviceWorker: EventTarget & { controller: { postMessage: (message: unknown) => void } };
 
 beforeEach(() => {
   posted = [];
   document.head.innerHTML = '';
   FakeObserver.all = [];
   vi.stubGlobal('PerformanceObserver', FakeObserver);
-  Object.defineProperty(navigator, 'serviceWorker', {
-    configurable: true,
-    value: { controller: { postMessage: (message: unknown) => posted.push(message) } },
-  });
+  serviceWorker = Object.assign(new EventTarget(), { controller: { postMessage: (message: unknown) => posted.push(message) } });
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker });
   vi.resetModules();
 });
 
@@ -92,6 +91,17 @@ describe('naming the sealing code to the service worker', () => {
       script.remove();
     });
     expect(posted).toEqual([{ type: 'keep-code', buildId, urls: [`${BASE}/6845.cef3e7f8849d042c.js`, `${BASE}/noble.0a1b2c3d.js`] }]);
+  });
+
+  it('names them again to a worker that takes over later, as after a deploy', async () => {
+    const { buildId } = await load(() => {
+      addScript(`${BASE}/6845.cef3e7f8849d042c.js`);
+    });
+    const message = { type: 'keep-code', buildId, urls: [`${BASE}/6845.cef3e7f8849d042c.js`] };
+    expect(posted).toEqual([message]);
+    serviceWorker.controller = { postMessage: (next: unknown) => posted.push({ to: 'next worker', ...(next as object) }) };
+    serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(posted).toEqual([message, { to: 'next worker', ...message }]);
   });
 
   it('names nothing when the import fails, and tries again once the browser is back online', async () => {
