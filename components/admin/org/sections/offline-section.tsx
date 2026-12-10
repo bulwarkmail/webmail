@@ -4,6 +4,7 @@ import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/setting
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/offline-mode';
 
@@ -127,7 +128,7 @@ export function OfflineSection({ draft }: { draft: OrgPolicyDraft }) {
         them when it fetches the policy; the server can&apos;t check what is on a device. A sign-out someone asks for deletes everything.
         One that nobody asked for hides it, as the switch above says. With several accounts signed in, each account follows its own settings.
         Bulwark Lite reads the same policy but has no offline mode.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           How offline mode works
         </a>
       </p>

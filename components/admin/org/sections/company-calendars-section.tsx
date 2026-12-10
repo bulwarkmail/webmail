@@ -8,6 +8,7 @@ import { MIN_FEED_REFRESH_MINUTES, type CompanyFeed } from '@/lib/admin/organisa
 import { generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const inputClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
@@ -178,7 +179,7 @@ export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
             (Access-Control-Allow-Origin), and policy.json is a public file there, so don&apos;t put tokens in the addresses. A
             Lite build without third-party traffic only reaches the mail server: put the feed on the same host as Lite or the
             mail server.{' '}
-            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
               How to set it up
             </a>
           </p>

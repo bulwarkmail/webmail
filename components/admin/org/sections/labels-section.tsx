@@ -16,6 +16,7 @@ import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { cn, generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 type Labels = OrganisationPolicy['labels'];
 const KEYS = ['list', 'defaultId', 'required', 'extraHeader'] as const;
@@ -336,7 +337,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
 
         <p className="text-xs text-muted-foreground">
           Calendar invitations, read receipts, phishing reports and unsubscribe mails go out without a label.{' '}
-          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How labels work
           </a>
         </p>

@@ -18,6 +18,7 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
 import { cn } from '@/lib/utils';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 // System > Licence. A licence is a support subscription: Bulwark is free
 // software and every feature works without one, so nothing on this page
@@ -38,7 +39,7 @@ const ENTITLEMENT_LABELS: Record<string, string> = {
   listing: 'Listing as a supporter',
 };
 
-const linkClass = 'inline-flex items-center gap-1 underline';
+const linkClass = `inline-flex items-center gap-1 ${docsLinkClass}`;
 
 export function normaliseActivationCode(raw: string | null | undefined): string | null {
   const code = (raw ?? '').trim().toUpperCase();

@@ -15,6 +15,7 @@ import { routing } from '@/i18n/routing';
 import { cn, generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 type Announcement = OrganisationPolicy['announcement'];
 const KEYS = ['id', 'severity', 'text', 'fallbackLocale', 'startsAt', 'endsAt', 'dismissible'] as const;
@@ -67,7 +68,7 @@ function Preview({ announcement, locale }: { announcement: Announcement; locale:
       <Icon className="mt-3 h-4 w-4 shrink-0" aria-hidden="true" />
       <p className="min-w-0 flex-1 whitespace-pre-line break-words py-2.5 [overflow-wrap:anywhere]">
         {announcementParts(text).map((part, i) => part.kind === 'link'
-          ? <span key={i} className="font-medium underline underline-offset-2">{part.href}</span>
+          ? <span key={i} className={docsLinkClass}>{part.href}</span>
           : <span key={i}>{part.text}</span>)}
       </p>
     </div>
@@ -303,7 +304,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
           Open tabs pick up a change within 15 minutes, or when the user comes back to the tab. In Bulwark Lite the
           announcement is in policy.json, which anyone can read without signing in, and a Lite installed inside
           Stalwart needs a new bundle upload to change it.{' '}
-          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How announcements work
           </a>
         </p>

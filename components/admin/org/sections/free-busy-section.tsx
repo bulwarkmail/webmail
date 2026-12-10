@@ -6,6 +6,7 @@ import { isValidEmail } from '@/lib/validation';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/find-a-time';
 
@@ -81,7 +82,7 @@ export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
         <p>
           Looking people up also needs directory queries on in Stalwart (Settings &gt; Files &amp; Sharing &gt; Sharing &gt;
           Allow Directory Queries).{' '}
-          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How to set it up
           </a>
         </p>

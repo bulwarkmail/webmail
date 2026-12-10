@@ -12,6 +12,7 @@ import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigTextItem, ConfigNote } from '@/components/admin/config-items';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 interface ConfigEntry {
   value?: unknown;
@@ -132,7 +133,7 @@ export function MonitoringPage() {
           <ConfigNote>
             Send errors from browsers and from this server to your own error tracker: Bugsink, GlitchTip or
             Sentry. Off while the address is empty. Message text, addresses, file names, tokens and URLs are
-            removed before anything is sent. <a className="underline" href={DOCS} target="_blank" rel="noreferrer">What is sent</a>
+            removed before anything is sent. <a className={docsLinkClass} href={DOCS} target="_blank" rel="noreferrer">What is sent</a>
           </ConfigNote>
           <ConfigTextItem label="Error reporting address (DSN)" configKey="errorReportingDsn" value={currentValue('errorReportingDsn')} source={config.errorReportingDsn?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://<key>@errors.example.com/1" />
           <ConfigTextItem label="Sample rate" configKey="errorReportingSampleRate" value={currentValue('errorReportingSampleRate')} source={config.errorReportingSampleRate?.source} onChange={handleChange} onRevert={handleRevert} placeholder="1" />
@@ -176,7 +177,7 @@ export function MonitoringPage() {
           </p>
           <ConfigNote>
             Requests per route group, sign-ins, calls to Stalwart and other services, browser errors, memory and
-            event-loop lag. <a className="underline" href={`${DOCS}#metrics`} target="_blank" rel="noreferrer">Metric list and scrape config</a>
+            event-loop lag. <a className={docsLinkClass} href={`${DOCS}#metrics`} target="_blank" rel="noreferrer">Metric list and scrape config</a>
           </ConfigNote>
         </SettingsSection>
 
@@ -198,7 +199,7 @@ export function MonitoringPage() {
           <ConfigNote>
             Next&apos;s request spans plus spans for calls to Stalwart and other services. Stalwart gets the trace
             context, so its spans join the trace. URLs, user agents and addresses are removed from spans.{' '}
-            <a className="underline" href={`${DOCS}#tracing`} target="_blank" rel="noreferrer">Setup</a>
+            <a className={docsLinkClass} href={`${DOCS}#tracing`} target="_blank" rel="noreferrer">Setup</a>
           </ConfigNote>
         </SettingsSection>
       </div>

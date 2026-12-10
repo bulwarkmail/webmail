@@ -5,6 +5,7 @@ import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import type { SettingRestriction } from '@/lib/admin/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const KEY = 'vacationBlockCalendar';
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/out-of-office';
@@ -70,7 +71,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
         <p>
           Bulwark follows replies set through JMAP (Bulwark, other JMAP apps). A reply another app sets up as a Sieve script of
           its own isn&apos;t visible to Bulwark, and the event is only updated when the user opens Bulwark.{' '}
-          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             More about out-of-office
           </a>
         </p>

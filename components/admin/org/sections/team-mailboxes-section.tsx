@@ -4,6 +4,7 @@ import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/setting
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/team-mailboxes';
 
@@ -33,7 +34,7 @@ export function TeamMailboxesSection({ draft }: { draft: OrgPolicyDraft }) {
       <p className="pt-2 text-xs text-muted-foreground">
         To turn it on for one team only, pick that group in the bar above. Other mail apps show the “Team notes” folder as
         an ordinary folder.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           How team mailboxes work
         </a>
       </p>

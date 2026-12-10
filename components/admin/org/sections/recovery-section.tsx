@@ -5,6 +5,7 @@ import { RESTRICTION_KEYS } from '@/lib/admin/restriction-keys';
 import { InheritNote, RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const RECOVERY = RESTRICTION_KEYS.find((def) => def.key === 'deletedItemsRecovery')!;
 const MAX_DAYS = 3650;
@@ -27,7 +28,7 @@ export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
       <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-recovery-requirements">
         This needs a Stalwart Enterprise license and archiving turned on in Stalwart (Data Retention &gt; Archiving, the
         archiveDeletedItemsFor setting). Without both, Bulwark asks the server, gets a refusal, and shows users nothing.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           How to set it up
         </a>
       </div>

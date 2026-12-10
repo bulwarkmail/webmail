@@ -15,6 +15,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { cn } from '@/lib/utils';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 interface TelemetryStatus {
   consent: 'pending' | 'on' | 'off';
@@ -218,7 +219,7 @@ export function TelemetryPage() {
             href="https://bulwarkmail.org/docs/legal/privacy/telemetry"
             target="_blank"
             rel="noreferrer"
-            className="underline inline-flex items-center gap-1"
+            className={`inline-flex items-center gap-1 ${docsLinkClass}`}
           >
             Full schema and policy <ExternalLink className="h-3 w-3" />
           </a>

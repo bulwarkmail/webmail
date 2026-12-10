@@ -4,6 +4,7 @@ import { SettingItem, SettingsSection } from '@/components/settings/settings-sec
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
 
 const MAX_DAYS = 3650;
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/announcements#how-long-trash-and-junk-keep-mail';
@@ -60,7 +61,7 @@ export function RetentionSection({ draft }: { draft: OrgPolicyDraft }) {
         Data Retention &gt; Trash (expungeTrashAfter, 30 days unless you changed it), counted from when a message was moved
         into Trash or Junk. Bulwark can&apos;t read it with a user&apos;s sign-in, so type the same number here. Give Junk a
         smaller number only if something else (a filter or a clean-up job) really deletes it sooner.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           More about this
         </a>
       </div>
