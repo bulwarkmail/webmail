@@ -127,7 +127,7 @@ import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
 import { replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
 import { accountRowText } from "@/lib/account-utils";
 import { useContactStore } from "@/stores/contact-store";
-import { renderTemplateWithPlugins, notifyTemplateApplied } from "@/stores/template-store";
+import { notifyTemplateApplied } from "@/stores/template-store";
 import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
 import { notifyIdentitySelected } from "@/stores/identity-store";
@@ -139,7 +139,8 @@ import { OrgDisclaimerPreview } from "@/components/email/org-disclaimer-preview"
 import "@/lib/org/outgoing";
 import { SubAddressHelper } from "@/components/identity/sub-address-helper";
 import { generateSubAddress } from "@/lib/sub-addressing";
-import { substitutePlaceholders, spliceTemplateAboveSignature, composeBodyHasUserContent, embedTemplateImages } from "@/lib/template-utils";
+import { spliceTemplateAboveSignature, composeBodyHasUserContent } from "@/lib/template-utils";
+import { templateContent } from "@/components/email/compose-template";
 import { findUnfilledPlaceholders, stripEmbeddedSignatureHtml } from "@/lib/placeholder-check";
 import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
@@ -2359,33 +2360,24 @@ export function EmailComposer({
     }
   }, [client, t, tNotifications, uploadRateLimitText]);
 
-  const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
-    let filledSubject = Object.keys(filledValues).length > 0
-      ? substitutePlaceholders(template.subject, filledValues)
-      : template.subject;
-    const filledBody = Object.keys(filledValues).length > 0
-      ? substitutePlaceholders(template.body, filledValues, { html: !!template.isHTML })
-      : template.body;
-
-    // Match the template to the draft's format: an HTML template goes into a
-    // plain-text draft as its text, not its markup (#1506).
-    let bodyContent = plainTextMode
-      ? (template.isHTML ? htmlToPlainText(filledBody) : filledBody)
-      : template.isHTML
-        ? filledBody
-        : `<p>${textToHtmlLines(filledBody)}</p>`;
-    // Plugins may rewrite the template before it goes in (onTemplateRender).
-    const rendered = await renderTemplateWithPlugins(template.id, {
-      subject: filledSubject,
-      html: plainTextMode && !template.isHTML ? `<p>${escapeHtml(filledBody).replace(/\n/g, '<br>')}</p>` : bodyContent,
-      text: template.isHTML ? htmlToPlainText(filledBody) : filledBody,
+  // Text into the plain-text body at the caret, over the selection, with the
+  // caret just past it once React has rendered the new body.
+  const insertIntoTextarea = (textarea: HTMLTextAreaElement, value: string) => {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
+    requestAnimationFrame(() => {
+      const caret = start + value.length;
+      textarea.focus();
+      textarea.setSelectionRange(caret, caret);
     });
-    if (rendered) {
-      filledSubject = rendered.subject;
-      bodyContent = plainTextMode ? rendered.text : sanitizePluginBodyHtml(rendered.html);
-    }
-    // Its data: images go out as cid: parts, like pasted ones (#1490).
-    if (!plainTextMode) bodyContent = await embedTemplateImages(bodyContent, handleImageUpload);
+  };
+
+  const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
+    const { subject: filledSubject, body: bodyContent } = await templateContent(template, filledValues, {
+      plainTextMode,
+      uploadImage: handleImageUpload,
+    });
 
     if (mode === 'compose') {
       // An empty template subject must not wipe one the user typed (#540).
@@ -2404,14 +2396,7 @@ export function EmailComposer({
         const hasUserText = !!textarea
           && plainTextBodyWithoutSignature(textarea.value, signatureIdentity).trim().length > 0;
         if (hasUserText && textarea) {
-          const start = textarea.selectionStart ?? textarea.value.length;
-          const end = textarea.selectionEnd ?? start;
-          setBody((prev) => prev.slice(0, start) + bodyContent + prev.slice(end));
-          requestAnimationFrame(() => {
-            const caret = start + bodyContent.length;
-            textarea.focus();
-            textarea.setSelectionRange(caret, caret);
-          });
+          insertIntoTextarea(textarea, bodyContent);
         } else {
           setBody((prev) => plainTextBodyHasSignature(prev, signatureIdentity)
             ? appendPlainTextSignature(bodyContent, signatureIdentity, { separator: signatureSeparatorEnabled })
@@ -2444,15 +2429,7 @@ export function EmailComposer({
       if (plainTextMode) {
         const textarea = bodyRef.current;
         if (textarea) {
-          const start = textarea.selectionStart ?? textarea.value.length;
-          const end = textarea.selectionEnd ?? start;
-          setBody((prev) => prev.slice(0, start) + bodyContent + prev.slice(end));
-          // Restore the caret just past the inserted text once React re-renders.
-          requestAnimationFrame(() => {
-            const caret = start + bodyContent.length;
-            textarea.focus();
-            textarea.setSelectionRange(caret, caret);
-          });
+          insertIntoTextarea(textarea, bodyContent);
         } else {
           setBody((prev) => bodyContent + '\n' + prev);
         }
@@ -3343,13 +3320,7 @@ export function EmailComposer({
     if (plainTextModeRef.current) {
       const textarea = bodyRef.current;
       if (!textarea) return false;
-      const start = textarea.selectionStart ?? textarea.value.length;
-      const end = textarea.selectionEnd ?? start;
-      setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
-      requestAnimationFrame(() => {
-        textarea.focus();
-        textarea.setSelectionRange(start + value.length, start + value.length);
-      });
+      insertIntoTextarea(textarea, value);
       return true;
     }
     const editor = editorRef.current;
