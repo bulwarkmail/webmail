@@ -346,3 +346,19 @@ describe('emptying a folder while the browsed login changes', () => {
     expect(s.emails).toBe(listOfC);
   });
 });
+
+describe('a batch delete while the list refreshes', () => {
+  it('keeps the rows a refresh brought while the move was out', async () => {
+    const rows = [row('e1'), row('e2', { inbox: true }, { $seen: true })];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0])]) });
+    let finish!: () => void;
+    (client as unknown as Record<string, unknown>).batchMoveEmails = vi.fn(() => new Promise<void>((r) => { finish = r; }));
+    const done = useEmailStore.getState().batchDelete(client);
+    await vi.waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalled());
+    useEmailStore.setState({ emails: [row('new'), ...useEmailStore.getState().emails] });
+    finish();
+    await done;
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['new', 'e2']);
+  });
+});

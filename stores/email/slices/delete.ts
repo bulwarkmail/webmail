@@ -146,7 +146,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     batchDelete: async (client, permanent = false): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { selectedEmailKeys, emails, selectedMailbox } = get();
+      const { selectedEmailKeys, selectedMailbox } = get();
       const mailboxes = resolveActionMailboxes();
       if (selectedEmailKeys.size === 0) return true;
       if (permanent || bulkDeleteIsPermanent(viewedFolder(mailboxes, get()))) {
@@ -241,7 +241,8 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           // Only remove successfully moved emails from local state.
           if (movedKeys.size < selectedEmails.length) {
             const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
-            const remainingEmails = emails.filter(e => !movedKeys.has(emailKeyFor(e)));
+            // The list as it is now: a refresh may have landed while the move was out.
+            const remainingEmails = get().emails.filter(e => !movedKeys.has(emailKeyFor(e)));
             const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, intoTrash);
             setHere({
               emails: remainingEmails,
@@ -256,8 +257,9 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           }
         }
 
-        // Remove deleted emails from local state
-        const remainingEmails = emails.filter(e => !selectedEmailKeys.has(emailKeyFor(e)));
+        // Remove deleted emails from the list as it is now: a refresh may have
+        // landed while the move was out.
+        const remainingEmails = get().emails.filter(e => !selectedEmailKeys.has(emailKeyFor(e)));
 
         // Update mailbox counters per the email's own account list (#281). The
         // selection's rows include the members of expanded threads.
