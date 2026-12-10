@@ -1,5 +1,6 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapThread } from './core/mail';
+import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 
 
 /**
@@ -585,14 +586,7 @@ export interface AddressBookRights {
 }
 
 // JMAP Principals (RFC 9670)
-export interface Principal {
-  id: string;
-  type: 'individual' | 'group' | 'resource' | 'location' | 'other';
-  name: string;
-  description?: string | null;
-  email?: string | null;
-  timeZone?: string | null;
-  capabilities?: Record<string, unknown>;
+export interface Principal extends JmapPrincipal {
   accountId?: string;
 }
 
@@ -623,11 +617,7 @@ export interface PrincipalListing {
  * draft-ietf-jmap-calendars). `busyStatus` null means the server did not
  * classify the period (treated as busy).
  */
-export interface BusyPeriod {
-  utcStart: string;
-  utcEnd: string;
-  busyStatus: 'confirmed' | 'tentative' | 'unavailable' | null;
-}
+export interface BusyPeriod extends JmapBusyPeriod {}
 
 /**
  * One principal's answer to Principal/getAvailability: its busy periods, or

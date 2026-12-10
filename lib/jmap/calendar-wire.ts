@@ -2,8 +2,7 @@
  * Calendars, events and tasks as Stalwart sends and takes them: the
  * properties asked for, and the conversions on the way in and out.
  */
-import type { JmapResult } from './core/protocol';
-import type { BusyPeriod, CalendarEvent, CalendarTask } from './types';
+import type { CalendarEvent, CalendarTask } from './types';
 import { normalizeStalwartPropertyNames } from '@/lib/calendar-event-normalization';
 import { canonicalTimeZone, getEffectiveTimeZone } from '@/lib/timezone';
 
@@ -316,12 +315,6 @@ export function getCalendarEventDebugSnapshot(event: Partial<CalendarEvent> | nu
     created: event.created,
     updated: event.updated,
   };
-}
-
-/** The busy periods of a Principal/getAvailability response. */
-export function busyPeriodsOf(result: JmapResult | undefined): BusyPeriod[] {
-  const list = (result?.list ?? []) as Array<{ utcStart: string; utcEnd: string; busyStatus?: BusyPeriod['busyStatus'] }>;
-  return list.map((p) => ({ utcStart: p.utcStart, utcEnd: p.utcEnd, busyStatus: p.busyStatus ?? null }));
 }
 
 /**

@@ -48,6 +48,7 @@ import * as sieve from "./core/sieve";
 import * as identities from "./core/identities";
 import * as quota from "./core/quota";
 import * as mail from "./core/mail";
+import * as principals from "./core/principals";
 import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
@@ -79,7 +80,7 @@ import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { HiddenFolderRegistry, splitHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isAbortError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, throwIfAborted, wallClockSeconds } from "./calendar-query-range";
-import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, type CalendarSetError, OVERRIDE_PROPERTIES, buildInCalendarFilter, busyPeriodsOf, cleanRecurrenceRules, completeBareTaskDates, getCalendarEventDebugSnapshot, getUserTimeZone, isCalendarAccessDenial, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, type CalendarSetError, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getCalendarEventDebugSnapshot, getUserTimeZone, isCalendarAccessDenial, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { DEFAULT_KEYWORD_SCAN_LIMIT, EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORDS_CAPABILITY, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 import { type JMAPMailbox, MAILBOX_PROPERTIES, MAILBOX_TREE_ATTEMPTS, MailboxListChangedError, mailboxIdsReplacement, mailboxListCapped } from "./mailbox-wire";
@@ -99,11 +100,6 @@ const ADDRESS_BOOK_PROPERTIES = [
   "myRights",
 ] as const;
 
-// The Principal properties Bulwark reads. 0.16's default list is the same;
-// 1.0's adds `capabilities` for every principal and `accounts`, a whole
-// account object with every account capability for the user, their groups
-// and sharers.
-const PRINCIPAL_PROPERTIES = ["id", "type", "name", "description", "email"] as const;
 
 // How Stalwart 1.0 words its refusal of Principal/query while the
 // administrator has directory queries off (jmap/src/principal/query.rs). A
@@ -5261,23 +5257,12 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     | { ok: true; ids: string[]; list: Principal[] }
     | { ok: false; forbidden: boolean; directoryQueriesOff: boolean; error: JmapErrorInfo | undefined }
   > {
-    const response = await this.request([
-      ["Principal/query", { accountId, ...args }, "0"],
-      ["Principal/get", {
-        accountId,
-        "#ids": { resultOf: "0", name: "Principal/query", path: "/ids" },
-        properties: PRINCIPAL_PROPERTIES,
-      }, "1"],
-    ], usingCapabilities(PRINCIPALS_CAPABILITY));
-    const responses = response.methodResponses ?? [];
-    const queryResp = responses.find((r) => r[0] === "Principal/query");
-    const getResp = responses.find((r) => r[0] === "Principal/get");
-    if (!queryResp || !getResp) {
-      const error = responses.find((r) => r[0] === "error")?.[1] as JmapErrorInfo | undefined;
+    const page = await principals.queryPrincipals(this.transport, accountId, args);
+    if (!page.ok) {
+      const { error } = page;
       return { ok: false, forbidden: error?.type === "forbidden", directoryQueriesOff: error?.description === DIRECTORY_QUERIES_OFF, error };
     }
-    const list = ((getResp[1].list || []) as Principal[]).map((p) => ({ ...p, accountId }));
-    return { ok: true, ids: queryResp[1]?.ids ?? [], list };
+    return { ok: true, ids: page.ids, list: page.list.map((p) => ({ ...p, accountId })) };
   }
 
   /** The principals of {@link listPrincipals}, without the status. */
@@ -5293,12 +5278,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    */
   private async getKnownPrincipals(accountId: string): Promise<Principal[]> {
     try {
-      const response = await this.request([
-        ["Principal/get", { accountId, ids: null, properties: PRINCIPAL_PROPERTIES }, "0"],
-      ], usingCapabilities(PRINCIPALS_CAPABILITY));
-      const [method, result] = answerAt(response) ?? [];
-      if (method !== "Principal/get") return [];
-      return ((result as { list?: Principal[] }).list ?? []).map((p) => ({ ...p, accountId }));
+      const result = await principals.getPrincipals(this.transport, accountId, null, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
+      return (result?.list ?? []).map((p) => ({ ...p, accountId }));
     } catch (error) {
       console.error("Failed to fetch principals:", error);
       return [];
@@ -5392,11 +5373,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   // ── Principal/getAvailability (free/busy) ──────────────────────
 
-  static readonly PRINCIPALS_AVAILABILITY_CAPABILITY = 'urn:ietf:params:jmap:principals:availability';
 
   /** Whether the server can answer free/busy queries for its principals. */
   supportsAvailability(): boolean {
-    return this.supportsPrincipals() && this.hasCapability(JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY);
+    return this.supportsPrincipals() && this.hasCapability(principals.PRINCIPALS_AVAILABILITY_CAPABILITY);
   }
 
   /**
@@ -5410,20 +5390,16 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    */
   async mayGetAvailability(): Promise<boolean> {
     if (!this.supportsAvailability()) return false;
-    const principals = this.getAccountCapability("urn:ietf:params:jmap:principals") as
+    const principalsCapability = this.getAccountCapability("urn:ietf:params:jmap:principals") as
       { currentUserPrincipalId?: string | null } | undefined;
-    const ownId = principals?.currentUserPrincipalId || this.accountId;
-    const response = await this.request([
-      ["Principal/get", { accountId: this.accountId, ids: [ownId], properties: ["id", "capabilities"] }, "0"],
-    ], usingCapabilities(PRINCIPALS_CAPABILITY));
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Principal/get") {
-      const error = result as JmapErrorInfo | undefined;
+    const ownId = principalsCapability?.currentUserPrincipalId || this.accountId;
+    const outcome = await principals.readPrincipal(this.transport, this.accountId, ownId, ["id", "capabilities"]);
+    if ('refused' in outcome) {
+      const error = outcome.refused;
       if (error?.type === "forbidden") return false;
       throw jmapError(error?.description || "Failed to read the user's principal", error);
     }
-    const own = ((result as { list?: Principal[] }).list ?? []).find((p) => p.id === ownId);
-    const calendars = own?.capabilities?.["urn:ietf:params:jmap:calendars"] as { mayGetAvailability?: boolean } | undefined;
+    const calendars = outcome.principal?.capabilities?.["urn:ietf:params:jmap:calendars"] as { mayGetAvailability?: boolean } | undefined;
     return calendars?.mayGetAvailability !== false;
   }
 
@@ -5436,13 +5412,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   async getPrincipalTypes(ids: string[]): Promise<Record<string, string> | null> {
     if (!this.supportsPrincipals() || ids.length === 0) return ids.length === 0 ? {} : null;
     try {
-      const response = await this.request([
-        ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type"] }, "0"],
-      ], usingCapabilities(PRINCIPALS_CAPABILITY));
-      const [method, result] = answerAt(response) ?? [];
-      if (method !== "Principal/get") return null;
+      const result = await principals.getPrincipals(this.transport, this.accountId, ids, ["id", "type"], { onError: 'empty', empty: null });
+      if (!result) return null;
       const types: Record<string, string> = {};
-      for (const principal of (result as { list?: Principal[] }).list ?? []) {
+      for (const principal of result.list ?? []) {
         if (principal.id && typeof principal.type === "string") types[principal.id] = principal.type;
       }
       return types;
@@ -5460,13 +5433,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   async getAccountOwners(ids: string[]): Promise<Record<string, Principal>> {
     if (!this.supportsPrincipals() || ids.length === 0) return {};
     try {
-      const response = await this.request([
-        ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type", "name", "description", "email"] }, "0"],
-      ], usingCapabilities(PRINCIPALS_CAPABILITY));
-      const [method, result] = answerAt(response) ?? [];
-      if (method !== "Principal/get") return {};
+      const result = await principals.getPrincipals(this.transport, this.accountId, ids, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
       const owners: Record<string, Principal> = {};
-      for (const principal of (result as { list?: Principal[] }).list ?? []) {
+      for (const principal of result?.list ?? []) {
         if (principal.id) owners[principal.id] = principal;
       }
       return owners;
@@ -5623,15 +5592,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    */
   async getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]> {
     if (!this.supportsAvailability()) return [];
-    const response = await this.request([
-      ["Principal/getAvailability", this.availabilityArgs(principalId, utcStart, utcEnd), "0"],
-    ], [...usingCapabilities(PRINCIPALS_CAPABILITY), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY]);
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Principal/getAvailability") {
-      const error = result as JmapErrorInfo | undefined;
-      throw jmapError(error?.description || "Failed to query availability", error);
-    }
-    return busyPeriodsOf(result);
+    return principals.getAvailability(this.transport, this.accountId, principalId, utcStart, utcEnd);
   }
 
   /**
@@ -5642,32 +5603,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * every call against its limit of 100 a minute. A failed request throws.
    */
   async getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>> {
-    const results: Record<string, PrincipalAvailability> = {};
-    if (!this.supportsAvailability()) return results;
-    for (const batch of batched(principalIds, this.getMaxCallsInRequest())) {
-      const response = await this.request(
-        batch.map((id, i): JmapMethodCall => ["Principal/getAvailability", this.availabilityArgs(id, utcStart, utcEnd), String(i)]),
-        [...usingCapabilities(PRINCIPALS_CAPABILITY), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY],
-      );
-      const byCallId = new Map((response.methodResponses ?? []).map((r) => [r[2], r]));
-      batch.forEach((id, i) => {
-        const [method, result] = byCallId.get(String(i)) ?? [];
-        results[id] = method === "Principal/getAvailability"
-          ? { periods: busyPeriodsOf(result) }
-          : { error: (result as JmapErrorInfo | undefined)?.type || "serverFail" };
-      });
-    }
-    return results;
-  }
-
-  private availabilityArgs(principalId: string, utcStart: Date, utcEnd: Date): Record<string, unknown> {
-    return {
-      accountId: this.accountId,
-      id: principalId,
-      utcStart: utcStart.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-      utcEnd: utcEnd.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-      showDetails: false,
-    };
+    if (!this.supportsAvailability()) return {};
+    return principals.getAvailabilities(this.transport, this.accountId, principalIds, utcStart, utcEnd);
   }
 
   // ── ShareNotification (RFC 9670 §3) ────────────────────────────
