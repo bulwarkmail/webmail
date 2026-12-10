@@ -36,7 +36,7 @@ describe('All accounts in the account menu', () => {
     window.addEventListener('bulwark:app-command', onCommand);
     useAccountStore.setState({ accounts: [account('a'), account('b')] } as never);
     useAuthStore.setState({ activeAccountId: 'a' } as never);
-    useEmailStore.setState({ mailboxes: inbox(3), accountMailboxes: { b: inbox(5) }, selectedMailbox: 'inbox', selectedKeyword: null } as never);
+    useEmailStore.setState({ mailboxes: inbox(3), accountMailboxes: { b: inbox(5) }, selectedMailbox: 'inbox', selectedKeyword: null, unifiedCounts: [] } as never);
     useSettingsStore.setState({ interfaceLayout: 'default', enableUnifiedMailbox: true, unifiedCrossAccount: true } as never);
     usePolicyStore.setState({ demoFeatureOverrides: { unifiedCrossAccountEnabled: true } } as never);
   });
@@ -55,6 +55,15 @@ describe('All accounts in the account menu', () => {
     expect(within(row).getByText('8')).toBeInTheDocument();
     fireEvent.click(row);
     expect(commands).toEqual(['all-inboxes']);
+  });
+
+  it('shows the unread of the merged Inbox it opens, shared inboxes included', () => {
+    useEmailStore.setState({ unifiedCounts: [{ role: 'inbox', unreadEmails: 10, totalEmails: 30 }] } as never);
+    render(<AccountSwitcher variant="expanded" />);
+    openMenu();
+    const row = screen.getByTestId('all-accounts');
+    expect(within(row).getByText('10')).toBeInTheDocument();
+    expect(within(row).queryByText('8')).toBeNull();
   });
 
   it('is not offered with a single account', () => {

@@ -343,6 +343,10 @@ export function AccountSwitcher({
   const sharesAddress = (account: AccountEntry) => accountSharesAddress(account, accounts);
   const connectedIds = accounts.filter((account) => account.isConnected).map((account) => account.id);
   const allInboxesUnread = totalInboxUnread(connectedIds, unreadByAccount);
+  // The row opens the merged Inbox, so it shows that Inbox's number: it also
+  // counts shared inboxes that are part of the merge. Until the merged counts
+  // are loaded, the accounts' own inboxes stand in.
+  const mergedInboxUnread = useEmailStore((s) => s.unifiedCounts.find((count) => count.role === "inbox")?.unreadEmails);
   // What waits in the accounts not on screen: a dot on the avatar says so.
   const othersUnread = totalInboxUnread(connectedIds.filter((id) => id !== activeAccountId), unreadByAccount);
   // With every account on screen there are no others to point at.
@@ -501,7 +505,7 @@ export function AccountSwitcher({
                 </div>
                 <div className="min-w-0 flex-1 flex items-center gap-1">
                   <span className="text-sm font-medium truncate">{t("all_accounts")}</span>
-                  <UnreadBadge count={allInboxesUnread} />
+                  <UnreadBadge count={mergedInboxUnread ?? allInboxesUnread} />
                 </div>
               </button>
             )}
