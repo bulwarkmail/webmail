@@ -8175,7 +8175,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         ...mailboxPatch,
       };
     });
-    void emailHooks.onEmailReadStateChange.emit({ emailIds: [...unreadIds], read: true });
+    void emailHooks.onEmailReadStateChange.emit({ emailIds: markedIds, read: true });
     refillAfterKeywordChange(get, client, ['$seen']);
   },
 

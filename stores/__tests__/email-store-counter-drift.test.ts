@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -160,4 +161,16 @@ describe('a conversation marked read', () => {
     await useEmailStore.getState().markThreadAsRead(client, key);
     expect([...useEmailStore.getState().retainedInViewIds]).toEqual(['e1', 's1']);
   });
+
+  it('tells plugins only about the messages the server marked', async () => {
+    const key = unfolded();
+    const refusal = Object.assign(new Error('read-only'), { jmapFailedIds: ['s1'] });
+    (client as unknown as Record<string, unknown>).batchMarkAsRead = vi.fn().mockRejectedValue(refusal);
+    const after = vi.fn();
+    emailHooks.onEmailReadStateChange.register('t', after);
+    await useEmailStore.getState().markThreadAsRead(client, key);
+    expect(after).toHaveBeenCalledWith({ emailIds: ['e1'], read: true });
+  });
 });
+
+afterEach(() => clearAllHooks());
