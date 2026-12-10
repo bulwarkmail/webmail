@@ -17,6 +17,8 @@ import { useComposerSession } from "@/components/mail/use-composer-session";
 import { useMailboxNavigation } from "@/components/mail/use-mailbox-navigation";
 import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { useMailAttachments } from "@/components/mail/use-mail-attachments";
+import { useMailSearch } from "@/components/mail/use-mail-search";
+import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-search-controls";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { addEcho, isUndoWindow, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
@@ -66,7 +68,7 @@ const ProtocolAccountPicker = lazyComponent(() => import("@/components/protocol/
 const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedule-send-dialog").then((m) => m.ScheduleSendDialog));
 const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailbox-share-dialog").then((m) => m.MailboxShareDialog));
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
 import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
 import { severalLogins, soleLogin } from "@/lib/sole-login";
 import { useShallow } from "zustand/react/shallow";
@@ -92,7 +94,6 @@ import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/re
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
-import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { toast } from "@/stores/toast-store";
 import { fileReplyWithOriginal, fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -146,7 +147,7 @@ import { useBrowserNavigation, type NavSnapshot } from "@/hooks/use-browser-navi
 import { debug } from "@/lib/debug";
 import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
-import { cn, formatDateTime, generateUUID, getMailboxPath } from "@/lib/utils";
+import { cn, formatDateTime, getMailboxPath } from "@/lib/utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, conversationInList, emailKeyFor, getThreadTagIds, groupEmailsByThread, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
@@ -168,13 +169,11 @@ import { MailFolderMenu, MailFolderMenuItems } from "@/components/email/mail-lis
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { DragDropProvider } from "@/contexts/drag-drop-context";
-import { isFilterEmpty, activeFilterCount, DEFAULT_SEARCH_FILTERS, type SavedSearch } from "@/lib/jmap/search-utils";
-import { SearchBox, type ContactSearchField } from "@/components/search/search-box";
+import { isFilterEmpty, activeFilterCount } from "@/lib/jmap/search-utils";
+import { SearchBox } from "@/components/search/search-box";
 import { FilterPanelHost } from "@/components/search/filter-panel-host";
 import { SearchFilterPanel, SELECT_CLASS } from "@/components/search/search-filter-panel";
-import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { SendEmailResult } from "@/lib/jmap/types";
-import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { FirstStartNoticeBar } from "@/components/ui/first-start-notice";
 import { NavigationRail } from "@/components/layout/navigation-rail";
@@ -239,7 +238,6 @@ import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout
 import { answerWhenComposerOpens, onReturnedComposer, takeReturnedComposer } from "@/lib/popout/return-to-main";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
-import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
@@ -341,7 +339,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Static Lite build: the route params are empty, read the link from the URL.
   const linkSegments = useLiteLinkSegments('mail', routeSegments);
   const t = useTranslations();
-  const tSaved = useTranslations("saved_searches");
   // First-start notices wait until the welcome tips are closed: one thing at a time.
   // The page skeleton the gates below draw: the same one the server sent.
   const skeletonLabels = useSkeletonLabels();
@@ -601,7 +598,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     patchEmailKeywords,
     moveToMailboxCrossAware,
     moveThreadToMailbox,
-    searchEmails,
     searchQuery,
     setSearchQuery,
     isLoading,
@@ -656,7 +652,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     accountMailboxes,
     accountSharedMailboxes,
     viewingAccountId,
-    selectAccountMailbox,
     setViewingAccount,
     refreshCurrentMailbox,
   } = useEmailStore(useShallow((state) => ({
@@ -682,7 +677,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     patchEmailKeywords: state.patchEmailKeywords,
     moveToMailboxCrossAware: state.moveToMailboxCrossAware,
     moveThreadToMailbox: state.moveThreadToMailbox,
-    searchEmails: state.searchEmails,
     searchQuery: state.searchQuery,
     setSearchQuery: state.setSearchQuery,
     isLoading: state.isLoading,
@@ -737,7 +731,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     accountMailboxes: state.accountMailboxes,
     accountSharedMailboxes: state.accountSharedMailboxes,
     viewingAccountId: state.viewingAccountId,
-    selectAccountMailbox: state.selectAccountMailbox,
     setViewingAccount: state.setViewingAccount,
     refreshCurrentMailbox: state.refreshCurrentMailbox,
   })));
@@ -753,11 +746,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       : mailboxes),
     [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
   );
-  const savedSearches = useSettingsStore((state) => activeAccountId ? state.savedSearches?.[activeAccountId] : undefined);
-  const [openedSavedSearch, setOpenedSavedSearch] = useState<{ id: string; accountId: string; viewToken: number } | null>(null);
-  const isOpenedSavedSearchView = useEmailStore((state) =>
-    openedSavedSearch !== null && state.viewToken === openedSavedSearch.viewToken);
-  const savedSearchHelpId = useId();
   // "Move to" for the open message offers the folders of the login it is in
   // (moveFoldersFor); none, with the reason, while those can't be had.
   const readerMove = useMoveFolders(useMemo(() => (selectedEmail ? [selectedEmail] : []), [selectedEmail]));
@@ -770,10 +758,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     else setMoveDialogEmail(email);
   };
 
-  // Search panel's Folder dropdown: own folders flat, shared/group folders
-  // under their owner account so a group's "Inbox" is not mistaken for the
-  // user's own (#1082).
-  const searchScopeFolders = useMemo(() => groupSearchScopeFolders(mailboxes), [mailboxes]);
 
   // Load recent recipients (from the Sent folder) for compose autocomplete.
   // Runs once when the Sent mailbox is known; the store guards against reloads.
@@ -4454,7 +4438,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
   }, [activeAccountId, viewingAccountId, setViewingAccount]);
 
-  const { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect } = useMailboxNavigation({
+  const { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
     client, isMobile, setSidebarOpen, setActiveView, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
     delayedSendSupported, buildPopulatedUnifiedAccounts,
   });
@@ -4469,213 +4453,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleLogout = logout;
 
-  // Mountain View shows an open message in place of the list, so a search
-  // started while reading would fill a list nobody can see. Close the
-  // message first and show the results, as its back button would. (#1468)
-  const showSearchResults = () => {
-    if (!mvShell || cursorOnly || !useEmailStore.getState().selectedEmail) return;
-    selectEmail(null);
-  };
-
-  const handleSearch = async (query: string) => {
-    if (!client) return;
-    showSearchResults();
-    // Nothing the mail view renders from is written before the request has
-    // left (see afterRequestDispatch): searchEmails records the query itself,
-    // and the history entry only feeds the suggestion dropdown.
-    afterRequestDispatch(() => useSearchHistoryStore.getState().addRecentSearch(query));
-    if (!isFilterEmpty(searchFilters)) {
-      // advancedSearch reads the query from the store.
-      setSearchQuery(query);
-      await advancedSearch(client);
-    } else {
-      await searchEmails(client, query);
-    }
-  };
-
-  // A contact picked from the search-bar suggestions (#845) becomes a
-  // from:/to: filter — the typed text was only ever the lookup key, so it is
-  // dropped rather than ANDed into the query as a full-text term.
-  const handleSelectContactSuggestion = async (contact: ContactSuggestion, field: ContactSearchField) => {
-    if (!client) return;
-    showSearchResults();
-    setSearchQuery("");
-    setSearchFilters({ [field]: contact.email });
-    await advancedSearch(client);
-  };
-
-  const handleClearSearch = async () => {
-    setOpenedSavedSearch(null);
-    setSearchQuery("");
-    clearSearchFilters();
-    if (!client) return;
-    // In unified view the active "mailbox" is a virtual role or cross view, so
-    // refresh via the unified fan-out instead of fetchEmails.
-    if (isUnifiedView) {
-      const isSameView = captureViewToken();
-      const populated = await buildPopulatedUnifiedAccounts();
-      if (!isSameView()) return;
-      const role = useEmailStore.getState().unifiedRole;
-      const cross = useEmailStore.getState().crossView;
-      if (role) {
-        await fetchUnifiedEmailsAction(populated, role);
-      } else if (cross) {
-        await fetchCrossViewAction(populated, cross);
-      }
-      return;
-    }
-    if (selectedMailbox) {
-      await fetchEmails(client, selectedMailbox);
-    }
-  };
-
-  // Starred for Mountain View: the "All starred" view when the user has one, otherwise
-  // the advanced-search star toggle, which shows the same messages as a
-  // search. Used by `g s` and by Mountain View's Starred row.
-  const goToStarred = () => {
-    if (showCrossStarred) {
-      void handleMailboxSelect(CROSS_VIEW_IDS.starred);
-      return;
-    }
-    setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, isStarred: true });
-    void handleAdvancedSearch();
-  };
-
-  const handleAdvancedSearch = async () => {
-    if (!client) return;
-    showSearchResults();
-    await advancedSearch(client);
-  };
-
-  const advancedSearchDebounceRef = useRef<NodeJS.Timeout | null>(null);
-  const handleAdvancedSearchDebounced = useCallback(() => {
-    if (advancedSearchDebounceRef.current) {
-      clearTimeout(advancedSearchDebounceRef.current);
-    }
-    advancedSearchDebounceRef.current = setTimeout(() => {
-      advancedSearchDebounceRef.current = null;
-      if (client) advancedSearch(client);
-    }, 300);
-  }, [client, advancedSearch]);
-
-  // Runs the search at once, dropping a run still waiting on the debounce.
-  const runAdvancedSearchNow = async () => {
-    if (advancedSearchDebounceRef.current) {
-      clearTimeout(advancedSearchDebounceRef.current);
-      advancedSearchDebounceRef.current = null;
-    }
-    await handleAdvancedSearch();
-  };
-
-  const selectedSavedSearch = openedSavedSearch && openedSavedSearch.accountId === activeAccountId
-    && isOpenedSavedSearchView
-    ? savedSearches?.find((search) => search.id === openedSavedSearch.id)
-    : undefined;
-  const savedSearchScopeAvailable = !!activeAccountId && !viewingAccountId && !isUnifiedView && !selectedKeyword;
-  const savedSearchHelp = searchFilters.pluginFilter
-    ? tSaved("plugin_filter")
-    : !savedSearchScopeAvailable ? tSaved("account_scope") : undefined;
-  const canSaveSearch = !!client && !savedSearchHelp && (!!searchQuery.trim() || !isFilterEmpty(searchFilters));
-
-  const changeSavedSearches = (change: (searches: SavedSearch[]) => SavedSearch[]) => {
-    if (!activeAccountId || useAuthStore.getState().activeAccountId !== activeAccountId) return;
-    const { savedSearches, updateSetting } = useSettingsStore.getState();
-    const current = savedSearches[activeAccountId] ?? [];
-    updateSetting("savedSearches", { ...savedSearches, [activeAccountId]: change(current) }, { internal: true });
-  };
-
-  const saveSearch = async (existing?: SavedSearch) => {
-    if (!canSaveSearch || !activeAccountId) return;
-    const state = useEmailStore.getState();
-    const { pluginFilter, ...filters } = state.searchFilters;
-    if (pluginFilter || state.viewingAccountId || state.isUnifiedView || state.selectedKeyword
-      || (!state.searchQuery.trim() && isFilterEmpty(filters))) return;
-    const criteria = { query: state.searchQuery, mailboxId: state.searchMailboxId, filters };
-    const name = existing?.name ?? await promptDialog({
-      title: tSaved("save"),
-      placeholder: tSaved("name"),
-      confirmText: tSaved("save"),
-    });
-    const latest = useEmailStore.getState();
-    if (!name || latest.viewToken !== state.viewToken || latest.searchFilters.pluginFilter
-      || useAuthStore.getState().activeAccountId !== activeAccountId) return;
-    const id = existing?.id ?? generateUUID();
-    changeSavedSearches((searches) => existing
-      ? searches.map((search) => search.id === id ? { ...search, ...criteria } : search)
-      : [...searches, { id, name, ...criteria }]);
-    setOpenedSavedSearch({ id, accountId: activeAccountId, viewToken: state.viewToken });
-  };
-
-  // Save and Update, in the filter panel's button row beside Search and in
-  // its size. Not in the unified view, whose results span several logins.
+  const {
+    savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
+    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch, goToStarred,
+    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
+  } = useMailSearch({
+    client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
+    searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
+    buildPopulatedUnifiedAccounts, confirmDialog, promptDialog,
+  });
+  // Save and Update. Not in the unified view, whose results span several logins.
   const saveSearchButtons = isUnifiedView ? null : (
-    <>
-      <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
-        aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined} onClick={() => void saveSearch()}>
-        {tSaved("save")}
-      </Button>
-      {selectedSavedSearch && (
-        <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
-          aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined}
-          onClick={() => void saveSearch(selectedSavedSearch)}>
-          {tSaved("update")}
-        </Button>
-      )}
-    </>
+    <SavedSearchButtons
+      canSave={canSaveSearch}
+      helpId={savedSearchHelp ? savedSearchHelpId : undefined}
+      selected={selectedSavedSearch}
+      onSave={(existing) => void saveSearch(existing)}
+    />
   );
-
-  const openSavedSearch = async (search: SavedSearch) => {
-    if (!client || !activeAccountId || viewingAccountId) return;
-    const folder = mailboxes.find((mailbox) => mailbox.id === selectedMailbox)
-      ?? mailboxes.find((mailbox) => mailbox.role === "inbox" && !mailbox.isShared);
-    if (!folder) return;
-    selectAccountMailbox(null, folder.id);
-    setScheduledView(false);
-    setSearchMailboxId(search.mailboxId);
-    setSearchQuery(search.query);
-    setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
-    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: useEmailStore.getState().viewToken });
-    if (isMobile) {
-      setSidebarOpen(false);
-      setActiveView("list");
-    }
-    if (isFilterEmpty(search.filters)) {
-      if (advancedSearchDebounceRef.current) clearTimeout(advancedSearchDebounceRef.current);
-      advancedSearchDebounceRef.current = null;
-      await searchEmails(client, search.query);
-    } else {
-      await runAdvancedSearchNow();
-    }
-  };
-
-  const manageSavedSearch = async (search: SavedSearch, action: "rename" | "delete") => {
-    if (action === "rename") {
-      const name = await promptDialog({
-        title: tSaved("rename"),
-        placeholder: tSaved("name"),
-        defaultValue: search.name,
-        confirmText: tSaved("rename"),
-      });
-      if (name && name !== search.name) {
-        changeSavedSearches((searches) => searches.map((item) => item.id === search.id ? { ...item, name } : item));
-      }
-    } else if (await confirmDialog({
-      title: tSaved("delete"),
-      message: tSaved("confirm_delete", { name: search.name }),
-      confirmText: tSaved("delete"),
-      variant: "destructive",
-    })) {
-      changeSavedSearches((searches) => searches.filter((item) => item.id !== search.id));
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (advancedSearchDebounceRef.current) {
-        clearTimeout(advancedSearchDebounceRef.current);
-      }
-    };
-  }, []);
 
   const {
     handleOpenListAttachment, loadListAttachments, handleDownloadAttachment, handleDownloadConversationAttachment,
@@ -5583,38 +5378,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
   };
 
-  // The folder the advanced search runs in. Scopes the search only - it does
-  // not navigate the mail list. `rerun` re-queries straight away when a search
-  // is running; Mountain View's form waits for its Search button instead.
+  // The folder the advanced search runs in. `rerun` re-queries straight away
+  // when a search is running; Mountain View's form waits for its Search button.
   const renderSearchFolderSelect = (className: string, rerun: boolean) => (
-    <select
-      aria-label={t('advanced_search.search_in')}
+    <SearchFolderSelect
+      className={className}
+      mailboxes={mailboxes}
       value={searchMailboxId}
-      onChange={(e) => {
-        setSearchMailboxId(e.target.value);
+      onChange={(mailboxId) => {
+        setSearchMailboxId(mailboxId);
         // Only re-query when a search is actually running;
         // otherwise just remember the scope for the next one.
         if (rerun && (searchQuery.trim() || !isFilterEmpty(searchFilters))) handleAdvancedSearch();
       }}
-      className={className}
-    >
-      <option value="">{t("advanced_search.all_folders_except_spam_trash")}</option>
-      <option value={SEARCH_SCOPE_ALL_FOLDERS}>{t("advanced_search.all_folders")}</option>
-      {searchScopeFolders.own.map((mb) => (
-        <option key={mb.id} value={mb.id}>
-          {"\u00A0".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
-        </option>
-      ))}
-      {searchScopeFolders.shared.map((group) => (
-        <optgroup key={group.ownerId} label={group.label}>
-          {group.mailboxes.map((mb) => (
-            <option key={mb.id} value={mb.id}>
-              {"\u00A0".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    />
   );
 
   // The composer, rendered in the reading pane - or, under Mountain View on

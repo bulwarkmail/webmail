@@ -245,5 +245,5 @@ export function useMailboxNavigation({
     }
   };
 
-  return { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect };
+  return { handleMailboxSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone };
 }
