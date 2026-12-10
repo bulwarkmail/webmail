@@ -17,7 +17,9 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { secondsUntilSend, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { debug } from "@/lib/debug";
-import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
+import { sendComposerMessage } from "@/lib/outgoing/send-composer-message";
+import { clientForLogin } from "@/lib/login-client";
+import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
 import { cancelFailureToast } from "@/lib/send-failure-message";
 import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
@@ -116,13 +118,10 @@ function SendingWithUndo({ held, onUndone, onGone }: {
   }, [over, busy, held.submissionId, onGone]);
 
   const undo = async () => {
-    const auth = useAuthStore.getState();
     // Never another login: the submission id names another submission there.
     // The window's own login is the auth store's client while the login
     // table has no entry for it.
-    const client = held.localAccountId
-      ? auth.getClientForAccount(held.localAccountId) ?? (held.localAccountId === auth.activeAccountId ? auth.client : null)
-      : auth.client;
+    const client = clientForLogin(held.localAccountId, useAuthStore.getState().client);
     if (!client) {
       toast.error(tViewer("undo_send_signed_out"));
       return;
@@ -370,10 +369,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
   const [sending, setSending] = useState(false);
   const sendFromWindow = useCallback(async (data: SendData) => {
     if (!client) return false;
-    const auth = useAuthStore.getState();
-    const sendClient = data.localAccountId
-      ? auth.getClientForAccount(data.localAccountId) ?? (data.localAccountId === auth.activeAccountId ? client : undefined)
-      : client;
+    const sendClient = clientForLogin(data.localAccountId, client);
     // The login the From address belongs to has no client: nothing leaves
     // through another login, which would send it as its own user. The
     // composer keeps the message.
@@ -381,27 +377,8 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
       toast.error(t("notifications.error_sending"), t("notifications.not_connected"));
       return false;
     }
-    const emailStore = useEmailStore.getState();
     // A send that fails goes to the composer, which stays open with the text.
-    const result = await emailStore.sendEmail(
-      sendClient,
-      data.to,
-      data.subject,
-      data.body,
-      data.cc,
-      data.bcc,
-      data.identityId,
-      data.fromEmail,
-      data.draftId,
-      data.fromName,
-      data.htmlBody,
-      data.attachments,
-      data.inReplyTo,
-      data.references,
-      data.delayedUntil,
-      data.envelopeMailFrom,
-      composerSendOptions(data),
-    );
+    const result = await sendComposerMessage(useEmailStore.getState().sendEmail, sendClient, data);
     announceSent(result, data);
 
     if (payload.sourceEmailId && (mode === "reply" || mode === "replyAll" || mode === "forward")) {
@@ -460,18 +437,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
   const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
     if (!client) return;
     // Through the login the draft was saved with, and never another: the id names another message there.
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t("email_composer.discard_signed_out"));
-      return;
-    }
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error("Failed to discard draft:", error);
-    }
+    await discardSavedDraft(draftId, draft, client, () => toast.error(t("email_composer.discard_signed_out")));
   }, [client, t]);
 
   // A send held for undo, kept in this window until it runs out.
