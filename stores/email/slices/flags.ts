@@ -9,7 +9,7 @@ import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { keywordPointer } from "@/lib/jmap/patch-pointer";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isAggregateListView, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
@@ -455,19 +455,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // Update mailbox counters per the email's own account list (#281). The
         // selection's rows include the members of expanded threads.
         const affectedEmails = (targetIds ? emails : selectedEmails).filter(changed);
-        const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) => {
-          let deltaUnread = 0;
-          for (const email of group as Email[]) {
-            if (emailInMailbox(email, mailbox) && (email.keywords?.$seen ?? false) !== read) {
-              deltaUnread += read ? -1 : 1;
-            }
-          }
-          return deltaUnread === 0 ? mailbox : {
-            ...mailbox,
-            unreadEmails: Math.max(0, mailbox.unreadEmails + deltaUnread),
-            unreadThreads: Math.max(0, mailbox.unreadThreads + deltaUnread),
-          };
-        });
+        const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) =>
+          readCounts(group.filter(email => (email.keywords?.$seen ?? false) !== read), read)(mailbox));
 
         // Tag badges follow the same delta as the folder counters, counting only
         // the emails whose read state actually changed.

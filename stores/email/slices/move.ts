@@ -4,7 +4,7 @@ import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
-import { applyBatchMailboxCounterUpdate, countOut, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
 import { MoveFolderUnavailableError, SourceActionContext, inAccountFolder, isAggregateListView, listRowSource, moveFoldersFor, resolveActionClient, resolveActionMailboxes, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders } from "@/stores/email/routing";
@@ -196,18 +196,12 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         await resolveActionClient(client).batchMoveEmails(emailIds, jmapDestId, accountId);
 
         // Adjust counters and drop moved emails from the current view.
-        let unreadDelta = 0;
-        for (const e of affected) {
-          if (!e.keywords?.$seen) unreadDelta += 1;
-        }
-        const movedCount = affected.length;
-
         set((state) => {
           // Decrement source folders per the email's own account list (#281).
           const patch = applyBatchMailboxCounterUpdate(state, affected, countOut);
           // The destination folder (picked from the active/viewing list) gains them.
           patch.mailboxes = patch.mailboxes.map(mb => mb.id === destinationMailboxId
-            ? shiftCounts(mb, { total: movedCount, unread: unreadDelta })
+            ? shiftCounts(mb, arrivalCounts(affected))
             : mb);
           return {
             emails: state.emails.filter(e => !idSet.has(e.id)),

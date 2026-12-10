@@ -7,7 +7,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCounts, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveViewAccountId } from "@/stores/email/routing";
 import { withoutRows } from "@/stores/email/row-patches";
@@ -161,9 +161,8 @@ export async function moveRowsToMailbox(rows: Email[], destination: MoveDestinat
   const { moved, failures } = await moveSourceBatches(groupBySource(rows), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
-  const unread = moved.filter((email) => !email.keywords?.$seen).length;
   const arrive = (mailbox: Mailbox) => (mailbox.id === destination.storeId
-    ? shiftCounts(mailbox, { total: moved.length, unread })
+    ? shiftCounts(mailbox, arrivalCounts(moved))
     : mailbox);
   setEmailState((state) => {
     // Out of each message's own account list, into the folder's login's list.

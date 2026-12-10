@@ -242,3 +242,22 @@ describe('marking a folder read while the browsed login changes', () => {
     expect(s.accountMailboxes['login-c'][0].unreadEmails).toBe(4);
   });
 });
+
+describe('conversations counted once', () => {
+  it('a batch move of two messages of one conversation takes one conversation from the folder', async () => {
+    show([{ ...row('e1'), threadId: 't' }, { ...row('e2'), threadId: 't' }, row('e3')]);
+    await useEmailStore.getState().moveEmailsToMailbox(client, ['e1', 'e2'], 'work');
+    expect(counters('inbox')).toEqual([1, 0, 2, 1]);
+    expect(counters('work')).toEqual([3, 3, 2, 2]);
+  });
+
+  it('a conversation with two unread messages marked read is one unread conversation less', async () => {
+    (client as unknown as Record<string, unknown>).batchMarkAsRead = vi.fn().mockResolvedValue(undefined);
+    const listed = { ...row('e1', { inbox: true }), threadId: 't' };
+    const member = { ...row('e2', { inbox: true }), threadId: 't' };
+    show([listed]);
+    useEmailStore.setState({ threadEmailsCache: new Map([[threadKeyFor(listed), [listed, member]]]) });
+    await useEmailStore.getState().markThreadAsRead(client, threadKeyFor(listed));
+    expect(counters('inbox')).toEqual([3, 0, 3, 1]);
+  });
+});

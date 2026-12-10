@@ -5,29 +5,71 @@ import { useSettingsStore } from "@/stores/settings-store";
 
 type MailboxLists = { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> };
 
-/** Messages and unread messages to add to a folder's counts (negative: taken away). */
+/**
+ * What to add to a folder's counts (negative: taken away): messages, unread
+ * messages, and the conversations and unread conversations they make up.
+ * Without the conversation numbers each message counts as a conversation.
+ */
 interface CountDelta {
   total: number;
   unread: number;
+  threads?: number;
+  unreadThreads?: number;
 }
 
 /**
- * A folder with `delta` added to its message counts and, one conversation per
- * message, to its conversation counts; never below zero. The same object when
- * the delta is zero, so a folder nothing happened to renders as before.
+ * A folder with `delta` added to its counts; never below zero. The same
+ * object when the delta is zero, so a folder nothing happened to renders as
+ * before.
  */
 export function shiftCounts(mailbox: Mailbox, delta: CountDelta): Mailbox {
-  if (delta.total === 0 && delta.unread === 0) return mailbox;
+  const threads = delta.threads ?? delta.total;
+  const unreadThreads = delta.unreadThreads ?? delta.unread;
+  if (delta.total === 0 && delta.unread === 0 && threads === 0 && unreadThreads === 0) return mailbox;
   return {
     ...mailbox,
     totalEmails: Math.max(0, mailbox.totalEmails + delta.total),
     unreadEmails: Math.max(0, mailbox.unreadEmails + delta.unread),
-    totalThreads: Math.max(0, mailbox.totalThreads + delta.total),
-    unreadThreads: Math.max(0, mailbox.unreadThreads + delta.unread),
+    totalThreads: Math.max(0, mailbox.totalThreads + threads),
+    unreadThreads: Math.max(0, mailbox.unreadThreads + unreadThreads),
   };
 }
 
+type CountedEmail = Pick<Email, 'id' | 'threadId' | 'mailboxIds' | 'sourceAccountId' | 'keywords'>;
+
 const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.$seen;
+
+/** The conversation a message counts toward; a message without one is its own. */
+const conversationOf = (email: Pick<Email, 'id' | 'threadId'>) => email.threadId ?? `#${email.id}`;
+
+/**
+ * Messages and conversations a set of messages adds (`sign` 1) or takes away
+ * (-1). A conversation counts once however many of its messages are in the
+ * set: in a threaded list one row selects all of its messages in the folder,
+ * and the folder's conversation count is what "Select all" shows.
+ */
+function countSet<T extends CountedEmail>(emails: readonly T[], isUnread: (email: T) => boolean, sign: 1 | -1): Required<CountDelta> {
+  const threads = new Set<string>();
+  const unreadThreads = new Set<string>();
+  let unread = 0;
+  for (const email of emails) {
+    threads.add(conversationOf(email));
+    if (isUnread(email)) {
+      unread++;
+      unreadThreads.add(conversationOf(email));
+    }
+  }
+  return { total: sign * emails.length, unread: sign * unread, threads: sign * threads.size, unreadThreads: sign * unreadThreads.size };
+}
+
+const plus = (a: Required<CountDelta>, b: Required<CountDelta>): Required<CountDelta> => ({
+  total: a.total + b.total, unread: a.unread + b.unread, threads: a.threads + b.threads, unreadThreads: a.unreadThreads + b.unreadThreads,
+});
+
+/** What `emails` add to the folder they arrive in (arrivesUnread: unread there). */
+export function arrivalCounts<T extends CountedEmail>(emails: readonly T[], arrivesUnread: (email: T) => boolean = isUnseen): CountDelta {
+  return countSet(emails, arrivesUnread, 1);
+}
 
 /**
  * Counters for messages that leave their folders, each arriving in the folder
@@ -36,49 +78,43 @@ const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.$seen;
  * folder's count stays. `arrivesUnread`: whether it arrives unread (a move
  * that marks read too). `isUnread`: its read state when it left.
  */
-export function movedCounts<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId' | 'keywords'>>(
+export function movedCounts<T extends CountedEmail>(
   emails: readonly T[],
   destinationOf: (email: T) => string | null | undefined,
   arrivesUnread: (email: T) => boolean = isUnseen,
   isUnread: (email: T) => boolean = isUnseen,
 ): (mailbox: Mailbox) => Mailbox {
   return (mailbox) => {
-    const delta: CountDelta = { total: 0, unread: 0 };
-    for (const email of emails) {
-      if (emailInMailbox(email, mailbox)) {
-        delta.total--;
-        if (isUnread(email)) delta.unread--;
-      }
-      if (destinationOf(email) === mailbox.id) {
-        delta.total++;
-        if (arrivesUnread(email)) delta.unread++;
-      }
-    }
-    return shiftCounts(mailbox, delta);
+    const leaving = emails.filter((email) => emailInMailbox(email, mailbox));
+    const arriving = emails.filter((email) => destinationOf(email) === mailbox.id);
+    return shiftCounts(mailbox, plus(countSet(leaving, isUnread, -1), countSet(arriving, arrivesUnread, 1)));
   };
 }
 
 /** Counters for messages that leave their folders for none of them (a batch delete or move out). */
-export function countOut<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId' | 'keywords'>>(mailbox: Mailbox, group: readonly T[]): Mailbox {
+export function countOut<T extends CountedEmail>(mailbox: Mailbox, group: readonly T[]): Mailbox {
   return movedCounts(group, () => null)(mailbox);
 }
 
 /**
  * Counters for messages whose read state changed to `read`: each folder that
- * holds one gains or loses an unread message and conversation.
+ * holds some gains or loses them as unread messages, and their conversations
+ * as unread conversations (each once).
  */
-export function readCounts<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId'>>(
+export function readCounts<T extends Pick<Email, 'id' | 'threadId' | 'mailboxIds' | 'sourceAccountId'>>(
   emails: readonly T[],
   read: boolean,
 ): (mailbox: Mailbox) => Mailbox {
   return (mailbox) => {
-    const held = emails.filter((email) => emailInMailbox(email, mailbox)).length;
-    if (held === 0) return mailbox;
-    const delta = read ? -held : held;
+    const held = emails.filter((email) => emailInMailbox(email, mailbox));
+    if (held.length === 0) return mailbox;
+    const sign = read ? -1 : 1;
+    const delta = sign * held.length;
+    const threadDelta = sign * new Set(held.map(conversationOf)).size;
     return {
       ...mailbox,
       unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
-      unreadThreads: Math.max(0, mailbox.unreadThreads + delta),
+      unreadThreads: Math.max(0, mailbox.unreadThreads + threadDelta),
     };
   };
 }
