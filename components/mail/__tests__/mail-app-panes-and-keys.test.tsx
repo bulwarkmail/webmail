@@ -52,11 +52,13 @@ vi.mock('@/components/layout/sidebar', () => ({
     onMailboxSelect: (id: string) => void;
     onTagSelect: (id: string | null) => void;
     onAccountMailboxSelect: (account: string | null, id: string) => void;
+    onOpenSavedSearch: (search: { id: string; name: string; query: string; mailboxId: string; filters: object }) => void;
   }) => (
     <div>
       <button onClick={() => props.onMailboxSelect('archive')}>stub folder</button>
       <button onClick={() => props.onTagSelect('red')}>stub tag</button>
       <button onClick={() => props.onAccountMailboxSelect(null, 'archive')}>stub account folder</button>
+      <button onClick={() => props.onOpenSavedSearch({ id: 's1', name: 'Invoices', query: 'invoice', mailboxId: '', filters: { ...DEFAULT_SEARCH_FILTERS } })}>stub saved search</button>
     </div>
   ),
 }));
@@ -192,6 +194,25 @@ describe('panes on a phone', () => {
     await press('Escape');
     expect(openId()).toBeNull();
     expect(pane()).toBe('list');
+  });
+});
+
+describe('a saved search', () => {
+  it.each([
+    ['a phone', true],
+    ['a computer', false],
+  ])('runs its query in the open folder on %s, and shows the list on a phone', async (_width, isMobile) => {
+    device.current = { isMobile, isCompact: false };
+    const searchEmails = vi.fn().mockResolvedValue(undefined);
+    useEmailStore.setState({ searchEmails } as never);
+    useUIStore.setState({ activeView: 'viewer', sidebarOpen: true });
+    render(<MailApp />);
+    await ready();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'stub saved search' })); });
+    expect(useEmailStore.getState().searchQuery).toBe('invoice');
+    expect(searchEmails).toHaveBeenCalledWith(client, 'invoice');
+    expect(useUIStore.getState().sidebarOpen).toBe(!isMobile);
+    expect(pane()).toBe(isMobile ? 'list' : 'viewer');
   });
 });
 
