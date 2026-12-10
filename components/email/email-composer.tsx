@@ -61,7 +61,7 @@ import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarM
 import { ComposerHeaderPluginActions } from "@/components/email/composer-header-plugin-actions";
 import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolbar-menu";
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
-import { ComposerBarCompactContext } from "@/components/email/composer-bar-labels";
+import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses, useBarLabelsFit } from "@/components/email/composer-bar-labels";
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
 import { useReplyDock } from "@/components/mail/reply-dock";
 import type { MessagePriority } from "@/lib/message-priority";
@@ -2553,6 +2553,9 @@ export function EmailComposer({
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const composerMainRef = useRef<HTMLDivElement>(null);
   const composerFieldsRef = useRef<HTMLDivElement>(null);
+  // The bottom bar's tools, measured for whether their words fit (composer-bar-labels.ts).
+  const footerToolsRef = useRef<HTMLDivElement>(null);
+  const barLabelsFit = useBarLabelsFit(footerToolsRef, !dockCompact && !mvWindow);
   const toDropdownRef = useRef<HTMLDivElement>(null);
   const ccDropdownRef = useRef<HTMLDivElement>(null);
   const bccDropdownRef = useRef<HTMLDivElement>(null);
@@ -6732,7 +6735,8 @@ export function EmailComposer({
           )}
         >
           {/* Left side actions. Plugins add to them: past the room they wrap, not under Discard. */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          <ComposerBarLabelsFitContext.Provider value={barLabelsFit}>
+          <div ref={footerToolsRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -6779,7 +6783,7 @@ export function EmailComposer({
                 aria-label={t('attach')}
               >
                 <Paperclip className="w-4 h-4" />
-                <span className="hidden @[40rem]/composer-bar:inline text-sm">{t('attach')}</span>
+                <span className={cn(barLabelClasses(false, barLabelsFit).label, "text-sm")}>{t('attach')}</span>
               </Button>
             )}
             {!plainTextMode && (mvWindow || phoneLayout) && (
@@ -6941,6 +6945,7 @@ export function EmailComposer({
             <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
           </div>
+          </ComposerBarLabelsFitContext.Provider>
 
           {/* Right side - Discard + Send (desktop) */}
           <div className="flex shrink-0 items-center gap-2">
