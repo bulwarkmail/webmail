@@ -1,3 +1,4 @@
+import { isClientOnScreen } from "@/stores/email/routing";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
@@ -59,6 +60,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     clearPendingUndoSend: () => set({ pendingUndoSend: null }),
 
     fetchScheduledEmails: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       set({ isLoadingScheduled: true, error: null });
@@ -98,6 +101,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     loadMoreScheduledEmails: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { isLoadingScheduled, scheduledHasMore, scheduledEmails, scheduledNextPosition } = get();
@@ -126,6 +131,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     refreshScheduledMetadata: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       // This runs at startup, after scheduled sends and undo, and whenever

@@ -14,7 +14,7 @@ import { applyUnreadSection, draftThreadsPatch, folderListFilter, loadUnreadSect
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
-import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -425,6 +425,8 @@ async function refreshUnreadSection(
 
 /** Re-queries the head of the view on screen and merges it into the list (refreshCurrentMailbox). */
 async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): Promise<void> {
+  // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+  if (!isClientOnScreen(client)) return;
   const { selectedMailbox, selectedKeyword } = get();
   const isCurrentView = captureEmailListQuery();
 

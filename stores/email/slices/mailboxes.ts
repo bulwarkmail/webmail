@@ -19,7 +19,7 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -251,6 +251,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     // JMAP operations
     fetchMailboxes: (client) => coalesceRefresh(client, 'mailboxes', async () => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // An account switch while this is in flight empties the stores for the
       // next account; this account's folders must not land in them.
       const epoch = currentStoreEpoch();
@@ -335,6 +337,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     }),
 
     applyMailboxDelta: async (client, changed) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return false;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       if (!client.getMailboxChanges || !client.getMailboxesByIds) return false;
@@ -862,6 +866,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     setQuota: (quota) => set({ quota }),
 
     fetchQuota: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {

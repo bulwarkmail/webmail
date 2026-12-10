@@ -10,7 +10,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure} from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -275,6 +275,8 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
  * cache for non-active accounts so the Pro sidebar stays in sync.
  */
 export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPClient): Promise<void> {
+  // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+  if (!isClientOnScreen(fallbackClient)) return;
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
   const viewingId = emailState().viewingAccountId;

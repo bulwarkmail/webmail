@@ -1,3 +1,4 @@
+import { isClientOnScreen } from "@/stores/email/routing";
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -154,6 +155,8 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     applyEmailDelta: (client, newState) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return Promise.resolve(false);
       // Serialise deltas: two pushes in quick succession must apply in order,
       // each against the sync state the previous one advanced to.
       const run = emailDeltaQueue.then(() => applyEmailDeltaNow(client, newState, get, set), () => applyEmailDeltaNow(client, newState, get, set));

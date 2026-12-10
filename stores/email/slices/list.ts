@@ -23,7 +23,7 @@ import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListStat
 import { beginEmailListRequest, captureEmailListQuery } from "@/stores/email/list-requests";
 import { mockEmailData } from "@/stores/email/mock-data";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { resolveActionClient, resolveActionMailboxes, resolveEmailBlobContext } from "@/stores/email/routing";
+import { isClientOnScreen, resolveActionClient, resolveActionMailboxes, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { cancelEmailSearch } from "@/stores/email/search-results";
@@ -562,6 +562,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     })),
 
     fetchTagCounts: (client) => coalesceRefresh(client, 'tagCounts', async () => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       const epoch = currentStoreEpoch();
       try {
         const keywords = useSettingsStore.getState().emailKeywords;
@@ -623,6 +625,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     fetchEmails: async (client, mailboxId, opts) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       const cancelledSearch = cancelEmailSearch(get());
       const isCurrentView = beginEmailListRequest();
       // A background refresh (e.g. after an account switch restored a cached list)
@@ -673,6 +677,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     loadMoreEmails: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       const view = get();
       const isCurrentView = captureEmailListQuery();
 

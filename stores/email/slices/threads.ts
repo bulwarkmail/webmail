@@ -13,7 +13,7 @@ import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, readCounts } fr
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
-import { isAggregateListView, loginClient, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { isAggregateListView, isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -246,6 +246,8 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     fetchThreadEmailCounts: (client) => coalesceRefresh(client, 'threadCounts', async () => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { emails } = get();

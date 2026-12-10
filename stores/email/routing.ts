@@ -1,3 +1,4 @@
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -503,4 +504,27 @@ export function namespacedFolder(m: Mailbox): Mailbox {
     originalId: jmapIdOf(m),
     parentId: m.parentId && !splitScopedId(m.parentId) ? scopedId(m.accountId!, m.parentId) : m.parentId,
   };
+}
+
+/** The store epoch (lib/store-epoch) each client was last on screen in. */
+const onScreenEpochs = new WeakMap<IJMAPClient, number>();
+
+/**
+ * Whether a fetch through `client` belongs on screen. A fetch belongs to the
+ * login whose client it uses: the active login's client or the browsed
+ * login's is on screen. A client that was on screen before and isn't now
+ * belongs to a login switched or browsed away from, and a fetch an action of
+ * that login starts after the switch (a folder list re-read once a folder
+ * was created, the list reloaded after "Not spam") would load its folders
+ * and mail into the login on screen, where the same ids name other things.
+ * A client never seen on screen (a login reached for one action) passes.
+ */
+export function isClientOnScreen(client: IJMAPClient): boolean {
+  const auth = useAuthStore.getState();
+  const viewing = emailState().viewingAccountId;
+  if (client === auth.client || (!!viewing && loginClient(viewing) === client)) {
+    onScreenEpochs.set(client, currentStoreEpoch());
+    return true;
+  }
+  return !onScreenEpochs.has(client);
 }
