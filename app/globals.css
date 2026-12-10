@@ -1546,6 +1546,7 @@ html[data-window-controls-left] [data-window-rail] {
   --mv-compose-bg: color-mix(in oklab, var(--color-primary) 24%, var(--color-background));
   --mv-compose-fg: color-mix(in oklab, var(--color-primary) 30%, var(--color-foreground));
   --mv-row-read: color-mix(in oklab, var(--color-primary) 3%, var(--color-background));
+  --mv-row-unread: var(--color-background);
 }
 
 /* The content card: everything that is not chrome sits on one rounded sheet
@@ -1690,7 +1691,7 @@ html[data-window-controls-left] [data-window-rail] {
   box-shadow: none;
 }
 [data-interface-layout="mountain-view"] [data-mv-row][data-unread="true"] {
-  background-color: var(--color-background);
+  background-color: var(--mv-row-unread);
 }
 [data-interface-layout="mountain-view"] [data-mv-row][data-checked] {
   background-color: var(--mv-nav-selected);

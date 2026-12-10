@@ -61,10 +61,12 @@ export const onyxCSS = `
   --color-card-foreground: #f1f1f1;
   --color-popover: #2c2c2c;
   --color-popover-foreground: #f1f1f1;
-  --color-secondary: #262626;
+  --color-secondary: #303030;
   --color-secondary-foreground: #f1f1f1;
-  --color-muted: #262626;
-  --color-muted-foreground: #ababab;
+  /* One step above the raised surface, so the row under the pointer is the
+     lightest in the list. */
+  --color-muted: #303030;
+  --color-muted-foreground: #b8b8b8;
   /* A step above popover and muted, so hover and selection show in menus. */
   --color-accent: #3d3d3d;
   --color-accent-foreground: #ffffff;
@@ -75,7 +77,7 @@ export const onyxCSS = `
   --color-sidebar-accent-foreground: #ffffff;
   --color-selection: #585858;
   --color-selection-foreground: #ffffff;
-  --color-border: #333333;
+  --color-border: #3a3a3a;
   --color-input: #7a7a7a;
   --color-ring: #e3e3e3;
   --color-primary: #f1f1f1;
@@ -114,6 +116,7 @@ body[data-theme-skin="builtin-onyx"] {
   --mv-compose-bg: var(--color-primary);
   --mv-compose-fg: var(--color-primary-foreground);
   --mv-row-read: var(--color-onyx-read);
+  --mv-row-unread: var(--color-onyx-raised);
 }
 
 /* ── The panes around the mail (app rail, folder pane, the side panes of
@@ -124,15 +127,15 @@ body[data-theme-skin="builtin-onyx"] .flex-col.h-full.bg-secondary {
   background-color: var(--color-sidebar);
 }
 
-/* ── Message list: read mail recedes, unread mail is raised. A tinted row
-   (tag or account colour), the open one, a ticked one and, outside Mountain
-   View, the one under the pointer keep the colours the app gives them. ── */
+/* ── Message list: read mail recedes, unread mail is raised (Mountain View
+   takes both from the variables above). A tinted row (tag or account colour),
+   the open one, a ticked one and the one under the pointer keep the colours
+   the app gives them. ── */
 body[data-theme-skin="builtin-onyx"] [data-tour="email-list"] [data-menu-row][data-unread="false"].bg-background:not([data-mv-row]):not([data-mv-mobile-row]):not([data-checked]):not(:hover) {
   background-color: var(--color-onyx-read);
 }
 
-body[data-theme-skin="builtin-onyx"] [data-tour="email-list"] [data-menu-row][data-unread="true"].bg-accent\\/30:not([aria-current="true"]):not([data-checked]):not(:hover),
-body[data-theme-skin="builtin-onyx"] [data-tour="email-list"] [data-mv-row][data-unread="true"]:not([aria-current="true"]):not([data-checked]) {
+body[data-theme-skin="builtin-onyx"] [data-tour="email-list"] [data-menu-row][data-unread="true"].bg-accent\\/30:not([aria-current="true"]):not([data-checked]):not(:hover) {
   background-color: var(--color-onyx-raised);
 }
 
