@@ -44,8 +44,8 @@ export function buildInitialBody({
   replyTo?: { body?: string; htmlBody?: string };
   /** Null for a new message, or a reply to a message with no body. */
   quoteHeader: QuoteHeader | null;
-  /** Whether the quoted original may show its remote images in the editor. */
-  quoteRemoteAllowed: boolean;
+  /** Whether the quoted original may show its remote images in the editor; asked for an HTML original only. */
+  quoteRemoteAllowed: () => boolean;
   signature: InitialSignature;
 }): string {
   const { identity, separator } = signature;
@@ -108,7 +108,7 @@ export function buildInitialBody({
   if (replyTo.htmlBody) {
     const island = buildQuotedHtmlBlock(
       rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-      { remoteAllowed: quoteRemoteAllowed, showQuoteBorder: quoteHeader.wrapInBlockquote !== false },
+      { remoteAllowed: quoteRemoteAllowed(), showQuoteBorder: quoteHeader.wrapInBlockquote !== false },
     );
     return `${head}<br>${replyHeader(quoteHeader.html)}${island}`;
   }

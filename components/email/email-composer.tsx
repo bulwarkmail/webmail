@@ -940,14 +940,16 @@ export function EmailComposer({
     getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
   const getInitialBody = () => {
-    const from = replyTo?.from?.[0];
     // Whether the quoted original may show its remote images in the editor:
     // the viewer's rule, minus the per-message "load" click it doesn't know.
     // The original's own account decides (replyTo.accountId), and the
     // active one, which the composer may send from.
-    const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
-    const quoteRemoteAllowed = !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
-      && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
+    const quoteRemoteAllowed = () => {
+      const from = replyTo?.from?.[0];
+      const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
+      return !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
+        && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
+    };
     return buildInitialBody({
       mode,
       plainTextMode,
