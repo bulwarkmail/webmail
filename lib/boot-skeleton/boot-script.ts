@@ -357,11 +357,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig): void {
   size('mail-sidebar-w', widths.sidebarWidth, 256, 180, 400);
   size('mail-list-w', widths.emailListWidth, 384, 240, 600);
   size('mail-list-h', widths.emailListHeight, 320, 160, 800);
-  size('cal-sidebar-w', readLocal('calendar-sidebar-width'), 256, 0, 0);
-  size('contacts-sidebar-w', readLocal('contacts-sidebar-width'), 256, 0, 0);
-  size('contacts-list-w', readLocal('contacts-list-width'), 384, 0, 0);
+  // The limits of the panes' handles (usePaneWidth).
+  size('cal-sidebar-w', readLocal('calendar-sidebar-width'), 256, 180, 400);
+  size('contacts-sidebar-w', readLocal('contacts-sidebar-width'), 256, 180, 400);
+  size('contacts-list-w', readLocal('contacts-list-width'), 384, 220, 500);
   size('files-sidebar-w', readLocal('files-sidebar-width'), 256, 180, 400);
-  size('settings-nav-w', readLocal('settings-sidebar-width'), 256, 0, 0);
+  size('settings-nav-w', readLocal('settings-sidebar-width'), 256, 180, 400);
   mark('collapsed', readLocal('calendar-sidebar-collapsed') === '1' ? 'calendar' : null);
   var files = s.filesSettings as Record<string, unknown> | undefined;
   mark('files-view', files && files.defaultViewMode === 'grid' ? 'grid' : 'list');

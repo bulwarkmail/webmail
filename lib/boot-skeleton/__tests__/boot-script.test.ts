@@ -215,6 +215,18 @@ describe('boot script: layout settings', () => {
     expect(cssVar('--boot-settings-nav-w')).toBe('210px');
   });
 
+  it('keeps the other surfaces\' widths inside the limits of their handles', () => {
+    localStorage.setItem('calendar-sidebar-width', '1000');
+    localStorage.setItem('contacts-sidebar-width', '20');
+    localStorage.setItem('contacts-list-width', '900');
+    localStorage.setItem('settings-sidebar-width', '50');
+    boot('/en/contacts');
+    expect(cssVar('--boot-cal-sidebar-w')).toBe('400px');
+    expect(cssVar('--boot-contacts-sidebar-w')).toBe('180px');
+    expect(cssVar('--boot-contacts-list-w')).toBe('500px');
+    expect(cssVar('--boot-settings-nav-w')).toBe('180px');
+  });
+
   it('marks the files view and details panel', () => {
     settings({ filesSettings: { defaultViewMode: 'grid' } });
     localStorage.setItem('files-show-details', '1');
