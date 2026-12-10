@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { encryptPayload } from '@/lib/auth/crypto';
 import { generateCodeVerifierServer, generateCodeChallengeServer, generateStateServer } from '@/lib/oauth/pkce-server';
 import { getRequiredConfig, getDiscoveryValidator } from '@/lib/oauth/token-exchange';
 import { discoverOAuth } from '@/lib/oauth/discovery';
@@ -11,7 +10,6 @@ import { getOauthScopes, refreshTokenCookieName, refreshTokenServerCookieName } 
 import { refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { configManager } from '@/lib/admin/config-manager';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -22,11 +20,10 @@ import { holdWebAppSignIn, newWebAppState, reserveWebAppStart } from '@/lib/auth
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { isHandoffCodeChallenge } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { writeSsoPending } from '@/lib/auth/sso-pending';
 
-const SSO_PENDING_COOKIE = 'sso_pending';
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
-const SSO_PENDING_MAX_AGE = 300; // 5 minutes
 
 // Only the mobile app's own callback link may flow through the mobile
 // handoff path (lib/auth/mobile-handoff.ts); without the guard the SSO
@@ -201,12 +198,7 @@ export async function POST(request: NextRequest) {
     if (webAppChallenge) {
       await holdWebAppSignIn(state, pendingData, webAppChallenge);
     } else {
-      const encrypted = encryptPayload(pendingData, 'sso-pending');
-      const baseCookieOpts = getCookieOptions();
-      cookieStore.set(SSO_PENDING_COOKIE, encrypted, {
-        ...baseCookieOpts,
-        maxAge: SSO_PENDING_MAX_AGE,
-      });
+      writeSsoPending(cookieStore, pendingData);
     }
 
     // Build authorize URL. OAUTH_AUTHORIZE_URL, when set, overrides only the

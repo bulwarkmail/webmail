@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { decryptPayload } from '@/lib/auth/crypto';
 import {
   exchangeCodeForTokens,
   getRequiredConfig,
@@ -20,9 +19,8 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
+import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
 
-const SSO_PENDING_COOKIE = 'sso_pending';
-const SSO_PENDING_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
  * The webmail's public base (origin + mount path) from the callback URL the
@@ -109,13 +107,13 @@ export async function POST(request: NextRequest) {
       pending = webApp.pending;
     } else {
       // Read and decrypt the pending SSO cookie
-      const pendingCookie = cookieStore.get(SSO_PENDING_COOKIE)?.value;
-      if (!pendingCookie) {
+      const read = readSsoPending(cookieStore);
+      if (read === undefined) {
         logger.warn('SSO complete: no pending cookie found');
         return NextResponse.json({ error: 'No pending SSO session. Please start the login flow again.' }, { status: 400 });
       }
 
-      pending = decryptPayload(pendingCookie, 'sso-pending');
+      pending = read;
       if (!pending) {
         cookieStore.delete(SSO_PENDING_COOKIE);
         return NextResponse.json({ error: 'Invalid SSO session' }, { status: 400 });
@@ -130,8 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate TTL
-    const createdAt = pending.created_at as number;
-    if (!createdAt || Date.now() - createdAt > SSO_PENDING_MAX_AGE_MS) {
+    if (ssoPendingExpired(pending)) {
       logger.warn('SSO complete: pending session expired');
       await forgetPending();
       return NextResponse.json({ error: 'SSO session expired. Please try again.' }, { status: 400 });
