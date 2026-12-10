@@ -81,7 +81,7 @@ export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       set({ selectedEmailKeys: newSelection, lastSelectedEmailKey: key });
     },
 
-    setListRows: (rows) => set({ listRows: rows }),
+    setListRows: (rows, emails) => set({ listRows: rows, listRowsEmails: rows ? emails : null }),
 
     selectRangeEmails: (target) => {
       const { emails, lastSelectedEmailKey, selectedEmailKeys, listRows } = get();

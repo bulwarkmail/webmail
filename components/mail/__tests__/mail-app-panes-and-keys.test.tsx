@@ -334,7 +334,7 @@ describe('next and previous', () => {
     await open('m1');
     await screen.findByTestId('reader', {}, { timeout: 5000 });
     act(() => {
-      useEmailStore.setState({ listRows: [{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }] } as never);
+      useEmailStore.getState().setListRows([{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }], useEmailStore.getState().emails);
     });
     await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
     await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
@@ -343,7 +343,7 @@ describe('next and previous', () => {
     await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
     // m1's row folded away under a header: m2 has no row above it, and Previous goes too.
     act(() => {
-      useEmailStore.setState({ listRows: [{ key: 'm2', members: ['m2'] }] } as never);
+      useEmailStore.getState().setListRows([{ key: 'm2', members: ['m2'] }], useEmailStore.getState().emails);
     });
     await waitFor(() => expect(seen.viewer?.onNavigatePrev).toBeUndefined());
   });

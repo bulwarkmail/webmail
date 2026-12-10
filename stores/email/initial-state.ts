@@ -31,6 +31,7 @@ export function initialEmailState(): EmailStoreData {
     lastSelectedEmailKey: null,
     selectionFocus: null,
     listRows: null,
+    listRowsEmails: null,
     hasMoreEmails: false,
     totalEmails: 0,
     listOrder: [],

@@ -340,7 +340,13 @@ export interface EmailStore {
    * ends by date. (#1230)
    */
   listRows: ListRow[] | null;
-  setListRows: (rows: ListRow[] | null) => void;
+  /**
+   * The messages the list drew `listRows` from. The list publishes its rows
+   * after it draws, so for a moment after the messages change (a search's
+   * results, a cleared search) the rows still describe the list before.
+   */
+  listRowsEmails: readonly Email[] | null;
+  setListRows: (rows: ListRow[] | null, emails: readonly Email[] | null) => void;
   selectAllEmails: () => void;
   clearSelection: () => void;
 

@@ -929,8 +929,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const target = stepListEmail(shownListEmails(activeEmails, listRows), key, direction, stepByRows ? listRows : null);
     return target && emailKeyFor(target) !== key ? target : null;
   };
-  const hasPreviousNeighbour = useEmailStore((state) => readerStep(-1, state.listRows) !== null);
-  const hasNextNeighbour = useEmailStore((state) => readerStep(1, state.listRows) !== null);
+  // Until the list has published the rows of the messages on screen, its
+  // rows still describe the list before (a search's results, a cleared
+  // search): the messages' own order stands in, so Next and Previous don't
+  // go and come back, drawing the page twice, before the list catches up.
+  const rowsOnScreen = (state: { listRows: ListRow[] | null; listRowsEmails: readonly Email[] | null }) =>
+    state.listRowsEmails === activeEmails ? state.listRows : null;
+  const hasPreviousNeighbour = useEmailStore((state) => readerStep(-1, rowsOnScreen(state)) !== null);
+  const hasNextNeighbour = useEmailStore((state) => readerStep(1, rowsOnScreen(state)) !== null);
   const stepReader = (direction: 1 | -1) => {
     const target = readerStep(direction, useEmailStore.getState().listRows);
     return target ? handleEmailSelect(target) : undefined;

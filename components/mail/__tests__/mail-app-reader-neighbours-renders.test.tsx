@@ -71,6 +71,7 @@ function message(id: string, hour: number): Email {
   } as unknown as Email;
 }
 const [a, b, open, c] = [message('a', 12), message('b', 11), message('open', 10), message('c', 9)];
+const inbox = [a, b, open, c];
 const row = (email: Email) => ({ key: email.id, members: [email.id] });
 
 let client: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
@@ -87,7 +88,7 @@ beforeEach(() => {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders),
-    getEmail: vi.fn(async (id: string) => [a, b, open, c].find((email) => email.id === id) ?? null),
+    getEmail: vi.fn(async (id: string) => inbox.find((email) => email.id === id) ?? null),
   };
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
@@ -96,11 +97,11 @@ beforeEach(() => {
   });
   useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', markAsReadDelay: -1 } as never);
   useEmailStore.setState({
-    emails: [a, b, open, c], selectedEmail: open, selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: folders,
+    emails: inbox, selectedEmail: open, selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: folders,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
-    selectedEmailKeys: new Set(), listRows: [row(a), row(b), row(open), row(c)],
+    selectedEmailKeys: new Set(), listRows: inbox.map(row), listRowsEmails: inbox,
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
     fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
@@ -123,9 +124,9 @@ describe('the mail page around the reader\'s Next and Previous', () => {
     const before = { pageCommits, viewer: viewer.renders };
 
     // A date group folds `b` away: Previous now opens `a`, Next still `c`.
-    act(() => { useEmailStore.getState().setListRows([row(a), row(open), row(c)]); });
+    act(() => { useEmailStore.getState().setListRows([row(a), row(open), row(c)], inbox); });
     // The rows come back in another order (another date group unfolds).
-    act(() => { useEmailStore.getState().setListRows([row(b), row(a), row(open), row(c)]); });
+    act(() => { useEmailStore.getState().setListRows([row(b), row(a), row(open), row(c)], inbox); });
     expect(pageCommits).toBe(before.pageCommits);
     expect(viewer.renders).toBe(before.viewer);
 
@@ -141,8 +142,29 @@ describe('the mail page around the reader\'s Next and Previous', () => {
     expect(viewer.next).toBeTypeOf('function');
 
     // A date group folds `c` away: the open message is the last row.
-    act(() => { useEmailStore.getState().setListRows([row(a), row(b), row(open)]); });
+    act(() => { useEmailStore.getState().setListRows([row(a), row(b), row(open)], inbox); });
     expect(viewer.next).toBeUndefined();
+    expect(viewer.prev).toBeTypeOf('function');
+  });
+
+  it('draws the page once when a cleared search brings the open message back, not again when the list\'s rows follow', async () => {
+    // A search's results, without the open message: no Next, no Previous.
+    const results = [message('x', 8), message('y', 7)];
+    useEmailStore.setState({ emails: results, listRows: results.map(row), listRowsEmails: results } as never);
+    let pageCommits = 0;
+    render(<Profiler id="mail" onRender={() => { pageCommits++; }}><MailApp /></Profiler>);
+    await screen.findByText('reading open', {}, { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(viewer.next).toBeUndefined();
+    const before = { pageCommits, viewer: viewer.renders };
+
+    // The search is cleared: the folder's messages draw, and the list
+    // publishes their rows after it drew.
+    act(() => { useEmailStore.setState({ emails: inbox }); });
+    act(() => { useEmailStore.getState().setListRows(inbox.map(row), inbox); });
+    expect(pageCommits).toBe(before.pageCommits + 1);
+    expect(viewer.renders).toBe(before.viewer + 1);
+    expect(viewer.next).toBeTypeOf('function');
     expect(viewer.prev).toBeTypeOf('function');
   });
 });

@@ -657,9 +657,9 @@ export function EmailList({
         }
       }
     }
-    setListRows(rows);
-  }, [threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
-  useEffect(() => () => setListRows(null), [setListRows]);
+    setListRows(rows, emails);
+  }, [emails, threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
+  useEffect(() => () => setListRows(null, null), [setListRows]);
 
   // The virtualizer's guesses follow the rows' shape (see useListRowShape).
 
