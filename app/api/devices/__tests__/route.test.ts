@@ -326,10 +326,13 @@ describe('/api/admin/devices', () => {
 });
 
 describe('the audit log page', () => {
-  it('can filter by every device action', () => {
+  it('can filter by every device action', async () => {
+    // The filter offers what AUDIT_ACTION_LABELS names, one option each.
     const page = readFileSync(path.join(process.cwd(), 'app/(main)/admin/_pages/logs.tsx'), 'utf8');
+    expect(page).toContain('Object.entries(AUDIT_ACTION_LABELS).map(([id, label]) => <option key={id} value={id}>');
+    const { AUDIT_ACTION_LABELS } = await import('@/lib/admin/audit-format');
     for (const action of ['device.wipe.request', 'device.wipe.confirm', 'device.wipe.cancel', 'device.forget']) {
-      expect(page).toContain(`value="${action}"`);
+      expect(AUDIT_ACTION_LABELS[action], action).toBeTruthy();
     }
   });
 });

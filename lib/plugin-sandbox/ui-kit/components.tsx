@@ -908,7 +908,7 @@ export function Section({ title, description, children }: { title?: React.ReactN
 /** SettingItem: label and description on the left, the control on the right. */
 export function SettingRow({ label, description, children, htmlFor }: { label: React.ReactNode; description?: React.ReactNode; htmlFor?: string } & Children) {
   return (
-    <div className="bk flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-0">
+    <div className="bk flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0 flex-col sm:flex-row">
       <div className="flex-1 min-w-0 sm:pe-4">
         <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">{label}</label>
         {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}

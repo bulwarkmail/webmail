@@ -117,7 +117,7 @@ describe('"Move to the main window" in quick compose', () => {
     mount({ popOut: vi.fn(() => target()), popOutToMainLabel: 'Move to the main window' });
     const svg = screen.getByTestId('composer-back-to-main').querySelector('svg');
     expect(svg?.getAttribute('class')).toContain('tabler-icon-window-minimize');
-    expect(svg?.getAttribute('class')).not.toMatch(/tabler-icon-minimize/);
+    expect(svg?.getAttribute('class')).not.toMatch(/tabler-icon-minimize\b/);
   });
 });
 
