@@ -38,7 +38,7 @@ import {
   Loader2,
   RotateCcw,
   PalmtreeIcon,
-  Lock, FilterCog,
+  Lock, FilterCog, ArrowRight, ChevronRight,
 } from "@/components/icons";
 
 function isReadonlyRule(r: FilterRule): boolean {
@@ -109,7 +109,7 @@ export function RuleSummary({ rule }: { rule: FilterRule }) {
         ))}
         {extra}
       </span>
-      {" "}<span className="mx-0.5 opacity-50">→</span>{" "}
+      {" "}<ArrowRight className="mx-0.5 inline w-3 h-3 opacity-50" aria-hidden="true" />{" "}
       <span className="inline">
         {actions.map((act, i) => (
           <span key={i}>
@@ -182,7 +182,7 @@ export function VisualRuleSummary({ rule }: { rule: FilterRule }) {
           return (
             <span key={i} className="contents">
               {i > 0 && (
-                <span className="text-muted-foreground">›</span>
+                <ChevronRight className="w-3 h-3 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
               )}
               <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 px-1.5 py-px rounded-sm bg-muted/60 text-foreground">
                 <span className="shrink-0 font-medium text-emerald-600 dark:text-emerald-400">{action}</span>

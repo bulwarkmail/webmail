@@ -7,6 +7,7 @@ import {
   startOfWeek, format, isSameDay, eachDayOfInterval,
 } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ChevronDown, ChevronUp } from "@/components/icons";
 import { EventCard, eventFillClass, eventFillStyle } from "./event-card";
 import { QuickEventInput } from "./quick-event-input";
 import { CalendarTaskChip } from "./task-chip";
@@ -597,11 +598,11 @@ export function CalendarWeekView({
                 title={isAllDayExpanded ? t("events.show_less") : t("events.show_more")}
               >
                 {isAllDayExpanded ? (
-                  <span>▲</span>
+                  <ChevronUp className="w-3 h-3" aria-hidden="true" />
                 ) : (
                   <>
                     <span>+{maxContentRows - DEFAULT_ALL_DAY_MAX_ROWS}</span>
-                    <span>▼</span>
+                    <ChevronDown className="w-3 h-3" aria-hidden="true" />
                   </>
                 )}
               </button>

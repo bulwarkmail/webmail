@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  ArrowRight,
   Calendar as CalendarIcon,
   CalendarCheck,
   CalendarPlus,
@@ -174,7 +173,6 @@ export function BookingCalendarActions({ booking, email }: { booking: Structured
         >
           <CalendarIcon className="w-3.5 h-3.5" />
           {t('view_in_calendar')}
-          <ArrowRight className="w-3 h-3" />
         </button>
       )}
 

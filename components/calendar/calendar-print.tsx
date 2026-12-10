@@ -11,6 +11,7 @@ import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { PrintRoot } from "@/components/print/print-root";
+import { Check, CheckSquare, Square } from "@/components/icons";
 import { getEventColor } from "./event-card";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
@@ -357,7 +358,9 @@ function TaskChip({ task, calendarMap }: { task: CalendarTask; calendarMap: Map<
   const done = task.progress === "completed";
   return (
     <span className={`pr-chip is-timed${done ? " is-inactive is-cancelled" : ""}`} style={chipStyle(color)}>
-      <span className="pr-chip-time" aria-hidden>{done ? "☑" : "☐"}</span>
+      {done
+        ? <CheckSquare className="pr-chip-time h-[1.1em] w-[1.1em]" aria-hidden />
+        : <Square className="pr-chip-time h-[1.1em] w-[1.1em]" aria-hidden />}
       <bdi className="pr-chip-title">{task.title || t("tasks.no_title")}</bdi>
     </span>
   );
@@ -671,7 +674,7 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
         const priority = priorityKey(task.priority);
         return (
           <div key={task.id} className={`pr-list-row pr-task-row${done ? " is-done" : ""}`}>
-            <span className="pr-checkbox" aria-hidden>{done ? "✓" : ""}</span>
+            <span className="pr-checkbox" aria-hidden>{done && <Check className="h-[2.8mm] w-[2.8mm]" />}</span>
             <div>
               <div className="pr-task-title"><bdi>{task.title || t("tasks.no_title")}</bdi></div>
               {calendar && <div className="pr-task-meta"><bdi>{shownName.calendar(calendar)}</bdi></div>}

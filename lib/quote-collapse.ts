@@ -2,7 +2,7 @@
  * Quote collapsing for the email viewer (issue #480).
  *
  * When a reply carries the original message as a trailing quote, hide it by
- * default and inject a Gmail-style "•••" pill that toggles it. An explicit
+ * default and inject a Gmail-style dots pill that toggles it. An explicit
  * quote container followed by other content starts expanded, with a manual
  * toggle, so interleaved replies stay visible on open; with "Always collapse
  * quoted text" (Settings > Reading) it starts folded too. Runs against
@@ -21,6 +21,8 @@
  *    that the quoted original FOLLOWS as siblings. Everything from the marker
  *    to the end of the body is hidden.
  */
+
+import { dotsSvg } from '@/components/icons/markup';
 
 // Order matters only for readability - document order decides which marker
 // wins when several are present (querySelector on the comma-joined list).
@@ -293,10 +295,11 @@ export function setupQuoteCollapse(
     const span = doc.createElement('span');
     span.setAttribute(QUOTE_LABEL_ATTR, state);
     span.title = labels[state];
-    span.style.cssText = 'display:inline-block;padding:3px 12px;';
+    span.style.cssText = 'display:inline-block;padding:1px 10px;';
     const dots = doc.createElement('span');
     dots.setAttribute('aria-hidden', 'true');
-    dots.textContent = '•••';
+    dots.style.cssText = 'display:inline-block;vertical-align:middle;';
+    dots.innerHTML = dotsSvg(16);
     const text = doc.createElement('span');
     text.textContent = labels[state];
     text.style.cssText =
