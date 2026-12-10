@@ -1,5 +1,5 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
-import type { JmapThread } from './core/mail';
+import type { JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
 
@@ -267,10 +267,8 @@ export interface Attachment {
   disposition?: string;
 }
 
-export interface Mailbox {
-  id: string;
+export interface Mailbox extends JmapMailbox {
   originalId?: string; // Original JMAP ID (for shared mailboxes)
-  name: string;
   parentId?: string;
   role?: string;
   sortOrder: number;
@@ -291,20 +289,7 @@ export interface Mailbox {
 
 // Mailbox rights (RFC 8621 §2 myRights; `mayShare` from the mail:share
 // extension). Also the value type of Mailbox.shareWith.
-export interface MailboxRights {
-  mayReadItems: boolean;
-  mayAddItems: boolean;
-  mayRemoveItems: boolean;
-  maySetSeen: boolean;
-  maySetKeywords: boolean;
-  mayCreateChild: boolean;
-  mayRename: boolean;
-  mayDelete: boolean;
-  maySubmit: boolean;
-  mayShare?: boolean;
-  /** Stalwart 1.0: may change the mailbox's shared metadata (urn:ietf:params:jmap:metadata). */
-  maySetMetadata?: boolean;
-}
+export interface MailboxRights extends JmapMailboxRights {}
 
 /**
  * Every right on a mailbox but sharing it: the user's own folders, and the

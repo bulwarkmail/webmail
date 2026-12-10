@@ -1,5 +1,5 @@
 /**
- * Mailboxes as the server lists them, and the folder patch of a message.
+ * The folder patch of a message, and how to tell a mailbox list the server cut short.
  */
 import type { JmapResponse } from './core/protocol';
 
@@ -38,52 +38,9 @@ export function mailboxIdsReplacement(
   return { mailboxIds };
 }
 
-export interface JMAPMailbox {
-  id: string;
-  name: string;
-  parentId?: string | null;
-  role?: string | null;
-  totalEmails?: number;
-  unreadEmails?: number;
-  totalThreads?: number;
-  unreadThreads?: number;
-  sortOrder?: number;
-  isSubscribed?: boolean;
-  myRights?: Record<string, boolean>;
-}
-
-// The Mailbox properties the folder list reads (RFC 8621 §2), which is also
-// the default list on 0.16 and 1.0. Stalwart 1.0 advertises JMAP Metadata
-// but its handlers are still `todo!()`: a get that selects `metadata` or
-// `privateMetadata` panics on the server. An explicit list keeps them out
-// even if a later release adds them to the default.
-export const MAILBOX_PROPERTIES = [
-  "id",
-  "name",
-  "parentId",
-  "role",
-  "sortOrder",
-  "totalEmails",
-  "unreadEmails",
-  "totalThreads",
-  "unreadThreads",
-  "myRights",
-  "isSubscribed",
-] as const;
-
 // A Mailbox/get without ids over maxObjectsInGet: Stalwart 0.16 cuts the list
 // at the limit without saying so, 1.0 answers requestTooLarge (RFC 8620 §5.1).
 export function mailboxListCapped(response: JmapResponse["methodResponses"][number] | undefined, maxObjects: number): boolean {
   if (response?.[0] === "Mailbox/get") return Array.isArray(response[1].list) && response[1].list.length >= maxObjects;
   return response?.[0] === "error" && response[1].type === "requestTooLarge";
-}
-
-// Every new message or flag change moves the Mailbox state (the counts), so a
-// paged load is retried a few times before the refresh gives up.
-export const MAILBOX_TREE_ATTEMPTS = 3;
-
-export class MailboxListChangedError extends Error {
-  constructor() {
-    super("Mailbox list changed while it was being loaded");
-  }
 }

@@ -3,7 +3,7 @@
  * over a transport, each with the error policy the caller names: what a
  * refused call or a missing answer turns into.
  */
-import { expectResult, type ErrorPolicy, type GetResult, type QueryResult, type SetResult } from './calls';
+import { expectResult, type ChangesResult, type ErrorPolicy, type GetResult, type QueryResult, type SetResult } from './calls';
 import type { JmapTransport, RequestOptions } from './transport';
 
 /** `Type/get` of `args` (accountId, ids, properties ...). */
@@ -48,4 +48,17 @@ export async function setObjects<T, E = SetResult<T>>(
 ): Promise<SetResult<T> | E> {
   const response = await t.request([[`${type}/set`, args, "0"]], using, options);
   return expectResult(response, `${type}/set`, policy);
+}
+
+/** `Type/changes` of `args` (accountId, sinceState, maxChanges). */
+export async function changesOf<E = ChangesResult>(
+  t: JmapTransport,
+  type: string,
+  args: Record<string, unknown>,
+  using: string[],
+  policy: ErrorPolicy<ChangesResult | E>,
+  options?: RequestOptions,
+): Promise<ChangesResult | E> {
+  const response = await t.request([[`${type}/changes`, args, "0"]], using, options);
+  return expectResult(response, `${type}/changes`, policy);
 }

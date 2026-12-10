@@ -84,7 +84,7 @@ import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, 
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, type CalendarSetError, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getCalendarEventDebugSnapshot, getUserTimeZone, isCalendarAccessDenial, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { DEFAULT_KEYWORD_SCAN_LIMIT, EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORDS_CAPABILITY, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
-import { type JMAPMailbox, MAILBOX_PROPERTIES, MAILBOX_TREE_ATTEMPTS, MailboxListChangedError, mailboxIdsReplacement, mailboxListCapped } from "./mailbox-wire";
+import { mailboxIdsReplacement, mailboxListCapped } from "./mailbox-wire";
 import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, numberedFileName, toLegacyRights, withDecodedName } from "./filenode-wire";
 import { icsDateLine, imipCalendar } from "./imip";
 
@@ -341,97 +341,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * children without their parents. Querying all ids keeps the tree complete.
    */
   private async fetchMailboxTree(accountId: string): Promise<JmapResponse> {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await this.fetchMailboxTreeOnce(accountId);
-      } catch (error) {
-        if (!(error instanceof MailboxListChangedError) || attempt >= MAILBOX_TREE_ATTEMPTS) throw error;
-      }
-    }
+    const tree = await mail.getMailboxTree(this.transport, accountId, { skipOfflineRecord: true });
+    return { methodResponses: [["Mailbox/get", { list: tree.list, state: tree.state }, "0"]] };
   }
 
-  private async fetchMailboxTreeOnce(accountId: string): Promise<JmapResponse> {
-    const mailboxes: JMAPMailbox[] = [];
-    const seenIds = new Set<string>();
-    let position = 0;
-    let total: number | undefined;
-    let queryState: string | undefined;
-    let mailboxState: string | undefined;
-
-    let hasMorePages = true;
-    while (hasMorePages) {
-      const queryCall: JmapMethodCall = ["Mailbox/query", {
-        accountId,
-        position,
-        limit: this.getMaxObjectsInGet(),
-        calculateTotal: position === 0,
-      }, "query"];
-      const combined = this.getMaxCallsInRequest() > 1;
-      const response = await this.request(combined ? [queryCall,
-        ["Mailbox/get", {
-          accountId,
-          properties: MAILBOX_PROPERTIES,
-          "#ids": { resultOf: "query", name: "Mailbox/query", path: "/ids" },
-        }, "get"],
-      ] : [queryCall], undefined, { skipOfflineRecord: true });
-
-      const queryResponse = answerAt(response, 0);
-      let getResponse = answerAt(response, 1);
-      if (!combined) {
-        const queriedIds = queryResponse?.[1]?.ids;
-        if (queryResponse?.[0] !== "Mailbox/query" || !Array.isArray(queriedIds) ||
-            !queriedIds.every((id: unknown) => typeof id === "string")) {
-          throw new Error("Failed to load the complete mailbox list");
-        }
-        // Result references cannot cross requests. Respect single-call servers
-        // by passing this page's IDs explicitly, still deferring cache writes.
-        const fetched = await this.request([["Mailbox/get", {
-          accountId, properties: MAILBOX_PROPERTIES, ids: queriedIds,
-        }, "get"]], undefined, { skipOfflineRecord: true });
-        getResponse = answerAt(fetched);
-      }
-      const ids = queryResponse?.[1]?.ids;
-      const pageQueryState = queryResponse?.[1]?.queryState;
-      const page = getResponse?.[1]?.list;
-      const pageMailboxState = getResponse?.[1]?.state;
-
-      if (
-        queryResponse?.[0] !== "Mailbox/query" ||
-        !Array.isArray(ids) ||
-        !ids.every((id: unknown) => typeof id === "string") ||
-        typeof pageQueryState !== "string" ||
-        getResponse?.[0] !== "Mailbox/get" ||
-        !Array.isArray(page) ||
-        getResponse[1].notFound?.length ||
-        page.length !== ids.length
-      ) {
-        throw new Error("Failed to load the complete mailbox list");
-      }
-
-      if (queryState !== undefined && pageQueryState !== queryState) {
-        throw new MailboxListChangedError();
-      }
-      if (mailboxState !== undefined && pageMailboxState !== undefined && pageMailboxState !== mailboxState) {
-        throw new MailboxListChangedError();
-      }
-      queryState = pageQueryState;
-      if (typeof pageMailboxState === "string") mailboxState = pageMailboxState;
-      for (const id of ids) {
-        if (seenIds.has(id)) throw new Error("Mailbox/query returned duplicate ids");
-        seenIds.add(id);
-      }
-      mailboxes.push(...page);
-      if (typeof queryResponse[1].total === "number") total = queryResponse[1].total;
-      position += ids.length;
-      hasMorePages = ids.length > 0 && (total === undefined || position < total);
-    }
-
-    if (total !== undefined && seenIds.size !== total) {
-      throw new Error(`Mailbox/query returned ${seenIds.size} of ${total} mailboxes`);
-    }
-
-    return { methodResponses: [["Mailbox/get", { list: mailboxes, state: mailboxState }, "0"]] };
-  }
 
   /**
    * Raw ids of the team notes folders left out of the folder lists, per JMAP
@@ -448,7 +361,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const acctId = accountId || this.accountId;
     try {
       const calls: JmapMethodCall[] = [
-        ["Mailbox/get", { accountId: acctId, properties: MAILBOX_PROPERTIES }, "0"],
+        ["Mailbox/get", { accountId: acctId, properties: mail.MAILBOX_PROPERTIES }, "0"],
       ];
       let response = await this.request(calls, undefined, { skipOfflineRecord: true });
       if (mailboxListCapped(answerAt(response), this.getMaxObjectsInGet())) {
@@ -458,7 +371,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
       const mailboxResult = resultOf(answerAt(response), "Mailbox/get");
       if (mailboxResult) {
-        const allMailboxes = (mailboxResult.list || []) as JMAPMailbox[];
+        const allMailboxes = (mailboxResult.list || []) as mail.JmapMailbox[];
         const { visible, hiddenIds } = splitHiddenFolders(allMailboxes, acctId === this.accountId);
         this.hiddenFolders.setAll(acctId, hiddenIds);
         const rawMailboxes = options?.includeHidden ? allMailboxes : visible;
@@ -533,7 +446,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         try {
           const response = await this.request(batch.map((accountId, i): JmapMethodCall => [
             "Mailbox/get",
-            { accountId, properties: MAILBOX_PROPERTIES },
+            { accountId, properties: mail.MAILBOX_PROPERTIES },
             String(i),
           ]), undefined, { skipOfflineRecord: true });
 
@@ -557,11 +470,11 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
               continue;
             }
             getOfflineHooks()?.record(this,
-              [["Mailbox/get", { accountId, properties: MAILBOX_PROPERTIES }, "0"]],
+              [["Mailbox/get", { accountId, properties: mail.MAILBOX_PROPERTIES }, "0"]],
               { methodResponses: [["Mailbox/get", match[1], "0"]] },
             );
             const { visible: rawMailboxes, hiddenIds } = splitHiddenFolders(
-              (match[1].list || []) as JMAPMailbox[], accountId === this.accountId,
+              (match[1].list || []) as mail.JmapMailbox[], accountId === this.accountId,
             );
             this.hiddenFolders.setAll(accountId, hiddenIds);
             const mailboxState = (match[1] as { state?: unknown }).state;
@@ -622,7 +535,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * getAllMailboxes produces them, so a delta-patched folder matches the row
    * it replaces.
    */
-  private mapRawMailbox(mb: JMAPMailbox, accountId: string): Mailbox {
+  private mapRawMailbox(mb: mail.JmapMailbox, accountId: string): Mailbox {
     const isPrimary = accountId === this.accountId;
     const account = this.accounts[accountId];
     return {
@@ -654,13 +567,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (ids.length === 0) return [];
     const mailboxes: Mailbox[] = [];
     for (const batchIds of batched(ids, this.getMaxObjectsInGet())) {
-      const response = await this.request([
-        ["Mailbox/get", { accountId: acctId, ids: batchIds, properties: MAILBOX_PROPERTIES }, "0"],
-      ]);
-      const mailboxResult = resultOf(answerAt(response), "Mailbox/get");
-      if (!mailboxResult) throw new Error('Unexpected response format');
+      const mailboxResult = await mail.getMailboxes(this.transport, acctId, batchIds, { onError: 'throw', message: 'Unexpected response format' });
       const { visible, hiddenIds } = splitHiddenFolders(
-        (mailboxResult.list || []) as JMAPMailbox[], acctId === this.accountId,
+        (mailboxResult.list || []) as mail.JmapMailbox[], acctId === this.accountId,
       );
       this.hiddenFolders.add(acctId, hiddenIds);
       mailboxes.push(...visible.map((mb) => this.mapRawMailbox(mb, acctId)));
@@ -679,14 +588,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   private async getCollectionChanges(type: 'Email' | 'Mailbox', sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null> {
     const targetAccountId = accountId || this.accountId;
     try {
-      const response = await this.request([
-        [`${type}/changes`, {
-          accountId: targetAccountId,
-          sinceState,
-          ...(maxChanges ? { maxChanges } : {}),
-        }, "0"],
-      ]);
-      const result = resultOf(answerAt(response), `${type}/changes`);
+      const result = await mail.getChanges(this.transport, type, targetAccountId, sinceState, maxChanges, { onError: 'empty', empty: null });
       if (!result) return null;
       const r = result as {
         oldState?: string;
@@ -2533,14 +2435,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       createData.role = options.role;
     }
 
-    const response = await this.request([
-      ["Mailbox/set", {
-        accountId: targetAccountId,
-        create: { [createId]: createData },
-      }, "0"],
-    ]);
-
-    const result = methodResult(response, '0', 'Create mailbox');
+    const result = await mail.setMailboxes(this.transport, targetAccountId, {
+      create: { [createId]: createData },
+    }, { onError: 'fail', what: 'Create mailbox' });
     if (result?.notCreated?.[createId]) {
       const err = result.notCreated[createId];
       throw jmapError(err.description || `Failed to create mailbox: ${err.type || 'unknown error'}`, err);
@@ -2571,14 +2468,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async updateMailbox(mailboxId: string, changes: { name?: string; parentId?: string | null; role?: string | null; sortOrder?: number; isSubscribed?: boolean }, accountId?: string): Promise<void> {
     const targetAccountId = accountId || this.accountId;
-    const response = await this.request([
-      ["Mailbox/set", {
-        accountId: targetAccountId,
-        update: { [mailboxId]: changes },
-      }, "0"],
-    ]);
-
-    const result = methodResult(response, '0', 'Update mailbox');
+    const result = await mail.setMailboxes(this.transport, targetAccountId, {
+      update: { [mailboxId]: changes },
+    }, { onError: 'fail', what: 'Update mailbox' });
     if (result?.notUpdated?.[mailboxId]) {
       const err = result.notUpdated[mailboxId];
       throw jmapError(err.description || `Failed to update mailbox: ${err.type || 'unknown error'}`, err);
@@ -2592,13 +2484,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const targetAccountId = accountId || this.accountId;
     const failed: Record<string, string> = {};
     for (const batch of batched(Object.entries(updates), this.getMaxObjectsInSet())) {
-      const response = await this.request([
-        ["Mailbox/set", { accountId: targetAccountId, update: Object.fromEntries(batch) }, "0"],
-      ]);
-      const [name, result] = answerAt(response) ?? [];
-      if (name === 'error') {
-        throw new Error(result?.description || result?.type || 'Failed to update mailboxes');
-      }
+      const result = await mail.setMailboxes(this.transport, targetAccountId, { update: Object.fromEntries(batch) }, {
+        onError: 'throw', message: 'Failed to update mailboxes', serverReason: true, ifUnanswered: null,
+      });
       const notUpdated = (result?.notUpdated ?? {}) as Record<string, { type?: string }>;
       for (const [id, err] of Object.entries(notUpdated)) {
         failed[id] = err?.type || 'unknown';
@@ -2614,15 +2502,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    */
   async deleteMailbox(mailboxId: string, accountId?: string, options?: { removeEmails?: boolean }): Promise<void> {
     const targetAccountId = accountId || this.accountId;
-    const response = await this.request([
-      ["Mailbox/set", {
-        accountId: targetAccountId,
-        destroy: [mailboxId],
-        ...(options?.removeEmails ? { onDestroyRemoveEmails: true } : {}),
-      }, "0"],
-    ]);
-
-    const result = methodResult(response, '0', 'Delete mailbox');
+    const result = await mail.setMailboxes(this.transport, targetAccountId, {
+      destroy: [mailboxId],
+      ...(options?.removeEmails ? { onDestroyRemoveEmails: true } : {}),
+    }, { onError: 'fail', what: 'Delete mailbox' });
     if (result?.notDestroyed?.[mailboxId]) {
       const err = result.notDestroyed[mailboxId];
       throw jmapError(err.description || `Failed to delete mailbox: ${err.type || 'unknown error'}`, err);

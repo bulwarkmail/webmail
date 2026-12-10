@@ -104,14 +104,27 @@ export type ErrorPolicy<T> =
       ifUnanswered?: T;
     }
   /** Read a refusal or a missing answer as `empty`. */
-  | { onError: 'empty'; empty: T };
+  | { onError: 'empty'; empty: T }
+  /**
+   * Throw a JMAP error "<what> failed: <reason>" that keeps the server's
+   * error type, or "<what> failed: no response".
+   */
+  | { onError: 'fail'; what: string };
 
 /** The result of the answer at `index` when it is `method`'s; otherwise what `policy` says. */
 export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0): T {
-  const answer = answerAt(response, index);
+  // 'fail' reads the answer to the call with id `index` (the typed calls send
+  // one call, id "0"), not the first answer: a server may put others before it.
+  const answer = policy.onError === 'fail' ? answerFor(response, String(index)) : answerAt(response, index);
   const result = resultOf(answer, method);
   if (result) return result as T;
   if (policy.onError === 'empty') return policy.empty;
+  if (policy.onError === 'fail') {
+    if (!answer) throw new Error(`${policy.what} failed: no response`);
+    const error = methodErrorOf(answer);
+    if (error) throw jmapError(`${policy.what} failed: ${error.description || error.type || 'unknown error'}`, error);
+    return answer[1] as T;
+  }
   if ('ifUnanswered' in policy && !answer) return policy.ifUnanswered as T;
   throw new Error(policy.serverReason ? methodErrorMessage(response, policy.message) : policy.message);
 }
@@ -145,4 +158,17 @@ export interface SetResult<T = Record<string, unknown>> {
   notCreated: Record<string, JmapErrorInfo> | null;
   notUpdated: Record<string, JmapErrorInfo> | null;
   notDestroyed: Record<string, JmapErrorInfo> | null;
+}
+
+/** A /changes answer (RFC 8620 section 5.2). */
+export interface ChangesResult {
+  accountId: string;
+  oldState?: string;
+  newState?: string;
+  hasMoreChanges?: boolean;
+  created?: string[];
+  updated?: string[];
+  destroyed?: string[];
+  /** Mailbox/changes: the properties of the updated mailboxes that changed, if only some did. */
+  updatedProperties?: string[] | null;
 }
