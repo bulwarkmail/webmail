@@ -292,12 +292,15 @@ export function ThemesPage() {
               <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
             </div>
           ) : themes.length === 0 ? (
-            <EmptyState
-              icon={SwatchBook}
-              title={loadFailed ? 'Could not load the themes' : 'No themes installed'}
-              hint={loadFailed ? undefined : 'Install one from the marketplace or upload a theme ZIP.'}
-              action={<AdminButtonLink href={adminPath('marketplace')}><Store className="h-4 w-4" /> Browse the marketplace</AdminButtonLink>}
-            />
+            loadFailed ? (
+              <EmptyState icon={SwatchBook} title="Could not load the themes" />
+            ) : (
+              // One line, not a big empty box: the built-in themes below are
+              // there, and the header already has Marketplace and Upload theme.
+              <p className="text-sm text-muted-foreground" data-testid="themes-none-installed">
+                None from the marketplace yet. Users pick from the built-in themes below.
+              </p>
+            )
           ) : (
             <>
               {themes.length > 1 && (

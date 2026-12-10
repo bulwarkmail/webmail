@@ -22,4 +22,13 @@ describe('admin themes policy', () => {
     expect(await screen.findByText('Allow users to select and apply themes')).toBeInTheDocument();
     expect(screen.queryByText('Users may upload themes')).toBeNull();
   });
+
+  // UI pass 2026-12-10: "No themes installed" in a big box sat above the
+  // built-in themes users can pick, with a third marketplace button.
+  it('says in one line that none came from the marketplace, without claiming there are no themes', async () => {
+    render(<ThemesPage />);
+    expect(await screen.findByTestId('themes-none-installed')).toHaveTextContent('built-in themes');
+    expect(screen.queryByText('No themes installed')).toBeNull();
+    expect(screen.queryByText('Browse the marketplace')).toBeNull();
+  });
 });
