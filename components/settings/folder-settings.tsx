@@ -88,7 +88,11 @@ const ICON_CHOICES: { name: string; icon: AppIcon }[] = [
   { name: 'FileText', icon: FileText },
 ];
 
-function IconPicker({ currentIcon, onSelect, onClose }: {
+/**
+ * The small menu of folder icons a folder row opens. Not the searchable
+ * IconPicker of the sidebar apps: folders keep their own short set of names.
+ */
+function FolderIconMenu({ currentIcon, onSelect, onClose }: {
   currentIcon: string;
   onSelect: (iconName: string) => void;
   onClose: () => void;
@@ -694,7 +698,7 @@ export function FolderSettings() {
                 </span>
               )}
               {folderIconsAllowed && iconPickerId === mb.id && (
-                <IconPicker
+                <FolderIconMenu
                   currentIcon={getIconName(mb)}
                   onSelect={(iconName) => {
                     setFolderIcon(mb.id, iconName);
