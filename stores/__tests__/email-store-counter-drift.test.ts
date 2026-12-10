@@ -107,3 +107,23 @@ describe('conversation counts', () => {
     expect(counters('junk')).toEqual([6, 1, 6, 1]);
   });
 });
+
+describe('batch delete to Trash', () => {
+  it('counts the messages into the Trash, as a single delete does', async () => {
+    const rows = [row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0]), emailKeyFor(rows[1])]) });
+    await useEmailStore.getState().batchDelete(client);
+    expect(counters('inbox')).toEqual([1, 1, 1, 1]);
+    expect(counters('trash')).toEqual([7, 2, 7, 2]);
+  });
+
+  it('with "move to Trash and mark read" they arrive read', async () => {
+    useSettingsStore.setState({ deleteAction: 'trash-and-read' } as never);
+    const rows = [row('e1'), row('e3')];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set(rows.map(emailKeyFor)) });
+    await useEmailStore.getState().batchDelete(client);
+    expect(counters('trash')).toEqual([7, 1, 7, 1]);
+  });
+});

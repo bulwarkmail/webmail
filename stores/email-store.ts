@@ -6920,11 +6920,14 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Ids the server confirmed, for onAfterEmailDelete.
       const deletedIds = new Set<string>();
+      // Keys, not ids: a namesake in an account that failed must stay.
+      // Each moved message's Trash, which gains it.
+      const movedKeys = new Map<string, string>();
+      const intoTrash = (mailbox: Mailbox, group: Email[]) =>
+        movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.$seen)(mailbox);
       {
         // Move to trash per account.
         let failedAccounts = 0;
-        // Keys, not ids: a namesake in an account that failed must stay.
-        const movedKeys = new Set<string>();
         const promises = batches.map(async (batch) => {
           const acctClient = sourceBatchClient(batch, client);
           if (!acctClient) {
@@ -6942,7 +6945,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           }
           const trashId = trashMailbox.originalId || trashMailbox.id;
           await acctClient.batchMoveEmails(batch.ids, trashId, jmapIdFor(batch), alsoMarkRead);
-          batch.messages.forEach(email => movedKeys.add(emailKeyFor(email)));
+          batch.messages.forEach(email => movedKeys.set(emailKeyFor(email), trashMailbox.id));
           batch.ids.forEach(id => deletedIds.add(id));
         });
         await Promise.allSettled(promises);
@@ -6956,7 +6959,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         if (movedKeys.size < selectedEmails.length) {
           const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
           const remainingEmails = emails.filter(e => !movedKeys.has(emailKeyFor(e)));
-          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, countOut);
+          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, intoTrash);
           set({
             emails: remainingEmails,
             ...mailboxPatch,
@@ -6975,7 +6978,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Update mailbox counters per the email's own account list (#281). The
       // selection's rows include the members of expanded threads.
-      const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, countOut);
+      const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, intoTrash);
 
       set({
         emails: remainingEmails,
