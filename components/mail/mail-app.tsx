@@ -917,10 +917,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The reader's Next and Previous: the messages j and k open from the open
   // message, left out at either end of the list. The list publishes its rows
   // after it draws, and the page doesn't subscribe to them, or every list
-  // update would draw the page again. The selector keeps only the two
-  // neighbours' keys, so the page draws again when one of them changes (new
-  // mail, a conversation or date group unfolded), and a press works its
-  // target out from the rows of that moment, as j and k do.
+  // update would draw the page again. A press works its target out from the
+  // rows of that moment, as j and k do, so the selector keeps only whether
+  // each neighbour exists: the page draws again when Next or Previous comes
+  // or goes, not when the message it would open changes (a search's results
+  // or a cleared search arriving, new mail, a date group folded).
   const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
   const readerStep = (direction: 1 | -1, listRows: ListRow[] | null): Email | null => {
     if (!selectedEmail || selectedEmailIndex < 0) return null;
@@ -928,19 +929,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const target = stepListEmail(shownListEmails(activeEmails, listRows), key, direction, stepByRows ? listRows : null);
     return target && emailKeyFor(target) !== key ? target : null;
   };
-  const readerNeighbours = useEmailStore((state) => ([-1, 1] as const)
-    .map((direction) => {
-      const target = readerStep(direction, state.listRows);
-      return target ? emailKeyFor(target) : '';
-    })
-    .join('\n'));
-  const [previousNeighbour, nextNeighbour] = readerNeighbours.split('\n');
+  const hasPreviousNeighbour = useEmailStore((state) => readerStep(-1, state.listRows) !== null);
+  const hasNextNeighbour = useEmailStore((state) => readerStep(1, state.listRows) !== null);
   const stepReader = (direction: 1 | -1) => {
     const target = readerStep(direction, useEmailStore.getState().listRows);
     return target ? handleEmailSelect(target) : undefined;
   };
-  const handleNavigateNext = nextNeighbour ? () => stepReader(1) : undefined;
-  const handleNavigatePrev = previousNeighbour ? () => stepReader(-1) : undefined;
+  const handleNavigateNext = hasNextNeighbour ? () => stepReader(1) : undefined;
+  const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
   const { replyHandlersRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
     cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
