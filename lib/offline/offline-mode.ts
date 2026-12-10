@@ -44,7 +44,8 @@ import { usePolicyStore, whenPolicySettled } from '@/stores/policy-store';
 import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { generateMessageId } from '@/lib/jmap/client';
-import { isNetworkFailure, SendNotStartedError, setOfflineHooks, type OfflineClientRef, type OfflineHooks, type OfflineMethodCall, type OfflineResponse } from '@/lib/jmap/offline-hooks';
+import { isNetworkFailure, SendNotStartedError, setOfflineHooks, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
+import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {

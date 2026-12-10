@@ -8750,7 +8750,7 @@ export class JMAPClient implements IJMAPClient {
       if (calls.length === 0) return { targets: [], failed: [] };
       try {
         const response = await this.request(calls, [...using]);
-        return parseShareTargets(response.methodResponses as [string, Record<string, unknown>, string][], accounts);
+        return parseShareTargets(response.methodResponses, accounts);
       } catch (error) {
         console.error("Failed to read sharing:", error);
         return { targets: [], failed: Object.keys(accounts) as ShareKind[] };
@@ -8800,7 +8800,7 @@ export class JMAPClient implements IJMAPClient {
       const using = [...new Set(group.flatMap(([method]) => usingFor[method] ?? []))];
       try {
         const response = await this.request(group, using);
-        results.push(...readShareSetResults(group, changesByCall, response.methodResponses as [string, Record<string, unknown>, string][]));
+        results.push(...readShareSetResults(group, changesByCall, response.methodResponses));
       } catch (error) {
         results.push(...failAll(group, changesByCall, error));
       }
@@ -13570,7 +13570,7 @@ export class JMAPClient implements IJMAPClient {
     for (const group of batched(calls, this.getMaxCallsInRequest())) {
       try {
         const response = await this.request(group, ARCHIVED_ITEM_USING);
-        results.push(...readRestoreResults(group, (response.methodResponses ?? []) as Array<[string, Record<string, unknown>, string]>));
+        results.push(...readRestoreResults(group, (response.methodResponses ?? [])));
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         for (const [, args] of group) {

@@ -9,12 +9,7 @@
  * every copy has to find the same hooks.
  */
 
-export type OfflineMethodCall = [string, Record<string, unknown>, string];
-export interface OfflineResponse {
-  // Shaped like the server's answer (any per method, as the client reads it).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  methodResponses: Array<[string, any, string]>;
-}
+import type { JmapMethodCall, JmapResponse } from './core/protocol';
 
 /** What the hooks need to know about the client asking. */
 export interface OfflineClientRef {
@@ -34,9 +29,9 @@ export interface OfflineHooks {
    * `networkTried`: the request went out and its connection broke, so the server
    * may have taken it even though no answer came.
    */
-  answer(client: OfflineClientRef, methodCalls: OfflineMethodCall[], options?: { networkTried?: boolean }): Promise<OfflineResponse | null>;
+  answer(client: OfflineClientRef, methodCalls: JmapMethodCall[], options?: { networkTried?: boolean }): Promise<JmapResponse | null>;
   /** What the server answered, for the cache. */
-  record(client: OfflineClientRef, methodCalls: OfflineMethodCall[], response: OfflineResponse): void;
+  record(client: OfflineClientRef, methodCalls: JmapMethodCall[], response: JmapResponse): void;
   /** A request reached the server (true) or failed on the network (false). */
   noteNetwork(client: OfflineClientRef, reachable: boolean): void;
   /**
@@ -58,7 +53,7 @@ export interface OfflineHooks {
    * (lib/jmap/search-merge.ts). Null when the store doesn't cover the client.
    * Left out when there is no store, and searches then go to the server alone.
    */
-  searchLocal?(client: OfflineClientRef, methodCalls: OfflineMethodCall[]): Promise<OfflineResponse | null>;
+  searchLocal?(client: OfflineClientRef, methodCalls: JmapMethodCall[]): Promise<JmapResponse | null>;
   /**
    * Real ids for stand-in ids the page still holds (lib/jmap/stand-in-ids.ts), or
    * null for one that hasn't reached the server yet. Without it the client sends

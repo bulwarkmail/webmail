@@ -8,12 +8,12 @@
  * method treats a refused call (throw, empty result, or carry on).
  */
 import { vi } from 'vitest';
+import type { JmapMethodCall } from '../core/protocol';
 
 export const SERVER = 'https://jmap.example.test';
 export const PRIMARY = 'A';
 export const SHARED = 'B';
 
-type Call = [string, Record<string, unknown>, string];
 
 export interface RecordedRequest {
   using: string[];
@@ -179,7 +179,7 @@ export function installFakeServer(): FakeServer {
     }
     if (url.includes('/jmap/download/')) return new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
     if (url.startsWith(`${SERVER}/jmap/`) && init?.method === 'POST') {
-      const body = JSON.parse(String(init.body)) as { using: string[]; methodCalls: Call[] };
+      const body = JSON.parse(String(init.body)) as { using: string[]; methodCalls: JmapMethodCall[] };
       server.requests.push({ using: body.using, calls: body.methodCalls.map(([method, args]) => [method, args]) });
       const methodResponses = body.methodCalls.map(([method, args, callId]) => (
         server.mode === 'error' && method !== 'Core/echo'
