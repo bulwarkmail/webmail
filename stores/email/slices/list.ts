@@ -4,7 +4,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
 import { knownTagIds } from "@/lib/known-tag-ids";
-import { threadKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { positionsByAccount, fetchTagEmails, trashAndJunkIds, searchAcrossAccounts, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
@@ -419,8 +419,9 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           const { searchFilters } = get();
           const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, position);
           const currentEmails = get().emails;
-          const existingIds = new Set(currentEmails.map(e => e.id));
-          const newEmails = result.emails.filter(e => !existingIds.has(e.id));
+          // By row key: ids repeat across the accounts of the view.
+          const existingKeys = new Set(currentEmails.map(emailKeyFor));
+          const newEmails = result.emails.filter(e => !existingKeys.has(emailKeyFor(e)));
           const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
           if (!isCurrentView()) return;
           set({
@@ -563,9 +564,11 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const currentEmails = get().emails;
 
         // Deduplicate: the server may return overlapping results if new emails
-        // arrived between paginated requests and shifted positions.
-        const existingIds = new Set(currentEmails.map(e => e.id));
-        const newEmails = result.emails.filter((e: Email) => !existingIds.has(e.id));
+        // arrived between paginated requests and shifted positions. By row
+        // key: a tag view or a search across folders lists several accounts,
+        // whose ids repeat.
+        const existingKeys = new Set(currentEmails.map(emailKeyFor));
+        const newEmails = result.emails.filter((e: Email) => !existingKeys.has(emailKeyFor(e)));
 
         const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
         if (!isCurrentView()) return;

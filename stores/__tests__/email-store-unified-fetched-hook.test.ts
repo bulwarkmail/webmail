@@ -67,3 +67,22 @@ describe('onEmailsFetched in the unified and cross views', () => {
     expect(subjects()).toEqual(['u1 (seen by plugin)', 'u0 (seen by plugin)']);
   });
 });
+
+describe('another account’s message with a listed id', () => {
+  const fromB = (id: string) => ({ ...makeEmail(id), sourceClientAccountId: 'login-b', sourceAccountId: 'b' }) as Email;
+  const ids = () => useEmailStore.getState().emails.map((e) => `${e.sourceClientAccountId}:${e.id}`);
+
+  it('is a row of its own on the next unified page', async () => {
+    fetchUnifiedMock.mockResolvedValueOnce(page('u1')).mockResolvedValueOnce({ ...page(), emails: [fromB('u1')] });
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    await useEmailStore.getState().loadMoreUnifiedEmails([]);
+    expect(ids()).toEqual(['login-a:u1', 'login-b:u1']);
+  });
+
+  it('is a row of its own when the list loads more', async () => {
+    fetchUnifiedMock.mockResolvedValueOnce(page('u1')).mockResolvedValueOnce({ ...page(), emails: [fromB('u1')] });
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    await useEmailStore.getState().loadMoreEmails({} as never);
+    expect(ids()).toEqual(['login-a:u1', 'login-b:u1']);
+  });
+});

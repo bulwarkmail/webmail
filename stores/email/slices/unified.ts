@@ -1,3 +1,4 @@
+import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
@@ -73,8 +74,10 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         const position = positionsByAccount(emails);
         const result = await fetchUnifiedEmails(accounts, unifiedRole, emailsPerPage, position, getMessageListOrderFor(unifiedRole));
 
-        const listedIds = new Set(get().emails.map(e => e.id));
-        const newEmails = await prepareFetchedRows(result.emails.filter(e => !listedIds.has(e.id)), get);
+        // By row key: ids repeat across accounts, and another account's
+        // message with a listed id is a row of its own.
+        const listedKeys = new Set(get().emails.map(emailKeyFor));
+        const newEmails = await prepareFetchedRows(result.emails.filter(e => !listedKeys.has(emailKeyFor(e))), get);
         const currentEmails = get().emails;
 
         set({
