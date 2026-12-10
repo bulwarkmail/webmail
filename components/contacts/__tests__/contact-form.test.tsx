@@ -74,8 +74,49 @@ describe('ContactForm', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('opens on what nearly every contact needs, with the rest one click away', () => {
+    render(<ContactForm addressBooks={[{ id: 'b1', name: 'Personal' } as never, { id: 'b2', name: 'Work' } as never]} onSave={vi.fn()} onCancel={vi.fn()} />);
+    for (const field of ['given_name', 'surname', 'email_placeholder', 'phone_placeholder', 'organization_placeholder', 'job_title_placeholder']) {
+      expect(screen.getByPlaceholderText(field)).toBeInTheDocument();
+    }
+    for (const field of ['prefix_placeholder', 'middle_name', 'nickname_placeholder', 'street', 'note_placeholder', 'department_placeholder', 'categories_placeholder']) {
+      expect(screen.queryByPlaceholderText(field)).toBeNull();
+    }
+    // No "?" avatar and no address book picker before the name: where to save is beside Save.
+    expect(screen.queryByText('?')).toBeNull();
+    const saveTo = screen.getByLabelText('save_to');
+    expect(saveTo.compareDocumentPosition(screen.getByText('save')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByPlaceholderText('given_name').compareDocumentPosition(saveTo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('add_email')).toBeNull();
+    expect(screen.getByText('more_fields')).toBeInTheDocument();
+  });
+
+  it('adds a field from its link and focuses it', () => {
+    render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('note'));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('note_placeholder'));
+    // The link goes once its field is there.
+    expect(screen.queryByRole('button', { name: 'note' })).toBeNull();
+    fireEvent.click(screen.getByText('anniversary_birth'));
+    expect(screen.getByLabelText('anniversary_date')).toBeInTheDocument();
+    expect((screen.getByLabelText('anniversary_kind') as HTMLSelectElement).value).toBe('birth');
+  });
+
+  it('shows the fields an existing contact uses without a click', () => {
+    const contact: ContactCard = { ...existingContact, nicknames: { n0: { name: 'Ali' } }, titles: { t1: { name: 'Lead', kind: 'role' } }, keywords: { Friends: true } };
+    render(<ContactForm contact={contact} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByDisplayValue('Ali')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Lead')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('VIP')).toBeInTheDocument();
+    expect(screen.getByText('Friends')).toBeInTheDocument();
+    // Fields it doesn't use stay behind their links.
+    expect(screen.queryByPlaceholderText('street')).toBeNull();
+    expect(screen.getByText('address')).toBeInTheDocument();
+  });
+
   it('adds email entry when add button is clicked', () => {
     render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
     const emailInputsBefore = screen.getAllByPlaceholderText('email_placeholder');
     fireEvent.click(screen.getByText('add_email'));
     const emailInputsAfter = screen.getAllByPlaceholderText('email_placeholder');
@@ -84,6 +125,7 @@ describe('ContactForm', () => {
 
   it('adds phone entry when add button is clicked', () => {
     render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
     const phoneBefore = screen.queryAllByPlaceholderText('phone_placeholder');
     fireEvent.click(screen.getByText('add_phone'));
     const phoneAfter = screen.getAllByPlaceholderText('phone_placeholder');
@@ -115,7 +157,7 @@ describe('ContactForm', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm contact={existingContact} allKeywords={['Friends']} onSave={onSave} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByText('categories'));
+    fireEvent.click(screen.getByText('more_fields'));
     fireEvent.change(screen.getByPlaceholderText('categories_placeholder'), { target: { value: 'friends, Gym ' } });
     fireEvent.submit(screen.getByText('save').closest('form')!);
 
@@ -129,7 +171,7 @@ describe('ContactForm', () => {
     const contact: ContactCard = { ...existingContact, keywords: { '': true, Friends: true } };
     render(<ContactForm contact={contact} onSave={onSave} onCancel={vi.fn()} />);
 
-    // The section starts open, since the card has a category.
+    // The field shows without a click, since the card has a category.
     fireEvent.change(screen.getByRole('textbox', { name: 'categories' }), { target: { value: 'Gym' } });
     fireEvent.submit(screen.getByText('save').closest('form')!);
 
@@ -140,7 +182,7 @@ describe('ContactForm', () => {
   it('counts a typed category as a change, so leaving asks first', () => {
     const onDirtyChange = vi.fn();
     render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDirtyChange={onDirtyChange} />);
-    fireEvent.click(screen.getByText('categories'));
+    fireEvent.click(screen.getByText('more_fields'));
     fireEvent.change(screen.getByPlaceholderText('categories_placeholder'), { target: { value: 'Gym' } });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
@@ -500,6 +542,7 @@ describe('ContactForm', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
 
+    fireEvent.click(screen.getByText('more_fields'));
     fireEvent.click(screen.getByText('type_organization'));
     fireEvent.change(screen.getByPlaceholderText('organization_placeholder'), { target: { value: 'Acme Corp' } });
     fireEvent.submit(screen.getByText('save').closest('form')!);
@@ -520,11 +563,12 @@ describe('ContactForm', () => {
     render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByPlaceholderText('given_name')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByText('more_fields'));
     fireEvent.click(screen.getByText('type_organization'));
 
     expect(screen.queryByPlaceholderText('given_name')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('surname')).not.toBeInTheDocument();
-    // The organization field moves into the identity section, so it appears once.
+    // The organization field becomes the card's name, so it appears once.
     expect(screen.getAllByPlaceholderText('organization_placeholder')).toHaveLength(1);
   });
 
@@ -532,6 +576,7 @@ describe('ContactForm', () => {
     const onSave = vi.fn();
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
 
+    fireEvent.click(screen.getByText('more_fields'));
     fireEvent.click(screen.getByText('type_organization'));
     fireEvent.submit(screen.getByText('save').closest('form')!);
 
@@ -545,7 +590,6 @@ describe('ContactForm', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByText('section_work'));
     fireEvent.change(screen.getByPlaceholderText('organization_placeholder'), { target: { value: 'Acme Corp' } });
     fireEvent.submit(screen.getByText('save').closest('form')!);
 
@@ -765,7 +809,7 @@ describe('ContactForm keeps what was not edited', () => {
 
     it('gives a new phone a custom type', async () => {
       const phones = await saveAfter({}, () => {
-        fireEvent.click(screen.getByText('add_phone'));
+        // A card without a number offers one empty row.
         fireEvent.change(screen.getByLabelText('phone'), { target: { value: '+49 30 9' } });
         fireEvent.change(phoneSelects('+49 30 9').type, { target: { value: '#label' } });
         fireEvent.change(screen.getByLabelText('phone_custom_label'), { target: { value: 'Holiday home' } });
@@ -796,8 +840,7 @@ describe('ContactForm keeps what was not edited', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText('given_name'), { target: { value: 'Jane' } });
-    fireEvent.click(screen.getByText('addresses'));
-    fireEvent.click(screen.getByText('add_address'));
+    fireEvent.click(screen.getByText('address'));
     fireEvent.change(screen.getByPlaceholderText('street'), { target: { value: 'Hauptstraße 5' } });
     fireEvent.change(screen.getByPlaceholderText('country'), { target: { value: 'Deutschland' } });
     fireEvent.submit(screen.getByText('save').closest('form')!);

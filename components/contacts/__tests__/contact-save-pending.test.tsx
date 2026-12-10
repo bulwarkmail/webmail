@@ -71,7 +71,7 @@ function key(element: HTMLElement, value: string) {
   if (!element.matches(':disabled')) fireEvent.keyDown(element, { key: value });
 }
 function pickPhoto() {
-  const button = screen.getByRole('button', { name: 'upload_photo' });
+  const button = screen.getByRole('button', { name: /^(upload_photo|change_photo)$/ });
   const enabled = !button.matches(':disabled');
   click(button);
   const input = form().querySelector<HTMLInputElement>('input[type=file]')!;
@@ -230,7 +230,7 @@ it('waits for an in-flight photo read and resize before allowing Save, then lock
   expect(screen.getByRole('button', { name: 'save' })).toBeEnabled();
   await save();
   expect(screen.getByRole('button', { name: 'remove_photo' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'upload_photo' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'change_photo' })).toBeDisabled();
   expect(submitted[0].methodCalls[0][1].update[ID].media?.photo.uri).toBe(NEW_PHOTO);
   await succeed();
 });

@@ -106,13 +106,13 @@ describe('Contacts side panel', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
-    fireEvent.change(screen.getByPlaceholderText('middle_name'), { target: { value: 'Marie' } });
-    const field = screen.getByPlaceholderText('middle_name');
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
+    const field = screen.getByPlaceholderText('surname');
     act(() => offerSlots('p1', ['app-side-panel']));
     expect(document.querySelector('[data-contacts-panel-row]')).not.toBeNull();
     // The same field, with what the user typed.
     expect(field.isConnected).toBe(true);
-    expect(screen.getByPlaceholderText('middle_name')).toHaveValue('Marie');
+    expect(screen.getByPlaceholderText('surname')).toHaveValue('Marie');
   });
 
   it('puts the phone button over an open contact, where the list and its header are gone', () => {

@@ -161,18 +161,18 @@ describe('ContactsApp', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
-    fireEvent.change(screen.getByPlaceholderText('middle_name'), { target: { value: 'Marie' } });
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
 
     fireEvent.click(screen.getByText('Bob Jones'));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('form.discard_title')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'form.keep_editing' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('middle_name')).toHaveValue('Marie');
+    expect(screen.getByPlaceholderText('surname')).toHaveValue('Marie');
 
     fireEvent.click(screen.getByText('Bob Jones'));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'form.discard' }));
-    await waitFor(() => expect(screen.queryByPlaceholderText('middle_name')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('surname')).toBeNull());
     expect(useContactStore.getState().selectedContactId).toBe('c-bob');
   });
 
@@ -195,7 +195,7 @@ describe('ContactsApp', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
-    fireEvent.change(screen.getByPlaceholderText('middle_name'), { target: { value: 'Marie' } });
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
 
     // A rail link wired as the real one is: interceptLeave first.
     const navigated = vi.fn();
@@ -286,7 +286,7 @@ describe('ContactsApp', () => {
     try {
       renderContacts();
       fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
-      expect(screen.getByPlaceholderText('middle_name')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('surname')).toBeInTheDocument();
     } finally {
       window.matchMedia = matchMedia;
     }
@@ -308,7 +308,7 @@ describe('ContactsApp', () => {
     const contacts = groups.find((g) => g.label === 'contacts');
     expect(contacts?.commands.map((c) => c.label)).toEqual(expect.arrayContaining(['create_new', 'import.title', 'groups.create']));
     act(() => { contacts!.commands.find((c) => c.id === 'new-contact')!.run(); });
-    expect(screen.getByPlaceholderText('middle_name')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('surname')).toBeInTheDocument();
   });
 
   it('puts New group and Import in the phone header menu', () => {
