@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEmailStore } from '../email-store';
+import { useAuthStore } from '../auth-store';
+import { useSettingsStore } from '../settings-store';
+import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import type { Email, Mailbox } from '@/lib/jmap/types';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+
+// The single-message and batch actions count messages out of and into
+// folders the same way.
+
+function folder(id: string, role: string | undefined, counts: Partial<Mailbox> = {}): Mailbox {
+  return {
+    id, name: id, role, sortOrder: 0,
+    totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
+    myRights: {
+      mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
+      maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
+    },
+    isSubscribed: true, isShared: false,
+    ...counts,
+  } as Mailbox;
+}
+
+function row(id: string, mailboxIds: Record<string, boolean> = { inbox: true }, keywords: Record<string, boolean> = {}): Email {
+  return {
+    id, threadId: `t-${id}`, subject: id, receivedAt: '2026-10-01T00:00:00Z',
+    keywords, mailboxIds, from: [], to: [], preview: '', size: 1, hasAttachment: false,
+  } as Email;
+}
+
+function makeClient() {
+  return {
+    getAccountId: () => 'me',
+    getServerUrl: () => 'https://mail.example',
+    moveEmail: vi.fn().mockResolvedValue(undefined),
+    batchMoveEmails: vi.fn().mockResolvedValue(undefined),
+    markAsSpam: vi.fn().mockResolvedValue(undefined),
+    batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
+    getMailboxes: vi.fn().mockResolvedValue([]),
+    getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
+  } as unknown as IJMAPClient;
+}
+
+const counters = (id: string) => {
+  const mb = useEmailStore.getState().mailboxes.find((m) => m.id === id)!;
+  return [mb.totalEmails, mb.unreadEmails, mb.totalThreads, mb.unreadThreads];
+};
+
+let client: ReturnType<typeof makeClient>;
+
+function show(emails: Email[]) {
+  useEmailStore.setState({
+    emails,
+    selectedEmail: null,
+    selectedEmailKeys: new Set(),
+    mailboxes: [
+      folder('inbox', 'inbox', { totalEmails: 3, unreadEmails: 2, totalThreads: 3, unreadThreads: 2 }),
+      folder('trash', 'trash', { totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 }),
+      folder('junk', 'junk', { totalEmails: 4, unreadEmails: 0, totalThreads: 4, unreadThreads: 0 }),
+      folder('work', undefined, { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 }),
+    ],
+  });
+}
+
+beforeEach(() => {
+  client = makeClient();
+  useAuthStore.setState({
+    activeAccountId: 'login-a', client,
+    getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined),
+    getAllConnectedClients: () => new Map([['login-a', client]]),
+  } as never);
+  useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false, emailKeywords: [] } as never);
+  useEmailStore.setState({
+    isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null,
+    selectedKeyword: null, selectedKeywordAccountId: null, isScheduledView: false,
+    selectedMailbox: 'inbox', searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
+    processingReadStatus: new Set(), retainedInViewIds: new Set(), listOrder: [], tagCounts: {},
+    threadEmailsCache: new Map(), expandedThreadIds: new Set(), accountMailboxes: {}, error: null,
+  });
+});
+
+describe('a message already in the destination folder', () => {
+  it('keeps that folder\'s count when moved there from another folder', async () => {
+    show([row('e1', { inbox: true, work: true })]);
+    await useEmailStore.getState().moveToMailbox(client, 'e1', 'work');
+    expect(counters('inbox')).toEqual([2, 1, 2, 1]);
+    expect(counters('work')).toEqual([1, 1, 1, 1]);
+  });
+});

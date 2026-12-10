@@ -49,6 +49,7 @@ import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
+import { applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
   openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached, type UnreadSection,
@@ -3361,34 +3362,6 @@ export function canRemoveFromFolder(
   return Object.values(email.mailboxIds ?? {}).filter(Boolean).length > 1;
 }
 
-// Apply a per-mailbox counter adjustment to the mailbox list that actually holds
-// the email's folders, and return the matching `set()` partial.
-//
-// In aggregate views an email may belong to another logged-in account. The
-// sidebar shows the active account's folders from `mailboxes` (its
-// getAllMailboxes, incl. its delegated shared folders) and every *other*
-// account's folders from `accountMailboxes[<AccountEntry.id>]`. Updating the
-// wrong list silently corrupts counters - and because JMAP mailbox ids can
-// collide across accounts, blindly matching `mailboxes` would even decrement the
-// *active* account's folder for a different account's email. So route by the
-// email's source login: a different account → its `accountMailboxes` entry,
-// otherwise (active account, its shared folders, or a non-aggregate view) →
-// `mailboxes`. (#281)
-function applyMailboxCounterUpdate(
-  state: { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> },
-  email: { sourceClientAccountId?: string },
-  adjust: (mb: Mailbox) => Mailbox,
-): { mailboxes?: Mailbox[]; accountMailboxes?: Record<string, Mailbox[]> } {
-  const srcClient = email.sourceClientAccountId;
-  const activeId = useAuthStore.getState().activeAccountId;
-  if (srcClient && srcClient !== activeId) {
-    const list = state.accountMailboxes[srcClient];
-    if (!list) return {};
-    return { accountMailboxes: { ...state.accountMailboxes, [srcClient]: list.map(adjust) } };
-  }
-  return { mailboxes: state.mailboxes.map(adjust) };
-}
-
 /** The existing listed-row completion, shared by Move and Pro folder Archive. */
 function movedEmailState(
   state: EmailStore,
@@ -3397,32 +3370,11 @@ function movedEmailState(
   isTarget: (email: Email) => boolean,
   arrivesRead = false,
 ): Partial<EmailStore> {
-  const isUnread = !email.keywords?.$seen;
   // Marked read in the same request (Trash and mark as read).
-  const arrivesUnread = isUnread && !arrivesRead;
+  const arrivesUnread = !email.keywords?.$seen && !arrivesRead;
   // Counter changes go to the email's own account list; source and
   // destination live in the same account. (#281)
-  const mailboxPatch = applyMailboxCounterUpdate(state, email, (mailbox) => {
-    if (emailInMailbox(email, mailbox)) {
-      return {
-        ...mailbox,
-        totalEmails: Math.max(0, mailbox.totalEmails - 1),
-        unreadEmails: isUnread ? Math.max(0, mailbox.unreadEmails - 1) : mailbox.unreadEmails,
-        totalThreads: Math.max(0, mailbox.totalThreads - 1),
-        unreadThreads: isUnread ? Math.max(0, mailbox.unreadThreads - 1) : mailbox.unreadThreads,
-      };
-    }
-    if (mailbox.id === destinationMailboxId) {
-      return {
-        ...mailbox,
-        totalEmails: mailbox.totalEmails + 1,
-        unreadEmails: arrivesUnread ? mailbox.unreadEmails + 1 : mailbox.unreadEmails,
-        totalThreads: mailbox.totalThreads + 1,
-        unreadThreads: arrivesUnread ? mailbox.unreadThreads + 1 : mailbox.unreadThreads,
-      };
-    }
-    return mailbox;
-  });
+  const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread));
 
   return {
     emails: state.emails.filter(e => !isTarget(e)),
@@ -5238,27 +5190,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             const target = matcherFor ? matcherFor(state) : isTarget;
             const listedRow = matcherFor ? state.emails.find(target) : row;
             const mailboxPatch = listedRow?.mailboxIds
-              ? applyMailboxCounterUpdate(state, listedRow, (mailbox) => {
-                  if (emailInMailbox(listedRow, mailbox)) {
-                    return {
-                      ...mailbox,
-                      totalEmails: Math.max(0, mailbox.totalEmails - 1),
-                      unreadEmails: isUnread ? Math.max(0, mailbox.unreadEmails - 1) : mailbox.unreadEmails,
-                      totalThreads: Math.max(0, mailbox.totalThreads - 1),
-                      unreadThreads: isUnread ? Math.max(0, mailbox.unreadThreads - 1) : mailbox.unreadThreads,
-                    };
-                  }
-                  if (mailbox.id === trashMailbox.id) {
-                    return {
-                      ...mailbox,
-                      totalEmails: mailbox.totalEmails + 1,
-                      unreadEmails: arrivesUnread ? mailbox.unreadEmails + 1 : mailbox.unreadEmails,
-                      totalThreads: mailbox.totalThreads + 1,
-                      unreadThreads: arrivesUnread ? mailbox.unreadThreads + 1 : mailbox.unreadThreads,
-                    };
-                  }
-                  return mailbox;
-                })
+              ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => trashMailbox.id, () => arrivesUnread, () => isUnread))
               : {};
 
             return {
@@ -5285,16 +5217,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const target = matcherFor ? matcherFor(state) : isTarget;
         const listedRow = matcherFor ? state.emails.find(target) : row;
         const mailboxPatch = listedRow?.mailboxIds
-          ? applyMailboxCounterUpdate(state, listedRow, (mailbox) =>
-              emailInMailbox(listedRow, mailbox)
-                ? {
-                    ...mailbox,
-                    totalEmails: Math.max(0, mailbox.totalEmails - 1),
-                    unreadEmails: isUnread ? Math.max(0, mailbox.unreadEmails - 1) : mailbox.unreadEmails,
-                    totalThreads: Math.max(0, mailbox.totalThreads - 1),
-                    unreadThreads: isUnread ? Math.max(0, mailbox.unreadThreads - 1) : mailbox.unreadThreads,
-                  }
-                : mailbox)
+          ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => null, undefined, () => isUnread))
           : {};
 
         return {
@@ -7605,27 +7528,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       set(state => {
         // Counter changes go to the email's own account list; source and junk
         // live in the same account. (#281)
-        const mailboxPatch = applyMailboxCounterUpdate(state, email, (mailbox) => {
-          if (emailInMailbox(email, mailbox)) {
-            return {
-              ...mailbox,
-              totalEmails: Math.max(0, mailbox.totalEmails - 1),
-              unreadEmails: isUnread ? Math.max(0, mailbox.unreadEmails - 1) : mailbox.unreadEmails,
-              totalThreads: Math.max(0, mailbox.totalThreads - 1),
-              unreadThreads: isUnread ? Math.max(0, mailbox.unreadThreads - 1) : mailbox.unreadThreads,
-            };
-          }
-          if (junkMailbox && mailbox.id === junkMailbox.id) {
-            return {
-              ...mailbox,
-              totalEmails: mailbox.totalEmails + 1,
-              unreadEmails: arrivesUnread ? mailbox.unreadEmails + 1 : mailbox.unreadEmails,
-              totalThreads: mailbox.totalThreads + 1,
-              unreadThreads: arrivesUnread ? mailbox.unreadThreads + 1 : mailbox.unreadThreads,
-            };
-          }
-          return mailbox;
-        });
+        const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => junkMailbox?.id, () => arrivesUnread));
 
         return {
           emails: state.emails.filter(e => !isTarget(e)),

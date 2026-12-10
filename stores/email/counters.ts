@@ -1,0 +1,183 @@
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import { emailInMailbox } from "@/lib/move-targets";
+import { useAuthStore } from "@/stores/auth-store";
+import { useSettingsStore } from "@/stores/settings-store";
+
+type MailboxLists = { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> };
+
+/** Messages and unread messages to add to a folder's counts (negative: taken away). */
+export interface CountDelta {
+  total: number;
+  unread: number;
+}
+
+/**
+ * A folder with `delta` added to its message counts and, one conversation per
+ * message, to its conversation counts; never below zero. The same object when
+ * the delta is zero, so a folder nothing happened to renders as before.
+ */
+export function shiftCounts(mailbox: Mailbox, delta: CountDelta): Mailbox {
+  if (delta.total === 0 && delta.unread === 0) return mailbox;
+  return {
+    ...mailbox,
+    totalEmails: Math.max(0, mailbox.totalEmails + delta.total),
+    unreadEmails: Math.max(0, mailbox.unreadEmails + delta.unread),
+    totalThreads: Math.max(0, mailbox.totalThreads + delta.total),
+    unreadThreads: Math.max(0, mailbox.unreadThreads + delta.unread),
+  };
+}
+
+const isUnseen = (email: Pick<Email, 'keywords'>) => !email.keywords?.$seen;
+
+/**
+ * Counters for messages that leave their folders, each arriving in the folder
+ * `destinationOf` names (null or undefined: nowhere, as a permanent delete).
+ * A message already in its destination leaves and arrives there, so that
+ * folder's count stays. `arrivesUnread`: whether it arrives unread (a move
+ * that marks read too). `isUnread`: its read state when it left.
+ */
+export function movedCounts<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId' | 'keywords'>>(
+  emails: readonly T[],
+  destinationOf: (email: T) => string | null | undefined,
+  arrivesUnread: (email: T) => boolean = isUnseen,
+  isUnread: (email: T) => boolean = isUnseen,
+): (mailbox: Mailbox) => Mailbox {
+  return (mailbox) => {
+    const delta: CountDelta = { total: 0, unread: 0 };
+    for (const email of emails) {
+      if (emailInMailbox(email, mailbox)) {
+        delta.total--;
+        if (isUnread(email)) delta.unread--;
+      }
+      if (destinationOf(email) === mailbox.id) {
+        delta.total++;
+        if (arrivesUnread(email)) delta.unread++;
+      }
+    }
+    return shiftCounts(mailbox, delta);
+  };
+}
+
+/**
+ * Counters for messages whose read state changed to `read`: each folder that
+ * holds one gains or loses an unread message and conversation.
+ */
+export function readCounts<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId'>>(
+  emails: readonly T[],
+  read: boolean,
+): (mailbox: Mailbox) => Mailbox {
+  return (mailbox) => {
+    const held = emails.filter((email) => emailInMailbox(email, mailbox)).length;
+    if (held === 0) return mailbox;
+    const delta = read ? -held : held;
+    return {
+      ...mailbox,
+      unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
+      unreadThreads: Math.max(0, mailbox.unreadThreads + delta),
+    };
+  };
+}
+
+// Apply a per-mailbox counter adjustment to the mailbox list that actually holds
+// the email's folders, and return the matching `set()` partial.
+//
+// In aggregate views an email may belong to another logged-in account. The
+// sidebar shows the active account's folders from `mailboxes` (its
+// getAllMailboxes, incl. its delegated shared folders) and every *other*
+// account's folders from `accountMailboxes[<AccountEntry.id>]`. Updating the
+// wrong list silently corrupts counters - and because JMAP mailbox ids can
+// collide across accounts, blindly matching `mailboxes` would even decrement the
+// *active* account's folder for a different account's email. So route by the
+// email's source login: a different account → its `accountMailboxes` entry,
+// otherwise (active account, its shared folders, or a non-aggregate view) →
+// `mailboxes`. (#281)
+export function applyMailboxCounterUpdate(
+  state: MailboxLists,
+  email: { sourceClientAccountId?: string },
+  adjust: (mb: Mailbox) => Mailbox,
+): { mailboxes?: Mailbox[]; accountMailboxes?: Record<string, Mailbox[]> } {
+  const srcClient = email.sourceClientAccountId;
+  const activeId = useAuthStore.getState().activeAccountId;
+  if (srcClient && srcClient !== activeId) {
+    const list = state.accountMailboxes[srcClient];
+    if (!list) return {};
+    return { accountMailboxes: { ...state.accountMailboxes, [srcClient]: list.map(adjust) } };
+  }
+  return { mailboxes: state.mailboxes.map(adjust) };
+}
+
+// Batch variant of applyMailboxCounterUpdate: a set of emails may span accounts,
+// so group them by the list that holds them and run `mapMailbox` per list using
+// only that group's emails. Each account's counters are adjusted in its own list
+// (active account → `mailboxes`, others → `accountMailboxes[sourceClientAccountId]`),
+// avoiding cross-account id collisions. (#281)
+export function applyBatchMailboxCounterUpdate<T extends { sourceClientAccountId?: string }>(
+  state: MailboxLists,
+  emails: readonly T[],
+  mapMailbox: (mb: Mailbox, emailsForList: T[]) => Mailbox,
+): MailboxLists {
+  const activeId = useAuthStore.getState().activeAccountId;
+  const ACTIVE = '__active__';
+  const groups = new Map<string, T[]>();
+  for (const e of emails) {
+    const k = e.sourceClientAccountId && e.sourceClientAccountId !== activeId ? e.sourceClientAccountId : ACTIVE;
+    const g = groups.get(k);
+    if (g) g.push(e); else groups.set(k, [e]);
+  }
+  let mailboxes = state.mailboxes;
+  const accountMailboxes = { ...state.accountMailboxes };
+  for (const [k, es] of groups) {
+    if (k === ACTIVE) {
+      mailboxes = mailboxes.map((mb) => mapMailbox(mb, es));
+    } else if (accountMailboxes[k]) {
+      accountMailboxes[k] = accountMailboxes[k].map((mb) => mapMailbox(mb, es));
+    }
+  }
+  return { mailboxes, accountMailboxes };
+}
+
+/**
+ * The folder list of the login on screen with `adjust` applied: the browsed
+ * login's own list when it is loaded, else `mailboxes`.
+ */
+export function patchViewedFolders(
+  state: MailboxLists & { viewingAccountId: string | null },
+  adjust: (mb: Mailbox) => Mailbox,
+): { mailboxes: Mailbox[] } | { accountMailboxes: Record<string, Mailbox[]> } {
+  const viewing = state.viewingAccountId;
+  if (viewing && state.accountMailboxes[viewing]) {
+    return { accountMailboxes: { ...state.accountMailboxes, [viewing]: state.accountMailboxes[viewing].map(adjust) } };
+  }
+  return { mailboxes: state.mailboxes.map(adjust) };
+}
+
+// Sidebar tag badges render from `tagCounts`, which is *fetched from the server*
+// (`fetchTagCounts` -> `getTagCounts`) rather than derived from `state.emails`.
+// So a read/unread mutation has to keep it in step locally, exactly as it does
+// for `mailboxes[].unreadEmails` - otherwise the tag unread count (and the bold
+// tag name) stays stale until a full page reload.
+//
+// `changes` carries one entry per email whose read state *actually changed*
+// (callers already compute that), with delta -1 when it became read and +1 when
+// it became unread. Only `unread` moves: read state never changes tag
+// membership, so `total` is left alone.
+export function applyTagCountReadDelta(
+  tagCounts: Record<string, { total: number; unread: number }>,
+  changes: Array<{ keywords?: Record<string, boolean>; delta: number }>,
+): Record<string, { total: number; unread: number }> {
+  const keywordIds = useSettingsStore.getState().emailKeywords.map(k => k.id);
+  if (keywordIds.length === 0) return tagCounts;
+
+  let next: Record<string, { total: number; unread: number }> | null = null;
+  for (const { keywords, delta } of changes) {
+    if (!keywords || delta === 0) continue;
+    for (const id of keywordIds) {
+      if (!keywords[`$label:${id}`]) continue;
+      const current = (next ?? tagCounts)[id];
+      if (!current) continue; // Tag not in the fetched counts yet; nothing to adjust.
+      next = next ?? { ...tagCounts };
+      next[id] = { total: current.total, unread: Math.max(0, current.unread + delta) };
+    }
+  }
+  return next ?? tagCounts;
+}
