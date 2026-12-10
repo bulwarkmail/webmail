@@ -98,6 +98,28 @@ export default [
     },
   },
   {
+    // lib/jmap/core is the JMAP client without the app around it, kept so it
+    // can be published on its own: it imports only from itself and npm
+    // packages, and whatever it needs from the app comes in as a hook
+    // (JmapCoreHooks). Tests of the core may use the app.
+    files: ["lib/jmap/core/**/*.ts"],
+    ignores: ["lib/jmap/core/**/__tests__/**", "lib/jmap/core/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [
+          { group: ["@/*"], message: "lib/jmap/core imports nothing from the app: take what it needs as a hook." },
+          { group: ["../*"], message: "lib/jmap/core imports only from lib/jmap/core: take what it needs as a hook." },
+          { group: ["next", "next/*", "react", "react-dom", "react/*"], message: "lib/jmap/core runs outside Next and React." },
+        ],
+      }],
+      "no-restricted-properties": ["error", {
+        object: "process",
+        property: "env",
+        message: "lib/jmap/core reads no environment: take the value as a hook.",
+      }],
+    },
+  },
+  {
     ignores: [
       ".next/**",
       "node_modules/**",
