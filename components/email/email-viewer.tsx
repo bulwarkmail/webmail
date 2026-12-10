@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useState, useEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
-import { escapeHtmlText } from "@/lib/html-escape";
 import { choiceFormat, stringSetFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { copyWithToast } from "@/lib/clipboard";
@@ -9,10 +8,9 @@ import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, ContactCard, Identity, Mailbox } from "@/lib/jmap/types";
 import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHMENT_TEMPLATE, renamedAttachmentFilename } from "@/lib/download-filename";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
-import { TRANSPARENT_BLOCKED_PIXEL, emailIframeCsp, isExternalResourceUrl, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
-import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { emailIframeCsp, isExternalResourceUrl, plainTextToSafeHtml, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { mailLanguage } from "@/lib/mail-language";
-import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useReadAloud } from "@/hooks/use-read-aloud";
@@ -32,9 +30,8 @@ import { canPrint } from "@/lib/device-policy";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { emailColorScheme, emailHasNativeDarkMode as htmlHasNativeDarkMode } from "@/lib/email-dark-mode";
 import { withBasePath } from "@/lib/browser-navigation";
@@ -142,6 +139,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
+import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
@@ -1585,8 +1583,6 @@ export function EmailViewer({
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const readReceiptResponse = useSettingsStore((state) => state.readReceiptResponse);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
-  // "Always collapse quoted text" (Settings > Reading).
-  const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const attachmentImagePreviewsEnabled = useSettingsStore((state) => state.attachmentImagePreviewsEnabled);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   // The one-time code of a sign-in mail, read from the body as shown here, so
@@ -2920,7 +2916,7 @@ export function EmailViewer({
     );
     // Trust selectors are read inside and re-read whenever the message or the
     // permission changes, so they're deliberately omitted from deps (matches
-    // the srcDoc rebuild contract described on `emailContent`).
+    // the srcDoc rebuild contract described in useEmailBodyHtml).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, externalContentPolicy, allowExternalContent, remoteHeldBack, pluginBlocksExternal]);
   // Allowed remote pictures load through this server when the admin turned
@@ -2937,151 +2933,29 @@ export function EmailViewer({
   // admin gate is on.
   const structuredCards = useStructuredMail(phishingMarked ? null : email, blobSource);
 
-  // Sanitize and prepare email HTML content
-  const emailContent = useMemo(() => {
-    if (!email) return { html: "", isHtml: false, hasStyleTag: false, externalBlocked: false };
-
-    // Check if we have body values
-    if (email.bodyValues) {
-      // Rich HTML, or just a plain-text wrapper the server dressed up as HTML?
-      let htmlContent = getRenderableHtmlBody(email);
-
-      if (htmlContent) {
-        // Replace cid: references with authenticated blob URLs (fetched via useEffect)
-        // This prevents browser auth dialogs that occur when loading raw JMAP download URLs
-        if (email.attachments) {
-          htmlContent = rewriteCidReferences(htmlContent, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL);
-        }
-
-        // Sanitize (no dark mode color transforms - emails render true-to-life
-        // in the iframe) and enforce the external-content policy.
-        const { html: cleanHtml, blockedExternalContent } =
-          sanitizeEmailBodyForIframe(groupNativeReplyQuote(htmlContent), shouldBlockExternal, remoteProxyBase);
-
-        return {
-          html: cleanHtml,
-          isHtml: true,
-          // Drives the "blocked" banner. Part of the result, not state set
-          // here: a reset effect on a new message ran after this and hid the
-          // banner when the body was already loaded (#1639).
-          blockedContent: blockedExternalContent,
-          hasStyleTag: /<style[\s>]/i.test(htmlContent),
-          // Drives the strict iframe CSP: when we're in blocking mode the
-          // iframe forbids external img/media/font fetches entirely, so any
-          // vector the DOM walk above missed (e.g. <style>-tag url()) still
-          // can't phone home. Cleared once the user allows / trusts.
-          externalBlocked: shouldBlockExternal,
-        };
-      }
-
-      // Use text content if available (either as fallback or when HTML is minimal)
-      if (email.textBody?.[0]?.partId && email.bodyValues[email.textBody[0].partId]) {
-        const textContent = email.bodyValues[email.textBody[0].partId].value;
-
-        return {
-          // Trailing ">"-quoted block collapses behind a <details> toggle (#480).
-          html: collapsePlainTextQuotes(plainTextToSafeHtml(textContent), {
-            show: t('show_quoted_text'),
-            hide: t('hide_quoted_text'),
-          }, { always: alwaysCollapseQuotes }),
-          isHtml: false,
-          hasStyleTag: false,
-          externalBlocked: false,
-        };
-      }
-    }
-
-    // If no body content is available, show the preview or a message
-    if (email.preview) {
-      const previewHtml = escapeHtmlText(email.preview);
-
-      return {
-        html: `<div style="color: var(--color-muted-foreground); font-style: italic;">${previewHtml}</div>`,
-        isHtml: false,
-        hasStyleTag: false,
-        externalBlocked: false,
-      };
-    }
-
-    return {
-      html: `<p style="color: var(--color-muted-foreground); font-style: italic;">${t('no_body_content')}</p>`,
-      isHtml: false,
-      hasStyleTag: false,
-      externalBlocked: false,
-    };
-    // Recompute when permission changes so the srcDoc rebuilds with the
-    // unblocked content AND the permissive CSP. The strict blocking-mode CSP
-    // can't be relaxed in place (a document's CSP is fixed at load), so the
-    // "Load images" / "Trust sender" buttons (both flip allowExternalContent)
-    // intentionally trigger a fresh srcDoc - `shouldBlockExternal` carries that
-    // change in, and re-reads the trust selectors on the way.
-  }, [email, shouldBlockExternal, remoteProxyBase, cidBlobUrls, t, alwaysCollapseQuotes]);
-
-  // Override email content with S/MIME decrypted content when available
-  const decodedEmailContent = useMemo(() => {
-    const plainToHtml = (text: string) =>
-      collapsePlainTextQuotes(plainTextToSafeHtml(text), {
-        show: t('show_quoted_text'),
-        hide: t('hide_quoted_text'),
-      }, { always: alwaysCollapseQuotes });
-    // Bodies that bypass `emailContent` (plugin-decrypted, TNEF, unwrapped
-    // message/rfc822) are still email content the user never asked to trust, so
-    // they get the same external-resource treatment - blocking walk, blocked
-    // banner, and the strict iframe CSP via `externalBlocked` (#797).
-    const renderHtml = (html: string) => {
-      const { html: cleanHtml, blockedExternalContent } =
-        sanitizeEmailBodyForIframe(groupNativeReplyQuote(html), shouldBlockExternal, remoteProxyBase);
-      return {
-        html: cleanHtml,
-        isHtml: true,
-        blockedContent: blockedExternalContent,
-        hasStyleTag: /<style[\s>]/i.test(html),
-        externalBlocked: shouldBlockExternal,
-      };
-    };
-    if (pluginRenderedHtml) {
-      return renderHtml(rewriteCidReferences(pluginRenderedHtml, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL));
-    }
-    if (pluginRenderedText) {
-      return { html: plainToHtml(pluginRenderedText), isHtml: false, hasStyleTag: false, externalBlocked: false };
-    }
-    // TNEF (winmail.dat) extracted content
-    if (tnefHtml) {
-      return renderHtml(tnefHtml);
-    }
-    if (tnefText) {
-      return { html: plainToHtml(tnefText), isHtml: false, hasStyleTag: false, externalBlocked: false };
-    }
-    // Embedded message/rfc822 unwrapped content
-    if (embeddedEmailHtml) {
-      return renderHtml(embeddedEmailHtml);
-    }
-    if (embeddedEmailText) {
-      return { html: plainToHtml(embeddedEmailText), isHtml: false, hasStyleTag: false, externalBlocked: false };
-    }
-    return emailContent;
-  }, [cidBlobUrls, emailContent, shouldBlockExternal, remoteProxyBase, pluginRenderedHtml, pluginRenderedText, tnefHtml, tnefText, embeddedEmailHtml, embeddedEmailText, t, alwaysCollapseQuotes]);
+  // The body, sanitized with the external-content policy: the message's
+  // own, or a crypto plugin's, a winmail.dat's or an attached message's in
+  // its place. HTML mail as plain text with the per-message switch or
+  // Settings > Accessibility; its links off when reported as phishing.
+  const { body: decodedEmailContent, shown: effectiveEmailContent, readableText } = useEmailBodyHtml({
+    email,
+    cidUrls: cidBlobUrls,
+    blockExternal: shouldBlockExternal,
+    proxyBase: remoteProxyBase,
+    decoded: {
+      pluginHtml: pluginRenderedHtml,
+      pluginText: pluginRenderedText,
+      tnefHtml,
+      tnefText,
+      embeddedHtml: embeddedEmailHtml,
+      embeddedText: embeddedEmailText,
+    },
+    plainView,
+    phishing: phishingMarked,
+  });
   // The sanitizer held back external content of the body shown (the banner).
   const hasBlockedContent = decodedEmailContent.blockedContent === true;
-
-  // HTML mail as plain text (mailViewMode / plainViewOverride above): the
-  // message's own text/plain part when it has one, otherwise a readable
-  // conversion that keeps link targets and image alt text.
   const hasHtmlBody = decodedEmailContent.isHtml;
-  // The decoded body as plain text: the text part, else the HTML converted.
-  const readableText = useCallback(() => {
-    const text = decodedEmailContent === emailContent && email ? getPlainTextBody(email, true) : null;
-    return text?.trim() ? text : htmlToReadableText(decodedEmailContent.html);
-  }, [decodedEmailContent, emailContent, email]);
-  const effectiveEmailContent = useMemo(() => {
-    const shown = !plainView || !decodedEmailContent.isHtml ? decodedEmailContent : {
-      html: collapsePlainTextQuotes(plainTextToSafeHtml(readableText()), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }),
-      isHtml: false,
-      hasStyleTag: false,
-      externalBlocked: false,
-    };
-    return phishingMarked ? { ...shown, html: turnOffLinks(shown.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : shown;
-  }, [plainView, decodedEmailContent, readableText, t, phishingMarked, tPhishing, alwaysCollapseQuotes]);
   // Reader view: the message full screen in the app's own look.
   const [readerViewOpen, setReaderViewOpen] = useQuietState(false);
   // Reading mask: dims the body except a band that follows pointer and caret.
@@ -3466,7 +3340,7 @@ export function EmailViewer({
   const emailIframeSrcDoc = useMemo(() => {
     if (!effectiveEmailContent.isHtml) return '';
     // Defense-in-depth CSP inside srcDoc (see emailIframeCsp). When the user
-    // loads/trusts the sender the srcDoc is rebuilt (see emailContent) with
+    // loads/trusts the sender the srcDoc is rebuilt (see useEmailBodyHtml) with
     // the permissive variant so real images, web fonts and media load.
     const csp = emailIframeCsp(effectiveEmailContent.externalBlocked, appFontSources ? appFontSources.split(' ') : [], remoteProxyBase);
     return buildEmailFrameDocument({
@@ -3487,7 +3361,7 @@ export function EmailViewer({
 
   // Unblocking external content is handled by rebuilding the iframe srcDoc:
   // toggling allowExternalContent (both "Load images" and "Trust sender" set
-  // it) recomputes emailContent without blocking and swaps the strict CSP for
+  // it) recomputes the body without blocking and swaps the strict CSP for
   // the permissive one. In-place restore isn't possible because a document's
   // CSP is fixed at load — the strict blocking-mode CSP would keep refusing the
   // restored URLs.
