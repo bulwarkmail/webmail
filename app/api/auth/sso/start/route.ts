@@ -5,7 +5,6 @@ import { generateCodeVerifierServer, generateCodeChallengeServer, generateStateS
 import { getRequiredConfig, getDiscoveryValidator } from '@/lib/oauth/token-exchange';
 import { discoverOAuth } from '@/lib/oauth/discovery';
 import { signInIssuerRule } from '@/lib/oauth/sign-in-servers';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { getOauthScopes, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
@@ -21,6 +20,7 @@ import { loginClientAddress } from '@/lib/auth/client-address';
 import { isHandoffCodeChallenge } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { writeSsoPending } from '@/lib/auth/sso-pending';
+import { internalServerError } from '@/lib/api/responses';
 
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
@@ -248,7 +248,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
-    logger.error('SSO start error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('SSO start error', error);
   }
 }

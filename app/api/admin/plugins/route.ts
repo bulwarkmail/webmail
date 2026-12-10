@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import {
   getPlugin,
@@ -20,7 +19,7 @@ import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { readJsonBody } from '@/lib/api/json-body';
-import { invalidJsonBody } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/plugins - List all admin-managed plugins
@@ -53,8 +52,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;
-    logger.error('Plugin list error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin list error', error);
   }
 }
 
@@ -147,8 +145,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Plugin install error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin install error', error);
   }
 }
 
@@ -211,8 +208,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Plugin update error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin update error', error);
   }
 }
 
@@ -246,7 +242,6 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Plugin delete error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin delete error', error);
   }
 }

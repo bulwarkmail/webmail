@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { isHandoffCodeChallenge, reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { internalServerError } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // Password sign-in hand-off to the mobile app, browser side. The login page
 // was opened by the app with a `mobile_code_challenge`; after the user signed
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const challenge = body?.code_challenge;
     const state = typeof body?.state === 'string' ? body.state : '';
     if (
@@ -56,7 +57,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ code }, { headers: NO_STORE });
   } catch (error) {
     if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
-    logger.error('Mobile hand-off create error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('Mobile hand-off create error', error, { headers: NO_STORE });
   }
 }

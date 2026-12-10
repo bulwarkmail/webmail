@@ -35,6 +35,7 @@ import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, SESSION_TOO_OLD 
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { endAdminSessionOfSlots, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * A remembered session keeps its cookie for 30 days. One signed in with
@@ -300,8 +301,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    logger.error('Session store error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Session store error', error);
   }
 }
 
@@ -350,8 +350,7 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
     );
   } catch (error) {
-    logger.error('Session read error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Session read error', error);
   }
 }
 
@@ -394,8 +393,7 @@ export async function PUT(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
     });
   } catch (error) {
-    logger.error('Session read error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Session read error', error);
   }
 }
 
@@ -453,7 +451,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    logger.error('Session clear error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Session clear error', error);
   }
 }

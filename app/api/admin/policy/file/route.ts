@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { completePolicy, configManager, isPolicyConflict } from '@/lib/admin/config-manager';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
 import { summarizePolicyChange } from '@/lib/admin/policy-diff';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import type { SettingsPolicy } from '@/lib/admin/types';
+import { internalServerError } from '@/lib/api/responses';
 
 /** Largest policy file an import accepts. */
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -85,7 +85,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Policy import error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Policy import error', error);
   }
 }

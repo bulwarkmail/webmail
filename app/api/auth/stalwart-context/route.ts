@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import { cookies } from 'next/headers';
 import { setStalwartAuthContext } from '@/lib/stalwart/auth-context';
@@ -20,6 +19,7 @@ import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/aut
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
+import { internalServerError } from '@/lib/api/responses';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -143,7 +143,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    logger.error('Failed to store Stalwart auth context', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Failed to store Stalwart auth context', error);
   }
 }

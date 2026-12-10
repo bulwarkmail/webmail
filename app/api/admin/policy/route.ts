@@ -3,7 +3,6 @@ import { completePolicy, configManager, isPolicyConflict } from '@/lib/admin/con
 import { cookies } from 'next/headers';
 import { requireAdminAuth, getClientIP, verifyCurrentAdminSession } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
 import { ADMIN_SESSION_COOKIE, POLICY_DOMAINS_HEADER, POLICY_SCOPE_HEADER, type SettingsPolicy } from '@/lib/admin/types';
 import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-details';
 import { bearerIdentity } from '@/lib/auth/bearer-identity';
@@ -14,7 +13,7 @@ import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { readJsonBody } from '@/lib/api/json-body';
-import { invalidJsonBody } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 /** The policy version as an HTTP entity tag. */
 function policyETag(version: string): string {
@@ -127,8 +126,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     // A Bearer token can't be checked without the shared store (its budget).
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
-    logger.error('Policy read error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Policy read error', error);
   }
 }
 
@@ -223,7 +221,6 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Policy update error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Policy update error', error);
   }
 }

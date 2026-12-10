@@ -17,7 +17,7 @@ import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@
 import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 import { readJsonBody } from '@/lib/api/json-body';
-import { invalidJsonBody } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * The shared store (#1066) can't be reached: the login limits can't be
@@ -344,8 +344,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (isStoreUnavailable(error)) return signInUnavailable();
-    logger.error('Admin login error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin login error', error);
   }
 }
 
@@ -396,8 +395,7 @@ export async function GET(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    logger.error('Admin status error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin status error', error);
   }
 }
 
@@ -429,7 +427,6 @@ export async function DELETE(request: NextRequest) {
     if (signedOut) await auditLog('admin.logout', {}, ip);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    logger.error('Admin logout error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin logout error', error);
   }
 }

@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { changeAdminPassword, isAdminPasswordConflict } from '@/lib/admin/password';
 import { requireAdminAuth, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { readJsonBody } from '@/lib/api/json-body';
-import { invalidJsonBody } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 /**
  * POST /api/admin/change-password - Change admin password
@@ -42,7 +41,6 @@ export async function POST(request: NextRequest) {
     if (isAdminPasswordConflict(error)) return NextResponse.json({ error: error.message }, { status: 409 });
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Admin change password error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin change password error', error);
   }
 }

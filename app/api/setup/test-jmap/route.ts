@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal } from '@/lib/setup/session';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
+import { readJsonBody } from '@/lib/api/json-body';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,18 +49,11 @@ async function probe(url: string, method: 'GET' | 'HEAD'): Promise<Response> {
  * Body: { url: string }
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
-  let body: { url?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  const body: { url?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const raw = typeof body?.url === 'string' ? body.url.trim() : '';
   if (!raw) {

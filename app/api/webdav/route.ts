@@ -7,6 +7,7 @@ import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import { UpstreamBodyTooLargeError, readBodyCapped, readTextCapped } from '@/lib/security/capped-body';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
+import { notAuthenticated } from '@/lib/api/responses';
 
 /** A PROPFIND listing of a folder with many thousand entries still fits. */
 const MAX_PROPFIND_RESPONSE_BYTES = 50 * 1024 * 1024;
@@ -69,9 +70,7 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
   try {
     const creds = await getStalwartCredentials(request);
-    if (!creds) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!creds) return notAuthenticated();
 
     const method = request.headers.get('X-WebDAV-Method')?.toUpperCase();
     if (!method || !ALLOWED_METHODS.has(method)) {

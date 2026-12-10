@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal } from '@/lib/setup/session';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { assertWritable } from '@/lib/admin/paths';
@@ -17,6 +15,7 @@ import { announceChange } from '@/lib/shared-store/changes';
 import { logger } from '@/lib/logger';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,10 +44,7 @@ const VALID_SLOTS = new Set([
  * assets after setup.
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
   try {
@@ -91,10 +87,7 @@ export async function POST(request: NextRequest) {
  * Body: { slot: string }
  */
 export async function DELETE(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
   try {

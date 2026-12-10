@@ -23,6 +23,8 @@ import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets/wipe-proof';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 const MAX_SECRET_LENGTH = 4096;
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -38,7 +40,7 @@ async function currentUser(request: NextRequest): Promise<CurrentUser | NextResp
     return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
   }
   const creds = await getStalwartCredentials(request);
-  if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!creds) return notAuthenticated();
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
 
@@ -95,12 +97,8 @@ export async function POST(request: NextRequest) {
   if (current instanceof NextResponse) return current;
   const { user } = current;
 
-  let body: Record<string, unknown>;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-  }
+  const body: Record<string, unknown> = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   const { pluginId, credentialId, label, username, secret } = body;
   if (typeof pluginId !== 'string' || !EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (typeof credentialId !== 'string' || !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');

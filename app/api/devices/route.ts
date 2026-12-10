@@ -7,6 +7,7 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
+import { notAuthenticated } from '@/lib/api/responses';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 2048;
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     }
 
     const creds = await getStalwartCredentials(request);
-    if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_STORE });
+    if (!creds) return notAuthenticated({ headers: NO_STORE });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
     const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');

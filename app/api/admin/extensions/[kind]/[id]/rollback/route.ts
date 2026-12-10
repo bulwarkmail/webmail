@@ -21,6 +21,7 @@ import {
   withSealedSettings,
   type Grants,
 } from '@/lib/admin/extension-grants';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * POST /api/admin/extensions/[kind]/[id]/rollback
@@ -58,7 +59,7 @@ export async function POST(
       if (refused) return refused;
     }
 
-    const body = await request.json().catch(() => ({}));
+    const body = (await readJsonBody(request)) ?? {};
     const version = typeof body?.version === 'string' ? body.version.trim() : '';
     if (!version || version.length > 64) {
       return NextResponse.json({ error: 'Missing version' }, { status: 400 });

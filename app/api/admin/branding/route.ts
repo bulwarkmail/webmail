@@ -9,7 +9,6 @@ import {
   type DomainBrandingEntry,
   type BrandingOverrideKey,
 } from '@/lib/admin/domain-branding';
-import { logger } from '@/lib/logger';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import {
   MAX_BRANDING_FILE_SIZE,
@@ -21,6 +20,8 @@ import {
   storeBrandingAsset,
 } from '@/lib/admin/branding-upload';
 import { announceChange } from '@/lib/shared-store/changes';
+import { internalServerError } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // The login background is a photo more often than not.
 const MAX_BACKGROUND_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -170,8 +171,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Branding upload error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Branding upload error', error);
   }
 }
 
@@ -193,7 +193,7 @@ export async function DELETE(request: NextRequest) {
     assertWritable('change branding');
 
     const ip = getClientIP(request);
-    const body = await request.json().catch(() => ({})) as { slot?: string; host?: string };
+    const body = ((await readJsonBody(request)) ?? {}) as { slot?: string; host?: string };
     const slot = body.slot;
     const rawHost = body.host ?? '';
 
@@ -223,7 +223,6 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Branding delete error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Branding delete error', error);
   }
 }

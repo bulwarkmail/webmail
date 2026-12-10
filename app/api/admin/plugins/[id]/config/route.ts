@@ -8,6 +8,8 @@ import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -50,9 +52,7 @@ export async function GET(
 
     if (!isAdmin) {
       const creds = await getStalwartCredentials(request);
-      if (!creds) {
-        return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-      }
+      if (!creds) return notAuthenticated();
     }
 
     const plugin = await resolvePlugin(id);
@@ -104,12 +104,8 @@ export async function PUT(
       return NextResponse.json({ error: 'Plugin not found' }, { status: 404 });
     }
 
-    let body: { key?: string; value?: unknown };
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-    }
+    const body: { key?: string; value?: unknown } = await readJsonBody(request);
+    if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
 
     if (!body.key || typeof body.key !== 'string') {
       return NextResponse.json({ error: 'key is required and must be a string' }, { status: 400 });
@@ -159,12 +155,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
     }
 
-    let body: { key?: string };
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-    }
+    const body: { key?: string } = await readJsonBody(request);
+    if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
 
     if (!body.key || typeof body.key !== 'string') {
       return NextResponse.json({ error: 'key is required' }, { status: 400 });

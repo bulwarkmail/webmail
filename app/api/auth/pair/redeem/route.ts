@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { redeemPairingCode } from '@/lib/auth/pairing-store';
 import { PAIR_TOKEN_PROXY_PATH, buildRedeemBundle } from '@/lib/auth/pair-bundle';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { internalServerError } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // Phone side of "Link mobile app". The app POSTs the code it scanned and gets
 // the sign-in the desktop's step-up minted for it (see /api/auth/pair/create):
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = (await readJsonBody(request)) ?? {};
     const pairingCode = body?.pairing_code;
     if (typeof pairingCode !== 'string' || !/^[0-9a-f]{64}$/.test(pairingCode)) {
       return NextResponse.json({ error: 'invalid_code' }, { status: 400, headers: NO_STORE });
@@ -45,7 +46,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // Nothing is redeemed without the shared store; the code stays valid.
     if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
-    logger.error('Pair redeem error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('Pair redeem error', error, { headers: NO_STORE });
   }
 }

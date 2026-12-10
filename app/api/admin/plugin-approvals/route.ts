@@ -7,6 +7,7 @@ import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * Admin-protected CRUD for the per-(pluginId, bundleHash) approval table.
@@ -40,9 +41,7 @@ export async function POST(request: NextRequest) {
     void result;
     const ip = getClientIP(request);
 
-    let body: unknown;
-    try { body = await request.json(); } catch { body = null; }
-    const b = (body ?? {}) as { pluginId?: unknown; bundleHash?: unknown; decision?: unknown };
+    const b = ((await readJsonBody(request)) ?? {}) as { pluginId?: unknown; bundleHash?: unknown; decision?: unknown };
     if (!isApprovalPluginId(b.pluginId) || !isApprovalBundleHash(b.bundleHash)) {
       return NextResponse.json({ error: 'invalid pluginId or bundleHash' }, { status: 400 });
     }

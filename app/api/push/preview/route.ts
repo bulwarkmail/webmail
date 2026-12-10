@@ -19,6 +19,7 @@ import { serverDevicePolicy } from '@/lib/admin/server-device-policy';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { NOTE_HEADER_PROPERTIES as H, mentionKeyword, parseMentions, stripAngles } from '@/lib/team-mailboxes/note-format';
+import { notAuthenticated } from '@/lib/api/responses';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -388,9 +389,7 @@ export async function GET(request: NextRequest) {
       authHeader = target.authHeader;
     } else {
       const creds = await getStalwartCredentials(request);
-      if (!creds) {
-        return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-      }
+      if (!creds) return notAuthenticated();
       target = await resolveDefaultTarget(creds, forwarded, basePath);
       if (!target) {
         return NextResponse.json({ error: 'JMAP session failed' }, { status: 502 });

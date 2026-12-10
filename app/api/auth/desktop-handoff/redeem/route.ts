@@ -22,6 +22,7 @@ import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // The desktop app's side of "Sign in with your browser", on an instance. The app's own
 // page posts the code its loopback listener received, with the PKCE verifier behind the
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     refund = await reserveHandoffRedeem(loginClientAddress(request));
     if (!refund) return answer('too_many_requests', 429);
 
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const code = body?.code;
     const verifier = body?.code_verifier;
     if (!isHandoffCode(code)) return answer('invalid_request', 400);

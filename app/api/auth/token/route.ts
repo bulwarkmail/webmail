@@ -53,6 +53,7 @@ import {
   writeCustomUpstream,
   type CustomUpstream,
 } from '@/lib/oauth/custom-upstream';
+import { internalServerError } from '@/lib/api/responses';
 
 function parseSlot(raw: string | null): number | null {
   if (raw === null) return null;
@@ -204,8 +205,7 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
-    logger.error('Token exchange error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Token exchange error', error);
   }
 }
 
@@ -432,7 +432,6 @@ export async function DELETE(request: NextRequest) {
     const endSessionUrl = await signOutSlot(cookieStore, getSlot(request), basePath, params.get('end_session') === 'true');
     return NextResponse.json({ ok: true, ...(endSessionUrl && { end_session_url: endSessionUrl }) });
   } catch (error) {
-    logger.error('Token revocation error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Token revocation error', error);
   }
 }

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import {
   isHandoffCode,
   isHandoffCodeVerifier,
@@ -11,6 +10,8 @@ import type { BudgetRefund } from '@/lib/auth/verify-budget';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { internalServerError } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // The mobile app's side of the browser sign-in hand-off. It POSTs the code
 // from its callback link with the PKCE verifier behind the challenge it sent
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'too_many_requests' }, { status: 429, headers: NO_STORE });
     }
 
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const code = body?.code;
     const verifier = body?.code_verifier;
     if (!isHandoffCode(code)) {
@@ -68,7 +69,6 @@ export async function POST(request: NextRequest) {
       if (refund) await refund();
       return storeUnavailableResponse(NO_STORE);
     }
-    logger.error('Mobile hand-off redeem error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('Mobile hand-off redeem error', error, { headers: NO_STORE });
   }
 }

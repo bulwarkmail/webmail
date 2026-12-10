@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { readFileEnv } from '@/lib/read-file-env';
@@ -27,6 +26,7 @@ import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -238,8 +238,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // The sign-in limit can't be counted without the shared store: refused.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
-    logger.error('TOTP login error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('TOTP login error', error);
   }
 }
 

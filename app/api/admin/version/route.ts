@@ -11,6 +11,7 @@ import {
 } from '@/lib/version-check';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * GET /api/admin/version
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireAdminAuth(req);
     if ('error' in auth) return auth.error;
 
-    const body = (await req.json().catch(() => null)) as { action?: string } | null;
+    const body = (await readJsonBody(req)) as { action?: string } | null;
     if (!body || body.action !== 'check-now') {
       return NextResponse.json({ error: 'unknown action' }, { status: 400 });
     }

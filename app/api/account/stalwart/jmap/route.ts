@@ -7,6 +7,7 @@ import { loginClientAddress } from '@/lib/auth/client-address';
 import { JmapRedirectError, fetchJmapSession, postJmap, rebaseApiUrl } from '@/lib/stalwart/jmap-api';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import { UpstreamBodyTooLargeError, readTextCapped } from '@/lib/security/capped-body';
+import { notAuthenticated } from '@/lib/api/responses';
 
 /** Large JMAP answers pass through (logs, principal lists); a server streaming without end does not. */
 const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
@@ -42,9 +43,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const creds = await getStalwartCredentials(request);
-    if (!creds) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!creds) return notAuthenticated();
 
     const body = await request.text();
 

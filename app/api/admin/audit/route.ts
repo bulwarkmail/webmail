@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth } from '@/lib/admin/session';
 import { readAuditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/audit - Get paginated audit log entries (admin-protected)
@@ -21,7 +21,6 @@ export async function GET(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    logger.error('Audit log read error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Audit log read error', error);
   }
 }

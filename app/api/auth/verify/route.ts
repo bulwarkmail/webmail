@@ -11,6 +11,7 @@ import { reserveVerifyProbe, type BudgetRefund } from '@/lib/auth/verify-budget'
 import { isStoreUnavailable } from '@/lib/auth/store-unavailable';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * Server-side credential pre-check for the login form (#969): a password
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const serverUrl = body?.serverUrl;
     const username = body?.username;
     const password = body?.password;
