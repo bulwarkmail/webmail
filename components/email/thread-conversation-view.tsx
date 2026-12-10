@@ -92,6 +92,7 @@ import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
+import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
 import { useRemoteContentBlockedByOrg, useRemoteContentChecks } from "@/hooks/use-third-party-mode";
@@ -754,6 +755,9 @@ export function ConversationEmailBody({
   const devices = useDevicePolicy(email);
   const downloadsOffRef = useRef(devices.noDownloads);
   downloadsOffRef.current = devices.noDownloads;
+  // The message for the download policy, read when a link in its body is clicked.
+  const emailRef = useRef(email);
+  emailRef.current = email;
   const watermark = useWatermarkText(email);
   const wopiStatus = useWopiStatus(true);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
@@ -798,7 +802,7 @@ export function ConversationEmailBody({
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
   const pluginBody = usePluginRenderedBody(email);
   // Inline cid: images as blob: URLs, the decrypted parts in place of the message's.
-  const { urls: cidBlobUrls } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
+  const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
   // reader-above-quote: the body the quote was collapsed in, once it is on screen.
@@ -1020,13 +1024,23 @@ export function ConversationEmailBody({
         const link = (ev.target as Element | null)?.closest?.('a[href], area[href]');
         if (!link) return;
         const href = link.getAttribute('href') || '';
-        if (!href || href.startsWith('#') || href.startsWith('blob:')) return;
+        if (!href || href.startsWith('#')) return;
         if (/^mailto:/i.test(href)) {
           if (requestInternalMailto(href)) ev.preventDefault();
           return;
         }
         ev.preventDefault();
         ev.stopPropagation();
+        // A link at a cid: part carries the blob: URL minted for it, in our
+        // origin: the attachment gate decides, and the download policy with it.
+        if (href.startsWith('blob:')) {
+          openCidPartLink(href, cidParts.get(href), {
+            preview: useSettingsStore.getState().mailAttachmentAction === 'preview',
+            downloadsOff: downloadsOffRef.current,
+            subject: emailRef.current,
+          });
+          return;
+        }
         if (!isOpenableLinkHref(href)) return;
         const plain = isPlainLinkClick(ev);
         void resolveExternalLink({ href, target: link.getAttribute('target') ?? undefined, emailId: email.id, text: linkText(link) })
@@ -1049,7 +1063,7 @@ export function ConversationEmailBody({
     } catch {
       // contentDocument may be inaccessible under stricter sandboxes; ignore.
     }
-  }, [t, isDark, ownDarkStyles, allowExternal, email.id, selectionMenu.openRef, reading.textFactor, reading.minFontSize, reading.overrideStyles, reading.fitWidth, reading.comfortableWidth, reading.pauseImages]);
+  }, [t, isDark, ownDarkStyles, allowExternal, email.id, cidParts, selectionMenu.openRef, reading.textFactor, reading.minFontSize, reading.overrideStyles, reading.fitWidth, reading.comfortableWidth, reading.pauseImages]);
 
   // Set the frame up once its document has parsed, as the reader does:
   // the load event also waits for every picture, and the links stay

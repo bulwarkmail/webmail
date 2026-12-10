@@ -7,21 +7,15 @@ import type { Attachment } from "@/lib/jmap/types";
 import { normalizeCid } from "@/lib/attachment-visibility";
 import { inertBlobType, toInertBlob } from "@/lib/file-preview";
 import { bytesToArrayBuffer, getAttachmentContentBytes } from "@/lib/decoded-attachment";
-
-/** The cid: part behind a blob: URL the body points at. */
-export interface CidPart {
-  name: string;
-  type?: string;
-  blob: Blob;
-}
+import type { CidPart } from "@/lib/cid-part-link";
 
 export interface CidBlobUrls {
   /** blob: URL per Content-ID (without brackets), for rewriteCidReferences. */
   urls: Record<string, string>;
   /**
    * blob: URL -> the part behind it, so a click on a link the body points at
-   * a part goes through the attachment preview/download gate instead of
-   * window.open() (GHSA-xvjh-v9c6-qcvc). The Map is never replaced: a frame's
+   * a part goes through the attachment preview/download gate (openCidPartLink)
+   * instead of window.open() (GHSA-xvjh-v9c6-qcvc). The Map is never replaced: a frame's
    * click handler, bound once per document, can hold it.
    */
   parts: ReadonlyMap<string, CidPart>;

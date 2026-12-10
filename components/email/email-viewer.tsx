@@ -149,6 +149,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
+import { openCidPartLink } from "@/lib/cid-part-link";
 import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
@@ -3644,22 +3645,14 @@ export function EmailViewer({
     });
   }, [email, isBodyLoading, effectiveEmailContent.isHtml, iframeReady, hasBlockedContent]);
 
-  // Open a blob: link the rendered body points at a cid: part. Mirrors the
-  // attachment-chip gate: inert previewable types open in a tab, everything
-  // else (and any blob: URL we did not mint) is downloaded under its part name.
-  const openCidPartLink = useCallback((href: string) => {
-    const part = cidBlobParts.get(href);
-    const opensPreview = !!part
-      && mailAttachmentActionRef.current === 'preview'
-      && isFilePreviewable(part.name, part.type)
-      && isMimeTypeSafeForInlinePreview(part.type);
-    if (opensPreview || (part && downloadsOffRef.current && isFilePreviewable(part.name, part.type) && isMimeTypeSafeForInlinePreview(part.type))) {
-      if (!openPreviewInNewWindow(href, guardEmailRef.current, part.blob)) {
-        setInAppPreview({ name: part.name, downloadName: part.name, blob: part.blob, contentType: part.type || part.blob.type });
-      }
-      return;
-    }
-    saveBlobAs(href, part?.name || 'download', { kind: 'attachment', subject: guardEmailRef.current });
+  // A blob: link the rendered body points at a cid: part (lib/cid-part-link.ts).
+  const openCidLink = useCallback((href: string) => {
+    openCidPartLink(href, cidBlobParts.get(href), {
+      preview: mailAttachmentActionRef.current === 'preview',
+      downloadsOff: downloadsOffRef.current,
+      subject: guardEmailRef.current,
+      showInApp: (part) => setInAppPreview({ name: part.name, downloadName: part.name, blob: part.blob, contentType: part.type || part.blob.type }),
+    });
   }, [cidBlobParts]);
 
   const handleIframeLoad = useCallback(() => {
@@ -3839,7 +3832,7 @@ export function EmailViewer({
           // preview/download gate as an attachment chip rather than
           // window.open() (GHSA-xvjh-v9c6-qcvc).
           if (href.startsWith('blob:')) {
-            openCidPartLink(href);
+            openCidLink(href);
             return;
           }
           // Only web links and external protocol handlers may be opened;
@@ -3882,7 +3875,7 @@ export function EmailViewer({
     } catch {
       // Cross-origin restrictions - iframe will still display content
     }
-  }, [recolorDark, emailHasNativeDarkMode, effectiveEmailContent.externalBlocked, email?.id, t, openCidPartLink, onBodySelection, selectionMenu.openRef, setBodyMention]);
+  }, [recolorDark, emailHasNativeDarkMode, effectiveEmailContent.externalBlocked, email?.id, t, openCidLink, onBodySelection, selectionMenu.openRef, setBodyMention]);
 
   // Wire up the iframe as soon as its sandboxed document has parsed, rather than
   // waiting for the iframe 'load' event. 'load' also waits on every subresource,
