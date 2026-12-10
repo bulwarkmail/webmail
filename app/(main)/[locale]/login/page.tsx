@@ -1645,7 +1645,7 @@ function LoginPageContent() {
   );
 
   const desktopPolicyAlert = desktopPolicyNotice && (
-    <p role="alert" data-testid="desktop-policy-notice" className="mt-2 text-sm text-warning leading-relaxed">
+    <p role="alert" data-testid="desktop-policy-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
       {desktopPolicyNotice}
     </p>
   );
@@ -2030,12 +2030,10 @@ function LoginPageContent() {
                   )}
                 </Button>
               ) : oauthDiscoveryDone ? (
-                <div className="p-3 rounded-md border border-warning/20 bg-warning/5 flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 self-center">
-                    <p className="text-sm text-warning leading-relaxed">
+                <div className="p-3 rounded-md border border-warning/30 bg-warning/5 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-foreground leading-snug">
                       {oauthIssuerMismatch ? t("error.oauth_issuer_mismatch") : t("error.oauth_discovery_failed")}
                     </p>
                   </div>
@@ -2045,7 +2043,7 @@ function LoginPageContent() {
                 <Block className="w-full h-10 rounded-md" />
               )}
               {desktopNotice && (
-                <p role="alert" data-testid="desktop-notice" className="mt-2 text-sm text-warning leading-relaxed">
+                <p role="alert" data-testid="desktop-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
                   {desktopNotice}
                 </p>
               )}
@@ -2413,17 +2411,15 @@ function LoginPageContent() {
 
               {desktopPolicyAlert}
               {desktopNotice && (
-                <p role="alert" data-testid="desktop-notice" className="mt-2 text-sm text-warning leading-relaxed">
+                <p role="alert" data-testid="desktop-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
                   {desktopNotice}
                 </p>
               )}
               {((serverOauthEnabled && oauthDiscoveryDone && !oauthMetadata) || liteOAuthFailed) && (
-                <div className="mt-2 p-3 rounded-md border border-warning/20 bg-warning/5 flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 self-center">
-                    <p className="text-sm text-warning leading-relaxed">
+                <div className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-foreground leading-snug">
                       {oauthIssuerMismatch && !liteOAuthFailed ? t("error.oauth_issuer_mismatch") : t("error.oauth_discovery_failed")}
                     </p>
                   </div>
