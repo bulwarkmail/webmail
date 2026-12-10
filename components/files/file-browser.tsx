@@ -4,8 +4,8 @@ import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } fr
 import { useTranslations } from "next-intl";
 import {
   Upload, FolderPlus, Download, Trash2, Pencil, Copy, Clipboard, Scissors, Info, Pin, PinOff,
-  FilePlus, CopyPlus, AlertCircle, FolderUp, Share2, SquarePen, Eye, FolderOpen,
-  RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus,
+  FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen, Folder,
+  RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -1042,7 +1042,7 @@ export function FileBrowser({
               <ContextMenuItem icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
             )}
             {isOfficeEditable?.(resource.name) && onEditFile && (
-              <ContextMenuItem icon={SquarePen} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+              <ContextMenuItem icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
             )}
             {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
             {!isPreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
@@ -1072,7 +1072,7 @@ export function FileBrowser({
         />
         {(canShare(resource) || (resource.isDirectory && !resource.isShared)) && <ContextMenuSeparator />}
         {canShare(resource) && (
-          <ContextMenuItem icon={Share2} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
+          <ContextMenuItem icon={Share} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
         )}
         {resource.isDirectory && !resource.isShared && (
           <ContextMenuItem
@@ -1082,7 +1082,7 @@ export function FileBrowser({
           />
         )}
         <ContextMenuSeparator />
-        <ContextMenuItem icon={Pencil} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); setRenameTarget(resource.name); }} />
+        <ContextMenuItem icon={CursorText} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); setRenameTarget(resource.name); }} />
         {!resource.isDirectory && !resource.isSymlink && (
           <ContextMenuItem icon={CopyPlus} label={t("duplicate")} onClick={() => { closeMenu(); void onDuplicate(resource.name); }} />
         )}
@@ -1649,7 +1649,7 @@ function SharedWithMe({ folders, pages, onOpen, iconOptions }: {
   return (
     <section aria-label={t("shared_with_me")} className="px-4 pt-5 pb-4">
       <h2 className="text-xs font-medium text-muted-foreground mb-2 px-0.5 flex items-center gap-1.5">
-        <Share2 className="w-3 h-3" />
+        <Share className="w-3 h-3" />
         {t("shared_with_me")}
       </h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
@@ -1661,7 +1661,7 @@ function SharedWithMe({ folders, pages, onOpen, iconOptions }: {
             title={folder.ownerName ? t("shared_by", { name: folder.ownerName }) : folder.name}
             className="flex items-center gap-2.5 h-12 px-3 rounded-lg border border-border hover:bg-muted/60 transition-colors text-start min-w-0"
           >
-            {iconOptions.showIcons && <FolderOpen className={cn("w-5 h-5 shrink-0", iconOptions.coloredIcons ? "text-primary" : "text-muted-foreground")} />}
+            {iconOptions.showIcons && <Folder className={cn("w-5 h-5 shrink-0", iconOptions.coloredIcons ? "text-primary" : "text-muted-foreground")} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{folder.name}</span>
               {folder.ownerName && <span className="block truncate text-xs text-muted-foreground">{folder.ownerName}</span>}

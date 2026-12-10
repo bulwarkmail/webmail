@@ -66,7 +66,7 @@ import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversation
 import { ConversationMessageMenu } from "./conversation-message-menu";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
-import { CloudUpload, FilePen } from "@/components/icons";
+import { CloudUpload } from "@/components/icons";
 import { SaveToFilesDialog, type SaveableAttachment } from "./save-to-files-dialog";
 import { usePolicyStore } from "@/stores/policy-store";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
@@ -1257,7 +1257,7 @@ export function ConversationEmailBody({
                       });
                     }}
                   >
-                    <FilePen className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                   </button>
                 )}
                 {canSaveToFiles && attachment.blobId && (

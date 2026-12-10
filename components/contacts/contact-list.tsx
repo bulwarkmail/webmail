@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, BookUser, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus } from "@/components/icons";
+import { Search, BookUser, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus, ArrowUpDown } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -577,7 +577,7 @@ export function ContactList({
             {/* Sort order (persisted setting, also on /settings/contacts) */}
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/50">
               <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                <ArrowDownAZ className="w-3.5 h-3.5" />
+                <ArrowUpDown className="w-3.5 h-3.5" />
                 {t("filters.sort_by")}
               </span>
               <ToggleChip

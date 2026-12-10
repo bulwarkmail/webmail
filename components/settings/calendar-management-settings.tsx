@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, Copy, Link, Upload, RefreshCw, Users, Bell, ArrowUp, ArrowDown, GripVertical, MoreVertical, Eye, EyeOff, TrashX, Rss } from '@/components/icons';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, Copy, Link, Upload, RefreshCw, Bell, ArrowUp, ArrowDown, GripVertical, MoreVertical, Eye, EyeOff, TrashX, Rss, Share } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { IconButton } from '@/components/ui/icon-button';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
@@ -783,7 +783,7 @@ export function CalendarManagementSettings() {
                         onClick={() => setSharingId(cal.id)}
                         className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md border border-border hover:bg-muted"
                       >
-                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Share className="w-3.5 h-3.5" aria-hidden="true" />
                         {tUx('share_open')}
                       </button>
                     )}
@@ -895,7 +895,7 @@ export function CalendarManagementSettings() {
                     title={label}
                     data-testid="calendar-shared-indicator"
                   >
-                    <Users className="w-3 h-3" aria-hidden="true" />
+                    <Share className="w-3 h-3" aria-hidden="true" />
                     <span aria-hidden="true">{shareCount}</span>
                     <span className="sr-only">{label}</span>
                   </span>

@@ -17,11 +17,9 @@ import {
   MoreHorizontal,
   Trash2,
   FolderPlus,
-  Pencil,
   RefreshCw,
   Upload,
   Download,
-  Users,
   EyeOff,
   Bell,
   BellOff,
@@ -29,7 +27,7 @@ import {
   ArrowUp,
   ArrowDown,
   Star,
-  StarOff, TrashX,
+  StarOff, TrashX, CursorText, Share,
 } from "@/components/icons";
 import { FolderRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
@@ -419,7 +417,7 @@ export function MailboxContextMenu({
       {/* The server's own folders can't be renamed or deleted: not shown greyed out. */}
       {!isSystem && (
         <ContextMenuItem
-          icon={Pencil}
+          icon={CursorText}
           label={t("rename")}
           onClick={() => handleAction(() => onRenameFolder?.(mailbox.id))}
           disabled={!onRenameFolder || !canRename || offline}
@@ -428,7 +426,7 @@ export function MailboxContextMenu({
       )}
       {onShareFolder && (
         <ContextMenuItem
-          icon={Users}
+          icon={Share}
           label={t("share")}
           onClick={() => handleAction(() => onShareFolder(mailbox.id))}
           disabled={!canShare || offline}

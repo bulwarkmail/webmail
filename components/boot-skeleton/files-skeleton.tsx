@@ -5,12 +5,11 @@ import {
   LayoutList,
   Menu,
   MoreVertical,
-  PanelRight,
   Plus,
   RefreshCw,
   Search,
   Trash2,
-  X, Files,
+  X, Files, Info,
 } from "@/components/icons";
 import { FILE_LIST_COLUMNS } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
@@ -219,7 +218,7 @@ function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
             </span>
           </span>
           <ToolIcon icon={RefreshCw} className="hidden md:grid" />
-          <ToolIcon icon={PanelRight} className="boot-files-details:bg-primary/10 boot-files-details:text-primary" />
+          <ToolIcon icon={Info} className="boot-files-details:bg-primary/10 boot-files-details:text-primary" />
           <PhoneActionsSkeleton className="flex desk:hidden" />
         </div>
       )}

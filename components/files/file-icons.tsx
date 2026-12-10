@@ -1,7 +1,7 @@
 import {
   File, Folder, Image as ImageIcon, FileText, FileAudio, FileVideo, FileArchive,
   FileSpreadsheet, Presentation, FileCode, Box, PenTool,
-  Terminal as TerminalIcon, Database, Type as TypeIcon, Link,
+  Terminal as TerminalIcon, Database, Type as TypeIcon, FileSymlink,
 } from "@/components/icons";
 
 // File types by extension and the icon for each, shared by the Files app
@@ -149,9 +149,9 @@ export function getFileIconByName(name: string, size: FileIconSize, colored = tr
  */
 export function getSymlinkIcon(size: FileIconSize, label: string) {
   return (
-    <Link className={`${ICON_SIZE_CLASSES[size]} shrink-0 text-muted-foreground`} aria-label={label}>
+    <FileSymlink className={`${ICON_SIZE_CLASSES[size]} shrink-0 text-muted-foreground`} aria-label={label}>
       <title>{label}</title>
-    </Link>
+    </FileSymlink>
   );
 }
 

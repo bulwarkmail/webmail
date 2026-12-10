@@ -31,14 +31,13 @@ import {
   PlayCircle,
   Loader2,
   NotebookPen,
-  Pencil,
   PenSquare,
   Plus,
   CalendarClock,
   BellOff,
   MoreHorizontal,
   MoreVertical,
-  Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail, FilePen, ShieldAlert, LabelImportant, Stack2,
+  Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail, FilePen, ShieldAlert, LabelImportant, Stack2, CursorText,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -3368,7 +3367,7 @@ function SidebarImpl({
               position={savedSearchMenu.contextMenu.position}
               onClose={savedSearchMenu.closeContextMenu}
             >
-              <ContextMenuItem icon={Pencil} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
+              <ContextMenuItem icon={CursorText} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
               <ContextMenuItem icon={Trash2} label={tSaved("delete")} destructive onClick={() => runSavedSearchAction("delete")} />
             </ContextMenu>
           </section>

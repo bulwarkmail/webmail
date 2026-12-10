@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Calendar, FileText, Folder, Loader2, UserPlus, X, Book } from "@/components/icons";
+import { Calendar, FileText, Folder, Loader2, X, Book, Share } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -190,7 +190,7 @@ export function DelegatesSettings() {
     <SettingsSection id="delegates" title={t("title")} description={t("description")} term="delegation">
       <div>
         <Button onClick={() => setDialog({ mode: "add" })} disabled={!targets} data-testid="delegates-give-access">
-          <UserPlus className="me-2 h-4 w-4" />
+          <Share className="me-2 h-4 w-4" />
           {t("give_access")}
         </Button>
       </div>

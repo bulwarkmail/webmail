@@ -4,8 +4,8 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Menu, ChevronRight, Search, X, ArrowUpDown, LayoutGrid, LayoutList,
-  PanelRight, Download, Trash2, Scissors, Copy, Pencil, Share2, Clipboard,
-  MoreHorizontal, FolderOpen, Folder, ArrowUp, ArrowDown, RefreshCw, RotateCcw, FolderInput, TrashX,
+  PanelRight, Download, Trash2, Scissors, Copy, Clipboard,
+  MoreHorizontal, FolderOpen, Folder, RefreshCw, RotateCcw, FolderInput, TrashX, Share, CursorText, SortAscending, SortDescending, Info,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -261,10 +261,10 @@ export function FilesHeader({
             <ToolButton icon={Download} label={t("download")} onClick={selection.onDownload} compact />
           )}
           {selection.canShare && (
-            <ToolButton icon={Share2} label={tMenu("files_share_button")} onClick={selection.onShare} compact />
+            <ToolButton icon={Share} label={tMenu("files_share_button")} onClick={selection.onShare} compact />
           )}
           {selection.canRename && (
-            <ToolButton icon={Pencil} label={t("rename")} onClick={selection.onRename} compact />
+            <ToolButton icon={CursorText} label={t("rename")} onClick={selection.onRename} compact />
           )}
           {selection.onMoveTo && (
             <ToolButton icon={FolderInput} label={t("move_to")} onClick={selection.onMoveTo} compact />
@@ -456,13 +456,13 @@ export function FilesHeader({
         ))}
         <ContextMenuSeparator />
         <SortItem
-          icon={ArrowUp}
+          icon={SortAscending}
           label={t("settings_ascending")}
           checked={sortDir === "asc"}
           onClick={() => { onSortChange(sortKey, "asc"); sortMenu.closeContextMenu(); }}
         />
         <SortItem
-          icon={ArrowDown}
+          icon={SortDescending}
           label={t("settings_descending")}
           checked={sortDir === "desc"}
           onClick={() => { onSortChange(sortKey, "desc"); sortMenu.closeContextMenu(); }}
@@ -499,7 +499,7 @@ function ToolButton({ icon: Icon, label, onClick, compact, destructive }: {
 function DetailsToggle({ showDetails, onToggle, label }: { showDetails: boolean; onToggle: () => void; label: string }) {
   return (
     <ToolbarButton label={label} active={showDetails} onClick={onToggle} aria-pressed={showDetails}>
-      <PanelRight />
+      <Info />
     </ToolbarButton>
   );
 }

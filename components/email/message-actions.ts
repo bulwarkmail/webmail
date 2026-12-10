@@ -36,7 +36,6 @@ import {
   Copy,
   Search,
   Pencil,
-  FilePen,
   Download,
   Save,
   Printer,
@@ -273,7 +272,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       }),
       // Sent mail: send it again, changed (#1781).
       ...(o.onEditAsNew && o.currentMailboxRole === "sent" && !isDraft
-        ? [item("edit_as_new", FilePen, t("edit_as_new"), o.onEditAsNew, { testId: "ctx-edit-as-new" })]
+        ? [item("edit_as_new", Pencil, t("edit_as_new"), o.onEditAsNew, { testId: "ctx-edit-as-new" })]
         : []),
       SEPARATOR,
     ];

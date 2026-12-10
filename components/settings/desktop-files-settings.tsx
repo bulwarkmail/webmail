@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  AlertCircle, AlertTriangle, ArrowDown, ArrowUp, FolderOpen, FolderSync, HelpCircle, Loader2, Trash2, type AppIcon, Files,
+  AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, Trash2, type AppIcon, Files, Upload, Download,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -523,8 +523,8 @@ function ActivityMark({ item }: { item: FilesSyncActivity }) {
   if (ERROR_KINDS.has(item.kind)) mark = { icon: AlertCircle, label: t("activity.mark_error"), className: "text-destructive" };
   else if (item.kind === "conflict") mark = { icon: AlertTriangle, label: t("activity.mark_conflict"), className: "text-amber-600 dark:text-amber-400" };
   else if (item.kind === "mass-delete") mark = { icon: HelpCircle, label: t("activity.mark_question"), className: "text-amber-600 dark:text-amber-400" };
-  else if (item.direction === "up") mark = { icon: ArrowUp, label: t("activity.to_files"), className: "text-muted-foreground" };
-  else if (item.direction === "down") mark = { icon: ArrowDown, label: t("activity.to_computer"), className: "text-muted-foreground" };
+  else if (item.direction === "up") mark = { icon: Upload, label: t("activity.to_files"), className: "text-muted-foreground" };
+  else if (item.direction === "down") mark = { icon: Download, label: t("activity.to_computer"), className: "text-muted-foreground" };
   if (!mark) return <span className="w-3.5 shrink-0" aria-hidden="true" />;
   const Icon = mark.icon;
   return (

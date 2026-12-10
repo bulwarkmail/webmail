@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, CheckCircle2, Clock, Cloud, CloudOff, FolderOpen, Pin, RefreshCw, type AppIcon } from "@/components/icons";
+import { AlertCircle, CheckCircle2, Clock, Cloud, FolderOpen, Pin, RefreshCw, type AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -91,7 +91,7 @@ export function KeepOnDeviceMenuItem({ nodeId, onRan, fallback }: { nodeId: stri
   if (!inDrive || !setKept) return <>{fallback}</>;
   return (
     <ContextMenuItem
-      icon={kept ? CloudOff : Pin}
+      icon={kept ? Cloud : Pin}
       label={kept ? t("free") : t("keep")}
       testId="files-sync-keep-on-device"
       onClick={() => {

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUp, ArrowDown, MoreVertical, Download, Share2, Star, Check, Minus } from "@/components/icons";
+import { MoreVertical, Download, Star, Check, Minus, SortAscending, SortDescending, Share } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-button";
 import type { FileResource } from "@/stores/file-store";
@@ -145,7 +145,7 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {
         className={cn("inline-flex items-center gap-1 hover:text-foreground transition-colors", active && "text-foreground")}
       >
         {label}
-        {active && (sortDir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
+        {active && (sortDir === "asc" ? <SortAscending className="w-3 h-3" /> : <SortDescending className="w-3 h-3" />)}
       </button>
     </div>
   );
@@ -305,7 +305,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
           <RowAction icon={Download} label={t("download")} onClick={() => handlers.onDownload?.(resource)} />
         )}
         {!touch && handlers.canShare(resource) && (
-          <RowAction icon={Share2} label={tMenu("files_share_button")} onClick={() => handlers.onShare(resource)} />
+          <RowAction icon={Share} label={tMenu("files_share_button")} onClick={() => handlers.onShare(resource)} />
         )}
         <IconButton
           data-item-action

@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import {
   X,
   Paperclip,
-  FilePen,
   Send,
   Save,
   Check,
@@ -43,10 +42,9 @@ import {
   CloudOff,
   Pencil,
   Eye,
-  UserPen,
   ArrowLeftRight,
   UserPlus,
-  Tag, WindowMinimize, Files,
+  Tag, WindowMinimize, Files, CursorText,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -6652,7 +6650,7 @@ export function EmailComposer({
                         aria-label={tRename('rename_named', { name: att.name })}
                         data-testid="composer-rename"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <CursorText className="w-3 h-3" />
                       </button>
                     )}
                     {!att.uploading && !att.error && composerEdits.canEditChip(att) && (
@@ -6664,7 +6662,7 @@ export function EmailComposer({
                         aria-label={tEdit('edit_named', { name: att.name })}
                         data-testid="composer-edit"
                       >
-                        <FilePen className="w-3 h-3" />
+                        <Pencil className="w-3 h-3" />
                       </button>
                     )}
                     <button
@@ -7194,9 +7192,9 @@ export function EmailComposer({
         return (
           <ContextMenu ref={attachmentMenu.menuRef} isOpen={attachmentMenu.contextMenu.isOpen} position={attachmentMenu.contextMenu.position} onClose={attachmentMenu.closeContextMenu}>
             {canPreviewChip(att) && <ContextMenuItem icon={Eye} label={tFiles('preview')} onClick={pick(() => setPreviewAttachment(att))} />}
-            {canRenameChip(att) && <ContextMenuItem icon={Pencil} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
+            {canRenameChip(att) && <ContextMenuItem icon={CursorText} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
             {canRenameChip(att) && composerEdits.canEditChip(att) && (
-              <ContextMenuItem icon={FilePen} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
+              <ContextMenuItem icon={Pencil} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
             )}
             <ContextMenuItem icon={X} label={att.uploading ? t('upload_cancel') : t('recipient_remove')} onClick={pick(() => removeAttachment(index))} />
           </ContextMenu>
@@ -8004,7 +8002,7 @@ export function RecipientChipInput({
             {!contextMenu.data.recipient.group && (
               <ContextMenuItem icon={Pencil} label={t('recipient_edit_email')} onClick={handleEditEmail} />
             )}
-            <ContextMenuItem icon={UserPen} label={t('recipient_edit_name')} onClick={handleEditName} />
+            <ContextMenuItem icon={Pencil} label={t('recipient_edit_name')} onClick={handleEditName} />
             <ContextMenuSeparator />
             {/* Moving between fields without dragging (WCAG 2.5.7). */}
             {(['to', 'cc', 'bcc'] as const).filter((target) => target !== field).map((target) => (

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { Loader2, UserPlus, Trash2, ChevronDown, Share2 } from "@/components/icons";
+import { Loader2, Trash2, ChevronDown, Share } from "@/components/icons";
 import { Dialog } from "@/components/ui/dialog";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Principal, PrincipalDirectoryStatus } from "@/lib/jmap/types";
@@ -149,7 +149,7 @@ export function ShareCollectionDialog({
       isOpen
       onClose={onClose}
       title={t("title", { name: collectionName })}
-      icon={<Share2 className="w-5 h-5 text-primary shrink-0 mt-1" />}
+      icon={<Share className="w-5 h-5 text-primary shrink-0 mt-1" />}
       size="lg"
       footer={<Button onClick={onClose}>{tCommon("close")}</Button>}
     >
@@ -233,7 +233,7 @@ export function ShareCollectionDialog({
               onClick={() => setShowAdd(true)}
               className="w-full"
             >
-              <UserPlus className="w-4 h-4 me-2" />
+              <Share className="w-4 h-4 me-2" />
               {t("add_person")}
             </Button>
           )}

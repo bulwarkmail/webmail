@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, Eye, AlertTriangle,
+  Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, AlertTriangle,
   ArrowUpCircle, ExternalLink, RefreshCw, Ban, ShieldAlert, Info, Upload,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -942,7 +942,7 @@ function ExtensionCard({
             )}
           </div>
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-            <Eye className="w-3 h-3" />
+            <Info className="w-3 h-3" />
             Details
           </span>
         </div>

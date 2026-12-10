@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { BookUser, Building2, User, Users, Plus, Share2, Book, BookPlus, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus } from "@/components/icons";
+import { BookUser, Building2, User, Users, Plus, Book, BookPlus, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
@@ -397,7 +397,7 @@ export function ContactsSidebar({
                     {sharedGroups.map((sg) => (
                       <div key={`${group.key}-shared-${sg.label}`} className="mt-1">
                         <div className="px-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
-                          <Share2 className="w-3 h-3" />
+                          <Share className="w-3 h-3" />
                           {sg.label}
                         </div>
                         {sg.books.map((book) => (
@@ -573,7 +573,7 @@ export function ContactsSidebar({
                 ) : (
                   <ChevronDown className="w-3 h-3 text-muted-foreground" />
                 )}
-                <Share2 className="w-3 h-3 text-muted-foreground" />
+                <Share className="w-3 h-3 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground truncate">
                   {t("address_books.shared_prefix", { name: group.accountName })}
                 </span>
@@ -634,7 +634,7 @@ export function ContactsSidebar({
             )}
             {canRename && (
               <ContextMenuItem
-                icon={Pencil}
+                icon={CursorText}
                 label={t("address_books.rename")}
                 onClick={() => {
                   closeBookContextMenu();
@@ -644,7 +644,7 @@ export function ContactsSidebar({
             )}
             {canShare && (
               <ContextMenuItem
-                icon={Users}
+                icon={Share}
                 label={t("address_books.share")}
                 onClick={() => {
                   closeBookContextMenu();
@@ -688,7 +688,7 @@ export function ContactsSidebar({
         >
           {onRenameKeyword && (
             <ContextMenuItem
-              icon={Pencil}
+              icon={CursorText}
               label={t("rename_category")}
               onClick={() => {
                 const kw = keywordContextMenu.data!;

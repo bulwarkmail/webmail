@@ -9,13 +9,13 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import {
-  Plus, Pencil, Trash2, Check, X, FolderPlus, Folder,
+  Plus, Trash2, Check, X, FolderPlus, Folder,
   Inbox, Send, FileText, Trash, ShieldAlert, Archive,
   Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
   Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
   NotebookPen, CalendarClock, CheckSquare, Square,
   MoreVertical, Palette, ListOrdered, EyeOff,
-  type AppIcon, AlarmSnooze, FilePen, LabelImportant,
+  type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText,
 } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -781,7 +781,7 @@ export function FolderSettings() {
                 onClick={() => startEdit(mb)}
                 className="text-muted-foreground"
               >
-                <Pencil />
+                <CursorText />
               </IconButton>
             )}
             {!mb.myRights?.mayRename && actionColumns.rename && <span aria-hidden className="w-8 flex-shrink-0" />}
@@ -838,7 +838,7 @@ export function FolderSettings() {
           <ContextMenuItem icon={FolderPlus} label={t('create_subfolder')} onClick={run(() => startCreateSubfolder(mb.id))} />
         )}
         {mb.myRights?.mayRename && (
-          <ContextMenuItem icon={Pencil} label={t('rename')} onClick={run(() => startEdit(mb))} />
+          <ContextMenuItem icon={CursorText} label={t('rename')} onClick={run(() => startEdit(mb))} />
         )}
         {folderIconsAllowed && (
           <ContextMenuItem icon={Palette} label={t('change_icon')} onClick={run(() => setIconPickerId(mb.id))} />

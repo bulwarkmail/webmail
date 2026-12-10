@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Plus, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput, Files, History,
+  Upload, FolderUp, FolderPlus, FilePlus, Trash2, Download, Eye, X, FolderInput, Files, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
 import { IconButton } from "@/components/ui/icon-button";
@@ -393,7 +393,7 @@ export function FilesSidebar({
 
         {(sharedFolders.length > 0 || sharedPages.length > 0) && (
           <div className="mt-3">
-            {sectionHeader("shared", t("shared_with_me"), <Share2 className="w-3 h-3 text-muted-foreground" />)}
+            {sectionHeader("shared", t("shared_with_me"), <Share className="w-3 h-3 text-muted-foreground" />)}
             {!collapsed.shared && (
             <div role="list" aria-label={t("shared_with_me")}>
             {sharedFolders.map((folder) => renderFolder(folder, "/", 1))}
@@ -492,7 +492,7 @@ export function FilesSidebar({
                   Details act on the list and are left out here (R6). */}
               {(!folder.isShared || canShare(folder)) && <ContextMenuSeparator />}
               {canShare(folder) && (
-                <ContextMenuItem icon={Share2} label={tMenu("files_share")} onClick={() => run(() => onShare(folder))} />
+                <ContextMenuItem icon={Share} label={tMenu("files_share")} onClick={() => run(() => onShare(folder))} />
               )}
               {!folder.isShared && (
                 <ContextMenuItem
@@ -503,7 +503,7 @@ export function FilesSidebar({
               )}
               <ContextMenuSeparator />
               {mayRename && (
-                <ContextMenuItem icon={Pencil} label={t("rename")} onClick={() => run(() => onRenameFolder(folder))} />
+                <ContextMenuItem icon={CursorText} label={t("rename")} onClick={() => run(() => onRenameFolder(folder))} />
               )}
               {onMoveFolder && !folder.isShared && mayRename && (
                 <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => run(() => onMoveFolder(folder))} />
@@ -528,7 +528,7 @@ export function FilesSidebar({
         {menuTarget?.kind === "recent" && (
           <>
             <ContextMenuItem icon={Eye} label={t("open")} onClick={() => run(() => onOpenRecent(menuTarget.id))} />
-            <ContextMenuItem icon={FolderSearch} label={t("show_in_folder")} onClick={() => run(() => onRevealRecent(menuTarget.id))} />
+            <ContextMenuItem icon={FolderOpen} label={t("show_in_folder")} onClick={() => run(() => onRevealRecent(menuTarget.id))} />
             {onDownloadRecent && (
               <ContextMenuItem icon={Download} label={t("download")} onClick={() => run(() => onDownloadRecent(menuTarget.id))} />
             )}

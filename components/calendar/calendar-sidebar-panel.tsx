@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX } from "@/components/icons";
+import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, RefreshCw, Star, Trash2, Cake, User, Plus, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX, Share, CursorText } from "@/components/icons";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
@@ -417,7 +417,7 @@ export function CalendarSidebarPanel({
             const label = sharedWithLabel(cal);
             return (
               <span className="flex-shrink-0 flex items-center" title={label} data-testid="calendar-shared-indicator">
-                <Users className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
+                <Share className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
                 <span className="sr-only">{label}</span>
               </span>
             );
@@ -505,14 +505,14 @@ export function CalendarSidebarPanel({
         )}
         {canRename && (
           <ContextMenuItem
-            icon={Pencil}
+            icon={CursorText}
             label={tUx('rename_calendar')}
             onClick={() => { closeContextMenu(); setRenaming(cal); }}
           />
         )}
         {canShare && (
           <ContextMenuItem
-            icon={Share2}
+            icon={Share}
             label={tMgmt('share')}
             onClick={() => { closeContextMenu(); onShareCalendar(cal); }}
           />
