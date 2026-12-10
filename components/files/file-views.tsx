@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { MoreVertical, Download, Star, Check, Minus, SortAscending, SortDescending, Share } from "@/components/icons";
+import { MoreVertical, Download, Star, SortAscending, SortDescending, Share } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-button";
 import type { FileResource } from "@/stores/file-store";
@@ -12,7 +12,7 @@ import {
 } from "@/components/files/file-item-parts";
 import { FilesSyncBadge } from "@/components/files-sync/files-sync-item";
 import type { SortDir, SortKey } from "@/components/files/files-header";
-import { TOUCH_HIT_AREA } from "@/components/ui/button";
+import { SelectBox } from "@/components/ui/select-box";
 import { FILE_LIST_COLUMNS } from "./file-list-layout";
 
 export interface FileItemHandlers {
@@ -94,38 +94,6 @@ function useTouchPress(touch: boolean, selecting: boolean, resource: FileResourc
     // A long press also fires contextmenu on Android; it already selected.
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
-}
-
-function SelectBox({ checked, mixed = false, visible, onToggle, label }: {
-  checked: boolean;
-  /** Some but not all items selected (the header box). */
-  mixed?: boolean;
-  visible: boolean;
-  onToggle: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={mixed ? "mixed" : checked}
-      aria-label={label}
-      data-item-action
-      onClick={(e) => { e.stopPropagation(); onToggle(); }}
-      onDoubleClick={(e) => e.stopPropagation()}
-      className={cn(
-        "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-opacity",
-        // A 44px hit area on touch, as every Button has (R1).
-        TOUCH_HIT_AREA,
-        checked || mixed ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
-        // Shown on hover, and also when the keyboard is in the item or on a
-        // touch screen, where there is no hover (WCAG 2.4.7).
-        visible || checked || mixed ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-      )}
-    >
-      {checked ? <Check className="w-3 h-3" strokeWidth={3} /> : mixed && <Minus className="w-3 h-3" strokeWidth={3} />}
-    </button>
-  );
 }
 
 function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {

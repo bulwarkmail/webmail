@@ -4879,7 +4879,6 @@
     "bulk": {
       "selected": "Atlasīts {count, plural, one {1 kontakts} other {# kontakti}}",
       "select_all": "Atlasīt visus",
-      "delete": "Dzēst",
       "delete_confirm": "Vai dzēst {count, plural, one {1 kontaktu} other {# kontaktus}}?",
       "deleted": "Izdzēsts {count, plural, one {1 kontakts} other {# kontakti}}",
       "add_to_group": "Pievienot grupai",
@@ -4888,7 +4887,6 @@
       "adding_contacts": "Pievieno {count, plural, one {1 kontaktu} other {# kontaktus}}",
       "moving_contacts": "Pārvieto {count, plural, one {1 kontaktu} other {# kontaktus}}",
       "added_to_group": "Kontakti pievienoti grupai",
-      "export": "Eksportēt",
       "clear": "Notīrīt atlasi"
     },
     "toast": {

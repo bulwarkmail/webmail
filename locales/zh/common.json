@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, one {已选择 1 项} other {已选择 # 项}}",
       "select_all": "全选",
-      "delete": "删除",
       "delete_confirm": "删除{count, plural, one {1 位联系人} other {# 位联系人}}？",
       "deleted": "{count, plural, one {已删除 1 位联系人} other {已删除 # 位联系人}}",
       "add_to_group": "添加到群组",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "正在添加{count, plural, one {1 位联系人} other {# 位联系人}}",
       "moving_contacts": "正在移动{count, plural, one {1 位联系人} other {# 位联系人}}",
       "added_to_group": "联系人已添加至群组",
-      "export": "导出",
       "clear": "清除选择"
     },
     "toast": {

@@ -6,7 +6,7 @@ import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "rea
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { ArrowLeft, UsersGroup, Plus, UserPlus, Upload, Book, Printer, Merge, UsersPlus, Lock } from "@/components/icons";
+import { ArrowLeft, UsersGroup, Plus, UserPlus, Upload, Book, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -27,7 +27,10 @@ import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/co
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { exportContacts, useContactExportBusy } from "@/components/contacts/contact-export";
-import { ContactSelectionView, selectionRecipients } from "@/components/contacts/contact-selection-view";
+import { ContactSelectionView, contactAsPerson, selectionRecipients } from "@/components/contacts/contact-selection-view";
+import { SelectionBar, type SelectionAction } from "@/components/ui/selection-pane";
+import { isAppShortcutBlocked } from "@/lib/keyboard";
+import { PluginActions } from "@/components/plugins/plugin-actions";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { AppSidePanelPhoneButton, useAppSidePanel } from "@/components/plugins/app-side-panel";
 import { contactToView } from "@/lib/plugin-projection";
@@ -118,6 +121,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   const tShell = useTranslations("shell");
   const tMerge = useTranslations("ux_pim_cimport");
   const tPc = useTranslations("ux_p3_pim_pc");
+  const tMenu = useTranslations("menuAudit");
   const tRouting = useTranslations("account_routing");
   const exportBusy = useContactExportBusy();
   useDocumentTitle(tSidebar("contacts"));
@@ -189,6 +193,18 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   // Who a new group starts with: the selection when it came from "Add to group".
   const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>([]);
   const [directorySelection, setDirectorySelection] = useState<Set<string>>(() => new Set());
+  // Escape clears the directory's ticks, as it does the contacts' (the pane says so).
+  const hasDirectorySelection = directorySelection.size > 0;
+  useEffect(() => {
+    if (!hasDirectorySelection) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || isAppShortcutBlocked(e)) return;
+      e.preventDefault();
+      setDirectorySelection(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasDirectorySelection]);
   const [openDirectoryKey, setOpenDirectoryKey] = useState<string | null>(null);
   const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
   const directoryStatus = useContactStore((s) => s.directoryStatus);
@@ -1116,9 +1132,50 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
       : <ContactsSkeleton label={skeleton.label} labels={skeleton.labels} />;
   }
 
+  // The ticked contacts and what can be done with all of them: one list for the
+  // side pane and, on a phone, the bar at the foot of the list.
+  const chosenContacts = selectedContactIds.size > 0 ? contacts.filter((c) => selectedContactIds.has(c.id)) : [];
+  const chosenAllReadOnly = chosenContacts.length > 0 && chosenContacts.every(isContactReadOnly);
+  const contactSelectionPrimary: SelectionAction = {
+    key: "send",
+    label: t("context_menu.send_email"),
+    icon: Mail,
+    onClick: handleBulkCompose,
+    disabled: !chosenContacts.some((c) => !!getContactPrimaryEmail(c).trim()),
+    testId: "contact-selection-send",
+  };
+  const contactSelectionActions: SelectionAction[] = [
+    { key: "group", label: tMenu("contacts_bulk_add_to_group"), icon: UsersPlus, onClick: guard(handleBulkAddToGroup), testId: "contact-selection-group" },
+    ...(canMoveContacts && !chosenAllReadOnly ? [{ key: "move", label: t("address_books.move_title"), icon: FolderInput, onClick: () => handleMoveContacts(chosenContacts.map((c) => c.id)), testId: "contact-selection-move" }] : []),
+    ...(mergeable(chosenContacts) ? [{ key: "merge", label: tMerge("merge_selected"), icon: Merge, onClick: handleBulkMerge, testId: "contact-selection-merge" }] : []),
+    { key: "export", label: t("context_menu.export_vcard"), icon: Download, onClick: () => { void handleBulkExport(); }, busy: exportBusy, testId: "contact-selection-export" },
+    ...(!chosenAllReadOnly ? [{ key: "delete", label: t("context_menu.delete"), icon: Trash2, onClick: () => { void handleBulkDelete(); }, destructive: true, shortcut: "Del", keyshortcuts: "Delete", testId: "contact-selection-delete" }] : []),
+  ];
+  const contactPluginContext = { contactIds: chosenContacts.map((c) => c.id) };
+  // Ticked entries of the directory: read-only, so writing to them is all there is.
+  const chosenDirectory = directorySelection.size > 0 ? directoryPrincipals.filter((e) => directorySelection.has(directoryKey(e))) : [];
+  const directorySelectionPrimary: SelectionAction = {
+    key: "send",
+    label: t("directory.write_email"),
+    icon: Mail,
+    onClick: () => handleComposeDirectory(chosenDirectory),
+    testId: "directory-selection-send",
+  };
+  const clearDirectorySelection = () => setDirectorySelection(new Set());
+
   const renderRightPanel = () => {
-    // The directory is read-only: its panel shows the open entry whatever the view.
+    // The directory is read-only: its panel shows the ticked entries, else the open one.
     if (activeCategory === "directory") {
+      if (chosenDirectory.length > 0 && !isMobile) {
+        return (
+          <ContactSelectionView
+            people={chosenDirectory.map((e) => ({ key: directoryKey(e), name: e.name, email: e.email }))}
+            primary={directorySelectionPrimary}
+            actions={[]}
+            onClear={clearDirectorySelection}
+          />
+        );
+      }
       return (
         <DirectoryEntryDetail
           entry={directoryPrincipals.find((e) => directoryKey(e) === openDirectoryKey) ?? null}
@@ -1129,23 +1186,16 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
       );
     }
     // Ticked contacts: what can be done with them, not the one that was open (pim-p3-7).
-    if (selectedContactIds.size > 0 && !isMobile && (view === "detail" || view === "list")) {
-      const chosen = contacts.filter((c) => selectedContactIds.has(c.id));
-      if (chosen.length > 0) {
-        return (
-          <ContactSelectionView
-            contacts={chosen}
-            onSendEmail={handleBulkCompose}
-            onAddToGroup={guard(handleBulkAddToGroup)}
-            onMoveTo={canMoveContacts ? () => handleMoveContacts(chosen.map((c) => c.id)) : undefined}
-            onMerge={handleBulkMerge}
-            onExport={() => { void handleBulkExport(); }}
-            onDelete={() => { void handleBulkDelete(); }}
-            onClear={clearSelection}
-            exporting={exportBusy}
-          />
-        );
-      }
+    if (chosenContacts.length > 0 && !isMobile && (view === "detail" || view === "list")) {
+      return (
+        <ContactSelectionView
+          people={chosenContacts.map(contactAsPerson)}
+          primary={contactSelectionPrimary}
+          actions={contactSelectionActions}
+          extra={<PluginActions surface="contact-list-actions" variant="rows" context={contactPluginContext} />}
+          onClear={clearSelection}
+        />
+      );
     }
     switch (view) {
       case "create":
@@ -1532,21 +1582,14 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                       onMenuClick={isNarrow ? () => setNarrowSidebarOpen(true) : undefined}
                       className="flex-1"
                     />
-                    {directorySelection.size > 0 && (
-                      <div className="flex items-center gap-2 px-3 py-2 border-t border-border">
-                        <span className="text-xs text-muted-foreground me-auto tabular-nums">
-                          {t("directory.selected_count", { count: directorySelection.size })}
-                        </span>
-                        <Button size="sm" variant="ghost" onClick={() => setDirectorySelection(new Set())}>
-                          {t("bulk.clear")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleComposeDirectory(directoryPrincipals.filter((e) => directorySelection.has(directoryKey(e))))}
-                        >
-                          {t("directory.write_email")}
-                        </Button>
-                      </div>
+                    {isMobile && chosenDirectory.length > 0 && (
+                      <SelectionBar
+                        testId="directory-selection-bar"
+                        count={t("directory.selected_count", { count: chosenDirectory.length })}
+                        primary={directorySelectionPrimary}
+                        actions={[]}
+                        onClear={clearDirectorySelection}
+                      />
                     )}
                   </>
                 ) : (
@@ -1559,7 +1602,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                   onSearchChange={setSearchQuery}
                   onSelectContact={guard(handleSelectContact)}
                   onCreateNew={guard(handleCreateNew)}
-                  className="flex-1"
+                  className="flex-1 min-h-0"
                   selectedContactIds={selectedContactIds}
                   onToggleSelection={toggleContactSelection}
                   onSelectRangeContacts={selectRangeContacts}
@@ -1604,6 +1647,17 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                   onPrint={printOff ? undefined : () => { void requestPrint({ kind: "contact-list" }); }}
                   printTitle={printContent?.kind === "list" ? listTitle : null}
                 />
+                )}
+                {/* A phone has no side pane: the selection's actions are at the foot of the list. */}
+                {isMobile && activeCategory !== "directory" && chosenContacts.length > 0 && (
+                  <SelectionBar
+                    testId="contact-selection-bar"
+                    count={t("bulk.selected", { count: chosenContacts.length })}
+                    primary={contactSelectionPrimary}
+                    actions={contactSelectionActions}
+                    extraMenu={(close) => <PluginActions surface="contact-list-actions" variant="menu" context={contactPluginContext} onRan={close} />}
+                    onClear={clearSelection}
+                  />
                 )}
                 {/* The phone's create button, as in Mail and Files (R7). */}
                 {isMobile && activeCategory !== "directory" && selectedContactIds.size === 0 && (

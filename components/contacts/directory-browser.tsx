@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, RefreshCw, Loader2, Lock, AlertCircle, CheckSquare, Square, ChevronLeft, ChevronRight, Menu, UsersGroup, MapPin, Box, Printer, Building } from "@/components/icons";
+import { Search, RefreshCw, Loader2, Lock, AlertCircle, ChevronLeft, ChevronRight, Menu, UsersGroup, MapPin, Box, Printer, Building } from "@/components/icons";
+import { SelectBox } from "@/components/ui/select-box";
 import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -176,14 +177,15 @@ export function DirectoryBrowser({
               <Menu />
             </ToolbarButton>
           )}
-          <ToolbarButton
-            label={pageAllSelected ? t("deselect_page") : t("select_page")}
-            onClick={togglePage}
-            disabled={pageEntries.length === 0}
-            active={selected.size > 0}
-          >
-            {pageAllSelected ? <CheckSquare /> : <Square />}
-          </ToolbarButton>
+          <span className="flex w-6 shrink-0 justify-center">
+            <SelectBox
+              checked={pageAllSelected}
+              mixed={!pageAllSelected && pageEntries.some((e) => selected.has(directoryKey(e)))}
+              visible
+              onToggle={togglePage}
+              label={pageAllSelected ? t("deselect_page") : t("select_page")}
+            />
+          </span>
           <ToolbarSearch
             ref={searchRef}
             className="flex-1"
@@ -260,16 +262,12 @@ export function DirectoryBrowser({
                 checked && activeKey !== key && "bg-selection/60",
               )}
             >
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={checked}
-                aria-label={t("select_entry", { name: entry.name })}
-                onClick={(e) => { e.stopPropagation(); toggle(entry); }}
-                className={cn("p-1 rounded flex-shrink-0 hover:bg-muted/50", checked ? "text-primary" : "text-muted-foreground")}
-              >
-                {checked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
-              </button>
+              <SelectBox
+                checked={checked}
+                visible
+                onToggle={() => toggle(entry)}
+                label={t("select_entry", { name: entry.name })}
+              />
               <Avatar name={entry.name} email={entry.email} size="sm" className="flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-sm font-medium">

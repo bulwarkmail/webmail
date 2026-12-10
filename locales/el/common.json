@@ -4901,7 +4901,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 επιλεγμένη} other {# επιλεγμένες}}",
       "select_all": "Επιλογή όλων",
-      "delete": "Διαγραφή",
       "delete_confirm": "Διαγραφή {count, plural, one {1 επαφής} other {# επαφών}};",
       "deleted": "{count, plural, one {Διαγράφηκε 1 επαφή} other {Διαγράφηκαν # επαφές}}",
       "add_to_group": "Προσθήκη στην ομάδα",
@@ -4910,7 +4909,6 @@
       "adding_contacts": "Προσθήκη {count, plural, one {1 επαφής} other {# επαφών}}",
       "moving_contacts": "Μετακίνηση {count, plural, one {1 επαφής} other {# επαφών}}",
       "added_to_group": "Οι επαφές προστέθηκαν στην ομάδα",
-      "export": "Εξαγωγή",
       "clear": "Εκκαθάριση επιλογής"
     },
     "toast": {

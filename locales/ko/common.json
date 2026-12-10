@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count}개 선택됨",
       "select_all": "모두 선택",
-      "delete": "삭제",
       "delete_confirm": "선택한 {count}개의 연락처를 삭제할까요?",
       "deleted": "{count}개의 연락처가 삭제되었어요",
       "add_to_group": "그룹에 추가",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "{count}개의 연락처를 추가하는 중...",
       "moving_contacts": "연락처 {count}개 이동",
       "added_to_group": "연락처가 그룹에 추가되었어요",
-      "export": "내보내기",
       "clear": "선택 취소"
     },
     "toast": {

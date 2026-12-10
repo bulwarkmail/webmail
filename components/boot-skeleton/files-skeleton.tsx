@@ -13,7 +13,7 @@ import {
 } from "@/components/icons";
 import { FILE_LIST_COLUMNS } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
+import { Bar, Block, Circle, repeat, textWidth, SELECT_BOX } from "./kit";
 import { MV_CARD_ROW } from "./contacts-skeleton";
 import { AppShellSkeleton, type RailLabels } from "./shell";
 import { PhoneActionsSkeleton, SearchFieldSkeleton, ToolIcon } from "./toolbar-skeleton";
@@ -26,8 +26,6 @@ export interface FilesSkeletonProps {
 }
 
 const SIDEBAR_ROW = { paddingBlock: "var(--density-sidebar-py, 4px)", paddingInlineStart: "12px" } as const;
-/** An unticked SelectBox (file-views.tsx). */
-const SELECT_BOX = "block w-4 h-4 shrink-0 rounded border border-muted-foreground/50 bg-background";
 /** A row's or tile's ⋮ button (IconButton icon-sm). */
 function MoreButton({ className }: { className?: string }) {
   return (

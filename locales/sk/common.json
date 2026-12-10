@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 vybraný} other {# vybraných}}",
       "select_all": "Vybrať všetko",
-      "delete": "Odstrániť",
       "delete_confirm": "Odstrániť {count, plural, one {1 kontakt} other {# kontaktov}}?",
       "deleted": "{count, plural, one {Odstránený 1 kontakt} other {Odstránených # kontaktov}}",
       "add_to_group": "Pridať do skupiny",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "Pridávanie {count, plural, one {1 kontaktu} other {# kontaktov}}",
       "moving_contacts": "Presúvanie {count, plural, one {1 kontaktu} other {# kontaktov}}",
       "added_to_group": "Kontakty boli pridané do skupiny",
-      "export": "Exportovať",
       "clear": "Zrušiť výber"
     },
     "toast": {

@@ -4897,7 +4897,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 vald} other {# valde}}",
       "select_all": "Vel alle",
-      "delete": "Slett",
       "delete_confirm": "Slette {count, plural, one {1 kontakt} other {# kontaktar}}?",
       "deleted": "{count, plural, one {1 kontakt sletta} other {# kontaktar sletta}}",
       "add_to_group": "Legg til i gruppe",
@@ -4906,7 +4905,6 @@
       "adding_contacts": "Legg til {count, plural, one {1 kontakt} other {# kontaktar}}",
       "moving_contacts": "Flyttar {count, plural, one {1 kontakt} other {# kontaktar}}",
       "added_to_group": "Kontaktar lagde til i gruppa",
-      "export": "Eksporter",
       "clear": "Fjern val"
     },
     "toast": {

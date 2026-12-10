@@ -4733,7 +4733,6 @@
     "bulk": {
       "selected": "{count, plural, one {נבחר אחד} other {נבחרו #}}",
       "select_all": "בחר הכל",
-      "delete": "לִמְחוֹק",
       "delete_confirm": "למחוק {count, plural, one {איש קשר אחד} other {# אנשי קשר}}?",
       "deleted": "{count, plural, one {נמחק איש קשר אחד} other {נמחקו # אנשי קשר}}",
       "add_to_group": "הוסף לקבוצה",
@@ -4742,7 +4741,6 @@
       "adding_contacts": "מוסיף {count, plural, one {איש קשר אחד} other {# אנשי קשר}}",
       "moving_contacts": "מעביר {count, plural, one {איש קשר אחד} other {# אנשי קשר}}",
       "added_to_group": "אנשי קשר נוספו לקבוצה",
-      "export": "ייצוא",
       "clear": "נקה בחירה"
     },
     "toast": {

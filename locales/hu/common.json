@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 kijelölve} other {# kijelölve}}",
       "select_all": "Összes kijelölése",
-      "delete": "Törlés",
       "delete_confirm": "Törlöd {count, plural, one {az 1 névjegyet} other {a # névjegyet}}?",
       "deleted": "{count, plural, one {1 névjegy törölve} other {# névjegy törölve}}",
       "add_to_group": "Hozzáadás a csoporthoz",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "{count, plural, one {1 névjegy} other {# névjegy}} hozzáadása",
       "moving_contacts": "{count, plural, one {1 névjegy} other {# névjegy}} áthelyezése",
       "added_to_group": "Névjegyek hozzáadva a csoporthoz",
-      "export": "Exportálás",
       "clear": "Kijelölés megszüntetése"
     },
     "toast": {

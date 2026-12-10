@@ -1,0 +1,48 @@
+"use client";
+
+import { Check, Minus } from "@/components/icons";
+import { TOUCH_HIT_AREA } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export interface SelectBoxProps {
+  checked: boolean;
+  /** Some but not all items selected (a list header's box). */
+  mixed?: boolean;
+  /**
+   * Shown even without hover. Off, the box stays in its place but shows only
+   * on hover of the row (`group`), with the keyboard in it, or on a touch
+   * screen, where there is no hover (WCAG 2.4.7).
+   */
+  visible: boolean;
+  onToggle: () => void;
+  label: string;
+  className?: string;
+}
+
+/**
+ * The one checkbox of a list row or a list header, in Files and Contacts: the
+ * only control that selects. Its click never reaches the row.
+ */
+export function SelectBox({ checked, mixed = false, visible, onToggle, label, className }: SelectBoxProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={mixed ? "mixed" : checked}
+      aria-label={label}
+      data-item-action
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className={cn(
+        "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-opacity",
+        // A 44px hit area on touch, as every Button has (R1).
+        TOUCH_HIT_AREA,
+        checked || mixed ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
+        visible || checked || mixed ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+        className,
+      )}
+    >
+      {checked ? <Check className="w-3 h-3" strokeWidth={3} /> : mixed && <Minus className="w-3 h-3" strokeWidth={3} />}
+    </button>
+  );
+}

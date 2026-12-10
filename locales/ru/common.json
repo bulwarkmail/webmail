@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 выбран} other {# выбрано}}",
       "select_all": "Выбрать все",
-      "delete": "Удалить",
       "delete_confirm": "Удалить {count, plural, one {1 контакт} other {# контактов}}?",
       "deleted": "{count, plural, one {1 контакт удалён} other {# контактов удалено}}",
       "add_to_group": "Добавить в группу",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "Добавляем {count, plural, one {1 контакт} other {# контактов}}",
       "moving_contacts": "Перемещение {count, plural, one {# контакта} other {# контактов}}",
       "added_to_group": "Контакты добавлены в группу",
-      "export": "Экспорт",
       "clear": "Очистить выбор"
     },
     "toast": {

@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 сонгогдсон} other {# сонгогдсон}}",
       "select_all": "Бүгдийг нь сонго",
-      "delete": "Устгах",
       "delete_confirm": "{count, plural, one {1 контакт} other {# контакт}} устгах уу?",
       "deleted": "{count, plural, one {1 контакт устгагдлаа} other {# контакт устгагдлаа}}",
       "add_to_group": "Бүлэгт нэмэх",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "{count, plural, one {1 контакт} other {# контакт}} нэмэж байна",
       "moving_contacts": "{count, plural, one {1 контакт} other {# контакт}} зөөж байна",
       "added_to_group": "Харилцагчдыг группт нэмсэн",
-      "export": "Экспорт хийх",
       "clear": "Сонголтыг арилгах"
     },
     "toast": {

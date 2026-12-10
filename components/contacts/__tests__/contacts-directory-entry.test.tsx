@@ -78,10 +78,33 @@ describe('Directory entry in Contacts', () => {
   it('leaves the directory view when the entry goes away', () => {
     renderContacts('ready');
     fireEvent.click(entry()!);
-    expect(screen.getByRole('button', { name: 'select_page' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'select_page' })).toBeInTheDocument();
     act(() => { useContactStore.setState({ directoryStatus: 'forbidden' }); });
     expect(entry()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'select_page' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'select_page' })).toBeNull();
+  });
+
+  it('shows ticked entries in the side pane with Send email, and Escape clears them', () => {
+    renderContacts('ready');
+    act(() => {
+      useContactStore.setState({
+        directoryPrincipals: [
+          { id: 'p1', name: 'Ada Admin', email: 'ada@example.com', type: 'individual' },
+          { id: 'p2', name: 'Ben Board', email: 'ben@example.com', type: 'individual' },
+        ],
+      });
+    });
+    fireEvent.click(entry()!);
+    const boxes = screen.getAllByRole('checkbox', { name: 'select_entry' });
+    fireEvent.click(boxes[0]);
+    fireEvent.click(boxes[1]);
+    const pane = screen.getByTestId('contact-selection-pane');
+    expect(pane.textContent).toContain('Ada Admin, Ben Board');
+    expect(screen.getByTestId('directory-selection-send')).toBeInTheDocument();
+    // Read-only entries: nothing in the pane changes them.
+    expect(pane.querySelectorAll('[data-selection-row]')).toHaveLength(0);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('contact-selection-pane')).toBeNull();
   });
 
   it('can be preset and locked by the admin policy', () => {

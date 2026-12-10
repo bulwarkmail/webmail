@@ -4901,7 +4901,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 đã chọn} other {# đã chọn}}",
       "select_all": "Chọn tất cả",
-      "delete": "Xóa",
       "delete_confirm": "Xóa {count, plural, one {1 liên hệ} other {# liên hệ}}?",
       "deleted": "{count, plural, one {1 liên hệ đã bị xóa} other {# liên hệ đã bị xóa}}",
       "add_to_group": "Thêm vào nhóm",
@@ -4910,7 +4909,6 @@
       "adding_contacts": "Đang thêm {count, plural, one {1 liên hệ} other {# liên hệ}}",
       "moving_contacts": "Đang di chuyển {count, plural, one {1 liên hệ} other {# liên hệ}}",
       "added_to_group": "Đã thêm liên hệ vào nhóm",
-      "export": "Xuất",
       "clear": "Xóa lựa chọn"
     },
     "toast": {

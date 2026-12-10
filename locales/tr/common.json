@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 seçildi} other {# seçildi}}",
       "select_all": "Tümünü seç",
-      "delete": "Sil",
       "delete_confirm": "{count, plural, one {1 kişi} other {# kişi}} silinsin mi?",
       "deleted": "{count, plural, one {1 kişi silindi} other {# kişi silindi}}",
       "add_to_group": "Gruba ekle",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "{count, plural, one {1 kişi} other {# kişi}} ekleniyor",
       "moving_contacts": "{count, plural, one {1 kişi} other {# kişi}} taşınıyor",
       "added_to_group": "Kişiler gruba eklendi",
-      "export": "Dışa Aktar",
       "clear": "Seçimi temizle"
     },
     "toast": {

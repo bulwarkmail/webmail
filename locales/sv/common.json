@@ -4904,7 +4904,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 markerad} other {# markerade}}",
       "select_all": "Markera alla",
-      "delete": "Ta bort",
       "delete_confirm": "Ta bort {count, plural, one {1 kontakt} other {# kontakter}}?",
       "deleted": "{count, plural, one {1 kontakt togs bort} other {# kontakter togs bort}}",
       "add_to_group": "Lägg till i grupp",
@@ -4913,7 +4912,6 @@
       "adding_contacts": "Lägger till {count, plural, one {1 kontakt} other {# kontakter}}",
       "moving_contacts": "Flyttar {count, plural, one {1 kontakt} other {# kontakter}}",
       "added_to_group": "Kontakter lades till i gruppen",
-      "export": "Exportera",
       "clear": "Rensa markeringen"
     },
     "toast": {

@@ -4903,7 +4903,6 @@
     "bulk": {
       "selected": "{count, plural, one {Izbran 1} two {Izbrana #} few {Izbrani #} other {Izbranih #}}",
       "select_all": "Izberi vse",
-      "delete": "Izbriši",
       "delete_confirm": "Izbrišem {count, plural, one {1 stik} two {# stika} few {# stike} other {# stikov}}?",
       "deleted": "{count, plural, one {Izbrisan je 1 stik} two {Izbrisana sta # stika} few {Izbrisani so # stiki} other {Izbrisanih je # stikov}}",
       "add_to_group": "Dodaj v skupino",
@@ -4912,7 +4911,6 @@
       "adding_contacts": "Dodajanje: {count, plural, one {1 stik} two {# stika} few {# stiki} other {# stikov}}",
       "moving_contacts": "Premikanje: {count, plural, one {1 stik} two {# stika} few {# stiki} other {# stikov}}",
       "added_to_group": "Stiki so dodani v skupino",
-      "export": "Izvozi",
       "clear": "Počisti izbiro"
     },
     "toast": {

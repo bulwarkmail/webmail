@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {۱ انتخاب شده} other {# انتخاب شده}}",
       "select_all": "انتخاب همه",
-      "delete": "حذف",
       "delete_confirm": "حذف {count, plural, one {۱ مخاطب} other {# مخاطب}}؟",
       "deleted": "{count, plural, one {۱ مخاطب حذف شد} other {# مخاطب حذف شد}}",
       "add_to_group": "افزودن به گروه",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "افزودن {count, plural, one {۱ مخاطب} other {# مخاطب}}",
       "moving_contacts": "انتقال {count, plural, one {۱ مخاطب} other {# مخاطب}}",
       "added_to_group": "مخاطبین به گروه اضافه شدند",
-      "export": "خروجی",
       "clear": "پاک کردن انتخاب"
     },
     "toast": {

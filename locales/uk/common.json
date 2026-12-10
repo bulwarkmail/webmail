@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 вибрано} few {# вибрано} many {# вибрано} other {# вибрано}}",
       "select_all": "Вибрати все",
-      "delete": "Видалити",
       "delete_confirm": "Видалити {count, plural, one {# контакт} few {# контакти} many {# контактів} other {# контакту}}?",
       "deleted": "{count, plural, one {1 контакт видалено} few {# контакти видалено} many {# контактів видалено} other {# контактів видалено}}",
       "add_to_group": "Додати до групи",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "Додавання {count, plural, one {# контакту} other {# контактів}}",
       "moving_contacts": "Переміщення {count, plural, one {# контакту} other {# контактів}}",
       "added_to_group": "Контакти додано до групи",
-      "export": "Експорт",
       "clear": "Очистити вибір"
     },
     "toast": {

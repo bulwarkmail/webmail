@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 selectat} few {# selectat} other {# de selectat}}",
       "select_all": "Selectează tot",
-      "delete": "Șterge",
       "delete_confirm": "Șterge {count, plural, one {1 contact} few {# contacte} other {# de contacte}}?",
       "deleted": "{count, plural, one {1 contact șters} few {# contacte șterse} other {# de contacte șterse}}",
       "add_to_group": "Adaugă la grup",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "Adăugare {count, plural, one {1 contact} few {# contacte} other {# de contacte}}",
       "moving_contacts": "Mutare {count, plural, one {1 contact} few {# contacte} other {# de contacte}}",
       "added_to_group": "Contacte adăugate la grup",
-      "export": "Export",
       "clear": "Șterge selecția"
     },
     "toast": {

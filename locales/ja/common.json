@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, other {#件選択中}}",
       "select_all": "すべて選択",
-      "delete": "削除",
       "delete_confirm": "{count, plural, other {#件の連絡先}}を削除しますか？",
       "deleted": "{count, plural, other {#件の連絡先を削除しました}}",
       "add_to_group": "グループに追加",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "{count, plural, other {#件の連絡先}}を追加",
       "moving_contacts": "{count, plural, other {#件の連絡先}}を移動",
       "added_to_group": "連絡先をグループに追加しました",
-      "export": "エクスポート",
       "clear": "選択を解除"
     },
     "toast": {

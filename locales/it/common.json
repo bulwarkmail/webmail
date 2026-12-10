@@ -4887,7 +4887,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 selezionato} other {# selezionati}}",
       "select_all": "Seleziona tutto",
-      "delete": "Elimina",
       "delete_confirm": "Eliminare {count, plural, one {1 contatto} other {# contatti}}?",
       "deleted": "{count, plural, one {1 contatto eliminato} other {# contatti eliminati}}",
       "add_to_group": "Aggiungi al gruppo",
@@ -4896,7 +4895,6 @@
       "adding_contacts": "Aggiunta di {count, plural, one {1 contatto} other {# contatti}}",
       "moving_contacts": "Spostamento di {count, plural, one {1 contatto} other {# contatti}}",
       "added_to_group": "Contatti aggiunti al gruppo",
-      "export": "Esporta",
       "clear": "Cancella selezione"
     },
     "toast": {

@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 valitud} other {# valitud}}",
       "select_all": "Vali kõik",
-      "delete": "Kustuta",
       "delete_confirm": "Kustutada {count, plural, one {1 kontakt} other {# kontakti}}?",
       "deleted": "{count, plural, one {Kustutati 1 kontakt} other {Kustutati # kontakti}}",
       "add_to_group": "Lisa gruppi",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "Lisamine: {count, plural, one {1 kontakt} other {# kontakti}}",
       "moving_contacts": "Teisaldamine: {count, plural, one {1 kontakt} other {# kontakti}}",
       "added_to_group": "Kontaktid lisati gruppi",
-      "export": "Eksport",
       "clear": "Tühista valik"
     },
     "toast": {

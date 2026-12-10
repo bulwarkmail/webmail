@@ -4889,7 +4889,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 seleccionat} other {# seleccionats}}",
       "select_all": "Selecciona-ho tot",
-      "delete": "Suprimeix",
       "delete_confirm": "Voleu suprimir {count, plural, one {1 contacte} other {# contactes}}?",
       "deleted": "{count, plural, one {1 contacte suprimit} other {# contactes suprimits}}",
       "add_to_group": "Afegeix al grup",
@@ -4898,7 +4897,6 @@
       "adding_contacts": "Afegint {count, plural, one {1 contacte} other {# contactes}}",
       "moving_contacts": "Movent {count, plural, one {1 contacte} other {# contactes}}",
       "added_to_group": "Contactes afegits al grup",
-      "export": "Exporta",
       "clear": "Neteja la selecció"
     },
     "toast": {

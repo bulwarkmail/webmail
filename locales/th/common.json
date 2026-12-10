@@ -4279,7 +4279,6 @@
     "bulk": {
       "selected": "{count, plural, one {เลือกไว้ 1 รายการ} other {เลือกไว้ # รายการ}}",
       "select_all": "เลือกทั้งหมด",
-      "delete": "ลบ",
       "delete_confirm": "ลบผู้ติดต่อ {count, plural, one {1 รายการ} other {# รายการ}} หรือไม่?",
       "deleted": "{count, plural, one {ลบผู้ติดต่อแล้ว 1 รายการ} other {ลบผู้ติดต่อแล้ว # รายการ}}",
       "add_to_group": "เพิ่มในกลุ่ม",
@@ -4288,7 +4287,6 @@
       "adding_contacts": "กำลังเพิ่มผู้ติดต่อ {count, plural, one {1 รายการ} other {# รายการ}}",
       "moving_contacts": "กำลังย้ายผู้ติดต่อ {count, plural, one {1 รายการ} other {# รายการ}}",
       "added_to_group": "เพิ่มผู้ติดต่อในกลุ่มแล้ว",
-      "export": "ส่งออก",
       "clear": "ล้างการเลือก"
     },
     "toast": {
