@@ -5,7 +5,7 @@ import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
 import { isServerOutage } from "@/lib/jmap/offline-hooks";
-import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
@@ -19,7 +19,6 @@ import {
   Send,
   Save,
   Check,
-  Loader2,
   AlertCircle,
   CalendarClock,
   ChevronDown,
@@ -80,8 +79,8 @@ import { saveBlobAs } from "@/lib/download-guard";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
-import { attachmentIcon } from "@/components/email/attachment-chips";
-import { attachmentsForDisplay } from "@/lib/compose/attachment-order";
+import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
+import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { serializeEditorContent } from "@/components/email/quoted-html";
@@ -190,7 +189,7 @@ import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-s
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
-import { isReportPart, normalizeCid } from "@/lib/attachment-visibility";
+import { normalizeCid } from "@/lib/attachment-visibility";
 import { unnamedAttachmentName } from "@/lib/attachment-name";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
@@ -285,7 +284,7 @@ export interface ComposerDraftData {
    * File). Without these the composer starts with zero attachments and the
    * next save/send rebuilds the draft without them - silent data loss (#849).
    */
-  attachments?: Array<{ blobId: string; name?: string; type?: string; size: number; cid?: string; disposition?: string; sourceAccountId?: string; sourceJmapAccountId?: string; editBlocked?: boolean }>;
+  attachments?: DraftAttachmentRef[];
   /** The send options picked so far; absent, the defaults. Carried to another window. */
   requestReadReceipt?: boolean;
   requestDsn?: boolean;
@@ -560,44 +559,6 @@ interface EmailComposerProps {
     tags?: string[];
   };
 }
-
-type ComposerAttachment = {
-  file?: File;
-  // The desktop app's Edit: which session's file this is. See useComposerEdits.
-  editSessionId?: string;
-  // Login whose server holds `blobId`, set for parts of the original message
-  // on a forward - the message may go out through another account, which
-  // cannot resolve them. See rehomeForeignBlobs.
-  sourceAccountId?: string;
-  // JMAP owner of a forwarded part within that login.
-  sourceJmapAccountId?: string;
-  // From a message marked as phishing: stays out of the desktop app's Edit.
-  editBlocked?: boolean;
-  name: string;
-  type: string;
-  size: number;
-  blobId?: string;
-  uploading?: boolean;
-  /**
-   * Transferred share of the upload, 0-100. Set while `uploading` when the
-   * transport reports byte progress: the stock path via the JMAP client's
-   * `onProgress`, a plugin offload via the staged-file-id registry
-   * (`lib/upload-progress.ts`). Absent when nothing has reported yet, in
-   * which case the chip falls back to its indeterminate bar.
-   */
-  progress?: number;
-  error?: boolean;
-  abortController?: AbortController;
-  // Carried through for parts hydrated from an existing draft so inline
-  // (cid-referenced) parts survive a save/send round-trip intact.
-  cid?: string;
-  disposition?: 'attachment' | 'inline';
-  // blobId points at a MIME part of the current server draft rather than a
-  // stable upload blob. Part blobs die with the draft version that owns them,
-  // so these must be re-resolved against the new version after every save -
-  // otherwise the next save references dead blobs and fails (#849).
-  fromDraftPart?: boolean;
-};
 
 // Inline image uploads younger than this are sent as they are. RFC 8620 §6.1
 // asks servers to keep an upload for an hour, but Stalwart's uploadTtl can be
@@ -1113,62 +1074,15 @@ export function EmailComposer({
     return { login, owner: loginClient?.getAccountId?.() };
   };
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(() => {
-    // A re-opened draft (or a compose tab restored from saved state) brings
-    // its existing server-side attachments along as blobId references. They
-    // are all treated as draft-part blobs and re-resolved after the first
-    // save (see saveDraftOnce) - part blobs die with the draft version that
-    // owns them. Inline (cid) parts are kept, cid and all, rather than
-    // filtered: dropping them would strip the parts the body's cid: refs
-    // point at on the next save (#849).
-    if (initialData?.attachments?.length) {
-      return initialData.attachments
-        .filter(att => !!att.blobId)
-        .map(att => ({
-          name: att.name || unnamedAttachmentName(att.type),
-          type: att.type || 'application/octet-stream',
-          size: att.size,
-          blobId: att.blobId,
-          ...(att.cid ? { cid: att.cid } : {}),
-          ...(att.disposition === 'inline' ? { disposition: 'inline' as const } : {}),
-          // A forward stashed before its first save still holds the original
-          // account's blobs: keep the tag so they are copied before saving.
-          ...(att.sourceAccountId ? { sourceAccountId: att.sourceAccountId } : {}),
-          ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
-          ...(att.editBlocked ? { editBlocked: true } : {}),
-          fromDraftPart: true,
-        }));
-    }
+    if (initialData?.attachments?.length) return attachmentsFromDraft(initialData.attachments);
     if (mode === 'forward' && replyTo?.attachments?.length) {
-      // cids the quoted body renders as <img>; those parts are re-attached
-      // inline by the send path, so listing them here would duplicate them.
-      // Covers parts the type/disposition test below misses - Foxmail embeds
-      // inline images as octet-stream with no inline disposition (#543).
-      const embeddedCids = collectInlineImageCids(body);
-      const { login: sourceLogin, owner: sourceOwner } = quotedPartsSource();
-      return replyTo.attachments
-        // Skip inline cid-referenced images - they're embedded in the forwarded HTML body
-        // (matches the viewer's hideInlineImageAttachments logic). att.cid may still
-        // carry angle brackets while embeddedCids (parsed from the body) never does.
-        .filter(att => !(att.cid && (
-          embeddedCids.has(normalizeCid(att.cid)) ||
-          (att.disposition === 'inline' && (att.type || '').startsWith('image/'))
-        )))
-        // A bounce's delivery status or a receipt's disposition is no file
-        // anyone attached; the reader does not list it, so it stays behind.
-        .filter(att => !isReportPart(att.type))
-        // A part without a name goes out under the one the reader showed
-        // ("Email.eml" for the original message of a bounce).
-        .map(att => ({
-          name: att.name || unnamedAttachmentName(att.type),
-          type: att.type || 'application/octet-stream',
-          size: att.size,
-          blobId: att.blobId,
-          sourceAccountId: att.sourceAccountId ?? sourceLogin,
-          sourceJmapAccountId: !att.sourceAccountId || att.sourceAccountId === sourceLogin
-            ? sourceOwner
-            : undefined,
-          ...(replyTo.phishingMarked ? { editBlocked: true } : {}),
-        }));
+      const { login, owner } = quotedPartsSource();
+      return attachmentsFromForward(replyTo.attachments, {
+        embeddedCids: collectInlineImageCids(body),
+        login,
+        owner,
+        phishingMarked: !!replyTo.phishingMarked,
+      });
     }
     return [];
   });
@@ -1411,9 +1325,6 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
-
-  const attachmentBlobKey = ({ sourceAccountId, sourceJmapAccountId, blobId }: ComposerAttachment) =>
-    JSON.stringify([sourceAccountId, sourceJmapAccountId, blobId]);
 
   // The original message's blobs are scoped to its login and JMAP owner.
   // Copy into the destination before Email/set and remember where the copy lives.
@@ -1966,23 +1877,7 @@ export function EmailComposer({
     if (field === 'cc') setShowCc(true);
   }, [setTo, setCc, setShowCc]);
 
-  // Uploaded/hydrated attachments in ComposerDraftData shape, so a state
-  // snapshot (pro tab move, unmount save) carries them across a remount
-  // instead of silently dropping them (#849). In-flight/failed uploads have
-  // no server blob yet, so only their absence can be recorded.
-  const snapshotAttachments = (list = attachments) => list
-    .filter(att => att.blobId && !att.uploading && !att.error)
-    .map(att => ({
-      blobId: att.blobId!,
-      name: att.name,
-      type: att.type,
-      size: att.size,
-      ...(att.cid ? { cid: att.cid } : {}),
-      ...(att.disposition ? { disposition: att.disposition } : {}),
-      ...(att.sourceAccountId ? { sourceAccountId: att.sourceAccountId } : {}),
-      ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
-      ...(att.editBlocked ? { editBlocked: true } : {}),
-    }));
+  const snapshotAttachments = (list = attachments) => draftAttachmentRefs(list);
 
   // Keep a ref to current state for the unmount save
   const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds });
@@ -2802,19 +2697,11 @@ export function EmailComposer({
       files = files.filter(f => f.size <= maxUpload);
     }
     const maxTotal = uploadClient.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    if (maxTotal > 0) {
-      let total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-      const fitting: File[] = [];
-      for (const f of files) {
-        if (total + f.size > maxTotal) continue;
-        total += f.size;
-        fitting.push(f);
-      }
-      if (fitting.length < files.length) {
-        toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
-      }
-      files = fitting;
+    const fitting = fitWithinTotal(files, attachmentsRef.current, maxTotal);
+    if (fitting.length < files.length) {
+      toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
     }
+    files = fitting;
     if (files.length === 0) return;
 
     const newAttachments: ComposerAttachment[] = files.map(file => {
@@ -3078,8 +2965,7 @@ export function EmailComposer({
     });
     if (!ok) return false;
     const maxTotal = composerClient?.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    const total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-    if (maxTotal > 0 && total + upload.size > maxTotal) {
+    if (fitWithinTotal([upload], attachmentsRef.current, maxTotal).length === 0) {
       toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
       return false;
     }
@@ -3174,18 +3060,11 @@ export function EmailComposer({
       if (ok && node.blobId) picked.push(node);
     }
     const maxTotal = picker.client.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    if (maxTotal > 0) {
-      let total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-      const fitting = picked.filter(node => {
-        if (total + node.size > maxTotal) return false;
-        total += node.size;
-        return true;
-      });
-      if (fitting.length < picked.length) {
-        toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
-      }
-      picked = fitting;
+    const fitting = fitWithinTotal(picked, attachmentsRef.current, maxTotal);
+    if (fitting.length < picked.length) {
+      toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
     }
+    picked = fitting;
     if (picked.length === 0) return;
 
     setAttachments(prev => [
@@ -6639,150 +6518,16 @@ export function EmailComposer({
             }}>{t('cancel')}</Button>
           </div>
         )}
-        {/* Attachments */}
-        {attachments.length > 0 && (
-          <div className="px-4 py-2 border-t shrink-0">
-            {attachments.length > 1 && (
-              <p className="mb-1.5 text-xs text-muted-foreground tabular-nums" data-testid="composer-attachments-summary">
-                {tUx('attachments_summary', {
-                  count: attachments.length,
-                  size: formatFileSize(attachments.reduce((sum, att) => sum + (att.size || 0), 0)),
-                })}
-              </p>
-            )}
-            <div
-              // Every file shows, wrapping. Past four rows (two in a short
-              // window) the list scrolls by itself: it sits outside the
-              // body's scroller and can't shrink, and a few dozen files pushed
-              // Send off the bottom. The height is whole rows of 2rem chips
-              // with 0.5rem gaps, so no chip is cut in half (compose-p2-11);
-              // the line above says how many there are. Failed files first.
-              className="flex flex-wrap gap-2 max-h-[4.5rem] [@media(min-height:700px)]:max-h-[9.5rem] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
-              data-testid="composer-attachments"
-            >
-              {attachmentsForDisplay(attachments).map(({ att, index }) => {
-                const canPreview = canPreviewChip(att);
-                const label = (
-                  <>
-                    <span className="max-w-[150px] md:max-w-[200px] truncate">{att.name}</span>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      ({formatFileSize(att.size)})
-                    </span>
-                    {/* State in words, not only a tint or a bar. */}
-                    {att.error ? (
-                      <span className="text-xs font-medium whitespace-nowrap">{t('attachment_upload_failed')}</span>
-                    ) : att.uploading ? (
-                      <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums" aria-hidden>
-                        {typeof att.progress === 'number' ? `${att.progress}%` : t('attachment_uploading')}
-                      </span>
-                    ) : null}
-                  </>
-                );
-                return (
-                <div
-                  key={index}
-                  onContextMenu={(e) => attachmentMenu.openContextMenu(e, index)}
-                  className={cn(
-                    "relative flex items-center gap-2 px-3 py-1.5 rounded-md text-sm overflow-hidden",
-                    att.error ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-muted text-foreground"
-                  )}
-                >
-                  {att.uploading && (
-                    <div
-                      className="absolute inset-0 pointer-events-none"
-                      role="progressbar"
-                      aria-label={att.name}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={typeof att.progress === 'number' ? att.progress : undefined}
-                      aria-valuetext={typeof att.progress === 'number'
-                        ? t('attachment_progress', { percent: att.progress })
-                        : t('attachment_uploading')}
-                    >
-                      <div className="h-full bg-primary/10 animate-pulse" />
-                      {typeof att.progress === 'number' ? (
-                        // Real byte progress from the transport; see
-                        // ComposerAttachment.progress for who reports it.
-                        <div
-                          className="absolute bottom-0 start-0 h-0.5 bg-primary/60 transition-[width] duration-300 ease-out"
-                          style={{ width: `${att.progress}%` }}
-                        />
-                      ) : (
-                        <div className="absolute bottom-0 start-0 h-0.5 bg-primary/40 animate-[indeterminate_1.5s_ease-in-out_infinite]" style={{ width: '40%' }} />
-                      )}
-                    </div>
-                  )}
-                  <div className="relative flex items-center gap-2">
-                    {att.uploading ? (
-                      <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-                    ) : att.error ? (
-                      <AlertCircle className="w-3 h-3 flex-shrink-0" />
-                    ) : (() => {
-                      // The file's type, as the reader shows it.
-                      const { icon: TypeIcon, className: typeIconClass } = attachmentIcon(att.type, att.name);
-                      return <TypeIcon className={cn("w-3.5 h-3.5 flex-shrink-0", typeIconClass)} aria-hidden />;
-                    })()}
-                    {canPreview ? (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewAttachment(att)}
-                        title={att.name}
-                        className="flex items-center gap-2 min-w-0 hover:underline"
-                      >
-                        {label}
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-2 min-w-0">{label}</div>
-                    )}
-                    {composerEdits.hasUpdate(att) && !att.uploading && (
-                      <button
-                        type="button"
-                        onClick={() => void composerEdits.update(att)}
-                        className="-my-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline"
-                        data-testid="composer-edit-update"
-                      >
-                        {tEdit('update')}
-                      </button>
-                    )}
-                    {canRenameChip(att) && (
-                      <button
-                        type="button"
-                        onClick={() => setRenameIndex(index)}
-                        className={cn("-my-0.5 hover:text-foreground text-muted-foreground min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                        title={tRename('rename')}
-                        aria-label={tRename('rename_named', { name: att.name })}
-                        data-testid="composer-rename"
-                      >
-                        <CursorText className="w-3 h-3" />
-                      </button>
-                    )}
-                    {!att.uploading && !att.error && composerEdits.canEditChip(att) && (
-                      <button
-                        type="button"
-                        onClick={() => void composerEdits.startEdit(att)}
-                        className={cn("-my-0.5 hover:text-foreground text-muted-foreground min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                        title={tEdit('edit')}
-                        aria-label={tEdit('edit_named', { name: att.name })}
-                        data-testid="composer-edit"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => removeAttachment(index)}
-                      className={cn("ms-0.5 -my-0.5 hover:text-destructive min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                      title={att.uploading ? t('upload_cancel') : t('recipient_remove')}
-                      aria-label={att.uploading ? t('upload_cancel') : `${t('recipient_remove')} ${att.name}`}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <ComposerAttachmentList
+          attachments={attachments}
+          canPreview={canPreviewChip}
+          canRename={canRenameChip}
+          edits={composerEdits}
+          onPreview={setPreviewAttachment}
+          onRename={setRenameIndex}
+          onRemove={removeAttachment}
+          onContextMenu={attachmentMenu.openContextMenu}
+        />
 
         {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
         {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}
