@@ -1,7 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
-import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
+import { flagFormat, readStored, usePersistedState, writeStored, type StoredFormat } from "@/hooks/use-persisted-state";
 import { copyWithToast } from "@/lib/clipboard";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
@@ -229,19 +229,16 @@ export interface CalendarAppProps {
 /** Where a phone keeps the view picked on it (this device only). */
 export const PHONE_VIEW_KEY = "calendar-phone-view";
 
+/** A view name as stored; anything else reads as nothing stored. */
+const phoneViewFormat: StoredFormat<CalendarViewMode | null> = {
+  parse: (raw) => (isCalendarViewMode(raw) ? raw : undefined),
+  serialize: (mode) => mode,
+};
+
 /** The view a phone opens on: the one last picked there, else Agenda. */
 export function readPhoneView(tasksAppOn: boolean): CalendarViewMode {
-  try {
-    const stored = localStorage.getItem(PHONE_VIEW_KEY);
-    if (stored && isCalendarViewMode(stored) && !(stored === "tasks" && tasksAppOn)) return stored;
-  } catch { /* storage blocked: the default */ }
-  return "agenda";
-}
-
-function writePhoneView(mode: CalendarViewMode): void {
-  try {
-    localStorage.setItem(PHONE_VIEW_KEY, mode);
-  } catch { /* storage blocked: the phone opens on Agenda next time */ }
+  const stored = readStored(PHONE_VIEW_KEY, null, phoneViewFormat);
+  return stored && !(stored === "tasks" && tasksAppOn) ? stored : "agenda";
 }
 
 export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" }: CalendarAppProps = {}) {
@@ -340,7 +337,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
     // A phone keeps its own view, on this device: the desktop's stays.
     if (isMobile) {
-      writePhoneView(mode);
+      writeStored(PHONE_VIEW_KEY, mode, phoneViewFormat);
       showViewMode(mode);
       return;
     }
