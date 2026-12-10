@@ -96,8 +96,13 @@ export function FileDetailsPanel({
         )}
         subtitle={(
           <>
-            {t("folder_summary", { folders, files: selection.length - folders })}
-            <br />
+            {/* Only a mixed selection needs the split; "No folders, 2 files" says nothing the title doesn't. */}
+            {folders > 0 && folders < selection.length && (
+              <>
+                <span data-testid="files-selection-kinds">{t("folder_summary", { folders, files: selection.length - folders })}</span>
+                <br />
+              </>
+            )}
             <FileSize bytes={totalSize(selection)} />
           </>
         )}

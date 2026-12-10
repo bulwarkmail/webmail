@@ -277,6 +277,8 @@ describe('the selection in the side pane', () => {
     expect(within(pane).getByTestId('files-pane-download').textContent).toBe('download_count');
     const rows = Array.from(pane.querySelectorAll('[data-selection-row] button')).map((b) => b.textContent);
     expect(rows).toEqual(['move_to', 'copy', 'delete_count']);
+    // Two files and no folder: no "No folders, 2 files" under the count.
+    expect(pane).not.toHaveTextContent('folder_summary');
     // The header says how many, without buttons of its own for them.
     const header = screen.getByRole('toolbar', { name: 'toolbar' });
     expect(within(header).getByText('selected_count')).toBeInTheDocument();
