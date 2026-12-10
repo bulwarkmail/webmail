@@ -159,10 +159,10 @@ import { externalRecipientsFor, inspectAttachments, sniffFile } from "@/lib/outg
 import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
-import { findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, resolveReplyFrom } from "@/lib/reply-identity";
+import { pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
-import { buildReplyRecipients, isSelfSent, ownReplyAddresses } from "@/lib/reply-recipients";
+import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
 import { sendFailureMessage } from "@/lib/send-failure-message";
 import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
@@ -1637,11 +1637,7 @@ export function EmailComposer({
     checkThenScheduleRef.current();
   }, [closeSendMenu]);
 
-  // `autoSelectReplyIdentity` fused two behaviours: matching one of the user's
-  // OWN identities, which never rewrites `From:`, and the domain catch-all,
-  // which puts an address they have not configured into `From:`. Only the
-  // first is safe for everyone, so it is unconditional here; the rewrite stays
-  // behind the setting, which is what the setting's description promises.
+  // The From the composer picks by itself (pickAutoFrom), until one is picked.
   useEffect(() => {
     if (selectedIdentityId || initialData?.selectedIdentityId) return;
 
@@ -1676,111 +1672,34 @@ export function EmailComposer({
       askPlugins(id);
     };
 
-    // New message started from a specific mailbox/account: default the From to
-    // that mailbox's identity instead of the primary one, so composing while
-    // viewing info@ sends as info@. Reply/forward fall through to the
-    // recipient-based resolution below.
-    if (mode === 'compose') {
-      if (!autoSelectReplyIdentity) return;
-      // `composeFromAccountEmail` falls back to the composer account's login
-      // address (`AccountEntry.email`) when the open folder is the account's
-      // own. That folder's default is the primary identity, which the user may
-      // have set to an alias (#507, #1711), so only another mailbox's address
-      // (a shared folder's owner, another connected account) picks an identity.
-      const loginEmail = activeAccountId
-        ? useAccountStore.getState().getAccountById(activeAccountId)?.email?.trim().toLowerCase()
-        : undefined;
-      if (loginEmail && composeFromAccountEmail?.trim().toLowerCase() === loginEmail) return;
-      const composeIdentityId = findComposeIdentityId(identities.filter(offeredForNewMail), composeFromAccountEmail);
-      if (composeIdentityId) {
-        setSelectedIdentityId(composeIdentityId);
-      }
+    const loginEmailOf = (accountId: string | null | undefined) => accountId
+      ? useAccountStore.getState().getAccountById(accountId)?.email
+      : undefined;
+    const pick = pickAutoFrom({
+      mode,
+      composeIdentities: identities.filter(offeredForNewMail),
+      sourceIdentities: sourceAccountIdentities,
+      composeFromAccountEmail,
+      composerLoginEmail: loginEmailOf(activeAccountId),
+      sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
+      fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
+      original: { from: replyTo?.from, to: replyTo?.to, cc: replyTo?.cc, bcc: replyTo?.bcc, deliveredTo: replyTo?.deliveredTo },
+      autoSelectReplyIdentity,
+      matchMode: customFromEnabled ? replyIdentityMatch : 'exact',
+    });
+    if (pick.kind === 'none') return;
+    if (pick.kind === 'compose') {
+      setSelectedIdentityId(pick.identityId);
       return;
     }
-
-    // `forward` resolves like a reply: the address the original was delivered to
-    // is the one to send from. The comment above already promised it, and the
-    // neighbouring inline-image effect groups all three modes together.
-    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return;
-
-    // The original lives on another connected account whose identities have
-    // not loaded yet: wait for them instead of settling on one of the active
-    // account's, which the selectedIdentityId guard above would then keep.
-    const fromOtherAccount = Boolean(sourceAccountId) && sourceAccountId !== activeAccountId;
-    if (fromOtherAccount && sourceAccountIdentities.length === 0) return;
-
-    // Replying to our own message in a thread (#703): keep sending as the
-    // identity that sent it. Resolving from the recipients here would pick the
-    // *other* party's address - and on a catch-all domain it would even set a
-    // From override to their address. An identity on the message's own account
-    // wins when two accounts share the address. Only the message's own account
-    // counts: mail another connected account sent here is a received message.
-    if (isSelfSent({ from: replyTo?.from }, sourceAccountIdentities.map(i => i.email).filter(Boolean))) {
-      const senderIdentityId = findDraftIdentityId(sourceAccountIdentities, replyTo?.from?.[0]);
-      if (senderIdentityId) {
-        settle(senderIdentityId);
-        return;
+    if (pick.kind === 'identity') {
+      if (pick.override && !fromOverrideEnabled) {
+        autoFromOverrideRef.current = true;
+        setFromOverrideEnabled(true);
+        setFromOverrideEmail(pick.override.email);
+        if (pick.override.name) setFromOverrideName(pick.override.name);
       }
-    }
-
-    const recipients = {
-      to: replyTo?.to,
-      cc: replyTo?.cc,
-      bcc: replyTo?.bcc,
-    };
-    // Where the message was delivered (Delivered-To and friends, #1353). Tried
-    // after each To/Cc/Bcc step below, so a catch-all address in To still
-    // beats the mailbox Stalwart delivered it to.
-    const deliveredTo = replyTo?.deliveredTo;
-
-    // Own-identity match: unconditional, since it only ever selects one of the
-    // user's own configured addresses.
-    const ownIdentityId = findReplyIdentityId(sourceAccountIdentities, recipients);
-    if (ownIdentityId) {
-      settle(ownIdentityId);
-      return;
-    }
-
-    // Catch-all From rewrite: opt-in, and never on a forward. A reply continues
-    // a thread whose participants already know the addressing; a forward
-    // introduces the rewritten From to a recipient the user just typed, who has
-    // no way to tell it is not really from that person. `replyIdentityMatch`
-    // lets a user keep the setting on but limit it to configured identities,
-    // for domains where the other addresses are distribution lists (#1000).
-    if (autoSelectReplyIdentity && mode !== 'forward') {
-      // Without custom From the catch-all rewrite has nothing to write into.
-      const matchMode = customFromEnabled ? replyIdentityMatch : 'exact';
-      const resolved = resolveReplyFrom(sourceAccountIdentities, { ...recipients, deliveredTo }, matchMode);
-      if (resolved) {
-        if (resolved.overrideEmail && !fromOverrideEnabled) {
-          autoFromOverrideRef.current = true;
-          setFromOverrideEnabled(true);
-          setFromOverrideEmail(resolved.overrideEmail);
-          if (resolved.overrideName) setFromOverrideName(resolved.overrideName);
-        }
-        settle(resolved.identityId);
-        return;
-      }
-    }
-
-    // A delivery address that is one of the user's identities: unconditional,
-    // like the own-identity match above.
-    const deliveredIdentityId = findReplyIdentityId(sourceAccountIdentities, { deliveredTo });
-    if (deliveredIdentityId) {
-      settle(deliveredIdentityId);
-      return;
-    }
-
-    // Nothing on the message's account matched, but it is not the active one:
-    // still send from it - the identity on its login address, else its first -
-    // rather than from the active account's default (#1104). On the active
-    // account the default already applies, and it is the user's choice (#507).
-    if (fromOtherAccount && sourceAccountId) {
-      const loginEmail = useAccountStore.getState().getAccountById(sourceAccountId)?.email?.trim().toLowerCase();
-      const accountIdentity = sourceAccountIdentities.find(
-        (identity) => identity.email.trim().toLowerCase() === loginEmail
-      ) ?? sourceAccountIdentities[0];
-      settle(accountIdentity.id);
+      settle(pick.identityId);
       return;
     }
 

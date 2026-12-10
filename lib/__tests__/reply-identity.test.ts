@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, resolveComposeAccountEmail, resolveReplyFrom } from '../reply-identity';
+import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, pickAutoFrom, resolveComposeAccountEmail, resolveReplyFrom } from '../reply-identity';
 import type { Identity } from '../jmap/types';
 
 const identities: Identity[] = [
@@ -322,5 +322,50 @@ describe('resolveComposeAccountEmail', () => {
     // Same call on an own folder keeps the primary identity.
     const own = resolveComposeAccountEmail(mailboxes, 'a-inbox', 'me@primary.example');
     expect(findComposeIdentityId(identities, own)).toBe('primary');
+  });
+});
+
+describe('pickAutoFrom', () => {
+  const base = {
+    composeIdentities: identities,
+    sourceIdentities: identities,
+    fromOtherAccount: false,
+    original: {},
+    autoSelectReplyIdentity: true,
+    matchMode: 'domain' as const,
+  };
+
+  it('starts a new message from the identity of the mailbox it was started in', () => {
+    expect(pickAutoFrom({ ...base, mode: 'compose', composeFromAccountEmail: 'harry@secondary.com', composerLoginEmail: 'harry@primary.com' }))
+      .toEqual({ kind: 'compose', identityId: 'secondary' });
+  });
+
+  it("leaves a new message from the login's own mailbox to the default identity", () => {
+    expect(pickAutoFrom({ ...base, mode: 'compose', composeFromAccountEmail: 'Harry@Primary.com', composerLoginEmail: 'harry@primary.com' }))
+      .toEqual({ kind: 'none' });
+    expect(pickAutoFrom({ ...base, mode: 'compose', composeFromAccountEmail: 'harry@secondary.com', autoSelectReplyIdentity: false }))
+      .toEqual({ kind: 'none' });
+  });
+
+  it('answers from the identity a message was sent to, and keeps sending as the sender of an own message', () => {
+    expect(pickAutoFrom({ ...base, mode: 'reply', original: { from: [{ email: 'bob@x.org' }], to: [{ email: 'harry@secondary.com' }] } }))
+      .toEqual({ kind: 'identity', identityId: 'secondary' });
+    expect(pickAutoFrom({ ...base, mode: 'reply', original: { from: [{ email: 'harry@secondary.com' }], to: [{ email: 'harry@primary.com' }] } }))
+      .toEqual({ kind: 'identity', identityId: 'secondary' });
+  });
+
+  it('writes a catch-all address into From for a reply, never for a forward or in exact mode', () => {
+    const original = { from: [{ email: 'bob@x.org' }], to: [{ email: 'sales@primary.com', name: 'Sales' }] };
+    expect(pickAutoFrom({ ...base, mode: 'reply', original }))
+      .toEqual({ kind: 'identity', identityId: 'primary', override: { email: 'sales@primary.com', name: 'Sales' } });
+    expect(pickAutoFrom({ ...base, mode: 'forward', original })).toEqual({ kind: 'default' });
+    expect(pickAutoFrom({ ...base, mode: 'reply', original, matchMode: 'exact' })).toEqual({ kind: 'default' });
+  });
+
+  it("waits for another account's identities, then falls back to its login identity", () => {
+    const original = { from: [{ email: 'bob@x.org' }], to: [{ email: 'list@else.org' }] };
+    expect(pickAutoFrom({ ...base, mode: 'reply', original, fromOtherAccount: true, sourceIdentities: [] })).toEqual({ kind: 'none' });
+    expect(pickAutoFrom({ ...base, mode: 'reply', original, fromOtherAccount: true, sourceLoginEmail: 'harry@secondary.com' }))
+      .toEqual({ kind: 'identity', identityId: 'secondary' });
   });
 });
