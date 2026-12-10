@@ -13,6 +13,7 @@ import { MessageListTabs, useMessageListPanelProps } from "@/components/email/me
 import dynamic from "next/dynamic";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock } from "@/components/mail/reply-dock";
+import { useComposerSession } from "@/components/mail/use-composer-session";
 import { addEcho, isUndoWindow, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { planArchiveAfterReply, runArchiveAfterReply, type ArchiveAfterReply } from "@/lib/archive-after-reply";
@@ -69,7 +70,6 @@ import { usePolicyStore, whenPolicySettled } from "@/stores/policy-store";
 import { isArchiveActionEnabled, useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbox";
-import { type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
@@ -80,7 +80,7 @@ import { buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailb
 import { captureViewToken } from "@/stores/email/list-requests";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { type EmailBlobContext, type EmailWriteSource, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
+import { type EmailBlobContext, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { emptyFolderMovesToTrash, bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
@@ -209,7 +209,7 @@ import { computeReplyThreadingHeaders } from "@/lib/email-threading";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
-import { Filter, X, Mail, MailOpen, PenSquare, CheckSquare, Square, AlertTriangle, ArrowLeft, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Folder, Upload, Star } from "@/components/icons";
+import { Filter, Mail, MailOpen, PenSquare, CheckSquare, Square, AlertTriangle, ArrowLeft, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Folder, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { MoveToDialog, MoveToDialogHost, useMoveDialogStore } from "@/components/email/move-to-dialog";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
@@ -271,7 +271,6 @@ import {
 } from "@/lib/deep-links";
 import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from "@/lib/deep-link-handoff";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
-import type { QuoteHeader } from "@/lib/plugin-types";
 import { initialLinkSearch, useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
 import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush";
 import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
@@ -387,60 +386,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Phones present search full-screen from the header field rather than
   // giving it a permanent second bar under the header.
   const [mobileSearchOpen, setMobileSearchOpen] = useQuietState(false);
-  const [showComposer, setShowComposer] = useState(false);
-  const [composerMode, setComposerMode] = useState<'compose' | 'reply' | 'replyAll' | 'forward'>('compose');
-  const [composerDraftText, setComposerDraftText] = useState("");
   // A notification's Reply, waiting for its message to be the open one.
   const [pendingNotificationReply, setPendingNotificationReply] = useState<{ emailId: string; text: string } | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<ComposerDraftData | null>(null);
-  const [composerSessionId, setComposerSessionId] = useState(0);
-  // Mountain View draws the composer in a window, a card or the reading pane
-  // depending on the width, and React mounts it anew in each. The composer hands
-  // its edits over as it unmounts, too late for the one already mounting there,
-  // so that one is mounted once more with them.
-  const [composerRemount, setComposerRemount] = useState(0);
-  // A draft carried over from a Pro compose tab answers the message that tab was
-  // opened from, whatever is selected here. Holds for the session it arrived in.
-  const [handedOffSource, setHandedOffSource] = useState<{ session: number; emailId?: string; source?: EmailWriteSource } | null>(null);
-  const composerSessionRef = useRef(composerSessionId);
-  composerSessionRef.current = composerSessionId;
-  const composerRemountRef = useRef(composerRemount);
-  composerRemountRef.current = composerRemount;
-  const composerHostRef = useRef('pane');
-  // The compose session docked under its message (dockedReply).
-  const [dockedSession, setDockedSession] = useState<number | null>(null);
-  // The reply session opened in the pane with Replies under the message off.
-  const [paneSession, setPaneSession] = useState<number | null>(null);
-  // A reply draft opened again from its message (compose-p2-6): it docks too.
-  const [resumedReplySession, setResumedReplySession] = useState<number | null>(null);
-  const showComposerRef = useRef(showComposer);
-  showComposerRef.current = showComposer;
-  // "Always write messages in a new window": the next composer opens here all the same
-  // (it came back from its window, or opens to save before a sign-out), and the session
-  // of the one that does.
-  const composerStaysHereRef = useRef(false);
-  const composerHereSessionRef = useRef<number | null>(null);
-  // Fields a plugin filled in through onBeforeCompose for the composer about
-  // to open. Dropped once the composer hands its own state back, so a
-  // remount restores what the user wrote instead.
-  const [composerPrefill, setComposerPrefill] = useState<ComposePrefill | null>(null);
-  // Plugin-resolved quote header for the next reply/forward composer open.
-  // Cleared on close so a subsequent "compose new" doesn't reuse stale state.
-  const [composerQuoteHeader, setComposerQuoteHeader] = useState<QuoteHeader | null>(null);
-  const suppressComposerStateSaveSessionRef = useRef<number | null>(null);
-  // The inline composer publishes its dirty-aware close here (the Pro tab bar
-  // already uses the same seam), so entry points that replace the session can
-  // ask before discarding unsaved text.
-  const composerRequestCloseRef = useRef<((afterClose?: () => void) => void) | null>(null);
-  // One composer at a time (compose-p2-2). Whatever opens a composer closes
-  // the one on screen first, the way its X does: it saves and says "Draft
-  // saved" with Discard, then the new one opens. When that save fails the old
-  // composer stays with its question, and this never settles: nothing opens.
-  const closeOpenComposer = useCallback(() => new Promise<void>((resolve) => {
-    const requestClose = composerRequestCloseRef.current;
-    if (showComposerRef.current && requestClose) requestClose(resolve);
-    else resolve();
-  }), []);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
   const { dialogProps: promptDialogProps, prompt: promptDialog } = usePromptDialog();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
@@ -462,13 +409,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [conversationBlobSource, setConversationBlobSource] = useState<EmailBlobContext | undefined>();
   const conversationOpenSeqRef = useRef(0);
   const [conversationThread, setConversationThread] = useState<ThreadGroup | null>(null);
-  // Mountain View writes replies in place under the conversation until the
-  // user pops one out into the docked window.
-  const [mvReplyPoppedOut, setMvReplyPoppedOut] = useState(false);
-  useEffect(() => {
-    if (!showComposer) setMvReplyPoppedOut(false);
-  }, [showComposer]);
-  const handleMvPopOut = useCallback(() => setMvReplyPoppedOut(true), []);
   // Mountain View: the open message's whole conversation, light properties only.
   const [mvConversationResult, setMvConversationResult] = useQuietState<{
     emails: Email[]; source: EmailBlobContext; threadId: string;
@@ -517,9 +457,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [officeAttachment, setOfficeAttachment] = useState<{ blobId: string; name: string; type?: string; size?: number; accountId: string; slot: number | null } | null>(null);
   const wopiStatus = useWopiStatus(true);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
-  // Files from a share or a launch, for the next composer. It attaches an
-  // array once, so a stale one does nothing.
-  const [composerInitialFiles, setComposerInitialFiles] = useState<File[] | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
   const markAsReadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastUndoToastSubmissionRef = useRef<string | null>(null);
@@ -633,6 +570,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     resetEmailListWidth: state.resetEmailListWidth,
     resetEmailListHeight: state.resetEmailListHeight,
   })));
+  const {
+    showComposer, setShowComposer, composerMode, setComposerMode, composerDraftText, setComposerDraftText,
+    pendingDraft, setPendingDraft, composerSessionId, setComposerSessionId, composerSessionRef,
+    composerRemount, setComposerRemount, composerRemountRef, handedOffSource, setHandedOffSource,
+    composerHostRef, dockedSession, setDockedSession, paneSession, setPaneSession,
+    resumedReplySession, setResumedReplySession, showComposerRef, composerStaysHereRef, composerHereSessionRef,
+    composerPrefill, setComposerPrefill, composerQuoteHeader, setComposerQuoteHeader,
+    suppressComposerStateSaveSessionRef, composerInitialFiles, setComposerInitialFiles, composerRequestCloseRef,
+    mvReplyPoppedOut, handleMvPopOut, closeOpenComposer,
+    revealComposer, openFreshComposer, clearComposer,
+  } = useComposerSession(isMobile, setActiveView);
   // On a phone the reading pane covers the list, the header and the tab bar.
   // The view outlives this component, but the composer and the conversation
   // in that pane don't: coming back to Mail after the tour opened the
@@ -1884,12 +1832,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     });
 
     setComposerSessionId((s) => s + 1);
-    setShowComposer(false);
-    setComposerDraftText("");
-    setPendingDraft(null);
-    setComposerPrefill(null);
-    setComposerInitialFiles(null);
-    setComposerQuoteHeader(null);
+    clearComposer();
     // We only react to the rising edge of `showComposer` here; the other
     // variables read above are captured-but-stale-safe because the next
     // open will fire a fresh effect with new values.
@@ -1906,9 +1849,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setComposerSessionId((id) => id + 1);
     setHandedOffSource({ session: composerSessionId + 1, emailId: sourceEmailId, source: sourceEmailSource });
     setPendingDraft(draft);
-    setComposerMode(draft.mode);
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    revealComposer(draft.mode);
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1968,22 +1909,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setComposerPrefill(Object.keys(prefill).length > 0 ? prefill : null);
     open();
     return true;
-  }, [identities, t]);
+  }, [identities, t, setComposerPrefill]);
 
   const applyMailtoDraft = useCallback((pending: DraftRequest, suppressOutgoingStash: boolean) => {
     if (suppressOutgoingStash) {
       suppressComposerStateSaveSessionRef.current = composerSessionId;
     }
-    setComposerSessionId((id) => id + 1);
-    setPendingDraft({
-      ...mailtoComposerDraft(pending, useSettingsStore.getState().plainTextMode),
-      ...(pending.unedited ? { unedited: true } : {}),
-    });
     setComposerInitialFiles(pending.initialFiles ?? null);
-    setComposerMode("compose");
-    setShowComposer(true);
-    if (isMobile) setActiveView("viewer");
-  }, [composerSessionId, isMobile, setActiveView]);
+    openFreshComposer('compose', {
+      draft: {
+        ...mailtoComposerDraft(pending, useSettingsStore.getState().plainTextMode),
+        ...(pending.unedited ? { unedited: true } : {}),
+      },
+    });
+  }, [composerSessionId, openFreshComposer, setComposerInitialFiles, suppressComposerStateSaveSessionRef]);
 
   // A mail link from another program, in the desktop app: a compose window of its own,
   // as Outlook and Thunderbird do, and the main window stays where it was. Plugins get
@@ -2032,7 +1971,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       return;
     }
     applyMailtoDraft(pending, showComposer);
-  }), [applyMailtoDraft, showComposer, withComposeGate]);
+  }), [applyMailtoDraft, showComposer, withComposeGate, composerRequestCloseRef]);
 
   const openMailtoDraft = useCallback(async (pending: DraftRequest): Promise<boolean> => {
     if (await openMailtoInWindow(pending)) return true;
@@ -2115,10 +2054,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const open = async (handoff: Handoff) => {
       if (!handoff.subject && !handoff.body && handoff.files.length === 0 && !handoff.linkParams) {
         await withComposeGate('compose', {}, () => {
-          startFreshComposerSession();
-          setComposerMode('compose');
-          setShowComposer(true);
-          if (isMobile) setActiveView('viewer');
+          openFreshComposer('compose');
         });
         return;
       }
@@ -2189,9 +2125,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       setComposerSessionId((id) => id + 1);
       setHandedOffSource({ session: composerSessionId + 1, emailId: payload.sourceEmailId ?? undefined, source: payload.sourceEmailSource ?? undefined });
       setPendingDraft(payload.initialData ?? null);
-      setComposerMode(payload.initialData?.mode ?? payload.mode);
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
+      revealComposer(payload.initialData?.mode ?? payload.mode);
     };
     void adopt();
     return onReturnedComposer(() => void adopt());
@@ -3013,8 +2947,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         setComposerPrefill(kept.prefill);
         setComposerInitialFiles(kept.files);
         setComposerQuoteHeader(kept.quoteHeader);
-        setShowComposer(true);
-        if (isMobile) setActiveView('viewer');
+        revealComposer();
         toast.error(t('pwaWindows.window_not_ready'));
       },
     });
@@ -3022,13 +2955,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       composerHereSessionRef.current = session;
       return;
     }
-    setShowComposer(false);
-    setComposerMode('compose');
-    setComposerDraftText('');
-    setPendingDraft(null);
-    setComposerPrefill(null);
-    setComposerInitialFiles(null);
-    setComposerQuoteHeader(null);
+    clearComposer();
     if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
     // Only the rising edge and a new session: what it reads is the state they opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3051,7 +2978,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     };
     adopt();
     return onRescuedDraft(adopt);
-  }, [pendingDraft, showComposer]);
+  }, [pendingDraft, showComposer, setPendingDraft]);
   const composerPopOut = () => {
     const target = openComposerWindow(activeAccountId);
     if (!target) return null;
@@ -3333,25 +3260,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       console.warn('[quote-header] plugin transform failed; using default', err);
       setComposerQuoteHeader(null);
     }
-  }, [tCommon, tQuote, tComposeWords]);
-
-  // Force a clean composer remount on every fresh entry point so prior
-  // compose state can't bleed into the new session (#329 C). The composer is
-  // keyed on composerSessionId, and pendingDraft would otherwise pin the
-  // composer to a stale draft from a discarded reply.
-  const startFreshComposerSession = useCallback(() => {
-    setComposerSessionId(id => id + 1);
-    setPendingDraft(null);
-  }, []);
+  }, [tCommon, tQuote, tComposeWords, setComposerQuoteHeader]);
 
   // A new message, from every Compose and New message there is.
   const handleCompose = async (onOpen?: () => void) => {
     await closeOpenComposer();
     await withComposeGate('compose', {}, () => {
-      startFreshComposerSession();
-      setComposerMode('compose');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
+      openFreshComposer('compose');
       onOpen?.();
     });
   };
@@ -3416,11 +3331,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       setComposerQuoteHeader(null);
     }
     await withComposeGate('reply', { source: email, body: draftText || '' }, () => {
-      startFreshComposerSession();
-      setComposerDraftText(draftText || "");
-      setComposerMode('reply');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
+      openFreshComposer('reply', { draftText: draftText || "" });
     });
   };
 
@@ -3502,9 +3413,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           cc: replyAllTo.cc ?? undefined,
         }, ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]))
       : opened);
-    setComposerMode('compose');
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    revealComposer('compose');
   };
 
   // "Edit as new" on a sent message (#1781): a new composer filled in as the
@@ -3549,9 +3458,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setComposerSessionId(composerSessionRef.current + 1);
     setResumedReplySession(null);
     setPendingDraft(opened);
-    setComposerMode('compose');
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    revealComposer('compose');
   };
 
   const reportEditAsNewFailure = (error: unknown) => {
@@ -3721,11 +3628,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.
     if (origin.sourceEmailId && state.mode !== 'compose' && !(await reopen(origin.sourceEmailId))) selectEmail(null);
-    startFreshComposerSession();
-    setPendingDraft(state);
-    setComposerMode(state.mode);
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    openFreshComposer(state.mode, { draft: state });
     return true;
   };
 
@@ -3903,11 +3806,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
     const text = typeof draftText === 'string' ? draftText : '';
     await withComposeGate('replyAll', { source: email, ...(text ? { body: text } : {}) }, () => {
-      startFreshComposerSession();
-      setComposerDraftText(text);
-      setComposerMode('replyAll');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
+      openFreshComposer('replyAll', { draftText: text });
     });
   };
 
@@ -3947,7 +3846,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, []);
+  }, [composerRequestCloseRef]);
 
   // The desktop app's tray, jump list and toasts, like any other permalink. A live
   // composer's text goes through its own "Save or discard?" first.
@@ -3958,7 +3857,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (link.kind === 'message' && link.reply && composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, []);
+  }, [composerRequestCloseRef]);
 
   // A plugin opening a message (api.ui.openEmail), as a click on a search
   // result entry naming one does: handleEmailSelect, set once it is defined.
@@ -3994,10 +3893,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       setComposerQuoteHeader(null);
     }
     await withComposeGate('forward', { source: email }, () => {
-      startFreshComposerSession();
-      setComposerMode('forward');
-      setShowComposer(true);
-      if (isMobile) setActiveView('viewer');
+      openFreshComposer('forward');
     });
   };
 
@@ -4052,31 +3948,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!ok) return;
 
     if (!(await withComposeGate('forward', { subject: payload.subject }, () => {}))) return;
-    startFreshComposerSession();
-    setPendingDraft({
-      to: "",
-      cc: "",
-      bcc: "",
-      subject: payload.subject,
-      body: "",
-      showCc: false,
-      showBcc: false,
-      selectedIdentityId: null,
-      subAddressTag: "",
-      mode: "forward",
-      draftId: null,
-      replyTo: {
-        subject: email.subject,
-        attachments: [payload.attachment],
-        headers: labelSourceHeaders(email.headers),
-        originalFrom: email.from,
-        // The login holding the message, whose blob this attachment is.
-        accountId: email.sourceClientAccountId ?? viewingAccountId ?? undefined,
-      },
-    });
-    setComposerMode('forward');
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    openFreshComposer('forward', { draft: {
+        to: "",
+        cc: "",
+        bcc: "",
+        subject: payload.subject,
+        body: "",
+        showCc: false,
+        showBcc: false,
+        selectedIdentityId: null,
+        subAddressTag: "",
+        mode: "forward",
+        draftId: null,
+        replyTo: {
+          subject: email.subject,
+          attachments: [payload.attachment],
+          headers: labelSourceHeaders(email.headers),
+          originalFrom: email.from,
+          // The login holding the message, whose blob this attachment is.
+          accountId: email.sourceClientAccountId ?? viewingAccountId ?? undefined,
+        },
+    } });
   };
 
   // Batch sibling of handleForwardAsAttachment above: opens ONE composer with
@@ -4144,26 +4036,22 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       owners[i] ? { ...att, sourceAccountId: owners[i] } : att);
     const sharedOwner = owners.every((o) => o === owners[0]) ? owners[0] : undefined;
 
-    startFreshComposerSession();
-    setPendingDraft({
-      to: "",
-      cc: "",
-      bcc: "",
-      subject: payload.subject,
-      body: "",
-      showCc: false,
-      showBcc: false,
-      selectedIdentityId: null,
-      subAddressTag: "",
-      mode: "forward",
-      draftId: null,
-      // No single original subject to quote - the count-based subject above
-      // is the whole story, and the composer seeds attachments from this array.
-      replyTo: { attachments, ...(sharedOwner ? { accountId: sharedOwner } : {}) },
-    });
-    setComposerMode('forward');
-    setShowComposer(true);
-    if (isMobile) setActiveView('viewer');
+    openFreshComposer('forward', { draft: {
+        to: "",
+        cc: "",
+        bcc: "",
+        subject: payload.subject,
+        body: "",
+        showCc: false,
+        showBcc: false,
+        selectedIdentityId: null,
+        subAddressTag: "",
+        mode: "forward",
+        draftId: null,
+        // No single original subject to quote - the count-based subject above
+        // is the whole story, and the composer seeds attachments from this array.
+        replyTo: { attachments, ...(sharedOwner ? { accountId: sharedOwner } : {}) },
+    } });
     clearSelection(); // only on success - a vetoed/no-op attempt keeps the selection
   };
 
@@ -6515,8 +6403,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         }}
         onSendFailed={(state) => {
           setPendingDraft(state);
-          setShowComposer(true);
-          if (isMobile) setActiveView('viewer');
+          revealComposer();
         }}
         onScheduledSendCreated={async () => {
           if (client) {
@@ -6528,15 +6415,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
         }}
         onClose={() => {
-          setShowComposer(false);
-          setComposerMode('compose');
-          setComposerDraftText("");
-          setPendingDraft(null);
-          setComposerPrefill(null);
-          setComposerQuoteHeader(null);
-          if (isMobile) {
-            setActiveView('list');
-          }
+          clearComposer();
+          if (isMobile) setActiveView('list');
         }}
         requestCloseRef={composerRequestCloseRef}
         onDiscardDraft={(draftId, draft) => {
@@ -6553,11 +6433,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         onRestoreDiscarded={(data) => {
           if (data.draftId) forgetDiscardingDraft(data.draftId);
           void closeOpenComposer().then(() => {
-            startFreshComposerSession();
-            setPendingDraft(data);
-            setComposerMode(data.mode);
-            setShowComposer(true);
-            if (isMobile) setActiveView('viewer');
+            openFreshComposer(data.mode, { draft: data });
           });
         }}
         popOut={popoutsOn && !isEmbedded ? composerPopOut : undefined}
@@ -7052,8 +6928,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     await handleEditDraft(restored, { accountId: email.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
                     return;
                   }
-                  setShowComposer(true);
-                  if (isMobile) setActiveView('viewer');
+                  revealComposer();
                 }}
                 onRescheduleScheduled={(email) => setRescheduleTarget(email)}
                 onCancelScheduledSend={handleCancelScheduledSend}
@@ -7236,8 +7111,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar">
                 <button
                   onClick={() => {
-                    setShowComposer(true);
-                    if (isMobile) setActiveView('viewer');
+                    revealComposer();
                   }}
                   className="flex flex-1 min-w-0 items-center gap-3 ps-4 pe-2 py-2.5 hover:bg-primary/15 transition-colors cursor-pointer text-start"
                 >
