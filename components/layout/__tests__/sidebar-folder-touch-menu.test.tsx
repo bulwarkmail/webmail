@@ -62,6 +62,16 @@ describe('folder menu on touch', () => {
     fireEvent.click(row('travel').querySelector('[data-testid="folder-row-menu"]')!);
     expect(screen.getByRole('menu')).toBeTruthy();
   });
+
+  // Scheduled has no menu: without the ⋮'s room its count sat further right
+  // than every count around it.
+  it('keeps the ⋮’s room on Scheduled, which has no menu, so its count lines up', () => {
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={1} />);
+    const scheduled = row('__scheduled__');
+    expect(scheduled.querySelector('[data-testid="folder-row-menu"]')).toBeNull();
+    expect(scheduled.querySelector('[data-testid="folder-row-menu-space"]')).not.toBeNull();
+    expect(row('travel').querySelector('[data-testid="folder-row-menu-space"]')).toBeNull();
+  });
 });
 
 describe('folder list from the keyboard', () => {

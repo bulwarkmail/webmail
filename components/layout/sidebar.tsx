@@ -408,6 +408,9 @@ interface SidebarRowProps {
   depth?: number;
   isSelected?: boolean;
   isVirtual?: boolean;
+  /** No menu of its own, among rows that have one: on touch, keep the ⋮'s
+   *  room so the count lines up with theirs. */
+  reserveMenuSpace?: boolean;
   unread?: number;
   total?: number;
   onClick?: () => void;
@@ -443,6 +446,7 @@ function SidebarRow({
   depth = 0,
   isSelected = false,
   isVirtual = false,
+  reserveMenuSpace = false,
   unread,
   total,
   onClick,
@@ -704,6 +708,9 @@ function SidebarRow({
         >
           <MoreVertical />
         </IconButton>
+      )}
+      {!hasMenu && reserveMenuSpace && !isCollapsed && coarsePointer && (
+        <span aria-hidden="true" data-testid="folder-row-menu-space" className="ms-1 w-8 flex-shrink-0" />
       )}
     </div>
   );
@@ -2220,6 +2227,7 @@ function SidebarImpl({
         testRole="scheduled"
         testName="scheduled"
         testMailboxId={mailboxId}
+        reserveMenuSpace
       />
     );
   };
