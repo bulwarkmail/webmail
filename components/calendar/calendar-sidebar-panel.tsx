@@ -628,11 +628,13 @@ export function CalendarSidebarPanel({
         >
           <ListTodo className="w-4 h-4 text-muted-foreground" />
           <span>{t('tasks.label')}</span>
-          {pendingTaskCount > 0 && (
-            <span className="ms-auto text-xs text-muted-foreground">{pendingTaskCount}</span>
-          )}
+          {/* The open count sits in the count column like every other row;
+              the overdue part is a word next to the label, not a second number. */}
           {overdueTaskCount > 0 && (
-            <span className="text-xs text-destructive font-medium">{overdueTaskCount} {t('tasks.filter_overdue').toLowerCase()}</span>
+            <span className="truncate text-xs text-destructive">{overdueTaskCount} {t('tasks.filter_overdue').toLowerCase()}</span>
+          )}
+          {pendingTaskCount > 0 && (
+            <span className="ms-auto ps-2 text-xs tabular-nums text-muted-foreground">{pendingTaskCount}</span>
           )}
         </button>
       )}
