@@ -1,4 +1,5 @@
 import { parseHtmlSafely, sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { textToHtmlLines } from '@/lib/html-escape';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { wantsSignatureSeparator } from '@/lib/signature-delimiter';
 
@@ -113,11 +114,7 @@ export function appendHtmlSignature(
 export function signatureAsHtml(signature?: SignatureSource | null): string {
   if (signature?.htmlSignature?.trim()) return sanitizeSignatureHtml(signature.htmlSignature);
   if (signature?.textSignature?.trim()) {
-    return signature.textSignature
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br>');
+    return textToHtmlLines(signature.textSignature);
   }
   return '';
 }

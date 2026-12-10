@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { proxiedResourceUrl } from './remote-content-proxy';
+import { escapeHtml } from './html-escape';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -954,18 +955,6 @@ export function hasRichFormatting(html: string): boolean {
     'div[style], span[style], p[style], ' +
     'h1, h2, h3, h4, h5, h6, ul, ol, blockquote'
   );
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-export function escapeHtml(str: string): string {
-  return str.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
+import { escapeHtmlText } from "@/lib/html-escape";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { copyWithToast } from "@/lib/clipboard";
 import { useOutsidePress } from "@/hooks/use-dismiss";
@@ -3273,10 +3274,7 @@ export function EmailViewer({
 
     // If no body content is available, show the preview or a message
     if (email.preview) {
-      const previewHtml = email.preview
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      const previewHtml = escapeHtmlText(email.preview);
 
       return {
         html: `<div style="color: var(--color-muted-foreground); font-style: italic;">${previewHtml}</div>`,

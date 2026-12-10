@@ -8,7 +8,7 @@
 
 import { formatDateTime } from "@/lib/utils";
 import { emailHooks } from "@/lib/plugin-hooks";
-import { escapeHtml } from "@/lib/email-sanitization";
+import { escapeHtml } from "@/lib/html-escape";
 import type { QuoteHeader, QuoteHeaderContext } from "@/lib/plugin-types";
 
 // Localized label set the caller passes in. Labels live on the client where

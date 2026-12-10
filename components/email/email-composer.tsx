@@ -80,7 +80,8 @@ import { toast } from "@/stores/toast-store";
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, escapeHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { saveBlobAs } from "@/lib/download-guard";
@@ -1016,7 +1017,7 @@ export function EmailComposer({
       return prefix;
     }
 
-    const prefix = initialDraftText ? `<p>${initialDraftText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>` : "";
+    const prefix = initialDraftText ? `<p>${textToHtmlLines(initialDraftText)}</p>` : "";
     // Compose mode: ignore any leftover replyTo and embed the signature
     // directly into the body so the user can edit/delete it. The leading
     // empty paragraph gives the cursor a place to land above the signature.
@@ -1078,7 +1079,7 @@ export function EmailComposer({
         return `${head}<br>${replyHeader(replyTo.quoteHeaderHtml)}${island}`;
       }
       const escaped = replyTo.body
-        ? replyTo.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
+        ? textToHtmlLines(replyTo.body)
         : '';
       const wrap = replyTo.quoteWrapInBlockquote !== false;
       const bodyHtml = wrap
@@ -1106,7 +1107,7 @@ export function EmailComposer({
     }
 
     if (replyTo.body) {
-      const escapedOriginal = replyTo.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+      const escapedOriginal = textToHtmlLines(replyTo.body);
       if (mode === 'forward') {
         return `${head}<br><br>${replyHeader(`<p>${tQuote('forwarded_separator')}<br>${tQuote('from_label')}: ${escapeHtml(fromStrFull)}<br>${tQuote('date_label')}: ${escapeHtml(date)}<br>${tQuote('subject_label')}: ${escapeHtml(replyTo.subject || '')}<br>${forwardLinesHtml}</p>`)}${escapedOriginal}`;
       } else if (mode === 'reply' || mode === 'replyAll') {
@@ -2097,7 +2098,7 @@ export function EmailComposer({
   const composerSignatureHtml = signatureIdentity?.htmlSignature
     ? `<div>${sanitizeSignatureHtmlForDisplay(signatureIdentity.htmlSignature)}</div>`
     : signatureIdentity?.textSignature
-      ? `<div>${getPlainTextSignature(signatureIdentity).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>`
+      ? `<div>${textToHtmlLines(getPlainTextSignature(signatureIdentity))}</div>`
       : '';
 
   // Whether the body the user is editing already carries the signature, so the
@@ -2866,7 +2867,7 @@ export function EmailComposer({
       ? (template.isHTML ? htmlToPlainText(filledBody) : filledBody)
       : template.isHTML
         ? filledBody
-        : `<p>${filledBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`;
+        : `<p>${textToHtmlLines(filledBody)}</p>`;
     // Plugins may rewrite the template before it goes in (onTemplateRender).
     const rendered = await renderTemplateWithPlugins(template.id, {
       subject: filledSubject,
@@ -4709,7 +4710,7 @@ export function EmailComposer({
         return `${sep}${sanitizeSignatureHtml(signatureIdentity.htmlSignature)}`;
       }
       if (signatureIdentity?.textSignature) {
-        return `${sep}${signatureIdentity.textSignature.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}`;
+        return `${sep}${textToHtmlLines(signatureIdentity.textSignature)}`;
       }
       return '';
     };

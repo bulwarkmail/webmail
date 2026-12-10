@@ -1,24 +1,11 @@
 import { isValidEmail } from "@/lib/validation";
+import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox } from "@/lib/rfc5322-mailbox";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/signature-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
-
-const HTML_ESCAPE_MAP = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-} as const;
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) =>
-    HTML_ESCAPE_MAP[char as keyof typeof HTML_ESCAPE_MAP]
-  );
-}
 
 /**
  * Picks the plain-text and HTML bodies of an original message for seeding a

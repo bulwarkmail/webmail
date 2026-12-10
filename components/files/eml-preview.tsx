@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { escapeHtml } from "@/lib/html-escape";
 import { useTranslations } from "next-intl";
 import { Paperclip, Download } from "@/components/icons";
 import { saveBlobAs } from "@/lib/download-guard";
@@ -34,15 +35,6 @@ function formatAddress(a?: { name?: string; address?: string }): string {
   if (!a) return "";
   if (a.name && a.address) return `${a.name} <${a.address}>`;
   return a.address || a.name || "";
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 // Renders a .eml attachment like an email: header (from/to/subject/date) + the

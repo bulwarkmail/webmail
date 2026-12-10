@@ -1,4 +1,5 @@
 import { sanitizeSignatureHtml } from "@/lib/email-sanitization";
+import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { plainTextToComposerBody } from "@/lib/email-composer-utils";
 import {
@@ -45,11 +46,7 @@ export function buildEmbeddedSignatureHtml(
     return `${startMarker}${buildSignatureBlock(sanitizeSignatureHtml(identity.htmlSignature))}${endMarker}`;
   }
   if (identity?.textSignature) {
-    const escaped = identity.textSignature
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br>');
+    const escaped = textToHtmlLines(identity.textSignature);
     return `${startMarker}<p>${escaped}</p>${endMarker}`;
   }
   return '';
