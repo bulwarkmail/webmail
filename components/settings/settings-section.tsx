@@ -143,8 +143,9 @@ function HiddenAdvancedNotice({ count }: { count: number }) {
   return (
     <div
       data-testid="settings-hidden-advanced"
-      className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+      className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground"
     >
+      {/* A plain line under the last row, not a box: it says what is left out. */}
       <span>{t('hidden_count', { count })}</span>
       <button
         type="button"
