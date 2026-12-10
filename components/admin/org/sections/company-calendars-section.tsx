@@ -9,6 +9,7 @@ import { generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const inputClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
@@ -162,7 +163,7 @@ export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
           {total >= MAX_FEEDS && <span className="text-xs text-muted-foreground">At most {MAX_FEEDS} company calendars.</span>}
         </div>
 
-        <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-feed-notes">
+        <div className={`space-y-1 ${noteClass}`} data-testid="org-feed-notes">
           <p>
             Bulwark&apos;s server fetches the feeds, at most once per refresh interval for everyone, and keeps the addresses to
             itself: users never see them. A feed may be on your intranet when its address names it: an intranet IP address

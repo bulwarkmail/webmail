@@ -10,6 +10,7 @@ import { cn, generateUUID } from '@/lib/utils';
 import { fillVacationTemplate, VACATION_PLACEHOLDERS } from '@/lib/vacation-templates';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { noteClass } from '@/components/admin/config-items';
 
 /** Same cap as the sanitiser (organisation-policy.ts). */
 const MAX_LIBRARY = 200;
@@ -173,7 +174,7 @@ export function VacationTemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
       description="Users pick one of these under Settings > Out of office, Bulwark fills in the placeholders, and they can change the text before it is switched on."
     >
       <div className="space-y-4">
-        <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-vacation-placeholders">
+        <div className={noteClass} data-testid="org-vacation-placeholders">
           <p className="mb-1">
             Placeholders use single braces, like the organisation signature (not the {'{{double}}'} braces of mail templates).
             A line whose placeholders are all empty is left out, so &quot;I am back on {'{end}'}&quot; disappears when the user sets no end.

@@ -5,6 +5,7 @@ import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const MAX_DAYS = 3650;
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/announcements#how-long-trash-and-junk-keep-mail';
@@ -56,7 +57,7 @@ export function RetentionSection({ draft }: { draft: OrgPolicyDraft }) {
       title={nav.section('org-notices', 'retention')}
       description="One quiet line in Trash and in Junk: “Messages here are deleted 30 days after they were moved here.” Empty shows no line."
     >
-      <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-retention-stalwart">
+      <div className={noteClass} data-testid="org-retention-stalwart">
         Enter what your mail server does: Bulwark only shows the number. Stalwart uses one setting for both folders,
         Data Retention &gt; Trash (expungeTrashAfter, 30 days unless you changed it), counted from when a message was moved
         into Trash or Junk. Bulwark can&apos;t read it with a user&apos;s sign-in, so type the same number here. Give Junk a

@@ -7,6 +7,7 @@ import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/find-a-time';
 
@@ -70,7 +71,7 @@ export function FreeBusySection({ draft }: { draft: OrgPolicyDraft }) {
           />
         </div>
       </SettingItem>
-      <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-free-busy-notes">
+      <div className={`space-y-1 ${noteClass}`} data-testid="org-free-busy-notes">
         <p>
           Bulwark adds the share to each user&apos;s default calendar when they sign in. It only adds: shares users made
           themselves stay, and a user who removes it gets it back at the next sign-in. It shows in the user&apos;s sharing list.

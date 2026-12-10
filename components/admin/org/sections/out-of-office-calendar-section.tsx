@@ -6,6 +6,7 @@ import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import type { SettingRestriction } from '@/lib/admin/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const KEY = 'vacationBlockCalendar';
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/out-of-office';
@@ -63,7 +64,7 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
           />
         </div>
       </SettingItem>
-      <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-ooo-notes">
+      <div className={`space-y-1 ${noteClass}`} data-testid="org-ooo-notes">
         <p>
           The event is busy, visible to everyone who sees the calendar, has no attendees and sends no invitations. If a user
           moves or changes it, Bulwark leaves it alone. Ending the reply early ends or removes the event.

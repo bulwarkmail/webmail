@@ -6,6 +6,7 @@ import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { warningNoteClass } from '@/components/admin/config-items';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/device-policies';
 
@@ -86,7 +87,7 @@ export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
       title={nav.section('org-devices', 'devices')}
       description="Make it harder to copy mail out of Bulwark on the devices people use. Each switch is off until you turn it on."
     >
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200" data-testid="org-devices-warning">
+      <div className={warningNoteClass} data-testid="org-devices-warning">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <p>
           These settings make copying harder in Bulwark. They don&apos;t stop screenshots, other mail apps, or someone who
