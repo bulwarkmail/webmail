@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Daži vienumi tika bloķēti ar vecāku šifrēšanu, jo daļu lietotnes neizdevās ielādēt. Tagad tie atkal ir atvērti.",
-    "pin_change_code_missing": "PIN netika mainīts, jo daļu lietotnes neizdevās ielādēt. Pārbaudiet savienojumu un mēģiniet vēlreiz."
+    "pin_change_code_missing": "PIN netika mainīts, jo daļu lietotnes neizdevās ielādēt. Pārbaudiet savienojumu un mēģiniet vēlreiz.",
+    "vault_busy": "Lietotnes bloķēšanu pašlaik izmanto cits logs. Pēc brīža mēģiniet vēlreiz."
   },
   "uxs_general": {
     "time_zone_common": "Bieži izmantotās laika joslas",

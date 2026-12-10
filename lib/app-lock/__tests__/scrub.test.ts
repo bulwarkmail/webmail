@@ -6,7 +6,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importLockKey } from '../crypto';
-import { writeAppLockFile } from '../state';
+import { APP_LOCK_HOLDER, writeAppLockFile } from '../state';
+import { installFakeLocks } from './fake-locks';
 
 const PIN = 'correct-pin';
 
@@ -111,6 +112,39 @@ describe('the lock at a start', () => {
     await scrubbed;
     expect(localStorage.getItem('contact-storage')).toBe('{"people":["Ada"]}');
     expect(await rows()).toEqual({ p256: 0, xwing: 0 });
+  });
+});
+
+describe('the lock at a start, with another tab restored at the same start', () => {
+  it('leaves alone what the other tab put back once it unlocked', async () => {
+    const locks = installFakeLocks();
+    try {
+      localStorage.setItem('notification-center', '["notices"]');
+      const start = await page();
+      void start.code.preloadSealing();
+      const scrubbed = start.scrub.scrubBrowserStorage({ waitForCodeMs: 5_000 });
+      // The other tab unlocked during the wait: it holds the key now, and put the values back.
+      locks.holdForever(APP_LOCK_HOLDER);
+      await start.arrive();
+      await scrubbed;
+      expect(localStorage.getItem('contact-storage')).toBe('{"people":["Ada"]}');
+      expect(localStorage.getItem('notification-center')).toBe('["notices"]');
+      expect(await rows()).toEqual({ p256: 0, xwing: 0 });
+    } finally {
+      locks.uninstall();
+    }
+  });
+});
+
+describe('a lock that finds the lock switched off meanwhile', () => {
+  it('keeps the values: with no vault there is no lock to keep them from', async () => {
+    const { scrubBrowserStorage } = await import('../scrub');
+    const { deleteVault } = await import('../vault');
+    await deleteVault();
+    await scrubBrowserStorage();
+    expect(localStorage.getItem('contact-storage')).toBe('{"people":["Ada"]}');
+    // What needs no sealing still goes.
+    expect(localStorage.getItem('email-snapshot')).toBeNull();
   });
 });
 

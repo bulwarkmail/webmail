@@ -8092,7 +8092,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Vissa objekt låstes med äldre kryptering eftersom en del av appen inte kunde laddas. De är öppna igen nu.",
-    "pin_change_code_missing": "PIN-koden ändrades inte eftersom en del av appen inte kunde laddas. Kontrollera anslutningen och försök igen."
+    "pin_change_code_missing": "PIN-koden ändrades inte eftersom en del av appen inte kunde laddas. Kontrollera anslutningen och försök igen.",
+    "vault_busy": "Ett annat fönster använder applåset. Försök igen om en stund."
   },
   "uxs_general": {
     "time_zone_common": "Vanliga tidszoner",

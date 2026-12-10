@@ -71,7 +71,7 @@ import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall } from './s
 import { importLegacyPrivateKey, isLegacySealedAnswer, openLegacySealed, sealLegacy, type SealedAnswer } from '@/lib/popout/sealed';
 import { ALG_XWING, isKnownSealFormat, type SealedBox } from '@/lib/pqc/ids';
 import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-code';
-import { withVaultLock, withVaultLockIfFree } from './vault-lock';
+import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
 
 export { VAULT_DB };
@@ -125,6 +125,8 @@ export interface VaultRecord {
   xwingExpected?: true;
   /** A lock that sealed with P-256 when X-Wing was meant to be used. The next unlock may say so. */
   classicalSeal?: ClassicalSeal;
+  /** New at every wipe: a lock-time seal that read the vault before a wipe drops its row after it. */
+  wipe?: string;
   /**
    * The lock key before a changed PIN, under the new one, until every store key has moved over.
    * Gone again in the same breath, unless the app stopped right then.
@@ -267,7 +269,8 @@ async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): 
 }
 
 /** Lets a test run code in the window between reading the vault and writing it back. */
-let pauseForTests: ((step: 'rotate' | 'rotate-written' | 'upgrade' | 'enrol' | 'seal-read' | 'seal') => Promise<void>) | null = null;
+type PauseStep = 'open-deliver' | 'reseal-row' | 'rotate' | 'rotate-before-deletes' | 'rotate-written' | 'upgrade' | 'enrol' | 'seal-read' | 'seal';
+let pauseForTests: ((step: PauseStep) => Promise<void>) | null = null;
 
 export function setVaultPauseForTests(pause: typeof pauseForTests): void {
   pauseForTests = pause;
@@ -619,6 +622,7 @@ export async function rotateVaultKey(newPin: string, oldRaw: Uint8Array, newRaw:
         await deleteMoved(moved.added);
         continue;
       }
+      await pauseForTests?.('rotate-before-deletes');
       await deleteMoved(moved.originals);
       // A lock in another tab seals without waiting for the vault lock. A row it added after the
       // scan above, and checked against the keys before the write, is under the old keys: moved now.
@@ -646,7 +650,9 @@ async function deleteMoved(rows: Moved['added']): Promise<void> {
  * whether the key that opened it is a current one), to the public keys
  * `to`: P-256 rows stay P-256 (an older build reads them), X-Wing rows stay X-Wing. Adds the new
  * rows and returns them with the originals, which the caller deletes once its record is written.
- * A row no key opens stays where it is: the next opening decides about it.
+ * A new row carries its original's stamp and stays next to it until then (addRow's `keepEqual`):
+ * a stop before the write leaves the original for the old keys. A row no key opens stays where it
+ * is: the next opening decides about it.
  */
 async function resealRows(keys: RowKeys, to: { p256: JsonWebKey; xwing: string }, pqc: Pqc, move: { p256: (current: boolean) => boolean; xwing: (current: boolean) => boolean }): Promise<Moved> {
   const moved: Moved = { added: { legacy: [], xwing: [] }, originals: { legacy: [], xwing: [] } };
@@ -659,8 +665,9 @@ async function resealRows(keys: RowKeys, to: { p256: JsonWebKey; xwing: string }
         continue;
       }
       if (move.p256(current)) {
-        moved.added.legacy.push(await addRow('legacy', { ...rowMeta(row), sealed: await sealLegacy(to.p256, value) }));
+        moved.added.legacy.push(await addRow('legacy', { ...rowMeta(row), sealed: await sealLegacy(to.p256, value) }, { keepEqual: true }));
         moved.originals.legacy.push(row.id!);
+        await pauseForTests?.('reseal-row');
       }
       break;
     }
@@ -675,8 +682,9 @@ async function resealRows(keys: RowKeys, to: { p256: JsonWebKey; xwing: string }
         continue;
       }
       if (move.xwing(current)) {
-        moved.added.xwing.push(await addRow('xwing', { ...rowMeta(row), sealed: await pqc.sealJson(xwingKey, SEAL_PURPOSE, value) }));
+        moved.added.xwing.push(await addRow('xwing', { ...rowMeta(row), sealed: await pqc.sealJson(xwingKey, SEAL_PURPOSE, value) }, { keepEqual: true }));
         moved.originals.xwing.push(row.id!);
+        await pauseForTests?.('reseal-row');
       }
       break;
     }
@@ -768,8 +776,14 @@ export async function openVaultWithHello(signature: Uint8Array): Promise<Uint8Ar
 
 /** Deleted at sign-out and when the lock goes off. The store's keys can't depend on it then. */
 export async function deleteVault(): Promise<void> {
-  await withVaultLock(async () => {
+  const remove = async () => {
     await Promise.all([deleteDatabase(VAULT_DB), deleteDatabase(XWING_DB)]);
+  };
+  // A sign-out and a disable always get through: a tab stuck holding the lock only delays them.
+  // A delete is safe without the lock; a seal that crosses it finds no vault and cleans up.
+  await withVaultLock(remove).catch(async (error: unknown) => {
+    if (!isVaultBusy(error)) throw error;
+    await remove();
   });
 }
 
@@ -832,8 +846,8 @@ export async function upgradeVaultSealing(lockKey: CryptoKey): Promise<'created'
       return 'unchanged';
     }
     await deleteMoved(moved.originals);
-    // As at a PIN change: rows a lock-free seal added under a key that went, after the scan.
-    await deleteMoved((await resealRows(keys, to, pqc, move)).originals);
+    // No second pass as at a PIN change: a lock-free seal meanwhile sealed to keys this keeps, or,
+    // when the seed didn't fit, to a public key no seed opens, which no pass could move.
     if (!secrets.bxw || !vault.sealingV2) return 'created';
     return seedFits ? 'retired-moved' : 'replaced';
   });
@@ -905,8 +919,10 @@ async function recordFallback(reason: ClassicalSeal['reason']): Promise<void> {
  * keys it used are still the vault's. `pqc` is the code if the caller has it (a lock never waits
  * for it). False with no vault.
  */
-async function sealRow(value: unknown, local: string | undefined, pqc: Pqc | null): Promise<boolean> {
+async function sealRow(value: unknown, local: string | undefined, pqc: Pqc | null, held = false): Promise<boolean> {
   const row: Omit<SealedRow, 'sealed'> = { ...(local ? { local } : {}), at: Date.now(), nonce: bytesToBase64(randomBytes(9)) };
+  // Without a vault the lock is off: looking must not make the databases.
+  if (!(await vaultExists())) return false;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const vault = await readVault();
     if (!vault?.sealing) return false;
@@ -927,7 +943,23 @@ async function sealRow(value: unknown, local: string | undefined, pqc: Pqc | nul
     }
     if (id === null) id = await addRow('legacy', { ...row, sealed: await sealLegacy(vault.sealing.publicKey, value) });
     await pauseForTests?.('seal');
-    if (keysTag(await readVault()) === keysTag(vault)) {
+    const now = await readVault();
+    if (!now) {
+      // Disabled or signed out meanwhile: the add made the databases again, and they go again,
+      // under the vault lock and only while there is still no vault (an enable may follow).
+      const removeIfStillOff = async () => {
+        if (!(await readVault())) await Promise.all([deleteDatabase(VAULT_DB), deleteDatabase(XWING_DB)]);
+      };
+      if (held) await removeIfStillOff();
+      else void withVaultLock(removeIfStillOff).catch(() => {});
+      return false;
+    }
+    if (now.wipe !== vault.wipe) {
+      // Wiped meanwhile: a wipe keeps nothing sealed, this row included. Done, as the wipe wants.
+      await deleteRows(store, [id]).catch(() => {});
+      return true;
+    }
+    if (keysTag(now) === keysTag(vault)) {
       if (local) await dropOlderCopies(store === 'legacy' ? 'xwing' : 'legacy', { ...row, sealed: null as never });
       return true;
     }
@@ -937,14 +969,18 @@ async function sealRow(value: unknown, local: string | undefined, pqc: Pqc | nul
   throw new VaultChangedError();
 }
 
-/** Works in any tab, with no key: the public half is enough to seal. `pqc`: the code, if the caller waited for it. */
+/**
+ * Works in any tab, with no key: the public half is enough to seal. `pqc`: the code, if the caller
+ * waited for it. False only when there is no vault (the lock is off); true when sealed, and when a
+ * wipe meanwhile made the value go.
+ */
 export async function sealDraft(state: unknown, pqc: Pqc | null = sealingNow()): Promise<boolean> {
-  return withVaultLockIfFree(() => sealRow(state, undefined, pqc));
+  return withVaultLockIfFree((held) => sealRow(state, undefined, pqc, held));
 }
 
-/** Only the newest copy of a key stays. False with no vault to seal for. */
+/** Only the newest copy of a key stays. False only with no vault to seal for (see sealDraft). */
 export async function sealLocal(key: string, value: string, pqc: Pqc | null = sealingNow()): Promise<boolean> {
-  return withVaultLockIfFree(() => sealRow(value, key, pqc));
+  return withVaultLockIfFree((held) => sealRow(value, key, pqc, held));
 }
 
 // ---- The rows ----
@@ -979,8 +1015,10 @@ async function rowsIn(which: RowStore): Promise<SealedRow[]> {
 /**
  * Adds a row. A stored value's row replaces, in the same transaction, the older copies of its key
  * in this database, and only older ones: a newer copy another tab added stays and this one goes.
+ * A copy with the same stamp goes too, unless `keepEqual` (a row moved to new keys, whose original
+ * has to stay until the record with those keys is written).
  */
-async function addRow(which: RowStore, row: SealedRow): Promise<number> {
+async function addRow(which: RowStore, row: SealedRow, { keepEqual = false }: { keepEqual?: boolean } = {}): Promise<number> {
   const db = which === 'legacy' ? await openDb() : await openXWingDb();
   const name = which === 'legacy' ? SEALED : XWING_ROWS;
   try {
@@ -992,7 +1030,7 @@ async function addRow(which: RowStore, row: SealedRow): Promise<number> {
       all.onsuccess = () => {
         const copies = (all.result as SealedRow[]).filter((other) => other.local === row.local);
         if (copies.some((other) => newerThan(other, row))) return;
-        for (const other of copies) store.delete(other.id!);
+        for (const other of copies) if (!keepEqual || newerThan(row, other)) store.delete(other.id!);
         const added = store.add(row);
         added.onsuccess = () => {
           id = added.result as number;
@@ -1080,6 +1118,17 @@ async function openRows<T>(lockKey: CryptoKey, pick: (row: SealedRow) => boolean
       doneXWing.push(row.id!);
     }
     out.sort((a, b) => (newerThan(a.row, b.row) ? 1 : newerThan(b.row, a.row) ? -1 : 0));
+    // Two rows of one seal (a seal that crossed a PIN change sealed again): one value, both rows go.
+    const seen = new Set<string>();
+    const once = out.filter(({ row }) => {
+      if (!row.nonce) return true;
+      if (seen.has(row.nonce)) return false;
+      seen.add(row.nonce);
+      return true;
+    });
+    out.length = 0;
+    out.push(...once);
+    await pauseForTests?.('open-deliver');
     await deliver(out);
     await deleteRows('legacy', doneLegacy).catch(() => {});
     await deleteRows('xwing', doneXWing).catch(() => {});
@@ -1116,8 +1165,16 @@ export async function countSealed(): Promise<number> {
 /** A wipe: sealed text can't be told apart by account, and a device told to remove it keeps none. */
 export async function clearSealed(): Promise<void> {
   if (!(await vaultExists())) return;
-  await withVaultLock(async () => {
+  const clear = async () => {
+    // First the stamp: a lock-time seal that read the vault before it drops its row after it.
+    await updateVault((current) => ({ ...current, wipe: bytesToBase64(randomBytes(9)) }));
     await inRows('legacy', 'readwrite', (store) => store.clear());
-    await clearXWingRows();
+    // The wipe may have deleted the X-Wing database already; clearing it would make it again.
+    if (typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).some((db) => db.name === XWING_DB)) await clearXWingRows();
+  };
+  // A wipe always gets through, as a sign-out does.
+  await withVaultLock(clear).catch(async (error: unknown) => {
+    if (!isVaultBusy(error)) throw error;
+    await clear();
   });
 }

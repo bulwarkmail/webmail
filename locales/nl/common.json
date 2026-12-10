@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Sommige items zijn vergrendeld met oudere versleuteling, omdat een deel van de app niet kon worden geladen. Ze zijn nu weer geopend.",
-    "pin_change_code_missing": "De pincode is niet gewijzigd, omdat een deel van de app niet kon worden geladen. Controleer je verbinding en probeer het opnieuw."
+    "pin_change_code_missing": "De pincode is niet gewijzigd, omdat een deel van de app niet kon worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "vault_busy": "Een ander venster is bezig met de app-vergrendeling. Probeer het zo opnieuw."
   },
   "uxs_general": {
     "time_zone_common": "Veelgebruikte tijdzones",

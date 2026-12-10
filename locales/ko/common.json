@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "앱 일부를 불러오지 못해 일부 항목이 이전 암호화 방식으로 잠겼습니다. 지금은 다시 열려 있습니다.",
-    "pin_change_code_missing": "앱 일부를 불러오지 못해 PIN이 변경되지 않았습니다. 연결을 확인하고 다시 시도하세요."
+    "pin_change_code_missing": "앱 일부를 불러오지 못해 PIN이 변경되지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+    "vault_busy": "다른 창에서 앱 잠금을 사용하고 있습니다. 잠시 후 다시 시도하세요."
   },
   "uxs_general": {
     "time_zone_common": "자주 쓰는 시간대",

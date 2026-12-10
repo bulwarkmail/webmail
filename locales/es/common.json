@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Algunos elementos se bloquearon con un cifrado más antiguo porque no se pudo cargar una parte de la aplicación. Ya vuelven a estar abiertos.",
-    "pin_change_code_missing": "No se ha cambiado el PIN porque no se pudo cargar una parte de la aplicación. Comprueba la conexión y vuelve a intentarlo."
+    "pin_change_code_missing": "No se ha cambiado el PIN porque no se pudo cargar una parte de la aplicación. Comprueba la conexión y vuelve a intentarlo.",
+    "vault_busy": "Otra ventana está usando el bloqueo de la aplicación. Vuelve a intentarlo en un momento."
   },
   "uxs_general": {
     "time_zone_common": "Zonas horarias habituales",

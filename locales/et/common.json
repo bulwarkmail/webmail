@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Mõned üksused lukustati vanema krüpteeringuga, sest osa rakendusest ei laadinud. Nüüd on need jälle avatud.",
-    "pin_change_code_missing": "PIN-koodi ei muudetud, sest osa rakendusest ei laadinud. Kontrollige ühendust ja proovige uuesti."
+    "pin_change_code_missing": "PIN-koodi ei muudetud, sest osa rakendusest ei laadinud. Kontrollige ühendust ja proovige uuesti.",
+    "vault_busy": "Rakenduse lukku kasutab praegu teine aken. Proovige hetke pärast uuesti."
   },
   "uxs_general": {
     "time_zone_common": "Levinud ajavööndid",

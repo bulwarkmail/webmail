@@ -72,6 +72,20 @@ describe('the lock screen', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('data-app-lock-overlay');
   });
 
+  it('comes back usable, with nothing to say, when the app locked again while it opened', async () => {
+    (await createVault('correct-pin')).fill(0);
+    unlockWithPin.mockRejectedValue(Object.assign(new Error('x'), { name: 'UnlockStoppedError' }));
+    render(<LockScreen phase="locked" />);
+    typeAndSubmit('correct-pin');
+    await waitFor(() => expect(screen.getByTestId('app-lock-unlock')).toHaveTextContent('unlock'));
+    expect(screen.getByTestId('app-lock-pin')).toBeEnabled();
+    expect(screen.getByTestId('app-lock-message')).toBeEmptyDOMElement();
+    // Typing the PIN again works.
+    unlockWithPin.mockResolvedValue(undefined);
+    typeAndSubmit('correct-pin');
+    await waitFor(() => expect(unlockWithPin).toHaveBeenCalledTimes(2));
+  });
+
   it('says a wrong PIN was wrong, and empties the field', async () => {
     (await createVault('correct-pin')).fill(0);
     unlockWithPin.mockRejectedValue(Object.assign(new Error('x'), { name: 'WrongPinError' }));
@@ -245,6 +259,20 @@ describe('the settings', () => {
     fireEvent.click(screen.getByTestId('app-lock-dialog-save'));
     expect(await screen.findByText('pin_change_code_missing')).toBeInTheDocument();
     expect(changeAppLockPin).toHaveBeenCalledWith('correct-pin', '48291');
+    expect(screen.getByTestId('app-lock-current-pin')).toBeInTheDocument();
+  });
+
+  it('say another window is busy with the lock when a PIN change could not get to the vault, and keep the dialog open', async () => {
+    const { VaultBusyError } = await import('@/lib/app-lock/vault-lock');
+    changeAppLockPin.mockRejectedValue(new VaultBusyError());
+    writeAppLockFile({ on: true, locked: false });
+    render(<AppLockSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
+    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
+    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
+    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    fireEvent.click(screen.getByTestId('app-lock-dialog-save'));
+    expect(await screen.findByText('vault_busy')).toBeInTheDocument();
     expect(screen.getByTestId('app-lock-current-pin')).toBeInTheDocument();
   });
 

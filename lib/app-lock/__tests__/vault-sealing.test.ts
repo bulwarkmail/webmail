@@ -17,13 +17,16 @@ import {
   addVaultPrf,
   classicalSealNoticeDue,
   clearClassicalSeal,
+  clearSealed,
   clearVaultPrevious,
   createVault,
   deleteVault,
   openSealedDrafts,
   openSealedLocal,
   openVaultPrevious,
+  openVaultWithPin,
   readVault,
+  removeVaultPrf,
   rotateVaultKey,
   sealDraft,
   SealingCodeMissingError,
@@ -33,8 +36,11 @@ import {
   VAULT_DB,
   VaultChangedError,
   VaultExistsError,
+  WrongPinError,
   xwingRowsLeft,
 } from '../vault';
+import { setVaultLockDeadlineForTests, VaultBusyError } from '../vault-lock';
+import { installFakeLocks } from './fake-locks';
 import * as before from './fixtures/vault-before-xwing';
 
 const PIN = 'correct-pin';
@@ -764,6 +770,266 @@ describe('a stored value sealed while a newer copy is there', () => {
     await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, PURPOSE, 'newer') as never, local: 'contact-storage', at: Date.now() + 60_000 });
     expect(await sealLocal('contact-storage', 'older')).toBe(true);
     expect(await openSealedLocal(key)).toEqual([['contact-storage', 'newer']]);
+  });
+});
+
+describe('a PIN change is all or nothing, for every kind of row', () => {
+  const NEW_PIN = 'another-pin-42';
+  /** Where the change stops, and whether the record with the new keys was written by then. */
+  const stops = [
+    { step: 'reseal-row', at: 1, written: false, name: 'after the first row was sealed again' },
+    { step: 'reseal-row', at: 3, written: false, name: 'halfway through sealing the rows again' },
+    { step: 'rotate', at: 1, written: false, name: 'with every row sealed again, before the record is written' },
+    { step: 'rotate-before-deletes', at: 1, written: true, name: 'after the record is written, before the originals go' },
+    { step: 'rotate-written', at: 1, written: true, name: 'after the originals went, before the second pass' },
+  ] as const;
+
+  async function fourKinds(): Promise<Uint8Array> {
+    const raw = await createVault(PIN);
+    await sealDraft({ subject: 'X-Wing draft' });
+    await before.sealDraft({ subject: 'P-256 draft' });
+    await sealLocal('notification-center', '["X-Wing notices"]');
+    await sealLocal('contact-storage', 'P-256 contacts', null);
+    expect((await xwingRows()).length).toBe(2);
+    expect((await p256Rows()).length).toBe(2);
+    return raw;
+  }
+
+  async function stopAt(stop: (typeof stops)[number], oldRaw: Uint8Array): Promise<void> {
+    let seen = 0;
+    setVaultPauseForTests(async (step) => {
+      if (step === stop.step && ++seen === stop.at) throw new Error('tab closed');
+    });
+    await expect(rotateVaultKey(NEW_PIN, oldRaw)).rejects.toThrow('tab closed');
+    setVaultPauseForTests(null);
+  }
+
+  it.each(stops.map((stop) => [stop.name, stop] as const))('stopped %s: the PIN in force opens each value once, the other PIN nothing', async (_name, stop) => {
+    const oldRaw = await fourKinds();
+    await stopAt(stop, oldRaw);
+    const inForce = stop.written ? NEW_PIN : PIN;
+    await expect(openVaultWithPin(stop.written ? PIN : NEW_PIN)).rejects.toBeInstanceOf(WrongPinError);
+    const key = await importLockKey(await openVaultWithPin(inForce));
+    const drafts = await openSealedDrafts(key);
+    expect(drafts).toHaveLength(2);
+    expect(drafts).toEqual(expect.arrayContaining([{ subject: 'X-Wing draft' }, { subject: 'P-256 draft' }]));
+    expect((await openSealedLocal(key)).sort()).toEqual([['contact-storage', 'P-256 contacts'], ['notification-center', '["X-Wing notices"]']]);
+    expect(await allRows()).toEqual([]);
+  });
+
+  it.each(stops.map((stop) => [stop.name, stop] as const))('stopped %s: the previous release opens every P-256 value with the key in force', async (_name, stop) => {
+    const oldRaw = await fourKinds();
+    await stopAt(stop, oldRaw);
+    const key = await importLockKey(await before.openVaultWithPin(stop.written ? NEW_PIN : PIN));
+    expect(await before.openSealedDrafts(key)).toEqual([{ subject: 'P-256 draft' }]);
+    expect(await before.openSealedLocal(key)).toEqual([['contact-storage', 'P-256 contacts']]);
+  });
+
+  it('a stop before the record is written keeps stored values for the old PIN too', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealLocal('notification-center', '[1]');
+    await sealLocal('contact-storage', 'Ada', null);
+    setVaultPauseForTests(async (step) => {
+      if (step === 'rotate') throw new Error('tab closed');
+    });
+    await expect(rotateVaultKey('another-pin', oldRaw)).rejects.toThrow('tab closed');
+    setVaultPauseForTests(null);
+    const local = await openSealedLocal(await importLockKey(oldRaw));
+    expect(local.map(([key]) => key).sort()).toEqual(['contact-storage', 'notification-center']);
+  });
+
+  it('a change refused because an older build changed the PIN keeps stored values', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealLocal('notification-center', '[1]');
+    let olderRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'rotate' || olderRaw) return;
+      olderRaw = await before.rotateVaultKey('older-build-pin', oldRaw);
+    });
+    await expect(rotateVaultKey('another-pin', oldRaw)).rejects.toBeInstanceOf(VaultChangedError);
+    setVaultPauseForTests(null);
+    expect(await openSealedLocal(await importLockKey(olderRaw!))).toEqual([['notification-center', '[1]']]);
+  });
+
+  it('a vault an earlier beta left: rows on its retired keys move with a PIN change made before the migration ran', async () => {
+    const raw = await createVault(PIN);
+    await sealDraft({ subject: 'on the retired seed' });
+    await before.sealDraft({ subject: 'on the retired P-256 key' });
+    await sealLocal('contact-storage', 'on the retired seed too');
+    await asEarlierBeta(raw);
+    const newRaw = await rotateVaultKey('another-pin', raw);
+    const key = await importLockKey(newRaw);
+    expect(await openSealedDrafts(key)).toEqual(expect.arrayContaining([{ subject: 'on the retired seed' }, { subject: 'on the retired P-256 key' }]));
+    expect(await openSealedLocal(key)).toEqual([['contact-storage', 'on the retired seed too']]);
+  });
+});
+
+describe('the vault lock excludes for real', () => {
+  let locks: ReturnType<typeof installFakeLocks> | null = null;
+  afterEach(() => {
+    locks?.uninstall();
+    locks = null;
+    setVaultLockDeadlineForTests(null);
+  });
+
+  it('an upgrade and an opening from other tabs wait for a running PIN change, and then change nothing under the old key', async () => {
+    locks = installFakeLocks();
+    const oldRaw = await createVault(PIN);
+    const oldKey = await importLockKey(oldRaw);
+    await sealDraft({ subject: 'waiting' });
+    const events: string[] = [];
+    let others: Promise<unknown> | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'rotate' || others) return;
+      others = Promise.all([
+        upgradeVaultSealing(oldKey).then((result) => events.push(`upgrade ${result}`)),
+        openSealedDrafts(oldKey).then(() => events.push('opened'), () => events.push('opening refused')),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      events.push('PIN change goes on');
+    });
+    const newRaw = await rotateVaultKey('another-pin', oldRaw);
+    setVaultPauseForTests(null);
+    await others;
+    expect(events[0]).toBe('PIN change goes on');
+    expect(events.slice(1).sort()).toEqual(['opening refused', 'upgrade unchanged']);
+    expect(await openSealedDrafts(await importLockKey(newRaw))).toEqual([{ subject: 'waiting' }]);
+  });
+});
+
+describe('another tab holding the vault lock and never letting go', () => {
+  let locks: ReturnType<typeof installFakeLocks>;
+  beforeEach(() => {
+    locks = installFakeLocks();
+    setVaultLockDeadlineForTests(50);
+  });
+  afterEach(() => {
+    locks.uninstall();
+    setVaultLockDeadlineForTests(null);
+  });
+
+  it('a PIN change, an enable, an enrolment and a removal give up with VaultBusyError and change nothing', async () => {
+    const raw = await createVault(PIN);
+    await sealLocal('contact-storage', 'Ada');
+    const vault = await readVault();
+    locks.holdForever('bulwark-app-lock-vault');
+    await expect(rotateVaultKey('another-pin', raw)).rejects.toBeInstanceOf(VaultBusyError);
+    await expect(addVaultHello(raw, new Uint8Array(32).fill(1), new Uint8Array(64).fill(2))).rejects.toBeInstanceOf(VaultBusyError);
+    await expect(removeVaultPrf()).rejects.toBeInstanceOf(VaultBusyError);
+    expect(await readVault()).toEqual(vault);
+    expect((await xwingRows()).length).toBe(1);
+  });
+
+  it('enabling gives up with VaultBusyError and leaves no vault', async () => {
+    locks.holdForever('bulwark-app-lock-vault');
+    await expect(createVault(PIN)).rejects.toBeInstanceOf(VaultBusyError);
+    expect(await readVault()).toBeNull();
+  });
+
+  it('opening rows and the upgrade give up with VaultBusyError, and the rows stay for later', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    await sealDraft({ subject: 'waits' });
+    locks.holdForever('bulwark-app-lock-vault');
+    await expect(openSealedDrafts(key)).rejects.toBeInstanceOf(VaultBusyError);
+    await expect(upgradeVaultSealing(key)).rejects.toBeInstanceOf(VaultBusyError);
+    expect((await xwingRows()).length).toBe(1);
+  });
+
+  it('a lock still seals, without the lock', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    locks.holdForever('bulwark-app-lock-vault');
+    expect(await sealDraft({ subject: 'sealed anyway' })).toBe(true);
+    locks.held.delete('bulwark-app-lock-vault');
+    expect(await openSealedDrafts(key)).toEqual([{ subject: 'sealed anyway' }]);
+  });
+
+  it('a sign-out or a disable still deletes both databases', async () => {
+    await createVault(PIN);
+    await sealDraft({ subject: 'x' });
+    locks.holdForever('bulwark-app-lock-vault');
+    await deleteVault();
+    const left = await databaseNames();
+    expect(left).not.toContain(VAULT_DB);
+    expect(left).not.toContain(XWING_DB);
+  });
+
+  it('a wipe still clears every sealed row', async () => {
+    await createVault(PIN);
+    await sealDraft({ subject: 'x' });
+    await before.sealDraft({ subject: 'p' });
+    locks.holdForever('bulwark-app-lock-vault');
+    await clearSealed();
+    expect(await allRows()).toEqual([]);
+  });
+});
+
+describe('a lock-time seal that crosses a wipe, a disable or a whole PIN change', () => {
+  it('after a wipe nothing sealed remains, and the seal counts as done', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    let wiped = false;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal-read' || wiped) return;
+      wiped = true;
+      await clearSealed();
+    });
+    expect(await sealLocal('notification-center', '["sealed across the wipe"]')).toBe(true);
+    setVaultPauseForTests(null);
+    expect(await allRows()).toEqual([]);
+    expect(await openSealedLocal(key)).toEqual([]);
+  });
+
+  it('after a disable neither database is made again, and the seal says there was no vault', async () => {
+    await createVault(PIN);
+    let disabled = false;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal-read' || disabled) return;
+      disabled = true;
+      await deleteVault();
+    });
+    expect(await sealLocal('notification-center', '["sealed across the disable"]')).toBe(false);
+    setVaultPauseForTests(null);
+    await vi.waitFor(async () => {
+      const left = await databaseNames();
+      expect(left).not.toContain(VAULT_DB);
+      expect(left).not.toContain(XWING_DB);
+    });
+  });
+
+  it('with no vault at all, sealing makes no database', async () => {
+    expect(await sealDraft({ subject: 'nobody to seal for' })).toBe(false);
+    const left = await databaseNames();
+    expect(left).not.toContain(VAULT_DB);
+    expect(left).not.toContain(XWING_DB);
+  });
+
+  it('a seal whose key check fails takes its stale row off: one row stays, under the new keys', async () => {
+    const oldRaw = await createVault(PIN);
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal-read' || newRaw) return;
+      newRaw = await rotateVaultKey('another-pin', oldRaw);
+    });
+    expect(await sealDraft({ subject: 'once' })).toBe(true);
+    setVaultPauseForTests(null);
+    expect(await allRows()).toHaveLength(1);
+    expect(await openSealedDrafts(await importLockKey(newRaw!))).toEqual([{ subject: 'once' }]);
+  });
+
+  it('a draft whose seal crossed a whole PIN change comes back once', async () => {
+    const oldRaw = await createVault(PIN);
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal' || newRaw) return;
+      // The row is in; the PIN change moves it, and the seal then sees new keys and seals again.
+      newRaw = await rotateVaultKey('another-pin', oldRaw);
+    });
+    expect(await sealDraft({ subject: 'once, not twice' })).toBe(true);
+    setVaultPauseForTests(null);
+    const rows = await allRows();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.nonce)).size).toBe(1);
+    expect(await openSealedDrafts(await importLockKey(newRaw!))).toEqual([{ subject: 'once, not twice' }]);
+    expect(await allRows()).toEqual([]);
   });
 });
 

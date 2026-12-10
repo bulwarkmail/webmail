@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Néhány elem régebbi titkosítással lett zárolva, mert az alkalmazás egy része nem töltődött be. Most újra elérhetők.",
-    "pin_change_code_missing": "A PIN-kód nem változott, mert az alkalmazás egy része nem töltődött be. Ellenőrizze a kapcsolatot, és próbálja újra."
+    "pin_change_code_missing": "A PIN-kód nem változott, mert az alkalmazás egy része nem töltődött be. Ellenőrizze a kapcsolatot, és próbálja újra.",
+    "vault_busy": "Egy másik ablak éppen az alkalmazászárat használja. Próbálja újra egy pillanat múlva."
   },
   "uxs_general": {
     "time_zone_common": "Gyakori időzónák",

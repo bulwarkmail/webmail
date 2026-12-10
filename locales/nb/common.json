@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Noen elementer ble låst med eldre kryptering fordi en del av appen ikke kunne lastes inn. De er åpne igjen nå.",
-    "pin_change_code_missing": "PIN-koden ble ikke endret fordi en del av appen ikke kunne lastes inn. Sjekk tilkoblingen og prøv igjen."
+    "pin_change_code_missing": "PIN-koden ble ikke endret fordi en del av appen ikke kunne lastes inn. Sjekk tilkoblingen og prøv igjen.",
+    "vault_busy": "Et annet vindu bruker applåsen. Prøv igjen om litt."
   },
   "uxs_general": {
     "time_zone_common": "Vanlige tidssoner",

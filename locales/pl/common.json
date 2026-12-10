@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Niektóre elementy zostały zablokowane starszym szyfrowaniem, ponieważ nie udało się wczytać części aplikacji. Teraz są ponownie otwarte.",
-    "pin_change_code_missing": "Kod PIN nie został zmieniony, ponieważ nie udało się wczytać części aplikacji. Sprawdź połączenie i spróbuj ponownie."
+    "pin_change_code_missing": "Kod PIN nie został zmieniony, ponieważ nie udało się wczytać części aplikacji. Sprawdź połączenie i spróbuj ponownie.",
+    "vault_busy": "Inne okno używa teraz blokady aplikacji. Spróbuj ponownie za chwilę."
   },
   "uxs_general": {
     "time_zone_common": "Popularne strefy czasowe",

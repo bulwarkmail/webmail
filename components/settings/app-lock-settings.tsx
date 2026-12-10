@@ -92,6 +92,7 @@ export function AppLockSettings() {
     if (name === "PasskeyNoPrfError") return t("passkey_no_prf");
     if (name === "ObviousPinError") return t("pin_obvious");
     if (name === "SealingCodeMissingError") return tSealing("pin_change_code_missing");
+    if (name === "VaultBusyError") return tSealing("vault_busy");
     if (name === "HelloError") {
       const reason = (failure as Error & { reason?: string }).reason;
       if (reason === "cancelled") return tHello("cancelled");
@@ -101,6 +102,11 @@ export function AppLockSettings() {
       return tHello("enable_failed");
     }
     return t("save_failed");
+  };
+
+  /** A removal outside a dialog: only a busy vault is worth a word, the rest shows in the switch. */
+  const sayIfBusy = (failure: unknown) => {
+    if ((failure as Error)?.name === "VaultBusyError") toast.error(tSealing("vault_busy"));
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -169,7 +175,7 @@ export function AppLockSettings() {
             checked={hello.on}
             onChange={(next) => {
               if (next) setPending("hello");
-              else void disableHello().catch(() => {}).then(refreshMethods);
+              else void disableHello().catch(sayIfBusy).then(refreshMethods);
             }}
             testId="app-lock-hello-switch"
           />
@@ -223,7 +229,7 @@ export function AppLockSettings() {
           {passkeysPossible() && (
             <SettingItem label={t("passkey_label")} description={t("passkey_desc")}>
               {passkey ? (
-                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => void removePasskey().then(refreshMethods)}>{t("passkey_remove")}</Button>
+                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => void removePasskey().catch(sayIfBusy).then(refreshMethods)}>{t("passkey_remove")}</Button>
               ) : (
                 <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setPending("passkey")} data-testid="app-lock-add-passkey">{t("passkey_add")}</Button>
               )}

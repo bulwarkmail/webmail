@@ -5,7 +5,8 @@
  */
 
 import { sealingNow, waitForSealing } from './sealing-code';
-import { isAppLockedNow } from './state';
+import { isVaultBusy } from './vault-lock';
+import { APP_LOCK_HOLDER, isAppLockedNow, readAppLockFile } from './state';
 import { openSealedLocal, sealDraft, sealLocal } from './vault';
 
 /**
@@ -58,17 +59,35 @@ export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs
     // Nothing readable to keep.
   }
   for (const key of SEALED_LOCAL_KEYS) {
+    // At a start another tab may unlock while this one still seals: what it put back stays.
+    if (waitForCodeMs > 0 && (await unlockedElsewhere())) return;
     try {
       const value = localStorage.getItem(key);
       if (value === null) continue;
       // Sealed with X-Wing, or with P-256 when its code isn't here (lib/app-lock/vault.ts). If even
       // that fails, the vault's database can't be written: the value goes anyway, because nothing a
-      // lock covers may stay readable. Contacts come back from the server; notices are lost.
-      await sealLocal(key, value, pqc).catch(() => false);
+      // lock covers may stay readable. Contacts come back from the server; notices are lost. No
+      // vault at all means the lock went off meanwhile: the value stays.
+      const sealed = await sealLocal(key, value, pqc).catch(() => null);
+      if (sealed === false) continue;
       localStorage.removeItem(key);
     } catch {
       // As above.
     }
+  }
+}
+
+/**
+ * Another tab unlocked: it holds the key (it takes the holder lock before it puts anything back),
+ * or the file says unlocked already.
+ */
+async function unlockedElsewhere(): Promise<boolean> {
+  if (!readAppLockFile().locked) return true;
+  try {
+    const { held } = (await navigator.locks?.query?.()) ?? { held: [] };
+    return (held ?? []).some((lock) => lock.name === APP_LOCK_HOLDER);
+  } catch {
+    return false;
   }
 }
 
@@ -78,7 +97,7 @@ export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs
  * `late`: the app is open already (X-Wing rows whose code came after the unlock), so a key it has
  * written since is newer than any row and stays as it is.
  */
-export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => boolean = () => true, { late = false }: { late?: boolean } = {}): Promise<void> {
+export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => boolean = () => true, { late = false }: { late?: boolean } = {}): Promise<'done' | 'busy' | 'failed'> {
   try {
     // Put back before the rows come off the list, oldest first, so the newest copy of a key wins.
     await openSealedLocal(lockKey, (entries) => {
@@ -86,8 +105,10 @@ export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => 
       const present = late ? new Set(entries.map(([key]) => key).filter((key) => localStorage.getItem(key) !== null)) : new Set<string>();
       for (const [key, value] of entries) if (!present.has(key)) localStorage.setItem(key, value);
     });
-  } catch {
-    // They stay sealed for the next unlock.
+    return 'done';
+  } catch (error) {
+    // They stay sealed for the next unlock, or for the vault to be free (`busy`).
+    return isVaultBusy(error) ? 'busy' : 'failed';
   }
 }
 

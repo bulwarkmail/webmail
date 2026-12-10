@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Certains éléments ont été verrouillés avec un chiffrement plus ancien, car une partie de l’application n’a pas pu se charger. Ils sont de nouveau ouverts.",
-    "pin_change_code_missing": "Le code PIN n’a pas été modifié, car une partie de l’application n’a pas pu se charger. Vérifiez votre connexion et réessayez."
+    "pin_change_code_missing": "Le code PIN n’a pas été modifié, car une partie de l’application n’a pas pu se charger. Vérifiez votre connexion et réessayez.",
+    "vault_busy": "Une autre fenêtre utilise le verrouillage de l’application. Réessayez dans un instant."
   },
   "uxs_general": {
     "time_zone_common": "Fuseaux horaires courants",

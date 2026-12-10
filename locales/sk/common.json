@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Niektoré položky boli uzamknuté starším šifrovaním, pretože sa nepodarilo načítať časť aplikácie. Teraz sú opäť otvorené.",
-    "pin_change_code_missing": "PIN nebol zmenený, pretože sa nepodarilo načítať časť aplikácie. Skontrolujte pripojenie a skúste to znova."
+    "pin_change_code_missing": "PIN nebol zmenený, pretože sa nepodarilo načítať časť aplikácie. Skontrolujte pripojenie a skúste to znova.",
+    "vault_busy": "Zámok aplikácie práve používa iné okno. Skúste to o chvíľu znova."
   },
   "uxs_general": {
     "time_zone_common": "Bežné časové pásma",

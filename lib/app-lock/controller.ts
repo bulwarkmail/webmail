@@ -77,6 +77,7 @@ import {
   vaultExists,
 } from './vault';
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
+import { isVaultBusy } from './vault-lock';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -720,6 +721,14 @@ async function askShell(): Promise<void> {
   shellAsked = true;
 }
 
+/** An unlock stopped because the app locked again before it opened. The lock screen stays, usable. */
+export class UnlockStoppedError extends Error {
+  constructor() {
+    super('Locked again during the unlock');
+    this.name = 'UnlockStoppedError';
+  }
+}
+
 async function holdAndOpen(raw: Uint8Array): Promise<void> {
   const epoch = ++unlockEpoch;
   try {
@@ -727,7 +736,7 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
     const key = await importLockKey(raw);
     await proveToMain(proof);
     // Locked again already: this unlock takes nothing.
-    if (unlockEpoch !== epoch) return;
+    if (unlockEpoch !== epoch) throw new UnlockStoppedError();
     rememberMainProof(proof);
     heldKey = key;
   } finally {
@@ -736,44 +745,59 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   const key = heldKey!;
   // After every await below: still this unlock, with this key (a lock in between stops it).
   const current = stillOpenWith(key, epoch);
+  const stop = async (): Promise<never> => {
+    await abandonUnlock(key);
+    throw new UnlockStoppedError();
+  };
+  // Another tab holding the vault lock past its deadline doesn't keep anyone out: the steps that
+  // need the vault are skipped once, and done in the background or at the next unlock.
+  let vaultBusy = false;
+  const vaultStep = async (run: () => Promise<unknown>): Promise<void> => {
+    if (vaultBusy) return;
+    await run().catch((error: unknown) => {
+      if (isVaultBusy(error)) vaultBusy = true;
+    });
+  };
   await askShell();
-  if (!current()) return abandonUnlock(key);
+  if (!current()) return stop();
   await becomeHolder();
-  if (!current()) return abandonUnlock(key);
+  if (!current()) return stop();
   // Only with the code already here: an unlock never waits on the network.
-  await upgradeVaultSealing(key).catch(() => {
-    // Tried again once the code has loaded, or at the next unlock.
-  });
-  if (!current()) return abandonUnlock(key);
+  await vaultStep(() => upgradeVaultSealing(key));
+  if (!current()) return stop();
   if (!isPopoutWindow()) {
     classicalSealNotice = await classicalSealNoticeDue().catch(() => false);
-    if (!current()) return abandonUnlock(key);
+    if (!current()) return stop();
     // A first lock after an upgrade from a build before X-Wing (`no-key`) isn't worth a word.
-    if (!classicalSealNotice) await clearClassicalSeal().catch(() => {});
-    if (!current()) return abandonUnlock(key);
+    if (!classicalSealNotice) await vaultStep(() => clearClassicalSeal());
+    if (!current()) return stop();
   }
-  await moveFromPreviousKey(key, current);
-  if (!current()) return abandonUnlock(key);
+  await moveFromPreviousKey(key, current, () => !vaultBusy, () => {
+    vaultBusy = true;
+  });
+  if (!current()) return stop();
   await addLayerWhereMissing(key, current);
-  if (!current()) return abandonUnlock(key);
+  if (!current()) return stop();
   await storeBackend().unlock?.(OWNER_WAIT_MS);
-  if (!current()) return abandonUnlock(key);
+  if (!current()) return stop();
   // Before the app below starts, and before the others hear: they read it again when they do.
   if (!isPopoutWindow()) {
     await startScrub;
-    if (!current()) return abandonUnlock(key);
-    await restoreSealedStorage(key, current);
-    if (!current()) return abandonUnlock(key);
+    if (!current()) return stop();
+    if (!vaultBusy) vaultBusy = await restoreSealedStorage(key, current) === 'busy';
+    if (!current()) return stop();
     await reloadSealedStores();
-    if (!current()) return abandonUnlock(key);
+    if (!current()) return stop();
   }
   writeAppLockFile({ ...readAppLockFile(), on: true, locked: false });
   noteUnlocked();
   postAppLockMessage({ type: 'unlocked' });
   openUp();
-  await deliverSealedDrafts(key, current);
+  // From here a lock is the lock's to handle: the app is open.
+  if (!vaultBusy) await deliverSealedDrafts(key, current);
   if (!current()) return abandonUnlock(key);
-  whenSealingArrives(key, await xwingRowsLeft().catch(() => false), epoch);
+  // A busy vault: what the unlock left waits for the vault in the background.
+  whenSealingArrives(key, vaultBusy || await xwingRowsLeft().catch(() => false), epoch);
 }
 
 /**
@@ -980,7 +1004,7 @@ async function removeLayerEverywhere(key: CryptoKey): Promise<void> {
 }
 
 /** A changed PIN made a new lock key. Every store key moves over before the old one goes. */
-async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean): Promise<void> {
+async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean, vaultFree: () => boolean = () => true, onBusy: () => void = () => {}): Promise<void> {
   const previous = await openVaultPrevious(key).catch(() => null);
   if (!previous) return;
   if (!stillOpen()) {
@@ -1005,7 +1029,12 @@ async function moveFromPreviousKey(key: CryptoKey, stillOpen: () => boolean): Pr
       });
     }
   }
-  if (allMoved && stillOpen()) await clearVaultPrevious(previous.tag);
+  // A busy vault leaves the key before for the next unlock to clear.
+  if (allMoved && stillOpen() && vaultFree()) {
+    await clearVaultPrevious(previous.tag).catch((error: unknown) => {
+      if (isVaultBusy(error)) onBusy();
+    });
+  }
 }
 
 /** The desktop's safeStorage around the database key (the build prompt's second layer), lock or no lock. */

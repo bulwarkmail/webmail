@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Einige Elemente wurden mit älterer Verschlüsselung gesperrt, weil ein Teil der App nicht geladen werden konnte. Sie sind jetzt wieder geöffnet.",
-    "pin_change_code_missing": "Die PIN wurde nicht geändert, weil ein Teil der App nicht geladen werden konnte. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    "pin_change_code_missing": "Die PIN wurde nicht geändert, weil ein Teil der App nicht geladen werden konnte. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "vault_busy": "Ein anderes Fenster verwendet gerade die App-Sperre. Versuchen Sie es gleich noch einmal."
   },
   "uxs_general": {
     "time_zone_common": "Häufige Zeitzonen",

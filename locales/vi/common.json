@@ -8089,7 +8089,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Một số mục đã được khóa bằng cách mã hóa cũ hơn vì một phần của ứng dụng không tải được. Giờ chúng đã mở lại.",
-    "pin_change_code_missing": "Mã PIN chưa được thay đổi vì một phần của ứng dụng không tải được. Hãy kiểm tra kết nối và thử lại."
+    "pin_change_code_missing": "Mã PIN chưa được thay đổi vì một phần của ứng dụng không tải được. Hãy kiểm tra kết nối và thử lại.",
+    "vault_busy": "Một cửa sổ khác đang dùng khóa ứng dụng. Hãy thử lại sau giây lát."
   },
   "uxs_general": {
     "time_zone_common": "Múi giờ phổ biến",

@@ -8077,7 +8077,8 @@
   },
   "appLockSealing": {
     "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise.",
-    "pin_change_code_missing": "PIN-ul nu a fost schimbat, deoarece o parte a aplicației nu s-a putut încărca. Verificați conexiunea și încercați din nou."
+    "pin_change_code_missing": "PIN-ul nu a fost schimbat, deoarece o parte a aplicației nu s-a putut încărca. Verificați conexiunea și încercați din nou.",
+    "vault_busy": "O altă fereastră folosește blocarea aplicației. Încercați din nou peste câteva momente."
   },
   "uxs_general": {
     "time_zone_common": "Fusuri orare uzuale",
