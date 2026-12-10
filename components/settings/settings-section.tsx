@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, createContext, useContext, useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
+import { ReactNode, createContext, isValidElement, useContext, useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { OrgLockedNote } from './org-locked-note';
 import { cn } from '@/lib/utils';
@@ -344,6 +344,9 @@ export function SettingItem({ label, description, children, locked, advanced, ne
     if (!hasOwnName(field)) field.setAttribute('aria-labelledby', labelId);
   });
   if (!visible) return null;
+  // A lone switch stays beside the label on a phone too, as on any phone's
+  // settings; wider controls (selects, button rows) go under the text there.
+  const inlineSwitch = isValidElement(children) && children.type === ToggleSwitch;
   return (
     <div
       data-search-label={label}
@@ -351,7 +354,8 @@ export function SettingItem({ label, description, children, locked, advanced, ne
       className={cn(
         // last:border-b-0, not last:border-0: a nested row that is the last
         // in its wrapper keeps its bar on the start side.
-        "flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0",
+        "flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0",
+        inlineSwitch ? "flex-row items-start justify-between gap-4" : "flex-col sm:flex-row",
         nested && "ms-4 ps-3 border-s-2 border-s-border border-b-transparent py-2",
       )}
     >
