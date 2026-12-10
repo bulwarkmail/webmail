@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { Search, Check, X } from "@/components/icons";
+import { Check, X } from "@/components/icons";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
@@ -118,16 +119,12 @@ export function ContactGroupForm({
           <label className="text-sm text-muted-foreground mb-2 block">
             {t("groups.members_label")} ({selectedIds.size})
           </label>
-          <div className="relative mb-2">
-            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              aria-label={t("groups.search_members")}
-              placeholder={t("groups.search_members")}
-              value={memberSearch}
-              onChange={(e) => setMemberSearch(e.target.value)}
-              className="ps-9"
-            />
-          </div>
+          <SearchField
+            label={t("groups.search_members")}
+            wrapperClassName="relative mb-2"
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+          />
 
           <div className="border rounded-md max-h-64 overflow-y-auto divide-y divide-border">
             {filteredIndividuals.length === 0 ? (

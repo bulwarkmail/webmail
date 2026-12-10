@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, Check, ChevronRight, Folder, Loader2, Search, Users, X } from "@/components/icons";
+import { AlertCircle, Check, ChevronRight, Folder, Loader2, Users, X } from "@/components/icons";
+import { SearchField } from "@/components/ui/search-field";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { debug } from "@/lib/debug";
 import { cn, formatFileSize } from "@/lib/utils";
 import { getFileIconByName } from "@/components/files/file-icons";
@@ -253,16 +253,12 @@ export function FilePickerDialog({ client, onClose, onPick }: FilePickerDialogPr
       </div>
 
       <div className="px-4 py-2 border-b border-border space-y-2">
-        <div className="relative">
-          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            aria-label={t("search_placeholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("search_placeholder")}
-            className="ps-9 h-9"
-          />
-        </div>
+        <SearchField
+          label={t("search_placeholder")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-9"
+        />
         {!needle && (
           <nav className="flex items-center gap-1 text-sm min-w-0 overflow-x-auto" aria-label={t("path")}>
             <button

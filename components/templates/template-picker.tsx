@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Search, Star, FileText, Settings } from '@/components/icons';
-import { Input } from '@/components/ui/input';
+import { Star, FileText, Settings } from '@/components/icons';
+import { SearchField } from '@/components/ui/search-field';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useTemplateStore } from '@/stores/template-store';
@@ -239,17 +239,13 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId }: Templat
         <div onKeyDown={(e) => e.stopPropagation()}>
 
           <div className="px-4 py-2 border-b border-border">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                aria-label={t('search_placeholder')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('search_placeholder')}
-                className="ps-9 h-9"
-                autoFocus
-              />
-            </div>
+            <SearchField
+              label={t('search_placeholder')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9"
+              autoFocus
+            />
           </div>
 
           <div className="overflow-y-auto max-h-[calc(70vh-120px)] p-2">
