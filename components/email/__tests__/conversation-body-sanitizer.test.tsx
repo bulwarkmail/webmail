@@ -78,3 +78,26 @@ describe('conversation message sanitizer', () => {
     }
   });
 });
+
+// Before its body arrived, a conversation message showed the list preview
+// as if it were the body; the reader sets it apart, and says when a message
+// has no body at all.
+describe('conversation message without a loaded body', () => {
+  const bodyless = (preview: string) => ({
+    id: 'e2', threadId: 't1', mailboxIds: { a: true }, keywords: { $seen: true },
+    from: [{ name: 'Sender', email: 'sender@t.example' }], to: [{ email: 'me@example.org' }],
+    subject: 's', receivedAt: '2026-09-26T10:00:00Z', size: 1, preview, hasAttachment: false,
+    htmlBody: [], textBody: [], attachments: [],
+  });
+
+  it('shows the preview set apart from a body', () => {
+    const { container } = render(<ConversationEmailBody email={bodyless('First words') as never} allowExternal={false} onAllowExternal={() => {}} />);
+    const shown = container.querySelector('[data-plugin-source="email-body"]')!;
+    expect(shown.innerHTML).toBe('<div style="color: var(--color-muted-foreground); font-style: italic;">First words</div>');
+  });
+
+  it('says that there is no body', () => {
+    const { container } = render(<ConversationEmailBody email={bodyless('') as never} allowExternal={false} onAllowExternal={() => {}} />);
+    expect(container.querySelector('[data-plugin-source="email-body"]')!.textContent).toBe('no_body_content');
+  });
+});

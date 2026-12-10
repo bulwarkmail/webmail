@@ -405,15 +405,15 @@ go
 
 exports[`remote content allowed > conversation: nested eml 1`] = `
 {
-  "plain": "Hello",
+  "plain": "<div style="color: var(--color-muted-foreground); font-style: italic;">Hello</div>",
 }
 `;
 
 exports[`remote content allowed > conversation: plain text 1`] = `
 {
-  "plain": "Hi &lt;script&gt;alert(1)&lt;/script&gt; see <a href="https://site.example/a?x=" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">https://site.example/a?x=</a>"y" and javascript:alert(2)
+  "plain": "Hi &lt;script&gt;alert(1)&lt;/script&gt; see <a href="https://site.example/a?x=" target="_blank" rel="noopener noreferrer">https://site.example/a?x=</a>"y" and javascript:alert(2)
 
-<details><summary title="email_viewer.show_quoted_text" style="display:inline-block;list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;letter-spacing:2px;cursor:pointer;">•••</summary>&gt; quoted
+<details><summary title="show_quoted_text" style="display:inline-block;list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;letter-spacing:2px;cursor:pointer;">•••</summary>&gt; quoted
 &gt; more</details>",
 }
 `;
@@ -505,7 +505,7 @@ go
 
 exports[`remote content allowed > conversation: tnef attachment 1`] = `
 {
-  "plain": "Hello",
+  "plain": "<div style="color: var(--color-muted-foreground); font-style: italic;">Hello</div>",
 }
 `;
 
@@ -1026,15 +1026,15 @@ go
 
 exports[`remote content blocked > conversation: nested eml 1`] = `
 {
-  "plain": "Hello",
+  "plain": "<div style="color: var(--color-muted-foreground); font-style: italic;">Hello</div>",
 }
 `;
 
 exports[`remote content blocked > conversation: plain text 1`] = `
 {
-  "plain": "Hi &lt;script&gt;alert(1)&lt;/script&gt; see <a href="https://site.example/a?x=" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">https://site.example/a?x=</a>"y" and javascript:alert(2)
+  "plain": "Hi &lt;script&gt;alert(1)&lt;/script&gt; see <a href="https://site.example/a?x=" target="_blank" rel="noopener noreferrer">https://site.example/a?x=</a>"y" and javascript:alert(2)
 
-<details><summary title="email_viewer.show_quoted_text" style="display:inline-block;list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;letter-spacing:2px;cursor:pointer;">•••</summary>&gt; quoted
+<details><summary title="show_quoted_text" style="display:inline-block;list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;letter-spacing:2px;cursor:pointer;">•••</summary>&gt; quoted
 &gt; more</details>",
 }
 `;
@@ -1126,7 +1126,7 @@ go
 
 exports[`remote content blocked > conversation: tnef attachment 1`] = `
 {
-  "plain": "Hello",
+  "plain": "<div style="color: var(--color-muted-foreground); font-style: italic;">Hello</div>",
 }
 `;
 

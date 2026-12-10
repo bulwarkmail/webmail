@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
-import { escapeHtmlText } from "@/lib/html-escape";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
-import { TRANSPARENT_BLOCKED_PIXEL, emailIframeCsp, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
 import { stripBidiControls } from "@/lib/bidi";
 import { emailListDate } from "@/lib/email-date";
-import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { EmailBodyFrame } from "./email-body-frame";
@@ -19,10 +18,8 @@ import { attachmentIcon } from "./attachment-chips";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
-import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
+import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
 import { mailLanguage } from "@/lib/mail-language";
-import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
@@ -86,6 +83,7 @@ import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
+import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
@@ -93,7 +91,6 @@ import { useRemoteContentBlockedByOrg, useRemoteContentChecks } from "@/hooks/us
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { ROW_ITEM_ATTR, ROW_MORE_ATTR, useFirstRowLimit } from "@/hooks/use-first-row-limit";
-import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
@@ -754,8 +751,6 @@ export function ConversationEmailBody({
   const watermark = useWatermarkText(email);
   const wopiStatus = useWopiStatus(true);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
-  // "Always collapse quoted text" (Settings > Reading).
-  const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const emailAlwaysLightMode = useSettingsStore((state) => state.emailAlwaysLightMode);
   const plainTextFont = useSettingsStore((state) => state.plainTextFont);
   const reading = useMailReading({ wide: onCard });
@@ -773,7 +768,6 @@ export function ConversationEmailBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showVerificationCodes, email.id, email.subject, email.bodyValues],
   );
-  const [hasBlockedContent, setHasBlockedContent] = useState(false);
   const { client } = useAuthStore(useShallow((state) => ({
     client: state.client, revision: state.connectedAccountsRevision,
   })));
@@ -790,7 +784,6 @@ export function ConversationEmailBody({
   const [saveToFilesTarget, setSaveToFilesTarget] = useState<SaveableAttachment | null>(null);
   // Reported as phishing: a banner, links off, no cards (as in the reader).
   const phishingMarked = usePhishingMarked(email);
-  const tPhishing = useTranslations('phishing_report');
   // Booking, parcel and order cards; only an expanded message mounts this body.
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
   const pluginBody = usePluginRenderedBody(email);
@@ -808,88 +801,21 @@ export function ConversationEmailBody({
     [email, wantsQuoteSlot],
   );
 
-  // Sanitize and prepare email HTML content
-  const formattedContent = useMemo(() => {
-    if (!email) return { html: "", isHtml: false };
-
-    // Plugin-rendered bodies get the reader's sanitizer and remote-content
-    // blocking, like any other mail body (#797).
-    if (pluginBody.html) {
-      const withCids = rewriteCidReferences(pluginBody.html, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL);
-      const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(groupNativeReplyQuote(withCids), !allowExternal, remoteProxyBase);
-      if (blockedExternalContent && !hasBlockedContent) setHasBlockedContent(true);
-      return { html, isHtml: true };
-    }
-    if (pluginBody.text) {
-      return {
-        html: collapsePlainTextQuotes(plainTextToSafeHtml(pluginBody.text, 'text-primary hover:underline'), {
-          show: t('email_viewer.show_quoted_text'),
-          hide: t('email_viewer.hide_quoted_text'),
-        }, { always: alwaysCollapseQuotes }),
-        isHtml: false,
-      };
-    }
-
-    if (email.bodyValues) {
-      let htmlContent = getRenderableHtmlBody(email);
-
-      if (htmlContent) {
-        // Replace cid: references with authenticated blob URLs (fetched via useEffect)
-        // This prevents browser auth dialogs that occur when loading raw JMAP download URLs
-        if (email.attachments) {
-          htmlContent = rewriteCidReferences(htmlContent, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL);
-        }
-        // The reader's sanitizer and remote-content blocking.
-        const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(groupNativeReplyQuote(htmlContent), !allowExternal, remoteProxyBase);
-        if (blockedExternalContent && !hasBlockedContent) setHasBlockedContent(true);
-        return { html, isHtml: true };
-      }
-
-      // Plain text fallback
-      if (email.textBody?.[0]?.partId && email.bodyValues[email.textBody[0].partId]) {
-        const text = email.bodyValues[email.textBody[0].partId].value;
-        return {
-          // Trailing ">"-quoted block collapses behind a <details> toggle (#480).
-          html: collapsePlainTextQuotes(plainTextToSafeHtml(text, 'text-primary hover:underline'), {
-            show: t('email_viewer.show_quoted_text'),
-            hide: t('email_viewer.hide_quoted_text'),
-          }, { always: alwaysCollapseQuotes }),
-          isHtml: false,
-        };
-      }
-    }
-
-    // Fallback to preview
-    if (email.preview) {
-      const previewHtml = escapeHtmlText(email.preview);
-      return { html: previewHtml, isHtml: false };
-    }
-
-    return { html: "", isHtml: false };
-  // `hasBlockedContent` is only read to skip a redundant setState; as a
-  // dependency it would re-run the sanitizer once the banner shows.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, allowExternal, remoteProxyBase, cidBlobUrls, pluginBody, t, alwaysCollapseQuotes]);
-
+  // The body as the reader turns it into HTML: its sanitizer and remote-content
+  // blocking, a crypto plugin's body in place of the message's own (#797).
   // "Show mail as plain text" (Settings > Accessibility): the message's own
   // text/plain part, or a readable conversion of the HTML.
   const mailViewMode = useSettingsStore((state) => state.mailViewMode);
-  const shownContent = useMemo(() => {
-    if (mailViewMode !== 'plain' || !formattedContent.isHtml) return formattedContent;
-    let text = !pluginBody.html ? getPlainTextBody(email, true) : null;
-    if (!text?.trim()) text = htmlToReadableText(formattedContent.html);
-    return {
-      html: collapsePlainTextQuotes(plainTextToSafeHtml(text, 'text-primary hover:underline'), {
-        show: t('email_viewer.show_quoted_text'),
-        hide: t('email_viewer.hide_quoted_text'),
-      }, { always: alwaysCollapseQuotes }),
-      isHtml: false,
-    };
-  }, [mailViewMode, formattedContent, pluginBody.html, email, t, alwaysCollapseQuotes]);
-  const emailContent = useMemo(
-    () => (phishingMarked ? { ...shownContent, html: turnOffLinks(shownContent.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : shownContent),
-    [shownContent, phishingMarked, tPhishing],
-  );
+  const { body, shown: emailContent } = useEmailBodyHtml({
+    email,
+    cidUrls: cidBlobUrls,
+    blockExternal: !allowExternal,
+    proxyBase: remoteProxyBase,
+    decoded: { pluginHtml: pluginBody.html, pluginText: pluginBody.text },
+    plainView: mailViewMode === 'plain',
+    phishing: phishingMarked,
+  });
+  const hasBlockedContent = body.blockedContent === true;
 
   // The desktop viewer's rule, shared through lib/attachment-visibility.ts so
   // the two views cannot drift apart.
