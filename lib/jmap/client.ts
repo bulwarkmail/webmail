@@ -43,6 +43,7 @@ import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
+import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
 import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapAccount, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
 
@@ -1442,49 +1443,6 @@ export function isSmimeEmail(email: Pick<Email, 'bodyStructure' | 'attachments'>
   if (PKCS7_MIME.has(mediaType(root.type))) return true;
   return mediaType(root.type) === 'multipart/signed'
     && (root.subParts ?? []).some((sub) => PKCS7_SIGNATURE.has(mediaType(sub.type)));
-}
-
-/**
- * Fold a single iCalendar content line per RFC 5545 §3.1.
- * Lines longer than 75 octets MUST be split with CRLF + a single linear white space character.
- * We fold at 74 characters to leave room for the leading space on continuation lines.
- * @see https://www.rfc-editor.org/rfc/rfc5545#section-3.1
- */
-function foldIcsLine(line: string): string {
-  const MAX = 74;
-  if (line.length <= MAX) return line;
-  const chunks: string[] = [];
-  chunks.push(line.slice(0, MAX));
-  let pos = MAX;
-  while (pos < line.length) {
-    chunks.push(' ' + line.slice(pos, pos + MAX - 1));
-    pos += MAX - 1;
-  }
-  return chunks.join('\r\n');
-}
-
-/**
- * Escape a TEXT property value per RFC 5545 §3.3.11. Backslash, semicolon,
- * comma and newlines must be escaped - otherwise a title like "1,2;3" or a
- * multi-line description corrupts the component.
- * @see https://www.rfc-editor.org/rfc/rfc5545#section-3.3.11
- */
-function escapeIcsText(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r\n|\r|\n/g, '\\n');
-}
-
-/**
- * Encode a parameter value (e.g. CN=) per RFC 5545 §3.2: values containing
- * COLON, SEMICOLON or COMMA must be quoted; DQUOTE itself is not allowed in
- * parameter values, so replace it.
- */
-function icsParamValue(value: string): string {
-  const cleaned = value.replace(/[\r\n"]/g, "'");
-  return /[;:,]/.test(cleaned) ? `"${cleaned}"` : cleaned;
 }
 
 // JMAP RFC 8621 stores Message-IDs without angle brackets. Strip any that
