@@ -9,6 +9,8 @@ import { isStoreUnavailable } from './admin-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
+import { configManager } from './config-manager';
+import { isAdminPasswordLoginOn } from './sign-in-options';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -155,7 +157,8 @@ export function verifyAdminSession(token: string): AdminSessionPayload | null {
  * of this token, or by a new admin password (which moves the generation on).
  * With a shared store both are checked against the store on every call, so
  * a sign-out on one replica counts on all of them at once; an unreachable
- * store throws StoreUnavailableError.
+ * store throws StoreUnavailableError. A session the admin password opened
+ * also ends when that password is turned off (`adminPasswordLogin`).
  */
 export async function verifyCurrentAdminSession(token: string): Promise<AdminSessionPayload | null> {
   const payload = verifyAdminSession(token);
@@ -164,6 +167,13 @@ export async function verifyCurrentAdminSession(token: string): Promise<AdminSes
   const [generation, revoked] = await Promise.all([getAdminSessionGeneration(), isAdminSessionRevoked(payload.sid)]);
   if (payload.gen !== generation) return null;
   if (revoked) return null;
+  // Opened with the admin password, which was turned off since: it ends
+  // with it, or whoever holds one would keep an unnamed way in until it
+  // expires (and could turn the password back on).
+  if (payload.slot === undefined) {
+    await configManager.ensureLoaded();
+    if (!isAdminPasswordLoginOn()) return null;
+  }
   return payload;
 }
 

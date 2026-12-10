@@ -30,8 +30,10 @@ export async function POST(request: NextRequest) {
     }
 
     // The new password signed every admin session out, this one included;
-    // the admin who changed it stays signed in.
-    await setAdminSessionCookie(request);
+    // the admin who changed it stays signed in, as who they were: a session
+    // a mail account opened keeps its name and stays tied to that login.
+    const { slot, name, via } = result.payload;
+    await setAdminSessionCookie(request, { slot, name, via });
     await auditLog('admin.change-password', {}, ip);
     return NextResponse.json({ ok: true });
   } catch (error) {
