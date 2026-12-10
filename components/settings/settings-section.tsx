@@ -349,7 +349,9 @@ export function SettingItem({ label, description, children, locked, advanced, ne
       data-search-label={label}
       {...marker}
       className={cn(
-        "flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-0",
+        // last:border-b-0, not last:border-0: a nested row that is the last
+        // in its wrapper keeps its bar on the start side.
+        "flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0",
         nested && "ms-4 ps-3 border-s-2 border-s-border border-b-transparent py-2",
       )}
     >
