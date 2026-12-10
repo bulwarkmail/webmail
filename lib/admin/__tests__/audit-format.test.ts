@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAuditDetail } from '../audit-format';
+import { auditActionLabel, formatAuditDetail } from '../audit-format';
 
 describe('formatAuditDetail', () => {
   it('names what a reverted setting was, not "undefined → undefined"', () => {
@@ -26,7 +26,7 @@ describe('formatAuditDetail', () => {
     expect(formatAuditDetail({ method: 'stalwart', via: 'account_list' })).toBe('Admin account');
     expect(formatAuditDetail({ method: 'stalwart', via: 'group', group: 'mail-admins' })).toBe('Admin group mail-admins');
     // A refused one still gives its reason.
-    expect(formatAuditDetail({ method: 'stalwart', reason: 'auto_login_disabled', mode: 'password' })).toBe('auto_login_disabled');
+    expect(formatAuditDetail({ method: 'stalwart', reason: 'auto_login_disabled', mode: 'password' })).toBe('auto login disabled');
   });
 
   it('writes the fields of any other entry as "name: value"', () => {
@@ -37,5 +37,20 @@ describe('formatAuditDetail', () => {
   it('is empty without a detail', () => {
     expect(formatAuditDetail({})).toBe('');
     expect(formatAuditDetail(undefined)).toBe('');
+  });
+});
+
+describe('auditActionLabel', () => {
+  it('names an action in words, not by its id', () => {
+    expect(auditActionLabel('admin.login')).toBe('Signed in');
+    expect(auditActionLabel('admin.login_blocked')).toBe('Sign-in blocked');
+  });
+
+  it('keeps the id of an action it does not know', () => {
+    expect(auditActionLabel('something.new')).toBe('something.new');
+  });
+
+  it('writes the reason of a blocked sign-in in words', () => {
+    expect(formatAuditDetail({ reason: 'rate_limit' })).toBe('too many attempts');
   });
 });

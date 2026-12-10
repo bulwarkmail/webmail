@@ -4,12 +4,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw, Loader2, ScrollText } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
-import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import type { AuditEntry } from '@/lib/admin/types';
-import { formatAuditActor, formatAuditDetail } from '@/lib/admin/audit-format';
+import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditActor, formatAuditDetail } from '@/lib/admin/audit-format';
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { cn } from '@/lib/utils';
@@ -55,7 +54,7 @@ export function LogsPage() {
     <div>
       <AdminPageHeader
         title={nav.page('logs')}
-        description={<>{nav.description('logs')} &middot; {total} total entries</>}
+        description={nav.description('logs')}
         actions={(
           <>
             <select
@@ -65,26 +64,7 @@ export function LogsPage() {
               className={cn(inputClass, 'pe-8 cursor-pointer')}
             >
               <option value="">All actions</option>
-              <option value="admin.login">Login</option>
-              <option value="admin.logout">Logout</option>
-              <option value="admin.login_failed">Login Failed</option>
-              <option value="admin.login_blocked">Login Blocked</option>
-              <option value="admin.change-password">Password Change</option>
-              <option value="config.update">Config Update</option>
-              <option value="config.revert">Config Revert</option>
-              <option value="policy.update">Policy Update</option>
-              <option value="plugin.install">Plugin Install</option>
-              <option value="plugin.update">Plugin Update</option>
-              <option value="plugin.rollback">Plugin Rollback</option>
-              <option value="plugin.delete">Plugin Removal</option>
-              <option value="theme.install">Theme Install</option>
-              <option value="theme.update">Theme Update</option>
-              <option value="theme.rollback">Theme Rollback</option>
-              <option value="theme.delete">Theme Removal</option>
-              <option value="device.wipe.request">Device Wipe Requested</option>
-              <option value="device.wipe.confirm">Device Wipe Confirmed</option>
-              <option value="device.wipe.cancel">Device Wipe Cancelled</option>
-              <option value="device.forget">Device Forgotten</option>
+              {Object.entries(AUDIT_ACTION_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
             <Button type="button" variant="outline" size="sm" className="gap-2" onClick={fetchLogs} disabled={loading}>
               <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin [animation-direction:reverse]')} />
@@ -110,13 +90,13 @@ export function LogsPage() {
             {entries.map((entry, i) => (
               <div key={i} className="rounded-lg border border-border p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge className="font-mono text-xs truncate">{entry.action}</Badge>
+                  <span className="truncate text-sm font-medium text-foreground" title={entry.action}>{auditActionLabel(entry.action)}</span>
                   <span className="text-[0.6875rem] text-muted-foreground whitespace-nowrap">
                     {new Date(entry.ts).toLocaleString()}
                   </span>
                 </div>
                 <div className="text-xs text-foreground break-words">
-                  {formatAuditDetail(entry.detail) || '-'}
+                  {formatAuditDetail(entry.detail)}
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">
                   <span className="truncate">{formatAuditActor(entry.actor)}</span>
@@ -143,7 +123,7 @@ export function LogsPage() {
                       {new Date(entry.ts).toLocaleString()}
                     </td>
                     <td className="px-4 py-2">
-                      <Badge className="font-mono text-xs">{entry.action}</Badge>
+                      <span className="whitespace-nowrap text-sm text-foreground" title={entry.action}>{auditActionLabel(entry.action)}</span>
                     </td>
                     {/* Who and from where share a column, so the details keep their
                         room. A full IPv6 address wraps instead of pushing the table wide. */}
@@ -155,8 +135,8 @@ export function LogsPage() {
                       )}
                       <div className="break-all font-mono text-[0.6875rem] text-muted-foreground">{entry.ip}</div>
                     </td>
-                    <td className="w-full max-w-0 truncate px-4 py-2 text-xs text-foreground" title={formatAuditDetail(entry.detail)}>
-                      {formatAuditDetail(entry.detail) || '-'}
+                    <td className="w-full max-w-0 truncate px-4 py-2 text-sm text-foreground" title={formatAuditDetail(entry.detail)}>
+                      {formatAuditDetail(entry.detail)}
                     </td>
                   </tr>
                 ))}
