@@ -138,222 +138,252 @@ export function EmailBodyFrame({
       if (initializedDocRef.current === doc) return;
       initializedDocRef.current = doc;
 
-      // The links come alive first, before anything below looks at them:
-      // their hrefs are held until the link gate is in place, and where
-      // the browser won't run the click listener below (WebKit), web
-      // links go through the open-link page instead (lib/email-frame-links.ts).
-      releaseFrameLinks(doc, gateMessageLink(emailId));
-
-      // Set up the quoted-text toggle before the first height measurement.
-      // Force a new measurement on clicks: folding can leave scrollHeight
-      // pinned to the old viewport, which the size cache would skip.
-      setupQuoteCollapse(doc, {
-        show: t('show_quoted_text'),
-        hide: t('hide_quoted_text'),
-      }, () => applyHeight(true), { always: useSettingsStore.getState().alwaysCollapseQuotes });
-
-      // Text size and minimum size (Settings > Accessibility), before the
-      // height wiring so the first measurement is already at the new size.
-      // With the app's styles in charge, sizes come from that stylesheet
-      // and the pass only takes out justified text.
-      applyMailTextSize(doc, {
-        factor: readingRef.current.textFactor,
-        minPx: readingRef.current.minFontSize,
-        unjustify: readingRef.current.overrideStyles,
-        sizesFromCss: readingRef.current.overrideStyles,
-      });
-      // Animated images as a still frame with a Play button. Before the
-      // link wiring below: its click listener has to see the button first.
-      if (readingRef.current.pauseImages) {
-        pauseAnimatedImages(doc, { play: t('play_animation'), pause: t('pause_animation') });
-      }
-
-      // Before the height wiring and after the quote toggle exists, so the
-      // toggle is converted too. Reads the mail's computed colours and
-      // un-hides the body when done.
-      if (recolorDark) {
-        applyEmailDarkMode(doc, {
-          remoteContentAllowed,
-          canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS),
-          ownDarkStyles,
-        });
-      }
-
-      // Auto-resize iframe to fit content
-      // measureEmailFrameHeight reads the content, not the frame: the root's
-      // scrollHeight alone never shrinks below the frame's height (#1474).
-      // Re-measuring is not free: the fit first clears its own transform and
-      // width, which dirties the layout, so the read after it lays the whole
-      // mail out again. createFrameSizer reads the cheap scroll sizes first
-      // and only pays for the full pass when something changed.
-      const sizeFrame = createFrameSizer({
-        sizes: () => ({
-          width: Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth),
-          height: Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight),
-          viewport: doc.documentElement.clientWidth,
-        }),
-        fit: () => fitEmailBodyWidth(doc, fitRef.current),
-        measure: () => measureEmailFrameHeight(doc),
-        write: (height) => {
-          iframe.style.height = height + 'px';
-          callbacksRef.current.onHeight?.(height);
-        },
-        fitEnabled: () => fitRef.current.enabled !== false,
-      });
-      const applyHeight = (force = false) => {
-        if (iframe.contentDocument !== doc) return; // navigated away; stale
-        sizeFrame(force);
+      // Each set-up step runs on its own, so one that throws on some mail
+      // leaves the others working. Any failure keeps the links held: they
+      // only get an address once the gate is on and every step held.
+      let setUp = true;
+      const step = (run: () => void) => {
+        try { run(); } catch { setUp = false; }
       };
-      // Forced: when the body shrinks (a folded quote), the scroll height
-      // stays pinned to the old viewport and the size cache would skip the
-      // re-measure. The quote toggle's own callback does not run in Safari.
-      const resizeObserver = new ResizeObserver(() => applyHeight(true));
-      resizeObserver.observe(doc.body);
-      // Re-fit when the iframe itself changes width. Height-only changes are
-      // our own applyHeight writing back, so they're ignored - re-entering on
-      // those would spin the observer.
-      let lastFrameWidth = iframe.clientWidth;
-      frameSizeObserverRef.current?.disconnect();
-      const frameObserver = new ResizeObserver(() => {
-        if (iframe.contentDocument !== doc) return;
-        if (iframe.clientWidth === lastFrameWidth) return;
-        lastFrameWidth = iframe.clientWidth;
-        applyHeight(true);
-      });
-      frameObserver.observe(iframe);
-      frameSizeObserverRef.current = frameObserver;
-      applyHeight(true);
-      // The ResizeObserver only fires on body's border box; a content overflow
-      // that grows scrollHeight without resizing that box (e.g. a height:100%
-      // wrapper, or images that reflow the layout after onload) is otherwise
-      // missed and the iframe stays short. Re-measure on a fixed cadence over a
-      // short settle window, then stop — a self-clearing catch-all that does
-      // not depend on image load/error events firing (blocked images may fire
-      // neither). Cheap: ~12 scrollHeight reads, no early-stop heuristic to
-      // mis-trigger on a brief-stable-then-grow reflow.
-      const poll = window.setInterval(() => {
-        if (iframe.contentDocument !== doc) { window.clearInterval(poll); return; }
-        applyHeight();
-      }, 200);
-      window.setTimeout(() => window.clearInterval(poll), 2400);
-      callbacksRef.current.onReady?.(doc, latestSrcDocRef.current);
+      let applyHeight = (force?: boolean) => { void force; };
 
-      // Hide images that fail to load (dead/mixed-content/unreachable external
-      // URLs) rather than leaving the browser's broken-image placeholder and
-      // alt text, which read as stray label text in an otherwise image-only
-      // email (e.g. a blocked "logo" alt). Blocked images already carry a 1x1
-      // transparent pixel (naturalWidth 1) and display:none, so they're skipped.
-      const hideIfBroken = (img: HTMLImageElement) => {
-        if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
-          img.style.display = 'none';
-        }
-      };
-      doc.querySelectorAll('img').forEach((el) => {
-        const img = el as HTMLImageElement;
-        if (img.complete) {
-          hideIfBroken(img);
-        } else {
-          img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
-          img.addEventListener('load', () => hideIfBroken(img), { once: true });
+      step(() => {
+        // Animated images as a still frame with a Play button. Before the
+        // link gate below: its click listener has to see the button first.
+        if (readingRef.current.pauseImages) {
+          pauseAnimatedImages(doc, { play: t('play_animation'), pause: t('pause_animation') });
         }
       });
 
-      // Second pass over the rendered iframe DOM (the hook above only sees
-      // DOMPurify's output); http(s) → new tab, other schemes left in place.
-      doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
-
-      // Plugin intercept: let plugins cancel or rewrite external links inside
-      // the email body before navigation happens. Bound on the iframe doc so
-      // it survives later DOM mutations.
-      const onLinkClick = async (ev: MouseEvent) => {
-        // Other buttons than the middle one are left alone.
-        if (ev.type === 'auxclick' && ev.button !== 1) return;
-        const targetEl = (ev.target as Element | null)?.closest?.(`a[href], area[href], ${HELD_LINKS}`) as HTMLAnchorElement | HTMLAreaElement | null;
-        if (!targetEl) return;
-        // A held link's address is private (releaseFrameLinks): it has no
-        // href, or the open-link page's, and only this listener opens it,
-        // for a middle click too. A link with its own address opens on a
-        // middle click by itself, through the link check while one listens.
-        const held = targetEl.hasAttribute(HELD_HREF_ATTR);
-        if (ev.type === 'auxclick' && !held && !linkCheckActive()) return;
-        const href = frameLinkAddress(targetEl);
-        if (!href || href.startsWith('#')) return;
-        if (/^mailto:/i.test(href)) {
-          const mention = onMention ? mentionFromLink(targetEl as HTMLElement) : null;
-          if (mention) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            // The link's box is in the iframe's coordinates.
-            const frame = iframe.getBoundingClientRect();
-            const box = targetEl.getBoundingClientRect();
-            onMention!({
-              email: mention.email,
-              anchor: { top: frame.top + box.top, bottom: frame.top + box.bottom, left: frame.left + box.left },
-            });
+      // The link gate, before any link has an address (they are held in the
+      // frame's HTML, see lib/email-frame-links.ts).
+      step(() => {
+        // Plugin intercept: let plugins cancel or rewrite external links inside
+        // the email body before navigation happens. Bound on the iframe doc so
+        // it survives later DOM mutations.
+        const onLinkClick = async (ev: MouseEvent) => {
+          // Other buttons than the middle one are left alone.
+          if (ev.type === 'auxclick' && ev.button !== 1) return;
+          const targetEl = (ev.target as Element | null)?.closest?.(`a[href], area[href], ${HELD_LINKS}`) as HTMLAnchorElement | HTMLAreaElement | null;
+          if (!targetEl) return;
+          // A held link's address is private (releaseFrameLinks): it has no
+          // href, or the open-link page's, and only this listener opens it,
+          // for a middle click too. A link with its own address opens on a
+          // middle click by itself, through the link check while one listens.
+          const held = targetEl.hasAttribute(HELD_HREF_ATTR);
+          if (ev.type === 'auxclick' && !held && !linkCheckActive()) return;
+          const href = frameLinkAddress(targetEl);
+          if (!href || href.startsWith('#')) return;
+          if (/^mailto:/i.test(href)) {
+            const mention = onMention ? mentionFromLink(targetEl as HTMLElement) : null;
+            if (mention) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              // The link's box is in the iframe's coordinates.
+              const frame = iframe.getBoundingClientRect();
+              const box = targetEl.getBoundingClientRect();
+              onMention!({
+                email: mention.email,
+                anchor: { top: frame.top + box.top, bottom: frame.top + box.bottom, left: frame.left + box.left },
+              });
+              return;
+            }
+            // Write it here, like any other address in the app; the mail page
+            // asks onMailtoIntercept first. Not taken (no recipient, nobody
+            // listening): the browser's own handling stays.
+            if (requestInternalMailto(href)) {
+              ev.preventDefault();
+              ev.stopPropagation();
+            }
             return;
           }
-          // Write it here, like any other address in the app; the mail page
-          // asks onMailtoIntercept first. Not taken (no recipient, nobody
-          // listening): the browser's own handling stays.
-          if (requestInternalMailto(href)) {
-            ev.preventDefault();
-            ev.stopPropagation();
+          ev.preventDefault();
+          ev.stopPropagation();
+          // A link at a cid: part now carries the blob: URL we minted for it.
+          // Blob URLs inherit our origin, so it goes through the same
+          // preview/download gate as an attachment chip rather than
+          // window.open() (GHSA-xvjh-v9c6-qcvc).
+          if (href.startsWith('blob:')) {
+            onCidLink(href);
+            return;
           }
-          return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        // A link at a cid: part now carries the blob: URL we minted for it.
-        // Blob URLs inherit our origin, so it goes through the same
-        // preview/download gate as an attachment chip rather than
-        // window.open() (GHSA-xvjh-v9c6-qcvc).
-        if (href.startsWith('blob:')) {
-          onCidLink(href);
-          return;
-        }
-        // Only web links and external protocol handlers may be opened;
-        // data:, unresolved cid: and relative paths would land inside our
-        // own origin.
-        if (!isOpenableLinkHref(href)) return;
-        const ctx: ExternalLinkContext = {
-          href,
-          target: targetEl.getAttribute('target') ?? undefined,
-          emailId,
-          text: linkText(targetEl),
+          // Only web links and external protocol handlers may be opened;
+          // data:, unresolved cid: and relative paths would land inside our
+          // own origin.
+          if (!isOpenableLinkHref(href)) return;
+          const ctx: ExternalLinkContext = {
+            href,
+            target: targetEl.getAttribute('target') ?? undefined,
+            emailId,
+            text: linkText(targetEl),
+          };
+          // A plugin returns false to stop the link or { href } to send it
+          // somewhere else (a web address only).
+          const plain = isPlainLinkClick(ev);
+          const target = await resolveExternalLink(ctx);
+          // A link to an admin inline app (a chat's permalink) opens that app
+          // in its pane, as its rail button does, at that address; with a
+          // modifier key, a new tab as before.
+          if (target) openCheckedLink(target, plain);
         };
-        // A plugin returns false to stop the link or { href } to send it
-        // somewhere else (a web address only).
-        const plain = isPlainLinkClick(ev);
-        const target = await resolveExternalLink(ctx);
-        // A link to an admin inline app (a chat's permalink) opens that app
-        // in its pane, as its rail button does, at that address; with a
-        // modifier key, a new tab as before.
-        if (target) openCheckedLink(target, plain);
-      };
-      doc.addEventListener('click', onLinkClick, true);
-      doc.addEventListener('auxclick', onLinkClick, true);
-      // A link to a message part has no href, so Enter doesn't click it by itself.
-      doc.addEventListener('keydown', (ev) => {
-        if (ev.key !== 'Enter') return;
-        const link = (ev.target as Element | null)?.closest?.(HELD_LINKS) as HTMLElement | null;
-        if (!link || link.hasAttribute('href')) return;
-        ev.preventDefault();
-        link.click();
-      }, true);
-      // A press in the body closes a mention's card. The page never sees
-      // it: the focus is already inside the iframe, so there is no blur.
-      if (onMention) doc.addEventListener('mousedown', () => onMention(null), true);
-      // "No downloads": the message's own pictures can't be saved or dragged out either.
-      blockMediaSaving(doc, () => downloadsOffRef.current);
-      // Selected text, for the side panel, the onTextSelectionChange hook
-      // and the right-click menu plugins may add entries to.
-      watchBodySelection(doc, iframe, {
-        emailId,
-        onSelection: onSelection ? (text) => { if (iframe.contentDocument === doc) onSelection(text); } : undefined,
-        onContextMenu: (point, text) => selectionMenu.openRef.current(point, { emailId: emailIdRef.current, text }),
+        doc.addEventListener('click', onLinkClick, true);
+        doc.addEventListener('auxclick', onLinkClick, true);
+        // A link to a message part has no href, so Enter doesn't click it by itself.
+        doc.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter') return;
+          const link = (ev.target as Element | null)?.closest?.(HELD_LINKS) as HTMLElement | null;
+          if (!link || link.hasAttribute('href')) return;
+          ev.preventDefault();
+          link.click();
+        }, true);
       });
-      // j, k, e and the other shortcuts keep working after a click into the body.
-      forwardFrameKeys(doc, iframe);
+
+      step(() => {
+        // Set up the quoted-text toggle before the first height measurement.
+        // Force a new measurement on clicks: folding can leave scrollHeight
+        // pinned to the old viewport, which the size cache would skip.
+        setupQuoteCollapse(doc, {
+          show: t('show_quoted_text'),
+          hide: t('hide_quoted_text'),
+        }, () => applyHeight(true), { always: useSettingsStore.getState().alwaysCollapseQuotes });
+      });
+      step(() => {
+        // Text size and minimum size (Settings > Accessibility), before the
+        // height wiring so the first measurement is already at the new size.
+        // With the app's styles in charge, sizes come from that stylesheet
+        // and the pass only takes out justified text.
+        applyMailTextSize(doc, {
+          factor: readingRef.current.textFactor,
+          minPx: readingRef.current.minFontSize,
+          unjustify: readingRef.current.overrideStyles,
+          sizesFromCss: readingRef.current.overrideStyles,
+        });
+      });
+      step(() => {
+        // Before the height wiring and after the quote toggle exists, so the
+        // toggle is converted too. Reads the mail's computed colours and
+        // un-hides the body when done.
+        if (recolorDark) {
+          applyEmailDarkMode(doc, {
+            remoteContentAllowed,
+            canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS),
+            ownDarkStyles,
+          });
+        }
+      });
+      step(() => {
+        // Auto-resize iframe to fit content
+        // measureEmailFrameHeight reads the content, not the frame: the root's
+        // scrollHeight alone never shrinks below the frame's height (#1474).
+        // Re-measuring is not free: the fit first clears its own transform and
+        // width, which dirties the layout, so the read after it lays the whole
+        // mail out again. createFrameSizer reads the cheap scroll sizes first
+        // and only pays for the full pass when something changed.
+        const sizeFrame = createFrameSizer({
+          sizes: () => ({
+            width: Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth),
+            height: Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight),
+            viewport: doc.documentElement.clientWidth,
+          }),
+          fit: () => fitEmailBodyWidth(doc, fitRef.current),
+          measure: () => measureEmailFrameHeight(doc),
+          write: (height) => {
+            iframe.style.height = height + 'px';
+            callbacksRef.current.onHeight?.(height);
+          },
+          fitEnabled: () => fitRef.current.enabled !== false,
+        });
+        applyHeight = (force = false) => {
+          if (iframe.contentDocument !== doc) return; // navigated away; stale
+          sizeFrame(force);
+        };
+        // Forced: when the body shrinks (a folded quote), the scroll height
+        // stays pinned to the old viewport and the size cache would skip the
+        // re-measure. The quote toggle's own callback does not run in Safari.
+        const resizeObserver = new ResizeObserver(() => applyHeight(true));
+        resizeObserver.observe(doc.body);
+        // Re-fit when the iframe itself changes width. Height-only changes are
+        // our own applyHeight writing back, so they're ignored - re-entering on
+        // those would spin the observer.
+        let lastFrameWidth = iframe.clientWidth;
+        frameSizeObserverRef.current?.disconnect();
+        const frameObserver = new ResizeObserver(() => {
+          if (iframe.contentDocument !== doc) return;
+          if (iframe.clientWidth === lastFrameWidth) return;
+          lastFrameWidth = iframe.clientWidth;
+          applyHeight(true);
+        });
+        frameObserver.observe(iframe);
+        frameSizeObserverRef.current = frameObserver;
+        applyHeight(true);
+        // The ResizeObserver only fires on body's border box; a content overflow
+        // that grows scrollHeight without resizing that box (e.g. a height:100%
+        // wrapper, or images that reflow the layout after onload) is otherwise
+        // missed and the iframe stays short. Re-measure on a fixed cadence over a
+        // short settle window, then stop — a self-clearing catch-all that does
+        // not depend on image load/error events firing (blocked images may fire
+        // neither). Cheap: ~12 scrollHeight reads, no early-stop heuristic to
+        // mis-trigger on a brief-stable-then-grow reflow.
+        const poll = window.setInterval(() => {
+          if (iframe.contentDocument !== doc) { window.clearInterval(poll); return; }
+          applyHeight();
+        }, 200);
+        window.setTimeout(() => window.clearInterval(poll), 2400);
+      });
+      step(() => callbacksRef.current.onReady?.(doc, latestSrcDocRef.current));
+      step(() => {
+        // Hide images that fail to load (dead/mixed-content/unreachable external
+        // URLs) rather than leaving the browser's broken-image placeholder and
+        // alt text, which read as stray label text in an otherwise image-only
+        // email (e.g. a blocked "logo" alt). Blocked images already carry a 1x1
+        // transparent pixel (naturalWidth 1) and display:none, so they're skipped.
+        const hideIfBroken = (img: HTMLImageElement) => {
+          if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
+            img.style.display = 'none';
+          }
+        };
+        doc.querySelectorAll('img').forEach((el) => {
+          const img = el as HTMLImageElement;
+          if (img.complete) {
+            hideIfBroken(img);
+          } else {
+            img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
+            img.addEventListener('load', () => hideIfBroken(img), { once: true });
+          }
+        });
+      });
+      step(() => {
+        // A press in the body closes a mention's card. The page never sees
+        // it: the focus is already inside the iframe, so there is no blur.
+        if (onMention) doc.addEventListener('mousedown', () => onMention(null), true);
+      });
+      step(() => {
+        // "No downloads": the message's own pictures can't be saved or dragged out either.
+        blockMediaSaving(doc, () => downloadsOffRef.current);
+      });
+      step(() => {
+        // Selected text, for the side panel, the onTextSelectionChange hook
+        // and the right-click menu plugins may add entries to.
+        watchBodySelection(doc, iframe, {
+          emailId,
+          onSelection: onSelection ? (text) => { if (iframe.contentDocument === doc) onSelection(text); } : undefined,
+          onContextMenu: (point, text) => selectionMenu.openRef.current(point, { emailId: emailIdRef.current, text }),
+        });
+      });
+      step(() => {
+        // j, k, e and the other shortcuts keep working after a click into the body.
+        forwardFrameKeys(doc, iframe);
+      });
+
+      // The links come alive last, once the gate is on and everything above
+      // held. Where the browser won't run the gate's listener (WebKit), web
+      // links go through the open-link page instead (lib/email-frame-links.ts).
+      if (setUp) {
+        releaseFrameLinks(doc, gateMessageLink(emailId));
+        // Second pass over the rendered iframe DOM (the hook above only sees
+        // DOMPurify's output); http(s) → new tab, other schemes left in place.
+        doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
+      }
     } catch {
       // Cross-origin restrictions - iframe will still display content
     }
