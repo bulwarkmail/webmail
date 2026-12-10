@@ -26,12 +26,204 @@ export interface JmapAddressBook {
   shareWith?: Record<string, JmapAddressBookRights> | null;
 }
 
-/** A JSContact card as the server sends it: the properties are the card's own. */
-export interface JmapContactCard {
+export interface JmapNameComponent {
+  kind: 'given' | 'surname' | 'prefix' | 'suffix' | 'additional' | 'separator' | 'credential' | 'title' | 'middle' | 'given2' | 'surname2' | 'generation';
+  value: string;
+}
+
+// RFC 9553 JmapAddressComponent
+export interface JmapAddressComponent {
+  kind: 'room' | 'apartment' | 'floor' | 'building' | 'number' | 'name' | 'block' | 'subDistrict' | 'district' | 'locality' | 'region' | 'postcode' | 'country' | 'direction' | 'landmark' | 'postOfficeBox' | 'separator' | string;
+  value: string;
+  phonetic?: string;
+}
+
+// RFC 9553 JmapPartialDate
+export interface JmapPartialDate {
+  '@type'?: 'PartialDate';
+  year?: number;
+  month?: number;
+  day?: number;
+  calendarScale?: string;
+}
+
+// RFC 9553 JmapTimestamp
+export interface JmapTimestamp {
+  '@type': 'Timestamp';
+  utc: string;
+}
+
+export type JmapAnniversaryDate = string | JmapPartialDate | JmapTimestamp;
+
+/** A JSContact card (RFC 9553) with the address books it is in (RFC 9610). */
+export interface JmapContactCardProperties {
   id: string;
   uid?: string;
   addressBookIds?: Record<string, boolean>;
+  kind?: 'individual' | 'group' | 'org' | 'location' | 'device' | 'application';
+  language?: string;
+  name?: JmapContactName;
+  nicknames?: Record<string, JmapContactNickname>;
+  emails?: Record<string, JmapContactEmail>;
+  phones?: Record<string, JmapContactPhone>;
+  onlineServices?: Record<string, JmapContactOnlineService>;
+  preferredLanguages?: Record<string, JmapContactLanguagePref>;
+  organizations?: Record<string, JmapContactOrganization>;
+  titles?: Record<string, JmapContactTitle>;
+  addresses?: Record<string, JmapContactAddress>;
+  anniversaries?: Record<string, JmapContactAnniversary>;
+  personalInfo?: Record<string, JmapContactPersonalInfo>;
+  notes?: Record<string, JmapContactNote>;
+  media?: Record<string, JmapContactMedia>;
+  cryptoKeys?: Record<string, JmapContactCryptoKey>;
+  directories?: Record<string, JmapContactDirectory>;
+  links?: Record<string, JmapContactLink>;
+  relatedTo?: Record<string, JmapContactRelation>;
+  keywords?: Record<string, boolean>;
+  members?: Record<string, boolean>;
+  speakToAs?: {
+    grammaticalGender?: string;
+    pronouns?: Record<string, { pronouns: string; pref?: number; contexts?: Record<string, boolean> }>;
+  };
+  calendars?: Record<string, { uri: string; kind?: 'calendar' | 'freeBusy'; mediaType?: string; contexts?: Record<string, boolean> }>;
+  schedulingAddresses?: Record<string, { uri: string; contexts?: Record<string, boolean>; pref?: number }>;
+  prodId?: string;
+  created?: string;
+  updated?: string;
+}
+
+/** A card as the server sends it: the typed properties, and any others it carries. */
+export interface JmapContactCard extends JmapContactCardProperties {
   [property: string]: unknown;
+}
+
+export interface JmapContactName {
+  components?: JmapNameComponent[];
+  isOrdered?: boolean;
+  full?: string;
+  defaultSeparator?: string;
+}
+
+export interface JmapContactEmail {
+  address: string;
+  contexts?: Record<string, boolean>;
+  label?: string;
+  pref?: number;
+}
+
+export interface JmapContactPhone {
+  number: string;
+  contexts?: Record<string, boolean>;
+  features?: Record<string, boolean>;
+  label?: string;
+  pref?: number;
+}
+
+export interface JmapContactOnlineService {
+  service?: string;
+  uri: string;
+  user?: string;
+  contexts?: Record<string, boolean>;
+  label?: string;
+  pref?: number;
+}
+
+export interface JmapContactLanguagePref {
+  language: string;
+  contexts?: Record<string, boolean>;
+  pref?: number;
+}
+
+export interface JmapContactOrganization {
+  name?: string;
+  units?: Array<{ name: string }>;
+  sortAs?: string;
+}
+
+export interface JmapContactTitle {
+  name: string;
+  kind?: 'title' | 'role';
+  organizationId?: string;
+}
+
+export interface JmapContactAddress {
+  // RFC 9553 format
+  components?: JmapAddressComponent[];
+  full?: string;
+  isOrdered?: boolean;
+  defaultSeparator?: string;
+  // Legacy flat fields (from vCard import)
+  street?: string;
+  locality?: string;
+  region?: string;
+  postcode?: string;
+  country?: string;
+  countryCode?: string;
+  fullAddress?: string;
+  coordinates?: string;
+  timeZone?: string;
+  contexts?: Record<string, boolean>;
+  label?: string;
+  pref?: number;
+}
+
+export interface JmapContactNickname {
+  name: string;
+  contexts?: Record<string, boolean>;
+}
+
+export interface JmapContactNote {
+  note: string;
+  created?: string;
+  author?: { name?: string; uri?: string };
+}
+
+export interface JmapContactMedia {
+  kind: 'photo' | 'sound' | 'logo';
+  uri?: string;
+  blobId?: string;
+  mediaType?: string;
+  label?: string;
+  pref?: number;
+  contexts?: Record<string, boolean>;
+}
+
+export interface JmapContactAnniversary {
+  '@type'?: 'Anniversary';
+  kind: 'birth' | 'death' | 'wedding' | 'other';
+  date: JmapAnniversaryDate;
+  place?: JmapContactAddress;
+}
+
+export interface JmapContactPersonalInfo {
+  kind: 'expertise' | 'hobby' | 'interest' | 'other';
+  value: string;
+  level?: 'high' | 'medium' | 'low';
+}
+
+export interface JmapContactCryptoKey {
+  uri: string;
+  mediaType?: string;
+  contexts?: Record<string, boolean>;
+}
+
+export interface JmapContactDirectory {
+  uri: string;
+  kind?: 'directory' | 'entry';
+  mediaType?: string;
+}
+
+export interface JmapContactLink {
+  uri: string;
+  kind?: 'contact' | 'generic';
+  mediaType?: string;
+  contexts?: Record<string, boolean>;
+  label?: string;
+  pref?: number;
+}
+
+export interface JmapContactRelation {
+  relation?: Record<string, boolean>;
 }
 
 // A server's default property list for AddressBook/get may leave shareWith

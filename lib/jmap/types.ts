@@ -4,7 +4,7 @@ import type { JmapFileNode, JmapFileNodeFilter, JmapFileNodeRights, JmapFileNode
 import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapCalendarVirtualLocation, JmapTask } from './core/calendars';
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
-import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
+import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactEmail, JmapContactPhone, JmapContactOnlineService, JmapContactLanguagePref, JmapContactOrganization, JmapContactTitle, JmapContactAddress, JmapContactNickname, JmapContactNote, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactCryptoKey, JmapContactDirectory, JmapContactLink, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
 
 
 /**
@@ -318,44 +318,15 @@ export interface Identity extends JmapIdentity {
 
 // RFC 9553 JSContact / RFC 9610 JMAP for Contacts
 
-export interface ContactCard {
-  id: string;
+export interface ContactCard extends JmapContactCardProperties {
   originalId?: string;
-  uid?: string;
   addressBookIds: Record<string, boolean>;
-  kind?: 'individual' | 'group' | 'org' | 'location' | 'device' | 'application';
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
   // Local account-store ID - set when the Pro shell aggregates contacts
   // from multiple connected accounts. See `Calendar.localAccountId`.
   localAccountId?: string;
-  language?: string;
-  name?: ContactName;
-  nicknames?: Record<string, ContactNickname>;
-  emails?: Record<string, ContactEmail>;
-  phones?: Record<string, ContactPhone>;
-  onlineServices?: Record<string, ContactOnlineService>;
-  preferredLanguages?: Record<string, ContactLanguagePref>;
-  organizations?: Record<string, ContactOrganization>;
-  titles?: Record<string, ContactTitle>;
-  addresses?: Record<string, ContactAddress>;
-  anniversaries?: Record<string, ContactAnniversary>;
-  personalInfo?: Record<string, ContactPersonalInfo>;
-  notes?: Record<string, ContactNote>;
-  media?: Record<string, ContactMedia>;
-  cryptoKeys?: Record<string, ContactCryptoKey>;
-  directories?: Record<string, ContactDirectory>;
-  links?: Record<string, ContactLink>;
-  relatedTo?: Record<string, ContactRelation>;
-  keywords?: Record<string, boolean>;
-  members?: Record<string, boolean>;
-  speakToAs?: {
-    grammaticalGender?: string;
-    pronouns?: Record<string, { pronouns: string; pref?: number; contexts?: Record<string, boolean> }>;
-  };
-  calendars?: Record<string, { uri: string; kind?: 'calendar' | 'freeBusy'; mediaType?: string; contexts?: Record<string, boolean> }>;
-  schedulingAddresses?: Record<string, { uri: string; contexts?: Record<string, boolean>; pref?: number }>;
   // Client-side flat views of `calendars`, `schedulingAddresses` and the
   // `directories` entry (vCard CALURI / FBURL / CALADRURI / SOURCE). They are
   // not RFC 9553 properties; lib/jmap/contact-wire.ts maps them.
@@ -363,171 +334,54 @@ export interface ContactCard {
   schedulingUri?: string;
   freeBusyUri?: string;
   source?: string;
-  prodId?: string;
-  created?: string;
-  updated?: string;
 }
 
-export interface ContactName {
-  components?: NameComponent[];
-  isOrdered?: boolean;
-  full?: string;
-  defaultSeparator?: string;
-}
+export type ContactName = JmapContactName;
 
-export interface NameComponent {
-  kind: 'given' | 'surname' | 'prefix' | 'suffix' | 'additional' | 'separator' | 'credential' | 'title' | 'middle' | 'given2' | 'surname2' | 'generation';
-  value: string;
-}
+export type NameComponent = JmapNameComponent;
 
-export interface ContactEmail {
-  address: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactEmail = JmapContactEmail;
 
-export interface ContactPhone {
-  number: string;
-  contexts?: Record<string, boolean>;
-  features?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactPhone = JmapContactPhone;
 
-export interface ContactOnlineService {
-  service?: string;
-  uri: string;
-  user?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactOnlineService = JmapContactOnlineService;
 
-export interface ContactLanguagePref {
-  language: string;
-  contexts?: Record<string, boolean>;
-  pref?: number;
-}
+export type ContactLanguagePref = JmapContactLanguagePref;
 
-export interface ContactOrganization {
-  name?: string;
-  units?: Array<{ name: string }>;
-  sortAs?: string;
-}
+export type ContactOrganization = JmapContactOrganization;
 
-export interface ContactTitle {
-  name: string;
-  kind?: 'title' | 'role';
-  organizationId?: string;
-}
+export type ContactTitle = JmapContactTitle;
 
-// RFC 9553 AddressComponent
-export interface AddressComponent {
-  kind: 'room' | 'apartment' | 'floor' | 'building' | 'number' | 'name' | 'block' | 'subDistrict' | 'district' | 'locality' | 'region' | 'postcode' | 'country' | 'direction' | 'landmark' | 'postOfficeBox' | 'separator' | string;
-  value: string;
-  phonetic?: string;
-}
+export type AddressComponent = JmapAddressComponent;
 
-export interface ContactAddress {
-  // RFC 9553 format
-  components?: AddressComponent[];
-  full?: string;
-  isOrdered?: boolean;
-  defaultSeparator?: string;
-  // Legacy flat fields (from vCard import)
-  street?: string;
-  locality?: string;
-  region?: string;
-  postcode?: string;
-  country?: string;
-  countryCode?: string;
-  fullAddress?: string;
-  coordinates?: string;
-  timeZone?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactAddress = JmapContactAddress;
 
-export interface ContactNickname {
-  name: string;
-  contexts?: Record<string, boolean>;
-}
+export type ContactNickname = JmapContactNickname;
 
-export interface ContactNote {
-  note: string;
-  created?: string;
-  author?: { name?: string; uri?: string };
-}
+export type ContactNote = JmapContactNote;
 
 // RFC 9553 Media. The bytes are either at `uri` (an https or data: URI) or in
 // a blob: Stalwart 1.0 returns every embedded PHOTO, LOGO and SOUND as a
 // `blobId` without `uri`, while 0.16 returns them as data: URIs.
-export interface ContactMedia {
-  kind: 'photo' | 'sound' | 'logo';
-  uri?: string;
-  blobId?: string;
-  mediaType?: string;
-  label?: string;
-  pref?: number;
-  contexts?: Record<string, boolean>;
-}
+export type ContactMedia = JmapContactMedia;
 
-// RFC 9553 PartialDate
-export interface PartialDate {
-  '@type'?: 'PartialDate';
-  year?: number;
-  month?: number;
-  day?: number;
-  calendarScale?: string;
-}
+export type PartialDate = JmapPartialDate;
 
-// RFC 9553 Timestamp
-export interface Timestamp {
-  '@type': 'Timestamp';
-  utc: string;
-}
+export type Timestamp = JmapTimestamp;
 
-export type AnniversaryDate = string | PartialDate | Timestamp;
+export type AnniversaryDate = JmapAnniversaryDate;
 
-export interface ContactAnniversary {
-  '@type'?: 'Anniversary';
-  kind: 'birth' | 'death' | 'wedding' | 'other';
-  date: AnniversaryDate;
-  place?: ContactAddress;
-}
+export type ContactAnniversary = JmapContactAnniversary;
 
-export interface ContactPersonalInfo {
-  kind: 'expertise' | 'hobby' | 'interest' | 'other';
-  value: string;
-  level?: 'high' | 'medium' | 'low';
-}
+export type ContactPersonalInfo = JmapContactPersonalInfo;
 
-export interface ContactCryptoKey {
-  uri: string;
-  mediaType?: string;
-  contexts?: Record<string, boolean>;
-}
+export type ContactCryptoKey = JmapContactCryptoKey;
 
-export interface ContactDirectory {
-  uri: string;
-  kind?: 'directory' | 'entry';
-  mediaType?: string;
-}
+export type ContactDirectory = JmapContactDirectory;
 
-export interface ContactLink {
-  uri: string;
-  kind?: 'contact' | 'generic';
-  mediaType?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactLink = JmapContactLink;
 
-export interface ContactRelation {
-  relation?: Record<string, boolean>;
-}
+export type ContactRelation = JmapContactRelation;
 
 export interface AddressBook extends JmapAddressBook {
   originalId?: string;
