@@ -1,4 +1,5 @@
-import { readFile, writeFile, rename, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { writeJsonAtomic } from '@/lib/fs/atomic-json';
 import { configureLogger, logger } from '@/lib/logger';
 import { readFileEnv } from '@/lib/read-file-env';
 import { CONFIG_ENV_MAP, DEFAULT_FEATURE_GATES, DEFAULT_POLICY, DEFAULT_THEME_POLICY, type SettingsPolicy } from './types';
@@ -718,12 +719,8 @@ class ConfigManager {
 
   private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>): Promise<void> {
     await ensureConfigDir();
-    const targetPath = getConfigPath(filename);
-    const tmpPath = targetPath + '.tmp';
-    const text = JSON.stringify(data, null, 2);
     // Owner-only: config.json carries the session secret and OAuth client secrets.
-    await writeFile(tmpPath, text, { encoding: 'utf-8', mode: 0o600 });
-    await rename(tmpPath, targetPath);
+    const text = await writeJsonAtomic(getConfigPath(filename), data, 0o600);
     if (filename === 'policy.json') this.policyVersion = versionOf(Buffer.from(text, 'utf-8'));
     // Our own write is not a change to pick up.
     this.fileStamps[filename] = await fileStamp(filename);
