@@ -3917,7 +3917,7 @@
       "continue_http": "Turpināt ar HTTP"
     },
     "errors": {
-      "token_expired": "Šis iestatīšanas marķieris vairs nav derīgs. Restartējiet konteineru, lai žurnālā iegūtu jaunu.",
+      "token_expired": "Šis marķieris nesakrīt. Nokopējiet to vēlreiz no konteinera žurnāliem, no rindas, kas sākas ar \"Token:\". Marķieris derīgs vienu stundu; pēc tam restartējiet konteineru, lai saņemtu jaunu.",
       "session_expired": "Iestatīšanas sesija beidzās. Lai turpinātu, vēlreiz ielīmējiet iestatīšanas marķieri.",
       "token_required": "Lai turpinātu, ielīmējiet konteinera žurnālā redzamo iestatīšanas marķieri.",
       "already_finished": "Iestatīšana jau ir pabeigta. Pārlādējiet lapu, lai pieteiktos.",

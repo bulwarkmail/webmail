@@ -3917,7 +3917,7 @@
       "continue_http": "Kontynuuj przez HTTP"
     },
     "errors": {
-      "token_expired": "Ten token konfiguracji jest już nieważny. Uruchom ponownie kontener, aby dostać nowy z dziennika.",
+      "token_expired": "Ten token nie pasuje. Skopiuj go ponownie z logów kontenera, z wiersza zaczynającego się od \"Token:\". Token ważny jest godzinę; potem uruchom ponownie kontener, aby dostać nowy.",
       "session_expired": "Sesja konfiguracji wygasła. Wklej ponownie token konfiguracji, aby kontynuować.",
       "token_required": "Wklej token konfiguracji z dziennika kontenera, aby kontynuować.",
       "already_finished": "Konfiguracja jest już zakończona. Odśwież stronę, aby się zalogować.",

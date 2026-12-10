@@ -3917,7 +3917,7 @@
       "continue_http": "Continuar por HTTP"
     },
     "errors": {
-      "token_expired": "Esse token de configuração não é mais válido. Reinicie o contêiner para obter um novo nos logs.",
+      "token_expired": "Esse token não corresponde. Copie-o novamente dos registos do contentor, da linha que começa por \"Token:\". Um token dura uma hora; depois, reinicie o contentor para obter um novo.",
       "session_expired": "Sua sessão de configuração expirou. Cole novamente o token de configuração para continuar.",
       "token_required": "Cole o token de configuração exibido nos logs do contêiner para continuar.",
       "already_finished": "A configuração já foi concluída. Recarregue para entrar.",

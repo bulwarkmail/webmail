@@ -3917,7 +3917,7 @@
       "continue_http": "繼續使用 HTTP"
     },
     "errors": {
-      "token_expired": "此設定權杖已失效。重新啟動容器即可在記錄中取得新權杖。",
+      "token_expired": "此權杖不相符。請從容器記錄中以「Token:」開頭的那一行重新複製。權杖有效期為一小時，過期後請重新啟動容器以取得新權杖。",
       "session_expired": "設定工作階段已過期。請重新貼上設定權杖以繼續。",
       "token_required": "請貼上容器記錄中顯示的設定權杖以繼續。",
       "already_finished": "設定已結束。請重新整理頁面以登入。",

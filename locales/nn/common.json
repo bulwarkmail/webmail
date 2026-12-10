@@ -3925,7 +3925,7 @@
       "continue_http": "Fortset over HTTP"
     },
     "errors": {
-      "token_expired": "Det oppsettstokenet er ikkje gyldig lenger. Start containeren på nytt for å få eit nytt frå loggane.",
+      "token_expired": "Det tokenet stemmer ikkje. Kopier det på nytt frå containerloggane, frå linja som byrjar med \"Token:\". Eit token varer éin time; etter det må du starte containeren på nytt for å få eit nytt.",
       "session_expired": "Veiviserøkta di er utgått. Lim inn oppsettstokenet på nytt for å halde fram.",
       "token_required": "Lim inn oppsettstokenet som er skrive ut i containerloggane, for å halde fram.",
       "already_finished": "Oppsettet er alt fullført. Last inn sida på nytt for å logge inn.",

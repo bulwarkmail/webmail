@@ -3917,7 +3917,7 @@
       "continue_http": "Fortsæt over HTTP"
     },
     "errors": {
-      "token_expired": "Opsætningstokenet er ikke længere gyldigt. Genstart containeren for at få et nyt fra loggen.",
+      "token_expired": "Det token passer ikke. Kopiér det igen fra containerens logs, fra linjen der starter med \"Token:\". Et token gælder i en time; derefter skal du genstarte containeren for at få et nyt.",
       "session_expired": "Din opsætningssession er udløbet. Indsæt opsætningstokenet igen for at fortsætte.",
       "token_required": "Indsæt opsætningstokenet fra containerens log for at fortsætte.",
       "already_finished": "Opsætningen er allerede fuldført. Genindlæs for at logge ind.",

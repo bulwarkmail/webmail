@@ -3917,7 +3917,7 @@
       "continue_http": "继续使用 HTTP"
     },
     "errors": {
-      "token_expired": "该设置令牌已失效。重启容器即可在日志中获取新令牌。",
+      "token_expired": "该令牌不匹配。请从容器日志中以“Token:”开头的那一行重新复制。令牌有效期为一小时，过期后请重启容器以获取新令牌。",
       "session_expired": "设置会话已过期。请重新粘贴设置令牌以继续。",
       "token_required": "请粘贴容器日志中显示的设置令牌以继续。",
       "already_finished": "设置已结束。请刷新页面登录。",

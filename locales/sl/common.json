@@ -3931,7 +3931,7 @@
       "continue_http": "Nadaljuj prek HTTP"
     },
     "errors": {
-      "token_expired": "Ta žeton za namestitev ni več veljaven. Znova zaženite vsebnik, da v dnevnikih dobite novega.",
+      "token_expired": "Ta žeton se ne ujema. Znova ga kopirajte iz dnevnikov vsebnika, iz vrstice, ki se začne s \"Token:\". Žeton velja eno uro; nato znova zaženite vsebnik za novega.",
       "session_expired": "Seja čarovnika je potekla. Za nadaljevanje znova prilepite žeton za namestitev.",
       "token_required": "Za nadaljevanje prilepite žeton za namestitev, izpisan v dnevnikih vsebnika.",
       "already_finished": "Namestitev je že končana. Za prijavo znova naložite stran.",

@@ -3917,7 +3917,7 @@
       "continue_http": "Über HTTP fortfahren"
     },
     "errors": {
-      "token_expired": "Dieses Einrichtungstoken ist nicht mehr gültig. Starten Sie den Container neu, um ein neues aus den Logs zu erhalten.",
+      "token_expired": "Dieses Token passt nicht. Kopieren Sie es erneut aus den Container-Logs, aus der Zeile, die mit „Token:“ beginnt. Ein Token gilt eine Stunde; danach starten Sie den Container neu, um ein neues zu erhalten.",
       "session_expired": "Ihre Einrichtungssitzung ist abgelaufen. Fügen Sie das Einrichtungstoken erneut ein, um fortzufahren.",
       "token_required": "Fügen Sie das Einrichtungstoken aus den Container-Logs ein, um fortzufahren.",
       "already_finished": "Die Einrichtung ist bereits abgeschlossen. Laden Sie die Seite neu, um sich anzumelden.",

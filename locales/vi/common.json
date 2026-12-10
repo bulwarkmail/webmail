@@ -3929,7 +3929,7 @@
       "continue_http": "Tiếp tục qua HTTP"
     },
     "errors": {
-      "token_expired": "Mã thiết lập đó không còn hợp lệ. Hãy khởi động lại vùng chứa để lấy mã mới từ nhật ký.",
+      "token_expired": "Mã thông báo này không khớp. Hãy sao chép lại từ nhật ký container, từ dòng bắt đầu bằng \"Token:\". Mã có hiệu lực một giờ; sau đó hãy khởi động lại container để nhận mã mới.",
       "session_expired": "Phiên hướng dẫn của bạn đã hết hạn. Dán lại mã thông báo thiết lập để tiếp tục.",
       "token_required": "Dán mã thông báo thiết lập được in trong nhật ký vùng chứa để tiếp tục.",
       "already_finished": "Quá trình thiết lập đã hoàn tất. Tải lại để đăng nhập.",

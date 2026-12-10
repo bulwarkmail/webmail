@@ -3917,7 +3917,7 @@
       "continue_http": "Continue over HTTP"
     },
     "errors": {
-      "token_expired": "That setup token isn't valid anymore. Restart the container to get a fresh one from the logs.",
+      "token_expired": "That token doesn't match. Copy it again from the container logs, from the line that starts with \"Token:\". A token lasts one hour; after that, restart the container for a new one.",
       "session_expired": "Your wizard session expired. Paste the setup token again to continue.",
       "token_required": "Paste the setup token printed in the container logs to continue.",
       "already_finished": "Setup has already finished. Reload to sign in.",

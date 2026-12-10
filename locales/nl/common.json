@@ -3917,7 +3917,7 @@
       "continue_http": "Doorgaan via HTTP"
     },
     "errors": {
-      "token_expired": "Dit installatietoken is niet meer geldig. Start de container opnieuw om een nieuw token uit de logboeken te halen.",
+      "token_expired": "Dit token klopt niet. Kopieer het opnieuw uit de containerlogs, van de regel die begint met \"Token:\". Een token geldt een uur; daarna herstart je de container voor een nieuw token.",
       "session_expired": "Je installatiesessie is verlopen. Plak het installatietoken opnieuw om verder te gaan.",
       "token_required": "Plak het installatietoken uit de containerlogboeken om verder te gaan.",
       "already_finished": "De installatie is al voltooid. Laad de pagina opnieuw om je aan te melden.",

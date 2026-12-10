@@ -3917,7 +3917,7 @@
       "continue_http": "HTTP ile devam edin"
     },
     "errors": {
-      "token_expired": "Bu kurulum belirteci artık geçerli değil. Günlüklerden yenisini almak için kapsayıcıyı yeniden başlatın.",
+      "token_expired": "Bu belirteç eşleşmiyor. Kapsayıcı günlüklerinde \"Token:\" ile başlayan satırdan yeniden kopyalayın. Bir belirteç bir saat geçerlidir; sonrasında yenisi için kapsayıcıyı yeniden başlatın.",
       "session_expired": "Kurulum oturumunuzun süresi doldu. Devam etmek için kurulum belirtecini yeniden yapıştırın.",
       "token_required": "Devam etmek için kapsayıcı günlüklerinde gösterilen kurulum belirtecini yapıştırın.",
       "already_finished": "Kurulum zaten tamamlandı. Oturum açmak için sayfayı yenileyin.",

@@ -3917,7 +3917,7 @@
       "continue_http": "Continuer en HTTP"
     },
     "errors": {
-      "token_expired": "Ce jeton de configuration n’est plus valide. Redémarrez le conteneur pour en obtenir un nouveau dans les journaux.",
+      "token_expired": "Ce jeton ne correspond pas. Copiez-le à nouveau depuis les journaux du conteneur, sur la ligne qui commence par « Token: ». Un jeton est valable une heure ; ensuite, redémarrez le conteneur pour en obtenir un nouveau.",
       "session_expired": "Votre session de configuration a expiré. Collez à nouveau le jeton de configuration pour continuer.",
       "token_required": "Collez le jeton de configuration affiché dans les journaux du conteneur pour continuer.",
       "already_finished": "La configuration est déjà terminée. Rechargez la page pour vous connecter.",

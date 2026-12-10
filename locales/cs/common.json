@@ -3917,7 +3917,7 @@
       "continue_http": "Pokračovat přes HTTP"
     },
     "errors": {
-      "token_expired": "Tento token pro nastavení už neplatí. Restartujte kontejner a v protokolech najdete nový.",
+      "token_expired": "Tento token nesouhlasí. Zkopírujte ho znovu z logů kontejneru, z řádku začínajícího \"Token:\". Token platí hodinu; potom restartujte kontejner a získáte nový.",
       "session_expired": "Relace nastavení vypršela. Pokračujte opětovným vložením tokenu.",
       "token_required": "Pokračujte vložením tokenu pro nastavení z protokolů kontejneru.",
       "already_finished": "Nastavení je už dokončeno. Pro přihlášení stránku obnovte.",

@@ -3917,7 +3917,7 @@
       "continue_http": "Folytatás HTTP-n"
     },
     "errors": {
-      "token_expired": "Ez a beállítási token már nem érvényes. Indítsa újra a konténert, hogy a naplóban újat kapjon.",
+      "token_expired": "Ez a token nem egyezik. Másolja ki újra a konténer naplójából, a \"Token:\" kezdetű sorból. Egy token egy óráig érvényes; utána indítsa újra a konténert egy újért.",
       "session_expired": "A beállítási munkamenet lejárt. A folytatáshoz illessze be újra a beállítási tokent.",
       "token_required": "A folytatáshoz illessze be a konténer naplójában látható beállítási tokent.",
       "already_finished": "A beállítás már befejeződött. A bejelentkezéshez töltse újra az oldalt.",

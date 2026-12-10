@@ -3917,7 +3917,7 @@
       "continue_http": "Continuar por HTTP"
     },
     "errors": {
-      "token_expired": "Ese token de configuración ya no es válido. Reinicia el contenedor para obtener uno nuevo en los registros.",
+      "token_expired": "Ese token no coincide. Cópielo de nuevo de los registros del contenedor, de la línea que empieza por \"Token:\". Un token dura una hora; después, reinicie el contenedor para obtener uno nuevo.",
       "session_expired": "Tu sesión de configuración ha caducado. Pega de nuevo el token de configuración para continuar.",
       "token_required": "Pega el token de configuración que aparece en los registros del contenedor para continuar.",
       "already_finished": "La configuración ya ha terminado. Recarga para iniciar sesión.",

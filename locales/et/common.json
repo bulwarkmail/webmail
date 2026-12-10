@@ -3917,7 +3917,7 @@
       "continue_http": "Jätka HTTP kaudu"
     },
     "errors": {
-      "token_expired": "See seadistustõend ei kehti enam. Taaskäivita konteiner, et saada logidest uus.",
+      "token_expired": "See token ei sobi. Kopeerige see uuesti konteineri logidest, realt, mis algab \"Token:\". Token kehtib ühe tunni; pärast seda taaskäivitage konteiner, et saada uus.",
       "session_expired": "Seadistamise seanss aegus. Jätkamiseks kleebi seadistustõend uuesti.",
       "token_required": "Jätkamiseks kleebi konteineri logides näidatud seadistustõend.",
       "already_finished": "Seadistamine on juba lõpetatud. Sisselogimiseks laadi leht uuesti.",

@@ -3932,7 +3932,7 @@
       "continue_http": "Fortsätt över HTTP"
     },
     "errors": {
-      "token_expired": "Installationstoken är inte längre giltig. Starta om containern för att få en ny från loggarna.",
+      "token_expired": "Den token stämmer inte. Kopiera den igen från containerns loggar, från raden som börjar med \"Token:\". En token gäller en timme; därefter startar du om containern för att få en ny.",
       "session_expired": "Guiden tappade din session. Klistra in installationstoken igen för att fortsätta.",
       "token_required": "Klistra in installationstoken som visas i containerloggarna för att fortsätta.",
       "already_finished": "Installationen är redan klar. Läs om sidan för att logga in.",

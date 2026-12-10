@@ -3917,7 +3917,7 @@
       "continue_http": "Continuați prin HTTP"
     },
     "errors": {
-      "token_expired": "Tokenul de configurare nu mai este valid. Reporniți containerul pentru a obține unul nou din jurnale.",
+      "token_expired": "Acest token nu se potrivește. Copiați-l din nou din jurnalele containerului, din linia care începe cu \"Token:\". Un token este valabil o oră; după aceea, reporniți containerul pentru unul nou.",
       "session_expired": "Sesiunea de configurare a expirat. Lipiți din nou tokenul de configurare pentru a continua.",
       "token_required": "Lipiți tokenul de configurare afișat în jurnalele containerului pentru a continua.",
       "already_finished": "Configurarea s-a încheiat deja. Reîncărcați pentru a vă conecta.",

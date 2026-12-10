@@ -3917,7 +3917,7 @@
       "continue_http": "Continua per HTTP"
     },
     "errors": {
-      "token_expired": "Aquest testimoni de configuració ja no és vàlid. Reinicieu el contenidor per obtenir-ne un de nou als registres.",
+      "token_expired": "Aquest testimoni no coincideix. Torneu-lo a copiar dels registres del contenidor, de la línia que comença amb \"Token:\". Un testimoni dura una hora; després, reinicieu el contenidor per obtenir-ne un de nou.",
       "session_expired": "La sessió de configuració ha caducat. Torneu a enganxar el testimoni de configuració per continuar.",
       "token_required": "Enganxeu el testimoni de configuració que apareix als registres del contenidor per continuar.",
       "already_finished": "La configuració ja ha acabat. Recarregueu per iniciar la sessió.",
