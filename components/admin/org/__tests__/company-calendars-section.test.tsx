@@ -73,12 +73,14 @@ describe('Company calendars section', () => {
     expect(latest!.policy?.organisation?.calendars.feeds.map((f) => f.name)).toEqual(['Holidays']);
   });
 
-  it('says what Lite needs and what a refresh costs', async () => {
+  it('says what Lite needs and what a refresh costs, in two short lines', async () => {
     render(<Harness />);
     const notes = await screen.findByTestId('org-feed-notes');
-    expect(notes).toHaveTextContent('Access-Control-Allow-Origin');
-    expect(notes).toHaveTextContent('policy.json is a public file');
-    expect(notes).toHaveTextContent('1000 files or 50 MB an hour');
+    expect(notes).toHaveTextContent('CORS headers');
+    expect(notes).toHaveTextContent('the addresses are public');
+    expect(notes).toHaveTextContent('upload limit');
     expect(notes).toHaveTextContent('intranet');
+    // The details live on the docs page the link opens.
+    expect((notes.textContent ?? '').replace(/\s+/g, ' ').length).toBeLessThan(400);
   });
 });

@@ -1,17 +1,15 @@
 import {
   ArrowUpDown,
   FolderOpen,
-  HardDrive,
   LayoutGrid,
   LayoutList,
   Menu,
   MoreVertical,
-  PanelRight,
   Plus,
   RefreshCw,
   Search,
   Trash2,
-  X,
+  X, Info, Folder,
 } from "@/components/icons";
 import { FILE_LIST_COLUMNS } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
@@ -171,7 +169,7 @@ function FilesSidebarSkeleton() {
       <div className="flex-1 overflow-hidden py-1">
         <div className={cn(row, "bg-accent text-accent-foreground")} style={SIDEBAR_ROW}>
           <span className="w-3.5 -ms-1 shrink-0" />
-          <HardDrive className="w-4 h-4 shrink-0" />
+          <Folder className="w-4 h-4 shrink-0" />
           <span className="flex items-center h-5">
             <Bar className="h-3" w="4rem" />
           </span>
@@ -220,7 +218,7 @@ function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
             </span>
           </span>
           <ToolIcon icon={RefreshCw} className="hidden md:grid" />
-          <ToolIcon icon={PanelRight} className="boot-files-details:bg-primary/10 boot-files-details:text-primary" />
+          <ToolIcon icon={Info} className="boot-files-details:bg-primary/10 boot-files-details:text-primary" />
           <PhoneActionsSkeleton className="flex desk:hidden" />
         </div>
       )}

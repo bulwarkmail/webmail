@@ -50,19 +50,7 @@
     "or": "alebo",
     "sign_in_sso": "Prihlásiť sa cez SSO",
     "add_account_title": "Pridať účet",
-    "add_account_subtitle": "Prihlásiť sa iným účtom",
     "subtitle": "Prihláste sa do svojho účtu",
-    "version": {
-      "details": "Podrobnosti o verzii",
-      "version_line": "Verzia: {value}",
-      "build_line": "Zostavenie: {value}",
-      "latest_line": "Najnovšia: {value}",
-      "copy": "Kopírovať informácie o verzii",
-      "security_update": "K dispozícii je bezpečnostná aktualizácia",
-      "unsupported": "Táto verzia už nie je podporovaná",
-      "new_version": "K dispozícii je nová verzia",
-      "release_notes": "Poznámky k vydaniu"
-    },
     "cancel": "Zrušiť",
     "website": "Webová stránka",
     "imprint": "Impressum",
@@ -357,8 +345,6 @@
     "show_popular": "Obľúbené",
     "show_all": "Všetky",
     "no_icons_found": "Ikony sa nenašli",
-    "inline_badge": "Vložené",
-    "tab_badge": "Karta",
     "show_on_mobile": "Zobraziť na mobile"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} konverzácií",
     "no_conversations": "Žiadne konverzácie",
     "loading_more": "Načítavanie ďalších e-mailov...",
-    "no_more_emails": "Žiadne ďalšie e-maily na načítanie",
     "batch_actions": {
       "select": "Vybrať e-maily",
       "select_row": "Vybrať {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Všetko je pripravené",
       "body": "{appName} je nastavený a pripravený na použitie.",
       "admin_sign_in": "Prihlásiť sa do administrácie",
-      "webmail_login": "Otvoriť prihlásenie do webmailu",
-      "redirecting": "Presmerovanie do administrácie…"
+      "open_admin": "Otvoriť administráciu",
+      "webmail_login": "Otvoriť prihlásenie do webmailu"
     },
     "already": {
       "title": "Nastavenie je už dokončené",
@@ -3932,7 +3917,7 @@
       "continue_http": "Pokračovať cez HTTP"
     },
     "errors": {
-      "token_expired": "Tento token na nastavenie už neplatí. Reštartujte kontajner a v protokoloch nájdete nový.",
+      "token_expired": "Tento token nesedí. Skopírujte ho znova z logov kontajnera, z riadku, ktorý začína \"Token:\". Token platí hodinu; potom reštartujte kontajner a získate nový.",
       "session_expired": "Relácia nastavenia vypršala. Pokračujte opätovným vložením tokenu.",
       "token_required": "Pokračujte vložením tokenu na nastavenie z protokolov kontajnera.",
       "already_finished": "Nastavenie je už dokončené. Na prihlásenie stránku obnovte.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Server odpovedá, ale nevyzerá ako koncový bod JMAP.",
       "probe_invalid": "Táto URL nie je platná. Musí začínať http:// alebo https://.",
       "probe_unreachable": "K tejto adrese sa nepodarilo pripojiť. Skontrolujte URL a či je server online.",
+      "unreachable_dns": "{host} sa nenašiel. Skontrolujte pravopis a či existuje záznam DNS.",
+      "unreachable_refused": "{host} odmietol spojenie. Skontrolujte port a či poštový server beží.",
+      "unreachable_refused_local": "Na {host} nič neodpovedá. V Dockeri je localhost samotný kontajner Bulwark: použite názov hostiteľa alebo služby poštového servera.",
+      "unreachable_timeout": "{host} neodpovedal do 5 sekúnd. Skontrolujte adresu a či tento server neblokuje firewall.",
+      "unreachable_tls": "Certifikátu TLS servera {host} sa nedôveruje. Použite certifikát od verejnej CA alebo pridajte vlastnú CA cez NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} je port iného protokolu, napríklad IMAP alebo SMTP. JMAP beží cez HTTPS, zvyčajne na porte 443.",
+      "unreachable_redirect": "{host} presmerúva na iného hostiteľa. Zadajte adresu, na ktorú presmerúva.",
       "not_jmap_hint": "Stáva sa to, keď reverzná proxy smeruje JMAP na tej istej doméne zvlášť. Inak je URL zvyčajne nesprávna.",
       "not_jmap_confirm": "Som si istý, že URL je správna, aj tak pokračovať.",
       "http_title": "Táto URL používa nešifrované HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Pri verejných klientoch, ktorí používajú len PKCE, nechajte prázdne.",
       "client_secret_placeholder": "Vložte tajný kľúč",
       "issuer": "URL vydavateľa OAuth",
-      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.)."
+      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.).",
+      "redirect_uris": "URI na presmerovanie",
+      "redirect_uris_hint": "Zaregistrujte ich u poskytovateľa identity. Prihlásenie použije ten pre jazyk používateľa.",
+      "redirect_uris_show_all": "Zobraziť všetkých {count}",
+      "copy": "Kopírovať",
+      "copy_uri": "Kopírovať {uri}",
+      "copied": "Skopírované",
+      "copy_failed": "Prehliadač tu kopírovanie nepovoľuje. Adresa je označená: stlačte Ctrl+C."
     },
     "security": {
       "title": "Zabezpečenie a relácie",
@@ -5122,6 +5121,8 @@
       "description": "Popis",
       "location": "Miesto",
       "meeting_link": "Odkaz na stretnutie",
+      "title_example": "Tímový obed",
+      "location_example": "Hlavná kancelária, miestnosť 2",
       "start_date": "Dátum začiatku",
       "end_date": "Dátum ukončenia",
       "start_time": "Čas začiatku",
@@ -5180,11 +5181,10 @@
       "needs_action": "Vyžaduje akciu",
       "remove": "Odstrániť",
       "edit": "Upraviť",
-      "email_placeholder": "Pridajte e-mailovú adresu alebo vyhľadajte kontakty",
+      "email_placeholder": "Meno alebo e-mailová adresa",
       "send_invitations": "Odoslať pozvánky účastníkom",
       "status_summary": "{accepted} prijatých, {pending} čaká",
       "invited_by": "Pozvánka od {name}",
-      "respond_below": "Odpovedzte pomocou tlačidiel nižšie",
       "rsvp_label": "Vaša odpoveď",
       "cancel_notification": "Účastníci budú upozornení na zrušenie",
       "you_organizer": "Ste organizátorom",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Otvára sa…",
     "unknown_title": "Tento odkaz je novší ako tento {name}",
-    "unknown_body": "Otvára niečo, čo verzia {version} nepozná. Aktualizácia {name} by to mala vyriešiť.",
+    "unknown_body": "Otvára niečo, čo táto verzia nepozná. Aktualizácia {name} by to mala vyriešiť.",
     "malformed_title": "Tento odkaz nie je celkom v poriadku",
     "malformed_body": "Žiada o {label}, ale jeho parameter {param} chýba alebo je neplatný. Nič sa neotvorilo.",
     "open_app": "Otvoriť {name}"

@@ -16,14 +16,11 @@ import { Input } from "@/components/ui/input";
 import {
   X,
   Paperclip,
-  FilePen,
   Send,
   Save,
   Check,
   Loader2,
   AlertCircle,
-  FileText,
-  BookmarkPlus,
   CalendarClock,
   ChevronDown,
   Search,
@@ -31,14 +28,12 @@ import {
   SlidersHorizontal,
   LayoutTemplate,
   Upload,
-  FolderOpen,
   Type,
   Minus,
   Maximize2,
   Minimize2,
   Trash2,
   ExternalLink,
-  LogIn,
   ReplyAll,
   Reply,
   Forward,
@@ -47,10 +42,9 @@ import {
   CloudOff,
   Pencil,
   Eye,
-  UserPen,
   ArrowLeftRight,
   UserPlus,
-  Tag,
+  Tag, WindowMinimize, CursorText, Folder,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -61,7 +55,7 @@ import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarM
 import { ComposerHeaderPluginActions } from "@/components/email/composer-header-plugin-actions";
 import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolbar-menu";
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
-import { ComposerBarCompactContext } from "@/components/email/composer-bar-labels";
+import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses, useBarLabelsFit } from "@/components/email/composer-bar-labels";
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
 import { useReplyDock } from "@/components/mail/reply-dock";
 import type { MessagePriority } from "@/lib/message-priority";
@@ -1515,6 +1509,7 @@ export function EmailComposer({
     const account = accountEntries.find((a) => a.id === accountId);
     return account ? toUnicodeEmail(accountRowText(account, accountEntries).title) : accountId;
   };
+  const sameAddress = (a: string, b: string) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
   const sendingAccount = multiAccountIdentities.enabled
     ? accountEntries.find((a) => a.id === composingAccountId)
     : undefined;
@@ -2554,6 +2549,9 @@ export function EmailComposer({
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const composerMainRef = useRef<HTMLDivElement>(null);
   const composerFieldsRef = useRef<HTMLDivElement>(null);
+  // The bottom bar's tools, measured for whether their words fit (composer-bar-labels.ts).
+  const footerToolsRef = useRef<HTMLDivElement>(null);
+  const barLabelsFit = useBarLabelsFit(footerToolsRef, !dockCompact && !mvWindow);
   const toDropdownRef = useRef<HTMLDivElement>(null);
   const ccDropdownRef = useRef<HTMLDivElement>(null);
   const bccDropdownRef = useRef<HTMLDivElement>(null);
@@ -5330,7 +5328,7 @@ export function EmailComposer({
       data-testid={popOutToMainLabel ? "composer-back-to-main" : "composer-open-in-window"}
     >
       {/* Into the main window: an arrow going in, not the inward arrows of leaving full screen. */}
-      {popOutToMainLabel ? <LogIn className={iconClassName} /> : <ExternalLink className={iconClassName} />}
+      {popOutToMainLabel ? <WindowMinimize className={iconClassName} /> : <ExternalLink className={iconClassName} />}
     </button>
   );
 
@@ -5903,7 +5901,7 @@ export function EmailComposer({
             )}
             {saveStatus === 'error' && (
               <div className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-                <X className="w-3 h-3" />
+                <AlertCircle className="w-3 h-3" />
                 <span className={phoneLayout ? "hidden md:inline" : undefined}>{t('save_failed')}</span>
               </div>
             )}
@@ -5996,14 +5994,18 @@ export function EmailComposer({
                 <span
                   data-composer-from-account={sendingAccount.id}
                   title={t('from_account', { name: accountNameOf(sendingAccount.id) })}
-                  className="inline-flex items-center gap-1.5 shrink-0 max-w-[40%] md:max-w-[14rem] rounded-full border border-border bg-muted/60 ps-1.5 pe-2 py-0.5 me-1 text-xs text-foreground"
+                  className="inline-flex items-center gap-1.5 shrink-0 max-w-[40%] md:max-w-[14rem] me-1 text-sm text-muted-foreground"
                 >
                   <span
                     aria-hidden="true"
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: accountDotColor(sendingAccount.avatarColor) }}
                   />
-                  <span aria-hidden="true" className="truncate" dir="auto">{accountNameOf(sendingAccount.id)}</span>
+                  {/* An account named by its address would repeat the From
+                      address next to it: then the colour alone says which. */}
+                  {!sameAddress(accountNameOf(sendingAccount.id), currentIdentity?.email ? toUnicodeEmail(currentIdentity.email) : '') && (
+                    <span aria-hidden="true" className="truncate" dir="auto">{accountNameOf(sendingAccount.id)}</span>
+                  )}
                   <span className="sr-only">{t('from_account', { name: accountNameOf(sendingAccount.id) })}</span>
                 </span>
               )}
@@ -6047,7 +6049,9 @@ export function EmailComposer({
                     setIdentityPickedByUser(true);
                     notifyIdentitySelected(identities, e.target.value);
                   }}
-                  className="flex-1 bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
+                  // As wide as the address, not the row: in a wide composer
+                  // the arrow sat a screen away from what it changes.
+                  className="flex-initial max-w-[40rem] bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
                 >
                   {/* The chosen address of a login that left the list: still
                       shown as the sender, and not to be picked again. */}
@@ -6166,14 +6170,16 @@ export function EmailComposer({
           <div
             data-testid="composer-to"
             data-composer-to-row=""
-            className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact && "py-1 ps-3 pe-2", shakeField === 'to' && "animate-shake")}
+            // The label and buttons stay on the first line of addresses when
+            // they wrap or a hint shows under them, not halfway down the row.
+            className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1 ps-3 pe-2" : "items-start", shakeField === 'to' && "animate-shake")}
             {...(dockCompact ? headerDropProps : {})}
             // The field stops short of a wide row (below): a click in the
             // space after its buttons still goes to the address input.
             onClick={(e) => { if (e.target === e.currentTarget) toInputRef.current?.focus(); }}
           >
             {dockReplyType}
-            <span id={fieldLabelId('to')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", dockCompact && "min-w-0 md:min-w-0")}>{t('to')}:</span>
+            <span id={fieldLabelId('to')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", dockCompact ? "min-w-0 md:min-w-0" : "mt-1")}>{t('to')}:</span>
             <RecipientChipInput
               labelId={fieldLabelId('to')}
               chips={to}
@@ -6314,8 +6320,8 @@ export function EmailComposer({
 
           {/* Cc field */}
           {showCc && (
-            <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact && "py-1")} data-composer-to-row="">
-              <span id={fieldLabelId('cc')} className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('cc_label')}</span>
+            <div className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1" : "items-start")} data-composer-to-row="">
+              <span id={fieldLabelId('cc')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", !dockCompact && "mt-1")}>{t('cc_label')}</span>
               <RecipientChipInput
                 labelId={fieldLabelId('cc')}
                 chips={cc}
@@ -6346,8 +6352,8 @@ export function EmailComposer({
 
           {/* Bcc field */}
           {showBcc && (
-            <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact && "py-1")} data-composer-to-row="">
-              <span id={fieldLabelId('bcc')} className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('bcc_label')}</span>
+            <div className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1" : "items-start")} data-composer-to-row="">
+              <span id={fieldLabelId('bcc')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", !dockCompact && "mt-1")}>{t('bcc_label')}</span>
               <RecipientChipInput
                 labelId={fieldLabelId('bcc')}
                 chips={bcc}
@@ -6646,7 +6652,7 @@ export function EmailComposer({
                         aria-label={tRename('rename_named', { name: att.name })}
                         data-testid="composer-rename"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <CursorText className="w-3 h-3" />
                       </button>
                     )}
                     {!att.uploading && !att.error && composerEdits.canEditChip(att) && (
@@ -6658,7 +6664,7 @@ export function EmailComposer({
                         aria-label={tEdit('edit_named', { name: att.name })}
                         data-testid="composer-edit"
                       >
-                        <FilePen className="w-3 h-3" />
+                        <Pencil className="w-3 h-3" />
                       </button>
                     )}
                     <button
@@ -6727,7 +6733,8 @@ export function EmailComposer({
           )}
         >
           {/* Left side actions. Plugins add to them: past the room they wrap, not under Discard. */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          <ComposerBarLabelsFitContext.Provider value={barLabelsFit}>
+          <div ref={footerToolsRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -6755,7 +6762,7 @@ export function EmailComposer({
                   </ComposerToolbarMenuItem>
                   {filesEnabled && composerClient?.supportsFiles?.() && (
                     <ComposerToolbarMenuItem
-                      icon={FolderOpen}
+                      icon={Folder}
                       onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
                       testId="composer-attach-from-files"
                     >
@@ -6774,7 +6781,7 @@ export function EmailComposer({
                 aria-label={t('attach')}
               >
                 <Paperclip className="w-4 h-4" />
-                <span className="hidden @[40rem]/composer-bar:inline text-sm">{t('attach')}</span>
+                <span className={cn(barLabelClasses(false, barLabelsFit).label, "text-sm")}>{t('attach')}</span>
               </Button>
             )}
             {!plainTextMode && (mvWindow || phoneLayout) && (
@@ -6807,11 +6814,11 @@ export function EmailComposer({
             {templatesEnabled && (
               <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
                 {(close) => <>
-                  <ComposerToolbarMenuItem icon={FileText} onSelect={() => { close(); setShowTemplatePicker(true); }}>
+                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); setShowTemplatePicker(true); }}>
                     {t('insert_template')}
                   </ComposerToolbarMenuItem>
                   {!personalTemplatesHidden && (
-                    <ComposerToolbarMenuItem icon={BookmarkPlus} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
+                    <ComposerToolbarMenuItem icon={Save} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
                       {t('save_as_template')}
                     </ComposerToolbarMenuItem>
                   )}
@@ -6936,6 +6943,7 @@ export function EmailComposer({
             <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
           </div>
+          </ComposerBarLabelsFitContext.Provider>
 
           {/* Right side - Discard + Send (desktop) */}
           <div className="flex shrink-0 items-center gap-2">
@@ -7186,9 +7194,9 @@ export function EmailComposer({
         return (
           <ContextMenu ref={attachmentMenu.menuRef} isOpen={attachmentMenu.contextMenu.isOpen} position={attachmentMenu.contextMenu.position} onClose={attachmentMenu.closeContextMenu}>
             {canPreviewChip(att) && <ContextMenuItem icon={Eye} label={tFiles('preview')} onClick={pick(() => setPreviewAttachment(att))} />}
-            {canRenameChip(att) && <ContextMenuItem icon={Pencil} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
+            {canRenameChip(att) && <ContextMenuItem icon={CursorText} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
             {canRenameChip(att) && composerEdits.canEditChip(att) && (
-              <ContextMenuItem icon={FilePen} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
+              <ContextMenuItem icon={Pencil} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
             )}
             <ContextMenuItem icon={X} label={att.uploading ? t('upload_cancel') : t('recipient_remove')} onClick={pick(() => removeAttachment(index))} />
           </ContextMenu>
@@ -7996,7 +8004,7 @@ export function RecipientChipInput({
             {!contextMenu.data.recipient.group && (
               <ContextMenuItem icon={Pencil} label={t('recipient_edit_email')} onClick={handleEditEmail} />
             )}
-            <ContextMenuItem icon={UserPen} label={t('recipient_edit_name')} onClick={handleEditName} />
+            <ContextMenuItem icon={Pencil} label={t('recipient_edit_name')} onClick={handleEditName} />
             <ContextMenuSeparator />
             {/* Moving between fields without dragging (WCAG 2.5.7). */}
             {(['to', 'cc', 'bcc'] as const).filter((target) => target !== field).map((target) => (

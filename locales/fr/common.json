@@ -50,19 +50,7 @@
     "or": "ou",
     "sign_in_sso": "Se connecter avec SSO",
     "add_account_title": "Ajouter un compte",
-    "add_account_subtitle": "Se connecter avec un autre compte",
     "subtitle": "Connectez-vous à votre compte",
-    "version": {
-      "details": "Détails de la version",
-      "version_line": "Version : {value}",
-      "build_line": "Build : {value}",
-      "latest_line": "Dernière : {value}",
-      "copy": "Copier les informations de version",
-      "security_update": "Mise à jour de sécurité disponible",
-      "unsupported": "Cette version n'est plus prise en charge",
-      "new_version": "Nouvelle version disponible",
-      "release_notes": "Notes de version"
-    },
     "cancel": "Annuler",
     "website": "Site web",
     "imprint": "Mentions légales",
@@ -357,8 +345,6 @@
     "show_popular": "Populaires",
     "show_all": "Toutes",
     "no_icons_found": "Aucune icône trouvée",
-    "inline_badge": "Intégré",
-    "tab_badge": "Onglet",
     "show_on_mobile": "Afficher sur mobile"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} conversations",
     "no_conversations": "Aucune conversation",
     "loading_more": "Chargement d'autres emails...",
-    "no_more_emails": "Plus d'emails à charger",
     "batch_actions": {
       "select": "Sélectionner les e-mails",
       "select_row": "Sélectionner {sender} : {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Tout est prêt",
       "body": "{appName} est configuré et prêt à l’emploi.",
       "admin_sign_in": "Se connecter au tableau de bord d’administration",
-      "webmail_login": "Ouvrir la connexion au webmail",
-      "redirecting": "Redirection vers le tableau de bord d’administration…"
+      "open_admin": "Ouvrir le tableau de bord d’administration",
+      "webmail_login": "Ouvrir la connexion au webmail"
     },
     "already": {
       "title": "La configuration est déjà terminée",
@@ -3932,7 +3917,7 @@
       "continue_http": "Continuer en HTTP"
     },
     "errors": {
-      "token_expired": "Ce jeton de configuration n’est plus valide. Redémarrez le conteneur pour en obtenir un nouveau dans les journaux.",
+      "token_expired": "Ce jeton ne correspond pas. Copiez-le à nouveau depuis les journaux du conteneur, sur la ligne qui commence par « Token: ». Un jeton est valable une heure ; ensuite, redémarrez le conteneur pour en obtenir un nouveau.",
       "session_expired": "Votre session de configuration a expiré. Collez à nouveau le jeton de configuration pour continuer.",
       "token_required": "Collez le jeton de configuration affiché dans les journaux du conteneur pour continuer.",
       "already_finished": "La configuration est déjà terminée. Rechargez la page pour vous connecter.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Le serveur répond, mais ne semble pas être un point d’accès JMAP.",
       "probe_invalid": "Cette URL n’est pas valide. Elle doit commencer par http:// ou https://.",
       "probe_unreachable": "Impossible de se connecter à cette adresse. Vérifiez l’URL et que le serveur est en ligne.",
+      "unreachable_dns": "{host} est introuvable. Vérifiez l'orthographe et que son enregistrement DNS existe.",
+      "unreachable_refused": "{host} a refusé la connexion. Vérifiez le port et que le serveur de messagerie est démarré.",
+      "unreachable_refused_local": "Rien ne répond sur {host}. Dans Docker, localhost désigne le conteneur Bulwark lui-même : utilisez le nom d'hôte ou le nom de service du serveur de messagerie.",
+      "unreachable_timeout": "{host} n'a pas répondu en 5 secondes. Vérifiez l'adresse et qu'aucun pare-feu ne bloque ce serveur.",
+      "unreachable_tls": "Le certificat TLS de {host} n'est pas approuvé. Utilisez un certificat d'une autorité publique ou ajoutez votre propre autorité avec NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} est un port d'un autre protocole, comme IMAP ou SMTP. JMAP passe par HTTPS, en général sur le port 443.",
+      "unreachable_redirect": "{host} redirige vers un autre hôte. Saisissez l'adresse vers laquelle il redirige.",
       "not_jmap_hint": "Cela peut arriver quand un proxy inverse achemine JMAP séparément sur le même domaine. Sinon, l’URL est généralement fausse.",
       "not_jmap_confirm": "Je suis sûr que cette URL est la bonne, continuer quand même.",
       "http_title": "Cette URL utilise HTTP non chiffré.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Laissez vide pour les clients publics qui utilisent uniquement PKCE.",
       "client_secret_placeholder": "Collez le secret",
       "issuer": "URL de l’émetteur OAuth",
-      "issuer_hint": "Pour les fournisseurs d’identité externes (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "Pour les fournisseurs d’identité externes (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "URI de redirection",
+      "redirect_uris_hint": "Enregistrez-les chez votre fournisseur d’identité. La connexion utilise celle de la langue de l’utilisateur.",
+      "redirect_uris_show_all": "Afficher les {count}",
+      "copy": "Copier",
+      "copy_uri": "Copier {uri}",
+      "copied": "Copié",
+      "copy_failed": "Le navigateur bloque la copie ici. L’adresse est sélectionnée : appuyez sur Ctrl+C."
     },
     "security": {
       "title": "Sécurité et sessions",
@@ -5122,6 +5121,8 @@
       "description": "Description",
       "location": "Lieu",
       "meeting_link": "Lien de réunion",
+      "title_example": "Déjeuner d'équipe",
+      "location_example": "Siège, salle 2",
       "start_date": "Date de début",
       "end_date": "Date de fin",
       "start_time": "Heure de début",
@@ -5180,11 +5181,10 @@
       "needs_action": "En attente de réponse",
       "remove": "Retirer",
       "edit": "Modifier",
-      "email_placeholder": "Ajouter une adresse e-mail ou chercher des contacts",
+      "email_placeholder": "Nom ou adresse e-mail",
       "send_invitations": "Envoyer les invitations aux participants",
       "status_summary": "{accepted} accepté(s), {pending} en attente",
       "invited_by": "Invitation de {name}",
-      "respond_below": "Répondez avec les boutons ci-dessous",
       "rsvp_label": "Votre réponse",
       "cancel_notification": "Les participants seront informés de l'annulation",
       "you_organizer": "Vous êtes l'organisateur",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Ouverture…",
     "unknown_title": "Ce lien est plus récent que ce {name}",
-    "unknown_body": "Il ouvre quelque chose que la version {version} ne connaît pas. Mettre à jour {name} devrait régler le problème.",
+    "unknown_body": "Il ouvre quelque chose que cette version ne connaît pas. Mettre à jour {name} devrait régler le problème.",
     "malformed_title": "Ce lien n'est pas tout à fait correct",
     "malformed_body": "Il demande {label}, mais son paramètre {param} est absent ou mal formé. Rien n'a été ouvert.",
     "open_app": "Ouvrir {name}"

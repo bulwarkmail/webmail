@@ -18,6 +18,7 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
 import { cn } from '@/lib/utils';
+import { docsLinkClass } from '@/components/admin/docs-link';
 import { nextRun, timeAgo } from './time-text';
 
 // System > Licence. A licence is a support subscription: Bulwark is free
@@ -39,7 +40,7 @@ const ENTITLEMENT_LABELS: Record<string, string> = {
   listing: 'Listing as a supporter',
 };
 
-const linkClass = 'inline-flex items-center gap-1 underline';
+const linkClass = `inline-flex items-center gap-1 ${docsLinkClass}`;
 
 /** The time stands alone in its row here, so it starts with a capital ("Never", "Just now"). */
 function capitalized(text: string): string {
@@ -582,9 +583,16 @@ export function LicensePage() {
               Sync now
             </Button>
           </div>
-          <pre data-testid="license-report-preview" className="text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
-            {JSON.stringify(data.reportPreview, null, 2)}
-          </pre>
+          {/* One click away instead of a page-long block of JSON. */}
+          <details className="group">
+            <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">
+              <span className="group-open:hidden">Show the report</span>
+              <span className="hidden group-open:inline">Hide the report</span>
+            </summary>
+            <pre data-testid="license-report-preview" className="mt-2 text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
+              {JSON.stringify(data.reportPreview, null, 2)}
+            </pre>
+          </details>
         </SettingsSection>
 
         {notices.length > 0 && (

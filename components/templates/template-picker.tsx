@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Star, FileText, Settings } from '@/components/icons';
+import { Star, Settings, LayoutTemplate } from '@/components/icons';
 import { SearchField } from '@/components/ui/search-field';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -251,7 +251,7 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId }: Templat
           <div className="overflow-y-auto max-h-[calc(70vh-120px)] p-2">
             {total === 0 && (
               <div className="flex flex-col items-center py-8 text-muted-foreground">
-                <FileText className="w-8 h-8 mb-2 opacity-40" />
+                <LayoutTemplate className="w-8 h-8 mb-2 opacity-40" />
                 <p className="text-sm">{t('no_templates')}</p>
               </div>
             )}

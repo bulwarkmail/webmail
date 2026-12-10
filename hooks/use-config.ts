@@ -48,7 +48,6 @@ export interface ConfigData {
   loginShowRememberMe: boolean;
   /** An unticked "Remember me" lasts until the browser closes (BROWSER_SESSION_SIGN_IN, with SESSION_SECRET). */
   browserSessionSignIn: boolean;
-  loginShowVersion: boolean;
   demoMode: boolean;
   autoSsoEnabled: boolean;
   allowCustomJmapEndpoint: boolean;
@@ -226,7 +225,6 @@ function configState(data: ConfigData): AppConfig {
       desktopBrowserSignIn: data.desktopBrowserSignIn,
       loginShowRememberMe: data.loginShowRememberMe,
       browserSessionSignIn: data.browserSessionSignIn,
-      loginShowVersion: data.loginShowVersion,
       demoMode: data.demoMode,
       autoSsoEnabled: data.autoSsoEnabled,
       allowCustomJmapEndpoint: data.allowCustomJmapEndpoint,
@@ -297,7 +295,6 @@ export function useConfig(): AppConfig {
     desktopBrowserSignIn: configCache?.desktopBrowserSignIn ?? true,
     loginShowRememberMe: configCache?.loginShowRememberMe ?? false,
     browserSessionSignIn: configCache?.browserSessionSignIn ?? false,
-    loginShowVersion: configCache?.loginShowVersion ?? true,
     demoMode: configCache?.demoMode || false,
     autoSsoEnabled: configCache?.autoSsoEnabled || false,
     allowCustomJmapEndpoint: configCache?.allowCustomJmapEndpoint || false,

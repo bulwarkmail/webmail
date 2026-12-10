@@ -10,7 +10,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, Clock, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Send, Check, MoreVertical, Printer, Calendar as CalendarIcon,
+  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save,
 } from "@/components/icons";
 import { format, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ function maxPopoverHeight(): number {
   return Math.max(0, Math.min(MAX_HEIGHT, window.innerHeight - 2 * VIEWPORT_MARGIN));
 }
 
-function computePosition(
+export function computePosition(
   anchorRect: DOMRect,
   popoverHeight: number
 ): { top: number; left: number } {
@@ -112,9 +112,17 @@ function computePosition(
   }
 
   const aboveTop = anchorRect.top - POPOVER_GAP - clampedHeight;
+  if (aboveTop >= VIEWPORT_MARGIN) {
+    return { top: aboveTop, left: clampLeft(anchorRect.left) };
+  }
+
+  // No room on any side: an event as wide as the day view, in the middle of
+  // the window. Lie over its far end, level with it, so its title and the
+  // toolbar above the grid stay visible.
+  const rtl = document.documentElement.dir === "rtl";
   return {
-    top: Math.max(VIEWPORT_MARGIN, aboveTop),
-    left: clampLeft(anchorRect.left),
+    top: clampTop(anchorRect.top),
+    left: clampLeft(rtl ? anchorRect.left + POPOVER_GAP : anchorRect.right - POPOVER_WIDTH - POPOVER_GAP),
   };
 }
 
@@ -762,7 +770,7 @@ export function EventDetailPopover({
                   onClick={handleSaveNote}
                   disabled={!noteText.trim() || isSavingNote}
                 >
-                  <Send className="w-3 h-3 me-1" />
+                  <Save className="w-3 h-3 me-1" />
                   {t("detail.save_note")}
                 </Button>
               </div>

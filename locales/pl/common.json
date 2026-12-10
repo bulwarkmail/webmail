@@ -50,19 +50,7 @@
     "or": "lub",
     "sign_in_sso": "Zaloguj się przez SSO",
     "add_account_title": "Dodaj konto",
-    "add_account_subtitle": "Zaloguj się na inne konto",
     "subtitle": "Zaloguj się na swoje konto",
-    "version": {
-      "details": "Szczegóły wersji",
-      "version_line": "Wersja: {value}",
-      "build_line": "Kompilacja: {value}",
-      "latest_line": "Najnowsza: {value}",
-      "copy": "Kopiuj informacje o wersji",
-      "security_update": "Dostępna aktualizacja zabezpieczeń",
-      "unsupported": "Ta wersja nie jest już wspierana",
-      "new_version": "Dostępna nowa wersja",
-      "release_notes": "Informacje o wydaniu"
-    },
     "cancel": "Anuluj",
     "website": "Strona internetowa",
     "imprint": "Impressum",
@@ -357,8 +345,6 @@
     "show_popular": "Popularne",
     "show_all": "Wszystkie",
     "no_icons_found": "Nie znaleziono ikon",
-    "inline_badge": "Wbudowany",
-    "tab_badge": "Karta",
     "show_on_mobile": "Pokaż na telefonie"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} konwersacji",
     "no_conversations": "Brak konwersacji",
     "loading_more": "Ładowanie kolejnych wiadomości...",
-    "no_more_emails": "Nie ma więcej wiadomości do załadowania",
     "batch_actions": {
       "select": "Zaznacz wiadomości",
       "select_row": "Zaznacz {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Wszystko gotowe",
       "body": "{appName} jest skonfigurowany i gotowy do użycia.",
       "admin_sign_in": "Zaloguj się do panelu administracyjnego",
-      "webmail_login": "Otwórz logowanie do poczty",
-      "redirecting": "Przechodzisz do panelu administracyjnego…"
+      "open_admin": "Otwórz panel administracyjny",
+      "webmail_login": "Otwórz logowanie do poczty"
     },
     "already": {
       "title": "Konfiguracja jest już zakończona",
@@ -3932,7 +3917,7 @@
       "continue_http": "Kontynuuj przez HTTP"
     },
     "errors": {
-      "token_expired": "Ten token konfiguracji jest już nieważny. Uruchom ponownie kontener, aby dostać nowy z dziennika.",
+      "token_expired": "Ten token nie pasuje. Skopiuj go ponownie z logów kontenera, z wiersza zaczynającego się od \"Token:\". Token ważny jest godzinę; potem uruchom ponownie kontener, aby dostać nowy.",
       "session_expired": "Sesja konfiguracji wygasła. Wklej ponownie token konfiguracji, aby kontynuować.",
       "token_required": "Wklej token konfiguracji z dziennika kontenera, aby kontynuować.",
       "already_finished": "Konfiguracja jest już zakończona. Odśwież stronę, aby się zalogować.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Serwer odpowiada, ale nie wygląda na punkt końcowy JMAP.",
       "probe_invalid": "Ten adres URL jest nieprawidłowy. Musi zaczynać się od http:// lub https://.",
       "probe_unreachable": "Nie udało się połączyć z tym adresem. Sprawdź adres URL i czy serwer działa.",
+      "unreachable_dns": "Nie znaleziono {host}. Sprawdź pisownię i czy istnieje rekord DNS.",
+      "unreachable_refused": "{host} odrzucił połączenie. Sprawdź port i czy serwer poczty działa.",
+      "unreachable_refused_local": "Nic nie odpowiada pod {host}. W Dockerze localhost to sam kontener Bulwark: użyj nazwy hosta lub nazwy usługi serwera poczty.",
+      "unreachable_timeout": "{host} nie odpowiedział w ciągu 5 sekund. Sprawdź adres i czy zapora nie blokuje tego serwera.",
+      "unreachable_tls": "Certyfikat TLS {host} nie jest zaufany. Użyj certyfikatu z publicznego CA lub dodaj własne CA przez NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} to port innego protokołu, np. IMAP lub SMTP. JMAP działa przez HTTPS, zwykle na porcie 443.",
+      "unreachable_redirect": "{host} przekierowuje na inny host. Wpisz adres, na który przekierowuje.",
       "not_jmap_hint": "Tak bywa, gdy odwrotne proxy kieruje JMAP osobno w tej samej domenie. W przeciwnym razie adres URL jest zwykle błędny.",
       "not_jmap_confirm": "Jestem pewien, że ten adres URL jest prawidłowy, kontynuuj mimo to.",
       "http_title": "Ten adres URL używa niezaszyfrowanego HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Pozostaw puste dla klientów publicznych używających tylko PKCE.",
       "client_secret_placeholder": "Wklej sekret",
       "issuer": "Adres URL wystawcy OAuth",
-      "issuer_hint": "Dla zewnętrznych dostawców tożsamości (Keycloak, Authentik, Entra ID itp.)."
+      "issuer_hint": "Dla zewnętrznych dostawców tożsamości (Keycloak, Authentik, Entra ID itp.).",
+      "redirect_uris": "Identyfikatory URI przekierowania",
+      "redirect_uris_hint": "Zarejestruj je u dostawcy tożsamości. Logowanie używa tego dla języka użytkownika.",
+      "redirect_uris_show_all": "Pokaż wszystkie ({count})",
+      "copy": "Kopiuj",
+      "copy_uri": "Kopiuj {uri}",
+      "copied": "Skopiowano",
+      "copy_failed": "Przeglądarka nie pozwala tu kopiować. Adres jest zaznaczony: naciśnij Ctrl+C."
     },
     "security": {
       "title": "Bezpieczeństwo i sesje",
@@ -5122,6 +5121,8 @@
       "description": "Opis",
       "location": "Lokalizacja",
       "meeting_link": "Link do spotkania",
+      "title_example": "Lunch zespołu",
+      "location_example": "Biuro główne, sala 2",
       "start_date": "Data rozpoczęcia",
       "end_date": "Data zakończenia",
       "start_time": "Godzina rozpoczęcia",
@@ -5180,11 +5181,10 @@
       "needs_action": "Wymaga działania",
       "remove": "Usuń",
       "edit": "Edytuj",
-      "email_placeholder": "Dodaj adres e-mail lub wyszukaj kontakty",
+      "email_placeholder": "Imię lub adres e-mail",
       "send_invitations": "Wyślij zaproszenia do uczestników",
       "status_summary": "{accepted} zaakceptowano, {pending} oczekuje",
       "invited_by": "Zaproszenie od {name}",
-      "respond_below": "Odpowiedz za pomocą przycisków poniżej",
       "rsvp_label": "Twoja odpowiedź",
       "cancel_notification": "Uczestnicy zostaną powiadomieni o odwołaniu",
       "you_organizer": "Jesteś organizatorem",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Otwieranie…",
     "unknown_title": "Ten link jest nowszy niż ten {name}",
-    "unknown_body": "Otwiera coś, czego wersja {version} nie zna. Aktualizacja {name} powinna to rozwiązać.",
+    "unknown_body": "Otwiera coś, czego ta wersja nie zna. Aktualizacja {name} powinna to rozwiązać.",
     "malformed_title": "Ten link nie jest do końca poprawny",
     "malformed_body": "Prosi o {label}, ale brakuje parametru {param} lub jest on błędny. Nic nie zostało otwarte.",
     "open_app": "Otwórz {name}"

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Plus, RotateCcw, Trash2 } from '@/components/icons';
+import { AlertTriangle, ChevronDown, ChevronRight, Plus, RotateCcw, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import type { VacationTemplate } from '@/lib/admin/organisation-policy';
@@ -10,6 +10,7 @@ import { cn, generateUUID } from '@/lib/utils';
 import { fillVacationTemplate, VACATION_PLACEHOLDERS } from '@/lib/vacation-templates';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { noteClass } from '@/components/admin/config-items';
 
 /** Same cap as the sanitiser (organisation-policy.ts). */
 const MAX_LIBRARY = 200;
@@ -74,7 +75,7 @@ function VacationTemplateEditor({ template, onChange, onRemove }: {
           {template.category && <span className="max-w-[40%] shrink-0 truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{template.category}</span>}
         </button>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-8 shrink-0 px-2 hover:text-red-600" aria-label={`Remove ${template.name || 'reply'}`}>
-          <Trash2 className="h-4 w-4" />
+          <X className="h-4 w-4" />
         </Button>
       </div>
       {!template.name.trim() && (
@@ -173,7 +174,7 @@ export function VacationTemplatesSection({ draft }: { draft: OrgPolicyDraft }) {
       description="Users pick one of these under Settings > Out of office, Bulwark fills in the placeholders, and they can change the text before it is switched on."
     >
       <div className="space-y-4">
-        <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-vacation-placeholders">
+        <div className={noteClass} data-testid="org-vacation-placeholders">
           <p className="mb-1">
             Placeholders use single braces, like the organisation signature (not the {'{{double}}'} braces of mail templates).
             A line whose placeholders are all empty is left out, so &quot;I am back on {'{end}'}&quot; disappears when the user sets no end.

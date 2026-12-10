@@ -3,8 +3,8 @@
 import { useEffect, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
+import { Mail, Phone, Building, MapPin, StickyNote, Pencil, BookUser, Copy, Globe, Cake, KeyRound, Users, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
-import { Mail, Phone, Building, MapPin, StickyNote, Pencil, BookUser, Copy, Send, Globe, Cake, KeyRound, Users, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { Button } from "@/components/ui/button";
@@ -69,9 +69,11 @@ const PHONE_FEATURE_LABEL_KEYS: Record<string, string> = {
   text: "form.phone_text",
 };
 
+// "voice" is left out: the row's phone icon already says it ("Work", not
+// "Work · Phone"). A phone with nothing else falls back to "Phone".
 function formatPhoneFeatures(features: Record<string, boolean> | undefined, label: (key: string) => string): string {
   if (!features) return "";
-  return Object.keys(features).filter(k => features[k]).map(label).join(", ");
+  return Object.keys(features).filter(k => features[k] && k !== "voice").map(label).join(", ");
 }
 
 function getCompletedYears(dateInput: AnniversaryDate): number | null {
@@ -124,7 +126,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
       <div className={cn("relative flex flex-col items-center justify-center h-full text-muted-foreground", className)}>
         {/* The window's controls lie over this end, and its empty top is something to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
-        <BookUser className="w-16 h-16 mb-4 opacity-20" />
+        <BookUser className="w-12 h-12 mb-4 opacity-20" stroke={1.5} />
         <p className="text-sm">{t("detail.no_contact_selected")}</p>
       </div>
     );
@@ -184,7 +186,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
           <div className="flex items-center gap-1.5 max-w-full flex-wrap">
             {email && onCompose && (
               <Button variant="outline" size="xs" onClick={onCompose} className="gap-1.5 touch-manipulation">
-                <Send />
+                <Mail />
                 {t("detail.compose_email")}
               </Button>
             )}
@@ -261,7 +263,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                         title={t("detail.compose_email")}
                         aria-label={t("detail.compose_email")}
                       >
-                        <Send className="w-3.5 h-3.5 text-muted-foreground" />
+                        <Mail className="w-3.5 h-3.5 text-muted-foreground" />
                       </MailtoLink>
                       <CopyButton value={e.address} label={t("detail.copy_email")} successMsg={t("detail.copied")} failMsg={t("detail.copy_failed")} />
                     </RowActions>

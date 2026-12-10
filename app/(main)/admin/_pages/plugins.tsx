@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload, Loader2, Puzzle, Lock, Store, Power, PowerOff, ShieldAlert, AlertTriangle } from '@/components/icons';
+import { Upload, Loader2, Puzzle, Lock, Store, Power, AlertTriangle } from '@/components/icons';
 import { putPolicy } from './put-policy';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
@@ -212,14 +212,12 @@ export function PluginsPage() {
 
       <div className="space-y-10">
         <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description="Whether plugins run for users at all, and what users may install themselves.">
+          {/* A line, not a box with a second Turn on button: the switch right under it does that. */}
           {!pluginsEnabled && (
-            <div role="status" data-testid="plugins-off-banner" className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 p-3">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-              <p className="min-w-0 flex-1 text-sm text-foreground">
-                Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
-              </p>
-              <Button size="sm" onClick={() => setFeature('pluginsEnabled', true)}>Turn on</Button>
-            </div>
+            <p role="status" data-testid="plugins-off-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
+            </p>
           )}
           <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
@@ -262,7 +260,7 @@ export function PluginsPage() {
                     <Power className="h-3.5 w-3.5" /> Enable all
                   </Button>
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => setAll(false)}>
-                    <PowerOff className="h-3.5 w-3.5" /> Disable all
+                    <Power className="h-3.5 w-3.5" /> Disable all
                   </Button>
                 </div>
               )}
@@ -285,7 +283,7 @@ export function PluginsPage() {
                           {plugin.enabled && !plugin.forceEnabled && plugin.defaultOff && <Badge>Users turn it on</Badge>}
                           {plugin.dev && <Badge tone="info" title="Loaded from the dev plugins directory">Dev</Badge>}
                           {risky.length > 0 && (
-                            <Badge tone="warning" icon={<ShieldAlert className="h-3 w-3" />} title={risky.join(', ')} className="whitespace-normal">
+                            <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />} title={risky.join(', ')} className="whitespace-normal">
                               {risky.length} high-risk permission{risky.length === 1 ? '' : 's'}
                             </Badge>
                           )}

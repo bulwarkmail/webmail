@@ -21,7 +21,7 @@ import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-mess
 import { BatchTagButton } from "./batch-tag-button";
 import { cn } from "@/lib/utils";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
-import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, Fish, FolderInput } from "@/components/icons";
+import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
 import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/ui/context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
@@ -1575,7 +1575,7 @@ export function EmailList({
                 disabled={isProcessing}
                 data-testid="batch-report-phishing"
               >
-                <Fish />
+                <FishHook />
               </IconButton>
             )}
             <IconButton
@@ -1747,11 +1747,12 @@ export function EmailList({
         ) : emails.length === 0 && !isLoading ? (
           <div className="flex flex-col items-center justify-center h-full">
             {/* R9: an empty search offers Clear search; Drafts, which the
-                user fills, offers Compose. */}
+                user fills, offers Compose. An empty folder says so once,
+                not as "No messages found" over "This mailbox is empty". */}
             <EmptyState
               icon={isScheduledView ? CalendarClock : isSearching ? SearchX : MailX}
-              title={isScheduledView ? t('no_scheduled_emails') : isSearching ? t('no_search_results') : t('no_emails')}
-              description={isScheduledView ? t('no_scheduled_emails_description') : isSearching ? t('no_search_results_description') : listNarrowed ? undefined : t('no_emails_description')}
+              title={isScheduledView ? t('no_scheduled_emails') : isSearching ? t('no_search_results') : listNarrowed ? t('no_emails') : t('no_emails_description')}
+              description={isScheduledView ? t('no_scheduled_emails_description') : isSearching ? t('no_search_results_description') : undefined}
               actions={!isScheduledView && isSearching && onClearSearch ? (
                 <Button size="sm" variant="outline" onClick={onClearSearch}>{tSidebar('clear_search')}</Button>
               ) : !isScheduledView && !isSearching && effectiveMailboxRole === 'drafts' && onCompose ? (
@@ -1829,19 +1830,15 @@ export function EmailList({
               })}
             </div>
 
-            {loadsMore && <div className="py-4 flex justify-center">
-              {footerIsLoadingMore && footerHasMore && (
+            {/* The list's end needs no caption: the rows stop. */}
+            {loadsMore && footerIsLoadingMore && footerHasMore && (
+              <div className="py-4 flex justify-center">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>{t('loading_more')}</span>
                 </div>
-              )}
-              {!footerHasMore && emails.length > 0 && (
-                <div className="text-sm text-muted-foreground border-t border-border pt-6">
-                  {t('no_more_emails')}
-                </div>
-              )}
-            </div>}
+              </div>
+            )}
             {composeButtonRoom}
           </>
           )

@@ -50,19 +50,7 @@
     "or": "nebo",
     "sign_in_sso": "Přihlásit se přes SSO",
     "add_account_title": "Přidat účet",
-    "add_account_subtitle": "Přihlásit se k jinému účtu",
     "subtitle": "Přihlaste se ke svému účtu",
-    "version": {
-      "details": "Podrobnosti o verzi",
-      "version_line": "Verze: {value}",
-      "build_line": "Sestavení: {value}",
-      "latest_line": "Nejnovější: {value}",
-      "copy": "Kopírovat informace o verzi",
-      "security_update": "Je k dispozici bezpečnostní aktualizace",
-      "unsupported": "Tato verze už není podporována",
-      "new_version": "Je k dispozici nová verze",
-      "release_notes": "Poznámky k vydání"
-    },
     "cancel": "Zrušit",
     "website": "Webové stránky",
     "imprint": "Tiráž",
@@ -357,8 +345,6 @@
     "show_popular": "Oblíbené",
     "show_all": "Všechny",
     "no_icons_found": "Ikony nenalezeny",
-    "inline_badge": "Vložené",
-    "tab_badge": "Karta",
     "show_on_mobile": "Zobrazit na mobilu"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} konverzací",
     "no_conversations": "Žádné konverzace",
     "loading_more": "Načítání dalších zpráv...",
-    "no_more_emails": "Žádné další zprávy k načtení",
     "batch_actions": {
       "select": "Vybrat zprávy",
       "select_row": "Vybrat {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Vše je připraveno",
       "body": "{appName} je nastaven a připraven k použití.",
       "admin_sign_in": "Přihlásit se do administrace",
-      "webmail_login": "Otevřít přihlášení k webmailu",
-      "redirecting": "Přesměrování do administrace…"
+      "open_admin": "Otevřít administraci",
+      "webmail_login": "Otevřít přihlášení k webmailu"
     },
     "already": {
       "title": "Nastavení je už dokončeno",
@@ -3932,7 +3917,7 @@
       "continue_http": "Pokračovat přes HTTP"
     },
     "errors": {
-      "token_expired": "Tento token pro nastavení už neplatí. Restartujte kontejner a v protokolech najdete nový.",
+      "token_expired": "Tento token nesouhlasí. Zkopírujte ho znovu z logů kontejneru, z řádku začínajícího \"Token:\". Token platí hodinu; potom restartujte kontejner a získáte nový.",
       "session_expired": "Relace nastavení vypršela. Pokračujte opětovným vložením tokenu.",
       "token_required": "Pokračujte vložením tokenu pro nastavení z protokolů kontejneru.",
       "already_finished": "Nastavení je už dokončeno. Pro přihlášení stránku obnovte.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Server odpovídá, ale nevypadá jako koncový bod JMAP.",
       "probe_invalid": "Tato URL není platná. Musí začínat http:// nebo https://.",
       "probe_unreachable": "K této adrese se nepodařilo připojit. Zkontrolujte URL a zda je server online.",
+      "unreachable_dns": "{host} nebyl nalezen. Zkontrolujte pravopis a zda existuje záznam DNS.",
+      "unreachable_refused": "{host} odmítl spojení. Zkontrolujte port a zda poštovní server běží.",
+      "unreachable_refused_local": "Na {host} nic neodpovídá. V Dockeru je localhost samotný kontejner Bulwark: použijte název hostitele nebo služby poštovního serveru.",
+      "unreachable_timeout": "{host} neodpověděl do 5 sekund. Zkontrolujte adresu a zda tento server neblokuje firewall.",
+      "unreachable_tls": "Certifikátu TLS serveru {host} se nedůvěřuje. Použijte certifikát od veřejné CA nebo přidejte vlastní CA pomocí NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} je port jiného protokolu, například IMAP nebo SMTP. JMAP běží přes HTTPS, obvykle na portu 443.",
+      "unreachable_redirect": "{host} přesměrovává na jiného hostitele. Zadejte adresu, na kterou přesměrovává.",
       "not_jmap_hint": "To se stává, když reverzní proxy směruje JMAP na stejné doméně zvlášť. Jinak je URL obvykle chybná.",
       "not_jmap_confirm": "Jsem si jistý, že URL je správná, přesto pokračovat.",
       "http_title": "Tato URL používá nešifrované HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "U veřejných klientů, kteří používají jen PKCE, nechte prázdné.",
       "client_secret_placeholder": "Vložte tajný klíč",
       "issuer": "URL vydavatele OAuth",
-      "issuer_hint": "Pro externí poskytovatele identit (Keycloak, Authentik, Entra ID atd.)."
+      "issuer_hint": "Pro externí poskytovatele identit (Keycloak, Authentik, Entra ID atd.).",
+      "redirect_uris": "URI pro přesměrování",
+      "redirect_uris_hint": "Zaregistrujte je u poskytovatele identity. Přihlášení použije tu pro jazyk uživatele.",
+      "redirect_uris_show_all": "Zobrazit všech {count}",
+      "copy": "Kopírovat",
+      "copy_uri": "Kopírovat {uri}",
+      "copied": "Zkopírováno",
+      "copy_failed": "Prohlížeč zde kopírování nepovolil. Adresa je označená: stiskněte Ctrl+C."
     },
     "security": {
       "title": "Zabezpečení a relace",
@@ -5122,6 +5121,8 @@
       "description": "Popis",
       "location": "Místo",
       "meeting_link": "Odkaz na schůzku",
+      "title_example": "Týmový oběd",
+      "location_example": "Hlavní kancelář, místnost 2",
       "start_date": "Datum zahájení",
       "end_date": "Datum ukončení",
       "start_time": "Čas zahájení",
@@ -5180,11 +5181,10 @@
       "needs_action": "Vyžaduje akci",
       "remove": "Odstranit",
       "edit": "Upravit",
-      "email_placeholder": "Přidejte e-mailovou adresu nebo vyhledejte kontakty",
+      "email_placeholder": "Jméno nebo e-mailová adresa",
       "send_invitations": "Odeslat pozvánky účastníkům",
       "status_summary": "{accepted} přijato, {pending} čeká",
       "invited_by": "Pozvánka od {name}",
-      "respond_below": "Odpovězte pomocí tlačítek níže",
       "rsvp_label": "Vaše odpověď",
       "cancel_notification": "Účastníci budou upozorněni na zrušení",
       "you_organizer": "Jste organizátorem",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Otevírání…",
     "unknown_title": "Tento odkaz je novější než tento {name}",
-    "unknown_body": "Otevírá něco, co verze {version} nezná. Aktualizace {name} by to měla vyřešit.",
+    "unknown_body": "Otevírá něco, co tato verze nezná. Aktualizace {name} by to měla vyřešit.",
     "malformed_title": "Tento odkaz není úplně v pořádku",
     "malformed_body": "Žádá o {label}, ale jeho parametr {param} chybí nebo je neplatný. Nic nebylo otevřeno.",
     "open_app": "Otevřít {name}"

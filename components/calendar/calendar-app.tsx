@@ -7,7 +7,7 @@ import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, ListTodo, CalendarDays, Upload, Globe, RefreshCw, Search } from "@/components/icons";
+import { Plus, Upload, RefreshCw, Search, ListCheck, CalendarPlus, CalendarDot, Rss, Columns1, Columns3, LayoutGrid, LayoutList, type AppIcon } from "@/components/icons";
 import {
   addMonths, subMonths, addWeeks, subWeeks, addDays, subDays,
   differenceInCalendarDays, format, parseISO, startOfWeek,
@@ -2078,12 +2078,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   // front (in the Pro shell: its focused tab).
   const tCommon = useTranslations("common");
   const tShell = useTranslations("shell");
-  const paletteViews: { mode: CalendarViewMode; key: string }[] = [
-    { mode: "day", key: "d" },
-    { mode: "week", key: "w" },
-    { mode: "month", key: "m" },
-    { mode: "agenda", key: "a" },
-    { mode: "tasks", key: "k" },
+  const paletteViews: { mode: CalendarViewMode; key: string; icon: AppIcon }[] = [
+    { mode: "day", key: "d", icon: Columns1 },
+    { mode: "week", key: "w", icon: Columns3 },
+    { mode: "month", key: "m", icon: LayoutGrid },
+    { mode: "agenda", key: "a", icon: LayoutList },
+    { mode: "tasks", key: "k", icon: ListCheck },
   ];
   // File > New event and New task in the desktop app's menus, from any app.
   useAppCommands(tasksSurface ? {
@@ -2119,23 +2119,23 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   }, tasksSurface ? inFront : true);
 
   useRegisterCommands(appName, tasksSurface ? [
-    { id: "new-task", label: t("events.new_task"), icon: ListTodo, shortcut: "n", run: openCreateTaskModal },
+    { id: "new-task", label: t("events.new_task"), icon: ListCheck, shortcut: "n", run: openCreateTaskModal },
     { id: "refresh", label: tCommon("refresh"), icon: RefreshCw, shortcut: "F5", run: () => { void refreshCalendar(); } },
   ] : [
-    { id: "new-event", label: t("events.new_event"), icon: Plus, shortcut: "n", run: () => openCreateModal() },
-    { id: "new-task", label: t("events.new_task"), icon: ListTodo, run: openCreateTaskModal, when: () => enableCalendarTasks },
+    { id: "new-event", label: t("events.new_event"), icon: CalendarPlus, shortcut: "n", run: () => openCreateModal() },
+    { id: "new-task", label: t("events.new_task"), icon: ListCheck, run: openCreateTaskModal, when: () => enableCalendarTasks },
     { id: "search-events", label: t("search.title"), icon: Search, shortcut: "/", run: openSearch },
-    { id: "today", label: t("events.go_to_today"), icon: CalendarDays, shortcut: "t", run: goToToday, when: () => normalizedViewMode !== "tasks" },
-    ...paletteViews.map(({ mode, key }) => ({
+    { id: "today", label: t("events.go_to_today"), icon: CalendarDot, shortcut: "t", run: goToToday, when: () => normalizedViewMode !== "tasks" },
+    ...paletteViews.map(({ mode, key, icon }) => ({
       id: `view-${mode}`,
       label: t(`commands.${mode}`),
-      icon: CalendarDays,
+      icon,
       shortcut: key,
       run: () => { setMobileReturnToMonth(false); leaveSearch(); setViewMode(mode); },
       when: () => mode !== normalizedViewMode && (mode !== "tasks" || enableCalendarTasks),
     })),
     { id: "import", label: t("toolbar.import"), icon: Upload, run: () => setShowImportModal(true), when: () => !demoMode },
-    { id: "subscribe", label: t("toolbar.subscribe"), icon: Globe, run: () => setShowSubscriptionModal(true), when: () => canSubscribe },
+    { id: "subscribe", label: t("toolbar.subscribe"), icon: Rss, run: () => setShowSubscriptionModal(true), when: () => canSubscribe },
     { id: "refresh", label: tCommon("refresh"), icon: RefreshCw, shortcut: "F5", run: () => { void refreshCalendar(); } },
   ], inFront);
 
@@ -2525,10 +2525,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
                 <TaskToolbar
                   filter={taskStore.filter}
                   onFilterChange={taskStore.setFilter}
-                  onCreateTask={openCreateTaskModal}
                   taskIds={listedTaskIds}
                   compact={isMobile}
-                  showCreate={!tasksSurface}
                 />
               )}
               {/* A plugin may draw the list itself (the calendar-task-view

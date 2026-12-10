@@ -50,19 +50,7 @@
     "or": "或",
     "sign_in_sso": "使用 SSO 登录",
     "add_account_title": "添加账户",
-    "add_account_subtitle": "使用其他账户登录",
     "subtitle": "登录您的账户",
-    "version": {
-      "details": "版本详情",
-      "version_line": "版本：{value}",
-      "build_line": "构建：{value}",
-      "latest_line": "最新：{value}",
-      "copy": "复制版本信息",
-      "security_update": "有可用的安全更新",
-      "unsupported": "此版本已不再受支持",
-      "new_version": "有可用的新版本",
-      "release_notes": "发行说明"
-    },
     "cancel": "取消",
     "website": "网站",
     "imprint": "法律信息",
@@ -357,8 +345,6 @@
     "show_popular": "热门",
     "show_all": "全部",
     "no_icons_found": "没有找到图标",
-    "inline_badge": "内嵌",
-    "tab_badge": "新标签页",
     "show_on_mobile": "在手机上显示"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} 个会话",
     "no_conversations": "暂无会话",
     "loading_more": "正在加载更多邮件...",
-    "no_more_emails": "没有更多邮件了",
     "batch_actions": {
       "select": "选择邮件",
       "select_row": "选择 {sender}：{subject}",
@@ -3918,8 +3903,8 @@
       "title": "一切就绪",
       "body": "{appName} 已配置完成，可以使用了。",
       "admin_sign_in": "登录管理面板",
-      "webmail_login": "打开网页邮箱登录页",
-      "redirecting": "正在前往管理面板…"
+      "open_admin": "打开管理面板",
+      "webmail_login": "打开网页邮箱登录页"
     },
     "already": {
       "title": "设置已完成",
@@ -3932,7 +3917,7 @@
       "continue_http": "继续使用 HTTP"
     },
     "errors": {
-      "token_expired": "该设置令牌已失效。重启容器即可在日志中获取新令牌。",
+      "token_expired": "该令牌不匹配。请从容器日志中以“Token:”开头的那一行重新复制。令牌有效期为一小时，过期后请重启容器以获取新令牌。",
       "session_expired": "设置会话已过期。请重新粘贴设置令牌以继续。",
       "token_required": "请粘贴容器日志中显示的设置令牌以继续。",
       "already_finished": "设置已结束。请刷新页面登录。",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "已连上服务器，但它看起来不是 JMAP 端点。",
       "probe_invalid": "该 URL 无效。必须以 http:// 或 https:// 开头。",
       "probe_unreachable": "无法连接到该地址。请检查 URL 以及服务器是否在线。",
+      "unreachable_dns": "找不到 {host}。请检查拼写以及 DNS 记录是否存在。",
+      "unreachable_refused": "{host} 拒绝了连接。请检查端口以及邮件服务器是否正在运行。",
+      "unreachable_refused_local": "{host} 没有响应。在 Docker 中，localhost 指的是 Bulwark 容器本身：请使用邮件服务器的主机名或服务名。",
+      "unreachable_timeout": "{host} 在 5 秒内没有响应。请检查地址，并确认没有防火墙阻止此服务器。",
+      "unreachable_tls": "{host} 的 TLS 证书不受信任。请使用公共 CA 签发的证书，或通过 NODE_EXTRA_CA_CERTS 添加你自己的 CA。",
+      "unreachable_port": "{host} 是其他协议（如 IMAP 或 SMTP）的端口。JMAP 通过 HTTPS 运行，通常使用 443 端口。",
+      "unreachable_redirect": "{host} 重定向到了另一个主机。请输入它重定向到的地址。",
       "not_jmap_hint": "当反向代理在同一域名下单独路由 JMAP 时可能出现这种情况。否则通常是 URL 有误。",
       "not_jmap_confirm": "我确定这个 URL 正确，仍然继续。",
       "http_title": "此 URL 使用未加密的 HTTP。",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "对于只使用 PKCE 的公共客户端，请留空。",
       "client_secret_placeholder": "粘贴密钥",
       "issuer": "OAuth 签发者 URL",
-      "issuer_hint": "用于外部身份提供商（Keycloak、Authentik、Entra ID 等）。"
+      "issuer_hint": "用于外部身份提供商（Keycloak、Authentik、Entra ID 等）。",
+      "redirect_uris": "重定向 URI",
+      "redirect_uris_hint": "请在身份提供商处注册这些 URI。登录时使用与用户语言对应的 URI。",
+      "redirect_uris_show_all": "显示全部 {count} 个",
+      "copy": "复制",
+      "copy_uri": "复制 {uri}",
+      "copied": "已复制",
+      "copy_failed": "浏览器不允许在此处复制。地址已选中：请按 Ctrl+C。"
     },
     "security": {
       "title": "安全与会话",
@@ -5122,6 +5121,8 @@
       "description": "描述",
       "location": "地点",
       "meeting_link": "会议链接",
+      "title_example": "团队午餐",
+      "location_example": "总部 2 号会议室",
       "start_date": "开始日期",
       "end_date": "结束日期",
       "start_time": "开始时间",
@@ -5180,11 +5181,10 @@
       "needs_action": "待处理",
       "remove": "移除",
       "edit": "编辑",
-      "email_placeholder": "添加邮箱地址或搜索联系人",
+      "email_placeholder": "姓名或邮箱地址",
       "send_invitations": "向参与者发送邀请",
       "status_summary": "{accepted} 已接受，{pending} 待处理",
       "invited_by": "来自 {name} 的邀请",
-      "respond_below": "使用下面的按钮回复",
       "rsvp_label": "您的回应",
       "cancel_notification": "参与者将收到取消通知",
       "you_organizer": "您是组织者",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "正在打开…",
     "unknown_title": "此链接比当前的 {name} 更新",
-    "unknown_body": "它要打开的内容是版本 {version} 无法识别的。更新 {name} 后即可打开。",
+    "unknown_body": "它要打开的内容是此版本无法识别的。更新 {name} 后即可打开。",
     "malformed_title": "此链接不太对",
     "malformed_body": "它请求 {label}，但参数 {param} 缺失或格式错误。未打开任何内容。",
     "open_app": "打开 {name}"

@@ -2,7 +2,7 @@
 
 import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, GripHorizontal, List, Loader2, Rows3 } from "@/components/icons";
+import { ChevronDown, ChevronRight, GripHorizontal, Loader2, LayoutList } from "@/components/icons";
 import { SearchSnippetText } from "@/components/email/search-snippet-text";
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { cn, formatDate } from "@/lib/utils";
@@ -304,7 +304,7 @@ export function PluginSearchResults({ surface, onOpenEmail }: PluginSearchResult
                       compact && "text-foreground",
                     )}
                   >
-                    {compact ? <List className="h-3.5 w-3.5" /> : <Rows3 className="h-3.5 w-3.5" />}
+                    <LayoutList className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>

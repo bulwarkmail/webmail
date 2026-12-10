@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUp, ArrowDown, MoreVertical, Download, Share2, Star, Check } from "@/components/icons";
+import { MoreVertical, Download, Star, Check, Minus, SortAscending, SortDescending, Share } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/icon-button";
 import type { FileResource } from "@/stores/file-store";
@@ -96,8 +96,10 @@ function useTouchPress(touch: boolean, selecting: boolean, resource: FileResourc
   };
 }
 
-function SelectBox({ checked, visible, onToggle, label }: {
+function SelectBox({ checked, mixed = false, visible, onToggle, label }: {
   checked: boolean;
+  /** Some but not all items selected (the header box). */
+  mixed?: boolean;
   visible: boolean;
   onToggle: () => void;
   label: string;
@@ -106,7 +108,7 @@ function SelectBox({ checked, visible, onToggle, label }: {
     <button
       type="button"
       role="checkbox"
-      aria-checked={checked}
+      aria-checked={mixed ? "mixed" : checked}
       aria-label={label}
       data-item-action
       onClick={(e) => { e.stopPropagation(); onToggle(); }}
@@ -115,13 +117,13 @@ function SelectBox({ checked, visible, onToggle, label }: {
         "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-opacity",
         // A 44px hit area on touch, as every Button has (R1).
         TOUCH_HIT_AREA,
-        checked ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
+        checked || mixed ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background",
         // Shown on hover, and also when the keyboard is in the item or on a
         // touch screen, where there is no hover (WCAG 2.4.7).
-        visible || checked ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+        visible || checked || mixed ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
       )}
     >
-      {checked && <Check className="w-3 h-3" strokeWidth={3} />}
+      {checked ? <Check className="w-3 h-3" strokeWidth={3} /> : mixed && <Minus className="w-3 h-3" strokeWidth={3} />}
     </button>
   );
 }
@@ -143,7 +145,7 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {
         className={cn("inline-flex items-center gap-1 hover:text-foreground transition-colors", active && "text-foreground")}
       >
         {label}
-        {active && (sortDir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
+        {active && (sortDir === "asc" ? <SortAscending className="w-3 h-3" /> : <SortDescending className="w-3 h-3" />)}
       </button>
     </div>
   );
@@ -175,6 +177,7 @@ export function FileListView({
         <div role="columnheader" className="flex items-center">
           <SelectBox
             checked={allSelected}
+            mixed={someSelected && !allSelected}
             visible={selecting || !touch}
             onToggle={onToggleAll}
             label={allSelected ? t("clear_selection") : t("select_all")}
@@ -184,7 +187,7 @@ export function FileListView({
         <SortHeader label={t("name")} column="name" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label={dateLabel ?? t("modified")} column="modified" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden md:block" />
         <SortHeader label={t("size")} column="size" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden sm:block text-end" />
-        <div role="columnheader" className="w-[4.75rem]"><span className="sr-only">{t("context_menu")}</span></div>
+        <div role="columnheader" className="w-[6.25rem]"><span className="sr-only">{t("context_menu")}</span></div>
       </div>
       {resources.map((resource) => (
         <FileListRow
@@ -260,7 +263,10 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
             className="w-6 h-6 rounded object-cover"
             fallback={icon}
           />
-        ) : icon}
+        ) : (
+          // As wide as a thumbnail, so folder and file names start in one column.
+          <span className="flex w-6 h-6 shrink-0 items-center justify-center">{icon}</span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 min-w-0">
             {/* Plain text, as in grid view and a file manager: a click selects
@@ -292,12 +298,14 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
       <div role="gridcell" className="hidden sm:block text-muted-foreground tabular-nums text-end">
         {!touch && (resource.isDirectory || resource.isSymlink ? "—" : <FileSize bytes={resource.contentLength} />)}
       </div>
-      <div role="gridcell" className="flex items-center justify-end gap-0.5 w-[4.75rem]">
+      {/* Room for download, share and ⋮ at full size, so no button shrinks and
+          the ⋮ stands in one column on folder and file rows. */}
+      <div role="gridcell" className="flex items-center justify-end gap-0.5 w-[6.25rem]">
         {!touch && !resource.isDirectory && !resource.isSymlink && handlers.onDownload && (
           <RowAction icon={Download} label={t("download")} onClick={() => handlers.onDownload?.(resource)} />
         )}
         {!touch && handlers.canShare(resource) && (
-          <RowAction icon={Share2} label={tMenu("files_share_button")} onClick={() => handlers.onShare(resource)} />
+          <RowAction icon={Share} label={tMenu("files_share_button")} onClick={() => handlers.onShare(resource)} />
         )}
         <IconButton
           data-item-action

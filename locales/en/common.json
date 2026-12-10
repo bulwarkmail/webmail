@@ -50,19 +50,7 @@
     "or": "or",
     "sign_in_sso": "Sign in with SSO",
     "add_account_title": "Add account",
-    "add_account_subtitle": "Sign in with another account",
     "subtitle": "Sign in to your account",
-    "version": {
-      "details": "Version details",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Latest: {value}",
-      "copy": "Copy version info",
-      "security_update": "Security update available",
-      "unsupported": "Version no longer supported",
-      "new_version": "New version available",
-      "release_notes": "Release notes"
-    },
     "cancel": "Cancel",
     "website": "Website",
     "imprint": "Imprint",
@@ -357,8 +345,6 @@
     "show_popular": "Popular",
     "show_all": "All",
     "no_icons_found": "No icons found",
-    "inline_badge": "Inline",
-    "tab_badge": "Tab",
     "show_on_mobile": "Show on mobile"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} conversations",
     "no_conversations": "No conversations",
     "loading_more": "Loading more emails...",
-    "no_more_emails": "No more emails to load",
     "batch_actions": {
       "select": "Select emails",
       "select_row": "Select {sender}: {subject}",
@@ -685,7 +670,7 @@
         "fail": "DMARC Fail",
         "none": "No DMARC"
       },
-      "spam_score": "Spam Score",
+      "spam_score": "Spam score",
       "tooltip_spf": "Sender Policy Framework: Verifies that the sending server is authorized to send email on behalf of the domain",
       "tooltip_dkim": "DomainKeys Identified Mail: Confirms the email was not altered in transit using a cryptographic signature",
       "tooltip_dmarc": "Domain-based Message Authentication, Reporting & Conformance: Ensures SPF and DKIM align with the sender's domain and sets a policy for failures",
@@ -3918,8 +3903,8 @@
       "title": "You're all set",
       "body": "{appName} is configured and ready to use.",
       "admin_sign_in": "Sign in to the admin dashboard",
-      "webmail_login": "Open the webmail login",
-      "redirecting": "Taking you to the admin dashboard…"
+      "open_admin": "Open the admin dashboard",
+      "webmail_login": "Open the webmail login"
     },
     "already": {
       "title": "Setup is already complete",
@@ -3932,7 +3917,7 @@
       "continue_http": "Continue over HTTP"
     },
     "errors": {
-      "token_expired": "That setup token isn't valid anymore. Restart the container to get a fresh one from the logs.",
+      "token_expired": "That token doesn't match. Copy it again from the container logs, from the line that starts with \"Token:\". A token lasts one hour; after that, restart the container for a new one.",
       "session_expired": "Your wizard session expired. Paste the setup token again to continue.",
       "token_required": "Paste the setup token printed in the container logs to continue.",
       "already_finished": "Setup has already finished. Reload to sign in.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "We reached the server, but it doesn't look like a JMAP endpoint.",
       "probe_invalid": "That URL is not valid. Make sure it starts with http:// or https://.",
       "probe_unreachable": "Couldn't connect to that address. Check the URL and that the server is online.",
+      "unreachable_dns": "{host} can't be found. Check the spelling and that its DNS record exists.",
+      "unreachable_refused": "{host} refused the connection. Check the port and that the mail server is running.",
+      "unreachable_refused_local": "Nothing answers at {host}. In Docker, localhost is the Bulwark container itself: use the mail server's host name or service name.",
+      "unreachable_timeout": "{host} didn't answer within 5 seconds. Check the address and that no firewall blocks this server.",
+      "unreachable_tls": "The TLS certificate of {host} isn't trusted. Use a certificate from a public CA, or add your own CA with NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} is a port for another protocol, such as IMAP or SMTP. JMAP runs over HTTPS, usually on port 443.",
+      "unreachable_redirect": "{host} redirects to a different host. Enter the address it redirects to.",
       "not_jmap_hint": "This can happen when a reverse proxy routes JMAP separately on the same domain. Otherwise, it usually means the URL is wrong.",
       "not_jmap_confirm": "I'm sure this is the right URL, continue anyway.",
       "http_title": "This URL uses plain HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Leave blank for public clients using PKCE only.",
       "client_secret_placeholder": "Paste the secret",
       "issuer": "OAuth issuer URL",
-      "issuer_hint": "For external identity providers (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "For external identity providers (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "Redirect URIs",
+      "redirect_uris_hint": "Register these at your identity provider. Sign-in uses the one for the user's language.",
+      "redirect_uris_show_all": "Show all {count}",
+      "copy": "Copy",
+      "copy_uri": "Copy {uri}",
+      "copied": "Copied",
+      "copy_failed": "The browser blocked copying here. The address is selected: press Ctrl+C."
     },
     "security": {
       "title": "Security & sessions",
@@ -4305,7 +4304,7 @@
     "or": "or",
     "sections": {
       "navigation": "Navigation",
-      "actions": "Email Actions",
+      "actions": "Email actions",
       "global": "Global",
       "threads": "Threads",
       "composer": "Composer"
@@ -5122,6 +5121,8 @@
       "description": "Description",
       "location": "Location",
       "meeting_link": "Meeting link",
+      "title_example": "Team lunch",
+      "location_example": "Main office, room 2",
       "start_date": "Start date",
       "end_date": "End date",
       "start_time": "Start time",
@@ -5180,11 +5181,10 @@
       "needs_action": "Needs action",
       "remove": "Remove",
       "edit": "Edit",
-      "email_placeholder": "Add email address or search contacts",
+      "email_placeholder": "Name or email address",
       "send_invitations": "Send invitations to participants",
       "status_summary": "{accepted} accepted, {pending} pending",
       "invited_by": "Invitation from {name}",
-      "respond_below": "Respond using the buttons below",
       "rsvp_label": "Your response",
       "cancel_notification": "Participants will be notified of the cancellation",
       "you_organizer": "You are the organizer",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Opening…",
     "unknown_title": "This link is newer than this {name}",
-    "unknown_body": "It opens something version {version} does not know about. Updating {name} should teach it.",
+    "unknown_body": "It opens something this version does not know about. Updating {name} should teach it.",
     "malformed_title": "That link is not quite right",
     "malformed_body": "It asks for {label}, but its {param} is missing or malformed. Nothing was opened.",
     "open_app": "Open {name}"

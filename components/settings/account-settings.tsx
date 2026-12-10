@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, GripVertical, Plus, Star, AlertCircle, ChevronRight, ChevronUp, ChevronDown, X, ExternalLink } from '@/components/icons';
+import { Check, GripVertical, Plus, Star, ChevronRight, ChevronUp, ChevronDown, X, ExternalLink, AlertTriangle } from '@/components/icons';
 import { moveItem, useListReorder, type ListRowDragProps } from '@/hooks/use-list-reorder';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -380,7 +380,7 @@ function AccountRow({
         />
         {isActive && (
           <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-            <Check className="w-2.5 h-2.5 text-primary-foreground" />
+            <Check className="w-3 h-3 text-primary-foreground" />
           </div>
         )}
       </div>
@@ -400,7 +400,7 @@ function AccountRow({
             {toUnicodeEmail(text.title)}
           </span>
           {account.isDefault && (
-            <Star className="w-3 h-3 text-amber-500 flex-shrink-0 fill-amber-500" aria-label={labels.default} />
+            <Star className="w-3 h-3 flex-shrink-0 fill-current text-muted-foreground" aria-label={labels.default} />
           )}
         </div>
         {text.subtitle && (
@@ -410,7 +410,7 @@ function AccountRow({
         )}
         {showServer && (
           <div className="flex items-center gap-1 mt-0.5" data-testid="account-server">
-            {account.hasError && <AlertCircle className="w-3 h-3 text-destructive" />}
+            {account.hasError && <AlertTriangle className="w-3 h-3 text-destructive" />}
             <span className="text-xs text-muted-foreground truncate">
               {hostnameOf(account.serverUrl)}
             </span>

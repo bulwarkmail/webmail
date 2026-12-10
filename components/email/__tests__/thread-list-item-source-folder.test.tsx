@@ -182,10 +182,14 @@ describe('ThreadListItem sender line in a narrow list', () => {
     expect(dots(container)).toBe(2);
   });
 
-  it('turns a tag into a dot next to the folder chip', () => {
+  it('names a tag in front of the subject when the folder chip fills the sender line', () => {
     useEmailStore.setState({ searchQuery: 'invoice', searchMailboxId: '' });
     const { container } = renderIn(display, tagged({ '$label:red': true }));
-    expect(dots(container)).toBe(1);
+    expect(dots(container)).toBe(0);
+    const tag = screen.getByText('Red');
+    const subjectLine = screen.getByText('Invoice').closest('div')!;
+    expect(subjectLine.contains(tag)).toBe(true);
+    expect(subjectLine.contains(screen.getByTitle('Archive'))).toBe(false);
   });
 
   it('keeps the names while the list has room', () => {

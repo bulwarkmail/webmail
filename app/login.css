@@ -162,6 +162,21 @@ html[data-login-bg] .login-footer:empty {
   display: none;
 }
 
+/*
+ * A footer with nothing but the accessibility link, which is only there
+ * where the window is too narrow for the button in its corner (below md).
+ */
+@media (min-width: 48rem) {
+  .login-footer[data-narrow-only] {
+    display: none;
+  }
+
+  html[data-login-bg] .login-card:has(+ .login-footer[data-narrow-only]) {
+    border-end-start-radius: var(--radius-lg, 0.5rem);
+    border-end-end-radius: var(--radius-lg, 0.5rem);
+  }
+}
+
 @media (min-width: 64rem) {
   html[data-login-layout="split"] .login-stage {
     flex-direction: row;

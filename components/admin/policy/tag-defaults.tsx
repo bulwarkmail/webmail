@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/admin/badge';
@@ -264,7 +264,7 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
                     onClick={() => update(rows.filter((r) => r.key !== row.key))}
                     className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {error && <p id={errorId} className="mt-1 text-xs text-destructive">{error}</p>}

@@ -50,19 +50,7 @@
     "or": "vagy",
     "sign_in_sso": "Bejelentkezés SSO-val",
     "add_account_title": "Fiók hozzáadása",
-    "add_account_subtitle": "Bejelentkezés másik fiókkal",
     "subtitle": "Jelentkezzen be a fiókjába",
-    "version": {
-      "details": "Verzió részletei",
-      "version_line": "Verzió: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Legújabb: {value}",
-      "copy": "Verzióadatok másolása",
-      "security_update": "Biztonsági frissítés érhető el",
-      "unsupported": "Ez a verzió már nem támogatott",
-      "new_version": "Új verzió érhető el",
-      "release_notes": "Kiadási megjegyzések"
-    },
     "cancel": "Mégse",
     "website": "Weboldal",
     "imprint": "Impresszum",
@@ -357,8 +345,6 @@
     "show_popular": "Népszerű",
     "show_all": "Összes",
     "no_icons_found": "Nem található ikon",
-    "inline_badge": "Beágyazott",
-    "tab_badge": "Lap",
     "show_on_mobile": "Megjelenítés mobilon"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} beszélgetés",
     "no_conversations": "Nincs beszélgetés",
     "loading_more": "További e-mailek betöltése...",
-    "no_more_emails": "Nincs több betölthető e-mail",
     "batch_actions": {
       "select": "E-mailek kijelölése",
       "select_row": "{sender} kijelölése: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Minden kész",
       "body": "A(z) {appName} be van állítva és használatra kész.",
       "admin_sign_in": "Bejelentkezés az adminisztrációs felületre",
-      "webmail_login": "A webmail bejelentkezés megnyitása",
-      "redirecting": "Átirányítás az adminisztrációs felületre…"
+      "open_admin": "Az adminisztrációs felület megnyitása",
+      "webmail_login": "A webmail bejelentkezés megnyitása"
     },
     "already": {
       "title": "A beállítás már befejeződött",
@@ -3932,7 +3917,7 @@
       "continue_http": "Folytatás HTTP-n"
     },
     "errors": {
-      "token_expired": "Ez a beállítási token már nem érvényes. Indítsa újra a konténert, hogy a naplóban újat kapjon.",
+      "token_expired": "Ez a token nem egyezik. Másolja ki újra a konténer naplójából, a \"Token:\" kezdetű sorból. Egy token egy óráig érvényes; utána indítsa újra a konténert egy újért.",
       "session_expired": "A beállítási munkamenet lejárt. A folytatáshoz illessze be újra a beállítási tokent.",
       "token_required": "A folytatáshoz illessze be a konténer naplójában látható beállítási tokent.",
       "already_finished": "A beállítás már befejeződött. A bejelentkezéshez töltse újra az oldalt.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "A szerver válaszol, de nem tűnik JMAP-végpontnak.",
       "probe_invalid": "Ez az URL érvénytelen. http:// vagy https:// előtaggal kell kezdődnie.",
       "probe_unreachable": "Nem sikerült csatlakozni ehhez a címhez. Ellenőrizze az URL-t, és hogy a szerver elérhető-e.",
+      "unreachable_dns": "A(z) {host} nem található. Ellenőrizze az írásmódot és a DNS-rekordot.",
+      "unreachable_refused": "A(z) {host} elutasította a kapcsolatot. Ellenőrizze a portot, és hogy fut-e a levelezőszerver.",
+      "unreachable_refused_local": "A(z) {host} címen semmi sem válaszol. Dockerben a localhost maga a Bulwark-konténer: használja a levelezőszerver gépnevét vagy szolgáltatásnevét.",
+      "unreachable_timeout": "A(z) {host} nem válaszolt 5 másodpercen belül. Ellenőrizze a címet, és hogy tűzfal nem blokkolja-e ezt a szervert.",
+      "unreachable_tls": "A(z) {host} TLS-tanúsítványa nem megbízható. Használjon nyilvános CA tanúsítványát, vagy adja meg saját CA-ját a NODE_EXTRA_CA_CERTS változóval.",
+      "unreachable_port": "A(z) {host} egy másik protokoll portja, például IMAP vagy SMTP. A JMAP HTTPS-en fut, általában a 443-as porton.",
+      "unreachable_redirect": "A(z) {host} egy másik gépre irányít át. Adja meg azt a címet, ahová átirányít.",
       "not_jmap_hint": "Ez előfordulhat, ha egy fordított proxy ugyanazon a tartományon külön irányítja a JMAP-ot. Egyébként általában rossz az URL.",
       "not_jmap_confirm": "Biztos vagyok benne, hogy az URL helyes, folytatás így is.",
       "http_title": "Ez az URL titkosítatlan HTTP-t használ.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Hagyja üresen a csak PKCE-t használó nyilvános ügyfeleknél.",
       "client_secret_placeholder": "Illessze be a titkot",
       "issuer": "OAuth-kibocsátó URL-je",
-      "issuer_hint": "Külső identitásszolgáltatókhoz (Keycloak, Authentik, Entra ID stb.)."
+      "issuer_hint": "Külső identitásszolgáltatókhoz (Keycloak, Authentik, Entra ID stb.).",
+      "redirect_uris": "Átirányítási URI-k",
+      "redirect_uris_hint": "Regisztrálja őket az identitásszolgáltatónál. A bejelentkezés a felhasználó nyelvéhez tartozót használja.",
+      "redirect_uris_show_all": "Mind a(z) {count} megjelenítése",
+      "copy": "Másolás",
+      "copy_uri": "{uri} másolása",
+      "copied": "Másolva",
+      "copy_failed": "A böngésző itt nem engedi a másolást. A cím ki van jelölve: nyomja meg a Ctrl+C-t."
     },
     "security": {
       "title": "Biztonság és munkamenetek",
@@ -5122,6 +5121,8 @@
       "description": "Leírás",
       "location": "Helyszín",
       "meeting_link": "Találkozó link",
+      "title_example": "Csapatebéd",
+      "location_example": "Központi iroda, 2-es terem",
       "start_date": "Kezdő dátum",
       "end_date": "Befejező dátum",
       "start_time": "Kezdő idő",
@@ -5180,11 +5181,10 @@
       "needs_action": "Művelet szükséges",
       "remove": "Eltávolítás",
       "edit": "Szerkesztés",
-      "email_placeholder": "E-mail cím hozzáadása vagy névjegy keresése",
+      "email_placeholder": "Név vagy e-mail-cím",
       "send_invitations": "Meghívók küldése a résztvevőknek",
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",
-      "respond_below": "Válaszolj az alábbi gombok segítségével",
       "rsvp_label": "Válaszod",
       "cancel_notification": "A résztvevők értesítést kapnak a lemondásról",
       "you_organizer": "Te vagy a szervező",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Megnyitás…",
     "unknown_title": "Ez a hivatkozás újabb, mint ez a {name}",
-    "unknown_body": "Olyasmit nyit meg, amit a(z) {version} verzió nem ismer. A(z) {name} frissítése megoldja.",
+    "unknown_body": "Olyasmit nyit meg, amit ez a verzió nem ismer. A(z) {name} frissítése megoldja.",
     "malformed_title": "Ez a hivatkozás nem egészen jó",
     "malformed_body": "{label} megnyitását kéri, de a(z) {param} paraméter hiányzik vagy hibás. Semmi sem nyílt meg.",
     "open_app": "{name} megnyitása"

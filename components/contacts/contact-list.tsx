@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, BookUser, Trash2, Users, Download, X, UserPlus, CheckSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, ArrowDownAZ, Loader2, FolderInput, Upload, Printer, Merge } from "@/components/icons";
+import { Search, BookUser, Trash2, Download, X, UserPlus, CheckSquare, MinusSquare, Square, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Loader2, FolderInput, Upload, Printer, Merge, UsersPlus, ArrowUpDown } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -577,7 +577,7 @@ export function ContactList({
             {/* Sort order (persisted setting, also on /settings/contacts) */}
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/50">
               <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                <ArrowDownAZ className="w-3.5 h-3.5" />
+                <ArrowUpDown className="w-3.5 h-3.5" />
                 {t("filters.sort_by")}
               </span>
               <ToggleChip
@@ -616,10 +616,11 @@ export function ContactList({
             }}
             className="p-1 rounded hover:bg-muted/50 transition-colors"
           >
+            {/* The bar only shows with a selection: all, or some (mixed). */}
             {allSelected ? (
               <CheckSquare className="w-4 h-4 text-primary" />
             ) : (
-              <Square className="w-4 h-4 text-muted-foreground" />
+              <MinusSquare className="w-4 h-4 text-primary" />
             )}
           </button>
           <span className="text-xs font-medium text-foreground whitespace-nowrap">
@@ -627,7 +628,7 @@ export function ContactList({
           </span>
           <div className="flex-1" />
           <Button variant="ghost" size="xs" onClick={onBulkAddToGroup} aria-label={t("bulk.add_to_group")} title={t("bulk.add_to_group")} className="shrink-0">
-            <Users className="w-3.5 h-3.5 @md:me-1" />
+            <UsersPlus className="w-3.5 h-3.5 @md:me-1" />
             <span className="hidden @md:inline">{t("bulk.add_to_group")}</span>
           </Button>
           {onMoveContacts && (

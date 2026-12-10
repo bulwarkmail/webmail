@@ -47,19 +47,7 @@
     "or": "אוֹ",
     "sign_in_sso": "היכנס באמצעות SSO",
     "add_account_title": "הוסף חשבון",
-    "add_account_subtitle": "היכנס עם חשבון אחר",
     "subtitle": "התחברו לחשבון שלכם",
-    "version": {
-      "details": "פרטי הגרסה",
-      "version_line": "גרסה: {value}",
-      "build_line": "בנייה: {value}",
-      "latest_line": "העדכנית ביותר: {value}",
-      "copy": "העתקת פרטי הגרסה",
-      "security_update": "יש עדכון אבטחה",
-      "unsupported": "הגרסה הזו כבר לא נתמכת",
-      "new_version": "יש גרסה חדשה",
-      "release_notes": "הערות שחרור"
-    },
     "cancel": "ביטול",
     "website": "אתר",
     "imprint": "פרטי מוציא לאור",
@@ -301,8 +289,6 @@
     "show_popular": "פּוֹפּוּלָרִי",
     "show_all": "כֹּל",
     "no_icons_found": "לא נמצאו אייקונים",
-    "inline_badge": "מוטבע",
-    "tab_badge": "כרטיסייה",
     "show_on_mobile": "הצג בנייד"
   },
   "email_list": {
@@ -355,7 +341,6 @@
     "conversations_count_simple": "שיחות{count}",
     "no_conversations": "אין שיחות",
     "loading_more": "טוען אימיילים נוספים...",
-    "no_more_emails": "אין יותר מיילים לטעינה",
     "batch_actions": {
       "select": "בחר אימיילים",
       "select_row": "בחירת {sender}: {subject}",
@@ -3863,8 +3848,8 @@
       "title": "הכול מוכן",
       "body": "{appName} מוגדר ומוכן לשימוש.",
       "admin_sign_in": "התחברות ללוח הניהול",
-      "webmail_login": "פתיחת ההתחברות לדואר הרשת",
-      "redirecting": "מעבירים אתכם ללוח הניהול…"
+      "open_admin": "פתיחת לוח הניהול",
+      "webmail_login": "פתיחת ההתחברות לדואר הרשת"
     },
     "already": {
       "title": "ההגדרה כבר הושלמה",
@@ -3877,7 +3862,7 @@
       "continue_http": "להמשיך דרך HTTP"
     },
     "errors": {
-      "token_expired": "אסימון ההגדרה הזה כבר אינו תקף. הפעילו מחדש את הקונטיינר כדי לקבל אסימון חדש מהיומנים.",
+      "token_expired": "האסימון הזה לא תואם. העתיקו אותו שוב מיומני הקונטיינר, מהשורה שמתחילה ב-\"Token:\". אסימון תקף לשעה; אחר כך הפעילו מחדש את הקונטיינר לקבלת אסימון חדש.",
       "session_expired": "הפעלת ההגדרה פגה. הדביקו שוב את אסימון ההגדרה כדי להמשיך.",
       "token_required": "הדביקו את אסימון ההגדרה שמופיע ביומני הקונטיינר כדי להמשיך.",
       "already_finished": "ההגדרה כבר הסתיימה. טענו מחדש כדי להתחבר.",
@@ -3906,6 +3891,13 @@
       "probe_not_jmap": "השרת עונה, אבל לא נראה כמו נקודת קצה של JMAP.",
       "probe_invalid": "כתובת ה-URL הזו אינה תקינה. היא צריכה להתחיל ב-http:// או ב-https://.",
       "probe_unreachable": "לא ניתן היה להתחבר לכתובת הזו. בדקו את כתובת ה-URL ושהשרת מחובר.",
+      "unreachable_dns": "לא נמצא {host}. בדקו את האיות ושרשומת ה-DNS קיימת.",
+      "unreachable_refused": "{host} דחה את החיבור. בדקו את הפורט ושיש שרת דואר פועל.",
+      "unreachable_refused_local": "שום דבר לא עונה ב-{host}. ב-Docker, localhost הוא קונטיינר Bulwark עצמו: השתמשו בשם המארח או בשם השירות של שרת הדואר.",
+      "unreachable_timeout": "{host} לא ענה תוך 5 שניות. בדקו את הכתובת ושאין חומת אש שחוסמת את השרת הזה.",
+      "unreachable_tls": "אישור ה-TLS של {host} אינו מהימן. השתמשו באישור מרשות אישורים ציבורית או הוסיפו רשות משלכם עם NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} הוא פורט של פרוטוקול אחר, כמו IMAP או SMTP. JMAP פועל על HTTPS, בדרך כלל בפורט 443.",
+      "unreachable_redirect": "{host} מפנה למארח אחר. הזינו את הכתובת שאליה הוא מפנה.",
       "not_jmap_hint": "זה יכול לקרות כששרת proxy הפוך מנתב את JMAP בנפרד באותו דומיין. אחרת, בדרך כלל כתובת ה-URL שגויה.",
       "not_jmap_confirm": "אני בטוח שכתובת ה-URL נכונה, להמשיך בכל זאת.",
       "http_title": "כתובת ה-URL הזו משתמשת ב-HTTP לא מוצפן.",
@@ -3945,7 +3937,14 @@
       "client_secret_hint": "השאירו ריק עבור לקוחות ציבוריים שמשתמשים ב-PKCE בלבד.",
       "client_secret_placeholder": "הדביקו את הסוד",
       "issuer": "כתובת URL של מנפיק OAuth",
-      "issuer_hint": "עבור ספקי זהות חיצוניים (Keycloak,‏ Authentik,‏ Entra ID ועוד)."
+      "issuer_hint": "עבור ספקי זהות חיצוניים (Keycloak,‏ Authentik,‏ Entra ID ועוד).",
+      "redirect_uris": "כתובות URI להפניה",
+      "redirect_uris_hint": "רשמו אותן אצל ספק הזהות. ההתחברות משתמשת בכתובת של שפת המשתמש.",
+      "redirect_uris_show_all": "הצגת כל {count}",
+      "copy": "העתקה",
+      "copy_uri": "העתקת {uri}",
+      "copied": "הועתק",
+      "copy_failed": "הדפדפן חוסם העתקה כאן. הכתובת מסומנת: הקישו Ctrl+C."
     },
     "security": {
       "title": "אבטחה והפעלות",
@@ -4982,6 +4981,8 @@
       "description": "תיאור",
       "location": "מיקום",
       "meeting_link": "קישור לפגישה",
+      "title_example": "ארוחת צהריים של הצוות",
+      "location_example": "המשרד הראשי, חדר 2",
       "start_date": "תאריך התחלה",
       "end_date": "תאריך סיום",
       "start_time": "שעת התחלה",
@@ -5039,11 +5040,10 @@
       "tentative": "טנטטיבי",
       "needs_action": "צריך פעולה",
       "remove": "הסר",
-      "email_placeholder": "הוסף כתובת אימייל או חפש אנשי קשר",
+      "email_placeholder": "שם או כתובת דוא\"ל",
       "send_invitations": "שלח הזמנות למשתתפים",
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",
-      "respond_below": "השב באמצעות הכפתורים למטה",
       "rsvp_label": "התגובה שלך",
       "cancel_notification": "המשתתפים יקבלו הודעה על הביטול",
       "you_organizer": "אתה המארגן",
@@ -7014,7 +7014,7 @@
   "connector_link": {
     "opening": "פותח…",
     "unknown_title": "הקישור הזה חדש יותר מ-{name} הזה",
-    "unknown_body": "הוא פותח משהו שגרסה {version} לא מכירה. עדכון של {name} אמור לפתור את זה.",
+    "unknown_body": "הוא פותח משהו שהגרסה הזו לא מכירה. עדכון של {name} אמור לפתור את זה.",
     "malformed_title": "הקישור הזה לא לגמרי תקין",
     "malformed_body": "הוא מבקש {label}, אבל הפרמטר {param} חסר או שגוי. לא נפתח דבר.",
     "open_app": "פתיחת {name}"

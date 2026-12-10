@@ -171,7 +171,7 @@ async function findRejectedEndpoint(
  * followed when it stays on the same host (an http -> https upgrade or a
  * path change); anything else is an error.
  */
-async function fetchDiscoveryDocument(url: string): Promise<Response> {
+export async function fetchDiscoveryDocument(url: string): Promise<Response> {
   const first = await fetch(url, { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'manual' });
   const status = typeof first.status === 'number' ? first.status : 200;
   if (status < 300 || status >= 400) return first;

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { BookUser, Building2, User, Users, Plus, Share2, Book, BookPlus, ChevronRight, ChevronDown, UserPlus, UsersRound, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical } from "@/components/icons";
+import { BookUser, Building2, User, Users, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { accountDisplayLabel } from "@/lib/account-utils";
@@ -249,9 +249,9 @@ export function ContactsSidebar({
           </IconButton>
           <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu}>
             <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { newMenu.closeContextMenu(); onCreateContact(); }} />
-            <ContextMenuItem icon={UsersRound} label={t("groups.create")} onClick={() => { newMenu.closeContextMenu(); onCreateGroup(); }} />
+            <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { newMenu.closeContextMenu(); onCreateGroup(); }} />
             {onCreateAddressBook && (
-              <ContextMenuItem icon={BookPlus} label={tx("new_address_book_menu")} onClick={() => { newMenu.closeContextMenu(); onCreateAddressBook(); }} />
+              <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { newMenu.closeContextMenu(); onCreateAddressBook(); }} />
             )}
             {onImport && (
               <>
@@ -357,7 +357,7 @@ export function ContactsSidebar({
                     {sharedGroups.map((sg) => (
                       <div key={`${group.key}-shared-${sg.label}`} className="mt-1">
                         <div className="px-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
-                          <Share2 className="w-3 h-3" />
+                          <Share className="w-3 h-3" />
                           {sg.label}
                         </div>
                         {sg.items.map((book) => (
@@ -401,7 +401,8 @@ export function ContactsSidebar({
                     e.stopPropagation();
                     router.push('/settings/contacts');
                   }}
-                  className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-150"
+                  // A mouse gets a 24px button so the header is as tall as Groups'.
+                  className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-150 pointer-fine:size-6 pointer-fine:-my-1"
                 >
                   <Settings className="text-muted-foreground" />
                 </IconButton>
@@ -460,7 +461,9 @@ export function ContactsSidebar({
           </div>
         )}
 
-        {/* Categories section (from contact keywords) */}
+        {/* Categories section (from contact keywords), only once a contact has
+            one: a lone "No category" row holding every contact says nothing. */}
+        {allKeywords.length > 0 && (
         <div className="mt-2">
           <button
             onClick={() => toggleSection("categories")}
@@ -514,6 +517,7 @@ export function ContactsSidebar({
             </>
           )}
         </div>
+        )}
 
         {/* Shared accounts with address books - only when not already split
             into per-account groups above (multi-account Pro mode). */}
@@ -529,7 +533,7 @@ export function ContactsSidebar({
                 ) : (
                   <ChevronDown className="w-3 h-3 text-muted-foreground" />
                 )}
-                <Share2 className="w-3 h-3 text-muted-foreground" />
+                <Share className="w-3 h-3 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground truncate">
                   {t("address_books.shared_prefix", { name: group.accountName })}
                 </span>
@@ -590,7 +594,7 @@ export function ContactsSidebar({
             )}
             {canRename && (
               <ContextMenuItem
-                icon={Pencil}
+                icon={CursorText}
                 label={t("address_books.rename")}
                 onClick={() => {
                   closeBookContextMenu();
@@ -600,7 +604,7 @@ export function ContactsSidebar({
             )}
             {canShare && (
               <ContextMenuItem
-                icon={Users}
+                icon={Share}
                 label={t("address_books.share")}
                 onClick={() => {
                   closeBookContextMenu();
@@ -644,7 +648,7 @@ export function ContactsSidebar({
         >
           {onRenameKeyword && (
             <ContextMenuItem
-              icon={Pencil}
+              icon={CursorText}
               label={t("rename_category")}
               onClick={() => {
                 const kw = keywordContextMenu.data!;
@@ -757,8 +761,9 @@ function SidebarRow({
       {...(onOpenMenu ? longPress.handlers : {})}
       onContextMenu={onContextMenu}
       className={cn(
-        // 32px rows, 44px on touch (R1).
-        "group w-full flex items-center ps-5 pe-1 text-sm transition-colors select-none min-h-8 pointer-coarse:min-h-11",
+        // 32px rows, 44px on touch (R1). With a mouse the ⋮ sits over the
+        // count, so rows keep the height and count column of All and Directory.
+        "group relative w-full flex items-center ps-5 pe-1 text-sm transition-colors select-none min-h-8 pointer-coarse:min-h-11",
         isActive ? "bg-accent text-accent-foreground font-medium" : "text-foreground hover:bg-muted",
         isDragOver && "bg-primary/20 ring-2 ring-primary/50",
       )}
@@ -779,14 +784,18 @@ function SidebarRow({
         {icon}
         <span className="truncate" title={label}>{label}</span>
         {extra}
-        <span className={cn("pe-2 text-xs text-muted-foreground tabular-nums", !extra && "ms-auto")}>{count}</span>
+        <span className={cn(
+          "pe-2 text-xs text-muted-foreground tabular-nums",
+          !extra && "ms-auto",
+          onOpenMenu && menuLabel && "pointer-fine:group-hover:invisible pointer-fine:group-has-[:focus-visible]:invisible",
+        )}>{count}</span>
       </button>
       {onOpenMenu && menuLabel && (
         <IconButton
           label={menuLabel}
           aria-haspopup="menu"
           onClick={(e) => onOpenMenu(e.currentTarget)}
-          className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="shrink-0 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-fine:absolute pointer-fine:end-1 pointer-fine:top-1/2 pointer-fine:-translate-y-1/2 pointer-fine:size-7"
         >
           <MoreVertical />
         </IconButton>

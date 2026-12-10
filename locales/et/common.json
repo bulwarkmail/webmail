@@ -50,19 +50,7 @@
     "or": "või",
     "sign_in_sso": "Logi sisse SSO-ga",
     "add_account_title": "Lisa konto",
-    "add_account_subtitle": "Logi sisse teise kontoga",
     "subtitle": "Logige oma kontole sisse",
-    "version": {
-      "details": "Versiooni üksikasjad",
-      "version_line": "Versioon: {value}",
-      "build_line": "Järk: {value}",
-      "latest_line": "Uusim: {value}",
-      "copy": "Kopeeri versiooniteave",
-      "security_update": "Saadaval on turvavärskendus",
-      "unsupported": "Seda versiooni enam ei toetata",
-      "new_version": "Saadaval on uus versioon",
-      "release_notes": "Väljalaskemärkmed"
-    },
     "cancel": "Tühista",
     "website": "Veebileht",
     "imprint": "Väljaandja andmed",
@@ -357,8 +345,6 @@
     "show_popular": "Populaarsed",
     "show_all": "Kõik",
     "no_icons_found": "Ikoone ei leitud",
-    "inline_badge": "Samas aknas",
-    "tab_badge": "Vahekaart",
     "show_on_mobile": "Näita mobiilis"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} vestlust",
     "no_conversations": "Vestlusi pole",
     "loading_more": "Laen rohkem kirju...",
-    "no_more_emails": "Rohkem kirju pole laadida",
     "batch_actions": {
       "select": "Vali kirjad",
       "select_row": "Vali {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Kõik on valmis",
       "body": "{appName} on seadistatud ja kasutusvalmis.",
       "admin_sign_in": "Logi sisse halduspaneeli",
-      "webmail_login": "Ava veebiposti sisselogimine",
-      "redirecting": "Suuname sind halduspaneeli…"
+      "open_admin": "Ava halduspaneel",
+      "webmail_login": "Ava veebiposti sisselogimine"
     },
     "already": {
       "title": "Seadistamine on juba lõpetatud",
@@ -3932,7 +3917,7 @@
       "continue_http": "Jätka HTTP kaudu"
     },
     "errors": {
-      "token_expired": "See seadistustõend ei kehti enam. Taaskäivita konteiner, et saada logidest uus.",
+      "token_expired": "See token ei sobi. Kopeerige see uuesti konteineri logidest, realt, mis algab \"Token:\". Token kehtib ühe tunni; pärast seda taaskäivitage konteiner, et saada uus.",
       "session_expired": "Seadistamise seanss aegus. Jätkamiseks kleebi seadistustõend uuesti.",
       "token_required": "Jätkamiseks kleebi konteineri logides näidatud seadistustõend.",
       "already_finished": "Seadistamine on juba lõpetatud. Sisselogimiseks laadi leht uuesti.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Server vastab, aga ei paista olevat JMAP-i otspunkt.",
       "probe_invalid": "See URL ei sobi. See peab algama http:// või https://.",
       "probe_unreachable": "Selle aadressiga ei õnnestunud ühenduda. Kontrolli URL-i ja seda, et server on võrgus.",
+      "unreachable_dns": "{host} ei leitud. Kontrollige kirjapilti ja DNS-kirje olemasolu.",
+      "unreachable_refused": "{host} keeldus ühendusest. Kontrollige porti ja et meiliserver töötab.",
+      "unreachable_refused_local": "Aadressil {host} ei vasta miski. Dockeris on localhost Bulwarki konteiner ise: kasutage meiliserveri hostinime või teenuse nime.",
+      "unreachable_timeout": "{host} ei vastanud 5 sekundi jooksul. Kontrollige aadressi ja et tulemüür seda serverit ei blokeeri.",
+      "unreachable_tls": "Hosti {host} TLS-sertifikaati ei usaldata. Kasutage avaliku CA sertifikaati või lisage oma CA muutujaga NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} on teise protokolli port, näiteks IMAP või SMTP. JMAP töötab üle HTTPS-i, tavaliselt pordil 443.",
+      "unreachable_redirect": "{host} suunab teisele hostile. Sisestage aadress, kuhu see suunab.",
       "not_jmap_hint": "See võib juhtuda, kui pöördpuhverserver suunab JMAP-i samal domeenil eraldi. Muidu on URL tavaliselt vale.",
       "not_jmap_confirm": "Olen kindel, et URL on õige, jätka ikkagi.",
       "http_title": "See URL kasutab krüpteerimata HTTP-d.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Jäta tühjaks avalike klientide puhul, mis kasutavad ainult PKCE-d.",
       "client_secret_placeholder": "Kleebi saladus",
       "issuer": "OAuth-i väljastaja URL",
-      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt)."
+      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt).",
+      "redirect_uris": "Ümbersuunamise URI-d",
+      "redirect_uris_hint": "Registreeri need oma identiteedipakkuja juures. Sisselogimine kasutab kasutaja keele oma.",
+      "redirect_uris_show_all": "Näita kõiki {count}",
+      "copy": "Kopeeri",
+      "copy_uri": "Kopeeri {uri}",
+      "copied": "Kopeeritud",
+      "copy_failed": "Brauser ei luba siin kopeerida. Aadress on valitud: vajuta Ctrl+C."
     },
     "security": {
       "title": "Turvalisus ja seansid",
@@ -5122,6 +5121,8 @@
       "description": "Kirjeldus",
       "location": "Asukoht",
       "meeting_link": "Koosoleku link",
+      "title_example": "Meeskonna lõuna",
+      "location_example": "Peakontor, ruum 2",
       "start_date": "Alguskuupäev",
       "end_date": "Lõpukuupäev",
       "start_time": "Algusaeg",
@@ -5180,11 +5181,10 @@
       "needs_action": "Vajab vastust",
       "remove": "Eemalda",
       "edit": "Muuda",
-      "email_placeholder": "Lisa e-posti aadress või otsi kontaktidest",
+      "email_placeholder": "Nimi või e-posti aadress",
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
-      "respond_below": "Vasta allolevate nuppudega",
       "rsvp_label": "Sinu vastus",
       "cancel_notification": "Osalejaid teavitatakse tühistamisest",
       "you_organizer": "Sina oled korraldaja",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Avamine…",
     "unknown_title": "See link on uuem kui see {name}",
-    "unknown_body": "See avab midagi, mida versioon {version} ei tunne. {name} värskendamine peaks selle lahendama.",
+    "unknown_body": "See avab midagi, mida see versioon ei tunne. {name} värskendamine peaks selle lahendama.",
     "malformed_title": "See link pole päris õige",
     "malformed_body": "See küsib {label}, kuid selle parameeter {param} puudub või on vigane. Midagi ei avatud.",
     "open_app": "Ava {name}"

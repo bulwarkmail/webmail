@@ -50,19 +50,7 @@
     "or": "o",
     "sign_in_sso": "Iniciar sesión con SSO",
     "add_account_title": "Agregar cuenta",
-    "add_account_subtitle": "Iniciar sesión con otra cuenta",
     "subtitle": "Inicia sesión en tu cuenta",
-    "version": {
-      "details": "Detalles de la versión",
-      "version_line": "Versión: {value}",
-      "build_line": "Compilación: {value}",
-      "latest_line": "Última: {value}",
-      "copy": "Copiar información de la versión",
-      "security_update": "Actualización de seguridad disponible",
-      "unsupported": "Esta versión ya no tiene soporte",
-      "new_version": "Nueva versión disponible",
-      "release_notes": "Notas de la versión"
-    },
     "cancel": "Cancelar",
     "website": "Sitio web",
     "imprint": "Aviso legal",
@@ -357,8 +345,6 @@
     "show_popular": "Populares",
     "show_all": "Todos",
     "no_icons_found": "No se encontraron iconos",
-    "inline_badge": "Integrado",
-    "tab_badge": "Pestaña",
     "show_on_mobile": "Mostrar en móvil"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} conversaciones",
     "no_conversations": "Sin conversaciones",
     "loading_more": "Cargando más correos...",
-    "no_more_emails": "No hay más correos para cargar",
     "batch_actions": {
       "select": "Seleccionar correos",
       "select_row": "Seleccionar {sender}: {subject}",
@@ -683,7 +668,7 @@
         "fail": "DMARC Fallido",
         "none": "Sin DMARC"
       },
-      "spam_score": "Puntuación de Spam",
+      "spam_score": "Puntuación de spam",
       "tooltip_spf": "Sender Policy Framework: verifica que el servidor de envío esté autorizado a enviar correo en nombre del dominio",
       "tooltip_dkim": "DomainKeys Identified Mail: confirma mediante una firma criptográfica que el correo no se alteró durante el transporte",
       "tooltip_dmarc": "Domain-based Message Authentication, Reporting & Conformance: garantiza que SPF y DKIM se alineen con el dominio del remitente y establece una política para los fallos",
@@ -3918,8 +3903,8 @@
       "title": "Todo listo",
       "body": "{appName} está configurado y listo para usar.",
       "admin_sign_in": "Iniciar sesión en el panel de administración",
-      "webmail_login": "Abrir el inicio de sesión del webmail",
-      "redirecting": "Te llevamos al panel de administración…"
+      "open_admin": "Abrir el panel de administración",
+      "webmail_login": "Abrir el inicio de sesión del webmail"
     },
     "already": {
       "title": "La configuración ya está completa",
@@ -3932,7 +3917,7 @@
       "continue_http": "Continuar por HTTP"
     },
     "errors": {
-      "token_expired": "Ese token de configuración ya no es válido. Reinicia el contenedor para obtener uno nuevo en los registros.",
+      "token_expired": "Ese token no coincide. Cópielo de nuevo de los registros del contenedor, de la línea que empieza por \"Token:\". Un token dura una hora; después, reinicie el contenedor para obtener uno nuevo.",
       "session_expired": "Tu sesión de configuración ha caducado. Pega de nuevo el token de configuración para continuar.",
       "token_required": "Pega el token de configuración que aparece en los registros del contenedor para continuar.",
       "already_finished": "La configuración ya ha terminado. Recarga para iniciar sesión.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Hemos llegado al servidor, pero no parece un punto de acceso JMAP.",
       "probe_invalid": "Esa URL no es válida. Debe empezar por http:// o https://.",
       "probe_unreachable": "No se pudo conectar a esa dirección. Comprueba la URL y que el servidor esté en línea.",
+      "unreachable_dns": "No se encuentra {host}. Compruebe la ortografía y que exista su registro DNS.",
+      "unreachable_refused": "{host} rechazó la conexión. Compruebe el puerto y que el servidor de correo esté en marcha.",
+      "unreachable_refused_local": "Nada responde en {host}. En Docker, localhost es el propio contenedor de Bulwark: use el nombre de host o de servicio del servidor de correo.",
+      "unreachable_timeout": "{host} no respondió en 5 segundos. Compruebe la dirección y que ningún cortafuegos bloquee este servidor.",
+      "unreachable_tls": "El certificado TLS de {host} no es de confianza. Use un certificado de una CA pública o añada su propia CA con NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} es un puerto de otro protocolo, como IMAP o SMTP. JMAP funciona sobre HTTPS, normalmente en el puerto 443.",
+      "unreachable_redirect": "{host} redirige a otro host. Introduzca la dirección a la que redirige.",
       "not_jmap_hint": "Puede ocurrir cuando un proxy inverso enruta JMAP por separado en el mismo dominio. Si no, normalmente la URL es incorrecta.",
       "not_jmap_confirm": "Estoy seguro de que la URL es correcta, continuar de todos modos.",
       "http_title": "Esta URL usa HTTP sin cifrar.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Déjalo vacío para clientes públicos que solo usan PKCE.",
       "client_secret_placeholder": "Pega el secreto",
       "issuer": "URL del emisor OAuth",
-      "issuer_hint": "Para proveedores de identidad externos (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "Para proveedores de identidad externos (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "URI de redirección",
+      "redirect_uris_hint": "Regístralas en tu proveedor de identidad. El inicio de sesión usa la del idioma del usuario.",
+      "redirect_uris_show_all": "Mostrar las {count}",
+      "copy": "Copiar",
+      "copy_uri": "Copiar {uri}",
+      "copied": "Copiado",
+      "copy_failed": "El navegador no permite copiar aquí. La dirección está seleccionada: pulsa Ctrl+C."
     },
     "security": {
       "title": "Seguridad y sesiones",
@@ -4305,7 +4304,7 @@
     "or": "o",
     "sections": {
       "navigation": "Navegación",
-      "actions": "Acciones de Correo",
+      "actions": "Acciones de correo",
       "global": "Global",
       "threads": "Conversaciones",
       "composer": "Redacción"
@@ -5122,6 +5121,8 @@
       "description": "Descripción",
       "location": "Ubicación",
       "meeting_link": "Enlace de reunión",
+      "title_example": "Comida de equipo",
+      "location_example": "Oficina central, sala 2",
       "start_date": "Fecha de inicio",
       "end_date": "Fecha de fin",
       "start_time": "Hora de inicio",
@@ -5180,11 +5181,10 @@
       "needs_action": "Pendiente de respuesta",
       "remove": "Eliminar",
       "edit": "Editar",
-      "email_placeholder": "Añadir dirección de correo o buscar contactos",
+      "email_placeholder": "Nombre o dirección de correo",
       "send_invitations": "Enviar invitaciones a los participantes",
       "status_summary": "{accepted} aceptado(s), {pending} pendiente(s)",
       "invited_by": "Invitación de {name}",
-      "respond_below": "Responde con los botones de abajo",
       "rsvp_label": "Tu respuesta",
       "cancel_notification": "Se notificará a los participantes de la cancelación",
       "you_organizer": "Eres el organizador",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Abriendo…",
     "unknown_title": "Este enlace es más reciente que este {name}",
-    "unknown_body": "Abre algo que la versión {version} no conoce. Actualizar {name} debería solucionarlo.",
+    "unknown_body": "Abre algo que esta versión no conoce. Actualizar {name} debería solucionarlo.",
     "malformed_title": "Este enlace no es del todo correcto",
     "malformed_body": "Pide {label}, pero su parámetro {param} falta o no es válido. No se ha abierto nada.",
     "open_app": "Abrir {name}"

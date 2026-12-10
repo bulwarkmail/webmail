@@ -50,19 +50,7 @@
     "or": "of",
     "sign_in_sso": "Inloggen met SSO",
     "add_account_title": "Account toevoegen",
-    "add_account_subtitle": "Inloggen met een ander account",
     "subtitle": "Meld je aan bij je account",
-    "version": {
-      "details": "Versiedetails",
-      "version_line": "Versie: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Nieuwste: {value}",
-      "copy": "Versie-informatie kopiëren",
-      "security_update": "Beveiligingsupdate beschikbaar",
-      "unsupported": "Deze versie wordt niet meer ondersteund",
-      "new_version": "Nieuwe versie beschikbaar",
-      "release_notes": "Releaseopmerkingen"
-    },
     "cancel": "Annuleren",
     "website": "Website",
     "imprint": "Colofon",
@@ -357,8 +345,6 @@
     "show_popular": "Populair",
     "show_all": "Alle",
     "no_icons_found": "Geen pictogrammen gevonden",
-    "inline_badge": "Ingesloten",
-    "tab_badge": "Tabblad",
     "show_on_mobile": "Weergeven op mobiel"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} gesprekken",
     "no_conversations": "Geen gesprekken",
     "loading_more": "Meer e-mails laden...",
-    "no_more_emails": "Geen e-mails meer om te laden",
     "batch_actions": {
       "select": "E-mails selecteren",
       "select_row": "{sender} selecteren: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Alles is klaar",
       "body": "{appName} is ingesteld en klaar voor gebruik.",
       "admin_sign_in": "Aanmelden bij het beheerdashboard",
-      "webmail_login": "De webmailaanmelding openen",
-      "redirecting": "Je gaat naar het beheerdashboard…"
+      "open_admin": "Beheerdashboard openen",
+      "webmail_login": "De webmailaanmelding openen"
     },
     "already": {
       "title": "De installatie is al voltooid",
@@ -3932,7 +3917,7 @@
       "continue_http": "Doorgaan via HTTP"
     },
     "errors": {
-      "token_expired": "Dit installatietoken is niet meer geldig. Start de container opnieuw om een nieuw token uit de logboeken te halen.",
+      "token_expired": "Dit token klopt niet. Kopieer het opnieuw uit de containerlogs, van de regel die begint met \"Token:\". Een token geldt een uur; daarna herstart je de container voor een nieuw token.",
       "session_expired": "Je installatiesessie is verlopen. Plak het installatietoken opnieuw om verder te gaan.",
       "token_required": "Plak het installatietoken uit de containerlogboeken om verder te gaan.",
       "already_finished": "De installatie is al voltooid. Laad de pagina opnieuw om je aan te melden.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "De server is bereikbaar, maar lijkt geen JMAP-eindpunt te zijn.",
       "probe_invalid": "Deze URL is ongeldig. Hij moet beginnen met http:// of https://.",
       "probe_unreachable": "Kan geen verbinding maken met dit adres. Controleer de URL en of de server online is.",
+      "unreachable_dns": "{host} is niet gevonden. Controleer de spelling en of het DNS-record bestaat.",
+      "unreachable_refused": "{host} weigerde de verbinding. Controleer de poort en of de mailserver draait.",
+      "unreachable_refused_local": "Niets antwoordt op {host}. In Docker is localhost de Bulwark-container zelf: gebruik de hostnaam of servicenaam van de mailserver.",
+      "unreachable_timeout": "{host} antwoordde niet binnen 5 seconden. Controleer het adres en of een firewall deze server blokkeert.",
+      "unreachable_tls": "Het TLS-certificaat van {host} wordt niet vertrouwd. Gebruik een certificaat van een publieke CA of voeg je eigen CA toe met NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} is een poort voor een ander protocol, zoals IMAP of SMTP. JMAP werkt via HTTPS, meestal op poort 443.",
+      "unreachable_redirect": "{host} stuurt door naar een andere host. Vul het adres in waarnaar wordt doorgestuurd.",
       "not_jmap_hint": "Dit kan gebeuren als een reverse proxy JMAP apart routeert op hetzelfde domein. Anders is de URL meestal onjuist.",
       "not_jmap_confirm": "Ik weet zeker dat dit de juiste URL is, toch doorgaan.",
       "http_title": "Deze URL gebruikt onversleuteld HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Laat leeg voor openbare clients die alleen PKCE gebruiken.",
       "client_secret_placeholder": "Plak het geheim",
       "issuer": "URL van de OAuth-uitgever",
-      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.)."
+      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.).",
+      "redirect_uris": "Omleidings-URI's",
+      "redirect_uris_hint": "Registreer ze bij je identiteitsprovider. Aanmelden gebruikt die voor de taal van de gebruiker.",
+      "redirect_uris_show_all": "Alle {count} tonen",
+      "copy": "Kopiëren",
+      "copy_uri": "{uri} kopiëren",
+      "copied": "Gekopieerd",
+      "copy_failed": "De browser staat kopiëren hier niet toe. Het adres is geselecteerd: druk op Ctrl+C."
     },
     "security": {
       "title": "Beveiliging en sessies",
@@ -5122,6 +5121,8 @@
       "description": "Beschrijving",
       "location": "Locatie",
       "meeting_link": "Vergaderlink",
+      "title_example": "Teamlunch",
+      "location_example": "Hoofdkantoor, zaal 2",
       "start_date": "Startdatum",
       "end_date": "Einddatum",
       "start_time": "Starttijd",
@@ -5180,11 +5181,10 @@
       "needs_action": "Reactie vereist",
       "remove": "Verwijderen",
       "edit": "Bewerken",
-      "email_placeholder": "E-mailadres toevoegen of contacten zoeken",
+      "email_placeholder": "Naam of e-mailadres",
       "send_invitations": "Uitnodigingen sturen naar deelnemers",
       "status_summary": "{accepted} geaccepteerd, {pending} in afwachting",
       "invited_by": "Uitnodiging van {name}",
-      "respond_below": "Reageer met de knoppen hieronder",
       "rsvp_label": "Uw reactie",
       "cancel_notification": "Deelnemers worden op de hoogte gebracht van de annulering",
       "you_organizer": "Je bent de organisator",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Openen…",
     "unknown_title": "Deze link is nieuwer dan deze {name}",
-    "unknown_body": "Hij opent iets wat versie {version} niet kent. Bijwerken van {name} zou dat moeten oplossen.",
+    "unknown_body": "Hij opent iets wat deze versie niet kent. Bijwerken van {name} zou dat moeten oplossen.",
     "malformed_title": "Deze link klopt niet helemaal",
     "malformed_body": "Hij vraagt om {label}, maar de parameter {param} ontbreekt of is ongeldig. Er is niets geopend.",
     "open_app": "{name} openen"

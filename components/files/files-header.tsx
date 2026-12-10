@@ -4,8 +4,8 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Menu, ChevronRight, Search, X, ArrowUpDown, LayoutGrid, LayoutList,
-  PanelRight, Download, Trash2, Scissors, Copy, Pencil, Share2, Clipboard,
-  MoreHorizontal, FolderOpen, Folder, ArrowUp, ArrowDown, RefreshCw, RotateCcw, FolderInput,
+  PanelRight, Download, Trash2, Scissors, Copy, Clipboard,
+  MoreHorizontal, FolderOpen, Folder, RefreshCw, RotateCcw, FolderInput, TrashX, Share, CursorText, SortAscending, SortDescending, Info,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -210,10 +210,15 @@ export function FilesHeader({
   if (selection) {
     return (
       <div role="toolbar" aria-label={t("selection_actions")} className={cn(headerClass, "bg-accent/40")}>
-        {/* Where you are stays, so another folder is a click away while something is ticked (pim-p3-11). */}
+        {/* Where you are stays, so another folder is a click away while something is ticked (pim-p3-11).
+            A phone has room for the count and the actions only: the path would
+            shrink to its first letter, so the folder button alone stays there. */}
         {treeButton}
+        {!narrow && (<>
         <nav aria-label={t("breadcrumbs")} className="min-w-0 shrink max-w-[40%] me-1" data-testid="selection-breadcrumbs">
-          <ol className="flex items-center text-sm min-w-0">
+          {/* One crumb here: it shrinks fully (a last crumb's 0.25 shrink left it
+              running under the clear button on a phone). */}
+          <ol className="flex items-center text-sm min-w-0 [&>li]:!shrink">
             {crumbs.length > 1 && (
               <li className="flex items-center shrink-0">
                 <button
@@ -231,7 +236,8 @@ export function FilesHeader({
           </ol>
         </nav>
         <div className="h-5 w-px bg-border shrink-0 me-1" aria-hidden="true" />
-        <IconButton label={t("clear_selection")} onClick={selection.onClear}>
+        </>)}
+        <IconButton label={t("clear_selection")} onClick={selection.onClear} className="shrink-0">
           <X />
         </IconButton>
         <span className="text-sm font-medium me-2 whitespace-nowrap" aria-live="polite">
@@ -255,16 +261,18 @@ export function FilesHeader({
             <ToolButton icon={Download} label={t("download")} onClick={selection.onDownload} compact />
           )}
           {selection.canShare && (
-            <ToolButton icon={Share2} label={tMenu("files_share_button")} onClick={selection.onShare} compact />
+            <ToolButton icon={Share} label={tMenu("files_share_button")} onClick={selection.onShare} compact />
           )}
           {selection.canRename && (
-            <ToolButton icon={Pencil} label={t("rename")} onClick={selection.onRename} compact />
+            <ToolButton icon={CursorText} label={t("rename")} onClick={selection.onRename} compact />
           )}
           {selection.onMoveTo && (
             <ToolButton icon={FolderInput} label={t("move_to")} onClick={selection.onMoveTo} compact />
           )}
-          <ToolButton icon={Scissors} label={t("cut")} onClick={selection.onCut} compact />
-          <ToolButton icon={Copy} label={t("copy")} onClick={selection.onCopy} compact />
+          {/* On a phone Cut and Copy stay in the ⋮ menu (Move to does the job
+              there), so the row fits without an icon cut at its edge. */}
+          {!narrow && <ToolButton icon={Scissors} label={t("cut")} onClick={selection.onCut} compact />}
+          {!narrow && <ToolButton icon={Copy} label={t("copy")} onClick={selection.onCopy} compact />}
           {!compact && <ToolButton icon={Trash2} label={t("delete")} onClick={selection.onDelete} compact destructive />}
           {!compact && <SelectionPluginActions files={selection.pluginFiles} mimeType={selection.pluginMimeType} />}
           </>
@@ -363,7 +371,7 @@ export function FilesHeader({
               disabled={emptyTrash.disabled}
               title={t("empty_trash")}
             >
-              <Trash2 className="w-4 h-4" />
+              <TrashX className="w-4 h-4" />
               <span className={cn(compact && "sr-only")}>{t("empty_trash")}</span>
             </Button>
           )}
@@ -448,13 +456,13 @@ export function FilesHeader({
         ))}
         <ContextMenuSeparator />
         <SortItem
-          icon={ArrowUp}
+          icon={SortAscending}
           label={t("settings_ascending")}
           checked={sortDir === "asc"}
           onClick={() => { onSortChange(sortKey, "asc"); sortMenu.closeContextMenu(); }}
         />
         <SortItem
-          icon={ArrowDown}
+          icon={SortDescending}
           label={t("settings_descending")}
           checked={sortDir === "desc"}
           onClick={() => { onSortChange(sortKey, "desc"); sortMenu.closeContextMenu(); }}
@@ -491,7 +499,7 @@ function ToolButton({ icon: Icon, label, onClick, compact, destructive }: {
 function DetailsToggle({ showDetails, onToggle, label }: { showDetails: boolean; onToggle: () => void; label: string }) {
   return (
     <ToolbarButton label={label} active={showDetails} onClick={onToggle} aria-pressed={showDetails}>
-      <PanelRight />
+      <Info />
     </ToolbarButton>
   );
 }

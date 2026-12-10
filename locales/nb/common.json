@@ -50,19 +50,7 @@
     "or": "eller",
     "sign_in_sso": "Logg på med SSO",
     "add_account_title": "Legg til konto",
-    "add_account_subtitle": "Logg på med en annen konto",
     "subtitle": "Logg på kontoen din",
-    "version": {
-      "details": "Versjonsdetaljer",
-      "version_line": "Versjon: {value}",
-      "build_line": "Bygg: {value}",
-      "latest_line": "Nyeste: {value}",
-      "copy": "Kopier versjonsinformasjon",
-      "security_update": "Sikkerhetsoppdatering tilgjengelig",
-      "unsupported": "Versjonen støttes ikke lenger",
-      "new_version": "Ny versjon tilgjengelig",
-      "release_notes": "Utgivelsesnotater"
-    },
     "cancel": "Avbryt",
     "website": "Nettsted",
     "imprint": "Juridisk informasjon",
@@ -357,8 +345,6 @@
     "show_popular": "Populære",
     "show_all": "Alle",
     "no_icons_found": "Ingen ikoner funnet",
-    "inline_badge": "Sidefelt",
-    "tab_badge": "Fane",
     "show_on_mobile": "Vis på mobil"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} samtaler",
     "no_conversations": "Ingen samtaler",
     "loading_more": "Laster inn flere e-poster...",
-    "no_more_emails": "Ingen flere e-poster å laste inn",
     "batch_actions": {
       "select": "Velg e-poster",
       "select_row": "Velg {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Alt er klart",
       "body": "{appName} er satt opp og klar til bruk.",
       "admin_sign_in": "Logg på administrasjonspanelet",
-      "webmail_login": "Åpne pålogging til webmail",
-      "redirecting": "Du sendes til administrasjonspanelet…"
+      "open_admin": "Åpne administrasjonspanelet",
+      "webmail_login": "Åpne pålogging til webmail"
     },
     "already": {
       "title": "Oppsettet er allerede fullført",
@@ -3932,7 +3917,7 @@
       "continue_http": "Fortsett over HTTP"
     },
     "errors": {
-      "token_expired": "Oppsettstokenet er ikke lenger gyldig. Start containeren på nytt for å få et nytt fra loggen.",
+      "token_expired": "Det tokenet stemmer ikke. Kopier det på nytt fra containerloggene, fra linjen som starter med \"Token:\". Et token varer én time; etter det må du starte containeren på nytt for å få et nytt.",
       "session_expired": "Oppsettsøkten er utløpt. Lim inn oppsettstokenet på nytt for å fortsette.",
       "token_required": "Lim inn oppsettstokenet fra containerloggen for å fortsette.",
       "already_finished": "Oppsettet er allerede fullført. Last inn siden på nytt for å logge på.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Serveren svarer, men ser ikke ut som et JMAP-endepunkt.",
       "probe_invalid": "URL-en er ugyldig. Den må begynne med http:// eller https://.",
       "probe_unreachable": "Kunne ikke koble til adressen. Sjekk URL-en og at serveren er tilgjengelig.",
+      "unreachable_dns": "Fant ikke {host}. Sjekk stavemåten og at DNS-oppføringen finnes.",
+      "unreachable_refused": "{host} avviste tilkoblingen. Sjekk porten og at e-postserveren kjører.",
+      "unreachable_refused_local": "Ingenting svarer på {host}. I Docker er localhost selve Bulwark-containeren: bruk e-postserverens vertsnavn eller tjenestenavn.",
+      "unreachable_timeout": "{host} svarte ikke innen 5 sekunder. Sjekk adressen og at ingen brannmur blokkerer denne serveren.",
+      "unreachable_tls": "TLS-sertifikatet til {host} er ikke klarert. Bruk et sertifikat fra en offentlig CA, eller legg til din egen CA med NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} er en port for en annen protokoll, som IMAP eller SMTP. JMAP går over HTTPS, vanligvis på port 443.",
+      "unreachable_redirect": "{host} videresender til en annen vert. Skriv inn adressen det videresendes til.",
       "not_jmap_hint": "Dette kan skje når en omvendt proxy ruter JMAP separat på samme domene. Ellers er URL-en som regel feil.",
       "not_jmap_confirm": "Jeg er sikker på at URL-en er riktig, fortsett likevel.",
       "http_title": "Denne URL-en bruker ukryptert HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "La stå tomt for offentlige klienter som bare bruker PKCE.",
       "client_secret_placeholder": "Lim inn hemmeligheten",
       "issuer": "URL til OAuth-utsteder",
-      "issuer_hint": "For eksterne identitetsleverandører (Keycloak, Authentik, Entra ID osv.)."
+      "issuer_hint": "For eksterne identitetsleverandører (Keycloak, Authentik, Entra ID osv.).",
+      "redirect_uris": "Omdirigerings-URI-er",
+      "redirect_uris_hint": "Registrer dem hos identitetsleverandøren. Innloggingen bruker den for brukerens språk.",
+      "redirect_uris_show_all": "Vis alle {count}",
+      "copy": "Kopier",
+      "copy_uri": "Kopier {uri}",
+      "copied": "Kopiert",
+      "copy_failed": "Nettleseren tillater ikke kopiering her. Adressen er merket: trykk Ctrl+C."
     },
     "security": {
       "title": "Sikkerhet og økter",
@@ -5122,6 +5121,8 @@
       "description": "Beskrivelse",
       "location": "Sted",
       "meeting_link": "Møtelenke",
+      "title_example": "Teamlunsj",
+      "location_example": "Hovedkontoret, rom 2",
       "start_date": "Startdato",
       "end_date": "Sluttdato",
       "start_time": "Starttid",
@@ -5180,11 +5181,10 @@
       "needs_action": "Har ikke svart",
       "remove": "Fjern",
       "edit": "Rediger",
-      "email_placeholder": "Legg til e-postadresse eller søk etter kontakter",
+      "email_placeholder": "Navn eller e-postadresse",
       "send_invitations": "Send invitasjoner til deltakerne",
       "status_summary": "{accepted} har godtatt, {pending} har ikke svart",
       "invited_by": "Invitasjon fra {name}",
-      "respond_below": "Bruk knappene nedenfor til å svare",
       "rsvp_label": "Ditt svar",
       "cancel_notification": "Deltakerne blir varslet om avlysningen",
       "you_organizer": "Du er arrangøren",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Åpner…",
     "unknown_title": "Denne lenken er nyere enn denne {name}",
-    "unknown_body": "Den åpner noe versjon {version} ikke kjenner til. En oppdatering av {name} bør løse det.",
+    "unknown_body": "Den åpner noe denne versjonen ikke kjenner til. En oppdatering av {name} bør løse det.",
     "malformed_title": "Denne lenken er ikke helt riktig",
     "malformed_body": "Den ber om {label}, men parameteren {param} mangler eller er ugyldig. Ingenting ble åpnet.",
     "open_app": "Åpne {name}"

@@ -19,6 +19,8 @@ interface SearchFilterPanelProps {
   onDone: () => void;
   /** The folder picker, shared with Mountain View's form. */
   folderSelect?: ReactNode;
+  /** Buttons at the start of the Search row (Save search). */
+  footerStart?: ReactNode;
 }
 
 const DATE_PRESETS = [
@@ -64,7 +66,7 @@ function sizePresetOf(filters: SearchFilters): string {
  * one behind them. Changes run the search as they are made, so the list
  * behind already shows the result when Search closes the panel.
  */
-export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folderSelect }: SearchFilterPanelProps) {
+export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folderSelect, footerStart }: SearchFilterPanelProps) {
   const t = useTranslations("advanced_search");
   const id = useId();
   // "Custom" with nothing typed yet has no value to tell it from "Any".
@@ -235,7 +237,8 @@ export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folde
         {folderSelect && row("folder", t("search_in"), folderSelect)}
       </div>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {footerStart && <div className="me-auto flex flex-wrap items-center gap-2">{footerStart}</div>}
         {count > 0 && (
           <Button
             type="button"

@@ -6,7 +6,7 @@ import type { ContactCard, Email } from "@/lib/jmap/types";
 import type { EmailReadView } from "@/lib/plugin-types";
 import { cn, formatDateTime, formatFileSize } from "@/lib/utils";
 import { getSecurityStatus, getSenderVerification, isImportedMessage, type extractListHeaders } from "@/lib/email-headers";
-import { AlertTriangle, Brain, Check, ChevronDown, ChevronUp, Minus, Shield, ShieldAlert, X } from "@/components/icons";
+import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
@@ -281,38 +281,36 @@ function Row({ label, children, mono }: { label: string; children: React.ReactNo
   );
 }
 
-/** One authentication result (SPF, DKIM, DMARC, iprev), coloured by how it came out. */
+/** One row of the sign-in results list: mark, check name, result and detail. */
+function AuthRow({ icon, name, value, extra, tooltip }: { icon: React.ReactNode; name: string; value: React.ReactNode; extra?: React.ReactNode; tooltip?: string }) {
+  return (
+    <li className={cn("contents", tooltip && "[&>*]:cursor-help")} title={tooltip}>
+      <span aria-hidden="true">{icon}</span>
+      <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
+      <span className="whitespace-nowrap">{value}</span>
+      <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
+    </li>
+  );
+}
+
+/** One authentication result (SPF, DKIM, DMARC, iprev), marked by how it came out. */
 function AuthChip({ name, result, resultLabel, extra, tooltip }: { name: string; result?: string; resultLabel: string; extra?: React.ReactNode; tooltip?: string }) {
   if (!result) return null;
   const status = getSecurityStatus(result);
-  const Icon = status.icon === 'check' ? Check
-    : status.icon === 'x' ? X
+  const Icon = status.icon === 'check' ? CheckCircle
+    : status.icon === 'x' ? AlertTriangle
     : status.icon === 'alert' ? AlertTriangle
-    : Minus;
+    : CircleDashed;
+  // One plain row: the mark's shape (check, cross, warning, dash) and the
+  // result word say pass or fail, the colour only repeats it.
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs max-w-full min-w-0",
-        tooltip && "cursor-help",
-        status.icon === 'check' && "bg-green-500/[0.07] border-green-500/30",
-        status.icon === 'x' && "bg-red-500/[0.07] border-red-500/30",
-        status.icon === 'alert' && "bg-amber-500/[0.07] border-amber-500/30",
-        status.icon === 'minus' && "bg-muted/40 border-border",
-      )}
-      title={tooltip}
-    >
-      <Icon className={cn("w-3.5 h-3.5 flex-shrink-0", status.color)} />
-      <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
-      <span className={cn("text-[0.6875rem] whitespace-nowrap", status.color)}>
-        {resultLabel}
-      </span>
-      {extra && (
-        <>
-          <span className="text-muted-foreground">·</span>
-          <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
-        </>
-      )}
-    </span>
+    <AuthRow
+      icon={<Icon className={cn("w-4 h-4", status.color)} />}
+      name={name}
+      value={<span className={status.color}>{resultLabel}</span>}
+      extra={extra}
+      tooltip={tooltip}
+    />
   );
 }
 
@@ -328,7 +326,6 @@ export function MessageDetailsPanel({
   currentUserEmail,
   onViewContact,
   brandDomain,
-  attachments,
   listHeaders,
   pluginEmailView,
   hasPluginSection,
@@ -339,8 +336,6 @@ export function MessageDetailsPanel({
   currentUserEmail?: string;
   onViewContact?: ViewContact;
   brandDomain?: string;
-  /** The attachments the message shows, for their count and size. */
-  attachments: readonly { size?: number }[];
   listHeaders: ReturnType<typeof extractListHeaders> | null;
   pluginEmailView: EmailReadView | null;
   /** Whether a plugin offers a section of its own under the categories. */
@@ -388,12 +383,15 @@ export function MessageDetailsPanel({
     : '-';
   // A long date wraps over three lines in the narrow column: the short one
   // shows, the full one is on hover.
+  const shortDate = (iso: string) => formatDateTime(iso, timeFormat, { year: 'numeric', month: 'short', day: 'numeric' });
   const shownDate = (iso?: string) => iso
-    ? <time dateTime={iso} title={fullDate(iso)}>{formatDateTime(iso, timeFormat, { year: 'numeric', month: 'short', day: 'numeric' })}</time>
+    ? <time dateTime={iso} title={fullDate(iso)}>{shortDate(iso)}</time>
     : '-';
+  // Received in the same minute it was sent: one date says it all.
+  const receivedSameAsSent = !!email.sentAt && !!email.receivedAt
+    && shortDate(email.sentAt) === shortDate(email.receivedAt);
   // Only the receiving server's results, never an imported file's (#1740).
   const auth = isImportedMessage(email) ? undefined : email.authenticationResults;
-  const totalAttachmentSize = attachments.reduce((s, a) => s + (a.size || 0), 0);
   const topMimeType = email.bodyStructure?.type;
   const hasIdentifiers = !!(email.messageId || email.inReplyTo?.length || email.references?.length || email.threadId);
   const hasListInfo = !!(listHeaders?.listId || listHeaders?.listUnsubscribe || listHeaders?.listHelp || listHeaders?.listPost);
@@ -488,12 +486,14 @@ export function MessageDetailsPanel({
             {email.sentAt && (
               <Row label={t('details.sent')}>{shownDate(email.sentAt)}</Row>
             )}
-            <Row label={t('details.received')}>
-              {shownDate(email.receivedAt)}
-              {deliveryDeltaMs > 60000 && (
-                <span className="text-muted-foreground"> · {formatDelta(deliveryDeltaMs)} {t('details.delivery_time').toLowerCase()}</span>
-              )}
-            </Row>
+            {!receivedSameAsSent && (
+              <Row label={t('details.received')}>
+                {shownDate(email.receivedAt)}
+                {deliveryDeltaMs > 60000 && (
+                  <span className="text-muted-foreground"> · {formatDelta(deliveryDeltaMs)} {t('details.delivery_time').toLowerCase()}</span>
+                )}
+              </Row>
+            )}
           </dl>
           {categorySlot("recipients_routing")}
         </section>
@@ -501,7 +501,7 @@ export function MessageDetailsPanel({
         {hasAuthSection && (
           <section className="min-w-0">
             <SectionHeader>{t('details.authentication_security')}</SectionHeader>
-            <div className="flex flex-wrap gap-1.5" data-plugin-list-avoid="">
+            <ul className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm" data-plugin-list-avoid="">
               {auth?.spf && (() => {
                 // When multiple identities (HELO + MAIL FROM) were
                 // evaluated, list each result in the tooltip for full
@@ -533,40 +533,23 @@ export function MessageDetailsPanel({
               {auth?.iprev && (
                 <AuthChip name={t('details.iprev')} result={auth.iprev.result} resultLabel={translateAuthResult(auth.iprev.result)} extra={auth.iprev.ip} />
               )}
-              {email.spamScore !== undefined && (
-                <span className={cn(
-                  "inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs max-w-full min-w-0",
-                  email.spamScore > 5 ? "bg-red-500/[0.07] border-red-500/30" :
-                  email.spamScore > 2 ? "bg-amber-500/[0.07] border-amber-500/30" :
-                  "bg-green-500/[0.07] border-green-500/30",
-                )}>
-                  <Shield className={cn(
-                    "w-3.5 h-3.5",
-                    email.spamScore > 5 ? "text-red-700 dark:text-red-400" :
-                    email.spamScore > 2 ? "text-amber-700 dark:text-amber-400" :
-                    "text-green-700 dark:text-green-400",
-                  )} />
-                  <span className="font-medium text-foreground">{t('authentication.spam_score')}</span>
-                  <span className={cn(
-                    "text-[0.6875rem]",
-                    email.spamScore > 5 ? "text-red-700 dark:text-red-400" :
-                    email.spamScore > 2 ? "text-amber-700 dark:text-amber-400" :
-                    "text-green-700 dark:text-green-400",
-                  )}>
-                    {email.spamScore.toFixed(1)}
-                  </span>
-                  {email.spamStatus && (
-                    <>
-                      <span className="text-muted-foreground">·</span>
-                      <span className="text-muted-foreground truncate min-w-0" title={email.spamStatus}>{email.spamStatus}</span>
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
+              {email.spamScore !== undefined && (() => {
+                const spamColor = email.spamScore > 5 ? "text-red-700 dark:text-red-400" :
+                  email.spamScore > 2 ? "text-amber-700 dark:text-amber-400" :
+                  "text-green-700 dark:text-green-400";
+                return (
+                  <AuthRow
+                    icon={<ShieldAlert className={cn("w-4 h-4", spamColor)} />}
+                    name={t('authentication.spam_score')}
+                    value={<span className={spamColor}>{email.spamScore.toFixed(1)}</span>}
+                    extra={email.spamStatus}
+                  />
+                );
+              })()}
+            </ul>
             {email.spamLLM && (
               <div className="mt-2 flex items-start gap-2 text-sm" data-plugin-list-avoid="">
-                {email.spamLLM.verdict === 'LEGITIMATE' ? <Brain className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
+                {email.spamLLM.verdict === 'LEGITIMATE' ? <ShieldCheck className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
                  email.spamLLM.verdict === 'SPAM' ? <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-700 dark:text-red-400" /> :
                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-700 dark:text-amber-400" />}
                 <div className="min-w-0">
@@ -624,20 +607,12 @@ export function MessageDetailsPanel({
         <section className="min-w-0">
           <SectionHeader>{t('details.message_properties')}</SectionHeader>
           <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-            {email.subject !== undefined && (
-              <Row label={t('subject')}>{email.subject || <span className="italic text-muted-foreground">{t('details.no_subject')}</span>}</Row>
-            )}
             <Row label={t('details.size')}>
               <bdi>{formatFileSize(email.size)}</bdi>
               {topMimeType && (
                 <span className="text-muted-foreground"> · <span className="font-mono text-xs">{topMimeType}</span></span>
               )}
             </Row>
-            {attachments.length > 0 && (
-              <Row label={t('attachments')}>
-                {t('attachments_count', { count: attachments.length })} · {formatFileSize(totalAttachmentSize)}
-              </Row>
-            )}
             {email.accountLabel && (
               <Row label={t('details.account')}>{email.accountLabel}</Row>
             )}

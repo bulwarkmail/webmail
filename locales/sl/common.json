@@ -50,19 +50,7 @@
     "or": "ali",
     "sign_in_sso": "Prijava z enotno prijavo (SSO)",
     "add_account_title": "Dodaj račun",
-    "add_account_subtitle": "Prijavite se z drugim računom",
     "subtitle": "Prijavite se v svoj račun",
-    "version": {
-      "details": "Podrobnosti različice",
-      "version_line": "Različica: {value}",
-      "build_line": "Gradnja: {value}",
-      "latest_line": "Najnovejša: {value}",
-      "copy": "Kopiraj podatke o različici",
-      "security_update": "Na voljo je varnostna posodobitev",
-      "unsupported": "Različica ni več podprta",
-      "new_version": "Na voljo je nova različica",
-      "release_notes": "Opombe ob izdaji"
-    },
     "cancel": "Prekliči",
     "website": "Spletna stran",
     "imprint": "Impresum",
@@ -357,8 +345,6 @@
     "show_popular": "Priljubljene",
     "show_all": "Vse",
     "no_icons_found": "Ni najdenih ikon",
-    "inline_badge": "Vdelano",
-    "tab_badge": "Zavihek",
     "show_on_mobile": "Pokaži na mobilnih napravah"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "Pogovori: {count}",
     "no_conversations": "Ni pogovorov",
     "loading_more": "Nalaganje dodatnih sporočil...",
-    "no_more_emails": "Ni več sporočil za nalaganje",
     "batch_actions": {
       "select": "Izberi sporočila",
       "select_row": "Izberi {sender}: {subject}",
@@ -3932,8 +3917,8 @@
       "title": "Vse je pripravljeno",
       "body": "{appName} je nastavljen in pripravljen za uporabo.",
       "admin_sign_in": "Prijava v skrbniško nadzorno ploščo",
-      "webmail_login": "Odpri prijavo v spletno pošto",
-      "redirecting": "Preusmerjanje na skrbniško nadzorno ploščo…"
+      "open_admin": "Odpri skrbniško nadzorno ploščo",
+      "webmail_login": "Odpri prijavo v spletno pošto"
     },
     "already": {
       "title": "Namestitev je že končana",
@@ -3946,7 +3931,7 @@
       "continue_http": "Nadaljuj prek HTTP"
     },
     "errors": {
-      "token_expired": "Ta žeton za namestitev ni več veljaven. Znova zaženite vsebnik, da v dnevnikih dobite novega.",
+      "token_expired": "Ta žeton se ne ujema. Znova ga kopirajte iz dnevnikov vsebnika, iz vrstice, ki se začne s \"Token:\". Žeton velja eno uro; nato znova zaženite vsebnik za novega.",
       "session_expired": "Seja čarovnika je potekla. Za nadaljevanje znova prilepite žeton za namestitev.",
       "token_required": "Za nadaljevanje prilepite žeton za namestitev, izpisan v dnevnikih vsebnika.",
       "already_finished": "Namestitev je že končana. Za prijavo znova naložite stran.",
@@ -3975,6 +3960,13 @@
       "probe_not_jmap": "Strežnik je dosegljiv, vendar ni videti kot končna točka JMAP.",
       "probe_invalid": "Ta URL ni veljaven. Začeti se mora s http:// ali https://.",
       "probe_unreachable": "Povezava s tem naslovom ni uspela. Preverite URL in ali je strežnik dosegljiv.",
+      "unreachable_dns": "{host} ni bil najden. Preverite črkovanje in ali zapis DNS obstaja.",
+      "unreachable_refused": "{host} je zavrnil povezavo. Preverite vrata in ali poštni strežnik teče.",
+      "unreachable_refused_local": "Na {host} se nič ne odziva. V Dockerju je localhost sam vsebnik Bulwark: uporabite ime gostitelja ali storitve poštnega strežnika.",
+      "unreachable_timeout": "{host} se ni odzval v 5 sekundah. Preverite naslov in ali požarni zid blokira ta strežnik.",
+      "unreachable_tls": "Potrdilu TLS za {host} se ne zaupa. Uporabite potrdilo javnega overitelja ali dodajte svojega z NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} je vrata drugega protokola, na primer IMAP ali SMTP. JMAP teče prek HTTPS, običajno na vratih 443.",
+      "unreachable_redirect": "{host} preusmerja na drugega gostitelja. Vnesite naslov, na katerega preusmerja.",
       "not_jmap_hint": "To se lahko zgodi, ko obratni posredniški strežnik JMAP na isti domeni usmerja ločeno. Sicer to običajno pomeni, da je URL napačen.",
       "not_jmap_confirm": "URL je zagotovo pravilen, vseeno nadaljuj.",
       "http_title": "Ta URL uporablja navaden HTTP.",
@@ -4014,7 +4006,14 @@
       "client_secret_hint": "Pustite prazno za javne odjemalce, ki uporabljajo samo PKCE.",
       "client_secret_placeholder": "Prilepite skrivnost",
       "issuer": "URL izdajatelja OAuth",
-      "issuer_hint": "Za zunanje ponudnike identitet (Keycloak, Authentik, Entra ID itd.)."
+      "issuer_hint": "Za zunanje ponudnike identitet (Keycloak, Authentik, Entra ID itd.).",
+      "redirect_uris": "URI-ji za preusmeritev",
+      "redirect_uris_hint": "Registrirajte jih pri ponudniku identitete. Prijava uporabi tistega za jezik uporabnika.",
+      "redirect_uris_show_all": "Pokaži vse ({count})",
+      "copy": "Kopiraj",
+      "copy_uri": "Kopiraj {uri}",
+      "copied": "Kopirano",
+      "copy_failed": "Brskalnik tukaj ne dovoli kopiranja. Naslov je izbran: pritisnite Ctrl+C."
     },
     "security": {
       "title": "Varnost in seje",
@@ -5136,6 +5135,8 @@
       "description": "Opis",
       "location": "Lokacija",
       "meeting_link": "Povezava do sestanka",
+      "title_example": "Kosilo ekipe",
+      "location_example": "Glavna pisarna, soba 2",
       "start_date": "Datum začetka",
       "end_date": "Datum konca",
       "start_time": "Čas začetka",
@@ -5194,11 +5195,10 @@
       "needs_action": "Čaka na odgovor",
       "remove": "Odstrani",
       "edit": "Uredi",
-      "email_placeholder": "Dodajte e-poštni naslov ali iščite po stikih",
+      "email_placeholder": "Ime ali e-poštni naslov",
       "send_invitations": "Pošlji vabila udeležencem",
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",
-      "respond_below": "Odgovorite s spodnjimi gumbi",
       "rsvp_label": "Vaš odgovor",
       "cancel_notification": "Udeleženci bodo obveščeni o odpovedi",
       "you_organizer": "Vi ste organizator",
@@ -7027,7 +7027,7 @@
   "connector_link": {
     "opening": "Odpiranje…",
     "unknown_title": "Ta povezava je novejša od te aplikacije {name}",
-    "unknown_body": "Odpre nekaj, česar različica {version} ne pozna. Posodobitev aplikacije {name} bi to morala odpraviti.",
+    "unknown_body": "Odpre nekaj, česar ta različica ne pozna. Posodobitev aplikacije {name} bi to morala odpraviti.",
     "malformed_title": "Ta povezava ni čisto pravilna",
     "malformed_body": "Zahteva {label}, vendar njen parameter {param} manjka ali je napačno oblikovan. Nič ni bilo odprto.",
     "open_app": "Odpri {name}"

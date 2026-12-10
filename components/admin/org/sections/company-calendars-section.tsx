@@ -1,13 +1,15 @@
 'use client';
 
 import { useId } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { MIN_FEED_REFRESH_MINUTES, type CompanyFeed } from '@/lib/admin/organisation-policy';
 import { generateUUID } from '@/lib/utils';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const inputClass =
   'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
@@ -83,7 +85,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
           />
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-9 px-2 hover:text-red-600" aria-label={`Remove ${feed.name || 'calendar'}`}>
-          <Trash2 className="me-1 h-4 w-4" /> Remove
+          <X className="me-1 h-4 w-4" /> Remove
         </Button>
       </div>
       {!feed.name.trim() && <p className="text-xs text-red-600 dark:text-red-400">A calendar without a name is not saved. Give it one.</p>}
@@ -114,7 +116,7 @@ export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="company-calendars"
       title={nav.section('org-calendars', 'company-calendars')}
-      description="ICS feeds such as holidays, office closures or company events. Users in the scope see them read-only under “Organisation” in Calendar and can hide them, not remove them."
+      description="ICS feeds such as holidays or office closures. Users see them read-only in Calendar and can hide them."
     >
       <div className="space-y-4">
         {inScope && (
@@ -161,24 +163,14 @@ export function CompanyCalendarsSection({ draft }: { draft: OrgPolicyDraft }) {
           {total >= MAX_FEEDS && <span className="text-xs text-muted-foreground">At most {MAX_FEEDS} company calendars.</span>}
         </div>
 
-        <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-feed-notes">
+        <div className={`space-y-1 ${noteClass}`} data-testid="org-feed-notes">
           <p>
-            Bulwark&apos;s server fetches the feeds, at most once per refresh interval for everyone, and keeps the addresses to
-            itself: users never see them. A feed may be on your intranet when its address names it: an intranet IP address
-            (10.x, 172.16-31.x, 192.168.x), a .local or .internal name, or a name without dots. Loopback and link-local
-            addresses are never reached. Feeds stay reachable with &quot;No third-party traffic&quot; on and are listed on
-            Organisation &gt; Security.
+            The server fetches the feeds, intranet addresses included, and users never see the addresses. Every changed
+            refresh counts against Stalwart&apos;s upload limit, so keep feeds small and the interval long.
           </p>
           <p>
-            Each refresh that changed the feed uploads it once to Stalwart for every user who has Calendar open, which counts
-            against Stalwart&apos;s upload limit (1000 files or 50 MB an hour per user). Keep feeds small and the interval long.
-          </p>
-          <p>
-            Bulwark Lite has no server: the browser fetches the feed itself, so the feed host must send CORS headers
-            (Access-Control-Allow-Origin), and policy.json is a public file there, so don&apos;t put tokens in the addresses. A
-            Lite build without third-party traffic only reaches the mail server: put the feed on the same host as Lite or the
-            mail server.{' '}
-            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+            In Bulwark Lite the browser fetches the feed: the feed host needs CORS headers, and the addresses are public.{' '}
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
               How to set it up
             </a>
           </p>

@@ -48,6 +48,14 @@ describe('ContactForm', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('name_required');
     });
     expect(onSave).not.toHaveBeenCalled();
+    // Said once, under the name fields, which are marked and focused.
+    expect(screen.getAllByText('name_required')).toHaveLength(1);
+    const first = screen.getByLabelText('given_name');
+    expect(first).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('surname')).toHaveAttribute('aria-invalid', 'true');
+    expect(first).toHaveFocus();
+    fireEvent.change(first, { target: { value: 'Nora' } });
+    expect(first).not.toHaveAttribute('aria-invalid');
   });
 
   // The browser's own "Please include an '@'" bubble sat over the app's

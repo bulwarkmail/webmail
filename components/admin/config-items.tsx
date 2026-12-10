@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { RotateCcw } from '@/components/icons';
+import { AlertTriangle, RotateCcw } from '@/components/icons';
 import { SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import type { GlossaryId } from '@/components/ui/term';
 import { cn } from '@/lib/utils';
@@ -66,11 +66,9 @@ interface ConfigTextItemProps extends ConfigItemBase {
   placeholder?: string;
   type?: 'text' | 'url' | 'password' | 'number';
   mono?: boolean;
-  /** Wider field, for URLs and lists. */
-  wide?: boolean;
 }
 
-export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, wide, advanced, disabled, term }: ConfigTextItemProps) {
+export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, advanced, disabled, term }: ConfigTextItemProps) {
   const id = useId();
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
@@ -86,7 +84,8 @@ export function ConfigTextItem({ label, description, configKey, value, source, o
           aria-label={label}
           autoComplete="off"
           spellCheck={false}
-          className={cn(inputClass, 'w-full min-w-0', wide ? 'sm:w-80' : 'sm:w-64', mono && 'font-mono')}
+          // One width for every field, so the fields of a page line up.
+          className={cn(inputClass, 'w-full min-w-0 sm:w-80', mono && 'font-mono')}
         />
         {source === 'admin' && onRevert && <RevertButton onClick={() => onRevert(configKey)} />}
       </div>
@@ -138,18 +137,23 @@ export function ConfigSelectItem({ label, description, configKey, value, source,
   );
 }
 
+/**
+ * Help text under a group of rows: plain small text, no box. A warning is
+ * amber with an icon in front. Pages that write their own note markup take
+ * these classes, so every note in the admin looks the same.
+ */
+export const noteClass = 'text-xs leading-relaxed text-muted-foreground';
+export const warningNoteClass = 'flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400';
+
 /** A note under a group of rows, for a warning or an explanation. */
 export function ConfigNote({ tone = 'info', children }: { tone?: 'info' | 'warning'; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        'rounded-md px-3 py-2.5 text-xs leading-relaxed',
-        tone === 'warning'
-          ? 'start-bar ps-3.5 [--start-bar-width:2px] [--start-bar:var(--color-amber-400)] bg-amber-50 text-amber-800 dark:[--start-bar:var(--color-amber-600)] dark:bg-amber-950/30 dark:text-amber-300'
-          : 'bg-muted/50 text-muted-foreground',
-      )}
-    >
-      {children}
-    </div>
-  );
+  if (tone === 'warning') {
+    return (
+      <div className={warningNoteClass}>
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0">{children}</div>
+      </div>
+    );
+  }
+  return <div className={noteClass}>{children}</div>;
 }

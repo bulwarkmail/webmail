@@ -57,12 +57,12 @@ export function SetupSkeleton({ label, strings, className }: SetupSkeletonProps)
         </div>
 
         <div className="mb-6">
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-start gap-1.5 text-xs">
             {repeat(SETUP_STEPS.length, (i) => (
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className={cn("h-1 rounded-full", i === 0 ? "bg-primary/60" : "bg-muted")} />
                 {strings?.steps[i] ? (
-                  <div className={cn("mt-1.5 text-center", i === 0 ? "text-foreground font-medium" : "text-muted-foreground")}>
+                  <div className={cn("mt-1.5 text-center truncate hidden sm:block", i === 0 ? "text-foreground font-medium" : "text-muted-foreground")}>
                     {strings.steps[i]}
                   </div>
                 ) : (
@@ -71,6 +71,9 @@ export function SetupSkeleton({ label, strings, className }: SetupSkeletonProps)
               </div>
             ))}
           </div>
+          {strings?.steps[0] && (
+            <span className="block mt-1.5 text-xs font-medium text-foreground sm:hidden">{strings.steps[0]}</span>
+          )}
         </div>
 
         <div className="bg-card border border-border rounded-lg p-6 shadow-sm">

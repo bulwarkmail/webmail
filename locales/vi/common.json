@@ -50,19 +50,7 @@
     "or": "Hoặc",
     "sign_in_sso": "Đăng nhập bằng SSO",
     "add_account_title": "Thêm tài khoản",
-    "add_account_subtitle": "Đăng nhập bằng tài khoản khác",
     "subtitle": "Đăng nhập vào tài khoản của bạn",
-    "version": {
-      "details": "Chi tiết phiên bản",
-      "version_line": "Phiên bản: {value}",
-      "build_line": "Bản dựng: {value}",
-      "latest_line": "Mới nhất: {value}",
-      "copy": "Sao chép thông tin phiên bản",
-      "security_update": "Đã có bản cập nhật bảo mật",
-      "unsupported": "Phiên bản không còn được hỗ trợ",
-      "new_version": "Đã có phiên bản mới",
-      "release_notes": "Ghi chú phát hành"
-    },
     "cancel": "Hủy",
     "website": "Trang web",
     "imprint": "Thông tin pháp lý",
@@ -357,8 +345,6 @@
     "show_popular": "Phổ biến",
     "show_all": "Tất cả",
     "no_icons_found": "Không tìm thấy biểu tượng nào",
-    "inline_badge": "Trong ứng dụng",
-    "tab_badge": "Tab",
     "show_on_mobile": "Hiển thị trên thiết bị di động"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} cuộc trò chuyện",
     "no_conversations": "Không có cuộc trò chuyện nào",
     "loading_more": "Đang tải thêm email...",
-    "no_more_emails": "Không còn email để tải",
     "batch_actions": {
       "select": "Chọn email",
       "select_row": "Chọn {sender}: {subject}",
@@ -3930,8 +3915,8 @@
       "title": "Bạn đã sẵn sàng",
       "body": "{appName} đã được định cấu hình và sẵn sàng sử dụng.",
       "admin_sign_in": "Đăng nhập vào bảng điều khiển quản trị",
-      "webmail_login": "Mở đăng nhập webmail",
-      "redirecting": "Đưa bạn đến bảng điều khiển quản trị…"
+      "open_admin": "Mở bảng điều khiển quản trị",
+      "webmail_login": "Mở đăng nhập webmail"
     },
     "already": {
       "title": "Thiết lập đã hoàn tất",
@@ -3944,7 +3929,7 @@
       "continue_http": "Tiếp tục qua HTTP"
     },
     "errors": {
-      "token_expired": "Mã thiết lập đó không còn hợp lệ. Hãy khởi động lại vùng chứa để lấy mã mới từ nhật ký.",
+      "token_expired": "Mã thông báo này không khớp. Hãy sao chép lại từ nhật ký container, từ dòng bắt đầu bằng \"Token:\". Mã có hiệu lực một giờ; sau đó hãy khởi động lại container để nhận mã mới.",
       "session_expired": "Phiên hướng dẫn của bạn đã hết hạn. Dán lại mã thông báo thiết lập để tiếp tục.",
       "token_required": "Dán mã thông báo thiết lập được in trong nhật ký vùng chứa để tiếp tục.",
       "already_finished": "Quá trình thiết lập đã hoàn tất. Tải lại để đăng nhập.",
@@ -3973,6 +3958,13 @@
       "probe_not_jmap": "Chúng tôi đã đến được máy chủ nhưng có vẻ như nó không phải là điểm cuối JMAP.",
       "probe_invalid": "URL đó không hợp lệ. Đảm bảo nó bắt đầu bằng http:// hoặc https://.",
       "probe_unreachable": "Không thể kết nối với địa chỉ đó. Kiểm tra URL và máy chủ đang trực tuyến.",
+      "unreachable_dns": "Không tìm thấy {host}. Kiểm tra chính tả và bản ghi DNS có tồn tại không.",
+      "unreachable_refused": "{host} đã từ chối kết nối. Kiểm tra cổng và máy chủ thư có đang chạy không.",
+      "unreachable_refused_local": "Không có gì phản hồi tại {host}. Trong Docker, localhost là chính container Bulwark: hãy dùng tên máy chủ hoặc tên dịch vụ của máy chủ thư.",
+      "unreachable_timeout": "{host} không phản hồi trong 5 giây. Kiểm tra địa chỉ và đảm bảo không có tường lửa chặn máy chủ này.",
+      "unreachable_tls": "Chứng chỉ TLS của {host} không được tin cậy. Dùng chứng chỉ từ CA công khai hoặc thêm CA của bạn bằng NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} là cổng của giao thức khác, như IMAP hoặc SMTP. JMAP chạy qua HTTPS, thường ở cổng 443.",
+      "unreachable_redirect": "{host} chuyển hướng sang máy chủ khác. Nhập địa chỉ mà nó chuyển hướng tới.",
       "not_jmap_hint": "Điều này có thể xảy ra khi proxy ngược định tuyến JMAP riêng biệt trên cùng một miền. Nếu không, điều đó thường có nghĩa là URL sai.",
       "not_jmap_confirm": "Tôi chắc chắn đây là URL đúng, vẫn tiếp tục.",
       "http_title": "URL này sử dụng HTTP không mã hóa.",
@@ -4012,7 +4004,14 @@
       "client_secret_hint": "Để trống đối với ứng dụng khách công khai chỉ sử dụng PKCE.",
       "client_secret_placeholder": "Dán bí mật",
       "issuer": "URL nhà phát hành OAuth",
-      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.)."
+      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.).",
+      "redirect_uris": "URI chuyển hướng",
+      "redirect_uris_hint": "Đăng ký các URI này tại nhà cung cấp danh tính. Đăng nhập dùng URI theo ngôn ngữ của người dùng.",
+      "redirect_uris_show_all": "Hiện tất cả ({count})",
+      "copy": "Sao chép",
+      "copy_uri": "Sao chép {uri}",
+      "copied": "Đã sao chép",
+      "copy_failed": "Trình duyệt không cho sao chép ở đây. Địa chỉ đã được chọn: nhấn Ctrl+C."
     },
     "security": {
       "title": "Bảo mật & phiên",
@@ -5134,6 +5133,8 @@
       "description": "Mô tả",
       "location": "Địa điểm",
       "meeting_link": "Liên kết cuộc họp",
+      "title_example": "Ăn trưa cùng nhóm",
+      "location_example": "Văn phòng chính, phòng 2",
       "start_date": "Ngày bắt đầu",
       "end_date": "Ngày kết thúc",
       "start_time": "Thời gian bắt đầu",
@@ -5192,11 +5193,10 @@
       "needs_action": "Cần hành động",
       "remove": "Xóa",
       "edit": "Chỉnh sửa",
-      "email_placeholder": "Thêm địa chỉ email hoặc tìm kiếm liên hệ",
+      "email_placeholder": "Tên hoặc địa chỉ email",
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",
-      "respond_below": "Trả lời bằng các nút bên dưới",
       "rsvp_label": "Phản hồi của bạn",
       "cancel_notification": "Người tham gia sẽ được thông báo về việc hủy bỏ",
       "you_organizer": "Bạn là người tổ chức",
@@ -7025,7 +7025,7 @@
   "connector_link": {
     "opening": "Đang mở…",
     "unknown_title": "Liên kết này được tạo bởi phiên bản mới hơn của {name}",
-    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản {version} chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
+    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản này chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
     "malformed_title": "Link đó không đúng lắm",
     "malformed_body": "Nó yêu cầu {label}, nhưng {param} của nó bị thiếu hoặc không đúng định dạng. Không có gì được mở ra.",
     "open_app": "Mở {name}"

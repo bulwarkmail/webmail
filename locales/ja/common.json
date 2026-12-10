@@ -50,19 +50,7 @@
     "or": "または",
     "sign_in_sso": "SSOでサインイン",
     "add_account_title": "アカウントを追加",
-    "add_account_subtitle": "別のアカウントでサインイン",
     "subtitle": "アカウントにサインイン",
-    "version": {
-      "details": "バージョンの詳細",
-      "version_line": "バージョン: {value}",
-      "build_line": "ビルド: {value}",
-      "latest_line": "最新: {value}",
-      "copy": "バージョン情報をコピー",
-      "security_update": "セキュリティ更新があります",
-      "unsupported": "このバージョンはサポートが終了しました",
-      "new_version": "新しいバージョンがあります",
-      "release_notes": "リリースノート"
-    },
     "cancel": "キャンセル",
     "website": "ウェブサイト",
     "imprint": "サイト運営者情報",
@@ -357,8 +345,6 @@
     "show_popular": "人気",
     "show_all": "すべて",
     "no_icons_found": "アイコンが見つかりません",
-    "inline_badge": "埋め込み",
-    "tab_badge": "タブ",
     "show_on_mobile": "モバイルで表示"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count}件の会話",
     "no_conversations": "会話がありません",
     "loading_more": "さらにメールを読み込み中...",
-    "no_more_emails": "読み込むメールがありません",
     "batch_actions": {
       "select": "メールを選択",
       "select_row": "{sender} を選択: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "準備ができました",
       "body": "{appName} の設定が完了し、使用できます。",
       "admin_sign_in": "管理ダッシュボードにサインイン",
-      "webmail_login": "Web メールのログインを開く",
-      "redirecting": "管理ダッシュボードに移動しています…"
+      "open_admin": "管理ダッシュボードを開く",
+      "webmail_login": "Web メールのログインを開く"
     },
     "already": {
       "title": "セットアップはすでに完了しています",
@@ -3932,7 +3917,7 @@
       "continue_http": "HTTP で続ける"
     },
     "errors": {
-      "token_expired": "このセットアップトークンはもう有効ではありません。コンテナーを再起動すると、ログに新しいトークンが表示されます。",
+      "token_expired": "トークンが一致しません。コンテナーのログで「Token:」で始まる行から、もう一度コピーしてください。トークンの有効期間は 1 時間です。過ぎた場合はコンテナーを再起動して新しいトークンを取得してください。",
       "session_expired": "セットアップのセッションが期限切れになりました。続けるにはセットアップトークンをもう一度貼り付けてください。",
       "token_required": "続けるには、コンテナーのログに表示されたセットアップトークンを貼り付けてください。",
       "already_finished": "セットアップはすでに完了しています。サインインするには再読み込みしてください。",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "サーバーには届きましたが、JMAP エンドポイントではないようです。",
       "probe_invalid": "この URL は無効です。http:// または https:// で始まる必要があります。",
       "probe_unreachable": "このアドレスに接続できませんでした。URL とサーバーがオンラインかを確認してください。",
+      "unreachable_dns": "{host} が見つかりません。綴りと DNS レコードがあるかを確認してください。",
+      "unreachable_refused": "{host} が接続を拒否しました。ポートとメールサーバーが起動しているかを確認してください。",
+      "unreachable_refused_local": "{host} で応答がありません。Docker では localhost は Bulwark コンテナー自身です。メールサーバーのホスト名かサービス名を使ってください。",
+      "unreachable_timeout": "{host} が 5 秒以内に応答しませんでした。アドレスと、ファイアウォールがこのサーバーをブロックしていないかを確認してください。",
+      "unreachable_tls": "{host} の TLS 証明書は信頼されていません。公的な CA の証明書を使うか、NODE_EXTRA_CA_CERTS で独自の CA を追加してください。",
+      "unreachable_port": "{host} は IMAP や SMTP など別のプロトコルのポートです。JMAP は HTTPS 上で動作し、通常はポート 443 です。",
+      "unreachable_redirect": "{host} は別のホストへリダイレクトしています。リダイレクト先のアドレスを入力してください。",
       "not_jmap_hint": "リバースプロキシが同じドメインで JMAP を別にルーティングしている場合に起こることがあります。それ以外の場合は、たいてい URL が間違っています。",
       "not_jmap_confirm": "この URL で正しいので、このまま続ける。",
       "http_title": "この URL は暗号化されていない HTTP を使用しています。",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "PKCE のみを使う公開クライアントでは空欄にします。",
       "client_secret_placeholder": "シークレットを貼り付け",
       "issuer": "OAuth 発行者の URL",
-      "issuer_hint": "外部の ID プロバイダー (Keycloak、Authentik、Entra ID など) 用です。"
+      "issuer_hint": "外部の ID プロバイダー (Keycloak、Authentik、Entra ID など) 用です。",
+      "redirect_uris": "リダイレクト URI",
+      "redirect_uris_hint": "ID プロバイダーに登録してください。サインインではユーザーの言語の URI が使われます。",
+      "redirect_uris_show_all": "すべて表示（{count}）",
+      "copy": "コピー",
+      "copy_uri": "{uri} をコピー",
+      "copied": "コピーしました",
+      "copy_failed": "ここではブラウザーがコピーを許可していません。アドレスを選択しました。Ctrl+C を押してください。"
     },
     "security": {
       "title": "セキュリティとセッション",
@@ -5122,6 +5121,8 @@
       "description": "説明",
       "location": "場所",
       "meeting_link": "会議リンク",
+      "title_example": "チームランチ",
+      "location_example": "本社 会議室2",
       "start_date": "開始日",
       "end_date": "終了日",
       "start_time": "開始時刻",
@@ -5180,11 +5181,10 @@
       "needs_action": "未回答",
       "remove": "削除",
       "edit": "編集",
-      "email_placeholder": "メールアドレスを追加または連絡先を検索",
+      "email_placeholder": "名前またはメールアドレス",
       "send_invitations": "参加者に招待を送信",
       "status_summary": "{accepted}人承諾、{pending}人保留",
       "invited_by": "{name}からの招待",
-      "respond_below": "以下のボタンで返答してください",
       "rsvp_label": "あなたの返答",
       "cancel_notification": "キャンセルの通知が参加者に送信されます",
       "you_organizer": "あなたは主催者です",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "開いています…",
     "unknown_title": "このリンクはこの {name} より新しいものです",
-    "unknown_body": "バージョン {version} が知らないものを開こうとしています。{name} を更新すると開けるはずです。",
+    "unknown_body": "このバージョンが知らないものを開こうとしています。{name} を更新すると開けるはずです。",
     "malformed_title": "このリンクは正しくありません",
     "malformed_body": "{label} を開こうとしていますが、{param} がないか不正です。何も開いていません。",
     "open_app": "{name} を開く"

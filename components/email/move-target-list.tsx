@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Clock, Folder, FolderSearch, Search, Users, type AppIcon } from "@/components/icons";
+import { Folder, FolderSearch, History, Search, Users, type AppIcon } from "@/components/icons";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -228,7 +228,7 @@ export function MoveFolderList({
         <div data-move-recent="">
           {panel ? (
             <div className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5" />
               {t("recent")}
             </div>
           ) : (

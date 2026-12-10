@@ -160,12 +160,19 @@ describe('formattingFoldCount', () => {
     const counts = [900, 700, 561, 480, 400, 300].map((width) => formattingFoldCount(width, sizes));
     expect(counts[0]).toBe(0);
     for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1]);
-    expect(counts[counts.length - 1]).toBe(5);
+    expect(counts[counts.length - 1]).toBe(6);
   });
 
   it('makes room for extra buttons', () => {
     expect(formattingFoldCount(760, sizes)).toBe(0);
     expect(formattingFoldCount(760, { ...sizes, extraButtons: 2 })).toBe(1);
+  });
+
+  // A phone (390 px wide, 33 px buttons): with only the headings, blocks and
+  // the rest folded, More still went onto a second row of its own.
+  it('keeps More on the row of a phone', () => {
+    const phone = { button: 31, gap: 2, separator: 5 };
+    expect(formattingFoldCount(366, phone)).toBe(6);
   });
 
   it('makes room for the text direction button', () => {

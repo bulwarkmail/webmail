@@ -61,7 +61,6 @@ const configValidators = {
   desktopBrowserSignIn: isBoolean,
   loginShowRememberMe: isBoolean,
   browserSessionSignIn: isBoolean,
-  loginShowVersion: isBoolean,
   demoMode: isBoolean,
   autoSsoEnabled: isBoolean,
   allowCustomJmapEndpoint: isBoolean,

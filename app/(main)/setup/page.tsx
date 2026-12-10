@@ -2,8 +2,10 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { Check, CheckCircle2, AlertTriangle, AlertCircle, Server, ShieldCheck, KeyRound, FileText, Palette, Lock, ShieldAlert } from '@/components/icons';
+import { useLocale, useTranslations } from 'next-intl';
+import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, KeyRound, LogIn, Logs, Palette, Password } from '@/components/icons';
+import { defaultLocale, locales } from '@/i18n/routing';
+import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
@@ -110,6 +112,7 @@ export default function SetupWizardPage() {
   const [config, setConfig] = useState<WizardConfig>(EMPTY_CONFIG);
   const [stepIndex, setStepIndex] = useState(0);
   const [completed, setCompleted] = useState(false);
+  const [adminSignedIn, setAdminSignedIn] = useState(false);
   // Resolved in a post-mount effect, not at render, so the server-rendered
   // HTML (where window is absent) matches the client's first paint and
   // doesn't trip a hydration mismatch.
@@ -216,7 +219,7 @@ export default function SetupWizardPage() {
   }
 
   if (completed) {
-    return <CompletedScreen />;
+    return <CompletedScreen adminSignedIn={adminSignedIn} />;
   }
 
   if (state !== 'bootstrap') {
@@ -276,15 +279,10 @@ export default function SetupWizardPage() {
                 }
               }}
               onBack={() => setStepIndex((i) => Math.max(i - 1, 1))}
-              onFinish={() => {
+              // The finished screen stays until the admin picks where to go.
+              onFinish={(signedIn) => {
+                setAdminSignedIn(signedIn);
                 setCompleted(true);
-                // Hard navigation after a beat - gives the user a moment
-                // to see the success screen and works around any router
-                // edge cases that swallow client-side replaces after the
-                // setupComplete flag flips.
-                setTimeout(() => {
-                  window.location.assign(`${getPathPrefix()}/admin/login`);
-                }, 1500);
               }}
             />
           )}
@@ -312,9 +310,9 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
   const t = useTranslations('setup');
   return (
     <div className="mb-6">
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex items-start gap-1.5 text-xs">
         {STEPS.map((step, i) => (
-          <div key={step.id} className="flex-1">
+          <div key={step.id} className="flex-1 min-w-0">
             <div
               className={
                 'h-1 rounded-full transition-colors ' +
@@ -325,9 +323,10 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
                     : 'bg-muted')
               }
             />
+            {/* Seven labels don't fit a phone: there only the current one shows, below. */}
             <div
               className={
-                'mt-1.5 text-center ' +
+                'mt-1.5 text-center truncate hidden sm:block ' +
                 (i === stepIndex
                   ? 'text-foreground font-medium'
                   : 'text-muted-foreground')
@@ -338,11 +337,14 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
           </div>
         ))}
       </div>
+      <div className="mt-1.5 text-xs font-medium text-foreground sm:hidden">
+        {t(`steps.${STEPS[stepIndex].id}`)}
+      </div>
     </div>
   );
 }
 
-function CompletedScreen() {
+function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
   const t = useTranslations('setup');
   return (
     <CenteredCard>
@@ -356,11 +358,12 @@ function CompletedScreen() {
         </p>
       </div>
       <div className="mt-6 space-y-2">
+        {/* The finish signed the admin in: the dashboard opens without the password. */}
         <a
-          href={`${getPathPrefix()}/admin/login`}
+          href={`${getPathPrefix()}${adminSignedIn ? '/admin' : '/admin/login'}`}
           className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
         >
-          {t('done.admin_sign_in')}
+          {t(adminSignedIn ? 'done.open_admin' : 'done.admin_sign_in')}
         </a>
         <a
           href={`${getPathPrefix()}/`}
@@ -369,9 +372,6 @@ function CompletedScreen() {
           {t('done.webmail_login')}
         </a>
       </div>
-      <p className="text-xs text-muted-foreground text-center mt-4">
-        {t('done.redirecting')}
-      </p>
     </CenteredCard>
   );
 }
@@ -386,7 +386,7 @@ function InsecureContextScreen({ onContinue }: { onContinue: () => void }) {
     <CenteredCard>
       <div className="text-center">
         <div className="mx-auto h-12 w-12 rounded-full bg-warning/15 text-warning flex items-center justify-center mb-4">
-          <ShieldAlert className="h-6 w-6" />
+          <AlertTriangle className="h-6 w-6" />
         </div>
         <h1 className="text-xl font-semibold">{t('insecure.title')}</h1>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
@@ -458,16 +458,13 @@ function CenteredCard({ children }: { children: ReactNode }) {
 function ErrorBanner({ error, onDismiss }: { error: string; onDismiss: () => void }) {
   const t = useTranslations('setup');
   return (
-    <div className="mb-4 p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-      <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-        <AlertCircle className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0 self-center">
-        <p className="text-sm text-destructive leading-relaxed">{friendlyError(error, t)}</p>
+    <div className="mb-4 flex items-start gap-3">
+      <div className="flex-1 min-w-0">
+        <Notice tone="error" title={friendlyError(error, t)} />
       </div>
       <button
         onClick={onDismiss}
-        className="self-center text-xs text-muted-foreground hover:text-foreground underline shrink-0"
+        className="text-xs text-muted-foreground hover:text-foreground underline shrink-0 mt-0.5"
         type="button"
       >
         {t('dismiss')}
@@ -540,7 +537,7 @@ interface StepProps {
   setConfig: React.Dispatch<React.SetStateAction<WizardConfig>>;
   onNext: (step: string, values: Record<string, unknown>) => Promise<void>;
   onBack: () => void;
-  onFinish: () => void;
+  onFinish: (adminSignedIn: boolean) => void;
 }
 
 function StepContent({ stepIndex, config, setConfig, onNext, onBack, onFinish }: StepProps) {
@@ -594,9 +591,9 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       } else if (data.status === 'reachable_no_jmap') {
         entry = { status: 'reachable_no_jmap', message: t('server.probe_not_jmap'), url: config.jmapServerUrl };
       } else if (data.status === 'invalid_url') {
-        entry = { status: 'invalid_url', message: data.message ?? t('server.probe_invalid'), url: config.jmapServerUrl };
+        entry = { status: 'invalid_url', message: t('server.probe_invalid'), url: config.jmapServerUrl };
       } else {
-        entry = { status: 'unreachable', message: data.message ?? t('server.probe_unreachable'), url: config.jmapServerUrl };
+        entry = { status: 'unreachable', message: unreachableMessage(data, t), url: config.jmapServerUrl };
       }
       setProbe(entry);
       return entry;
@@ -657,10 +654,16 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
     }
   }
   const hasRowErrors = rowErrors.length > 0;
+  // A freshly added row is empty: its errors wait until the admin tries Next.
+  const [showRowErrors, setShowRowErrors] = useState(false);
 
   async function handle(e: FormEvent) {
     e.preventDefault();
-    if (hasRowErrors) return;
+    if (hasRowErrors) {
+      setShowRowErrors(true);
+      setShowAdditional(true);
+      return;
+    }
     setSubmitting(true);
     try {
       // Auto-probe the URL on Next so the operator can't accidentally
@@ -704,7 +707,44 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       <Field label={t('server.app_name')}>
         <Input value={config.appName} onChange={(v) => setConfig({ ...config, appName: v })} required />
       </Field>
-      <Field label={t('server.url_label')} hint={t('server.url_hint')}>
+      <Field
+        label={t('server.url_label')}
+        hint={t('server.url_hint')}
+        after={
+          <>
+            {probe && probe.url === config.jmapServerUrl && (
+              probe.status === 'jmap_detected' ? (
+                <Notice tone="success" title={probe.message} />
+              ) : probe.status === 'reachable_no_jmap' ? (
+                <Notice tone="warning" title={probe.message}>
+                  <p>{t('server.not_jmap_hint')}</p>
+                  <label className="mt-2 flex items-center gap-2 cursor-pointer text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={confirmedNonJmap}
+                      onChange={(e) => setConfirmedNonJmap(e.target.checked)}
+                      className="h-4 w-4 shrink-0"
+                    />
+                    <span>{t('server.not_jmap_confirm')}</span>
+                  </label>
+                </Notice>
+              ) : (
+                <Notice tone="error" title={probe.message} />
+              )
+            )}
+            {isInsecureHttpUrl(config.jmapServerUrl) && (
+              <Notice tone="warning" title={t('server.http_title')}>
+                {t.rich('server.http_body', { https: 'https://', code })}
+              </Notice>
+            )}
+            {isPrivateOrLocalHostUrl(config.jmapServerUrl) && (
+              <Notice tone="warning" title={t('server.local_title')}>
+                {t.rich('server.local_body', { example: 'https://mail.example.com', code })}
+              </Notice>
+            )}
+          </>
+        }
+      >
         <div className="flex gap-2">
           <Input
             value={config.jmapServerUrl}
@@ -729,80 +769,6 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
             {probing ? t('server.testing') : t('server.test')}
           </button>
         </div>
-        {isInsecureHttpUrl(config.jmapServerUrl) && (
-          <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 self-center">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                {t('server.http_title')}
-              </p>
-              <p className="text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                {t.rich('server.http_body', { https: 'https://', code })}
-              </p>
-            </div>
-          </div>
-        )}
-        {isPrivateOrLocalHostUrl(config.jmapServerUrl) && (
-          <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 self-center">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                {t('server.local_title')}
-              </p>
-              <p className="text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                {t.rich('server.local_body', { example: 'https://mail.example.com', code })}
-              </p>
-            </div>
-          </div>
-        )}
-        {probe && probe.url === config.jmapServerUrl && (
-          probe.status === 'jmap_detected' ? (
-            <div className="mt-2 p-3 rounded-xl border border-success/20 bg-success/5 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-success/15 text-success flex items-center justify-center flex-shrink-0 shadow-sm">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-foreground leading-relaxed">{probe.message}</p>
-              </div>
-            </div>
-          ) : probe.status === 'reachable_no_jmap' ? (
-            <div className="mt-2 p-3 rounded-xl border border-warning/20 bg-warning/5">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="flex-1 min-w-0 self-center">
-                  <p className="text-sm font-medium text-foreground leading-relaxed">{probe.message}</p>
-                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                    {t('server.not_jmap_hint')}
-                  </p>
-                </div>
-              </div>
-              <label className="mt-3 ms-[3.25rem] flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmedNonJmap}
-                  onChange={(e) => setConfirmedNonJmap(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <span className="text-sm text-foreground">{t('server.not_jmap_confirm')}</span>
-              </label>
-            </div>
-          ) : (
-            <div className="mt-2 p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-destructive leading-relaxed">{probe.message}</p>
-              </div>
-            </div>
-          )
-        )}
       </Field>
 
       {/* Additional servers (optional) */}
@@ -871,7 +837,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
               />
             )}
 
-            {hasRowErrors && (
+            {showRowErrors && hasRowErrors && (
               <ul className="text-xs text-destructive list-disc ps-5 space-y-0.5">
                 {rowErrors.map((err, i) => (
                   <li key={i}>{err}</li>
@@ -895,7 +861,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
           disabled={
             submitting ||
             !config.jmapServerUrl ||
-            hasRowErrors ||
+            (showRowErrors && hasRowErrors) ||
             // Once probed, gate the button on the result so the user gets a
             // visual signal rather than a silent no-op when clicking Next.
             (probe?.url === config.jmapServerUrl &&
@@ -951,6 +917,7 @@ function AuthStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config
             onChange={(v) => setConfig({ ...config, oauthOnly: v })}
             label={t('auth.oauth_only')}
           />
+          <RedirectUris />
           <Field label={t('auth.client_id')}>
             <Input value={config.oauthClientId} onChange={(v) => setConfig({ ...config, oauthClientId: v })} required />
           </Field>
@@ -974,6 +941,89 @@ function AuthStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config
         </PrimaryButton>
       </Footer>
     </form>
+  );
+}
+
+/**
+ * The redirect URIs to register at the identity provider, for this origin.
+ * The sign-in puts the user's language in the path, so there is one per
+ * locale: the default one and the wizard's own show, the rest on request.
+ */
+function RedirectUris() {
+  const t = useTranslations('setup');
+  const locale = useLocale();
+  const [origin, setOrigin] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => setOrigin(window.location.origin), []);
+  if (!origin) return null;
+  const first = [...new Set([defaultLocale, locale])].filter((l) => (locales as readonly string[]).includes(l));
+  const shown = showAll ? [...first, ...locales.filter((l) => !first.includes(l))] : first;
+  return (
+    <div>
+      <p className="text-sm font-medium mb-1">{t('auth.redirect_uris')}</p>
+      <ul className="space-y-0.5">
+        {shown.map((l) => <RedirectUriLine key={l} uri={oauthCallbackUri(origin, l)} />)}
+      </ul>
+      <p className="text-xs text-muted-foreground mt-1">
+        {t('auth.redirect_uris_hint')}
+        {!showAll && (
+          <>
+            {' '}
+            <button type="button" onClick={() => setShowAll(true)} className="underline hover:text-foreground">
+              {t('auth.redirect_uris_show_all', { count: locales.length })}
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function RedirectUriLine({ uri }: { uri: string }) {
+  const t = useTranslations('setup');
+  const textRef = useRef<HTMLElement>(null);
+  const [status, setStatus] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (status !== 'copied') return;
+    const timer = setTimeout(() => setStatus(null), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(uri);
+      setStatus('copied');
+    } catch {
+      // No clipboard over plain HTTP: select the line so Ctrl+C copies it.
+      const node = textRef.current;
+      const selection = window.getSelection();
+      if (node && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      setStatus('failed');
+    }
+  }
+  const Icon = status === 'copied' ? Check : Copy;
+  return (
+    <li>
+      <div className="flex items-center gap-2">
+        <code ref={textRef} dir="ltr" className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">{uri}</code>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          aria-label={t('auth.copy_uri', { uri })}
+          title={t('auth.copy')}
+          className="-mr-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Icon className={'h-4 w-4 ' + (status === 'copied' ? 'text-success' : '')} aria-hidden="true" />
+        </button>
+      </div>
+      <span role="status" className={status === 'failed' ? 'block text-xs text-destructive' : 'sr-only'}>
+        {status === 'copied' ? t('auth.copied') : status === 'failed' ? t('auth.copy_failed') : ''}
+      </span>
+    </li>
   );
 }
 
@@ -1028,20 +1078,20 @@ function SecurityStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'co
         subtitle={t('security.subtitle')}
       />
 
-      <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5 text-sm">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{t('security.generated')}</span>
-          <button
-            type="button"
-            onClick={() => setCustomize((v) => !v)}
-            className="text-xs underline text-muted-foreground hover:text-foreground"
-          >
-            {customize ? t('hide') : t('security.customize')}
-          </button>
+      {/* A row like the toggles below it, with a check where they have a box. */}
+      <div className="flex items-start gap-3">
+        <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium">{t('security.generated')}</div>
+          <div className="text-xs text-muted-foreground mt-0.5">{t('security.generated_hint')}</div>
         </div>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t('security.generated_hint')}
-        </p>
+        <button
+          type="button"
+          onClick={() => setCustomize((v) => !v)}
+          className="text-xs underline text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
+        >
+          {customize ? t('hide') : t('security.customize')}
+        </button>
       </div>
 
       {customize && (
@@ -1078,14 +1128,12 @@ function SecurityStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'co
         disabled={!config.sessionSecret}
       />
 
-      <div className="rounded-md border border-border bg-muted/20 p-3">
-        <Toggle
-          checked={config.telemetryEnabled}
-          onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
-          label={t('security.telemetry')}
-          hint={t('security.telemetry_hint')}
-        />
-      </div>
+      <Toggle
+        checked={config.telemetryEnabled}
+        onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
+        label={t('security.telemetry')}
+        hint={t('security.telemetry_hint')}
+      />
       <Footer>
         <SecondaryButton onClick={onBack}>{t('back')}</SecondaryButton>
         <PrimaryButton type="submit" disabled={submitting}>
@@ -1411,7 +1459,7 @@ function BrandingAsset({
 
 // ─── Review / finish step ─────────────────────────────────────────────────
 
-function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack: () => void; onFinish: () => void }) {
+function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack: () => void; onFinish: (adminSignedIn: boolean) => void }) {
   const t = useTranslations('setup');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminConfirm, setAdminConfirm] = useState('');
@@ -1443,7 +1491,8 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
         setLocalError(data.error ?? t('errors.finish_failed', { status: res.status }));
         return;
       }
-      onFinish();
+      const data = await res.json().catch(() => ({}));
+      onFinish(data?.signedIn === true);
     } catch (e) {
       setLocalError(humanError(e, t));
     } finally {
@@ -1476,7 +1525,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
           <SummaryRow label={t('review.stalwart')} value={config.stalwartFeaturesEnabled ? t('on') : t('off')} />
         </SummaryGroup>
 
-        <SummaryGroup icon={<ShieldCheck className="w-4 h-4" />} title={t('review.auth')}>
+        <SummaryGroup icon={<LogIn className="w-4 h-4" />} title={t('review.auth')}>
           <SummaryRow
             label={t('review.method')}
             value={
@@ -1508,7 +1557,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
           <SummaryRow label={t('review.telemetry')} value={config.telemetryEnabled ? t('on') : t('off')} />
         </SummaryGroup>
 
-        <SummaryGroup icon={<FileText className="w-4 h-4" />} title={t('review.logging')}>
+        <SummaryGroup icon={<Logs className="w-4 h-4" />} title={t('review.logging')}>
           <SummaryRow label={t('review.format')} value={config.logFormat} />
           <SummaryRow label={t('review.level')} value={config.logLevel} />
         </SummaryGroup>
@@ -1528,7 +1577,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
       <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex items-start gap-3 mb-3">
           <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" />
+            <Password className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{t('review.password_title')}</div>
@@ -1575,16 +1624,7 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
         </div>
       </details>
 
-      {localError && (
-        <div className="p-3 rounded-xl border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0 self-center">
-            <p className="text-sm text-destructive leading-relaxed">{localError}</p>
-          </div>
-        </div>
-      )}
+      {localError && <Notice tone="error" title={localError} />}
 
       <Footer>
         <SecondaryButton onClick={onBack} disabled={submitting}>{t('back')}</SecondaryButton>
@@ -1634,7 +1674,7 @@ function StepHeader({ title, subtitle }: { title: string; subtitle?: string }) {
 // is read with that control.
 const FieldContext = createContext<{ id: string; hintId?: string } | null>(null);
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label, hint, after, children }: { label: string; hint?: string; after?: ReactNode; children: ReactNode }) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   return (
@@ -1642,6 +1682,23 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <label htmlFor={id} className="block text-sm font-medium mb-1">{label}</label>
       <FieldContext.Provider value={{ id, hintId }}>{children}</FieldContext.Provider>
       {hint && <p id={hintId} className="text-xs text-muted-foreground mt-1">{hint}</p>}
+      {/* Results and warnings about the value, below its hint. */}
+      {after && <div className="mt-3 space-y-3 empty:hidden">{after}</div>}
+    </div>
+  );
+}
+
+/** A result or warning as a plain line: a small icon and the text, no box. */
+function Notice({ tone, title, children }: { tone: 'error' | 'warning' | 'success'; title?: ReactNode; children?: ReactNode }) {
+  const Icon = tone === 'error' ? AlertCircle : tone === 'warning' ? AlertTriangle : CheckCircle2;
+  const color = tone === 'error' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-success';
+  return (
+    <div role={tone === 'error' ? 'alert' : undefined} className="flex items-start gap-2 text-sm leading-relaxed">
+      <Icon className={'w-4 h-4 mt-[0.1875rem] shrink-0 ' + color} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        {title && <p className={tone === 'error' ? 'text-destructive' : 'font-medium text-foreground'}>{title}</p>}
+        {children && <div className="text-muted-foreground">{children}</div>}
+      </div>
     </div>
   );
 }
@@ -1721,7 +1778,7 @@ function Toggle({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-4 w-4"
+        className="mt-1 h-4 w-4 shrink-0"
       />
       <div>
         <div className="text-sm font-medium">{label}</div>
@@ -1886,6 +1943,15 @@ function detectInsecureContext(): boolean {
     return false;
   }
   return true;
+}
+
+const PROBE_FAILURES = ['dns', 'refused', 'refused_local', 'timeout', 'tls', 'port', 'redirect'] as const;
+
+/** Why the connection test failed and what to fix, from the probe's reason. */
+function unreachableMessage(data: { reason?: unknown; host?: unknown }, t: SetupT): string {
+  const reason = PROBE_FAILURES.find((r) => r === data.reason);
+  if (!reason || typeof data.host !== 'string') return t('server.probe_unreachable');
+  return t(`server.unreachable_${reason}`, { host: data.host });
 }
 
 function humanError(e: unknown, t: SetupT): string {

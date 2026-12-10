@@ -50,19 +50,7 @@
     "or": "veya",
     "sign_in_sso": "SSO ile giriş yap",
     "add_account_title": "Hesap ekle",
-    "add_account_subtitle": "Başka bir hesapla giriş yap",
     "subtitle": "Hesabınızda oturum açın",
-    "version": {
-      "details": "Sürüm ayrıntıları",
-      "version_line": "Sürüm: {value}",
-      "build_line": "Derleme: {value}",
-      "latest_line": "En yeni: {value}",
-      "copy": "Sürüm bilgisini kopyala",
-      "security_update": "Güvenlik güncellemesi var",
-      "unsupported": "Bu sürüm artık desteklenmiyor",
-      "new_version": "Yeni sürüm var",
-      "release_notes": "Sürüm notları"
-    },
     "cancel": "İptal",
     "website": "Web Sitesi",
     "imprint": "Yasal Bilgiler",
@@ -357,8 +345,6 @@
     "show_popular": "Popüler",
     "show_all": "Tümü",
     "no_icons_found": "Simge bulunamadı",
-    "inline_badge": "Yerleşik",
-    "tab_badge": "Sekme",
     "show_on_mobile": "Mobilde göster"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} konuşma",
     "no_conversations": "Konuşma yok",
     "loading_more": "Daha fazla e-posta yükleniyor...",
-    "no_more_emails": "Yüklenecek başka e-posta yok",
     "batch_actions": {
       "select": "E-postaları seç",
       "select_row": "{sender} seç: {subject}",
@@ -685,7 +670,7 @@
         "fail": "DMARC Başarısız",
         "none": "DMARC Yok"
       },
-      "spam_score": "Spam Puanı",
+      "spam_score": "Spam puanı",
       "tooltip_spf": "Sender Policy Framework: gönderen sunucunun, etki alanı adına e-posta gönderme yetkisine sahip olduğunu doğrular",
       "tooltip_dkim": "DomainKeys Identified Mail: kriptografik bir imza kullanarak e-postanın iletim sırasında değiştirilmediğini doğrular",
       "tooltip_dmarc": "Domain-based Message Authentication, Reporting & Conformance: SPF ve DKIM'in göndericinin etki alanıyla uyumlu olmasını sağlar ve hatalar için bir ilke belirler",
@@ -3918,8 +3903,8 @@
       "title": "Her şey hazır",
       "body": "{appName} yapılandırıldı ve kullanıma hazır.",
       "admin_sign_in": "Yönetim paneline giriş yapın",
-      "webmail_login": "Webmail oturum açma sayfasını açın",
-      "redirecting": "Yönetim paneline yönlendiriliyorsunuz…"
+      "open_admin": "Yönetim panelini aç",
+      "webmail_login": "Webmail oturum açma sayfasını açın"
     },
     "already": {
       "title": "Kurulum zaten tamamlandı",
@@ -3932,7 +3917,7 @@
       "continue_http": "HTTP ile devam edin"
     },
     "errors": {
-      "token_expired": "Bu kurulum belirteci artık geçerli değil. Günlüklerden yenisini almak için kapsayıcıyı yeniden başlatın.",
+      "token_expired": "Bu belirteç eşleşmiyor. Kapsayıcı günlüklerinde \"Token:\" ile başlayan satırdan yeniden kopyalayın. Bir belirteç bir saat geçerlidir; sonrasında yenisi için kapsayıcıyı yeniden başlatın.",
       "session_expired": "Kurulum oturumunuzun süresi doldu. Devam etmek için kurulum belirtecini yeniden yapıştırın.",
       "token_required": "Devam etmek için kapsayıcı günlüklerinde gösterilen kurulum belirtecini yapıştırın.",
       "already_finished": "Kurulum zaten tamamlandı. Oturum açmak için sayfayı yenileyin.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Sunucuya ulaşıldı ama bir JMAP uç noktasına benzemiyor.",
       "probe_invalid": "Bu URL geçersiz. http:// veya https:// ile başlamalı.",
       "probe_unreachable": "Bu adrese bağlanılamadı. URL’yi ve sunucunun çevrimiçi olduğunu kontrol edin.",
+      "unreachable_dns": "{host} bulunamadı. Yazımı ve DNS kaydının var olduğunu kontrol edin.",
+      "unreachable_refused": "{host} bağlantıyı reddetti. Bağlantı noktasını ve posta sunucusunun çalıştığını kontrol edin.",
+      "unreachable_refused_local": "{host} adresinde yanıt veren yok. Docker'da localhost, Bulwark kapsayıcısının kendisidir: posta sunucusunun ana bilgisayar veya hizmet adını kullanın.",
+      "unreachable_timeout": "{host} 5 saniye içinde yanıt vermedi. Adresi ve hiçbir güvenlik duvarının bu sunucuyu engellemediğini kontrol edin.",
+      "unreachable_tls": "{host} TLS sertifikasına güvenilmiyor. Genel bir CA sertifikası kullanın veya kendi CA'nızı NODE_EXTRA_CA_CERTS ile ekleyin.",
+      "unreachable_port": "{host} başka bir protokolün bağlantı noktası, örneğin IMAP veya SMTP. JMAP HTTPS üzerinden, genellikle 443 numaralı bağlantı noktasında çalışır.",
+      "unreachable_redirect": "{host} başka bir ana bilgisayara yönlendiriyor. Yönlendirdiği adresi girin.",
       "not_jmap_hint": "Bu, bir ters vekil sunucu JMAP’i aynı alan adında ayrı yönlendirdiğinde olabilir. Aksi halde URL genellikle yanlıştır.",
       "not_jmap_confirm": "URL’nin doğru olduğundan eminim, yine de devam et.",
       "http_title": "Bu URL şifrelenmemiş HTTP kullanıyor.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Yalnızca PKCE kullanan herkese açık istemciler için boş bırakın.",
       "client_secret_placeholder": "Gizli anahtarı yapıştırın",
       "issuer": "OAuth yayıncı URL’si",
-      "issuer_hint": "Harici kimlik sağlayıcıları için (Keycloak, Authentik, Entra ID vb.)."
+      "issuer_hint": "Harici kimlik sağlayıcıları için (Keycloak, Authentik, Entra ID vb.).",
+      "redirect_uris": "Yönlendirme URI'leri",
+      "redirect_uris_hint": "Bunları kimlik sağlayıcınıza kaydedin. Oturum açma, kullanıcının dilindekini kullanır.",
+      "redirect_uris_show_all": "Tümünü göster ({count})",
+      "copy": "Kopyala",
+      "copy_uri": "{uri} adresini kopyala",
+      "copied": "Kopyalandı",
+      "copy_failed": "Tarayıcı burada kopyalamaya izin vermiyor. Adres seçili: Ctrl+C tuşlarına basın."
     },
     "security": {
       "title": "Güvenlik ve oturumlar",
@@ -4305,9 +4304,9 @@
     "or": "veya",
     "sections": {
       "navigation": "Gezinme",
-      "actions": "E-posta İşlemleri",
+      "actions": "E-posta işlemleri",
       "global": "Genel",
-      "threads": "İleti Dizileri",
+      "threads": "İleti dizileri",
       "composer": "İleti düzenleyici"
     },
     "navigation": {
@@ -5122,6 +5121,8 @@
       "description": "Açıklama",
       "location": "Konum",
       "meeting_link": "Toplantı bağlantısı",
+      "title_example": "Ekip öğle yemeği",
+      "location_example": "Merkez ofis, oda 2",
       "start_date": "Başlangıç tarihi",
       "end_date": "Bitiş tarihi",
       "start_time": "Başlangıç saati",
@@ -5180,11 +5181,10 @@
       "needs_action": "İşlem gerekiyor",
       "remove": "Kaldır",
       "edit": "Düzenle",
-      "email_placeholder": "E-posta adresi ekleyin veya kişileri arayın",
+      "email_placeholder": "Ad veya e-posta adresi",
       "send_invitations": "Katılımcılara davet gönder",
       "status_summary": "{accepted} kabul etti, {pending} bekliyor",
       "invited_by": "{name} tarafından davet",
-      "respond_below": "Aşağıdaki düğmeleri kullanarak yanıt verin",
       "rsvp_label": "Yanıtınız",
       "cancel_notification": "Katılımcılar iptal hakkında bilgilendirilecek",
       "you_organizer": "Siz organizatörsünüz",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Açılıyor…",
     "unknown_title": "Bu bağlantı bu {name} sürümünden daha yeni",
-    "unknown_body": "{version} sürümünün bilmediği bir şeyi açıyor. {name} güncellenince açılmalı.",
+    "unknown_body": "Bu sürümün bilmediği bir şeyi açıyor. {name} güncellenince açılmalı.",
     "malformed_title": "Bu bağlantı tam doğru değil",
     "malformed_body": "{label} istiyor, ancak {param} parametresi eksik veya hatalı. Hiçbir şey açılmadı.",
     "open_app": "{name} uygulamasını aç"

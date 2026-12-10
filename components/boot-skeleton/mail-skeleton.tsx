@@ -15,25 +15,20 @@
 import type { ReactNode } from "react";
 import {
   ArrowLeft,
-  CalendarEvent,
   ChevronLeft,
   ChevronRight,
   Forward,
   Reply,
   ReplyAll,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   Filter,
   Mail,
   Menu,
   MoreVertical,
-  Pencil,
   RefreshCw,
   Search,
   Settings,
-  Square,
-  Users,
+  Square, PanelLeftClose, PanelLeftOpen, Calendar, BookUser, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
@@ -128,9 +123,9 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
         <div className="border-b border-border desk:mv:hidden">
           <div className="flex items-center h-14 gap-1 px-2 desk:max-lg:justify-center">
             <span className="hidden desk:flex items-center justify-center h-8 w-8 flex-shrink-0 text-muted-foreground">
-              <ChevronsLeft className="w-4 h-4 desk:max-lg:hidden" />
+              <PanelLeftClose className="w-4 h-4 desk:max-lg:hidden" />
               {/* A compact desktop folds the sidebar to its icons (sidebarFolded). */}
-              <ChevronsRight className="w-4 h-4 hidden desk:max-lg:block" />
+              <PanelLeftOpen className="w-4 h-4 hidden desk:max-lg:block" />
             </span>
             <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden desk:boot-sidebar-compose:hidden">
               <Circle className="w-9 h-9" />
@@ -159,7 +154,7 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
       {!embedded && (
         <div className="hidden desk:mv:block pt-2 pb-3 px-3">
           <span className="flex w-fit items-center gap-3 ps-4 pe-6 h-[var(--mv-compose-h,56px)] rounded-2xl bg-[var(--mv-compose-bg)] text-[var(--mv-compose-fg)]">
-            <Pencil className="w-6 h-6 flex-shrink-0" />
+            <PenSquare className="w-6 h-6 flex-shrink-0" />
             <TextLine className="text-sm w-14 desk:max-lg:hidden" w="100%" />
           </span>
         </div>
@@ -524,7 +519,7 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
 
 /**
  * A conversation on a phone while it loads (ThreadConversationView): the
- * header with back, subject and count, then the message cards.
+ * header with back, subject and count, then the message rows.
  */
 export function MailConversationSkeleton({ className }: { className?: string }) {
   return (
@@ -546,9 +541,9 @@ export function MailConversationSkeleton({ className }: { className?: string }) 
         </span>
       </div>
       <div className="flex-1 overflow-hidden">
-        <div className="space-y-3" style={{ padding: "var(--density-card-p)" }}>
+        <div className="divide-y divide-border">
           {repeat(3, (i) => (
-            <div className="rounded-lg border border-border overflow-hidden bg-background shadow-sm">
+            <div className="overflow-hidden bg-background">
               <div className="w-full flex items-start" style={{ gap: "var(--density-item-gap)", padding: "var(--density-card-p)" }}>
                 <Circle className="w-10 h-10" />
                 <span className="flex-1 min-w-0">
@@ -605,10 +600,10 @@ function MvSidePanelSkeleton() {
   return (
     <div aria-hidden="true" className="hidden desk:mv:flex boot-no-mv-side:hidden w-14 shrink-0 flex-col items-center gap-2 pt-3">
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-calendar:hidden">
-        <CalendarEvent className="h-5 w-5 text-[#1a73e8]" />
+        <Calendar className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-contacts:hidden">
-        <Users className="h-5 w-5 text-[#1a73e8]" />
+        <BookUser className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <div className="my-1 h-px w-5 bg-border" />
     </div>

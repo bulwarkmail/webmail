@@ -13,8 +13,6 @@ import {
   Settings as SettingsIcon,
   ExternalLink,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   AlertTriangle,
   FileCode,
   ChevronDown,
@@ -22,7 +20,7 @@ import {
   RotateCcw,
   Ban,
   Info,
-  Eye,
+  Eye, RosetteDiscountCheck,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions, isVersionSatisfied } from '@/lib/version-compare';
@@ -397,7 +395,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
             {ext.author && (
               <span className="inline-flex items-center gap-1">
                 by {ext.author.displayName}
-                {ext.author.verified && <ShieldCheck className="h-3.5 w-3.5" aria-label="verified author" />}
+                {ext.author.verified && <RosetteDiscountCheck className="h-3.5 w-3.5" aria-label="verified author" />}
               </span>
             )}
             {ext.license && <span>{ext.license}</span>}
@@ -538,7 +536,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               {bundle.size > 0 && <span>Bundle: {fmtSize(bundle.size)}</span>}
               {bundle.signature?.status === 'verified' && (
                 <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400" title={`Signed by the directory, key ${bundle.signature.keyId}`}>
-                  <ShieldCheck className="h-3 w-3" /> Signed by the directory
+                  <RosetteDiscountCheck className="h-3 w-3" /> Signed by the directory
                 </span>
               )}
               {bundle.signature?.status === 'unsigned' && (
@@ -604,7 +602,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <code className="font-mono text-xs text-foreground">v{v.version}</code>
                           {v.channel === 'beta' && <Badge tone="info">beta</Badge>}
-                          {v.signed && <ShieldCheck className="h-3 w-3 text-muted-foreground" aria-label="signed" />}
+                          {v.signed && <RosetteDiscountCheck className="h-3 w-3 text-muted-foreground" aria-label="signed" />}
                           <ChangelogBadges flags={v.notes ?? undefined} />
                         </div>
                         {v.changelog && (
@@ -622,7 +620,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                       <td className={cn(tdClass, 'text-xs')}>
                         <div className="flex flex-col items-start gap-1">
                           {isInstalled && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><Check className="h-3 w-3" /> Installed</span>}
-                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><AlertTriangle className="h-3 w-3" /> Withdrawn</span>}
+                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><Ban className="h-3 w-3" /> Withdrawn</span>}
                           {!runs && <span className="text-muted-foreground">Not for v{CURRENT_APP_VERSION}</span>}
                           {kept && !isInstalled && <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> Kept here</span>}
                         </div>
@@ -730,7 +728,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                           : 'bg-muted/50 text-foreground',
                       )}
                     >
-                      {risky ? <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-50" />}
+                      {risky ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-50" />}
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           {text && <span className="font-medium">{text.title}</span>}
@@ -841,7 +839,7 @@ const NOTICE_TONES = {
 } as const;
 
 function Notice({ tone, title, children }: { tone: 'info' | 'warning' | 'danger'; title: string; children?: React.ReactNode }) {
-  const Icon = tone === 'danger' ? ShieldAlert : tone === 'warning' ? AlertTriangle : Info;
+  const Icon = tone === 'danger' ? AlertTriangle : tone === 'warning' ? AlertTriangle : Info;
   return (
     <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm', NOTICE_TONES[tone])}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />

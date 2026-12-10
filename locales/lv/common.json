@@ -50,19 +50,7 @@
     "or": "vai",
     "sign_in_sso": "Pierakstīties ar SSO",
     "add_account_title": "Pievienot kontu",
-    "add_account_subtitle": "Pierakstīties citā kontā",
     "subtitle": "Piesakieties savā kontā",
-    "version": {
-      "details": "Versijas informācija",
-      "version_line": "Versija: {value}",
-      "build_line": "Būvējums: {value}",
-      "latest_line": "Jaunākā: {value}",
-      "copy": "Kopēt versijas informāciju",
-      "security_update": "Pieejams drošības atjauninājums",
-      "unsupported": "Šī versija vairs netiek atbalstīta",
-      "new_version": "Pieejama jauna versija",
-      "release_notes": "Laidiena piezīmes"
-    },
     "cancel": "Atcelt",
     "website": "Tīmekļa vietne",
     "imprint": "Rekvizīti",
@@ -357,8 +345,6 @@
     "show_popular": "Populārākās",
     "show_all": "Visas",
     "no_icons_found": "Ikonas nav atrastas",
-    "inline_badge": "Iebūvēts",
-    "tab_badge": "Cilne",
     "show_on_mobile": "Rādīt mobilajā ierīcē"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} sarunas",
     "no_conversations": "Nav sarunu",
     "loading_more": "Ielādē vēstules...",
-    "no_more_emails": "Vairāk vēstuļu nav",
     "batch_actions": {
       "select": "Atlasīt vēstules",
       "select_row": "Atlasīt {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Viss gatavs",
       "body": "{appName} ir iestatīts un gatavs lietošanai.",
       "admin_sign_in": "Pieteikties administrēšanas panelī",
-      "webmail_login": "Atvērt tīmekļa pasta pieteikšanos",
-      "redirecting": "Pāriet uz administrēšanas paneli…"
+      "open_admin": "Atvērt administrēšanas paneli",
+      "webmail_login": "Atvērt tīmekļa pasta pieteikšanos"
     },
     "already": {
       "title": "Iestatīšana jau ir pabeigta",
@@ -3932,7 +3917,7 @@
       "continue_http": "Turpināt ar HTTP"
     },
     "errors": {
-      "token_expired": "Šis iestatīšanas marķieris vairs nav derīgs. Restartējiet konteineru, lai žurnālā iegūtu jaunu.",
+      "token_expired": "Šis marķieris nesakrīt. Nokopējiet to vēlreiz no konteinera žurnāliem, no rindas, kas sākas ar \"Token:\". Marķieris derīgs vienu stundu; pēc tam restartējiet konteineru, lai saņemtu jaunu.",
       "session_expired": "Iestatīšanas sesija beidzās. Lai turpinātu, vēlreiz ielīmējiet iestatīšanas marķieri.",
       "token_required": "Lai turpinātu, ielīmējiet konteinera žurnālā redzamo iestatīšanas marķieri.",
       "already_finished": "Iestatīšana jau ir pabeigta. Pārlādējiet lapu, lai pieteiktos.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Serveris atbild, bet neizskatās pēc JMAP galapunkta.",
       "probe_invalid": "Šis URL nav derīgs. Tam jāsākas ar http:// vai https://.",
       "probe_unreachable": "Neizdevās izveidot savienojumu ar šo adresi. Pārbaudiet URL un vai serveris darbojas.",
+      "unreachable_dns": "{host} netika atrasts. Pārbaudiet rakstību un vai DNS ieraksts pastāv.",
+      "unreachable_refused": "{host} atteica savienojumu. Pārbaudiet portu un vai pasta serveris darbojas.",
+      "unreachable_refused_local": "Adresē {host} nekas neatbild. Docker vidē localhost ir pats Bulwark konteiners: izmantojiet pasta servera resursdatora vai pakalpojuma nosaukumu.",
+      "unreachable_timeout": "{host} neatbildēja 5 sekunžu laikā. Pārbaudiet adresi un vai ugunsmūris nebloķē šo serveri.",
+      "unreachable_tls": "{host} TLS sertifikāts nav uzticams. Izmantojiet publiskas CA sertifikātu vai pievienojiet savu CA ar NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} ir cita protokola ports, piemēram, IMAP vai SMTP. JMAP darbojas caur HTTPS, parasti uz porta 443.",
+      "unreachable_redirect": "{host} pāradresē uz citu resursdatoru. Ievadiet adresi, uz kuru tas pāradresē.",
       "not_jmap_hint": "Tā var notikt, ja reversais starpniekserveris tajā pašā domēnā JMAP maršrutē atsevišķi. Citādi URL parasti ir nepareizs.",
       "not_jmap_confirm": "Esmu pārliecināts, ka URL ir pareizs, tomēr turpināt.",
       "http_title": "Šis URL izmanto nešifrētu HTTP.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Atstājiet tukšu publiskiem klientiem, kas izmanto tikai PKCE.",
       "client_secret_placeholder": "Ielīmējiet noslēpumu",
       "issuer": "OAuth izdevēja URL",
-      "issuer_hint": "Ārējiem identitātes nodrošinātājiem (Keycloak, Authentik, Entra ID u. c.)."
+      "issuer_hint": "Ārējiem identitātes nodrošinātājiem (Keycloak, Authentik, Entra ID u. c.).",
+      "redirect_uris": "Novirzīšanas URI",
+      "redirect_uris_hint": "Reģistrējiet tos identitātes nodrošinātājā. Pieteikšanās izmanto lietotāja valodai atbilstošo.",
+      "redirect_uris_show_all": "Rādīt visus {count}",
+      "copy": "Kopēt",
+      "copy_uri": "Kopēt {uri}",
+      "copied": "Nokopēts",
+      "copy_failed": "Pārlūks šeit neļauj kopēt. Adrese ir atlasīta: nospiediet Ctrl+C."
     },
     "security": {
       "title": "Drošība un sesijas",
@@ -5121,6 +5120,8 @@
       "description": "Apraksts",
       "location": "Vieta",
       "meeting_link": "Sapulces saite",
+      "title_example": "Komandas pusdienas",
+      "location_example": "Galvenais birojs, 2. telpa",
       "start_date": "Sākuma datums",
       "end_date": "Beigu datums",
       "start_time": "Sākuma laiks",
@@ -5179,11 +5180,10 @@
       "needs_action": "Nepieciešama atbilde",
       "remove": "Noņemt",
       "edit": "Rediģēt",
-      "email_placeholder": "Pievienojiet adresi vai kontaktu",
+      "email_placeholder": "Vārds vai e-pasta adrese",
       "send_invitations": "Sūtīt uzaicinājumus dalībniekiem",
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",
-      "respond_below": "Atbildiet, izmantojot pogas zemāk",
       "rsvp_label": "Jūsu atbilde",
       "cancel_notification": "Dalībnieki tiks informēti par atcelšanu",
       "you_organizer": "Jūs esat organizators",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Atver…",
     "unknown_title": "Šī saite ir jaunāka par šo {name}",
-    "unknown_body": "Tā atver kaut ko, ko versija {version} nepazīst. {name} atjaunināšanai tas būtu jāatrisina.",
+    "unknown_body": "Tā atver kaut ko, ko šī versija nepazīst. {name} atjaunināšanai tas būtu jāatrisina.",
     "malformed_title": "Šī saite nav gluži pareiza",
     "malformed_body": "Tā pieprasa {label}, bet tās parametrs {param} trūkst vai ir nepareizs. Nekas netika atvērts.",
     "open_app": "Atvērt {name}"

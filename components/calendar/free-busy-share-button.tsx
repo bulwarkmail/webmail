@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Share2 } from "@/components/icons";
+import { Check, Loader2, Share } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -81,7 +81,7 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
         </span>
       ) : (
         <Button type="button" size="xs" variant="outline" onClick={() => void share()} disabled={saving || state === undefined} data-testid="free-busy-share-button">
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Share2 className="h-3.5 w-3.5" aria-hidden="true" />}
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Share className="h-3.5 w-3.5" aria-hidden="true" />}
           {t("button", { group })}
         </Button>
       )}

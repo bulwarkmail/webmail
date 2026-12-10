@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, LogOut, Mails, Star, ChevronDown, AlertCircle, GripVertical, X, Settings, Cloud } from "@/components/icons";
+import { Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
@@ -20,6 +20,7 @@ import { cn, formatFileSize } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
+import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
@@ -305,7 +306,7 @@ export function AccountSwitcher({
             // Width and radius come from the layout's own tokens, keyed on the
             // attribute below. Under Mountain View it is Gmail's tinted card
             // holding a white one, with a close button in the corner.
-            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-72 rounded-lg border border-border bg-background"
+            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-80 rounded-lg border border-border bg-background"
           )}
           data-mv-account-popover={mvPopover ? "" : undefined}
           role="menu"
@@ -352,7 +353,7 @@ export function AccountSwitcher({
                   allInboxesSelected ? "bg-accent/50 font-medium" : "hover:bg-muted"
                 )}
               >
-                <Mails className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                <Inbox className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                 <span className="truncate">{t("unified_inbox")}</span>
                 <UnreadBadge count={allInboxesUnread} />
               </button>
@@ -394,7 +395,7 @@ export function AccountSwitcher({
                   data-account-id={account.id}
                   data-account-email={account.email || account.username}
                   className={cn(
-                    "w-full flex items-start gap-3 px-3 py-2.5 text-start transition-colors",
+                    "w-full flex items-center gap-3 px-3 py-2.5 text-start transition-colors",
                     isActive ? "bg-accent/50" : "hover:bg-muted",
                     isDraggable && "pe-7"
                   )}
@@ -405,25 +406,25 @@ export function AccountSwitcher({
                     <AccountAvatar account={account} accounts={accounts} size="md" />
                     {isActive && (
                       <div className="absolute -bottom-0.5 -end-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5 text-primary-foreground" />
+                        <Check className="w-3 h-3 text-primary-foreground" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <span className="text-sm font-medium wrap-anywhere" title={toUnicodeEmail(text.title)}>
-                        {toUnicodeEmail(text.title)}
+                        <BreakableAddress text={toUnicodeEmail(text.title)} />
                       </span>
                       {account.isDefault && accounts.length > 1 && (
                         <span title={tAccounts("default_badge")} className="flex-shrink-0 inline-flex">
-                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" aria-label={tAccounts("default_badge")} />
+                          <Star className="w-3 h-3 fill-current text-muted-foreground" aria-label={tAccounts("default_badge")} />
                         </span>
                       )}
                       <UnreadBadge count={unreadFor(account)} />
                     </div>
                     {text.subtitle && (
                       <p className="text-xs text-muted-foreground wrap-anywhere" title={toUnicodeEmail(text.subtitle)}>
-                        {toUnicodeEmail(text.subtitle)}
+                        <BreakableAddress text={toUnicodeEmail(text.subtitle)} />
                       </p>
                     )}
                     {account.awaitingSignIn && <p className="text-xs text-primary">{t("sign_in_again")}</p>}
@@ -431,7 +432,7 @@ export function AccountSwitcher({
                         when two accounts have the same address. */}
                     {(account.hasError || sharesAddress(account)) && (
                       <div className="flex items-center gap-1 mt-0.5" data-testid="account-server">
-                        {account.hasError && <AlertCircle className="w-3 h-3 text-destructive" />}
+                        {account.hasError && <AlertTriangle className="w-3 h-3 text-destructive" />}
                         <span className="text-xs text-muted-foreground truncate">
                           {(() => { try { return toUnicodeDomain(new URL(account.serverUrl).hostname); } catch { return account.serverUrl; } })()}
                         </span>
@@ -462,7 +463,7 @@ export function AccountSwitcher({
                   router.push(`/login?mode=add-account&username=${encodeURIComponent(wait.username)}` as never);
                 }}
               >
-                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
+                <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium truncate">{toUnicodeEmail(wait.label)}</span>
                   <span className="block text-xs text-foreground">{tWipe("needs_sign_in")}</span>

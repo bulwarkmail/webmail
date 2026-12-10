@@ -9,7 +9,7 @@ import { AdminLink } from '@/components/admin/admin-link';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { Badge } from '@/components/admin/badge';
 import type { AuditEntry } from '@/lib/admin/types';
-import { formatAuditDetail } from '@/lib/admin/audit-format';
+import { auditActionLabel, formatAuditDetail } from '@/lib/admin/audit-format';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus } from '@/lib/version-check/types';
@@ -278,7 +278,7 @@ export function DashboardPage() {
               {recentActivity.map((entry, i) => (
                 <AdminListRow
                   key={i}
-                  title={<code className="font-mono text-xs">{entry.action}</code>}
+                  title={auditActionLabel(entry.action)}
                   description={formatAuditDetail(entry.detail) || undefined}
                   meta={<>{entry.ip} &middot; {new Date(entry.ts).toLocaleString()}</>}
                 />

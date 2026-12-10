@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, Shield, X } from '@/components/icons';
+import { ArrowLeft, ChevronRight, LogOut, Search, X, UserShield, Password } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { NavigationRail } from '@/components/layout/navigation-rail';
 import { AboutFooter } from '@/components/settings/about-data-settings';
@@ -237,7 +237,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
           onChangePassword ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted',
         )}
       >
-        <KeyRound className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
+        <Password className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
         {tAdmin('change_password')}
       </AdminLink>
       <button
@@ -306,7 +306,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
               </AdminLink>
             )}
             <div className="flex min-w-0 items-center gap-2">
-              {showIndex && <Shield className="h-5 w-5 text-muted-foreground" />}
+              {showIndex && <UserShield className="h-5 w-5 text-muted-foreground" />}
               <h1 className="truncate text-lg font-semibold">{title}</h1>
             </div>
           </div>
@@ -363,7 +363,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                     {showSessionLinks ? sessionLinks(true) : <AdminSessionLinksSkeleton mobile labels={sessionLabels} />}
                   </div>
                 )}
-                <div className="border-t border-border px-2 py-2"><AboutFooter /></div>
+                <div className="border-t border-border px-2 py-2"><AboutFooter showVersion={authenticated} /></div>
               </>
             ) : (
               <div className="p-4 pb-6">
@@ -460,7 +460,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                 {showSessionLinks ? sessionLinks(false) : <AdminSessionLinksSkeleton mobile={false} labels={sessionLabels} />}
               </div>
             )}
-            <AboutFooter />
+            <AboutFooter showVersion={authenticated} />
           </div>
         </aside>
 

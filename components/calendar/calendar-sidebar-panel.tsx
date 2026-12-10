@@ -6,7 +6,7 @@ import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, EyeOff, Globe, ListTodo, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Eraser, Palette, RotateCcw, Shuffle } from "@/components/icons";
+import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, RefreshCw, Star, Trash2, Cake, User, Plus, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX, Share, CursorText } from "@/components/icons";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
@@ -371,7 +371,7 @@ export function CalendarSidebarPanel({
           </span>
           {isSubscriptionCalendar(cal.id) && (
             <>
-              <Globe className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+              <Rss className="w-3 h-3 text-muted-foreground flex-shrink-0" />
               {refreshingSubId === getSubscriptionForCalendar(cal.id)?.id && (
                 <RefreshCw className="w-3 h-3 text-muted-foreground flex-shrink-0 animate-spin [animation-direction:reverse]" />
               )}
@@ -384,7 +384,7 @@ export function CalendarSidebarPanel({
             const label = sharedWithLabel(cal);
             return (
               <span className="flex-shrink-0 flex items-center" title={label} data-testid="calendar-shared-indicator">
-                <Users className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
+                <Share className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
                 <span className="sr-only">{label}</span>
               </span>
             );
@@ -465,21 +465,21 @@ export function CalendarSidebarPanel({
       <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
         {canCreate && (
           <ContextMenuItem
-            icon={Plus}
+            icon={CalendarPlus}
             label={tMgmt('new_event_in_calendar')}
             onClick={() => { closeContextMenu(); onCreateEvent(cal); }}
           />
         )}
         {canRename && (
           <ContextMenuItem
-            icon={Pencil}
+            icon={CursorText}
             label={tUx('rename_calendar')}
             onClick={() => { closeContextMenu(); setRenaming(cal); }}
           />
         )}
         {canShare && (
           <ContextMenuItem
-            icon={Share2}
+            icon={Share}
             label={tMgmt('share')}
             onClick={() => { closeContextMenu(); onShareCalendar(cal); }}
           />
@@ -523,7 +523,7 @@ export function CalendarSidebarPanel({
         {showSeparator && <ContextMenuSeparator />}
         {canClear && (
           <ContextMenuItem
-            icon={Eraser}
+            icon={TrashX}
             label={tUx('clear_all_events')}
             destructive
             testId="calendar-clear-all"
@@ -593,13 +593,15 @@ export function CalendarSidebarPanel({
           className="flex items-center gap-2 w-full px-3 mb-2 min-h-8 pointer-coarse:min-h-11 text-sm text-foreground hover:bg-muted transition-colors"
           style={{ paddingBlock: 'var(--density-sidebar-py, 4px)' }}
         >
-          <ListTodo className="w-4 h-4 text-muted-foreground" />
+          <ListCheck className="w-4 h-4 text-muted-foreground" />
           <span>{t('tasks.label')}</span>
-          {pendingTaskCount > 0 && (
-            <span className="ms-auto text-xs text-muted-foreground">{pendingTaskCount}</span>
-          )}
+          {/* The open count sits in the count column like every other row;
+              the overdue part is a word next to the label, not a second number. */}
           {overdueTaskCount > 0 && (
-            <span className="text-xs text-destructive font-medium">{overdueTaskCount} {t('tasks.filter_overdue').toLowerCase()}</span>
+            <span className="truncate text-xs text-destructive">{overdueTaskCount} {t('tasks.filter_overdue').toLowerCase()}</span>
+          )}
+          {pendingTaskCount > 0 && (
+            <span className="ms-auto ps-2 text-xs tabular-nums text-muted-foreground">{pendingTaskCount}</span>
           )}
         </button>
       )}
@@ -659,8 +661,7 @@ export function CalendarSidebarPanel({
                     )}
                     {sharedGroups.map((sg) => (
                       <div key={`${group.key}-shared-${sg.label}`} className="mt-2">
-                        <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
-                          <Share2 className="w-3 h-3" />
+                        <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground truncate">
                           {sg.label}
                         </div>
                         <div>
@@ -694,8 +695,7 @@ export function CalendarSidebarPanel({
               {renderSectionHeader('__others__', t('other_calendars'))}
               {!collapsedAccountGroups.has('__others__') && sharedAccountGroups.map((group) => (
                 <div key={group.accountName} className="mt-2">
-                  <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
-                    <Share2 className="w-3 h-3" />
+                  <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground truncate">
                     {group.accountName}
                   </div>
                   <div>

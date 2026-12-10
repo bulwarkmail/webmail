@@ -7,8 +7,10 @@ import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
 import { isStoreUnavailable } from './admin-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
-import type { AdminSessionPayload } from './types';
+import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
+import { configManager } from './config-manager';
+import { isAdminPasswordLoginOn } from './sign-in-options';
 
 /**
  * Bound into every admin token as GCM associated data. The mailbox session
@@ -34,22 +36,60 @@ function openToken(token: string, aad: Buffer): unknown {
   return JSON.parse(openEnvelope(key, Buffer.from(token, 'base64'), aad));
 }
 
+/** The mail login that opens an admin session without the admin password. */
+export interface AdminSessionOpener {
+  /** Its cookie slot. */
+  slot?: number;
+  /** The account, as its mail server named it. */
+  name?: string;
+  via?: AdminSignInRoute;
+}
+
+const ADMIN_NAME_MAX_LENGTH = 256;
+
 /**
  * Create an encrypted admin session token, in session generation
- * `generation` (see getAdminSessionGeneration). `slot` is the cookie slot of
- * the Stalwart login that opened it, if one did.
+ * `generation` (see getAdminSessionGeneration). `opener` is the mail login
+ * that opened it, if one did.
  */
-export function createAdminSession(generation = 0, slot?: number): string {
+export function createAdminSession(generation = 0, opener: AdminSessionOpener = {}): string {
   const now = Math.floor(Date.now() / 1000);
+  const name = opener.name?.trim().slice(0, ADMIN_NAME_MAX_LENGTH);
   const payload: AdminSessionPayload = {
     role: 'admin',
     iat: now,
     exp: now + getSessionTTL(),
     sid: randomBytes(16).toString('base64url'),
     gen: generation,
-    ...(slot === undefined ? {} : { slot }),
+    ...(opener.slot === undefined ? {} : { slot: opener.slot }),
+    ...(name ? { name } : {}),
+    ...(opener.via ? { via: opener.via } : {}),
   };
   return sealToken(payload, ADMIN_SESSION_AAD);
+}
+
+/**
+ * Who a session's actions are by, for the audit log. A session a mail login
+ * opened before sessions carried a name says nothing.
+ */
+export function adminActor(payload: AdminSessionPayload): AuditActor | undefined {
+  if (payload.via) return { via: payload.via, ...(payload.name ? { name: payload.name } : {}) };
+  return payload.slot === undefined ? { via: 'password' } : undefined;
+}
+
+/**
+ * The actor of the request's admin session, or undefined without one (and
+ * outside a request). Says who to name, not whether the session still
+ * counts: requireAdminAuth decides that.
+ */
+export async function currentAdminActor(): Promise<AuditActor | undefined> {
+  try {
+    const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+    const payload = token ? verifyAdminSession(token) : null;
+    return payload ? adminActor(payload) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -78,7 +118,8 @@ export function verifyAdminSession(token: string): AdminSessionPayload | null {
  * of this token, or by a new admin password (which moves the generation on).
  * With a shared store both are checked against the store on every call, so
  * a sign-out on one replica counts on all of them at once; an unreachable
- * store throws StoreUnavailableError.
+ * store throws StoreUnavailableError. A session the admin password opened
+ * also ends when that password is turned off (`adminPasswordLogin`).
  */
 export async function verifyCurrentAdminSession(token: string): Promise<AdminSessionPayload | null> {
   const payload = verifyAdminSession(token);
@@ -87,6 +128,13 @@ export async function verifyCurrentAdminSession(token: string): Promise<AdminSes
   const [generation, revoked] = await Promise.all([getAdminSessionGeneration(), isAdminSessionRevoked(payload.sid)]);
   if (payload.gen !== generation) return null;
   if (revoked) return null;
+  // Opened with the admin password, which was turned off since: it ends
+  // with it, or whoever holds one would keep an unnamed way in until it
+  // expires (and could turn the password back on).
+  if (payload.slot === undefined) {
+    await configManager.ensureLoaded();
+    if (!isAdminPasswordLoginOn()) return null;
+  }
   return payload;
 }
 
@@ -147,8 +195,8 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
  * both, as it does for the mailbox cookies: a TLS proxy that does not send
  * X-Forwarded-Proto would otherwise make the request look like plain HTTP.
  */
-export async function setAdminSessionCookie(request?: Request, options: { slot?: number } = {}): Promise<void> {
-  const token = createAdminSession(await getAdminSessionGeneration(), options.slot);
+export async function setAdminSessionCookie(request?: Request, opener: AdminSessionOpener = {}): Promise<void> {
+  const token = createAdminSession(await getAdminSessionGeneration(), opener);
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,

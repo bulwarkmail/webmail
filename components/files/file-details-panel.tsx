@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { X, Download, Share2, Star, StarOff, FolderOpen, Eye, SquarePen, Files } from "@/components/icons";
+import { X, Download, Star, StarOff, FolderOpen, Eye, Files, Pencil, Share } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FileResource } from "@/stores/file-store";
@@ -135,7 +135,7 @@ export function FileDetailsPanel({
           </Button>
         ) : canEdit ? (
           <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={onEdit}>
-            <SquarePen className="w-4 h-4" />{t("office_edit")}
+            <Pencil className="w-4 h-4" />{t("office_edit")}
           </Button>
         ) : canPreview ? (
           <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={onOpen}>
@@ -149,7 +149,7 @@ export function FileDetailsPanel({
         )}
         {canShare && (
           <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={onShare}>
-            <Share2 className="w-4 h-4" />{tMenu("files_share_button")}
+            <Share className="w-4 h-4" />{tMenu("files_share_button")}
           </Button>
         )}
         {resource.isDirectory && !resource.isShared && (

@@ -15,8 +15,6 @@ import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import {
   Star,
   Trash2,
-  ChevronsLeft,
-  ChevronsRight,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -30,18 +28,14 @@ import {
   RotateCcw,
   Tag,
   FlaskConical,
-  PlayCircle,
+  Play,
   Loader2,
-  Pencil,
   PenSquare,
   Plus,
   CalendarClock,
   BellOff,
-  Mails,
-  MailOpen,
-  MoreHorizontal,
   MoreVertical,
-  Search,
+  Search, PanelLeftOpen, PanelLeftClose, Mail, Stack2, CursorText,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -394,6 +388,9 @@ interface SidebarRowProps {
   depth?: number;
   isSelected?: boolean;
   isVirtual?: boolean;
+  /** No menu of its own, among rows that have one: on touch, keep the ⋮'s
+   *  room so the count lines up with theirs. */
+  reserveMenuSpace?: boolean;
   unread?: number;
   total?: number;
   onClick?: () => void;
@@ -429,6 +426,7 @@ function SidebarRow({
   depth = 0,
   isSelected = false,
   isVirtual = false,
+  reserveMenuSpace = false,
   unread,
   total,
   onClick,
@@ -691,6 +689,9 @@ function SidebarRow({
           <MoreVertical />
         </IconButton>
       )}
+      {!hasMenu && reserveMenuSpace && !isCollapsed && coarsePointer && (
+        <span aria-hidden="true" data-testid="folder-row-menu-space" className="ms-1 w-8 flex-shrink-0" />
+      )}
     </div>
   );
 }
@@ -703,20 +704,9 @@ function SidebarRow({
  */
 function FolderInitial({ name, className }: { name: string; className?: string }) {
   const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '?';
+  // The pack's folder glyph, with the initial drawn into its body.
   return (
-    <svg
-      aria-hidden="true"
-      data-testid="folder-initial-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      {/* Lucide's folder outline. */}
-      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    <Folder aria-hidden="true" data-testid="folder-initial-icon" className={className}>
       <text
         data-testid="folder-initial"
         x="12"
@@ -732,7 +722,7 @@ function FolderInitial({ name, className }: { name: string; className?: string }
       >
         {initial}
       </text>
-    </svg>
+    </Folder>
   );
 }
 
@@ -1001,7 +991,7 @@ function MailboxTreeRows({
     ))}
     {visibleCount < rows.length && (
       <SidebarRow
-        icon={<MoreHorizontal className="w-4 h-4 text-muted-foreground" />}
+        icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
         label={t('show_more')}
         depth={0}
         isSelected={false}
@@ -1156,7 +1146,7 @@ function ShowAllTagsRow({
 
   return (
     <SidebarRow
-      icon={<MoreHorizontal className="w-4 h-4 text-muted-foreground" />}
+      icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
       label={showAll ? t('show_fewer_tags') : t('show_all_tags', { count: hiddenCount })}
       depth={0}
       onClick={onToggle}
@@ -1471,7 +1461,7 @@ function DemoBanner({ ruled }: { ruled: boolean }) {
       <FlaskConical className="w-4 h-4 flex-shrink-0" />
       <span className="flex-1 truncate">{t("demo_banner")}</span>
       <IconButton label={t("demo_tour")} onClick={handleStartTour} className={buttonClass}>
-        <PlayCircle className="w-3.5 h-3.5" />
+        <Play className="w-3.5 h-3.5" />
       </IconButton>
       <IconButton label={t("demo_reset")} onClick={handleReset} disabled={isResetting} className={buttonClass}>
         {isResetting ? (
@@ -2167,6 +2157,7 @@ function SidebarImpl({
         testRole="scheduled"
         testName="scheduled"
         testMailboxId={mailboxId}
+        reserveMenuSpace
       />
     );
   };
@@ -2856,7 +2847,7 @@ function SidebarImpl({
               title={isCollapsed ? t("expand_tooltip") : t("collapse_tooltip")}
             >
               {/* The arrows point the way the column goes; the app's global RTL mirror turns them in RTL. */}
-              {isCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+              {isCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </Button>
 
             {/* The account switcher heads the folders by default. With
@@ -2928,7 +2919,7 @@ function SidebarImpl({
             title={t("compose_hint")}
             aria-label={t("compose")}
           >
-            <Pencil className="w-6 h-6 flex-shrink-0" />
+            <PenSquare className="w-6 h-6 flex-shrink-0" />
             {!isCollapsed && <span className="min-w-0 truncate text-sm font-medium">{t("compose")}</span>}
           </button>
         </div>
@@ -3031,9 +3022,9 @@ function SidebarImpl({
                   );
                 })}
                 {[
-                  { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: MailOpen, label: t('unified_all_unread'), unread: crossUnreadCount },
+                  { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
                   { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
-                  { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Mails, label: t('unified_all_mail'), unread: crossUnreadCount },
+                  { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
                 ].map(({ show, id, Icon, label, unread }) => {
                   if (!show) return null;
                   const isSelected = !selectedKeyword && selectedMailbox === id;
@@ -3274,7 +3265,7 @@ function SidebarImpl({
                     className="absolute end-1 top-1/2 -translate-y-1/2"
                     onClick={(event) => savedSearchMenu.openContextMenuFrom(event.currentTarget, search, "end")}
                   >
-                    <MoreHorizontal className="size-4" />
+                    <MoreVertical className="size-4" />
                   </IconButton>
                 )}
               </div>
@@ -3285,7 +3276,7 @@ function SidebarImpl({
               position={savedSearchMenu.contextMenu.position}
               onClose={savedSearchMenu.closeContextMenu}
             >
-              <ContextMenuItem icon={Pencil} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
+              <ContextMenuItem icon={CursorText} label={tSaved("rename_item")} onClick={() => runSavedSearchAction("rename")} />
               <ContextMenuItem icon={Trash2} label={tSaved("delete")} destructive onClick={() => runSavedSearchAction("delete")} />
             </ContextMenu>
           </section>

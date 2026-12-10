@@ -1,8 +1,7 @@
 "use client";
 
 import { freshLoginRequired } from "@/lib/app-lock/sign-out";
-import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { Suspense, useState, useEffect, useRef, useCallback, useId, useMemo, useSyncExternalStore } from "react";
@@ -30,12 +29,12 @@ import { useConfig } from "@/hooks/use-config";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { apiFetch, getPathPrefix, toRouterPath, withBasePath } from "@/lib/browser-navigation";
 import { cn } from "@/lib/utils";
-import { AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Copy, KeyRound } from "@/components/icons";
+import { Accessibility, AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Password } from "@/components/icons";
+import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { type OAuthMetadata } from "@/lib/oauth/discovery";
 import { generateCodeVerifier, generateCodeChallenge, generateState } from "@/lib/oauth/pkce";
 import { DEFAULT_OAUTH_SCOPES, withProviderDataScopes } from "@/lib/oauth/scopes";
 import { addOauthResource, normalizeOauthResource } from "@/lib/oauth/resource";
-import { useUpdateStore, selectBanner } from "@/stores/update-store";
 import { offersOwnOAuth, type PublicJmapServerEntry } from "@/lib/admin/jmap-servers";
 import { IS_LITE, getLiteInjectedClientId } from "@/lib/lite";
 import { getLiteClientId, probeLiteTokenLogin } from "@/lib/auth/lite-tokens";
@@ -58,7 +57,7 @@ import { LoginServerField, requestServerDiscovery, type ServerFieldError } from 
 import { emailDomain, normalizeServerInput, serverHostLabel, unsupportedProvider } from "@/lib/auth/mail-server-address";
 import { loginHintFrom, serverOfSignedInDomain } from "@/lib/auth/login-hint";
 import { askAndChangeConnection, changeConnectionAvailable } from "@/lib/desktop/change-connection";
-import { HelpLinks } from "@/components/layout/help-links";
+import { HelpLinks, useHelpLinks } from "@/components/layout/help-links";
 import { LoginFrame } from "@/components/auth/login-frame";
 import { LoginLanguagePicker } from "@/components/auth/login-language-picker";
 import { LoginSkeleton } from "@/components/boot-skeleton/login-skeleton";
@@ -84,9 +83,6 @@ function findServerByDomain(servers: PublicJmapServerEntry[], email: string | un
   return servers.find((s) => (s.domains ?? []).some((d) => domainKey(d) === key));
 }
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
-const GIT_COMMIT = process.env.NEXT_PUBLIC_GIT_COMMIT || "unknown";
-
 /** Labels are keys under settings.appearance.theme. */
 const THEME_OPTIONS = [
   { value: "light" as const, icon: Sun, label: "light" },
@@ -94,105 +90,13 @@ const THEME_OPTIONS = [
   { value: "system" as const, icon: Monitor, label: "system" },
 ];
 
-function VersionBadge() {
-  const t = useTranslations("login.version");
-  const { copied, copy } = useCopyToClipboard();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const detailsId = useId();
-  const banner = useUpdateStore(useShallow(selectBanner));
-  const startPolling = useUpdateStore((s) => s.startPolling);
-
-  useEffect(() => { startPolling(); }, [startPolling]);
-
-  // Opened by click or keyboard (hover alone left keyboard and touch users
-  // without it): closed again by Escape or a click elsewhere.
-  useOutsidePress(open, [rootRef], () => setOpen(false));
-  useEscapeKey(open, () => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  });
-
-  // Stays English: it is pasted into bug reports.
-  const versionInfo = `Version: ${APP_VERSION}\nBuild: ${GIT_COMMIT}${banner?.latest ? `\nLatest: ${banner.latest}` : ""}`;
-
-  const handleCopy = () => void copy(versionInfo);
-
-  const isRed = banner?.variant === "red";
-  const triggerText = !banner
-    ? `v${APP_VERSION}`
-    : banner.severity === "security"
-      ? t("security_update")
-      : banner.severity === "deprecated"
-        ? t("unsupported")
-        : t("new_version");
-
-  const triggerColor = !banner
-    ? "text-muted-foreground/40"
-    : isRed
-      ? "text-red-600/80 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400"
-      : "text-amber-600/80 dark:text-amber-400/80 hover:text-amber-600 dark:hover:text-amber-400";
-
-  const triggerClass = cn(
-    "peer text-center text-xs transition-colors rounded-sm underline-offset-2 hover:underline",
-    "focus-visible:outline-hidden",
-    triggerColor,
-  );
-
-  return (
-    <div ref={rootRef} className="relative inline-flex justify-center">
-      <button
-        ref={triggerRef}
-        type="button"
-        className={triggerClass}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={detailsId}
-      >
-        {triggerText}
-      </button>
-      <div
-        id={detailsId}
-        role="group"
-        aria-label={t("details")}
-        className={cn(
-          "absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-3 py-2 rounded-md bg-popover text-popover-foreground text-xs shadow-md border border-border transition-opacity whitespace-nowrap z-10",
-          // Hover still previews it; only an opened one takes the focus.
-          open ? "visible opacity-100" : "invisible opacity-0 peer-hover:visible peer-hover:opacity-100 hover:visible hover:opacity-100",
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <div className="space-y-0.5">
-            <p>{t("version_line", { value: APP_VERSION })}</p>
-            <p>{t("build_line", { value: GIT_COMMIT })}</p>
-            {banner?.latest && (
-              <p>{t("latest_line", { value: banner.latest })}</p>
-            )}
-            {banner?.advisory && (
-              <p className="text-red-600 dark:text-red-400">{banner.advisory}</p>
-            )}
-            {banner?.url && (
-              <a href={banner.url} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">
-                {t("release_notes")}
-              </a>
-            )}
-          </div>
-          <IconButton label={t("copy")} onClick={handleCopy}>
-            {copied ? <Check className="w-3.5 h-3.5 text-green-600 dark:text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-          </IconButton>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function LoginPageContent() {
   const router = useRouter();
   const t = useTranslations("login");
   const tSidebar = useTranslations("sidebar");
   const tDesktop = useTranslations("desktop_sign_in");
   const tBrowser = useTranslations("desktop_browser_sign_in");
+  const tAccessibilityPanel = useTranslations("accessibility_panel");
   const tDesktopPolicy = useTranslations("desktop_policy");
   const desktopPolicy = useDesktopPolicy();
   // Only the desktop build sets these; a browser never shows them.
@@ -267,7 +171,8 @@ function LoginPageContent() {
   usePrefetchMailView(!isMobileHandoff);
   const { login, loginWithToken, loginDemo, isLoading, error, clearError, isAuthenticated } = useAuthStore();
   const { theme, setTheme, initializeTheme } = useThemeStore(useShallow((s) => ({ theme: s.theme, setTheme: s.setTheme, initializeTheme: s.initializeTheme })));
-  const { appName, jmapServerUrl: configuredServerUrl, oauthEnabled, oauthOnly, oauthPasswordFallbackEnabled, oauthClientId: globalOauthClientId, oauthIssuerUrl: globalOauthIssuerUrl, oauthScopes, oauthResource, rememberMeEnabled, devMode, demoMode, loginLogoLightUrl, loginLogoDarkUrl, loginCompanyName, loginImprintUrl, loginPrivacyPolicyUrl, loginWebsiteUrl, loginUsernamePlaceholder, loginForgotPasswordUrl, loginLogoMaxHeight, loginLogoMaxWidth, loginShowHeading, loginShowSubtitle, loginShowTotp, loginShowTokenLogin, loginShowRememberMe, loginShowVersion, isLoading: configLoading, error: configError, autoSsoEnabled, embeddedMode: _embeddedMode, allowCustomJmapEndpoint: configAllowsCustomEndpoint, jmapServers: configuredServers, jmapServerAutoPickByDomain } = useConfig();
+  const { appName, jmapServerUrl: configuredServerUrl, oauthEnabled, oauthOnly, oauthPasswordFallbackEnabled, oauthClientId: globalOauthClientId, oauthIssuerUrl: globalOauthIssuerUrl, oauthScopes, oauthResource, rememberMeEnabled, devMode, demoMode, loginLogoLightUrl, loginLogoDarkUrl, loginCompanyName, loginImprintUrl, loginPrivacyPolicyUrl, loginWebsiteUrl, loginUsernamePlaceholder, loginForgotPasswordUrl, loginLogoMaxHeight, loginLogoMaxWidth, loginShowHeading, loginShowSubtitle, loginShowTotp, loginShowTokenLogin, loginShowRememberMe, isLoading: configLoading, error: configError, autoSsoEnabled, embeddedMode: _embeddedMode, allowCustomJmapEndpoint: configAllowsCustomEndpoint, jmapServers: configuredServers, jmapServerAutoPickByDomain } = useConfig();
+  const hasHelpLinks = useHelpLinks().length > 0;
   // The device's OS policy narrows what the server offers. A forced Bulwark server hides
   // the field for a server of one's own, unless that field is the only way to sign in there.
   const allowCustomJmapEndpoint = configAllowsCustomEndpoint && (customServerAllowedByDesktopPolicy(desktopPolicy) || !configuredServerUrl);
@@ -433,6 +338,10 @@ function LoginPageContent() {
   const errorProps = (blamed: boolean) =>
     blamed ? { "aria-invalid": true as const, "aria-describedby": errorId } : {};
   const suggestionsOpen = showSuggestions && filteredSuggestions.length > 0;
+  // The server under a saved account only where it tells two of them apart:
+  // on one server's own page it would be the same line on every row.
+  const pendingServersShown = allowCustomJmapEndpoint || (configuredServers?.length ?? 0) > 1
+    || new Set(accounts.filter((account) => account.awaitingSignIn).map((account) => account.serverUrl)).size > 1;
   const suggestionsRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const justSelectedSuggestion = useRef(false);
@@ -954,6 +863,25 @@ function LoginPageContent() {
     if (LITE_OAUTH_AVAILABLE || oauthMetadata) void handleOAuthLoginRef.current?.();
   }, [ssoForAccount, reauthenticateAccount?.id, oauthDiscoveryDone, oauthDiscoveredFor, serverUrl, selectedServer?.id, oauthMetadata]);
 
+  // "Sign in with SSO" on the admin sign-in page leads here with ?sso=1:
+  // the provider sign-in starts as the button would, once. With several
+  // servers there is none to start for, so the user picks. Not again soon
+  // after the last attempt (#1819), so one that comes back failed can't
+  // loop. No dependency list, like the effect below: the handler's ref is
+  // set during render.
+  const ssoRequested = searchParams.get("sso") === "1";
+  const ssoRequestTriggered = useRef(false);
+  useEffect(() => {
+    if (!ssoRequested || ssoRequestTriggered.current || ssoError || oauthLoading) return;
+    // A browser that is signed in already is on its way to the mailbox.
+    if (isAuthenticated && !isAddAccountMode) return;
+    if (jmapServers.length > 1) return;
+    if (!serverOauthEnabled || !oauthDiscoveryDone || !oauthMetadata || !handleOAuthLoginRef.current) return;
+    ssoRequestTriggered.current = true;
+    if (!claimAutoSsoAttempt()) return;
+    void handleOAuthLoginRef.current();
+  });
+
   // Lite on Stalwart: a link that names the account (?login_hint=) and an
   // account that signs in at an outside provider start that sign-in once,
   // as the button would (#1860). Not after a sign-out on purpose (#905), nor
@@ -1054,7 +982,10 @@ function LoginPageContent() {
     setEmailNeeded(false);
   };
 
-  const handleUsernameFocus = () => {
+  // On a click, not on focus: the field has the focus from the start, and gets
+  // it again whenever the window does, so the list would open over the password
+  // field unasked. Typing and ArrowDown open it too.
+  const handleUsernameClick = () => {
     if (savedUsernames.length > 0 && formData.username === "") {
       setFilteredSuggestions(savedUsernames);
       setShowSuggestions(true);
@@ -1614,10 +1545,23 @@ function LoginPageContent() {
     </div>
   );
 
-  // Under the card: the company, its links, help and the version.
+  // Under the card: the company, its links and help. With none of them set,
+  // the footer is the accessibility link alone and shows in a narrow window only.
   const footerLinkClass = "text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2 transition-colors";
+  const hasFooter = !!(loginCompanyName || loginImprintUrl || loginPrivacyPolicyUrl || loginWebsiteUrl) || hasHelpLinks;
   const loginFooter = (
     <>
+      {/* Where the window is too narrow for the button in its corner
+          (accessibility-quick-panel.tsx), which would lie on the form. */}
+      <button
+        type="button"
+        onClick={openAccessibilityPanel}
+        className="md:hidden inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        data-testid="login-accessibility-link"
+      >
+        <Accessibility className="w-4 h-4" aria-hidden="true" />
+        {tAccessibilityPanel("button")}
+      </button>
       {loginCompanyName && (
         <p className="text-center text-xs text-muted-foreground font-medium">
           {loginCompanyName}
@@ -1643,7 +1587,6 @@ function LoginPageContent() {
         </div>
       )}
       <HelpLinks listClassName="justify-center" />
-      {loginShowVersion && <VersionBadge />}
     </>
   );
 
@@ -1698,7 +1641,7 @@ function LoginPageContent() {
   );
 
   const desktopPolicyAlert = desktopPolicyNotice && (
-    <p role="alert" data-testid="desktop-policy-notice" className="mt-2 text-sm text-warning leading-relaxed">
+    <p role="alert" data-testid="desktop-policy-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
       {desktopPolicyNotice}
     </p>
   );
@@ -1773,7 +1716,7 @@ function LoginPageContent() {
   if (webAppPending) {
     const waiting = webAppPending;
     return (
-      <LoginFrame before={cornerControls} footer={loginFooter}>
+      <LoginFrame before={cornerControls} footer={loginFooter} footerNarrowOnly={!hasFooter}>
         <WebAppCodeEntry
           onSubmit={async (code) => {
             if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
@@ -1797,7 +1740,7 @@ function LoginPageContent() {
 
   if (demoMode && !isAddAccountMode) {
     return (
-      <LoginFrame size="wide" before={cornerControls} footer={loginFooter}>
+      <LoginFrame size="wide" before={cornerControls} footer={loginFooter} footerNarrowOnly={!hasFooter}>
         {/* Header with logo */}
         <div className="px-8 pt-12 pb-4 text-center">
           <div className="inline-flex items-center justify-center w-20 h-20 mb-6">
@@ -1822,11 +1765,9 @@ function LoginPageContent() {
               "mb-5 p-3 rounded-md border border-destructive/20 bg-destructive/5 flex items-start gap-3",
               shakeError && "animate-shake"
             )}>
-              <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-                <AlertCircle className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-destructive leading-relaxed">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-destructive leading-snug">
                   {t(`error.${error}`) || t("error.generic")}
                 </p>
               </div>
@@ -1885,6 +1826,7 @@ function LoginPageContent() {
         </>
       }
       footer={loginFooter}
+      footerNarrowOnly={!hasFooter}
     >
         {/* Header section with logo */}
         <div className="px-8 pt-10 pb-6 text-center">
@@ -1896,15 +1838,16 @@ function LoginPageContent() {
               style={loginLogoStyle}
             />
           </div>
-          {loginShowHeading && (
+          {(loginShowHeading || isAddAccountMode) && (
             <h1 className="text-2xl font-semibold text-foreground tracking-tight">
               {isAddAccountMode ? t("add_account_title") : brandedAppName || t("sign_in")}
             </h1>
           )}
-          {/* Under a heading that already says "Sign in" the subtitle would say it twice. */}
-          {loginShowSubtitle && (isAddAccountMode || brandedAppName || !loginShowHeading) && (
+          {/* Under a heading that already says "Sign in" or "Add account" the
+              subtitle would say it twice. */}
+          {loginShowSubtitle && !isAddAccountMode && (brandedAppName || !loginShowHeading) && (
             <p className="text-sm text-muted-foreground mt-1.5">
-              {isAddAccountMode ? t("add_account_subtitle") : t("subtitle")}
+              {t("subtitle")}
             </p>
           )}
         </div>
@@ -1934,15 +1877,13 @@ function LoginPageContent() {
           {/* Session Expired Banner */}
           {sessionExpired && (
             <div
-              className="mb-5 p-3 rounded-md border border-info/20 bg-info/5 flex items-start gap-3"
+              className="mb-5 p-3 rounded-md border border-info/20 bg-info/5 flex items-start gap-2.5"
               role="status"
               aria-live="polite"
             >
-              <div className="w-10 h-10 rounded-full bg-info/15 text-info flex items-center justify-center flex-shrink-0 shadow-sm">
-                <Info className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center flex items-center gap-2">
-                <p className="text-sm text-info flex-1 leading-relaxed" data-testid="session-expired-reason">
+              <Info className="w-4 h-4 mt-0.5 shrink-0 text-info" aria-hidden="true" />
+              <div className="flex-1 min-w-0 flex items-start gap-2">
+                <p className="text-sm text-info flex-1 leading-snug" data-testid="session-expired-reason">
                   {sessionEnd?.kind === "idle"
                     ? tSessionLimits("reason_idle", { minutes: sessionEnd.minutes })
                     : sessionEnd?.kind === "max"
@@ -1955,7 +1896,7 @@ function LoginPageContent() {
                 <button
                   type="button"
                   onClick={() => setSessionExpired(false)}
-                  className="p-1 rounded-md text-info hover:bg-info/10 transition-colors flex-shrink-0"
+                  className="-m-1 p-1 rounded-md text-info hover:bg-info/10 transition-colors flex-shrink-0"
                   aria-label={t("dismiss")}
                 >
                   <X className="w-4 h-4" />
@@ -1969,21 +1910,16 @@ function LoginPageContent() {
           {shownError && (
             <div
               className={cn(
-                "mb-5 p-3 rounded-md border flex items-start gap-3",
-                shownError === 'totp_required' ? "border-info/20 bg-info/5" : "border-destructive/20 bg-destructive/5",
+                "mb-5 p-3 rounded-md border flex items-start gap-2.5",
+                shownError === 'totp_required' ? "border-info/20 bg-info/5 text-info" : "border-destructive/20 bg-destructive/5 text-destructive",
                 shakeError && "animate-shake"
               )}
               data-testid="login-error"
               role={shownError === 'totp_required' ? "status" : "alert"}
             >
-              <div className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
-                shownError === 'totp_required' ? "bg-info/15 text-info" : "bg-destructive/15 text-destructive"
-              )}>
-                {shownError === 'totp_required' ? <Info className="w-5 h-5" aria-hidden="true" /> : <AlertCircle className="w-5 h-5" aria-hidden="true" />}
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p id={errorId} className={cn("text-sm leading-relaxed", shownError === 'totp_required' ? "text-info" : "text-destructive")}>
+              {shownError === 'totp_required' ? <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> : <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />}
+              <div className="flex-1 min-w-0">
+                <p id={errorId} className="text-sm leading-snug">
                   {shownError === 'invalid_credentials' && showTotpField && totpCode
                     ? t('error.totp_invalid')
                     : t(`error.${shownError}`) || t("error.generic")}
@@ -1995,13 +1931,11 @@ function LoginPageContent() {
           {desktopHandoffBanner}
 
           {!isMobileHandoff && accounts.some((account) => account.awaitingSignIn) && (
-            <ul data-testid="pending-accounts" aria-label={t("recent_accounts")} className="mb-5 space-y-2">
+            <ul data-testid="pending-accounts" aria-label={t("recent_accounts")} className="mb-5 divide-y divide-border border-y border-border">
               {accounts.filter((account) => account.awaitingSignIn).map((account) => (
-                <li key={account.id} className="rounded-md border border-border p-3 space-y-2">
-                  <p className="text-sm wrap-anywhere" dir="auto">{account.username}</p>
-                  <p className="text-xs text-muted-foreground wrap-anywhere" dir="auto">{account.serverUrl}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" data-testid="pending-account-sign-in" disabled={isLoading || oauthLoading || accountRefusedByDesktopPolicy(account, desktopPolicy)} onClick={() => {
+                <li key={account.id} className="flex items-center gap-1 py-1">
+                  {/* The row is the button: an address and both actions don't fit side by side in the card. */}
+                  <button type="button" data-testid="pending-account-sign-in" className="-ms-2 min-w-0 flex-1 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50" disabled={isLoading || oauthLoading || accountRefusedByDesktopPolicy(account, desktopPolicy)} onClick={() => {
                       setReauthenticateId(account.id);
                       setFormData({ username: account.username, password: "" });
                       setTotpCode("");
@@ -2017,16 +1951,25 @@ function LoginPageContent() {
                           // The address is filled in: the password is what's missing.
                           setTimeout(() => passwordInputRef.current?.focus(), 50);
                         }
+                      } else {
+                        setTimeout(() => passwordInputRef.current?.focus(), 50);
                       }
-                    }}>{tSidebar("sign_in_again")}</Button>
-                    <Button type="button" variant="ghost" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} aria-label={t("remove_account_from_list", { username: account.username })} onClick={() => {
+                    }}>
+                    <span className="block text-sm font-medium wrap-anywhere" dir="auto">{account.username}</span>
+                    {pendingServersShown && (
+                      <span className="block text-xs text-muted-foreground wrap-anywhere" dir="auto" data-testid="pending-account-server">{account.serverUrl}</span>
+                    )}
+                    <span className="block text-xs text-muted-foreground">{tSidebar("sign_in_again")}</span>
+                  </button>
+                  <IconButton className="shrink-0" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} label={t("remove_account_from_list", { username: account.username })} title={t("remove_from_history")} onClick={() => {
                       useAuthStore.getState().removeAccount(account.id);
                       if (reauthenticateId === account.id) {
                         setReauthenticateId(null);
                         setFormData({ username: "", password: "" });
                       }
-                    }}>{t("remove_account_from_list", { username: account.username })}</Button>
-                  </div>
+                    }}>
+                      <X aria-hidden="true" />
+                    </IconButton>
                 </li>
               ))}
             </ul>
@@ -2085,12 +2028,10 @@ function LoginPageContent() {
                   )}
                 </Button>
               ) : oauthDiscoveryDone ? (
-                <div className="p-3 rounded-md border border-warning/20 bg-warning/5 flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 self-center">
-                    <p className="text-sm text-warning leading-relaxed">
+                <div className="p-3 rounded-md border border-warning/30 bg-warning/5 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-foreground leading-snug">
                       {oauthIssuerMismatch ? t("error.oauth_issuer_mismatch") : t("error.oauth_discovery_failed")}
                     </p>
                   </div>
@@ -2100,7 +2041,7 @@ function LoginPageContent() {
                 <Block className="w-full h-10 rounded-md" />
               )}
               {desktopNotice && (
-                <p role="alert" data-testid="desktop-notice" className="mt-2 text-sm text-warning leading-relaxed">
+                <p role="alert" data-testid="desktop-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
                   {desktopNotice}
                 </p>
               )}
@@ -2114,7 +2055,7 @@ function LoginPageContent() {
                   }}
                   className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <KeyRound className="w-3.5 h-3.5" />
+                  <Password className="w-3.5 h-3.5" />
                   {t("password_toggle")}
                 </button>
               )}
@@ -2144,7 +2085,7 @@ function LoginPageContent() {
                       className="rtl:text-right"
                       value={formData.username}
                       onChange={handleUsernameChange}
-                      onFocus={handleUsernameFocus}
+                      onClick={handleUsernameClick}
                       onKeyDown={handleKeyDown}
                       placeholder={loginUsernamePlaceholder || t("username_placeholder")}
                       required={!signInWithToken}
@@ -2400,7 +2341,7 @@ function LoginPageContent() {
                       }}
                       className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <KeyRound className="w-3.5 h-3.5" />
+                      <Password className="w-3.5 h-3.5" />
                       {signInWithToken ? t("password_toggle") : t("token_toggle")}
                     </button>
                   );
@@ -2468,17 +2409,15 @@ function LoginPageContent() {
 
               {desktopPolicyAlert}
               {desktopNotice && (
-                <p role="alert" data-testid="desktop-notice" className="mt-2 text-sm text-warning leading-relaxed">
+                <p role="alert" data-testid="desktop-notice" className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground leading-snug">
                   {desktopNotice}
                 </p>
               )}
               {((serverOauthEnabled && oauthDiscoveryDone && !oauthMetadata) || liteOAuthFailed) && (
-                <div className="mt-2 p-3 rounded-md border border-warning/20 bg-warning/5 flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-warning/15 text-warning flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <AlertCircle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 self-center">
-                    <p className="text-sm text-warning leading-relaxed">
+                <div className="mt-2 p-3 rounded-md border border-warning/30 bg-warning/5 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-foreground leading-snug">
                       {oauthIssuerMismatch && !liteOAuthFailed ? t("error.oauth_issuer_mismatch") : t("error.oauth_discovery_failed")}
                     </p>
                   </div>

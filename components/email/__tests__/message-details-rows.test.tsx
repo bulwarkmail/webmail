@@ -34,7 +34,6 @@ function Panel() {
     <MessageDetailsPanel
       email={email}
       timeFormat="24h"
-      attachments={[]}
       listHeaders={null}
       pluginEmailView={null}
       hasPluginSection={false}

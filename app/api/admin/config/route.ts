@@ -6,6 +6,8 @@ import { CONFIG_ENV_MAP, SENSITIVE_CONFIG_KEYS } from '@/lib/admin/types';
 import { parseJmapServers, redactJmapServersForAdmin, withStoredClientSecrets } from '@/lib/admin/jmap-servers';
 import { parseDomainBranding } from '@/lib/admin/domain-branding';
 import { ADMIN_ACCOUNTS_INVALID_MESSAGE, configuredServerUrls, sanitizeAdminAccounts } from '@/lib/admin/admin-accounts';
+import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGroups } from '@/lib/admin/admin-groups';
+import { wayInProblem } from '@/lib/admin/sign-in-options';
 import { initAdminPassword, isAdminEnabled } from '@/lib/admin/password';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
@@ -20,6 +22,9 @@ import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 // can warn about a placeholder session secret without us ever returning the
 // raw value to the client.
 const SENSITIVE_PLACEHOLDERS = new Set(['your-secret-key-here']);
+
+/** The settings that decide who gets into the dashboard (lib/admin/sign-in-options.ts wayInProblem). */
+const WAY_IN_KEYS = ['adminPasswordLogin', 'stalwartAdminAccess', 'allowCustomJmapEndpoint'] as const;
 
 /** A key of the settings map itself, never one it inherits (`constructor`, `__proto__`). */
 function isConfigKey(key: string): boolean {
@@ -170,6 +175,24 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // With the admin password turned off, mail accounts are the only way in:
+    // no change may leave them unable to open the dashboard.
+    if (WAY_IN_KEYS.some((key) => key in updates)) {
+      if ('adminPasswordLogin' in updates && typeof updates.adminPasswordLogin !== 'boolean') {
+        return NextResponse.json({ error: 'adminPasswordLogin must be true or false' }, { status: 400 });
+      }
+      const after = (key: string) => (key in updates ? updates[key] : configManager.get(key));
+      const turningOff = updates.adminPasswordLogin === false;
+      const problem = wayInProblem({
+        passwordLogin: after('adminPasswordLogin'),
+        mode: after('stalwartAdminAccess'),
+        customEndpoints: after('allowCustomJmapEndpoint'),
+        turningOff,
+        byMailAccount: turningOff && result.payload.slot !== undefined,
+      });
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+
     // Normalize jmapServers: pass through the parser so invalid entries are
     // rejected (bad ids, duplicate ids, non-HTTP URLs) before they're persisted.
     let jmapServers: unknown[] | null = null;
@@ -209,6 +232,22 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: ADMIN_ACCOUNTS_INVALID_MESSAGE }, { status: 400 });
       }
       updates.adminAccounts = sanitized;
+    }
+
+    // Admin groups are names as the identity provider reports them.
+    if ('adminGroups' in updates) {
+      const sanitized = sanitizeAdminGroups(updates.adminGroups);
+      if (!sanitized) {
+        return NextResponse.json({ error: ADMIN_GROUPS_INVALID_MESSAGE }, { status: 400 });
+      }
+      updates.adminGroups = sanitized;
+    }
+    if ('adminGroupsClaim' in updates) {
+      const claim = updates.adminGroupsClaim;
+      if (typeof claim !== 'string' || claim.length > ADMIN_GROUP_MAX_LENGTH) {
+        return NextResponse.json({ error: 'adminGroupsClaim must be the name of a claim' }, { status: 400 });
+      }
+      updates.adminGroupsClaim = claim.trim();
     }
 
     // Normalize domainBranding: drop entries with an invalid/missing host or
@@ -290,6 +329,24 @@ export async function DELETE(request: NextRequest) {
     // Reverting the session secret removes the one the setup wizard stored.
     if (key === 'sessionSecret') {
       return NextResponse.json({ error: SESSION_SECRET_REFUSED }, { status: 400 });
+    }
+
+    // The same rule as for a change: what the key falls back to must not
+    // close the last way in.
+    if ((WAY_IN_KEYS as readonly string[]).includes(key)) {
+      const mapping = CONFIG_ENV_MAP[key];
+      const env = mapping.envVar ? process.env[mapping.envVar] : undefined;
+      const fallback = env === undefined ? mapping.defaultValue : mapping.type === 'boolean' ? env === 'true' : env;
+      const after = (k: string) => (k === key ? fallback : configManager.get(k));
+      const turningOff = key === 'adminPasswordLogin' && fallback === false && configManager.get(key) !== false;
+      const problem = wayInProblem({
+        passwordLogin: after('adminPasswordLogin'),
+        mode: after('stalwartAdminAccess'),
+        customEndpoints: after('allowCustomJmapEndpoint'),
+        turningOff,
+        byMailAccount: turningOff && result.payload.slot !== undefined,
+      });
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     }
 
     const oldValue = configManager.get(key);

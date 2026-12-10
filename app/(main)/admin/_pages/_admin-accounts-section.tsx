@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
@@ -137,7 +137,7 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
                   title="Remove account"
                   aria-label="Remove account"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

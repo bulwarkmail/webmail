@@ -2,19 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CalendarEvent,
-  ListTodo,
-  Folder,
   Grid3x3,
-  Users,
   Keyboard,
   Mail,
   Menu,
   Puzzle,
   Settings,
   Shield,
-  SlidersHorizontal,
-  iconForName,
+  iconForName, Calendar, ListCheck, BookUser, Filter, Folder,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
@@ -179,13 +174,13 @@ export function MvTopBar({
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },
     ...(supportsCalendar && calendarEnabled
-      ? [{ id: "calendar", icon: CalendarEvent, label: t("calendar"), href: "/calendar" }]
+      ? [{ id: "calendar", icon: Calendar, label: t("calendar"), href: "/calendar" }]
       : []),
     ...(supportsCalendar && calendarEnabled && tasksAppShown
-      ? [{ id: "tasks", icon: ListTodo, label: t("tasks"), href: "/tasks" }]
+      ? [{ id: "tasks", icon: ListCheck, label: t("tasks"), href: "/tasks" }]
       : []),
     ...((client?.supportsContacts() ?? false) && contactsEnabled
-      ? [{ id: "contacts", icon: Users, label: t("contacts"), href: "/contacts" }]
+      ? [{ id: "contacts", icon: BookUser, label: t("contacts"), href: "/contacts" }]
       : []),
     ...((client?.supportsFiles() ?? false) && filesEnabled
       ? [{ id: "files", icon: Folder, label: t("files"), href: "/files" }]
@@ -253,7 +248,7 @@ export function MvTopBar({
             title={tSearch("toggle_filters")}
             aria-label={tSearch("toggle_filters")}
           >
-            <SlidersHorizontal className="w-5 h-5" />
+            <Filter className="w-5 h-5" />
             {!search.filtersOpen && search.activeFilterCount > 0 && (
               <span className="absolute top-1.5 end-1.5 grid place-items-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
                 {search.activeFilterCount}

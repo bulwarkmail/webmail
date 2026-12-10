@@ -50,19 +50,7 @@
     "or": "eller",
     "sign_in_sso": "Logga in med SSO",
     "add_account_title": "Lägg till konto",
-    "add_account_subtitle": "Logga in med ett annat konto",
     "subtitle": "Logga in på ditt konto",
-    "version": {
-      "details": "Versionsinformation",
-      "version_line": "Version: {value}",
-      "build_line": "Bygge: {value}",
-      "latest_line": "Senaste: {value}",
-      "copy": "Kopiera versionsinformation",
-      "security_update": "Säkerhetsuppdatering tillgänglig",
-      "unsupported": "Versionen stöds inte längre",
-      "new_version": "Ny version tillgänglig",
-      "release_notes": "Versionsanteckningar"
-    },
     "cancel": "Avbryt",
     "website": "Webbplats",
     "imprint": "Impressum",
@@ -357,8 +345,6 @@
     "show_popular": "Populära",
     "show_all": "Alla",
     "no_icons_found": "Inga ikoner hittades",
-    "inline_badge": "I sidopanelen",
-    "tab_badge": "Flik",
     "show_on_mobile": "Visa på mobil"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} konversationer",
     "no_conversations": "Inga konversationer",
     "loading_more": "Läser in fler e-postmeddelanden...",
-    "no_more_emails": "Inga fler e-postmeddelanden att läsa in",
     "batch_actions": {
       "select": "Välj e-postmeddelanden",
       "select_row": "Välj {sender}: {subject}",
@@ -3933,8 +3918,8 @@
       "title": "Allt är klart",
       "body": "{appName} är konfigurerat och redo att användas.",
       "admin_sign_in": "Logga in i adminpanelen",
-      "webmail_login": "Öppna webmailens inloggning",
-      "redirecting": "Du skickas till adminpanelen…"
+      "open_admin": "Öppna adminpanelen",
+      "webmail_login": "Öppna webmailens inloggning"
     },
     "already": {
       "title": "Installationen är redan klar",
@@ -3947,7 +3932,7 @@
       "continue_http": "Fortsätt över HTTP"
     },
     "errors": {
-      "token_expired": "Installationstoken är inte längre giltig. Starta om containern för att få en ny från loggarna.",
+      "token_expired": "Den token stämmer inte. Kopiera den igen från containerns loggar, från raden som börjar med \"Token:\". En token gäller en timme; därefter startar du om containern för att få en ny.",
       "session_expired": "Guiden tappade din session. Klistra in installationstoken igen för att fortsätta.",
       "token_required": "Klistra in installationstoken som visas i containerloggarna för att fortsätta.",
       "already_finished": "Installationen är redan klar. Läs om sidan för att logga in.",
@@ -3976,6 +3961,13 @@
       "probe_not_jmap": "Vi nådde servern, men det ser inte ut som en JMAP-slutpunkt.",
       "probe_invalid": "URL:en är inte giltig. Se till att den börjar med http:// eller https://.",
       "probe_unreachable": "Det gick inte att ansluta till adressen. Kontrollera URL:en och att servern är online.",
+      "unreachable_dns": "{host} hittades inte. Kontrollera stavningen och att DNS-posten finns.",
+      "unreachable_refused": "{host} vägrade anslutningen. Kontrollera porten och att e-postservern körs.",
+      "unreachable_refused_local": "Inget svarar på {host}. I Docker är localhost själva Bulwark-containern: använd e-postserverns värdnamn eller tjänstnamn.",
+      "unreachable_timeout": "{host} svarade inte inom 5 sekunder. Kontrollera adressen och att ingen brandvägg blockerar den här servern.",
+      "unreachable_tls": "TLS-certifikatet för {host} är inte betrott. Använd ett certifikat från en publik CA eller lägg till din egen CA med NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} är en port för ett annat protokoll, till exempel IMAP eller SMTP. JMAP körs över HTTPS, oftast på port 443.",
+      "unreachable_redirect": "{host} omdirigerar till en annan värd. Ange adressen som det omdirigeras till.",
       "not_jmap_hint": "Det kan hända när en omvänd proxy dirigerar JMAP separat på samma domän. Annars betyder det oftast att URL:en är fel.",
       "not_jmap_confirm": "Jag är säker på att det här är rätt URL – fortsätt ändå.",
       "http_title": "Den här URL:en använder vanlig HTTP.",
@@ -4015,7 +4007,14 @@
       "client_secret_hint": "Lämna tomt för publika klienter som bara använder PKCE.",
       "client_secret_placeholder": "Klistra in hemligheten",
       "issuer": "OAuth-utfärdarens URL",
-      "issuer_hint": "För externa identitetsleverantörer (Keycloak, Authentik, Entra ID m.fl.)."
+      "issuer_hint": "För externa identitetsleverantörer (Keycloak, Authentik, Entra ID m.fl.).",
+      "redirect_uris": "Omdirigerings-URI:er",
+      "redirect_uris_hint": "Registrera dem hos identitetsleverantören. Inloggningen använder den för användarens språk.",
+      "redirect_uris_show_all": "Visa alla {count}",
+      "copy": "Kopiera",
+      "copy_uri": "Kopiera {uri}",
+      "copied": "Kopierad",
+      "copy_failed": "Webbläsaren tillåter inte kopiering här. Adressen är markerad: tryck Ctrl+C."
     },
     "security": {
       "title": "Säkerhet och sessioner",
@@ -5137,6 +5136,8 @@
       "description": "Beskrivning",
       "location": "Plats",
       "meeting_link": "Möteslänk",
+      "title_example": "Teamlunch",
+      "location_example": "Huvudkontoret, rum 2",
       "start_date": "Startdatum",
       "end_date": "Slutdatum",
       "start_time": "Starttid",
@@ -5195,11 +5196,10 @@
       "needs_action": "Behöver åtgärd",
       "remove": "Ta bort",
       "edit": "Redigera",
-      "email_placeholder": "Lägg till e-postadress eller sök kontakter",
+      "email_placeholder": "Namn eller e-postadress",
       "send_invitations": "Skicka inbjudningar till deltagare",
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
-      "respond_below": "Svara med knapparna nedan",
       "rsvp_label": "Ditt svar",
       "cancel_notification": "Deltagarna aviseras om att händelsen ställs in",
       "you_organizer": "Du är organisatör",
@@ -7028,7 +7028,7 @@
   "connector_link": {
     "opening": "Öppnar…",
     "unknown_title": "Den här länken är nyare än den här {name}",
-    "unknown_body": "Den öppnar något som version {version} inte känner till. En uppdatering av {name} borde lära den.",
+    "unknown_body": "Den öppnar något som den här versionen inte känner till. En uppdatering av {name} borde lära den.",
     "malformed_title": "Den länken är inte helt rätt",
     "malformed_body": "Den begär {label}, men dess {param} saknas eller är felaktig. Inget öppnades.",
     "open_app": "Öppna {name}"

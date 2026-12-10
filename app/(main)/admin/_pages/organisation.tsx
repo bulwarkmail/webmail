@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from '@/components/icons';
+import { ArrowDown, ArrowUp, Plus, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/admin/badge';
@@ -98,7 +98,7 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
           <button type="button" aria-label="Remove" title="Remove"
             onClick={() => draft.update((p) => { p.scopes = (p.scopes ?? []).filter((s) => s.id !== scope.id); })}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive">
-            <Trash2 className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

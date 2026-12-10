@@ -225,12 +225,12 @@ describe('CalendarApp recurring event editor', () => {
   it('goes back to the editor with the changes when the scope question is cancelled', async () => {
     renderApp();
     openEditorOn();
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Standup moved' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     const scope = await screen.findByRole('dialog', { name: 'edit_title' });
     fireEvent.click(within(scope).getByRole('button', { name: 'cancel' }));
     expect(screen.queryByRole('dialog', { name: 'edit_title' })).toBeNull();
-    expect(screen.getByPlaceholderText('form.title')).toHaveValue('Standup moved');
+    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
     expect(store.updateEvent).not.toHaveBeenCalled();
   });
 });
@@ -239,17 +239,17 @@ describe('CalendarApp unsaved editor changes', () => {
   it('asks before Escape drops a typed title, and keeps it on Keep editing', async () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Lunch' } });
-    fireEvent.keyDown(screen.getByPlaceholderText('form.title'), { key: 'Escape' });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
+    fireEvent.keyDown(screen.getByPlaceholderText('form.title_example'), { key: 'Escape' });
     const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
     fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title')).toHaveValue('Lunch');
+    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
 
     fireEvent.click(screen.getByText('form.cancel'));
     const again = await screen.findByRole('alertdialog', { name: 'discard.title' });
     fireEvent.click(within(again).getByRole('button', { name: 'discard.confirm' }));
-    await waitFor(() => expect(screen.queryByPlaceholderText('form.title')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
   });
 
   it('opens the editor on n without typing the n into its title', async () => {
@@ -258,27 +258,27 @@ describe('CalendarApp unsaved editor changes', () => {
     document.body.dispatchEvent(press);
     // A key whose keydown is not cancelled goes on to type its character
     expect(press.defaultPrevented).toBe(true);
-    expect(await screen.findByPlaceholderText('form.title')).toHaveValue('');
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('');
   });
 
   it('closes an untouched editor without asking', () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     fireEvent.click(screen.getByText('form.cancel'));
-    expect(screen.queryByPlaceholderText('form.title')).toBeNull();
+    expect(screen.queryByPlaceholderText('form.title_example')).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('asks before a click on an empty slot replaces an editor with changes', async () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Lunch' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     // A single click on a slot opens the quick editor after the double-click window.
     fireEvent.click(slots()[3]);
     const ask = await screen.findByRole('alertdialog', { name: 'discard.title' }, { timeout: 2000 });
     fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title')).toHaveValue('Lunch');
+    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
   });
 
   it('asks before Cancel drops a changed task', async () => {
@@ -306,13 +306,13 @@ describe('CalendarApp unsaved editor changes', () => {
       expect(navigated).toHaveBeenCalledOnce();
       expect(screen.queryByRole('alertdialog')).toBeNull();
 
-      fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Lunch' } });
+      fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
       act(() => { link.click(); });
       const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
       expect(navigated).toHaveBeenCalledOnce();
       fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-      expect(screen.getByPlaceholderText('form.title')).toHaveValue('Lunch');
+      expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
       expect(navigated).toHaveBeenCalledOnce();
 
       act(() => { link.click(); });
@@ -339,7 +339,7 @@ describe('CalendarApp browser Back with an editor open (R5)', () => {
     renderApp();
     await openEditorEntry();
     window.history.back();
-    await waitFor(() => expect(screen.queryByPlaceholderText('form.title')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(backEntry()).toBeUndefined();
   });
@@ -347,19 +347,19 @@ describe('CalendarApp browser Back with an editor open (R5)', () => {
   it('asks before Back drops changes, and asks again after Keep editing', async () => {
     renderApp();
     await openEditorEntry();
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Lunch' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     window.history.back();
     const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
     fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title')).toHaveValue('Lunch');
+    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
     // The entry is back, so the next Back asks again
     expect(backEntry()).toBeTruthy();
 
     window.history.back();
     const again = await screen.findByRole('alertdialog', { name: 'discard.title' });
     fireEvent.click(within(again).getByRole('button', { name: 'discard.confirm' }));
-    await waitFor(() => expect(screen.queryByPlaceholderText('form.title')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     await waitFor(() => expect(backEntry()).toBeUndefined());
   });
 
@@ -816,7 +816,7 @@ describe('CalendarApp event menu', () => {
     renderApp();
     fireEvent.contextMenu(screen.getAllByRole('button', { name: /Standup/ })[0], { clientX: 50, clientY: 50 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'events.edit' }));
-    expect(await screen.findByPlaceholderText('form.title')).toHaveValue('Standup');
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup');
   });
 
   it('keeps the event info popup open when opening its three-dot menu in month view', async () => {
@@ -1007,7 +1007,7 @@ describe('CalendarApp after saving', () => {
       renderApp();
       expect(screen.queryAllByRole('button', { name: /01:00$/ })).toHaveLength(0);
       fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-      fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Night train' } });
+      fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Night train' } });
       fireEvent.change(screen.getByLabelText('form.start_time'), { target: { value: '01:00' } });
       fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
       await waitFor(() => expect(store.createEvent).toHaveBeenCalled());

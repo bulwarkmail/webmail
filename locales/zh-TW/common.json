@@ -50,19 +50,7 @@
     "or": "或",
     "sign_in_sso": "使用 SSO 登入",
     "add_account_title": "新增帳號",
-    "add_account_subtitle": "使用其他帳號登入",
     "subtitle": "登入您的帳戶",
-    "version": {
-      "details": "版本詳細資料",
-      "version_line": "版本：{value}",
-      "build_line": "組建：{value}",
-      "latest_line": "最新：{value}",
-      "copy": "複製版本資訊",
-      "security_update": "有可用的安全性更新",
-      "unsupported": "此版本已不再支援",
-      "new_version": "有可用的新版本",
-      "release_notes": "版本資訊"
-    },
     "cancel": "取消",
     "website": "網站",
     "imprint": "法律聲明",
@@ -357,8 +345,6 @@
     "show_popular": "熱門",
     "show_all": "全部",
     "no_icons_found": "找不到圖示",
-    "inline_badge": "內嵌",
-    "tab_badge": "新標籤頁",
     "show_on_mobile": "在行動裝置上顯示"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} 個對話串",
     "no_conversations": "目前沒有對話串",
     "loading_more": "正在載入更多郵件…",
-    "no_more_emails": "沒有更多郵件可載入",
     "batch_actions": {
       "select": "選取郵件",
       "select_row": "選取 {sender}：{subject}",
@@ -3918,8 +3903,8 @@
       "title": "一切就緒",
       "body": "{appName} 已設定完成，可以使用了。",
       "admin_sign_in": "登入管理儀表板",
-      "webmail_login": "開啟網頁郵件登入頁",
-      "redirecting": "正在前往管理儀表板…"
+      "open_admin": "開啟管理儀表板",
+      "webmail_login": "開啟網頁郵件登入頁"
     },
     "already": {
       "title": "設定已完成",
@@ -3932,7 +3917,7 @@
       "continue_http": "繼續使用 HTTP"
     },
     "errors": {
-      "token_expired": "此設定權杖已失效。重新啟動容器即可在記錄中取得新權杖。",
+      "token_expired": "此權杖不相符。請從容器記錄中以「Token:」開頭的那一行重新複製。權杖有效期為一小時，過期後請重新啟動容器以取得新權杖。",
       "session_expired": "設定工作階段已過期。請重新貼上設定權杖以繼續。",
       "token_required": "請貼上容器記錄中顯示的設定權杖以繼續。",
       "already_finished": "設定已結束。請重新整理頁面以登入。",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "已連上伺服器，但它看起來不是 JMAP 端點。",
       "probe_invalid": "此 URL 無效。必須以 http:// 或 https:// 開頭。",
       "probe_unreachable": "無法連線到此位址。請檢查 URL 以及伺服器是否在線上。",
+      "unreachable_dns": "找不到 {host}。請檢查拼字以及 DNS 記錄是否存在。",
+      "unreachable_refused": "{host} 拒絕了連線。請檢查連接埠以及郵件伺服器是否正在執行。",
+      "unreachable_refused_local": "{host} 沒有回應。在 Docker 中，localhost 指的是 Bulwark 容器本身：請使用郵件伺服器的主機名稱或服務名稱。",
+      "unreachable_timeout": "{host} 在 5 秒內沒有回應。請檢查位址，並確認沒有防火牆阻擋此伺服器。",
+      "unreachable_tls": "{host} 的 TLS 憑證不受信任。請使用公開 CA 簽發的憑證，或透過 NODE_EXTRA_CA_CERTS 加入你自己的 CA。",
+      "unreachable_port": "{host} 是其他協定（如 IMAP 或 SMTP）的連接埠。JMAP 透過 HTTPS 執行，通常使用 443 連接埠。",
+      "unreachable_redirect": "{host} 重新導向到另一台主機。請輸入它重新導向的位址。",
       "not_jmap_hint": "當反向代理伺服器在同一網域下另外路由 JMAP 時可能發生這種情況。否則通常是 URL 有誤。",
       "not_jmap_confirm": "我確定此 URL 正確，仍要繼續。",
       "http_title": "此 URL 使用未加密的 HTTP。",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "對於只使用 PKCE 的公開用戶端，請留空。",
       "client_secret_placeholder": "貼上密鑰",
       "issuer": "OAuth 簽發者 URL",
-      "issuer_hint": "用於外部身分識別提供者（Keycloak、Authentik、Entra ID 等）。"
+      "issuer_hint": "用於外部身分識別提供者（Keycloak、Authentik、Entra ID 等）。",
+      "redirect_uris": "重新導向 URI",
+      "redirect_uris_hint": "請在身分識別提供者註冊這些 URI。登入時會使用與使用者語言對應的 URI。",
+      "redirect_uris_show_all": "顯示全部 {count} 個",
+      "copy": "複製",
+      "copy_uri": "複製 {uri}",
+      "copied": "已複製",
+      "copy_failed": "瀏覽器不允許在此複製。位址已選取：請按 Ctrl+C。"
     },
     "security": {
       "title": "安全性與工作階段",
@@ -5122,6 +5121,8 @@
       "description": "描述",
       "location": "地點",
       "meeting_link": "會議連結",
+      "title_example": "團隊午餐",
+      "location_example": "總部 2 號會議室",
       "start_date": "開始日期",
       "end_date": "結束日期",
       "start_time": "開始時間",
@@ -5180,11 +5181,10 @@
       "needs_action": "待處理",
       "remove": "移除",
       "edit": "編輯",
-      "email_placeholder": "新增電子郵件地址或搜尋聯絡人",
+      "email_placeholder": "姓名或電子郵件地址",
       "send_invitations": "向參與者傳送邀請",
       "status_summary": "{accepted} 已接受，{pending} 待處理",
       "invited_by": "來自 {name} 的邀請",
-      "respond_below": "使用下方按鈕回覆",
       "rsvp_label": "您的回覆",
       "cancel_notification": "參與者將收到取消通知",
       "you_organizer": "您是主辦人",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "正在開啟…",
     "unknown_title": "此連結比目前的 {name} 更新",
-    "unknown_body": "它要開啟的內容是版本 {version} 無法辨識的。更新 {name} 後即可開啟。",
+    "unknown_body": "它要開啟的內容是這個版本無法辨識的。更新 {name} 後即可開啟。",
     "malformed_title": "此連結不太對",
     "malformed_body": "它要求 {label}，但參數 {param} 遺失或格式錯誤。未開啟任何內容。",
     "open_app": "開啟 {name}"

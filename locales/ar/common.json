@@ -50,19 +50,7 @@
     "or": "أو",
     "sign_in_sso": "تسجيل الدخول عبر SSO",
     "add_account_title": "إضافة حساب",
-    "add_account_subtitle": "تسجيل الدخول بحساب آخر",
     "subtitle": "سجّل الدخول إلى حسابك",
-    "version": {
-      "details": "تفاصيل الإصدار",
-      "version_line": "الإصدار: {value}",
-      "build_line": "البنية: {value}",
-      "latest_line": "الأحدث: {value}",
-      "copy": "نسخ معلومات الإصدار",
-      "security_update": "يتوفر تحديث أمني",
-      "unsupported": "لم يعد هذا الإصدار مدعومًا",
-      "new_version": "يتوفر إصدار جديد",
-      "release_notes": "ملاحظات الإصدار"
-    },
     "cancel": "إلغاء",
     "website": "الموقع الإلكتروني",
     "imprint": "بيانات الناشر",
@@ -357,8 +345,6 @@
     "show_popular": "الأكثر شيوعًا",
     "show_all": "الكل",
     "no_icons_found": "لم يتم العثور على أيقونات",
-    "inline_badge": "ضمن الصفحة",
-    "tab_badge": "علامة تبويب",
     "show_on_mobile": "إظهار على الجوال"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} محادثة",
     "no_conversations": "لا توجد محادثات",
     "loading_more": "جارٍ تحميل المزيد من الرسائل...",
-    "no_more_emails": "لا مزيد من الرسائل للتحميل",
     "batch_actions": {
       "select": "تحديد الرسائل",
       "select_row": "تحديد {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "كل شيء جاهز",
       "body": "تم إعداد {appName} وهو جاهز للاستخدام.",
       "admin_sign_in": "تسجيل الدخول إلى لوحة الإدارة",
-      "webmail_login": "فتح تسجيل الدخول إلى البريد",
-      "redirecting": "جارٍ نقلك إلى لوحة الإدارة…"
+      "open_admin": "فتح لوحة الإدارة",
+      "webmail_login": "فتح تسجيل الدخول إلى البريد"
     },
     "already": {
       "title": "اكتمل الإعداد بالفعل",
@@ -3932,7 +3917,7 @@
       "continue_http": "المتابعة عبر HTTP"
     },
     "errors": {
-      "token_expired": "رمز الإعداد هذا لم يعد صالحًا. أعد تشغيل الحاوية للحصول على رمز جديد من السجلات.",
+      "token_expired": "هذا الرمز غير مطابق. انسخه مجددًا من سجلات الحاوية، من السطر الذي يبدأ بـ \"Token:\". صلاحية الرمز ساعة واحدة؛ بعدها أعد تشغيل الحاوية للحصول على رمز جديد.",
       "session_expired": "انتهت جلسة الإعداد. الصق رمز الإعداد مرة أخرى للمتابعة.",
       "token_required": "الصق رمز الإعداد المعروض في سجلات الحاوية للمتابعة.",
       "already_finished": "اكتمل الإعداد بالفعل. أعد تحميل الصفحة لتسجيل الدخول.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "وصلنا إلى الخادم، لكنه لا يبدو نقطة نهاية JMAP.",
       "probe_invalid": "عنوان URL هذا غير صالح. يجب أن يبدأ بـ http:// أو https://.",
       "probe_unreachable": "تعذّر الاتصال بهذا العنوان. تحقق من عنوان URL ومن أن الخادم متصل.",
+      "unreachable_dns": "تعذّر العثور على {host}. تحقق من الكتابة ومن وجود سجل DNS.",
+      "unreachable_refused": "رفض {host} الاتصال. تحقق من المنفذ ومن أن خادم البريد يعمل.",
+      "unreachable_refused_local": "لا شيء يستجيب على {host}. في Docker يشير localhost إلى حاوية Bulwark نفسها: استخدم اسم مضيف خادم البريد أو اسم الخدمة.",
+      "unreachable_timeout": "لم يستجب {host} خلال 5 ثوانٍ. تحقق من العنوان ومن أن جدار الحماية لا يحظر هذا الخادم.",
+      "unreachable_tls": "شهادة TLS الخاصة بـ {host} غير موثوقة. استخدم شهادة من جهة إصدار عامة أو أضف جهتك عبر NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} منفذ لبروتوكول آخر مثل IMAP أو SMTP. يعمل JMAP عبر HTTPS، عادةً على المنفذ 443.",
+      "unreachable_redirect": "يعيد {host} التوجيه إلى مضيف آخر. أدخل العنوان الذي يعيد التوجيه إليه.",
       "not_jmap_hint": "قد يحدث هذا عندما يوجّه وكيل عكسي JMAP بشكل منفصل على النطاق نفسه. وإلا فعادةً يكون عنوان URL خاطئًا.",
       "not_jmap_confirm": "أنا متأكد من أن عنوان URL صحيح، تابع على أي حال.",
       "http_title": "يستخدم عنوان URL هذا HTTP غير مشفر.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "اتركه فارغًا للعملاء العامين الذين يستخدمون PKCE فقط.",
       "client_secret_placeholder": "الصق السر",
       "issuer": "عنوان URL لمُصدِر OAuth",
-      "issuer_hint": "لموفّري الهوية الخارجيين (Keycloak وAuthentik وEntra ID وغيرها)."
+      "issuer_hint": "لموفّري الهوية الخارجيين (Keycloak وAuthentik وEntra ID وغيرها).",
+      "redirect_uris": "عناوين URI لإعادة التوجيه",
+      "redirect_uris_hint": "سجّلها لدى مزوّد الهوية. يستخدم تسجيل الدخول العنوان الخاص بلغة المستخدم.",
+      "redirect_uris_show_all": "عرض الكل ({count})",
+      "copy": "نسخ",
+      "copy_uri": "نسخ {uri}",
+      "copied": "تم النسخ",
+      "copy_failed": "منع المتصفح النسخ هنا. العنوان محدد: اضغط Ctrl+C."
     },
     "security": {
       "title": "الأمان والجلسات",
@@ -5122,6 +5121,8 @@
       "description": "الوصف",
       "location": "الموقع",
       "meeting_link": "رابط الاجتماع",
+      "title_example": "غداء الفريق",
+      "location_example": "المكتب الرئيسي، الغرفة 2",
       "start_date": "تاريخ البدء",
       "end_date": "تاريخ الانتهاء",
       "start_time": "وقت البدء",
@@ -5180,11 +5181,10 @@
       "needs_action": "بحاجة إلى رد",
       "remove": "إزالة",
       "edit": "تعديل",
-      "email_placeholder": "أضف عنوان بريد إلكتروني أو ابحث في جهات الاتصال",
+      "email_placeholder": "الاسم أو عنوان البريد الإلكتروني",
       "send_invitations": "إرسال الدعوات إلى المشاركين",
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",
-      "respond_below": "أجب باستخدام الأزرار أدناه",
       "rsvp_label": "ردّك",
       "cancel_notification": "سيتم إعلام المشاركين بالإلغاء",
       "you_organizer": "أنت المنظّم",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "جارٍ الفتح…",
     "unknown_title": "هذا الرابط أحدث من {name} هذا",
-    "unknown_body": "يفتح شيئًا لا يعرفه الإصدار {version}. تحديث {name} سيجعله يعمل.",
+    "unknown_body": "يفتح شيئًا لا يعرفه هذا الإصدار. تحديث {name} سيجعله يعمل.",
     "malformed_title": "هذا الرابط غير صحيح تمامًا",
     "malformed_body": "يطلب {label}، لكن المعامل {param} مفقود أو غير صالح. لم يُفتح أي شيء.",
     "open_app": "فتح {name}"

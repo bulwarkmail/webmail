@@ -50,19 +50,7 @@
     "or": "o",
     "sign_in_sso": "Inicia la sessió amb SSO",
     "add_account_title": "Afegeix un compte",
-    "add_account_subtitle": "Inicieu la sessió amb un altre compte",
     "subtitle": "Inicieu la sessió al vostre compte",
-    "version": {
-      "details": "Detalls de la versió",
-      "version_line": "Versió: {value}",
-      "build_line": "Compilació: {value}",
-      "latest_line": "Més recent: {value}",
-      "copy": "Copia la informació de la versió",
-      "security_update": "Hi ha una actualització de seguretat",
-      "unsupported": "Aquesta versió ja no té suport",
-      "new_version": "Hi ha una versió nova",
-      "release_notes": "Notes de la versió"
-    },
     "cancel": "Cancel·la",
     "website": "Lloc web",
     "imprint": "Avís legal",
@@ -357,8 +345,6 @@
     "show_popular": "Populars",
     "show_all": "Totes",
     "no_icons_found": "No s'ha trobat cap icona",
-    "inline_badge": "Incrustat",
-    "tab_badge": "Pestanya",
     "show_on_mobile": "Mostra al mòbil"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} converses",
     "no_conversations": "Cap conversa",
     "loading_more": "Carregant més correus...",
-    "no_more_emails": "No hi ha més correus per carregar",
     "batch_actions": {
       "select": "Selecciona correus",
       "select_row": "Selecciona {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Tot a punt",
       "body": "{appName} està configurat i a punt per fer servir.",
       "admin_sign_in": "Inicia la sessió al tauler d’administració",
-      "webmail_login": "Obre l’inici de sessió del correu web",
-      "redirecting": "Us portem al tauler d’administració…"
+      "open_admin": "Obre el tauler d’administració",
+      "webmail_login": "Obre l’inici de sessió del correu web"
     },
     "already": {
       "title": "La configuració ja s’ha completat",
@@ -3932,7 +3917,7 @@
       "continue_http": "Continua per HTTP"
     },
     "errors": {
-      "token_expired": "Aquest testimoni de configuració ja no és vàlid. Reinicieu el contenidor per obtenir-ne un de nou als registres.",
+      "token_expired": "Aquest testimoni no coincideix. Torneu-lo a copiar dels registres del contenidor, de la línia que comença amb \"Token:\". Un testimoni dura una hora; després, reinicieu el contenidor per obtenir-ne un de nou.",
       "session_expired": "La sessió de configuració ha caducat. Torneu a enganxar el testimoni de configuració per continuar.",
       "token_required": "Enganxeu el testimoni de configuració que apareix als registres del contenidor per continuar.",
       "already_finished": "La configuració ja ha acabat. Recarregueu per iniciar la sessió.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "El servidor respon, però no sembla un punt d’accés JMAP.",
       "probe_invalid": "Aquest URL no és vàlid. Ha de començar per http:// o https://.",
       "probe_unreachable": "No s’ha pogut connectar a aquesta adreça. Comproveu l’URL i que el servidor estigui en línia.",
+      "unreachable_dns": "No es troba {host}. Comproveu l'ortografia i que existeixi el registre DNS.",
+      "unreachable_refused": "{host} ha rebutjat la connexió. Comproveu el port i que el servidor de correu estigui en marxa.",
+      "unreachable_refused_local": "Res no respon a {host}. A Docker, localhost és el mateix contenidor de Bulwark: feu servir el nom d'amfitrió o de servei del servidor de correu.",
+      "unreachable_timeout": "{host} no ha respost en 5 segons. Comproveu l'adreça i que cap tallafoc bloquegi aquest servidor.",
+      "unreachable_tls": "El certificat TLS de {host} no és de confiança. Feu servir un certificat d'una CA pública o afegiu la vostra CA amb NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} és un port d'un altre protocol, com IMAP o SMTP. JMAP funciona sobre HTTPS, normalment al port 443.",
+      "unreachable_redirect": "{host} redirigeix a un altre amfitrió. Introduïu l'adreça a la qual redirigeix.",
       "not_jmap_hint": "Pot passar quan un servidor intermediari invers encamina JMAP per separat al mateix domini. Si no, normalment l’URL és incorrecte.",
       "not_jmap_confirm": "Estic segur que l’URL és correcte, continua igualment.",
       "http_title": "Aquest URL fa servir HTTP sense xifrar.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Deixeu-ho en blanc per a clients públics que només fan servir PKCE.",
       "client_secret_placeholder": "Enganxeu el secret",
       "issuer": "URL de l’emissor OAuth",
-      "issuer_hint": "Per a proveïdors d’identitat externs (Keycloak, Authentik, Entra ID, etc.)."
+      "issuer_hint": "Per a proveïdors d’identitat externs (Keycloak, Authentik, Entra ID, etc.).",
+      "redirect_uris": "URI de redirecció",
+      "redirect_uris_hint": "Registra-les al proveïdor d’identitat. L’inici de sessió fa servir la de l’idioma de l’usuari.",
+      "redirect_uris_show_all": "Mostra-les totes ({count})",
+      "copy": "Copia",
+      "copy_uri": "Copia {uri}",
+      "copied": "Copiat",
+      "copy_failed": "El navegador no permet copiar aquí. L’adreça està seleccionada: prem Ctrl+C."
     },
     "security": {
       "title": "Seguretat i sessions",
@@ -5122,6 +5121,8 @@
       "description": "Descripció",
       "location": "Ubicació",
       "meeting_link": "Enllaç de la reunió",
+      "title_example": "Dinar d'equip",
+      "location_example": "Oficina central, sala 2",
       "start_date": "Data d'inici",
       "end_date": "Data de finalització",
       "start_time": "Hora d'inici",
@@ -5180,11 +5181,10 @@
       "needs_action": "Cal resposta",
       "remove": "Elimina",
       "edit": "Edita",
-      "email_placeholder": "Afegiu una adreça electrònica o cerqueu contactes",
+      "email_placeholder": "Nom o adreça electrònica",
       "send_invitations": "Envia invitacions als participants",
       "status_summary": "{accepted} acceptats, {pending} pendents",
       "invited_by": "Invitació de {name}",
-      "respond_below": "Responeu utilitzant els botons de sota",
       "rsvp_label": "La vostra resposta",
       "cancel_notification": "S'informarà els participants de la cancel·lació",
       "you_organizer": "Sou l'organitzador",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "S'està obrint…",
     "unknown_title": "Aquest enllaç és més nou que aquest {name}",
-    "unknown_body": "Obre una cosa que la versió {version} no coneix. Actualitzar {name} ho hauria de resoldre.",
+    "unknown_body": "Obre una cosa que aquesta versió no coneix. Actualitzar {name} ho hauria de resoldre.",
     "malformed_title": "Aquest enllaç no és del tot correcte",
     "malformed_body": "Demana {label}, però el paràmetre {param} falta o no és vàlid. No s'ha obert res.",
     "open_app": "Obre {name}"

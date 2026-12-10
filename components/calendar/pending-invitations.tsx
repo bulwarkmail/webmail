@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, HelpCircle, X } from "@/components/icons";
+import { ChevronDown, ChevronRight } from "@/components/icons";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -89,7 +89,6 @@ export function PendingInvitations({ userEmailsFor, onOpen, onRespond }: Pending
   };
 
   const answerButton = (event: CalendarEvent, status: RsvpStatus) => {
-    const Icon = status === "accepted" ? Check : status === "tentative" ? HelpCircle : X;
     const label = tCalendar(status === "accepted" ? "participants.accept" : status === "tentative" ? "participants.maybe" : "participants.decline");
     return (
       <button
@@ -99,20 +98,19 @@ export function PendingInvitations({ userEmailsFor, onOpen, onRespond }: Pending
         title={label}
         data-testid={`pending-invitation-${status}`}
         className={cn(
-          "inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors min-h-[28px] pointer-coarse:min-h-[36px]",
+          "inline-flex flex-1 items-center justify-center rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors min-h-[28px] pointer-coarse:min-h-[36px]",
           status === "accepted" && "hover:text-success hover:border-success/30 hover:bg-success/10",
           status === "tentative" && "hover:text-warning hover:border-warning/30 hover:bg-warning/10",
           status === "declined" && "hover:text-destructive hover:border-destructive/30 hover:bg-destructive/10",
         )}
       >
-        <Icon className="w-3 h-3" />
         {label}
       </button>
     );
   };
 
   return (
-    <section className="mb-3" data-testid="pending-invitations" aria-label={t("title")}>
+    <section className="mt-4 mb-3" data-testid="pending-invitations" aria-label={t("title")}>
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}

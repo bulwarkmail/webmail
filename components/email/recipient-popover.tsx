@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { Mail, Phone, Building, ExternalLink, Copy, Send, UserPlus } from "@/components/icons";
+import { Mail, Phone, Building, Copy, UserPlus, User } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { Avatar } from "@/components/ui/avatar";
@@ -133,7 +133,7 @@ export function RecipientCard({ name, email, onViewContact, onClose, children, a
           className={actionClass}
           title={t("action_email_title")}
         >
-          <Send className="w-3.5 h-3.5" />
+          <Mail className="w-3.5 h-3.5" />
           {t("action_email")}
         </MailtoLink>
         {onViewContact && (
@@ -143,7 +143,7 @@ export function RecipientCard({ name, email, onViewContact, onClose, children, a
             className={cn(actionClass, "ms-auto")}
             title={contact ? t("view_contact") : t("view_details")}
           >
-            {contact ? <ExternalLink className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+            {contact ? <User className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
             {contact ? t("view_contact") : t("view_details")}
           </button>
         )}

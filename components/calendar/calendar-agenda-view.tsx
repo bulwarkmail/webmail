@@ -4,7 +4,7 @@ import { useMemo, useRef, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { addDays, format, startOfDay } from "date-fns";
-import { CalendarDays, MapPin, Users } from "@/components/icons";
+import { MapPin, Users, CalendarEvent as CalendarEventIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
@@ -239,7 +239,7 @@ export function CalendarAgendaView({
       {!hasEvents && !isLoading && (
         <EmptyState
           compact
-          icon={CalendarDays}
+          icon={CalendarEventIcon}
           title={t("events.no_events")}
           actions={onCreateEvent ? <Button size="sm" onClick={onCreateEvent}>{t("events.new_event")}</Button> : undefined}
         />
@@ -272,13 +272,12 @@ export function CalendarAgendaView({
                 "block text-[0.6875rem] font-medium break-words first-letter:uppercase",
                 today ? "text-primary" : "text-muted-foreground",
               )}>
-                {intlFormatter.dateTime(group.date, { month: "short", weekday: "short" })}
+                {intlFormatter.dateTime(group.date, { weekday: "short" })}
               </span>
-              {relativeLabel && (
-                <span className={cn("block text-[0.6875rem] truncate", today ? "text-primary" : "text-muted-foreground")}>
-                  {relativeLabel}
-                </span>
-              )}
+              {/* Today and tomorrow need no month name. */}
+              <span className={cn("block text-[0.6875rem] truncate", today ? "text-primary" : "text-muted-foreground")}>
+                {relativeLabel || intlFormatter.dateTime(group.date, { month: "short" })}
+              </span>
             </span>
           </div>
 
@@ -316,7 +315,8 @@ export function CalendarAgendaView({
                   onContextMenu={onContextMenuEvent ? (e) => onContextMenuEvent(e, ev) : undefined}
                   className={cn(
                     "w-full flex flex-wrap min-[30rem]:flex-nowrap items-start gap-x-3 gap-y-0.5 px-2 rounded-md hover:bg-muted/60 transition-colors text-start",
-                    replyState === "needs-action" && onReplyEvent && "pe-24",
+                    // On a phone "Reply" sits on the time's own line and leaves the title its width.
+                    replyState === "needs-action" && onReplyEvent && "min-[30rem]:pe-24",
                   )}
                   style={{ paddingBlock: 'var(--density-item-py)' }}
                 >
@@ -350,7 +350,8 @@ export function CalendarAgendaView({
                       <span dir="auto" className={cn("text-sm font-medium truncate", isInactive && "line-through text-muted-foreground")} title={ev.title || t("events.no_title")}>
                         {ev.title || t("events.no_title")}
                       </span>
-                      {replyState && (
+                      {/* "Reply" says an invitation is open; only "Maybe" needs words. */}
+                      {replyState && !(replyState === "needs-action" && onReplyEvent) && (
                         <span className="ms-2 flex-shrink-0 text-xs text-muted-foreground">
                           {tEvent(replyState === "tentative" ? "status_tentative" : "status_needs_action")}
                         </span>

@@ -41,6 +41,26 @@ export interface AdminSessionPayload {
    * session opened with the admin password.
    */
   slot?: number;
+  /**
+   * The mail account that opened it, as its mail server named it. Absent for
+   * a session opened with the admin password.
+   */
+  name?: string;
+  /** What let that account in. Absent for the admin password. */
+  via?: AdminSignInRoute;
+}
+
+/**
+ * What lets a mail account into the dashboard without the admin password:
+ * being a superuser of its mail server, being listed in `adminAccounts`, or
+ * being in one of the identity provider's `adminGroups`.
+ */
+export type AdminSignInRoute = 'superuser' | 'account_list' | 'group';
+
+/** Who an audit entry is by: the session's account, or the shared admin password. */
+export interface AuditActor {
+  name?: string;
+  via: 'password' | AdminSignInRoute;
 }
 
 export interface SettingRestriction {
@@ -305,6 +325,8 @@ export interface AuditEntry {
   action: string;
   detail: Record<string, unknown>;
   ip: string;
+  /** The admin session the action ran in; absent when it ran in none. */
+  actor?: AuditActor;
 }
 
 /** Config keys that map to environment variables */
@@ -410,9 +432,6 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // (session cookies) instead of ending at the next reload or new tab. Needs
   // SESSION_SECRET, like remembering does.
   browserSessionSignIn: { envVar: 'BROWSER_SESSION_SIGN_IN', type: 'boolean', defaultValue: false },
-  // Show the build version in the login footer. Off keeps the exact version
-  // from being disclosed to unauthenticated visitors.
-  loginShowVersion: { envVar: 'LOGIN_SHOW_VERSION', type: 'boolean', defaultValue: true },
   oauthEnabled: { envVar: 'OAUTH_ENABLED', type: 'boolean', defaultValue: false },
   oauthOnly: { envVar: 'OAUTH_ONLY', type: 'boolean', defaultValue: false },
   // With OAUTH_ONLY, keep a demoted "Sign in with a password" link on the
@@ -469,6 +488,17 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // only in the dashboard, so it has no environment variable
   // (lib/admin/admin-accounts.ts).
   adminAccounts: { type: 'json', defaultValue: [] },
+  // Groups at the identity provider whose members get what a Stalwart
+  // superuser gets under stalwartAdminAccess, as a JSON list of names
+  // (["mail-admins"]). Read from the claim named in adminGroupsClaim of the
+  // provider's userinfo answer (lib/admin/admin-groups.ts).
+  adminGroups: { envVar: 'ADMIN_GROUPS', type: 'json', defaultValue: [] },
+  adminGroupsClaim: { envVar: 'ADMIN_GROUPS_CLAIM', type: 'string', defaultValue: 'groups' },
+  // Whether the shared admin password still opens the dashboard. Off leaves
+  // the mail accounts above as the only way in, so every admin session
+  // carries a name. ADMIN_PASSWORD_LOGIN=true in the environment wins over
+  // the dashboard's setting, as the way back in (lib/admin/sign-in-options.ts).
+  adminPasswordLogin: { envVar: 'ADMIN_PASSWORD_LOGIN', type: 'boolean', defaultValue: true },
   jmapServers: { envVar: 'JMAP_SERVERS', type: 'json', defaultValue: [] },
   jmapServerAutoPickByDomain: { envVar: 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', type: 'boolean', defaultValue: false },
   domainBranding: { envVar: 'DOMAIN_BRANDING', type: 'json', defaultValue: [] },

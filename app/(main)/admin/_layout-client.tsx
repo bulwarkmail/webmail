@@ -12,6 +12,8 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
 import { ToastContainer } from '@/components/ui/toast';
+import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
+import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { useToastStore } from '@/stores/toast-store';
 
 /** The app's toasts, which the admin reports its results in (R9). */
@@ -19,6 +21,20 @@ function AdminToasts() {
   const toasts = useToastStore((s) => s.toasts);
   const removeToast = useToastStore((s) => s.removeToast);
   return <ToastContainer toasts={toasts} onClose={removeToast} />;
+}
+
+/**
+ * Whether the browser is back from "Sign in with SSO" on the admin sign-in
+ * page, and forgets it: the attempt ends here either way.
+ */
+function takeSsoAttempt(): boolean {
+  try {
+    const attempted = sessionStorage.getItem(ADMIN_SSO_ATTEMPT_KEY) !== null;
+    sessionStorage.removeItem(ADMIN_SSO_ATTEMPT_KEY);
+    return attempted;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -57,8 +73,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         // (#1532). The admin session itself belongs to no login.
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean } = {};
+        let adminSlot: number | null = null;
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
+          adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
           const res = await apiFetch('/api/admin/auth', { headers: jmapHeaders });
           data = await res.json();
@@ -71,31 +89,31 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const stalwartAutoLogin = data.stalwartAutoLogin === true;
         setIsStalwartAutoLogin(stalwartAutoLogin);
 
-        // If neither password-based admin nor Stalwart auto-login, redirect away
-        if (!data.enabled && !stalwartAutoLogin) {
+        // Nothing can sign in here: no admin password to enter, no provider
+        // to sign in through, and no admin among the open logins.
+        if (!data.passwordLogin && !data.sso && !stalwartAutoLogin && !data.authenticated) {
           router.replace('/');
           return;
         }
 
         if (data.authenticated) {
+          takeSsoAttempt();
           setAuthenticated(true);
           return;
         }
 
         // If Stalwart admin (auto mode) but not yet authenticated, auto-login
         if (stalwartAutoLogin) {
-          const loginRes = await apiFetch('/api/admin/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...jmapHeaders },
-            body: JSON.stringify({ stalwartAuth: true }),
-          });
+          // Shared with the rail's own sign-in for this login, so one
+          // session is opened and one line written to the audit log.
+          const login = await signInAsStalwartAdmin(adminSlot);
           if (cancelled) return;
-          if (loginRes.ok) {
+          if (login.ok) {
+            takeSsoAttempt();
             setAuthenticated(true);
             return;
           }
-          const body = await loginRes.json().catch(() => ({}));
-          setAuthError(body?.error || `Admin auto-login failed (HTTP ${loginRes.status})`);
+          setAuthError(login.error || `Admin auto-login failed (HTTP ${login.status})`);
           setAuthenticated(false);
           return;
         }
@@ -103,8 +121,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         // Carry the page that was asked for through the login, so a connector
         // link to a panel (/connector/admin_extension?slug=x) does not dump
         // the admin on the overview after signing in.
+        // Back from the provider with an account that is no admin here: the
+        // sign-in page says so.
         const next = encodeURIComponent(`${pathname}${window.location.search}`);
-        router.replace(`/admin/login?next=${next}`);
+        router.replace(`/admin/login?next=${next}${takeSsoAttempt() ? '&denied=1' : ''}`);
       } catch (err) {
         if (cancelled) return;
         setAuthError(err instanceof Error ? err.message : 'Network error during admin check');

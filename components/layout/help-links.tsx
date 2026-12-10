@@ -1,17 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Accessibility, BookOpen, Flag, Hand, HelpCircle } from '@/components/icons';
+import { Accessibility, BookOpen, HelpCircle, MessageReport, HandLoveYou } from '@/components/icons';
 import { useConfig } from '@/hooks/use-config';
 import { helpLinksFrom, type HelpLink, type HelpLinkId } from '@/lib/help-links';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<HelpLinkId, typeof Accessibility> = {
   statement: Accessibility,
-  feedback: Flag,
+  feedback: MessageReport,
   help: HelpCircle,
   easy_read: BookOpen,
-  sign_language: Hand,
+  sign_language: HandLoveYou,
 };
 
 /** The configured accessibility and help links, in their fixed order. */

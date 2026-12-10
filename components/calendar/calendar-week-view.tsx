@@ -7,6 +7,7 @@ import {
   startOfWeek, format, isSameDay, eachDayOfInterval,
 } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ChevronDown, ChevronUp } from "@/components/icons";
 import { EventCard, eventFillClass, eventFillStyle } from "./event-card";
 import { QuickEventInput } from "./quick-event-input";
 import { CalendarTaskChip } from "./task-chip";
@@ -75,9 +76,10 @@ const MOBILE_COL_WIDTH = 120;
 /**
  * A pane narrower than this shows three days a page, unless the user asked
  * for the whole week: seven columns there turned overlapping events into
- * 30px slivers (pim-p3-13).
+ * 30px slivers (pim-p3-13). A 1280px window with the sidebar open leaves
+ * about 970px, which still fits the whole week.
  */
-const COMPACT_WEEK_BELOW = 1000;
+const COMPACT_WEEK_BELOW = 900;
 const COMPACT_WEEK_DAYS = 3;
 const MIN_COL_WIDTH = 80;
 
@@ -596,11 +598,11 @@ export function CalendarWeekView({
                 title={isAllDayExpanded ? t("events.show_less") : t("events.show_more")}
               >
                 {isAllDayExpanded ? (
-                  <span>▲</span>
+                  <ChevronUp className="w-3 h-3" aria-hidden="true" />
                 ) : (
                   <>
                     <span>+{maxContentRows - DEFAULT_ALL_DAY_MAX_ROWS}</span>
-                    <span>▼</span>
+                    <ChevronDown className="w-3 h-3" aria-hidden="true" />
                   </>
                 )}
               </button>

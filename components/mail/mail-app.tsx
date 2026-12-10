@@ -175,7 +175,7 @@ import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { FirstStartNoticeBar } from "@/components/ui/first-start-notice";
 import { NavigationRail } from "@/components/layout/navigation-rail";
-import { FloatingComposeButton } from "@/components/mail/floating-compose-button";
+import { FloatingComposeButton, floatingComposeShown } from "@/components/mail/floating-compose-button";
 import { AppMain } from "@/components/layout/app-landmarks";
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { PluginActions } from "@/components/plugins/plugin-actions";
@@ -5333,6 +5333,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setOpenedSavedSearch({ id, accountId: activeAccountId, viewToken: state.viewToken });
   };
 
+  // Save and Update, in the filter panel's button row beside Search and in
+  // its size. Not in the unified view, whose results span several logins.
+  const saveSearchButtons = isUnifiedView ? null : (
+    <>
+      <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
+        aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined} onClick={() => void saveSearch()}>
+        {tSaved("save")}
+      </Button>
+      {selectedSavedSearch && (
+        <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSaveSearch}
+          aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined}
+          onClick={() => void saveSearch(selectedSavedSearch)}>
+          {tSaved("update")}
+        </Button>
+      )}
+    </>
+  );
+
   const openSavedSearch = async (search: SavedSearch) => {
     if (!client || !activeAccountId || viewingAccountId) return;
     const folder = mailboxes.find((mailbox) => mailbox.id === selectedMailbox)
@@ -6940,28 +6958,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
             {/* Search Bar + Inline Advanced Filters. On phones this is not a
                 permanent second bar: the header carries a search field, and
-                tapping it presents this panel full-screen. Select-all and
-                refresh stay reachable there too, and long-press / pull-to-
-                refresh already cover them on the list itself. */}
+                tapping it presents this panel full-screen, as one row: back,
+                the field, the folder menu. Long-press and pull-to-refresh
+                cover select and refresh on the list itself. */}
             {(!isMobile || mobileSearchOpen) && (
             <div className={cn(
               "border-b border-border bg-background",
               isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
             )}>
-              {isMobile && mobileSearchOpen && (
-                <div className="h-14 px-2 flex items-center border-b border-border">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11"
-                    onClick={() => setMobileSearchOpen(false)}
-                    aria-label={t('sidebar.mobile.go_back')}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <span className="font-medium truncate">{t('sidebar.search_placeholder')}</span>
-                </div>
-              )}
               {mvShell ? (
                 <MvListToolbar
                   loadedCount={activeEmails.length}
@@ -6976,9 +6980,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   disabled={isScheduledView}
                 />
               ) : (
-              <div className="px-3 h-14 flex items-center">
+              <div className={cn("h-14 flex items-center", isMobile && mobileSearchOpen ? "px-1" : "px-3")}>
                 <div className="flex items-center gap-1 w-full">
-                  {/* Select / Select All toggle */}
+                  {isMobile && mobileSearchOpen ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-11 w-11 flex-shrink-0"
+                      onClick={() => setMobileSearchOpen(false)}
+                      aria-label={t('sidebar.mobile.go_back')}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                  ) : (
+                  /* Select / Select All toggle */
                   <ToolbarButton
                     onClick={() => {
                       // One click ticks every loaded row, a second clears
@@ -6994,6 +7009,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   >
                     {selectedEmailKeys.size > 0 ? <CheckSquare /> : <Square />}
                   </ToolbarButton>
+                  )}
                   <SearchBox
                     value={searchQuery}
                     onChange={setSearchQuery}
@@ -7075,21 +7091,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                         setMobileSearchOpen(false);
                       }}
                       folderSelect={!isUnifiedView ? renderSearchFolderSelect(SELECT_CLASS, true) : undefined}
+                      footerStart={saveSearchButtons}
                     />
                   )}
-                  {!isUnifiedView && (
+                  {!isUnifiedView && (mvShell || savedSearchHelp) && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button type="button" size="sm" variant="outline" disabled={!canSaveSearch}
-                        aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined} onClick={() => void saveSearch()}>
-                        {tSaved("save")}
-                      </Button>
-                      {selectedSavedSearch && (
-                        <Button type="button" size="sm" variant="outline" disabled={!canSaveSearch}
-                          aria-describedby={savedSearchHelp ? savedSearchHelpId : undefined}
-                          onClick={() => void saveSearch(selectedSavedSearch)}>
-                          {tSaved("update")}
-                        </Button>
-                      )}
+                      {mvShell && saveSearchButtons}
                       {savedSearchHelp && <p id={savedSearchHelpId} className="text-xs text-muted-foreground">{savedSearchHelp}</p>}
                     </div>
                   )}
@@ -7098,7 +7105,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
             )}
 
-            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && (
+            {/* No hits: the list's empty state already says so. */}
+            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
               <div className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">
                 <SearchResultCount emails={activeEmails} hasMore={activeHasMore} />
               </div>
@@ -7269,10 +7277,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
             </div>
 
-            {/* Floating Compose Button: on phones, in a Pro pane, and on a
-                desktop unless Compose is set to the folder sidebar or the app
-                rail. Mountain View's desktop has it in its folder column. */}
-            {!mvShell && (isMobile || isEmbedded || composePlacement === 'floating') && (
+            {/* Floating Compose Button (see floatingComposeShown). */}
+            {floatingComposeShown({ mvShell, composerOpen: showComposer, isMobile, isEmbedded, placement: composePlacement }) && (
               <FloatingComposeButton
                 kind={mvMobile ? 'mv-phone' : isMobile ? 'phone' : isEmbedded ? 'pane' : 'desktop'}
                 onCompose={() => {
@@ -7369,7 +7375,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   }}
                   className="grid h-9 w-9 shrink-0 place-items-center me-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-primary/15 transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             )}

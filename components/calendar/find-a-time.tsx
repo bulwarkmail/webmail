@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarClock, Loader2 } from "@/components/icons";
+import { Loader2, CalendarSearch } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -251,7 +251,7 @@ export function FindATime({ attendees, start, end, onPick, savedWindow }: FindAT
         data-testid="find-a-time-button"
         className="gap-1.5"
       >
-        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+        <CalendarSearch className="h-3.5 w-3.5" aria-hidden="true" />
         {t("suggest")}
       </Button>
       {open && (

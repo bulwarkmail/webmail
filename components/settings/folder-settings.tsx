@@ -10,13 +10,13 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import {
-  Plus, Pencil, Trash2, Check, X, FolderPlus, Folder,
+  Plus, Trash2, Check, X, FolderPlus, Folder,
   Inbox, Send, FileText, Trash, ShieldAlert, Archive,
   Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
   Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
-  AlertTriangle, NotebookPen, CalendarClock, BellOff, CheckSquare, Square,
-  MoreVertical, Palette, ListOrdered, EyeOff,
-  type AppIcon,
+  NotebookPen, CalendarClock, CheckSquare, Square,
+  MoreVertical, ListOrdered, EyeOff,
+  type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText, Icons,
 } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -55,16 +55,16 @@ const TOP_LEVEL = '__top__';
 
 const ROLE_ICONS: Record<string, AppIcon> = {
   inbox: Inbox,
-  drafts: FileText,
+  drafts: FilePen,
   sent: Send,
   trash: Trash,
   junk: ShieldAlert,
   archive: Archive,
   shared: Users,
-  important: AlertTriangle,
+  important: LabelImportant,
   memos: NotebookPen,
   scheduled: CalendarClock,
-  snoozed: BellOff,
+  snoozed: AlarmSnooze,
 };
 
 const ICON_CHOICES: { name: string; icon: AppIcon }[] = [
@@ -213,6 +213,14 @@ export function FolderSettings() {
   const folderTree = buildMailboxTree(ownMailboxes);
 
   const visibleItems = flattenVisibleTree(folderTree, expandedFolders);
+  // Which action buttons any row has: a row without one keeps its slot
+  // empty, so the counter and the buttons line up from row to row.
+  const actionColumns = {
+    shown: hideUnsubscribedFolders && visibleItems.some((i) => canHideFolder(i.node)),
+    subfolder: visibleItems.some((i) => i.node.myRights?.mayCreateChild),
+    rename: visibleItems.some((i) => i.node.myRights?.mayRename),
+    remove: visibleItems.some((i) => i.node.myRights?.mayDelete && !i.node.role),
+  };
   // While dragging, the folder's subtree travels with it: hide it from the
   // list so it can't become its own drop target.
   const dragItems = activeDragId ? removeSubtree(visibleItems, activeDragId) : visibleItems;
@@ -670,7 +678,7 @@ export function FolderSettings() {
                 }
               </IconButton>
             ) : (
-              <span className="w-4.5 flex-shrink-0" />
+              <span className="w-5 flex-shrink-0" />
             )}
             <div className="relative flex-shrink-0">
               {folderIconsAllowed ? (
@@ -749,6 +757,7 @@ export function FolderSettings() {
                 {mb.isSubscribed === false ? <EyeOff /> : <Eye />}
               </IconButton>
             )}
+            {!canToggleShown(mb) && actionColumns.shown && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayCreateChild && (
               <IconButton
                 label={t('create_subfolder')}
@@ -758,15 +767,17 @@ export function FolderSettings() {
                 <FolderPlus />
               </IconButton>
             )}
+            {!mb.myRights?.mayCreateChild && actionColumns.subfolder && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayRename && (
               <IconButton
                 label={t('rename')}
                 onClick={() => startEdit(mb)}
                 className="text-muted-foreground"
               >
-                <Pencil />
+                <CursorText />
               </IconButton>
             )}
+            {!mb.myRights?.mayRename && actionColumns.rename && <span aria-hidden className="w-8 flex-shrink-0" />}
             {mb.myRights?.mayDelete && !mb.role && (
               <IconButton
                 label={t('delete')}
@@ -776,6 +787,7 @@ export function FolderSettings() {
                 <Trash2 />
               </IconButton>
             )}
+            {!(mb.myRights?.mayDelete && !mb.role) && actionColumns.remove && <span aria-hidden className="w-8 flex-shrink-0" />}
           </div>
         </div>
         </SortableFolderRow>
@@ -819,10 +831,10 @@ export function FolderSettings() {
           <ContextMenuItem icon={FolderPlus} label={t('create_subfolder')} onClick={run(() => startCreateSubfolder(mb.id))} />
         )}
         {mb.myRights?.mayRename && (
-          <ContextMenuItem icon={Pencil} label={t('rename')} onClick={run(() => startEdit(mb))} />
+          <ContextMenuItem icon={CursorText} label={t('rename')} onClick={run(() => startEdit(mb))} />
         )}
         {folderIconsAllowed && (
-          <ContextMenuItem icon={Palette} label={t('change_icon')} onClick={run(() => setIconPickerId(mb.id))} />
+          <ContextMenuItem icon={Icons} label={t('change_icon')} onClick={run(() => setIconPickerId(mb.id))} />
         )}
         <ContextMenuSubMenu icon={ListOrdered} label={t('counter')}>
           {countModeOptions.map((option) => (

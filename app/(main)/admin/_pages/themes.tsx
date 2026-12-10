@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload, Loader2, SwatchBook, Lock, Store, Power, PowerOff } from '@/components/icons';
+import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
 import { putPolicy } from './put-policy';
 import type { ColorMode, SettingsPolicy, ThemePolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
@@ -285,12 +285,15 @@ export function ThemesPage() {
               <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
             </div>
           ) : themes.length === 0 ? (
-            <EmptyState
-              icon={SwatchBook}
-              title={loadFailed ? 'Could not load the themes' : 'No themes installed'}
-              hint={loadFailed ? undefined : 'Install one from the marketplace or upload a theme ZIP.'}
-              action={<AdminButtonLink href={adminPath('marketplace')}><Store className="h-4 w-4" /> Browse the marketplace</AdminButtonLink>}
-            />
+            loadFailed ? (
+              <EmptyState icon={SwatchBook} title="Could not load the themes" />
+            ) : (
+              // One line, not a big empty box: the built-in themes below are
+              // there, and the header already has Marketplace and Upload theme.
+              <p className="text-sm text-muted-foreground" data-testid="themes-none-installed">
+                None from the marketplace yet. Users pick from the built-in themes below.
+              </p>
+            )
           ) : (
             <>
               {themes.length > 1 && (
@@ -299,7 +302,7 @@ export function ThemesPage() {
                     <Power className="h-3.5 w-3.5" /> Enable all
                   </Button>
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => setAll(false)}>
-                    <PowerOff className="h-3.5 w-3.5" /> Disable all
+                    <Power className="h-3.5 w-3.5" /> Disable all
                   </Button>
                 </div>
               )}

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Mail, CalendarEvent, ListTodo, Users, Folder, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, MoreHorizontal } from "@/components/icons";
+import { Mail, Settings, Keyboard, Plus, Shield, LogOut, Check, Search, Puzzle, Accessibility, PenSquare, Calendar, ListCheck, BookUser, MoreVertical, Folder } from "@/components/icons";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
@@ -333,9 +333,9 @@ export function NavigationRail({
 
   const navItems: NavItem[] = [
     { id: "mail", icon: Mail, labelKey: "mail", href: "/", badge: inboxUnread },
-    { id: "calendar", icon: CalendarEvent, labelKey: "calendar", href: "/calendar", hidden: !supportsCalendar || !calendarEnabled },
-    { id: "tasks", icon: ListTodo, labelKey: "tasks", href: "/tasks", hidden: tasksAppHidden },
-    { id: "contacts", icon: Users, labelKey: "contacts", href: "/contacts", hidden: !supportsContacts || !contactsEnabled },
+    { id: "calendar", icon: Calendar, labelKey: "calendar", href: "/calendar", hidden: !supportsCalendar || !calendarEnabled },
+    { id: "tasks", icon: ListCheck, labelKey: "tasks", href: "/tasks", hidden: tasksAppHidden },
+    { id: "contacts", icon: BookUser, labelKey: "contacts", href: "/contacts", hidden: !supportsContacts || !contactsEnabled },
     { id: "files", icon: Folder, labelKey: "files", href: "/files", hidden: !supportsFiles || !filesEnabled },
   ];
 
@@ -954,7 +954,7 @@ export function NavigationRail({
             title={collapsed ? t("more_apps") : undefined}
             style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
           >
-            <MoreHorizontal className={cn("w-[18px] h-[18px] flex-shrink-0", moreCurrent && "text-primary")} />
+            <MoreVertical className={cn("w-[18px] h-[18px] flex-shrink-0", moreCurrent && "text-primary")} />
             {!collapsed && <span className="truncate">{t("more_apps")}</span>}
             {moreMarked && (
               <span aria-hidden="true" data-testid="rail-more-dot" className={cn(

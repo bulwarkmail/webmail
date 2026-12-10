@@ -6,8 +6,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  ShieldAlert,
-  ExternalLink,
+  ExternalLink, ArrowUpCircle,
 } from '@/components/icons';
 import { SettingsSection, SettingItem } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -38,11 +37,11 @@ interface VersionAdminStatus {
 function severityChip(severity: UpdateSeverity): { label: string; tone: BadgeTone; Icon: typeof CheckCircle2 } {
   switch (severity) {
     case 'security':
-      return { label: 'Security update', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Security update', tone: 'danger', Icon: AlertTriangle };
     case 'deprecated':
-      return { label: 'Deprecated', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Deprecated', tone: 'danger', Icon: AlertTriangle };
     case 'normal':
-      return { label: 'Update available', tone: 'warning', Icon: AlertTriangle };
+      return { label: 'Update available', tone: 'warning', Icon: ArrowUpCircle };
     case 'unknown':
       return { label: 'Unknown', tone: 'muted', Icon: AlertTriangle };
     case 'none':

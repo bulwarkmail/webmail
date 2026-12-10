@@ -8,11 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  ListTodo,
   Plus,
   Search,
   Users,
-  X,
+  X, ListCheck,
 } from "@/components/icons";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
@@ -73,7 +72,7 @@ export function MvSidePanel({ pluginsOnly = false }: { pluginsOnly?: boolean } =
 
   const buttons: Array<{ id: MvSidePanelId; label: string; icon: typeof CalendarIcon; color: string }> = [
     ...(showCalendar ? [{ id: "calendar" as const, label: t("calendar"), icon: CalendarIcon, color: "text-[#1a73e8]" }] : []),
-    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListTodo, color: "text-[#1a73e8]" }] : []),
+    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListCheck, color: "text-[#1a73e8]" }] : []),
     ...(showContacts ? [{ id: "contacts" as const, label: t("contacts"), icon: Users, color: "text-[#1a73e8]" }] : []),
   ];
 

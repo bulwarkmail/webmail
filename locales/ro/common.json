@@ -50,19 +50,7 @@
     "or": "sau",
     "sign_in_sso": "Conectați-vă cu SSO",
     "add_account_title": "Adăugare cont",
-    "add_account_subtitle": "Conectați-vă cu un alt cont",
     "subtitle": "Conectați-vă la contul dvs.",
-    "version": {
-      "details": "Detalii despre versiune",
-      "version_line": "Versiune: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Cea mai nouă: {value}",
-      "copy": "Copiază informațiile despre versiune",
-      "security_update": "Actualizare de securitate disponibilă",
-      "unsupported": "Versiunea nu mai este acceptată",
-      "new_version": "Versiune nouă disponibilă",
-      "release_notes": "Note de lansare"
-    },
     "cancel": "Anulează",
     "website": "Site web",
     "imprint": "Mențiuni legale",
@@ -357,8 +345,6 @@
     "show_popular": "Popular",
     "show_all": "Toate",
     "no_icons_found": "Nu s-au găsit pictograme",
-    "inline_badge": "În text",
-    "tab_badge": "Tab",
     "show_on_mobile": "Afișare pe mobil"
   },
   "email_list": {
@@ -411,7 +397,6 @@
     "conversations_count_simple": "{count} conversații",
     "no_conversations": "Fără conversații",
     "loading_more": "Se încarcă mai multe e-mailuri...",
-    "no_more_emails": "Nu mai sunt e-mailuri de încărcat",
     "batch_actions": {
       "select": "Selectați e-mailurile",
       "select_row": "Selectează {sender}: {subject}",
@@ -3918,8 +3903,8 @@
       "title": "Totul este gata",
       "body": "{appName} este configurat și gata de utilizare.",
       "admin_sign_in": "Conectați-vă la panoul de administrare",
-      "webmail_login": "Deschideți autentificarea în webmail",
-      "redirecting": "Vă ducem la panoul de administrare…"
+      "open_admin": "Deschideți panoul de administrare",
+      "webmail_login": "Deschideți autentificarea în webmail"
     },
     "already": {
       "title": "Configurarea este deja finalizată",
@@ -3932,7 +3917,7 @@
       "continue_http": "Continuați prin HTTP"
     },
     "errors": {
-      "token_expired": "Tokenul de configurare nu mai este valid. Reporniți containerul pentru a obține unul nou din jurnale.",
+      "token_expired": "Acest token nu se potrivește. Copiați-l din nou din jurnalele containerului, din linia care începe cu \"Token:\". Un token este valabil o oră; după aceea, reporniți containerul pentru unul nou.",
       "session_expired": "Sesiunea de configurare a expirat. Lipiți din nou tokenul de configurare pentru a continua.",
       "token_required": "Lipiți tokenul de configurare afișat în jurnalele containerului pentru a continua.",
       "already_finished": "Configurarea s-a încheiat deja. Reîncărcați pentru a vă conecta.",
@@ -3961,6 +3946,13 @@
       "probe_not_jmap": "Serverul răspunde, dar nu pare un punct de acces JMAP.",
       "probe_invalid": "URL-ul nu este valid. Trebuie să înceapă cu http:// sau https://.",
       "probe_unreachable": "Nu s-a putut face conexiunea la această adresă. Verificați URL-ul și dacă serverul este online.",
+      "unreachable_dns": "{host} nu a fost găsit. Verificați ortografia și dacă înregistrarea DNS există.",
+      "unreachable_refused": "{host} a refuzat conexiunea. Verificați portul și dacă serverul de e-mail rulează.",
+      "unreachable_refused_local": "Nimic nu răspunde la {host}. În Docker, localhost este chiar containerul Bulwark: folosiți numele de gazdă sau de serviciu al serverului de e-mail.",
+      "unreachable_timeout": "{host} nu a răspuns în 5 secunde. Verificați adresa și dacă un firewall blochează acest server.",
+      "unreachable_tls": "Certificatul TLS al {host} nu este de încredere. Folosiți un certificat de la o autoritate publică sau adăugați propria autoritate cu NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} este un port al altui protocol, de exemplu IMAP sau SMTP. JMAP rulează prin HTTPS, de obicei pe portul 443.",
+      "unreachable_redirect": "{host} redirecționează către alt host. Introduceți adresa către care redirecționează.",
       "not_jmap_hint": "Se poate întâmpla când un proxy invers direcționează separat JMAP pe același domeniu. Altfel, de obicei URL-ul este greșit.",
       "not_jmap_confirm": "Sunt sigur că URL-ul este corect, continuă oricum.",
       "http_title": "Acest URL folosește HTTP necriptat.",
@@ -4000,7 +3992,14 @@
       "client_secret_hint": "Lăsați gol pentru clienții publici care folosesc doar PKCE.",
       "client_secret_placeholder": "Lipiți secretul",
       "issuer": "URL-ul emitentului OAuth",
-      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.)."
+      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.).",
+      "redirect_uris": "URI-uri de redirecționare",
+      "redirect_uris_hint": "Înregistrați-le la furnizorul de identitate. Autentificarea folosește URI-ul limbii utilizatorului.",
+      "redirect_uris_show_all": "Afișați toate cele {count}",
+      "copy": "Copiați",
+      "copy_uri": "Copiați {uri}",
+      "copied": "Copiat",
+      "copy_failed": "Browserul nu permite copierea aici. Adresa este selectată: apăsați Ctrl+C."
     },
     "security": {
       "title": "Securitate și sesiuni",
@@ -5122,6 +5121,8 @@
       "description": "Descriere",
       "location": "Locație",
       "meeting_link": "Link către întâlnire",
+      "title_example": "Prânz cu echipa",
+      "location_example": "Sediul central, sala 2",
       "start_date": "Data de începere",
       "end_date": "Data de încheiere",
       "start_time": "Ora de începere",
@@ -5180,11 +5181,10 @@
       "needs_action": "Necesită acțiune",
       "remove": "Eliminați",
       "edit": "Editare",
-      "email_placeholder": "Adăugați o adresă de e-mail sau căutați contacte",
+      "email_placeholder": "Nume sau adresă de e-mail",
       "send_invitations": "Trimiteți invitații participanților",
       "status_summary": "{accepted} acceptat, {pending} în așteptare",
       "invited_by": "Invitație de la {name}",
-      "respond_below": "Răspundeți folosind butoanele de mai jos",
       "rsvp_label": "Răspunsul dvs.",
       "cancel_notification": "Participanții vor fi informați cu privire la anulare",
       "you_organizer": "Tu ești organizatorul",
@@ -7013,7 +7013,7 @@
   "connector_link": {
     "opening": "Se deschide…",
     "unknown_title": "Acest link este mai nou decât acest {name}",
-    "unknown_body": "Deschide ceva ce versiunea {version} nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
+    "unknown_body": "Deschide ceva ce această versiune nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
     "malformed_title": "Acest link nu este chiar corect",
     "malformed_body": "Cere {label}, dar parametrul {param} lipsește sau este greșit. Nu s-a deschis nimic.",
     "open_app": "Deschide {name}"

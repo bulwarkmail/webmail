@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { EventDateField } from "./event-date-field";
 import { LinkifiedText } from "@/components/ui/linkified-text";
-import { X, Trash2, Users, CalendarDays, CopyPlus, Pencil, Clock, MapPin, Video, Repeat, Bell, AlignLeft, AlertTriangle, MoreVertical, Lock, Maximize2, Minimize2, Paperclip } from "@/components/icons";
+import { X, Trash2, Users, CopyPlus, Pencil, Clock, MapPin, Video, Repeat, Bell, AlignLeft, AlertTriangle, MoreVertical, Lock, Maximize2, Minimize2, Paperclip } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText, isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-description";
@@ -1396,17 +1396,9 @@ export function EventModal({
         <div className="flex-1 overflow-y-auto">
           <div className="px-6 py-4 space-y-3">
             {rsvpMode && (
-            <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
-              <CalendarDays className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
-              <div className="text-sm">
-                <p className="font-medium text-foreground">
-                  {t("participants.invited_by", { name: organizerInfo?.name || organizerInfo?.email || t("participants.organizer") })}
-                </p>
-                <p className="text-muted-foreground mt-0.5">
-                  {t("participants.respond_below")}
-                </p>
-              </div>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {t("participants.invited_by", { name: organizerInfo?.name || organizerInfo?.email || t("participants.organizer") })}
+            </p>
             )}
 
             {/* Date & Time */}
@@ -1638,7 +1630,7 @@ export function EventModal({
               ref={titleRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("form.title")}
+              placeholder={t("form.title_example")}
               maxLength={500}
             />
           </div>
@@ -1897,17 +1889,14 @@ export function EventModal({
               id={labelFor("location")}
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder={t("form.location")}
+              placeholder={t("form.location_example")}
               maxLength={500}
             />
           </div>
 
           <div>
             <label htmlFor={labelFor("meeting_link")} className="text-sm font-medium mb-1 block">
-              <span className="flex items-center gap-1.5">
-                <Video className="w-4 h-4" aria-hidden="true" />
-                {t("form.meeting_link")}
-              </span>
+              {t("form.meeting_link")}
             </label>
             <Input
               id={labelFor("meeting_link")}
@@ -1943,10 +1932,7 @@ export function EventModal({
 
           <div>
             <label htmlFor={labelFor("participants")} className="text-sm font-medium mb-1 block">
-              <span className="flex items-center gap-1.5">
-                <Users className="w-4 h-4" aria-hidden="true" />
-                {t("participants.title")}
-              </span>
+              {t("participants.title")}
             </label>
             {/* The organizer decides who is invited; an attendee's save
                 keeps the list as it came. */}
@@ -2074,7 +2060,6 @@ export function EventModal({
               id={labelFor("description")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("form.description")}
               rows={expanded ? 12 : 6}
               maxLength={10000}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-y focus:outline-hidden"
