@@ -3903,8 +3903,7 @@
       "title": "Kõik on valmis",
       "body": "{appName} on seadistatud ja kasutusvalmis.",
       "admin_sign_in": "Logi sisse halduspaneeli",
-      "webmail_login": "Ava veebiposti sisselogimine",
-      "redirecting": "Suuname sind halduspaneeli…"
+      "webmail_login": "Ava veebiposti sisselogimine"
     },
     "already": {
       "title": "Seadistamine on juba lõpetatud",

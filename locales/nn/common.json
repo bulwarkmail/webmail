@@ -3911,8 +3911,7 @@
       "title": "Alt er klart",
       "body": "{appName} er sett opp og klar til bruk.",
       "admin_sign_in": "Logg inn på administrasjonspanelet",
-      "webmail_login": "Opne innlogginga til nettposten",
-      "redirecting": "Sender deg til administrasjonspanelet …"
+      "webmail_login": "Opne innlogginga til nettposten"
     },
     "already": {
       "title": "Oppsettet er alt fullført",

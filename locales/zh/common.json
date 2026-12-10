@@ -3903,8 +3903,7 @@
       "title": "一切就绪",
       "body": "{appName} 已配置完成，可以使用了。",
       "admin_sign_in": "登录管理面板",
-      "webmail_login": "打开网页邮箱登录页",
-      "redirecting": "正在前往管理面板…"
+      "webmail_login": "打开网页邮箱登录页"
     },
     "already": {
       "title": "设置已完成",

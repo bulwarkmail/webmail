@@ -3903,8 +3903,7 @@
       "title": "Her şey hazır",
       "body": "{appName} yapılandırıldı ve kullanıma hazır.",
       "admin_sign_in": "Yönetim paneline giriş yapın",
-      "webmail_login": "Webmail oturum açma sayfasını açın",
-      "redirecting": "Yönetim paneline yönlendiriliyorsunuz…"
+      "webmail_login": "Webmail oturum açma sayfasını açın"
     },
     "already": {
       "title": "Kurulum zaten tamamlandı",

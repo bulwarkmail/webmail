@@ -3903,8 +3903,7 @@
       "title": "Alles is klaar",
       "body": "{appName} is ingesteld en klaar voor gebruik.",
       "admin_sign_in": "Aanmelden bij het beheerdashboard",
-      "webmail_login": "De webmailaanmelding openen",
-      "redirecting": "Je gaat naar het beheerdashboard…"
+      "webmail_login": "De webmailaanmelding openen"
     },
     "already": {
       "title": "De installatie is al voltooid",

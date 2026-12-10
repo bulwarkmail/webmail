@@ -3903,8 +3903,7 @@
       "title": "Alles bereit",
       "body": "{appName} ist eingerichtet und einsatzbereit.",
       "admin_sign_in": "Im Admin-Dashboard anmelden",
-      "webmail_login": "Webmail-Anmeldung öffnen",
-      "redirecting": "Sie werden zum Admin-Dashboard weitergeleitet…"
+      "webmail_login": "Webmail-Anmeldung öffnen"
     },
     "already": {
       "title": "Die Einrichtung ist bereits abgeschlossen",

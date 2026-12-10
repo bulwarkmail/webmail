@@ -3915,8 +3915,7 @@
       "title": "Bạn đã sẵn sàng",
       "body": "{appName} đã được định cấu hình và sẵn sàng sử dụng.",
       "admin_sign_in": "Đăng nhập vào bảng điều khiển quản trị",
-      "webmail_login": "Mở đăng nhập webmail",
-      "redirecting": "Đưa bạn đến bảng điều khiển quản trị…"
+      "webmail_login": "Mở đăng nhập webmail"
     },
     "already": {
       "title": "Thiết lập đã hoàn tất",

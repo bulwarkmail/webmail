@@ -3903,8 +3903,7 @@
       "title": "Vše je připraveno",
       "body": "{appName} je nastaven a připraven k použití.",
       "admin_sign_in": "Přihlásit se do administrace",
-      "webmail_login": "Otevřít přihlášení k webmailu",
-      "redirecting": "Přesměrování do administrace…"
+      "webmail_login": "Otevřít přihlášení k webmailu"
     },
     "already": {
       "title": "Nastavení je už dokončeno",

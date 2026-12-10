@@ -3903,8 +3903,7 @@
       "title": "Minden kész",
       "body": "A(z) {appName} be van állítva és használatra kész.",
       "admin_sign_in": "Bejelentkezés az adminisztrációs felületre",
-      "webmail_login": "A webmail bejelentkezés megnyitása",
-      "redirecting": "Átirányítás az adminisztrációs felületre…"
+      "webmail_login": "A webmail bejelentkezés megnyitása"
     },
     "already": {
       "title": "A beállítás már befejeződött",

@@ -3903,8 +3903,7 @@
       "title": "Alt er klart",
       "body": "{appName} er satt opp og klar til bruk.",
       "admin_sign_in": "Logg på administrasjonspanelet",
-      "webmail_login": "Åpne pålogging til webmail",
-      "redirecting": "Du sendes til administrasjonspanelet…"
+      "webmail_login": "Åpne pålogging til webmail"
     },
     "already": {
       "title": "Oppsettet er allerede fullført",

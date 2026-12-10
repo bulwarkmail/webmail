@@ -3903,8 +3903,7 @@
       "title": "Tutto pronto",
       "body": "{appName} è configurato e pronto all’uso.",
       "admin_sign_in": "Accedi alla dashboard di amministrazione",
-      "webmail_login": "Apri l’accesso alla webmail",
-      "redirecting": "Ti stiamo portando alla dashboard di amministrazione…"
+      "webmail_login": "Apri l’accesso alla webmail"
     },
     "already": {
       "title": "La configurazione è già completa",

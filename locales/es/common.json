@@ -3903,8 +3903,7 @@
       "title": "Todo listo",
       "body": "{appName} está configurado y listo para usar.",
       "admin_sign_in": "Iniciar sesión en el panel de administración",
-      "webmail_login": "Abrir el inicio de sesión del webmail",
-      "redirecting": "Te llevamos al panel de administración…"
+      "webmail_login": "Abrir el inicio de sesión del webmail"
     },
     "already": {
       "title": "La configuración ya está completa",

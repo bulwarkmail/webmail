@@ -3903,8 +3903,7 @@
       "title": "Wszystko gotowe",
       "body": "{appName} jest skonfigurowany i gotowy do użycia.",
       "admin_sign_in": "Zaloguj się do panelu administracyjnego",
-      "webmail_login": "Otwórz logowanie do poczty",
-      "redirecting": "Przechodzisz do panelu administracyjnego…"
+      "webmail_login": "Otwórz logowanie do poczty"
     },
     "already": {
       "title": "Konfiguracja jest już zakończona",

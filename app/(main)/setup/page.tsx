@@ -276,16 +276,8 @@ export default function SetupWizardPage() {
                 }
               }}
               onBack={() => setStepIndex((i) => Math.max(i - 1, 1))}
-              onFinish={() => {
-                setCompleted(true);
-                // Hard navigation after a beat - gives the user a moment
-                // to see the success screen and works around any router
-                // edge cases that swallow client-side replaces after the
-                // setupComplete flag flips.
-                setTimeout(() => {
-                  window.location.assign(`${getPathPrefix()}/admin/login`);
-                }, 1500);
-              }}
+              // The finished screen stays until the admin picks where to go.
+              onFinish={() => setCompleted(true)}
             />
           )}
         </div>
@@ -373,9 +365,6 @@ function CompletedScreen() {
           {t('done.webmail_login')}
         </a>
       </div>
-      <p className="text-xs text-muted-foreground text-center mt-4">
-        {t('done.redirecting')}
-      </p>
     </CenteredCard>
   );
 }
