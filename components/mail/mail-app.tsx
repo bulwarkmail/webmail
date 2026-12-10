@@ -81,7 +81,8 @@ import { captureViewToken } from "@/stores/email/list-requests";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { type EmailBlobContext, type EmailWriteSource, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
-import { emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { emptyFolderMovesToTrash, bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -1248,24 +1249,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const count = useEmailStore.getState().selectedEmailKeys.size;
     const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
     const permanent = bulkDeleteIsPermanent(currentMailbox);
-    if (shouldConfirmBulkDelete(currentMailbox)) {
-      const confirmed = await confirmDialog({
-        // One wording for a delete for good (mail-p3-5).
-        title: permanent
-          ? t('mail_p3_actions.delete_forever_batch_title', { count })
-          : t('email_list.batch_actions.delete_confirm_title'),
-        message: permanent
-          ? t('mail_p3_actions.delete_forever_batch_message', { count })
-          : t('email_list.batch_actions.delete_confirm_message', { count }),
-        confirmText: permanent
-          ? t('reader_actions.delete_forever')
-          : t('email_list.batch_actions.delete'),
-        variant: "destructive",
-      });
-      if (!confirmed) return false;
-    } else if (!(await confirmMailRemoval('delete', count, confirmDialog, tRemove))) {
-      return false;
-    }
+    if (!(await confirmBatchDelete({ count, permanent, folder: currentMailbox, confirm: confirmDialog, t, tRemove }))) return false;
     const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
     const restore = permanent ? null : restoreBatchesForSelection(client);
     opts.beforeDelete?.();

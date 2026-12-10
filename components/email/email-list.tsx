@@ -45,7 +45,8 @@ import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, viewedFolder } from "@/stores/email/deletes";
+import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { type ListRow, type CrossAccountMoveReceipt } from "@/stores/email/types";
@@ -999,24 +1000,9 @@ export function EmailList({
     const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
     const isInTrash = bulkDeleteIsPermanent(currentMailbox);
 
-    if (shouldConfirmBulkDelete(currentMailbox)) {
-      const confirmed = await confirmDialog({
-        // One wording for a delete for good (mail-p3-5).
-        title: isInTrash
-          ? tRoot('mail_p3_actions.delete_forever_batch_title', { count: selectedEmailKeys.size })
-          : t('batch_actions.delete_confirm_title'),
-        message: isInTrash
-          ? tRoot('mail_p3_actions.delete_forever_batch_message', { count: selectedEmailKeys.size })
-          : t('batch_actions.delete_confirm_message', { count: selectedEmailKeys.size }),
-        confirmText: isInTrash
-          ? tRoot('reader_actions.delete_forever')
-          : t('batch_actions.delete'),
-        variant: "destructive",
-      });
-      if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', selectedEmailKeys.size, confirmDialog, tRemove))) {
-      return;
-    }
+    if (!(await confirmBatchDelete({
+      count: selectedEmailKeys.size, permanent: isInTrash, folder: currentMailbox, confirm: confirmDialog, t: tRoot, tRemove,
+    }))) return;
 
     setIsProcessing(true);
     const rows = selectionRows;
