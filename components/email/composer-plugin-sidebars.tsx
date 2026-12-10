@@ -19,6 +19,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "@/components/icons";
+import { choiceFormat, readStored, widthFormat, writeStored } from "@/hooks/use-persisted-state";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { get as getActivePlugin } from "@/lib/plugin-sandbox/registry";
@@ -102,23 +103,17 @@ const widthKey = (side: ComposerSidebarSide) => `composerPluginSidebarWidth:${si
 
 /** The user's choice for a side; null until they fold or open it once. */
 function readCollapsed(side: ComposerSidebarSide): boolean | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const stored = localStorage.getItem(storageKey(side));
-    return stored === "1" ? true : stored === "0" ? false : null;
-  } catch { return null; }
+  return readStored(storageKey(side), null, choiceFormat);
 }
 
 export function clampSidebarWidth(width: number): number {
   return Math.max(MIN_COMPOSER_SIDEBAR_WIDTH, Math.min(MAX_COMPOSER_SIDEBAR_WIDTH, Math.round(width)));
 }
 
+const WIDTH_FORMAT = widthFormat(MIN_COMPOSER_SIDEBAR_WIDTH, MAX_COMPOSER_SIDEBAR_WIDTH);
+
 function readWidth(side: ComposerSidebarSide): number {
-  if (typeof window === "undefined") return COMPOSER_SIDEBAR_WIDTH;
-  try {
-    const n = parseInt(localStorage.getItem(widthKey(side)) ?? "", 10);
-    return Number.isFinite(n) ? clampSidebarWidth(n) : COMPOSER_SIDEBAR_WIDTH;
-  } catch { return COMPOSER_SIDEBAR_WIDTH; }
+  return readStored(widthKey(side), COMPOSER_SIDEBAR_WIDTH, WIDTH_FORMAT);
 }
 
 /**
@@ -169,13 +164,13 @@ export function useComposerSidebars(root: HTMLElement | null, composerId: string
   const setSideWidth = (side: ComposerSidebarSide, value: number) => {
     const next = clampSidebarWidth(value);
     setWidths((prev) => (prev[side] === next ? prev : { ...prev, [side]: next }));
-    try { localStorage.setItem(widthKey(side), String(next)); } catch { /* storage blocked */ }
+    writeStored(widthKey(side), next, WIDTH_FORMAT);
   };
 
   const setSideCollapsed = (side: ComposerSidebarSide, value: boolean) => {
     setChosen((prev) => ({ ...prev, [side]: value }));
     if (inline) return;
-    try { localStorage.setItem(storageKey(side), value ? "1" : "0"); } catch { /* storage blocked */ }
+    writeStored(storageKey(side), value, choiceFormat);
   };
 
   /** Open a folded panel: beside the composer when it fits, over it otherwise. */

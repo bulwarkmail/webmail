@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { copyWithToast } from "@/lib/clipboard";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
@@ -429,16 +430,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const sidebarPane = usePaneWidth("calendar-sidebar-width", { initial: 256, min: 180, max: 400 });
   // The burger in the toolbar hides the sidebar on wide screens, like
   // Google Calendar's main menu button; remembered across visits.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("calendar-sidebar-collapsed") === "1"; } catch { return false; }
-  });
-  const toggleSidebarCollapsed = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("calendar-sidebar-collapsed", next ? "1" : "0"); } catch { /* storage unavailable */ }
-      return next;
-    });
-  }, []);
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState("calendar-sidebar-collapsed", false, flagFormat);
+  const toggleSidebarCollapsed = useCallback(() => setSidebarCollapsed((prev) => !prev), [setSidebarCollapsed]);
 
   // Swipe navigation ref (handlers defined after navigatePrev/navigateNext)
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);

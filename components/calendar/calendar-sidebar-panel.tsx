@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
+import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
 import { Check, ChevronDown, ChevronRight, EyeOff, Globe, ListTodo, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Eraser, Palette, RotateCcw, Shuffle } from "@/components/icons";
@@ -149,17 +150,11 @@ export function CalendarSidebarPanel({
 
   // Persisted across mounts so toggle state survives tab switches in the
   // Pro shell (same key family as the mail sidebar's account collapse).
-  const [collapsedAccountGroups, setCollapsedAccountGroups] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem('calendar-sidebar-collapsed-accounts');
-      return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch { return new Set(); }
-  });
+  const [collapsedAccountGroups, setCollapsedAccountGroups] = usePersistedState('calendar-sidebar-collapsed-accounts', () => new Set<string>(), stringSetFormat);
   const toggleAccountGroup = (key: string) => {
     setCollapsedAccountGroups((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key); else next.add(key);
-      try { localStorage.setItem('calendar-sidebar-collapsed-accounts', JSON.stringify(Array.from(next))); } catch { /* */ }
       return next;
     });
   };

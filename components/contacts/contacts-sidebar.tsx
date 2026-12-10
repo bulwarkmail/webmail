@@ -3,6 +3,7 @@
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { BookUser, Building2, User, Users, Plus, Share2, Book, BookPlus, ChevronRight, ChevronDown, UserPlus, UsersRound, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical } from "@/components/icons";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { accountDisplayLabel } from "@/lib/account-utils";
 import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
@@ -80,21 +81,6 @@ function splitAccountBooks(list: AddressBook[]): AddressBookAccountSplit {
 
 const COLLAPSED_KEY = "contacts-sidebar-collapsed";
 
-function loadCollapsed(): Record<string, boolean> {
-  try {
-    const v = localStorage.getItem(COLLAPSED_KEY);
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveCollapsed(state: Record<string, boolean>) {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(state));
-  } catch { /* ignore */ }
-}
-
 /**
  * The app's own "Trusted Senders" book: the senders whose images load, kept
  * and managed in Settings, not a list of people. The sidebar leaves it out.
@@ -146,16 +132,12 @@ export function ContactsSidebar({
     menuLabel: t("row_actions", { name: shownName.addressBook(book) }),
   } : {};
 
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const newMenu = useContextMenu<null>();
 
   const toggleSection = useCallback((key: string) => {
-    setCollapsed(prev => {
-      const next = { ...prev, [key]: !prev[key] };
-      saveCollapsed(next);
-      return next;
-    });
-  }, []);
+    setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
+  }, [setCollapsed]);
 
   const sortedGroups = useMemo(() => {
     return [...groups].sort((a, b) =>

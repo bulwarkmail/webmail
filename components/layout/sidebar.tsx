@@ -3,6 +3,7 @@
 import { hoverOpens } from "@/lib/open-on-hover";
 import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
+import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { memo, createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Fragment, ReactNode } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useTranslations } from "next-intl";
@@ -1863,56 +1864,19 @@ function SidebarImpl({
   const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set());
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
-  const [foldersExpanded, setFoldersExpanded] = useState(() => {
-    try {
-      const stored = localStorage.getItem('sidebarFoldersExpanded');
-      return stored !== null ? JSON.parse(stored) : true;
-    } catch { return true; }
-  });
-  const [tagsExpanded, setTagsExpanded] = useState(() => {
-    try {
-      const stored = localStorage.getItem('sidebarTagsExpanded');
-      return stored !== null ? JSON.parse(stored) : true;
-    } catch { return true; }
-  });
-  const [unifiedExpanded, setUnifiedExpanded] = useState(() => {
-    try {
-      const stored = localStorage.getItem('sidebarUnifiedExpanded');
-      return stored !== null ? JSON.parse(stored) : true;
-    } catch { return true; }
-  });
-  const [sharedExpanded, setSharedExpanded] = useState(() => {
-    try {
-      const stored = localStorage.getItem('sidebarSharedExpanded');
-      return stored !== null ? JSON.parse(stored) : false;
-    } catch { return false; }
-  });
-  const [expandedSharedAccounts, setExpandedSharedAccounts] = useState<Set<string>>(() => {
-    try {
-      const stored = localStorage.getItem('sidebarExpandedSharedAccounts');
-      return stored !== null ? new Set(JSON.parse(stored) as string[]) : new Set();
-    } catch { return new Set(); }
-  });
+  const [foldersExpanded, setFoldersExpanded] = usePersistedState('sidebarFoldersExpanded', true);
+  const [tagsExpanded, setTagsExpanded] = usePersistedState('sidebarTagsExpanded', true);
+  const [unifiedExpanded, setUnifiedExpanded] = usePersistedState('sidebarUnifiedExpanded', true);
+  const [sharedExpanded, setSharedExpanded] = usePersistedState('sidebarSharedExpanded', false);
+  const [expandedSharedAccounts, setExpandedSharedAccounts] = usePersistedState('sidebarExpandedSharedAccounts', () => new Set<string>(), stringSetFormat);
   // Per-connected-account collapse state for Pro / Thunderbird-style mode.
   // Stored as the set of accountIds the user has explicitly collapsed -
   // anything not in the set is treated as expanded. Inverting the storage
   // model lets new accounts default to expanded automatically.
-  const [collapsedAccountGroups, setCollapsedAccountGroups] = useState<Set<string>>(() => {
-    try {
-      const stored = localStorage.getItem('sidebarCollapsedAccountGroups');
-      if (stored !== null) return new Set(JSON.parse(stored) as string[]);
-    } catch { /* fall through */ }
-    return new Set();
-  });
+  const [collapsedAccountGroups, setCollapsedAccountGroups] = usePersistedState('sidebarCollapsedAccountGroups', () => new Set<string>(), stringSetFormat);
   // "Your folders" sections the user has collapsed: OWN_FOLDERS_KEY for the
   // single-account list, the accountId for each Pro account group.
-  const [collapsedCustomFolders, setCollapsedCustomFolders] = useState<Set<string>>(() => {
-    try {
-      const stored = localStorage.getItem('sidebarCollapsedCustomFolders');
-      if (stored !== null) return new Set(JSON.parse(stored) as string[]);
-    } catch { /* fall through */ }
-    return new Set();
-  });
+  const [collapsedCustomFolders, setCollapsedCustomFolders] = usePersistedState('sidebarCollapsedCustomFolders', () => new Set<string>(), stringSetFormat);
   const emailKeywords = useSettingsStore(s => s.emailKeywords);
   const nestedTags = useSettingsStore(s => s.nestedTags);
   const tagsAboveShared = usePolicyStore(s => s.isFeatureEnabled('tagsAboveSharedEnabled'));
@@ -2564,38 +2528,21 @@ function SidebarImpl({
   }, [selectedMailbox, isCollapsed, expandedFolders, mailboxTree]);
 
   const toggleUnified = () => {
-    setUnifiedExpanded((prev: boolean) => {
-      const next = !prev;
-      try { localStorage.setItem('sidebarUnifiedExpanded', JSON.stringify(next)); } catch { /* */ }
-      return next;
-    });
+    setUnifiedExpanded((prev) => !prev);
   };
   const toggleFolders = () => {
-    setFoldersExpanded((prev: boolean) => {
-      const next = !prev;
-      try { localStorage.setItem('sidebarFoldersExpanded', JSON.stringify(next)); } catch { /* */ }
-      return next;
-    });
+    setFoldersExpanded((prev) => !prev);
   };
   const toggleTags = () => {
-    setTagsExpanded((prev: boolean) => {
-      const next = !prev;
-      try { localStorage.setItem('sidebarTagsExpanded', JSON.stringify(next)); } catch { /* */ }
-      return next;
-    });
+    setTagsExpanded((prev) => !prev);
   };
   const toggleShared = () => {
-    setSharedExpanded((prev: boolean) => {
-      const next = !prev;
-      try { localStorage.setItem('sidebarSharedExpanded', JSON.stringify(next)); } catch { /* */ }
-      return next;
-    });
+    setSharedExpanded((prev) => !prev);
   };
   const toggleSharedAccount = (id: string) => {
     setExpandedSharedAccounts((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
-      try { localStorage.setItem('sidebarExpandedSharedAccounts', JSON.stringify(Array.from(next))); } catch { /* */ }
       return next;
     });
   };
@@ -2603,7 +2550,6 @@ function SidebarImpl({
     setCollapsedAccountGroups((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
-      try { localStorage.setItem('sidebarCollapsedAccountGroups', JSON.stringify(Array.from(next))); } catch { /* */ }
       return next;
     });
   };
@@ -2611,7 +2557,6 @@ function SidebarImpl({
     setCollapsedCustomFolders((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key); else next.add(key);
-      try { localStorage.setItem('sidebarCollapsedCustomFolders', JSON.stringify(Array.from(next))); } catch { /* */ }
       return next;
     });
   };

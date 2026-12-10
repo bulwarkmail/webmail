@@ -2,6 +2,7 @@
 
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
 import { escapeHtmlText } from "@/lib/html-escape";
+import { choiceFormat, stringSetFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { copyWithToast } from "@/lib/clipboard";
 import { useOutsidePress } from "@/hooks/use-dismiss";
@@ -263,6 +264,8 @@ const TOOLBAR_COMPACT_ATTRIBUTE = 'data-toolbar-compact';
 type ToolbarCompact = false | 'secondary' | 'all';
 const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
 const NO_PLUGIN_KEYS: ReadonlySet<string> = new Set();
+/** The plugin detail panel's width, as its handle keeps it. */
+const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
 // No blob URLs: one object, so resetting to none on every open is no change
 // (a new {} each time drew the whole reader once more after its body came).
 // The resets on a new message go through useQuietState for the same reason.
@@ -2238,21 +2241,9 @@ export function EmailViewer({
   const pluginFooterProps = useMemo(() => ({ emailId: email?.id }), [email?.id]);
   // The user's choice; until they make one, a panel whose plugin asked to
   // start folded (a chat opened on demand) is folded, the rest open.
-  const [detailSidebarChoice, setDetailSidebarCollapsed] = useState<boolean | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const stored = localStorage.getItem('emailDetailSidebarCollapsed');
-      return stored === '1' ? true : stored === '0' ? false : null;
-    } catch { return null; }
-  });
+  const [detailSidebarChoice, setDetailSidebarCollapsed] = usePersistedState<boolean | null>('emailDetailSidebarCollapsed', null, choiceFormat);
   const detailSidebarCollapsed = detailSidebarChoice ?? detailSlots.some((o) => o.startFolded);
-  const [detailSidebarWidth, setDetailSidebarWidth] = useState<number>(() => {
-    if (typeof window === 'undefined') return 280;
-    try {
-      const n = parseInt(localStorage.getItem('emailDetailSidebarWidth') ?? '', 10);
-      return Number.isFinite(n) ? Math.max(200, Math.min(500, n)) : 280;
-    } catch { return 280; }
-  });
+  const [detailSidebarWidth, setDetailSidebarWidth] = usePersistedState('emailDetailSidebarWidth', 280, DETAIL_SIDEBAR_WIDTH_FORMAT);
   const detailSidebarWidthRef = useRef(detailSidebarWidth);
   // The panel takes its width from the message. When that would leave the
   // message too narrow to read (three panes on a laptop), the panel starts
@@ -2313,15 +2304,8 @@ export function EmailViewer({
       setDetailSidebarForcedOpen(false);
     }
     return wantOpen;
-  }), []);
+  }), [setDetailSidebarCollapsed]);
 
-  useEffect(() => {
-    if (detailSidebarChoice === null) return;
-    try { localStorage.setItem('emailDetailSidebarCollapsed', detailSidebarChoice ? '1' : '0'); } catch { /* ignore */ }
-  }, [detailSidebarChoice]);
-  useEffect(() => {
-    try { localStorage.setItem('emailDetailSidebarWidth', String(detailSidebarWidth)); } catch { /* ignore */ }
-  }, [detailSidebarWidth]);
 
 
   // Move-to dropdown: the message's own account first (#1149)
@@ -2620,13 +2604,8 @@ export function EmailViewer({
     setBodyMention(null);
   }, [email?.id, setBodyMention]);
 
-  const [dismissedUnsubBanners, setDismissedUnsubBanners] = useState<Set<string>>(
-    () => {
-      if (typeof window === 'undefined') return new Set();
-      const saved = localStorage.getItem('dismissed-unsub-banners');
-      return saved ? new Set(JSON.parse(saved)) : new Set();
-    }
-  );
+  const [dismissedUnsubBanners, setDismissedUnsubBanners] = usePersistedState('dismissed-unsub-banners', () => new Set<string>(), stringSetFormat);
+  const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(email?.messageId || ''));
 
   const autoMarkedEmailRef = useRef<string | null>(null);
 
@@ -5754,12 +5733,7 @@ export function EmailViewer({
                         listUnsubscribe={listHeaders.listUnsubscribe}
                         senderEmail={email?.from?.[0]?.email || ''}
                         onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                        onDismiss={() => {
-                          const messageId = email?.messageId || '';
-                          const newSet = new Set(dismissedUnsubBanners).add(messageId);
-                          setDismissedUnsubBanners(newSet);
-                          localStorage.setItem('dismissed-unsub-banners', JSON.stringify([...newSet]));
-                        }}
+                        onDismiss={dismissUnsubBanner}
                       />
                     )}
                     {(mvViewer || inConversation) && (
@@ -5959,12 +5933,7 @@ export function EmailViewer({
                     listUnsubscribe={listHeaders.listUnsubscribe}
                     senderEmail={email?.from?.[0]?.email || ''}
                     onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                    onDismiss={() => {
-                      const messageId = email?.messageId || '';
-                      const newSet = new Set(dismissedUnsubBanners).add(messageId);
-                      setDismissedUnsubBanners(newSet);
-                      localStorage.setItem('dismissed-unsub-banners', JSON.stringify([...newSet]));
-                    }}
+                    onDismiss={dismissUnsubBanner}
                   />
                 </div>
               )}

@@ -8,6 +8,7 @@ import {
   RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, Inbox, Calendar, UserPlus,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
+import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
@@ -318,16 +319,8 @@ export function FileBrowser({
     return action(...args);
   };
   const sidebarPane = usePaneWidth("files-sidebar-width", { initial: SIDEBAR_DEFAULT_WIDTH, min: 180, max: 400 });
-  const [showDetails, setShowDetails] = useState(() => {
-    try { return localStorage.getItem("files-show-details") === "1"; } catch { return false; }
-  });
-  const toggleDetails = useCallback((open?: boolean) => {
-    setShowDetails((v) => {
-      const next = open ?? !v;
-      try { localStorage.setItem("files-show-details", next ? "1" : "0"); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+  const [showDetails, setShowDetails] = usePersistedState("files-show-details", false, flagFormat);
+  const toggleDetails = useCallback((open?: boolean) => setShowDetails((v) => open ?? !v), [setShowDetails]);
 
   // ---- Dialogs and transient UI ---------------------------------------------
   const [showNewFolder, setShowNewFolder] = useState(false);
