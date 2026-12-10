@@ -13,7 +13,7 @@ vi.mock('../free-busy-share-button', () => ({ FreeBusyShareButton: () => createE
 // Messages as their key and values, and rich text with its tags filled in.
 vi.mock('next-intl', () => {
   const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
-  const rich = (key: string, values: Record<string, (chunks: unknown) => unknown>) => createElement('span', null, `${key}:`, values.times?.(''));
+  const rich = (key: string, values: Record<string, (chunks: unknown) => React.ReactNode>) => createElement('span', null, `${key}:`, values.times?.(''));
   return { useTranslations: () => Object.assign(t, { rich }), useLocale: () => 'en' };
 });
 
