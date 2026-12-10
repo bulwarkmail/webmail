@@ -206,6 +206,16 @@ describe('clearAllStores and the outgoing login’s mail view', () => {
   });
 });
 
+describe('clearAllStores and a search still running', () => {
+  it('stops the search request of the outgoing login', () => {
+    const search = new AbortController();
+    useEmailStore.setState({ searchAbortController: search });
+    clearAllStores();
+    expect(search.signal.aborted).toBe(true);
+    expect(useEmailStore.getState().searchAbortController).toBeNull();
+  });
+});
+
 describe('evictAccount / evictAll', () => {
   it('evictAccount drops a single snapshot', () => {
     snapshotAccount('A');

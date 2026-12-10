@@ -128,7 +128,10 @@ export function clearAllStores(): void {
   bumpStoreEpoch();
   // Everything the outgoing login's view held, but the per-login caches
   // the sidebar shows for every login (accountSwitchState).
-  emailStoreIfCreated()?.setState(accountSwitchState());
+  const emailStore = emailStoreIfCreated();
+  // A search still running is the outgoing login's: stop its request too.
+  emailStore?.getState().searchAbortController?.abort();
+  emailStore?.setState(accountSwitchState());
   useIdentityStore.getState().clearIdentities();
   useContactStore.getState().clearContacts();
   // Downloaded contact photos are object URLs keyed by blobId; revoke them
