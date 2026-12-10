@@ -80,9 +80,9 @@ export function OAuthStatusCard({
               )}
             >
               {Icon ? (
-                <Icon className="w-7 h-7" />
+                <Icon className="w-8 h-8" />
               ) : (
-                <Loader2 className="w-7 h-7 animate-spin" />
+                <Loader2 className="w-8 h-8 animate-spin" />
               )}
             </div>
           </div>

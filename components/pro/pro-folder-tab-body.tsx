@@ -600,7 +600,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
                       <Paperclip className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                     )}
                     {isStarred && (
-                      <Star className="h-3.5 w-3.5 flex-shrink-0 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                      <Star className="h-3.5 w-3.5 flex-shrink-0 fill-amber-400 text-amber-400" aria-hidden="true" />
                     )}
                   </div>
                   {preview && (

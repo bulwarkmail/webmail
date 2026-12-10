@@ -1501,7 +1501,14 @@ html[data-window-controls-left] [data-window-rail] {
 [dir="rtl"] .tabler-icon-arrow-forward-up,
 [dir="rtl"] .tabler-icon-arrow-forward-up-double,
 [dir="rtl"] .tabler-icon-layout-sidebar-left,
-[dir="rtl"] .tabler-icon-layout-sidebar-right {
+[dir="rtl"] .tabler-icon-layout-sidebar-right,
+[dir="rtl"] .tabler-icon-layout-sidebar-left-collapse,
+[dir="rtl"] .tabler-icon-layout-sidebar-left-expand,
+[dir="rtl"] .tabler-icon-layout-sidebar-right-collapse,
+[dir="rtl"] .tabler-icon-layout-sidebar-right-expand,
+[dir="rtl"] .tabler-icon-mail-forward,
+[dir="rtl"] .tabler-icon-column-insert-left,
+[dir="rtl"] .tabler-icon-column-insert-right {
   transform: scaleX(-1);
 }
 

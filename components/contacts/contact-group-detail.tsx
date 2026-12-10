@@ -55,7 +55,7 @@ export function ContactGroupDetail({
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "items-start justify-between")}>
           <div className="flex items-center gap-4">
             <div className={cn("rounded-full bg-primary/10 flex items-center justify-center", isMobile ? "w-12 h-12" : "w-14 h-14")}>
-              <Users className={cn("text-primary", isMobile ? "w-6 h-6" : "w-7 h-7")} />
+              <Users className={cn("text-primary", isMobile ? "w-6 h-6" : "w-8 h-8")} />
             </div>
             <div>
               <h2 className={cn("font-semibold", isMobile ? "text-lg" : "text-xl")}>{groupName}</h2>

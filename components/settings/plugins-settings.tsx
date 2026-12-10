@@ -265,7 +265,7 @@ function PluginCard({ plugin, isExpanded, isForceEnabled, controlsDisabled, onTo
             )}
             {isForceEnabled && (
               <span className="flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                <Lock className="h-2.5 w-2.5" /> {t('badge_forced')}
+                <Lock className="h-3 w-3" /> {t('badge_forced')}
               </span>
             )}
             <span className={cn(
@@ -274,7 +274,7 @@ function PluginCard({ plugin, isExpanded, isForceEnabled, controlsDisabled, onTo
                 ? 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400'
                 : 'bg-muted text-muted-foreground',
             )}>
-              {isManaged && <UserShield className="h-2.5 w-2.5" />} {isManaged ? t('badge_managed') : t('badge_yours')}
+              {isManaged && <UserShield className="h-3 w-3" />} {isManaged ? t('badge_managed') : t('badge_yours')}
             </span>
             {awaiting && (
               <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-orange-700 dark:bg-orange-900/30 dark:text-orange-400">

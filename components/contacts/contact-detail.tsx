@@ -126,7 +126,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
       <div className={cn("relative flex flex-col items-center justify-center h-full text-muted-foreground", className)}>
         {/* The window's controls lie over this end, and its empty top is something to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
-        <BookUser className="w-16 h-16 mb-4 opacity-20" />
+        <BookUser className="w-10 h-10 mb-4 opacity-20" />
         <p className="text-sm">{t("detail.no_contact_selected")}</p>
       </div>
     );

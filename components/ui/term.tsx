@@ -106,7 +106,7 @@ export function TermInfo({ id, className }: TermInfoProps) {
           TOUCH_HIT_AREA,
         )}
       >
-        <Info size={14} aria-hidden="true" />
+        <Info className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
       <span
         ref={panelRef}

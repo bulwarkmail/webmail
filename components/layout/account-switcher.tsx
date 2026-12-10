@@ -469,7 +469,7 @@ export function AccountSwitcher({
                     <AccountAvatar account={account} accounts={accounts} size="md" />
                     {isActive && (
                       <div className="absolute -bottom-0.5 -end-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5 text-primary-foreground" />
+                        <Check className="w-3 h-3 text-primary-foreground" />
                       </div>
                     )}
                   </div>

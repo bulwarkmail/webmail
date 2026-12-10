@@ -234,7 +234,7 @@ function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActiv
             <div className="flex items-center gap-1 flex-shrink-0">
               {isForceEnabled && (
                 <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 font-medium flex items-center gap-0.5" title={t('admin_enforced')}>
-                  <Lock className="w-2.5 h-2.5" />
+                  <Lock className="w-3 h-3" />
                 </span>
               )}
               {/* The built-in theme is called Default already: a badge saying so again is noise. */}
