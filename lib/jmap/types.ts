@@ -1,4 +1,5 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
+import type { JmapThread } from './core/mail';
 
 
 /**
@@ -319,10 +320,7 @@ export const DEFAULT_MAILBOX_RIGHTS: Readonly<MailboxRights> = {
   maySubmit: true,
 };
 
-export interface Thread {
-  id: string;
-  emailIds: string[];
-}
+export interface Thread extends JmapThread {}
 
 // Thread grouping for UI display
 export interface ThreadGroup {

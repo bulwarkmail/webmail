@@ -47,6 +47,7 @@ import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client"
 import * as sieve from "./core/sieve";
 import * as identities from "./core/identities";
 import * as quota from "./core/quota";
+import * as mail from "./core/mail";
 import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
@@ -2968,22 +2969,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async getThread(threadId: string, accountId?: string): Promise<Thread | null> {
     try {
-      const targetAccountId = accountId || this.accountId;
-
-      const response = await this.request([
-        ["Thread/get", {
-          accountId: targetAccountId,
-          ids: [threadId],
-        }, "0"],
-      ]);
-
-      const threadResult = resultOf(answerAt(response), "Thread/get");
-      if (threadResult) {
-        const threads = threadResult.list || [];
-        return threads[0] || null;
-      }
-
-      return null;
+      const [thread] = await mail.getThreads(this.transport, accountId || this.accountId, [threadId], { onError: 'skip' });
+      return thread || null;
     } catch (error) {
       console.error('Failed to get thread:', error);
       return null;
@@ -2993,21 +2980,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   async getThreads(threadIds: string[], accountId?: string): Promise<Thread[]> {
     if (threadIds.length === 0) return [];
     try {
-      const targetAccountId = accountId || this.accountId;
-      const threads: Thread[] = [];
-
-      for (const batchIds of batched(threadIds, this.getMaxObjectsInGet())) {
-        const response = await this.request([
-          ["Thread/get", { accountId: targetAccountId, ids: batchIds }, "0"],
-        ]);
-
-        const threadResult = resultOf(answerAt(response), "Thread/get");
-        if (threadResult) {
-          threads.push(...((threadResult.list || []) as Thread[]));
-        }
-      }
-
-      return threads;
+      return await mail.getThreads(this.transport, accountId || this.accountId, threadIds, { onError: 'skip' });
     } catch (error) {
       console.error('Failed to get threads:', error);
       return [];
