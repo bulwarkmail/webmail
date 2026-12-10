@@ -499,7 +499,7 @@ describe('a vault from before the X-Wing sealing key', () => {
   }, 20_000);
 
   it('another window\'s unlock doesn\'t open this tab when a lock comes while it checks', async () => {
-    let answer: (status: { locked: boolean; enrolled: boolean; os: null; osEnrolled: boolean }) => void = () => {};
+    let answer: (status: { locked: boolean; enrolled: boolean; os: string; osEnrolled: boolean }) => void = () => {};
     const appLock = bridge();
     await enableAppLock(PIN);
     resetAppLockForTests();
@@ -512,7 +512,7 @@ describe('a vault from before the X-Wing sealing key', () => {
     new FakeChannel('bulwark:app-lock').postMessage({ type: 'unlocked' });
     await vi.waitFor(() => expect(appLock.status).toHaveBeenCalled());
     lockEverywhere();
-    answer({ locked: false, enrolled: true, os: null, osEnrolled: false });
+    answer({ locked: false, enrolled: true, os: 'hello', osEnrolled: false });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(getAppLockPhase()).toBe('locked');
     expect(isAppLockedNow()).toBe(true);
