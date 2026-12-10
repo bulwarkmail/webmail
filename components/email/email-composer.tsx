@@ -73,7 +73,7 @@ import { toast } from "@/stores/toast-store";
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
 import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isFilePreviewable } from "@/lib/file-preview";
@@ -148,7 +148,7 @@ import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature } from "@/lib/signature-utils";
+import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { classifyOutgoing, isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
@@ -2108,9 +2108,11 @@ export function EmailComposer({
     useEffect(() => { processEnrichment(cc, setCc); }, [cc]);
     useEffect(() => { processEnrichment(bcc, setBcc); }, [bcc]);
 
-  const composerSignatureHtml = signatureIdentity?.htmlSignature
-    ? `<div>${sanitizeSignatureHtmlForDisplay(signatureIdentity.htmlSignature)}</div>`
-    : signatureIdentity?.textSignature
+  // The signature send will append, as the preview below the editor shows it.
+  const signatureKind = signatureHtmlSource(signatureIdentity)?.kind;
+  const composerSignatureHtml = signatureKind === 'html'
+    ? `<div>${sanitizeSignatureHtmlForDisplay(signatureIdentity!.htmlSignature!)}</div>`
+    : signatureKind === 'text'
       ? `<div>${textToHtmlLines(getPlainTextSignature(signatureIdentity))}</div>`
       : '';
 
@@ -4745,19 +4747,6 @@ export function EmailComposer({
     // What the body already carries is never stripped - only the append is
     // gated.
 
-    // Build HTML signature block (used only in rich text mode)
-    const buildSignatureHtml = (): string => {
-      if (signatureAlreadyInBody || !autoSignatureEnabled) return '';
-      const sep = wantsSignatureSeparator(signatureSeparatorEnabled, signatureIdentity) ? `<br><br>-- <br>` : `<br><br>`;
-      if (signatureIdentity?.htmlSignature) {
-        return `${sep}${sanitizeSignatureHtml(signatureIdentity.htmlSignature)}`;
-      }
-      if (signatureIdentity?.textSignature) {
-        return `${sep}${textToHtmlLines(signatureIdentity.textSignature)}`;
-      }
-      return '';
-    };
-
     // RFC 5322 §3.6.4 threading - only continues the chain on a reply, not a forward.
     const threadingHeaders = replyThreadingHeaders;
 
@@ -4791,8 +4780,13 @@ export function EmailComposer({
     // What the send-pipeline finalisers add (organisation signature) goes in
     // here, on the send only: drafts never get it. The `last` stage (the
     // disclaimer) runs on what goes out once plugins had their say, below.
+    const styledHtml = rewritten
+      ? `${composeStyleCss ? `<div style="${composeStyleCss}">` : '<div>'}${rewritten.html}</div>`
+      : undefined;
     const { html: finalHtmlBody, text: finalBody } = finalizeOutgoing({
-      html: plainTextMode ? undefined : `${composeStyleCss ? `<div style="${composeStyleCss}">` : '<div>'}${rewritten!.html}</div>${buildSignatureHtml()}`,
+      html: styledHtml !== undefined && !signatureAlreadyInBody && autoSignatureEnabled
+        ? appendHtmlSignature(styledHtml, signatureIdentity, signatureOpts)
+        : styledHtml,
       text: builtTextBody,
     }, outgoingContext);
     const lastStage = (html: string | undefined, text: string) =>

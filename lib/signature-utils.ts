@@ -92,10 +92,10 @@ export function plainTextBodyWithoutSignature(
 }
 
 /**
- * Append a signature to an HTML body, preserving rich formatting. Used by the
- * quick-reply path so an HTML signature keeps its markup instead of being
- * flattened to plain text. Mirrors the composer's send-time signature block
- * (`buildSignatureHtml` in email-composer.tsx).
+ * Append a signature to an HTML body, preserving rich formatting: the
+ * composer's send-time signature, a quick reply's, and the organisation
+ * signature. An HTML signature keeps its markup instead of being flattened
+ * to plain text.
  */
 export function appendHtmlSignature(
   htmlBody: string,
@@ -109,15 +109,25 @@ export function appendHtmlSignature(
 }
 
 /**
+ * Which of an identity's signatures goes into an HTML body, as HTML: the HTML
+ * signature, sanitised, when it isn't blank, else the text signature,
+ * escaped, with line breaks. Null without either. Every HTML signature the
+ * composer writes (appended at send, embedded in the body) makes this choice.
+ */
+export function signatureHtmlSource(
+  signature?: SignatureSource | null,
+): { kind: 'html' | 'text'; html: string } | null {
+  if (signature?.htmlSignature?.trim()) return { kind: 'html', html: sanitizeSignatureHtml(signature.htmlSignature) };
+  if (signature?.textSignature?.trim()) return { kind: 'text', html: textToHtmlLines(signature.textSignature) };
+  return null;
+}
+
+/**
  * A signature as it goes into an HTML body: its HTML, sanitised, or its
  * text, escaped, with line breaks. Empty without either.
  */
 export function signatureAsHtml(signature?: SignatureSource | null): string {
-  if (signature?.htmlSignature?.trim()) return sanitizeSignatureHtml(signature.htmlSignature);
-  if (signature?.textSignature?.trim()) {
-    return textToHtmlLines(signature.textSignature);
-  }
-  return '';
+  return signatureHtmlSource(signature)?.html ?? '';
 }
 
 export function hasMeaningfulHtmlBody(html: string): boolean {

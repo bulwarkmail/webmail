@@ -193,7 +193,7 @@ vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: (
 type OnSend = ReturnType<typeof vi.fn>;
 const sendButton = () => screen.getAllByTestId('composer-send')[0] as HTMLButtonElement;
 
-async function sent(onSend: OnSend) {
+async function sent(onSend: OnSend): Promise<Record<string, unknown>> {
   fireEvent.click(sendButton());
   await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
   const message = onSend.mock.calls[0][0] as Record<string, unknown>;
@@ -558,5 +558,30 @@ describe('handing the composer over to another host', () => {
     const onSend = vi.fn();
     render(<EmailComposer mode="reply" replyTo={ORIGINAL} initialData={handedOver} onSend={onSend} sessionKey="s-1" />);
     expect(await sent(onSend)).toMatchSnapshot('sent by the next host');
+  });
+});
+
+// ─── Which signature ─────────────────────────────────────────────────────────
+
+describe('an identity whose HTML signature is blank', () => {
+  const BLANK_HTML = { ...ME, htmlSignature: ' \n ', textSignature: 'Plain <sig>' };
+  beforeEach(() => {
+    sendClient();
+    identities.list = [BLANK_HTML];
+  });
+
+  it('signs a reply with its text signature at send, as the plain-text part does', async () => {
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.body).toMatch(/-- \nPlain <sig>$/);
+    expect(message.htmlBody).toMatch(/<br><br>-- <br>Plain &lt;sig&gt;$/);
+  });
+
+  it('embeds its text signature in a new message', async () => {
+    const onSend = vi.fn();
+    render(<EmailComposer onSend={onSend} initialDraftText="Hi" prefill={{ to: ['bob@example.com'] }} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toContain('<p data-signature-block="separator">-- </p><p>Plain &lt;sig&gt;</p><p data-signature-block="end"></p>');
   });
 });
