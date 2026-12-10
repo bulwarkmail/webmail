@@ -75,9 +75,9 @@ describe('config manager picks up changes on disk', () => {
 
   it("doesn't undo another replica's change when saving", async () => {
     await otherReplicaWrites('config.json', { appName: 'Second name' });
-    await configManager.setAdminConfig({ loginShowVersion: false });
+    await configManager.setAdminConfig({ loginShowTotp: false });
 
     const onDisk = JSON.parse(await readFile(path.join(dir, 'config.json'), 'utf-8'));
-    expect(onDisk).toEqual({ appName: 'Second name', loginShowVersion: false });
+    expect(onDisk).toEqual({ appName: 'Second name', loginShowTotp: false });
   });
 });

@@ -52,17 +52,6 @@
     "add_account_title": "إضافة حساب",
     "add_account_subtitle": "تسجيل الدخول بحساب آخر",
     "subtitle": "سجّل الدخول إلى حسابك",
-    "version": {
-      "details": "تفاصيل الإصدار",
-      "version_line": "الإصدار: {value}",
-      "build_line": "البنية: {value}",
-      "latest_line": "الأحدث: {value}",
-      "copy": "نسخ معلومات الإصدار",
-      "security_update": "يتوفر تحديث أمني",
-      "unsupported": "لم يعد هذا الإصدار مدعومًا",
-      "new_version": "يتوفر إصدار جديد",
-      "release_notes": "ملاحظات الإصدار"
-    },
     "cancel": "إلغاء",
     "website": "الموقع الإلكتروني",
     "imprint": "بيانات الناشر",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "جارٍ الفتح…",
     "unknown_title": "هذا الرابط أحدث من {name} هذا",
-    "unknown_body": "يفتح شيئًا لا يعرفه الإصدار {version}. تحديث {name} سيجعله يعمل.",
+    "unknown_body": "يفتح شيئًا لا يعرفه هذا الإصدار. تحديث {name} سيجعله يعمل.",
     "malformed_title": "هذا الرابط غير صحيح تمامًا",
     "malformed_body": "يطلب {label}، لكن المعامل {param} مفقود أو غير صالح. لم يُفتح أي شيء.",
     "open_app": "فتح {name}"

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkOnce, freshStatus, loadState } from '@/lib/version-check';
-import { configManager } from '@/lib/admin/config-manager';
 import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 
@@ -30,13 +29,9 @@ export async function GET(request: NextRequest) {
   // upgrade it would still advertise the version we just upgraded from (#913).
   let status = freshStatus(state);
 
-  // Visitors who are not signed in see the version only where the login
-  // page shows it (loginShowVersion), and never the advisory text: a
-  // pending security update tells an attacker which hole is still open.
-  if (status && !(await canSeeInstanceDetails(request))) {
-    await configManager.ensureLoaded();
-    status = configManager.get<boolean>('loginShowVersion', true) ? { ...status, advisory: null } : null;
-  }
+  // Visitors who are not signed in get no status: the running version and a
+  // pending security update tell an attacker which hole is still open.
+  if (status && !(await canSeeInstanceDetails(request))) status = null;
 
   return NextResponse.json(
     {

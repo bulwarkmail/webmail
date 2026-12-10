@@ -52,17 +52,6 @@
     "add_account_title": "Legg til konto",
     "add_account_subtitle": "Logg inn med ein annan konto",
     "subtitle": "Logg inn på kontoen din",
-    "version": {
-      "details": "Versjonsdetaljar",
-      "version_line": "Versjon: {value}",
-      "build_line": "Bygg: {value}",
-      "latest_line": "Nyaste: {value}",
-      "copy": "Kopier versjonsinformasjon",
-      "security_update": "Sikkerheitsoppdatering tilgjengeleg",
-      "unsupported": "Versjonen er ikkje lenger støtta",
-      "new_version": "Ny versjon tilgjengeleg",
-      "release_notes": "Utgjevingsnotat"
-    },
     "cancel": "Avbryt",
     "website": "Nettstad",
     "imprint": "Juridisk informasjon",
@@ -7021,7 +7010,7 @@
   "connector_link": {
     "opening": "Opnar …",
     "unknown_title": "Denne lenkja er nyare enn denne {name}",
-    "unknown_body": "Ho opnar noko versjon {version} ikkje kjenner til. Å oppdatere {name} bør lære han det.",
+    "unknown_body": "Ho opnar noko denne versjonen ikkje kjenner til. Å oppdatere {name} bør lære han det.",
     "malformed_title": "Den lenkja er ikkje heilt rett",
     "malformed_body": "Ho ber om {label}, men {param} manglar eller er feil forma. Ingenting vart opna.",
     "open_app": "Opne {name}"

@@ -1,14 +1,14 @@
 /**
  * The sign-in page as it loads: the card with logo, heading, the user name
- * and password fields, the 2FA link and the button, and the version line
- * under it (app/(main)/[locale]/login/page.tsx, the default form). Class
- * lists mirror the page's, so the form takes the card's place without a
- * jump.
+ * and password fields, the 2FA link and the button
+ * (app/(main)/[locale]/login/page.tsx, the default form). Class lists mirror
+ * the page's, so the form takes the card's place without a jump.
  *
  * What the card holds depends on /api/config, which arrives after the first
  * paint: SSO-only, demo and dev mode, a server list, the remember-me and
  * token switches, a hidden heading or subtitle and a custom logo size give a
- * card of a different height. This draws the default form.
+ * card of a different height, and the operator's company name and links put
+ * a footer under it. This draws the default form, which has none.
  *
  * Signed-in pages draw it too, for a visitor with nothing stored that could
  * sign them back in (AppShellSkeleton, data-boot-auth="out").
@@ -85,7 +85,6 @@ export function LoginSkeleton({ label, accessibilityButton = false, className }:
             ) : null}
           </>
         }
-        footer={<TextLine className="text-xs w-12" w="100%" />}
       >
         <div className="px-8 pt-10 pb-6 text-center">
           <div aria-hidden="true" className="inline-flex items-center justify-center mb-5 w-16 h-16">

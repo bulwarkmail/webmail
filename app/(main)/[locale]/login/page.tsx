@@ -13,7 +13,6 @@ import { useRouter } from "@/i18n/navigation";
 import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore, consumeSignedOut, SESSION_EXPIRED_DRAFTS_UNSAVED_KEY } from "@/stores/auth-store";
 import { claimAutoSsoAttempt } from "@/lib/auto-sso-guards";
@@ -28,12 +27,11 @@ import { useConfig } from "@/hooks/use-config";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { apiFetch, getPathPrefix, toRouterPath, withBasePath } from "@/lib/browser-navigation";
 import { cn } from "@/lib/utils";
-import { AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Copy, KeyRound } from "@/components/icons";
+import { AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, KeyRound } from "@/components/icons";
 import { type OAuthMetadata } from "@/lib/oauth/discovery";
 import { generateCodeVerifier, generateCodeChallenge, generateState } from "@/lib/oauth/pkce";
 import { DEFAULT_OAUTH_SCOPES, withProviderDataScopes } from "@/lib/oauth/scopes";
 import { addOauthResource, normalizeOauthResource } from "@/lib/oauth/resource";
-import { useUpdateStore, selectBanner } from "@/stores/update-store";
 import { offersOwnOAuth, type PublicJmapServerEntry } from "@/lib/admin/jmap-servers";
 import { IS_LITE, getLiteInjectedClientId } from "@/lib/lite";
 import { getLiteClientId, probeLiteTokenLogin } from "@/lib/auth/lite-tokens";
@@ -56,7 +54,7 @@ import { LoginServerField, requestServerDiscovery, type ServerFieldError } from 
 import { emailDomain, normalizeServerInput, serverHostLabel, unsupportedProvider } from "@/lib/auth/mail-server-address";
 import { loginHintFrom, serverOfSignedInDomain } from "@/lib/auth/login-hint";
 import { askAndChangeConnection, changeConnectionAvailable } from "@/lib/desktop/change-connection";
-import { HelpLinks } from "@/components/layout/help-links";
+import { HelpLinks, useHelpLinks } from "@/components/layout/help-links";
 import { LoginFrame } from "@/components/auth/login-frame";
 import { LoginLanguagePicker } from "@/components/auth/login-language-picker";
 import { LoginSkeleton } from "@/components/boot-skeleton/login-skeleton";
@@ -82,125 +80,12 @@ function findServerByDomain(servers: PublicJmapServerEntry[], email: string | un
   return servers.find((s) => (s.domains ?? []).some((d) => domainKey(d) === key));
 }
 
-const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
-const GIT_COMMIT = process.env.NEXT_PUBLIC_GIT_COMMIT || "unknown";
-
 /** Labels are keys under settings.appearance.theme. */
 const THEME_OPTIONS = [
   { value: "light" as const, icon: Sun, label: "light" },
   { value: "dark" as const, icon: Moon, label: "dark" },
   { value: "system" as const, icon: Monitor, label: "system" },
 ];
-
-function VersionBadge() {
-  const t = useTranslations("login.version");
-  const [copied, setCopied] = useState(false);
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const detailsId = useId();
-  const banner = useUpdateStore(useShallow(selectBanner));
-  const startPolling = useUpdateStore((s) => s.startPolling);
-
-  useEffect(() => { startPolling(); }, [startPolling]);
-
-  // Opened by click or keyboard (hover alone left keyboard and touch users
-  // without it): closed again by Escape or a click elsewhere.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  // Stays English: it is pasted into bug reports.
-  const versionInfo = `Version: ${APP_VERSION}\nBuild: ${GIT_COMMIT}${banner?.latest ? `\nLatest: ${banner.latest}` : ""}`;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(versionInfo).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
-  const isRed = banner?.variant === "red";
-  const triggerText = !banner
-    ? `v${APP_VERSION}`
-    : banner.severity === "security"
-      ? t("security_update")
-      : banner.severity === "deprecated"
-        ? t("unsupported")
-        : t("new_version");
-
-  const triggerColor = !banner
-    ? "text-muted-foreground/40"
-    : isRed
-      ? "text-red-600/80 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400"
-      : "text-amber-600/80 dark:text-amber-400/80 hover:text-amber-600 dark:hover:text-amber-400";
-
-  const triggerClass = cn(
-    "peer text-center text-xs transition-colors rounded-sm underline-offset-2 hover:underline",
-    "focus-visible:outline-hidden",
-    triggerColor,
-  );
-
-  return (
-    <div ref={rootRef} className="relative inline-flex justify-center">
-      <button
-        ref={triggerRef}
-        type="button"
-        className={triggerClass}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={detailsId}
-      >
-        {triggerText}
-      </button>
-      <div
-        id={detailsId}
-        role="group"
-        aria-label={t("details")}
-        className={cn(
-          "absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-3 py-2 rounded-md bg-popover text-popover-foreground text-xs shadow-md border border-border transition-opacity whitespace-nowrap z-10",
-          // Hover still previews it; only an opened one takes the focus.
-          open ? "visible opacity-100" : "invisible opacity-0 peer-hover:visible peer-hover:opacity-100 hover:visible hover:opacity-100",
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <div className="space-y-0.5">
-            <p>{t("version_line", { value: APP_VERSION })}</p>
-            <p>{t("build_line", { value: GIT_COMMIT })}</p>
-            {banner?.latest && (
-              <p>{t("latest_line", { value: banner.latest })}</p>
-            )}
-            {banner?.advisory && (
-              <p className="text-red-600 dark:text-red-400">{banner.advisory}</p>
-            )}
-            {banner?.url && (
-              <a href={banner.url} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">
-                {t("release_notes")}
-              </a>
-            )}
-          </div>
-          <IconButton label={t("copy")} onClick={handleCopy}>
-            {copied ? <Check className="w-3.5 h-3.5 text-green-600 dark:text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-          </IconButton>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function LoginPageContent() {
   const router = useRouter();
@@ -282,7 +167,8 @@ function LoginPageContent() {
   usePrefetchMailView(!isMobileHandoff);
   const { login, loginWithToken, loginDemo, isLoading, error, clearError, isAuthenticated } = useAuthStore();
   const { theme, setTheme, initializeTheme } = useThemeStore(useShallow((s) => ({ theme: s.theme, setTheme: s.setTheme, initializeTheme: s.initializeTheme })));
-  const { appName, jmapServerUrl: configuredServerUrl, oauthEnabled, oauthOnly, oauthPasswordFallbackEnabled, oauthClientId: globalOauthClientId, oauthIssuerUrl: globalOauthIssuerUrl, oauthScopes, oauthResource, rememberMeEnabled, devMode, demoMode, loginLogoLightUrl, loginLogoDarkUrl, loginCompanyName, loginImprintUrl, loginPrivacyPolicyUrl, loginWebsiteUrl, loginUsernamePlaceholder, loginForgotPasswordUrl, loginLogoMaxHeight, loginLogoMaxWidth, loginShowHeading, loginShowSubtitle, loginShowTotp, loginShowTokenLogin, loginShowRememberMe, loginShowVersion, isLoading: configLoading, error: configError, autoSsoEnabled, embeddedMode: _embeddedMode, allowCustomJmapEndpoint: configAllowsCustomEndpoint, jmapServers: configuredServers, jmapServerAutoPickByDomain } = useConfig();
+  const { appName, jmapServerUrl: configuredServerUrl, oauthEnabled, oauthOnly, oauthPasswordFallbackEnabled, oauthClientId: globalOauthClientId, oauthIssuerUrl: globalOauthIssuerUrl, oauthScopes, oauthResource, rememberMeEnabled, devMode, demoMode, loginLogoLightUrl, loginLogoDarkUrl, loginCompanyName, loginImprintUrl, loginPrivacyPolicyUrl, loginWebsiteUrl, loginUsernamePlaceholder, loginForgotPasswordUrl, loginLogoMaxHeight, loginLogoMaxWidth, loginShowHeading, loginShowSubtitle, loginShowTotp, loginShowTokenLogin, loginShowRememberMe, isLoading: configLoading, error: configError, autoSsoEnabled, embeddedMode: _embeddedMode, allowCustomJmapEndpoint: configAllowsCustomEndpoint, jmapServers: configuredServers, jmapServerAutoPickByDomain } = useConfig();
+  const hasHelpLinks = useHelpLinks().length > 0;
   // The device's OS policy narrows what the server offers. A forced Bulwark server hides
   // the field for a server of one's own, unless that field is the only way to sign in there.
   const allowCustomJmapEndpoint = configAllowsCustomEndpoint && (customServerAllowedByDesktopPolicy(desktopPolicy) || !configuredServerUrl);
@@ -1655,9 +1541,10 @@ function LoginPageContent() {
     </div>
   );
 
-  // Under the card: the company, its links, help and the version.
+  // Under the card: the company, its links and help. Nothing set, no footer.
   const footerLinkClass = "text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2 transition-colors";
-  const loginFooter = (
+  const hasFooter = !!(loginCompanyName || loginImprintUrl || loginPrivacyPolicyUrl || loginWebsiteUrl) || hasHelpLinks;
+  const loginFooter = hasFooter && (
     <>
       {loginCompanyName && (
         <p className="text-center text-xs text-muted-foreground font-medium">
@@ -1684,7 +1571,6 @@ function LoginPageContent() {
         </div>
       )}
       <HelpLinks listClassName="justify-center" />
-      {loginShowVersion && <VersionBadge />}
     </>
   );
 

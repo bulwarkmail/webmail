@@ -52,17 +52,6 @@
     "add_account_title": "Afegeix un compte",
     "add_account_subtitle": "Inicieu la sessió amb un altre compte",
     "subtitle": "Inicieu la sessió al vostre compte",
-    "version": {
-      "details": "Detalls de la versió",
-      "version_line": "Versió: {value}",
-      "build_line": "Compilació: {value}",
-      "latest_line": "Més recent: {value}",
-      "copy": "Copia la informació de la versió",
-      "security_update": "Hi ha una actualització de seguretat",
-      "unsupported": "Aquesta versió ja no té suport",
-      "new_version": "Hi ha una versió nova",
-      "release_notes": "Notes de la versió"
-    },
     "cancel": "Cancel·la",
     "website": "Lloc web",
     "imprint": "Avís legal",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "S'està obrint…",
     "unknown_title": "Aquest enllaç és més nou que aquest {name}",
-    "unknown_body": "Obre una cosa que la versió {version} no coneix. Actualitzar {name} ho hauria de resoldre.",
+    "unknown_body": "Obre una cosa que aquesta versió no coneix. Actualitzar {name} ho hauria de resoldre.",
     "malformed_title": "Aquest enllaç no és del tot correcte",
     "malformed_body": "Demana {label}, però el paràmetre {param} falta o no és vàlid. No s'ha obert res.",
     "open_app": "Obre {name}"

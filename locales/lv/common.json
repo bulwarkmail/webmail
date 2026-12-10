@@ -52,17 +52,6 @@
     "add_account_title": "Pievienot kontu",
     "add_account_subtitle": "Pierakstīties citā kontā",
     "subtitle": "Piesakieties savā kontā",
-    "version": {
-      "details": "Versijas informācija",
-      "version_line": "Versija: {value}",
-      "build_line": "Būvējums: {value}",
-      "latest_line": "Jaunākā: {value}",
-      "copy": "Kopēt versijas informāciju",
-      "security_update": "Pieejams drošības atjauninājums",
-      "unsupported": "Šī versija vairs netiek atbalstīta",
-      "new_version": "Pieejama jauna versija",
-      "release_notes": "Laidiena piezīmes"
-    },
     "cancel": "Atcelt",
     "website": "Tīmekļa vietne",
     "imprint": "Rekvizīti",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Atver…",
     "unknown_title": "Šī saite ir jaunāka par šo {name}",
-    "unknown_body": "Tā atver kaut ko, ko versija {version} nepazīst. {name} atjaunināšanai tas būtu jāatrisina.",
+    "unknown_body": "Tā atver kaut ko, ko šī versija nepazīst. {name} atjaunināšanai tas būtu jāatrisina.",
     "malformed_title": "Šī saite nav gluži pareiza",
     "malformed_body": "Tā pieprasa {label}, bet tās parametrs {param} trūkst vai ir nepareizs. Nekas netika atvērts.",
     "open_app": "Atvērt {name}"

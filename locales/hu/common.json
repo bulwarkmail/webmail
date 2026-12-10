@@ -52,17 +52,6 @@
     "add_account_title": "Fiók hozzáadása",
     "add_account_subtitle": "Bejelentkezés másik fiókkal",
     "subtitle": "Jelentkezzen be a fiókjába",
-    "version": {
-      "details": "Verzió részletei",
-      "version_line": "Verzió: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Legújabb: {value}",
-      "copy": "Verzióadatok másolása",
-      "security_update": "Biztonsági frissítés érhető el",
-      "unsupported": "Ez a verzió már nem támogatott",
-      "new_version": "Új verzió érhető el",
-      "release_notes": "Kiadási megjegyzések"
-    },
     "cancel": "Mégse",
     "website": "Weboldal",
     "imprint": "Impresszum",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Megnyitás…",
     "unknown_title": "Ez a hivatkozás újabb, mint ez a {name}",
-    "unknown_body": "Olyasmit nyit meg, amit a(z) {version} verzió nem ismer. A(z) {name} frissítése megoldja.",
+    "unknown_body": "Olyasmit nyit meg, amit ez a verzió nem ismer. A(z) {name} frissítése megoldja.",
     "malformed_title": "Ez a hivatkozás nem egészen jó",
     "malformed_body": "{label} megnyitását kéri, de a(z) {param} paraméter hiányzik vagy hibás. Semmi sem nyílt meg.",
     "open_app": "{name} megnyitása"

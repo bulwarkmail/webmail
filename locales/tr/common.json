@@ -52,17 +52,6 @@
     "add_account_title": "Hesap ekle",
     "add_account_subtitle": "Başka bir hesapla giriş yap",
     "subtitle": "Hesabınızda oturum açın",
-    "version": {
-      "details": "Sürüm ayrıntıları",
-      "version_line": "Sürüm: {value}",
-      "build_line": "Derleme: {value}",
-      "latest_line": "En yeni: {value}",
-      "copy": "Sürüm bilgisini kopyala",
-      "security_update": "Güvenlik güncellemesi var",
-      "unsupported": "Bu sürüm artık desteklenmiyor",
-      "new_version": "Yeni sürüm var",
-      "release_notes": "Sürüm notları"
-    },
     "cancel": "İptal",
     "website": "Web Sitesi",
     "imprint": "Yasal Bilgiler",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Açılıyor…",
     "unknown_title": "Bu bağlantı bu {name} sürümünden daha yeni",
-    "unknown_body": "{version} sürümünün bilmediği bir şeyi açıyor. {name} güncellenince açılmalı.",
+    "unknown_body": "Bu sürümün bilmediği bir şeyi açıyor. {name} güncellenince açılmalı.",
     "malformed_title": "Bu bağlantı tam doğru değil",
     "malformed_body": "{label} istiyor, ancak {param} parametresi eksik veya hatalı. Hiçbir şey açılmadı.",
     "open_app": "{name} uygulamasını aç"

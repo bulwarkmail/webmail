@@ -52,17 +52,6 @@
     "add_account_title": "Konto hinzufügen",
     "add_account_subtitle": "Mit einem anderen Konto anmelden",
     "subtitle": "Melden Sie sich bei Ihrem Konto an",
-    "version": {
-      "details": "Versionsdetails",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Neueste: {value}",
-      "copy": "Versionsinfo kopieren",
-      "security_update": "Sicherheitsupdate verfügbar",
-      "unsupported": "Version wird nicht mehr unterstützt",
-      "new_version": "Neue Version verfügbar",
-      "release_notes": "Versionshinweise"
-    },
     "cancel": "Abbrechen",
     "website": "Webseite",
     "imprint": "Impressum",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Wird geöffnet…",
     "unknown_title": "Dieser Link ist neuer als dieses {name}",
-    "unknown_body": "Er öffnet etwas, das Version {version} nicht kennt. Nach einem Update von {name} sollte es funktionieren.",
+    "unknown_body": "Er öffnet etwas, das diese Version nicht kennt. Nach einem Update von {name} sollte es funktionieren.",
     "malformed_title": "Dieser Link stimmt nicht ganz",
     "malformed_body": "Er verlangt {label}, aber sein Parameter {param} fehlt oder ist ungültig. Es wurde nichts geöffnet.",
     "open_app": "{name} öffnen"

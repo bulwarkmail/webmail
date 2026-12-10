@@ -52,17 +52,6 @@
     "add_account_title": "Dodaj račun",
     "add_account_subtitle": "Prijavite se z drugim računom",
     "subtitle": "Prijavite se v svoj račun",
-    "version": {
-      "details": "Podrobnosti različice",
-      "version_line": "Različica: {value}",
-      "build_line": "Gradnja: {value}",
-      "latest_line": "Najnovejša: {value}",
-      "copy": "Kopiraj podatke o različici",
-      "security_update": "Na voljo je varnostna posodobitev",
-      "unsupported": "Različica ni več podprta",
-      "new_version": "Na voljo je nova različica",
-      "release_notes": "Opombe ob izdaji"
-    },
     "cancel": "Prekliči",
     "website": "Spletna stran",
     "imprint": "Impresum",
@@ -7027,7 +7016,7 @@
   "connector_link": {
     "opening": "Odpiranje…",
     "unknown_title": "Ta povezava je novejša od te aplikacije {name}",
-    "unknown_body": "Odpre nekaj, česar različica {version} ne pozna. Posodobitev aplikacije {name} bi to morala odpraviti.",
+    "unknown_body": "Odpre nekaj, česar ta različica ne pozna. Posodobitev aplikacije {name} bi to morala odpraviti.",
     "malformed_title": "Ta povezava ni čisto pravilna",
     "malformed_body": "Zahteva {label}, vendar njen parameter {param} manjka ali je napačno oblikovan. Nič ni bilo odprto.",
     "open_app": "Odpri {name}"

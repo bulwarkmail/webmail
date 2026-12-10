@@ -52,17 +52,6 @@
     "add_account_title": "添加账户",
     "add_account_subtitle": "使用其他账户登录",
     "subtitle": "登录您的账户",
-    "version": {
-      "details": "版本详情",
-      "version_line": "版本：{value}",
-      "build_line": "构建：{value}",
-      "latest_line": "最新：{value}",
-      "copy": "复制版本信息",
-      "security_update": "有可用的安全更新",
-      "unsupported": "此版本已不再受支持",
-      "new_version": "有可用的新版本",
-      "release_notes": "发行说明"
-    },
     "cancel": "取消",
     "website": "网站",
     "imprint": "法律信息",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "正在打开…",
     "unknown_title": "此链接比当前的 {name} 更新",
-    "unknown_body": "它要打开的内容是版本 {version} 无法识别的。更新 {name} 后即可打开。",
+    "unknown_body": "它要打开的内容是此版本无法识别的。更新 {name} 后即可打开。",
     "malformed_title": "此链接不太对",
     "malformed_body": "它请求 {label}，但参数 {param} 缺失或格式错误。未打开任何内容。",
     "open_app": "打开 {name}"

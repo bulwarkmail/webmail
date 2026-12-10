@@ -52,17 +52,6 @@
     "add_account_title": "Lisa konto",
     "add_account_subtitle": "Logi sisse teise kontoga",
     "subtitle": "Logige oma kontole sisse",
-    "version": {
-      "details": "Versiooni üksikasjad",
-      "version_line": "Versioon: {value}",
-      "build_line": "Järk: {value}",
-      "latest_line": "Uusim: {value}",
-      "copy": "Kopeeri versiooniteave",
-      "security_update": "Saadaval on turvavärskendus",
-      "unsupported": "Seda versiooni enam ei toetata",
-      "new_version": "Saadaval on uus versioon",
-      "release_notes": "Väljalaskemärkmed"
-    },
     "cancel": "Tühista",
     "website": "Veebileht",
     "imprint": "Väljaandja andmed",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Avamine…",
     "unknown_title": "See link on uuem kui see {name}",
-    "unknown_body": "See avab midagi, mida versioon {version} ei tunne. {name} värskendamine peaks selle lahendama.",
+    "unknown_body": "See avab midagi, mida see versioon ei tunne. {name} värskendamine peaks selle lahendama.",
     "malformed_title": "See link pole päris õige",
     "malformed_body": "See küsib {label}, kuid selle parameeter {param} puudub või on vigane. Midagi ei avatud.",
     "open_app": "Ava {name}"

@@ -49,17 +49,6 @@
     "add_account_title": "הוסף חשבון",
     "add_account_subtitle": "היכנס עם חשבון אחר",
     "subtitle": "התחברו לחשבון שלכם",
-    "version": {
-      "details": "פרטי הגרסה",
-      "version_line": "גרסה: {value}",
-      "build_line": "בנייה: {value}",
-      "latest_line": "העדכנית ביותר: {value}",
-      "copy": "העתקת פרטי הגרסה",
-      "security_update": "יש עדכון אבטחה",
-      "unsupported": "הגרסה הזו כבר לא נתמכת",
-      "new_version": "יש גרסה חדשה",
-      "release_notes": "הערות שחרור"
-    },
     "cancel": "ביטול",
     "website": "אתר",
     "imprint": "פרטי מוציא לאור",
@@ -7014,7 +7003,7 @@
   "connector_link": {
     "opening": "פותח…",
     "unknown_title": "הקישור הזה חדש יותר מ-{name} הזה",
-    "unknown_body": "הוא פותח משהו שגרסה {version} לא מכירה. עדכון של {name} אמור לפתור את זה.",
+    "unknown_body": "הוא פותח משהו שהגרסה הזו לא מכירה. עדכון של {name} אמור לפתור את זה.",
     "malformed_title": "הקישור הזה לא לגמרי תקין",
     "malformed_body": "הוא מבקש {label}, אבל הפרמטר {param} חסר או שגוי. לא נפתח דבר.",
     "open_app": "פתיחת {name}"

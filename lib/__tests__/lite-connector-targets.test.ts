@@ -11,7 +11,7 @@ import { runPostbuild } from '../../scripts/lite/postbuild.mjs';
 import { TARGET_NAMES, resolveTarget } from '@/lib/connector/registry';
 
 describe('connector.json of a Lite export', () => {
-  const capabilities = JSON.parse(buildConnectorCapabilities({ appName: 'Acme', version: '1.2.3', basePath: '' })) as { targets: string[] };
+  const capabilities = JSON.parse(buildConnectorCapabilities({ appName: 'Acme', basePath: '' })) as { targets: string[] };
 
   it('lists no target whose page the export does not have', () => {
     const removed = (LITE_REMOVED_PATHS as string[])

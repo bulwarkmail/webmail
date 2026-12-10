@@ -52,17 +52,6 @@
     "add_account_title": "Ajouter un compte",
     "add_account_subtitle": "Se connecter avec un autre compte",
     "subtitle": "Connectez-vous à votre compte",
-    "version": {
-      "details": "Détails de la version",
-      "version_line": "Version : {value}",
-      "build_line": "Build : {value}",
-      "latest_line": "Dernière : {value}",
-      "copy": "Copier les informations de version",
-      "security_update": "Mise à jour de sécurité disponible",
-      "unsupported": "Cette version n'est plus prise en charge",
-      "new_version": "Nouvelle version disponible",
-      "release_notes": "Notes de version"
-    },
     "cancel": "Annuler",
     "website": "Site web",
     "imprint": "Mentions légales",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Ouverture…",
     "unknown_title": "Ce lien est plus récent que ce {name}",
-    "unknown_body": "Il ouvre quelque chose que la version {version} ne connaît pas. Mettre à jour {name} devrait régler le problème.",
+    "unknown_body": "Il ouvre quelque chose que cette version ne connaît pas. Mettre à jour {name} devrait régler le problème.",
     "malformed_title": "Ce lien n'est pas tout à fait correct",
     "malformed_body": "Il demande {label}, mais son paramètre {param} est absent ou mal formé. Rien n'a été ouvert.",
     "open_app": "Ouvrir {name}"

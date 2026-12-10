@@ -67,10 +67,10 @@ describe('applyLiteConfig (config.json for the static build)', () => {
   });
 
   it('ignores values of the wrong type instead of crashing', () => {
-    const config = applyLiteConfig({ appName: 12, rememberMeEnabled: 'yes', loginShowVersion: 0, jmapServers: 'x' });
+    const config = applyLiteConfig({ appName: 12, rememberMeEnabled: 'yes', loginShowTotp: 0, jmapServers: 'x' });
     expect(config.appName).toBe('Webmail');
     expect(config.rememberMeEnabled).toBe(true);
-    expect(config.loginShowVersion).toBe(true);
+    expect(config.loginShowTotp).toBe(true);
     expect(config.jmapServers).toEqual([]);
     expect(applyLiteConfig(null).appName).toBe('Webmail');
     expect(applyLiteConfig('garbage').appName).toBe('Webmail');

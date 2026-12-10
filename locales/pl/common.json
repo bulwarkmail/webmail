@@ -52,17 +52,6 @@
     "add_account_title": "Dodaj konto",
     "add_account_subtitle": "Zaloguj się na inne konto",
     "subtitle": "Zaloguj się na swoje konto",
-    "version": {
-      "details": "Szczegóły wersji",
-      "version_line": "Wersja: {value}",
-      "build_line": "Kompilacja: {value}",
-      "latest_line": "Najnowsza: {value}",
-      "copy": "Kopiuj informacje o wersji",
-      "security_update": "Dostępna aktualizacja zabezpieczeń",
-      "unsupported": "Ta wersja nie jest już wspierana",
-      "new_version": "Dostępna nowa wersja",
-      "release_notes": "Informacje o wydaniu"
-    },
     "cancel": "Anuluj",
     "website": "Strona internetowa",
     "imprint": "Impressum",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Otwieranie…",
     "unknown_title": "Ten link jest nowszy niż ten {name}",
-    "unknown_body": "Otwiera coś, czego wersja {version} nie zna. Aktualizacja {name} powinna to rozwiązać.",
+    "unknown_body": "Otwiera coś, czego ta wersja nie zna. Aktualizacja {name} powinna to rozwiązać.",
     "malformed_title": "Ten link nie jest do końca poprawny",
     "malformed_body": "Prosi o {label}, ale brakuje parametru {param} lub jest on błędny. Nic nie zostało otwarte.",
     "open_app": "Otwórz {name}"

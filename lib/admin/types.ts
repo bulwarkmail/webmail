@@ -432,9 +432,6 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // (session cookies) instead of ending at the next reload or new tab. Needs
   // SESSION_SECRET, like remembering does.
   browserSessionSignIn: { envVar: 'BROWSER_SESSION_SIGN_IN', type: 'boolean', defaultValue: false },
-  // Show the build version in the login footer. Off keeps the exact version
-  // from being disclosed to unauthenticated visitors.
-  loginShowVersion: { envVar: 'LOGIN_SHOW_VERSION', type: 'boolean', defaultValue: true },
   oauthEnabled: { envVar: 'OAUTH_ENABLED', type: 'boolean', defaultValue: false },
   oauthOnly: { envVar: 'OAUTH_ONLY', type: 'boolean', defaultValue: false },
   // With OAUTH_ONLY, keep a demoted "Sign in with a password" link on the

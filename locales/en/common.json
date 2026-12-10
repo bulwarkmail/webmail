@@ -52,17 +52,6 @@
     "add_account_title": "Add account",
     "add_account_subtitle": "Sign in with another account",
     "subtitle": "Sign in to your account",
-    "version": {
-      "details": "Version details",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Latest: {value}",
-      "copy": "Copy version info",
-      "security_update": "Security update available",
-      "unsupported": "Version no longer supported",
-      "new_version": "New version available",
-      "release_notes": "Release notes"
-    },
     "cancel": "Cancel",
     "website": "Website",
     "imprint": "Imprint",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Opening…",
     "unknown_title": "This link is newer than this {name}",
-    "unknown_body": "It opens something version {version} does not know about. Updating {name} should teach it.",
+    "unknown_body": "It opens something this version does not know about. Updating {name} should teach it.",
     "malformed_title": "That link is not quite right",
     "malformed_body": "It asks for {label}, but its {param} is missing or malformed. Nothing was opened.",
     "open_app": "Open {name}"

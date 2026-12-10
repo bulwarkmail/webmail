@@ -52,17 +52,6 @@
     "add_account_title": "Agregar cuenta",
     "add_account_subtitle": "Iniciar sesión con otra cuenta",
     "subtitle": "Inicia sesión en tu cuenta",
-    "version": {
-      "details": "Detalles de la versión",
-      "version_line": "Versión: {value}",
-      "build_line": "Compilación: {value}",
-      "latest_line": "Última: {value}",
-      "copy": "Copiar información de la versión",
-      "security_update": "Actualización de seguridad disponible",
-      "unsupported": "Esta versión ya no tiene soporte",
-      "new_version": "Nueva versión disponible",
-      "release_notes": "Notas de la versión"
-    },
     "cancel": "Cancelar",
     "website": "Sitio web",
     "imprint": "Aviso legal",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Abriendo…",
     "unknown_title": "Este enlace es más reciente que este {name}",
-    "unknown_body": "Abre algo que la versión {version} no conoce. Actualizar {name} debería solucionarlo.",
+    "unknown_body": "Abre algo que esta versión no conoce. Actualizar {name} debería solucionarlo.",
     "malformed_title": "Este enlace no es del todo correcto",
     "malformed_body": "Pide {label}, pero su parámetro {param} falta o no es válido. No se ha abierto nada.",
     "open_app": "Abrir {name}"

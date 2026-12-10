@@ -2,9 +2,9 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-// The login page in another language: the subtitle, the theme menu and the
-// version details come from the translations, and the version details open
-// from the keyboard, not only on hover.
+// The login page in another language: the subtitle and the theme menu come
+// from the translations. Under the card it shows what the operator set and
+// nothing about the version or a pending update.
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'de' }),
@@ -29,7 +29,6 @@ vi.mock('@/hooks/use-config', () => ({
     jmapServers: [],
     loginShowHeading: true,
     loginShowSubtitle: true,
-    loginShowVersion: true,
     loginShowTotp: true,
     loginShowRememberMe: true,
     ...configOverrides.value,
@@ -61,17 +60,34 @@ describe('login page translations', () => {
     expect(screen.getByRole('menuitemradio', { name: 'dark' })).toBeInTheDocument();
   }, 30_000);
 
-  it('opens the version details from a button', async () => {
-    render(<LoginPage />);
-    const trigger = await screen.findByRole('button', { name: /^v\d/ }, { timeout: 10000 });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    act(() => { fireEvent.click(trigger); });
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    const details = screen.getByRole('group', { name: 'details' });
-    expect(details).toHaveTextContent('version_line');
-    expect(screen.getByRole('button', { name: 'copy' })).toBeInTheDocument();
-    act(() => { fireEvent.keyDown(document, { key: 'Escape' }); });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  it('shows no version, update notice or empty footer under the card', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }));
+    const { useUpdateStore } = await import('@/stores/update-store');
+    useUpdateStore.setState({
+      status: {
+        schema: 1, current: process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0', latest: '99.0.0', updateAvailable: true,
+        severity: 'security', url: 'https://example.org/release', advisory: null, checkedAt: '2026-12-01T00:00:00Z',
+      },
+    });
+    try {
+      const { container, unmount } = render(<LoginPage />);
+      await screen.findByLabelText('username_label', {}, { timeout: 10000 });
+      expect(screen.queryByRole('button', { name: /^v\d|security_update|new_version|unsupported/ })).toBeNull();
+      expect(container.textContent).not.toMatch(/99\.0\.0|version_line|release_notes/);
+      expect(container.querySelector('.login-footer')).toBeNull();
+      expect(fetched.mock.calls.filter(([url]) => String(url).includes('update-status'))).toEqual([]);
+      unmount();
+
+      // What the operator set still goes under the card.
+      configOverrides.value = { loginCompanyName: 'Acme GmbH' };
+      const branded = render(<LoginPage />);
+      await screen.findByLabelText('username_label', {}, { timeout: 10000 });
+      expect(branded.container.querySelector('.login-footer')).toHaveTextContent('Acme GmbH');
+    } finally {
+      configOverrides.value = {};
+      useUpdateStore.setState({ status: null });
+      fetched.mockRestore();
+    }
   }, 30_000);
 
   it('uses the translated email placeholder unless one is configured (#1423)', async () => {

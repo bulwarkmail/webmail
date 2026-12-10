@@ -37,7 +37,6 @@ export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
     desktopBrowserSignIn: true,
     loginShowRememberMe: false,
     browserSessionSignIn: false,
-    loginShowVersion: true,
     demoMode: false,
     autoSsoEnabled: false,
     allowCustomJmapEndpoint: false,

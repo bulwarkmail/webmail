@@ -52,17 +52,6 @@
     "add_account_title": "Lägg till konto",
     "add_account_subtitle": "Logga in med ett annat konto",
     "subtitle": "Logga in på ditt konto",
-    "version": {
-      "details": "Versionsinformation",
-      "version_line": "Version: {value}",
-      "build_line": "Bygge: {value}",
-      "latest_line": "Senaste: {value}",
-      "copy": "Kopiera versionsinformation",
-      "security_update": "Säkerhetsuppdatering tillgänglig",
-      "unsupported": "Versionen stöds inte längre",
-      "new_version": "Ny version tillgänglig",
-      "release_notes": "Versionsanteckningar"
-    },
     "cancel": "Avbryt",
     "website": "Webbplats",
     "imprint": "Impressum",
@@ -7028,7 +7017,7 @@
   "connector_link": {
     "opening": "Öppnar…",
     "unknown_title": "Den här länken är nyare än den här {name}",
-    "unknown_body": "Den öppnar något som version {version} inte känner till. En uppdatering av {name} borde lära den.",
+    "unknown_body": "Den öppnar något som den här versionen inte känner till. En uppdatering av {name} borde lära den.",
     "malformed_title": "Den länken är inte helt rätt",
     "malformed_body": "Den begär {label}, men dess {param} saknas eller är felaktig. Inget öppnades.",
     "open_app": "Öppna {name}"

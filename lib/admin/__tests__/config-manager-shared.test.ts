@@ -113,8 +113,8 @@ afterEach(async () => {
 describe('config manager with a shared store', () => {
   it('loads from the store and writes nothing to the local config dir', async () => {
     expect(configManager.get('appName')).toBe('First');
-    await configManager.setAdminConfig({ loginShowVersion: false });
-    expect(await stored('config.json')).toEqual({ appName: 'First', setupComplete: true, loginShowVersion: false });
+    await configManager.setAdminConfig({ loginShowTotp: false });
+    expect(await stored('config.json')).toEqual({ appName: 'First', setupComplete: true, loginShowTotp: false });
     expect(existsSync(path.join(dir, 'config', 'config.json'))).toBe(false);
   });
 
@@ -138,22 +138,22 @@ describe('config manager with a shared store', () => {
     const other = await otherReplicaManager();
     await Promise.all([
       configManager.setAdminConfig({ appName: 'From A' }),
-      other.setAdminConfig({ loginShowVersion: false }),
+      other.setAdminConfig({ loginShowTotp: false }),
     ]);
-    expect(await stored('config.json')).toEqual({ appName: 'From A', setupComplete: true, loginShowVersion: false });
+    expect(await stored('config.json')).toEqual({ appName: 'From A', setupComplete: true, loginShowTotp: false });
 
     // A replica that starts now reads both.
     const third = await otherReplicaManager();
     expect(third.get('appName')).toBe('From A');
-    expect(third.get('loginShowVersion')).toBe(false);
+    expect(third.get('loginShowTotp')).toBe(false);
   });
 
   it('merges a save into the stored config, not into this replica\'s older copy', async () => {
     // Another replica saved, and its notice hasn't arrived yet.
     await otherReplicaSaves('config.json', { appName: 'Second name', setupComplete: true }, false);
-    await configManager.removeAdminOverride('loginShowVersion');
-    await configManager.setAdminConfig({ loginShowVersion: true });
-    expect(await stored('config.json')).toEqual({ appName: 'Second name', setupComplete: true, loginShowVersion: true });
+    await configManager.removeAdminOverride('loginShowTotp');
+    await configManager.setAdminConfig({ loginShowTotp: true });
+    expect(await stored('config.json')).toEqual({ appName: 'Second name', setupComplete: true, loginShowTotp: true });
     expect(configManager.get('appName')).toBe('Second name');
   });
 
@@ -189,7 +189,7 @@ describe('change notices racing writes', () => {
     hooks.onGet = async (id) => {
       if (id !== 'config.json') return;
       reads++;
-      await configManager.setAdminConfig({ loginShowVersion: ++n % 2 === 0 });
+      await configManager.setAdminConfig({ loginShowTotp: ++n % 2 === 0 });
     };
     // The listener the change poller runs for a remote change.
     const reload = (configManager as unknown as { reloadShared(area: string): Promise<void> }).reloadShared('config');
@@ -203,9 +203,9 @@ describe('change notices racing writes', () => {
       await otherReplicaSaves('config.json', { ...current, appName: 'Saved elsewhere' });
       await pollChanges();
     };
-    await configManager.setAdminConfig({ loginShowVersion: false });
+    await configManager.setAdminConfig({ loginShowTotp: false });
     expect(configManager.get('appName')).toBe('Saved elsewhere');
-    expect(configManager.get('loginShowVersion')).toBe(false);
+    expect(configManager.get('loginShowTotp')).toBe(false);
   });
 });
 

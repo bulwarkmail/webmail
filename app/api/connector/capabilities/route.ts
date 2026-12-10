@@ -14,10 +14,9 @@ import { TARGET_NAMES } from '@/lib/connector/registry';
  *
  * Unauthenticated on purpose: the browser making the probe has no session
  * here, and the answer is narrower than the login page it sits next to. It
- * says nothing about accounts, domains or the mail server - only the product,
- * its version, the branded app name, and the target names, which are a
- * compile-time constant. The version follows loginShowVersion, like the login
- * page (#896); the connector only needs the target names to warn.
+ * says nothing about accounts, domains, the mail server or the version - only
+ * the product, the branded app name, and the target names, which are a
+ * compile-time constant. The connector only needs the target names to warn.
  *
  * `appName` can be a customer's own branding, so the whole endpoint is gated
  * on `connectorEnabled` for deployments that would rather disclose nothing.
@@ -38,9 +37,6 @@ export async function GET() {
       product: 'bulwark-webmail',
       appName:
         configManager.get<string>('appName', '') || process.env.NEXT_PUBLIC_APP_NAME || 'Bulwark',
-      version: configManager.get<boolean>('loginShowVersion', true)
-        ? process.env.NEXT_PUBLIC_APP_VERSION || null
-        : null,
       connectorPath: '/connector',
       targets: TARGET_NAMES,
     },

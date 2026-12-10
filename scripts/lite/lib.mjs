@@ -216,7 +216,6 @@ export function buildLiteConfig(env = {}, { target = "static" } = {}) {
     // Written out so deployers find the switch (#903; lib/outgoing-hosts.ts).
     noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false),
     loginShowTotp: true,
-    loginShowVersion: true,
   };
 }
 
@@ -261,14 +260,13 @@ export function readConnectorTargets(root = resolveRepoRoot(import.meta.url)) {
  * it can resolve links it cannot. Only the targets a Lite export can open are
  * listed (readConnectorTargets).
  */
-export function buildConnectorCapabilities({ appName, version, basePath = "" }) {
+export function buildConnectorCapabilities({ appName, basePath = "" }) {
   const targets = readConnectorTargets().filter((target) => target.lite).map((target) => target.name);
   return (
     JSON.stringify(
       {
         product: "bulwark-webmail",
         appName: appName || "Bulwark",
-        version: version || null,
         connectorPath: `${basePath || ""}/connector`,
         targets,
       },

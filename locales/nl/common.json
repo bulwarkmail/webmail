@@ -52,17 +52,6 @@
     "add_account_title": "Account toevoegen",
     "add_account_subtitle": "Inloggen met een ander account",
     "subtitle": "Meld je aan bij je account",
-    "version": {
-      "details": "Versiedetails",
-      "version_line": "Versie: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Nieuwste: {value}",
-      "copy": "Versie-informatie kopiëren",
-      "security_update": "Beveiligingsupdate beschikbaar",
-      "unsupported": "Deze versie wordt niet meer ondersteund",
-      "new_version": "Nieuwe versie beschikbaar",
-      "release_notes": "Releaseopmerkingen"
-    },
     "cancel": "Annuleren",
     "website": "Website",
     "imprint": "Colofon",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Openen…",
     "unknown_title": "Deze link is nieuwer dan deze {name}",
-    "unknown_body": "Hij opent iets wat versie {version} niet kent. Bijwerken van {name} zou dat moeten oplossen.",
+    "unknown_body": "Hij opent iets wat deze versie niet kent. Bijwerken van {name} zou dat moeten oplossen.",
     "malformed_title": "Deze link klopt niet helemaal",
     "malformed_body": "Hij vraagt om {label}, maar de parameter {param} ontbreekt of is ongeldig. Er is niets geopend.",
     "open_app": "{name} openen"

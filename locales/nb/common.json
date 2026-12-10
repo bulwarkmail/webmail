@@ -52,17 +52,6 @@
     "add_account_title": "Legg til konto",
     "add_account_subtitle": "Logg på med en annen konto",
     "subtitle": "Logg på kontoen din",
-    "version": {
-      "details": "Versjonsdetaljer",
-      "version_line": "Versjon: {value}",
-      "build_line": "Bygg: {value}",
-      "latest_line": "Nyeste: {value}",
-      "copy": "Kopier versjonsinformasjon",
-      "security_update": "Sikkerhetsoppdatering tilgjengelig",
-      "unsupported": "Versjonen støttes ikke lenger",
-      "new_version": "Ny versjon tilgjengelig",
-      "release_notes": "Utgivelsesnotater"
-    },
     "cancel": "Avbryt",
     "website": "Nettsted",
     "imprint": "Juridisk informasjon",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Åpner…",
     "unknown_title": "Denne lenken er nyere enn denne {name}",
-    "unknown_body": "Den åpner noe versjon {version} ikke kjenner til. En oppdatering av {name} bør løse det.",
+    "unknown_body": "Den åpner noe denne versjonen ikke kjenner til. En oppdatering av {name} bør løse det.",
     "malformed_title": "Denne lenken er ikke helt riktig",
     "malformed_body": "Den ber om {label}, men parameteren {param} mangler eller er ugyldig. Ingenting ble åpnet.",
     "open_app": "Åpne {name}"

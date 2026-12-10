@@ -52,17 +52,6 @@
     "add_account_title": "Adicionar conta",
     "add_account_subtitle": "Entrar com outra conta",
     "subtitle": "Entre na sua conta",
-    "version": {
-      "details": "Detalhes da versão",
-      "version_line": "Versão: {value}",
-      "build_line": "Compilação: {value}",
-      "latest_line": "Mais recente: {value}",
-      "copy": "Copiar informações da versão",
-      "security_update": "Atualização de segurança disponível",
-      "unsupported": "Esta versão não tem mais suporte",
-      "new_version": "Nova versão disponível",
-      "release_notes": "Notas da versão"
-    },
     "cancel": "Cancelar",
     "website": "Site",
     "imprint": "Informações legais",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Abrindo…",
     "unknown_title": "Este link é mais recente do que este {name}",
-    "unknown_body": "Abre algo que a versão {version} não conhece. Atualizar o {name} deve resolver.",
+    "unknown_body": "Abre algo que esta versão não conhece. Atualizar o {name} deve resolver.",
     "malformed_title": "Este link não está correto",
     "malformed_body": "Pede {label}, mas o parâmetro {param} está ausente ou é inválido. Nada foi aberto.",
     "open_app": "Abrir {name}"

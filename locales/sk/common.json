@@ -52,17 +52,6 @@
     "add_account_title": "Pridať účet",
     "add_account_subtitle": "Prihlásiť sa iným účtom",
     "subtitle": "Prihláste sa do svojho účtu",
-    "version": {
-      "details": "Podrobnosti o verzii",
-      "version_line": "Verzia: {value}",
-      "build_line": "Zostavenie: {value}",
-      "latest_line": "Najnovšia: {value}",
-      "copy": "Kopírovať informácie o verzii",
-      "security_update": "K dispozícii je bezpečnostná aktualizácia",
-      "unsupported": "Táto verzia už nie je podporovaná",
-      "new_version": "K dispozícii je nová verzia",
-      "release_notes": "Poznámky k vydaniu"
-    },
     "cancel": "Zrušiť",
     "website": "Webová stránka",
     "imprint": "Impressum",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Otvára sa…",
     "unknown_title": "Tento odkaz je novší ako tento {name}",
-    "unknown_body": "Otvára niečo, čo verzia {version} nepozná. Aktualizácia {name} by to mala vyriešiť.",
+    "unknown_body": "Otvára niečo, čo táto verzia nepozná. Aktualizácia {name} by to mala vyriešiť.",
     "malformed_title": "Tento odkaz nie je celkom v poriadku",
     "malformed_body": "Žiada o {label}, ale jeho parameter {param} chýba alebo je neplatný. Nič sa neotvorilo.",
     "open_app": "Otvoriť {name}"

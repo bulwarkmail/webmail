@@ -52,17 +52,6 @@
     "add_account_title": "新增帳號",
     "add_account_subtitle": "使用其他帳號登入",
     "subtitle": "登入您的帳戶",
-    "version": {
-      "details": "版本詳細資料",
-      "version_line": "版本：{value}",
-      "build_line": "組建：{value}",
-      "latest_line": "最新：{value}",
-      "copy": "複製版本資訊",
-      "security_update": "有可用的安全性更新",
-      "unsupported": "此版本已不再支援",
-      "new_version": "有可用的新版本",
-      "release_notes": "版本資訊"
-    },
     "cancel": "取消",
     "website": "網站",
     "imprint": "法律聲明",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "正在開啟…",
     "unknown_title": "此連結比目前的 {name} 更新",
-    "unknown_body": "它要開啟的內容是版本 {version} 無法辨識的。更新 {name} 後即可開啟。",
+    "unknown_body": "它要開啟的內容是這個版本無法辨識的。更新 {name} 後即可開啟。",
     "malformed_title": "此連結不太對",
     "malformed_body": "它要求 {label}，但參數 {param} 遺失或格式錯誤。未開啟任何內容。",
     "open_app": "開啟 {name}"

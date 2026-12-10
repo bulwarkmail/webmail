@@ -52,17 +52,6 @@
     "add_account_title": "계정 추가",
     "add_account_subtitle": "다른 계정으로 로그인하기",
     "subtitle": "계정에 로그인하세요",
-    "version": {
-      "details": "버전 정보",
-      "version_line": "버전: {value}",
-      "build_line": "빌드: {value}",
-      "latest_line": "최신: {value}",
-      "copy": "버전 정보 복사",
-      "security_update": "보안 업데이트가 있습니다",
-      "unsupported": "더 이상 지원되지 않는 버전입니다",
-      "new_version": "새 버전이 있습니다",
-      "release_notes": "릴리스 노트"
-    },
     "cancel": "취소",
     "website": "웹사이트",
     "imprint": "회사 소개",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "여는 중…",
     "unknown_title": "이 링크는 이 {name}보다 최신입니다",
-    "unknown_body": "버전 {version}이 알지 못하는 항목을 엽니다. {name}을 업데이트하면 열 수 있습니다.",
+    "unknown_body": "이 버전이 알지 못하는 항목을 엽니다. {name}을 업데이트하면 열 수 있습니다.",
     "malformed_title": "이 링크가 올바르지 않습니다",
     "malformed_body": "{label}을 요청하지만 {param} 값이 없거나 잘못되었습니다. 아무것도 열지 않았습니다.",
     "open_app": "{name} 열기"

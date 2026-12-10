@@ -6,7 +6,7 @@ export interface LoginFrameProps {
   children: ReactNode;
   /** Above the card: the theme menu in the corner, dialogs. */
   before?: ReactNode;
-  /** Under the card: company name, links, version. */
+  /** Under the card: company name and links. */
   footer?: ReactNode;
   /** The demo card is a little wider. */
   size?: "default" | "wide";

@@ -52,17 +52,6 @@
     "add_account_title": "Adăugare cont",
     "add_account_subtitle": "Conectați-vă cu un alt cont",
     "subtitle": "Conectați-vă la contul dvs.",
-    "version": {
-      "details": "Detalii despre versiune",
-      "version_line": "Versiune: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Cea mai nouă: {value}",
-      "copy": "Copiază informațiile despre versiune",
-      "security_update": "Actualizare de securitate disponibilă",
-      "unsupported": "Versiunea nu mai este acceptată",
-      "new_version": "Versiune nouă disponibilă",
-      "release_notes": "Note de lansare"
-    },
     "cancel": "Anulează",
     "website": "Site web",
     "imprint": "Mențiuni legale",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Se deschide…",
     "unknown_title": "Acest link este mai nou decât acest {name}",
-    "unknown_body": "Deschide ceva ce versiunea {version} nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
+    "unknown_body": "Deschide ceva ce această versiune nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
     "malformed_title": "Acest link nu este chiar corect",
     "malformed_body": "Cere {label}, dar parametrul {param} lipsește sau este greșit. Nu s-a deschis nimic.",
     "open_app": "Deschide {name}"

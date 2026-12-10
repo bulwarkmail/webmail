@@ -52,17 +52,6 @@
     "add_account_title": "Thêm tài khoản",
     "add_account_subtitle": "Đăng nhập bằng tài khoản khác",
     "subtitle": "Đăng nhập vào tài khoản của bạn",
-    "version": {
-      "details": "Chi tiết phiên bản",
-      "version_line": "Phiên bản: {value}",
-      "build_line": "Bản dựng: {value}",
-      "latest_line": "Mới nhất: {value}",
-      "copy": "Sao chép thông tin phiên bản",
-      "security_update": "Đã có bản cập nhật bảo mật",
-      "unsupported": "Phiên bản không còn được hỗ trợ",
-      "new_version": "Đã có phiên bản mới",
-      "release_notes": "Ghi chú phát hành"
-    },
     "cancel": "Hủy",
     "website": "Trang web",
     "imprint": "Thông tin pháp lý",
@@ -7025,7 +7014,7 @@
   "connector_link": {
     "opening": "Đang mở…",
     "unknown_title": "Liên kết này được tạo bởi phiên bản mới hơn của {name}",
-    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản {version} chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
+    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản này chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
     "malformed_title": "Link đó không đúng lắm",
     "malformed_body": "Nó yêu cầu {label}, nhưng {param} của nó bị thiếu hoặc không đúng định dạng. Không có gì được mở ra.",
     "open_app": "Mở {name}"

@@ -88,26 +88,23 @@ describe('endpoints for visitors who are not signed in', () => {
     expect(await (await health(req('/api/health?detailed=true'))).json()).toHaveProperty('memory');
   });
 
-  it('update status follows loginShowVersion and never carries the advisory text', async () => {
-    const shown = await (await updateStatus(req('/api/system/update-status'))).json();
-    expect(shown.status).toMatchObject({ current: '1.9.0', severity: 'security', advisory: null });
-
-    config.values.loginShowVersion = false;
-    expect((await (await updateStatus(req('/api/system/update-status'))).json()).status).toBeNull();
+  it('update status says nothing to a visitor who is not signed in', async () => {
+    const hidden = await (await updateStatus(req('/api/system/update-status'))).text();
+    expect(JSON.parse(hidden).status).toBeNull();
+    expect(hidden).not.toContain('1.9.');
 
     gate.signedIn = true;
     expect((await (await updateStatus(req('/api/system/update-status'))).json()).status).toEqual(STATUS);
   });
 
-  it('the connector probe follows loginShowVersion and still lists its targets', async () => {
+  it('the connector probe names no version and still lists its targets', async () => {
     vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '1.9.0');
-    expect((await (await connectorCapabilities()).json()).version).toBe('1.9.0');
-
-    config.values.loginShowVersion = false;
-    const hidden = await (await connectorCapabilities()).json();
-    expect(hidden.version).toBeNull();
-    expect(hidden.product).toBe('bulwark-webmail');
-    expect(hidden.targets.length).toBeGreaterThan(0);
+    const probe = await (await connectorCapabilities()).text();
+    expect(probe).not.toContain('1.9.0');
+    const body = JSON.parse(probe);
+    expect(body).not.toHaveProperty('version');
+    expect(body.product).toBe('bulwark-webmail');
+    expect(body.targets.length).toBeGreaterThan(0);
   });
 
   it('the plugin list needs a session', async () => {

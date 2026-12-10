@@ -52,17 +52,6 @@
     "add_account_title": "アカウントを追加",
     "add_account_subtitle": "別のアカウントでサインイン",
     "subtitle": "アカウントにサインイン",
-    "version": {
-      "details": "バージョンの詳細",
-      "version_line": "バージョン: {value}",
-      "build_line": "ビルド: {value}",
-      "latest_line": "最新: {value}",
-      "copy": "バージョン情報をコピー",
-      "security_update": "セキュリティ更新があります",
-      "unsupported": "このバージョンはサポートが終了しました",
-      "new_version": "新しいバージョンがあります",
-      "release_notes": "リリースノート"
-    },
     "cancel": "キャンセル",
     "website": "ウェブサイト",
     "imprint": "サイト運営者情報",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "開いています…",
     "unknown_title": "このリンクはこの {name} より新しいものです",
-    "unknown_body": "バージョン {version} が知らないものを開こうとしています。{name} を更新すると開けるはずです。",
+    "unknown_body": "このバージョンが知らないものを開こうとしています。{name} を更新すると開けるはずです。",
     "malformed_title": "このリンクは正しくありません",
     "malformed_body": "{label} を開こうとしていますが、{param} がないか不正です。何も開いていません。",
     "open_app": "{name} を開く"

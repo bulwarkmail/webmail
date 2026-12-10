@@ -28,7 +28,6 @@ vi.mock('@/hooks/use-config', () => ({
     jmapServers: [],
     loginShowHeading: true,
     loginShowSubtitle: true,
-    loginShowVersion: false,
     loginShowTotp: true,
     loginShowRememberMe: true,
     accessibilityStatementUrl: 'https://example.org/accessibility',

@@ -52,17 +52,6 @@
     "add_account_title": "افزودن حساب",
     "add_account_subtitle": "ورود با حساب دیگر",
     "subtitle": "به حساب خود وارد شوید",
-    "version": {
-      "details": "جزئیات نسخه",
-      "version_line": "نسخه: {value}",
-      "build_line": "بیلد: {value}",
-      "latest_line": "جدیدترین: {value}",
-      "copy": "کپی اطلاعات نسخه",
-      "security_update": "به‌روزرسانی امنیتی موجود است",
-      "unsupported": "این نسخه دیگر پشتیبانی نمی‌شود",
-      "new_version": "نسخهٔ جدید موجود است",
-      "release_notes": "یادداشت‌های انتشار"
-    },
     "cancel": "انصراف",
     "website": "وبسایت",
     "imprint": "اطلاعات حقوقی",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "در حال باز کردن…",
     "unknown_title": "این پیوند از این {name} جدیدتر است",
-    "unknown_body": "چیزی را باز می‌کند که نسخهٔ {version} آن را نمی‌شناسد. به‌روزرسانی {name} باید مشکل را حل کند.",
+    "unknown_body": "چیزی را باز می‌کند که این نسخه آن را نمی‌شناسد. به‌روزرسانی {name} باید مشکل را حل کند.",
     "malformed_title": "این پیوند کاملاً درست نیست",
     "malformed_body": "{label} را می‌خواهد، اما پارامتر {param} آن وجود ندارد یا نادرست است. چیزی باز نشد.",
     "open_app": "باز کردن {name}"

@@ -214,17 +214,6 @@
     "add_account_title": "เพิ่มบัญชี",
     "add_account_subtitle": "เข้าสู่ระบบด้วยบัญชีอื่น",
     "subtitle": "ลงชื่อเข้าใช้บัญชีของคุณ",
-    "version": {
-      "details": "รายละเอียดเวอร์ชัน",
-      "version_line": "เวอร์ชัน: {value}",
-      "build_line": "บิลด์: {value}",
-      "latest_line": "ล่าสุด: {value}",
-      "copy": "คัดลอกข้อมูลเวอร์ชัน",
-      "security_update": "มีอัปเดตความปลอดภัย",
-      "unsupported": "เวอร์ชันนี้ไม่ได้รับการสนับสนุนแล้ว",
-      "new_version": "มีเวอร์ชันใหม่",
-      "release_notes": "บันทึกประจำรุ่น"
-    },
     "cancel": "ยกเลิก",
     "website": "เว็บไซต์",
     "imprint": "ข้อมูลทางกฎหมาย",
@@ -688,7 +677,7 @@
   "connector_link": {
     "opening": "กำลังเปิด…",
     "unknown_title": "ลิงก์นี้ใหม่กว่า {name} นี้",
-    "unknown_body": "ลิงก์นี้เปิดสิ่งที่เวอร์ชัน {version} ไม่รู้จัก การอัปเดต {name} น่าจะแก้ได้",
+    "unknown_body": "ลิงก์นี้เปิดสิ่งที่เวอร์ชันนี้ไม่รู้จัก การอัปเดต {name} น่าจะแก้ได้",
     "malformed_title": "ลิงก์นี้ไม่ถูกต้องนัก",
     "malformed_body": "ลิงก์ขอ {label} แต่พารามิเตอร์ {param} หายไปหรือไม่ถูกต้อง ไม่มีอะไรถูกเปิด",
     "open_app": "เปิด {name}"

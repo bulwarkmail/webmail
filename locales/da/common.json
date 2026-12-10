@@ -52,17 +52,6 @@
     "add_account_title": "Tilføj konto",
     "add_account_subtitle": "Log ind med en anden konto",
     "subtitle": "Log ind på din konto",
-    "version": {
-      "details": "Versionsdetaljer",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Nyeste: {value}",
-      "copy": "Kopiér versionsoplysninger",
-      "security_update": "Sikkerhedsopdatering tilgængelig",
-      "unsupported": "Versionen understøttes ikke længere",
-      "new_version": "Ny version tilgængelig",
-      "release_notes": "Udgivelsesnoter"
-    },
     "cancel": "Annuller",
     "website": "Hjemmeside",
     "imprint": "Impressum",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Åbner…",
     "unknown_title": "Dette link er nyere end denne {name}",
-    "unknown_body": "Det åbner noget, som version {version} ikke kender. En opdatering af {name} bør løse det.",
+    "unknown_body": "Det åbner noget, som denne version ikke kender. En opdatering af {name} bør løse det.",
     "malformed_title": "Dette link er ikke helt rigtigt",
     "malformed_body": "Det beder om {label}, men parameteren {param} mangler eller er ugyldig. Intet blev åbnet.",
     "open_app": "Åbn {name}"

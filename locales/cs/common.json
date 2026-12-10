@@ -52,17 +52,6 @@
     "add_account_title": "Přidat účet",
     "add_account_subtitle": "Přihlásit se k jinému účtu",
     "subtitle": "Přihlaste se ke svému účtu",
-    "version": {
-      "details": "Podrobnosti o verzi",
-      "version_line": "Verze: {value}",
-      "build_line": "Sestavení: {value}",
-      "latest_line": "Nejnovější: {value}",
-      "copy": "Kopírovat informace o verzi",
-      "security_update": "Je k dispozici bezpečnostní aktualizace",
-      "unsupported": "Tato verze už není podporována",
-      "new_version": "Je k dispozici nová verze",
-      "release_notes": "Poznámky k vydání"
-    },
     "cancel": "Zrušit",
     "website": "Webové stránky",
     "imprint": "Tiráž",
@@ -7013,7 +7002,7 @@
   "connector_link": {
     "opening": "Otevírání…",
     "unknown_title": "Tento odkaz je novější než tento {name}",
-    "unknown_body": "Otevírá něco, co verze {version} nezná. Aktualizace {name} by to měla vyřešit.",
+    "unknown_body": "Otevírá něco, co tato verze nezná. Aktualizace {name} by to měla vyřešit.",
     "malformed_title": "Tento odkaz není úplně v pořádku",
     "malformed_body": "Žádá o {label}, ale jeho parametr {param} chybí nebo je neplatný. Nic nebylo otevřeno.",
     "open_app": "Otevřít {name}"
