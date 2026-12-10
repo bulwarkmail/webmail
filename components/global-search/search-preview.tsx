@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, Building2, CalendarDays, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, Files } from "@/components/icons";
+import { AlignLeft, Building2, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, Files, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
@@ -58,7 +58,7 @@ function PreviewHeader({ visual, title, badge, subtitle, action }: {
   );
 }
 
-function IconChip({ icon: Icon, tint }: { icon: typeof CalendarDays; tint: string }) {
+function IconChip({ icon: Icon, tint }: { icon: typeof CalendarEvent; tint: string }) {
   return (
     <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", tint)}>
       <Icon className="h-5 w-5" />
@@ -114,7 +114,7 @@ function CalendarPreview({ hit, onOpen, openLabel, recurringLabel }: { hit: Cale
   return (
     <div className="p-4 flex flex-col gap-4">
       <PreviewHeader
-        visual={<IconChip icon={CalendarDays} tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />}
+        visual={<IconChip icon={CalendarEvent} tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />}
         title={hit.title}
         badge={hit.isRecurring ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton } from "@/components/ui/toolbar";
-import { ChevronLeft, ChevronRight, Plus, Upload, Globe, ChevronDown, ArrowLeft, Menu, MoreVertical, RefreshCw, Search, Printer, Calendar as CalendarIcon } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Upload, ChevronDown, ArrowLeft, Menu, MoreVertical, RefreshCw, Search, Printer, Calendar as CalendarIcon, Rss, Plus } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { startOfWeek } from "date-fns";
@@ -212,7 +212,7 @@ export function CalendarToolbar({
       </ToolbarButton>
       <ContextMenu ref={moreMenuRef} isOpen={moreMenu.isOpen} position={moreMenu.position} onClose={closeMoreMenu}>
         {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={pick(onImport)} />}
-        {onSubscribe && <ContextMenuItem icon={Globe} label={t("toolbar.subscribe")} onClick={pick(onSubscribe)} />}
+        {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={pick(onSubscribe)} />}
         {onRefresh && (onImport || onSubscribe) && <ContextMenuSeparator />}
         {onRefresh && <ContextMenuItem icon={RefreshCw} label={tCommon("refresh")} onClick={pick(onRefresh)} />}
         {onPrint && <ContextMenuItem icon={Printer} label={tCommon("print")} onClick={pick(onPrint)} />}
@@ -223,7 +223,7 @@ export function CalendarToolbar({
   const phoneMenuItems = hasMoreMenu ? (close: () => void) => (
     <>
       {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={() => { close(); onImport(); }} />}
-      {onSubscribe && <ContextMenuItem icon={Globe} label={t("toolbar.subscribe")} onClick={() => { close(); onSubscribe(); }} />}
+      {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={() => { close(); onSubscribe(); }} />}
       {onRefresh && <ContextMenuItem icon={RefreshCw} label={tCommon("refresh")} onClick={() => { close(); onRefresh(); }} />}
       {onPrint && <ContextMenuItem icon={Printer} label={tCommon("print")} onClick={() => { close(); onPrint(); }} />}
     </>

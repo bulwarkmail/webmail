@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Clock3, CornerDownLeft, Loader2, Search } from "@/components/icons";
+import { AlertTriangle, CornerDownLeft, Loader2, Search, History } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useGlobalSearch } from "@/hooks/use-global-search";
@@ -229,7 +229,7 @@ export function GlobalSearchPalette({ proShell = true }: { proShell?: boolean })
                       index === activeIndex && "bg-muted",
                     )}
                   >
-                    <Clock3 className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <History className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate">{term}</span>
                   </button>
                 ))}

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, isValid, parseISO } from "date-fns";
-import { CalendarDays } from "@/components/icons";
+import { Calendar } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayNow } from "@/lib/timezone";
 import { resolveDateLocale } from "@/lib/utils";
@@ -122,7 +122,7 @@ export function EventDateField({ id, label, value, onChange }: EventDateFieldPro
           onClick={() => setMonth(open ? null : isValid(selected) ? selected : displayNow())}
           className="me-0.5 shrink-0 text-muted-foreground"
         >
-          <CalendarDays aria-hidden="true" />
+          <Calendar aria-hidden="true" />
         </IconButton>
       </div>
       {month && (

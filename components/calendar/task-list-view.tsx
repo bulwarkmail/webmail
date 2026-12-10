@@ -4,7 +4,7 @@ import { useMemo, useCallback, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore } from "date-fns";
 import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";
-import { Check, Flag, CalendarDays, Plus, X, ListCheck, Calendar as CalendarIcon } from "@/components/icons";
+import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
@@ -114,7 +114,7 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
             data-testid="quick-task-due"
             className="flex flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 ps-2 pe-0.5 py-0.5 text-xs text-primary"
           >
-            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+            <CalendarDue className="h-3 w-3" aria-hidden="true" />
             {tUx("quick_task_due", { date: formatDate(parseISO(parsed.due), { weekday: "short", month: "short", day: "numeric" }) })}
             <button
               type="button"
@@ -360,7 +360,7 @@ export function TaskListView({
                 <span className="flex items-center gap-2 mt-0.5">
                   {dueDateInfo && (
                     <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
-                      <CalendarIcon className="h-3 w-3" />
+                      <CalendarDue className="h-3 w-3" />
                       {dueDateInfo.label}
                     </span>
                   )}

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, EyeOff, Globe, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Eraser, Palette, RotateCcw, Shuffle, ListCheck } from "@/components/icons";
+import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX } from "@/components/icons";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
@@ -404,7 +404,7 @@ export function CalendarSidebarPanel({
           </span>
           {isSubscriptionCalendar(cal.id) && (
             <>
-              <Globe className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+              <Rss className="w-3 h-3 text-muted-foreground flex-shrink-0" />
               {refreshingSubId === getSubscriptionForCalendar(cal.id)?.id && (
                 <RefreshCw className="w-3 h-3 text-muted-foreground flex-shrink-0 animate-spin [animation-direction:reverse]" />
               )}
@@ -498,7 +498,7 @@ export function CalendarSidebarPanel({
       <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
         {canCreate && (
           <ContextMenuItem
-            icon={Plus}
+            icon={CalendarPlus}
             label={tMgmt('new_event_in_calendar')}
             onClick={() => { closeContextMenu(); onCreateEvent(cal); }}
           />
@@ -556,7 +556,7 @@ export function CalendarSidebarPanel({
         {showSeparator && <ContextMenuSeparator />}
         {canClear && (
           <ContextMenuItem
-            icon={Eraser}
+            icon={TrashX}
             label={tUx('clear_all_events')}
             destructive
             testId="calendar-clear-all"

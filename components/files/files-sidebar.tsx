@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Plus, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Clock, Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput, Files,
+  Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput, Files, History,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
 import { IconButton } from "@/components/ui/icon-button";
@@ -456,7 +456,7 @@ export function FilesSidebar({
 
         {recent.length === 0 && favorites.length === 0 && (
           <p className="px-4 pt-4 text-xs text-muted-foreground flex items-start gap-1.5">
-            <Clock className="w-3.5 h-3.5 shrink-0 mt-px" />
+            <History className="w-3.5 h-3.5 shrink-0 mt-px" />
             <span>{t("sidebar_hint")}</span>
           </p>
         )}

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { IconButton } from "@/components/ui/icon-button";
-import { X, Trash2, CalendarDays, Bell, Flag, Repeat, Pencil, Subtask, Mail, ExternalLink } from "@/components/icons";
+import { X, Trash2, Bell, Flag, Repeat, Pencil, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
 import { taskLinkEntries } from "@/lib/task-links";
 import { goInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { findParentTask, subtaskRelatedTo } from "@/lib/task-subtasks";
@@ -407,7 +407,7 @@ export function TaskModal({
         {/* Due Date */}
         <div className="space-y-2">
           <label htmlFor={`${id}-due`} id={`${id}-due-label`} className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5" />
+            <CalendarDue className="h-3.5 w-3.5" />
             {t("tasks.due_date")}
           </label>
           <div className="flex flex-wrap items-center gap-2">

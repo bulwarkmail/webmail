@@ -6,12 +6,10 @@ import { uninvitedReplier } from '@/lib/calendar-forward';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
-  Calendar,
   CalendarCheck,
   CalendarX,
   Clock,
   MapPin,
-  Users,
   Loader2,
   Check,
   HelpCircle,
@@ -21,7 +19,7 @@ import {
   ChevronUp,
   Repeat,
   Forward,
-  UserPlus,
+  UserPlus, CalendarEvent as CalendarEventIcon, User, CalendarPlus,
 } from '@/components/icons';
 import { useTranslations, useLocale } from 'next-intl';
 import { InvitationPrintSync } from '@/lib/print/invitation-print';
@@ -1051,7 +1049,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     return (
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-muted text-muted-foreground flex items-center justify-center flex-shrink-0 shadow-sm">
-          <Calendar className="w-5 h-5" />
+          <CalendarEventIcon className="w-5 h-5" />
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1171,7 +1169,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
         {isCancellation ? (
           <CalendarX className="w-5 h-5" />
         ) : (
-          <Calendar className="w-5 h-5" />
+          <CalendarEventIcon className="w-5 h-5" />
         )}
       </div>
 
@@ -1247,7 +1245,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
         {/* Organizer row (clickable, left-aligned) */}
         {showDetails && summary?.organizer && (
           <div className="flex items-center gap-1.5 text-sm text-muted-foreground min-w-0">
-            <Users className="w-3.5 h-3.5 flex-shrink-0" />
+            <User className="w-3.5 h-3.5 flex-shrink-0" />
             <span className="flex-shrink-0">{t('organizer_label')}</span>
             {summary.organizerEmail ? (
               <RecipientPopover
@@ -1443,7 +1441,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
                 disabled={isProcessing}
                 className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px] disabled:opacity-50"
               >
-                <CalendarCheck className="w-3.5 h-3.5" />
+                <CalendarPlus className="w-3.5 h-3.5" />
                 {t('add_to_calendar')}
                 {calendars.length > 1 && <ChevronDown className="w-3 h-3" />}
               </button>
@@ -1528,7 +1526,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
               onClick={handleViewInCalendar}
               className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors min-h-[36px]"
             >
-              <Calendar className="w-3.5 h-3.5" />
+              <CalendarEventIcon className="w-3.5 h-3.5" />
               {viewActionLabel}
               <ArrowRight className="w-3 h-3" />
             </button>

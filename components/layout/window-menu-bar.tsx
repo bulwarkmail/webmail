@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Archive, ArrowLeft, ArrowRight, Calendar, CalendarDays, CalendarPlus, Check, CheckSquare,
+  Archive, ArrowLeft, ArrowRight, Calendar, CalendarPlus, Check, CheckSquare,
   ChevronRight, Clipboard, Copy, Download, ExternalLink, FolderInput, Forward, Inbox, Info, Keyboard,
   Lock, LogOut, Mail, MailOpen, Maximize2, Minus, Paperclip, PanelRight, Printer, RefreshCw, Reply, ReplyAll, Save, Scissors,
   Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, ZoomIn, ZoomOut,
-  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen,
+  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -48,8 +48,8 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "file.quit": Power, "role.quit": Power, "role.close": Minus,
   "role.undo": Undo, "role.redo": Redo, "role.cut": Scissors, "role.copy": Copy, "role.paste": Clipboard,
   "role.selectAll": CheckSquare, "role.selectall": CheckSquare, "edit.search": Search,
-  "view.refresh": RefreshCw, "view.calendar.day": CalendarDays, "view.calendar.week": CalendarDays,
-  "view.calendar.month": CalendarDays, "view.calendar.agenda": CalendarDays, "view.readingPane": PanelRight,
+  "view.refresh": RefreshCw, "view.calendar.day": Columns1, "view.calendar.week": Columns3,
+  "view.calendar.month": LayoutGrid, "view.calendar.agenda": LayoutList, "view.readingPane": PanelRight,
   "view.layout.split": PanelRight, "view.layout.horizontal": LayoutBottombar, "view.layout.focus": PanelRightClose,
   "view.zoomIn": ZoomIn, "view.zoomOut": ZoomOut, "view.zoomReset": RotateCcw,
   "role.togglefullscreen": Maximize2, "role.toggleFullScreen": Maximize2,
@@ -59,7 +59,7 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "message.spam": ShieldAlert, "message.delete": Trash2, "message.openWindow": ExternalLink,
   "go.inbox": Inbox, "go.sent": Send, "go.drafts": FilePen, "go.nextMessage": ChevronRight, "go.previousMessage": ChevronLeft,
   "go.nextUnread": ChevronRight, "go.mail": Mail, "go.calendar": Calendar, "go.contacts": BookUser, "go.files": Files,
-  "go.back": ArrowLeft, "go.forward": ArrowRight, "go.today": CalendarDays, "go.nextPeriod": ChevronRight,
+  "go.back": ArrowLeft, "go.forward": ArrowRight, "go.today": CalendarDot, "go.nextPeriod": ChevronRight,
   "go.previousPeriod": ChevronLeft,
   "window.minimize": Minus, "role.minimize": Minus, "window.cycle": AppWindow,
   "help.shortcuts": Keyboard, "help.docs": HelpCircle, "help.updates": Download, "help.restart": RefreshCw, "help.about": Info,
