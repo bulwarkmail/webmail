@@ -1667,7 +1667,13 @@ exports[`JMAPClient requests, server mode errnodesc > destroyPushSubscription 1`
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "PushSubscription/set failed: serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -9601,7 +9607,13 @@ exports[`JMAPClient requests, server mode error > destroyPushSubscription 1`] = 
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "PushSubscription/set failed: PushSubscription/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -36015,7 +36027,12 @@ exports[`JMAPClient requests, server mode missing > destroyPushSubscription 1`] 
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "PushSubscription/set failed: no response",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -43922,7 +43939,13 @@ exports[`JMAPClient requests, server mode notset > destroyPushSubscription 1`] =
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "PushSubscription/set destroy failed: PushSubscription/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -55297,7 +55320,13 @@ exports[`JMAPClient requests, server mode notsetnodesc > destroyPushSubscription
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "PushSubscription/set destroy failed: forbidden",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -78197,7 +78226,13 @@ exports[`JMAPClient requests, server mode seterror > destroyPushSubscription 1`]
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "PushSubscription/set failed: PushSubscription/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 

@@ -160,10 +160,20 @@ export async function updatePushSubscription(
   }
 }
 
-// Best effort: the subscription expires on its own if the server keeps it.
+// Throws when the server keeps the subscription: it would go on pushing
+// to a device that turned notifications off. One that is gone already
+// (notFound) is what the caller asked for.
 export async function destroyPushSubscription(t: JmapTransport, id: string): Promise<void> {
-  await t.request(
+  const response = await t.request(
     [['PushSubscription/set', { destroy: [id] }, '0']],
     [CORE_CAPABILITY],
   );
+  const result = pushMethodResult<{ notDestroyed?: Record<string, JmapErrorInfo> | null }>(response, 'PushSubscription/set');
+  const refused = result.notDestroyed?.[id];
+  if (refused && refused.type !== 'notFound') {
+    throw jmapSetError(
+      `PushSubscription/set destroy failed: ${refused.description || refused.type || 'unknown error'}`,
+      refused,
+    );
+  }
 }
