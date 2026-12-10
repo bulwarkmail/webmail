@@ -197,6 +197,7 @@ import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout
 import { answerWhenComposerOpens, onReturnedComposer, takeReturnedComposer } from "@/lib/popout/return-to-main";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
+import type { ReplyContext } from "@/lib/plugin-types";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
@@ -255,12 +256,31 @@ const UNIFIED_LIST_PUSH = {
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
 
-/** What plugins are asked before a reply, reply all or forward opens. */
-const REPLY_HOOKS = {
-  reply: { enrich: emailHooks.onBeforeComposeOpenToReply, ask: emailHooks.onBeforeReply, pluginMode: 'reply' },
-  replyAll: { enrich: emailHooks.onBeforeComposeOpenToReplyAll, ask: emailHooks.onBeforeReplyAll, pluginMode: 'reply-all' },
-  forward: { enrich: emailHooks.onBeforeComposeOpenToForward, ask: emailHooks.onBeforeForward, pluginMode: 'forward' },
-} as const;
+/**
+ * What plugins are asked before a reply, reply all or forward opens: to
+ * enrich the message, then whether it may open at all.
+ */
+const REPLY_HOOKS: Record<ReplyMode, {
+  enrich: (email: Email) => Promise<Email>;
+  ask: (context: ReplyContext) => Promise<boolean>;
+  pluginMode: ReplyContext['mode'];
+}> = {
+  reply: {
+    enrich: (email) => emailHooks.onBeforeComposeOpenToReply.transform(email),
+    ask: (context) => emailHooks.onBeforeReply.intercept(context),
+    pluginMode: 'reply',
+  },
+  replyAll: {
+    enrich: (email) => emailHooks.onBeforeComposeOpenToReplyAll.transform(email),
+    ask: (context) => emailHooks.onBeforeReplyAll.intercept(context),
+    pluginMode: 'reply-all',
+  },
+  forward: {
+    enrich: (email) => emailHooks.onBeforeComposeOpenToForward.transform(email),
+    ask: (context) => emailHooks.onBeforeForward.intercept(context),
+    pluginMode: 'forward',
+  },
+};
 
 /** A draft from outside: a mailto:, or a share with files. ParsedMailto stays JSON, for sessionStorage. */
 type DraftRequest = ParsedMailto & { initialFiles?: File[]; unedited?: boolean };
@@ -2449,8 +2469,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (email) {
       const hooks = REPLY_HOOKS[mode];
       const formerSelected = { ...email };
-      selectEmail(await hooks.enrich.transform(email));
-      const ok = await hooks.ask.intercept({
+      selectEmail(await hooks.enrich(email));
+      const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
         mode: hooks.pluginMode,
