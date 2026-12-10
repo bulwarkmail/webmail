@@ -17,7 +17,7 @@ import {
   Key,
   Monitor,
   Wrench,
-  type AppIcon, FilterCog, Restore, PenSquare, Folder, Share, Hand,
+  type AppIcon, FilterCog, Restore, PenSquare, Folder, Share, Shield,
 } from '@/components/icons';
 import type { SettingsSearchTab } from '@/lib/settings-search';
 
@@ -47,7 +47,7 @@ export const SETTINGS_TAB_ICONS: Record<SettingsSearchTab, AppIcon> = {
   files_sync: FolderSync,
   addons: Puzzle,
   offline: CloudOff,
-  privacy: Hand,
+  privacy: Shield,
   backup: Database,
   desktop: Monitor,
   troubleshooting: Wrench,

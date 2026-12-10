@@ -148,23 +148,23 @@ export function DirectoryBrowser({
 
   let placeholder: React.ReactNode = null;
   if (entries.length === 0 && ownEntries) {
-    placeholder = <StatePanel icon={<Building className="w-10 h-10" />} title={labels?.emptyTitle ?? t("empty_title")} hint={labels?.emptyHint} />;
+    placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={labels?.emptyTitle ?? t("empty_title")} hint={labels?.emptyHint} />;
   } else if (entries.length === 0) {
     if (loading) {
       placeholder = (
-        <StatePanel icon={<Loader2 className="w-10 h-10 animate-spin" />} title={t("loading")} />
+        <StatePanel icon={<Loader2 className="w-12 h-12 animate-spin" />} title={t("loading")} />
       );
     } else if (status === "unavailable" || !client) {
-      placeholder = <StatePanel icon={<Building className="w-10 h-10" />} title={t("unavailable_title")} hint={t("unavailable_hint")} />;
+      placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={t("unavailable_title")} hint={t("unavailable_hint")} />;
     } else if (status === "forbidden") {
-      placeholder = <StatePanel icon={<Lock className="w-10 h-10" />} title={t("forbidden_title")} hint={t("forbidden_hint")} onRetry={refresh} retryLabel={t("retry")} />;
+      placeholder = <StatePanel icon={<Lock className="w-12 h-12" stroke={1.5} />} title={t("forbidden_title")} hint={t("forbidden_hint")} onRetry={refresh} retryLabel={t("retry")} />;
     } else if (status === "error") {
-      placeholder = <StatePanel icon={<AlertCircle className="w-10 h-10" />} title={t("error_title")} hint={t("error_hint")} onRetry={refresh} retryLabel={t("retry")} />;
+      placeholder = <StatePanel icon={<AlertCircle className="w-12 h-12" stroke={1.5} />} title={t("error_title")} hint={t("error_hint")} onRetry={refresh} retryLabel={t("retry")} />;
     } else {
-      placeholder = <StatePanel icon={<Building className="w-10 h-10" />} title={t("empty_title")} hint={t("empty_hint")} />;
+      placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={t("empty_title")} hint={t("empty_hint")} />;
     }
   } else if (filtered.length === 0) {
-    placeholder = <StatePanel icon={<Search className="w-10 h-10" />} title={labels?.noMatch ?? t("no_match")} />;
+    placeholder = <StatePanel icon={<Search className="w-12 h-12" stroke={1.5} />} title={labels?.noMatch ?? t("no_match")} />;
   }
 
   return (
