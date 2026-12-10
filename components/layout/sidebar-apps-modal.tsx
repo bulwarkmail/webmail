@@ -299,8 +299,8 @@ export function SidebarAppsModal({ isOpen, onClose }: SidebarAppsModalProps) {
             </div>
           )}
 
-          {/* Add button */}
-          {!isCreating && !editingId && (
+          {/* Add button. With no apps yet it sits in the empty state below. */}
+          {!isCreating && !editingId && sidebarApps.length > 0 && (
             <Button
               onClick={() => setIsCreating(true)}
               className="mb-6 w-full sm:w-auto"
@@ -370,10 +370,13 @@ export function SidebarAppsModal({ isOpen, onClose }: SidebarAppsModalProps) {
             })}
 
             {sidebarApps.length === 0 && !isCreating && (
-              <div className="text-center py-12 text-muted-foreground">
-                <Plus className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t('no_apps')}</p>
-                <p className="text-xs mt-1">{t('no_apps_hint')}</p>
+              <div className="text-center py-10" data-sidebar-apps-empty="">
+                <p className="text-sm font-medium">{t('no_apps')}</p>
+                <p className="text-sm text-muted-foreground mt-1">{t('no_apps_hint')}</p>
+                <Button onClick={() => setIsCreating(true)} className="mt-5">
+                  <Plus className="w-4 h-4 me-2" />
+                  {t('add_new')}
+                </Button>
               </div>
             )}
           </div>
