@@ -6050,7 +6050,9 @@ export function EmailComposer({
                     setIdentityPickedByUser(true);
                     notifyIdentitySelected(identities, e.target.value);
                   }}
-                  className="flex-1 bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
+                  // As wide as the address, not the row: in a wide composer
+                  // the arrow sat a screen away from what it changes.
+                  className="flex-initial max-w-[40rem] bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
                 >
                   {/* The chosen address of a login that left the list: still
                       shown as the sender, and not to be picked again. */}
