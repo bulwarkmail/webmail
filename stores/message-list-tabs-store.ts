@@ -15,7 +15,7 @@ import type { MessageListTab, MessageListTabsConfig } from '@/lib/plugin-types';
 import { MAX_MESSAGE_LIST_TABS } from '@/lib/plugin-types';
 import { messageListTabHooks } from '@/lib/plugin-hooks';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
-import { jmapErrorFailedIds } from '@/lib/jmap/jmap-error';
+import { jmapErrorFailedIds } from '@/lib/jmap/core/errors';
 import { SERVER_SET_KEYWORDS } from '@/lib/jmap/server-keywords';
 import { normalizePluginFilter } from '@/lib/jmap/search-utils';
 import { resolveKeywordActionContext } from '@/stores/email/routing';

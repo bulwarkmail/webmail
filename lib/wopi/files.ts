@@ -1,7 +1,7 @@
 import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapInvocation, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
-import { jmapError, type JmapErrorInfo } from '@/lib/jmap/jmap-error';
+import { jmapError, type JmapErrorInfo } from '@/lib/jmap/core/errors';
 import { fromDraftFileNode } from '@/lib/jmap/filenode-kind';
 import type { FileNode } from '@/lib/jmap/types';
 import { downloadNameSegment } from '@/lib/jmap/download-name';

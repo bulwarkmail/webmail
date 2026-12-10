@@ -1,6 +1,6 @@
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { jmapErrorFailedIds } from "@/lib/jmap/jmap-error";
+import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { keywordChangeLists } from "@/lib/plugin-mail-hooks";

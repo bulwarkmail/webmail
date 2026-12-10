@@ -6,7 +6,7 @@ import { useSettingsStore } from '../settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 
 // Regression coverage for issue #281: single-email actions performed in the

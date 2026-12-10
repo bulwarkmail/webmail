@@ -3,7 +3,7 @@ import { useCalendarStore, resolveMutationTarget } from '../calendar-store';
 import { setClientLookup } from '../client-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
-import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
 
 // Occurrences produced by server-side recurrence expansion carry synthetic
 // ids (lib/recurrence-instances.ts). The store writes "this occurrence only"

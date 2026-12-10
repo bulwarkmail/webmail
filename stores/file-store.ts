@@ -4,7 +4,7 @@ import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface'
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { folderDepthError } from '@/lib/file-errors';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';

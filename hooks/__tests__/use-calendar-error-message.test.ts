@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { useCalendarErrorMessage } from '../use-calendar-error-message';
-import { jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapSetError } from '@/lib/jmap/core/errors';
 
 describe('useCalendarErrorMessage', () => {
   it('names the participant limit when Stalwart 1.0 refused a change for it', () => {

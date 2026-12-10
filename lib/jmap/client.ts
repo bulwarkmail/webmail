@@ -34,7 +34,7 @@ import { fileNodeKind, fromDraftFileNode, toDraftFileNodeCreate } from "./fileno
 import { fileNodeDepth } from "./filenode-depth";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { SchedulingDeniedError } from "./scheduling-error";
-import { jmapError, jmapErrorFailedIds, jmapErrorType, jmapSetError, type JmapError, type JmapErrorInfo } from "./jmap-error";
+import { jmapError, jmapErrorFailedIds, jmapErrorType, jmapSetError, type JmapError, type JmapErrorInfo } from "./core/errors";
 import { markUploadRefused, uploadRefusedError } from "./upload-errors";
 import { isServerSetKeyword } from "./server-keywords";
 import { PrincipalsRequestError } from "./principals-error";
@@ -43,6 +43,8 @@ import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
+import type { JmapAccount, JmapMethodCall, JmapMethodResponse, JmapResponse, JmapResult, JmapSession } from "./core/protocol";
+import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
 
 export { SchedulingDeniedError, RescheduleRestoredError };
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
@@ -223,7 +225,7 @@ const UNREPORTED_STATUSES = new Set([401, 429]);
 const UNREPORTED_METHOD_ERRORS = new Set(['cannotCalculateChanges', 'anchorNotFound', 'stateMismatch', 'tooManyChanges']);
 
 /** Report each `["error", {type}]` answer by method name and type (lib/error-reporting/client.ts). */
-function reportMethodErrors(methodCalls: JMAPMethodCall[], response: JMAPResponse): void {
+function reportMethodErrors(methodCalls: JmapMethodCall[], response: JmapResponse): void {
   for (const [name, result, callId] of response?.methodResponses ?? []) {
     if (name !== 'error') continue;
     const type = (result as { type?: unknown } | undefined)?.type;
@@ -356,33 +358,6 @@ export function isReplaySafeRequest(init?: Parameters<typeof fetch>[1]): boolean
   }
 }
 
-/** The first method error in a JMAP response, for an Error message. */
-function methodErrorMessage(response: JMAPResponse, fallback: string): string {
-  const failed = response.methodResponses?.find(([name]) => name === 'error');
-  const detail = failed?.[1] as { type?: string; description?: string } | undefined;
-  return detail?.description || detail?.type || fallback;
-}
-
-/**
- * Throw unless every /set in `response` did what it was asked: a method-level
- * error (`["error", ...]`) or any entry in notCreated / notUpdated /
- * notDestroyed fails it. An HTTP 200 says nothing about the objects, and
- * without this check a refused write (no permission, a stale id) was shown
- * as done.
- */
-function assertSetSucceeded(response: JMAPResponse, fallback: string): void {
-  for (const [name, result] of response.methodResponses ?? []) {
-    if (name === 'error') {
-      throw jmapError(result?.description || result?.type || fallback, result);
-    }
-    for (const key of ['notCreated', 'notUpdated', 'notDestroyed'] as const) {
-      const failures = result?.[key] as Record<string, JmapErrorInfo> | null | undefined;
-      const first = failures ? Object.values(failures)[0] : undefined;
-      if (first) throw jmapSetError(first.description || first.type || fallback, first);
-    }
-  }
-}
-
 /** A scheduled send later than the server's hold limit. */
 export class ScheduleTooLateError extends Error {
   constructor(readonly maxSeconds?: number) {
@@ -454,27 +429,6 @@ export function parseHoldLimit(description: string | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
-// JMAP protocol types - these are intentionally flexible due to server variations
-interface JMAPSession {
-  // The authenticated login (JMAP spec Session.username) — server-confirmed,
-  // unlike the client-side constructor username or the sending identity.
-  username?: string;
-  apiUrl: string;
-  downloadUrl: string;
-  uploadUrl?: string;
-  eventSourceUrl?: string;
-  primaryAccounts?: Record<string, string>;
-  accounts?: Record<string, JMAPAccount>;
-  capabilities?: Record<string, unknown>;
-}
-
-interface JMAPAccount {
-  name?: string;
-  isPersonal?: boolean;
-  isReadOnly?: boolean;
-  accountCapabilities?: Record<string, unknown>;
-}
-
 interface JMAPMailbox {
   id: string;
   name: string;
@@ -494,11 +448,6 @@ interface JMAPEmailHeader {
   value: string;
 }
 
-type JMAPMethodCall = [string, Record<string, unknown>, string];
-
-/** One entry of a JMAP `methodResponses` array. */
-type JMAPMethodResponse = [string, JMAPResponseResult, string];
-
 const SUBMISSION_USING = [
   'urn:ietf:params:jmap:core',
   'urn:ietf:params:jmap:mail',
@@ -506,13 +455,6 @@ const SUBMISSION_USING = [
 ] as const;
 
 export const KEYWORDS_CAPABILITY = 'https://bulwarkmail.com/ns/jmap/keywords';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type JMAPResponseResult = Record<string, any>;
-
-interface JMAPResponse {
-  methodResponses: Array<[string, JMAPResponseResult, string]>;
-}
 
 /** Per-id failure entry of a CalendarEvent/set (`notCreated` / `notDestroyed`). */
 export interface CalendarSetError {
@@ -698,7 +640,7 @@ const MAILBOX_PROPERTIES = [
 
 // A Mailbox/get without ids over maxObjectsInGet: Stalwart 0.16 cuts the list
 // at the limit without saying so, 1.0 answers requestTooLarge (RFC 8620 §5.1).
-function mailboxListCapped(response: JMAPResponse["methodResponses"][number] | undefined, maxObjects: number): boolean {
+function mailboxListCapped(response: JmapResponse["methodResponses"][number] | undefined, maxObjects: number): boolean {
   if (response?.[0] === "Mailbox/get") return Array.isArray(response[1].list) && response[1].list.length >= maxObjects;
   return response?.[0] === "error" && response[1].type === "requestTooLarge";
 }
@@ -1092,7 +1034,7 @@ function draftThreadsFrom(methodResponses: unknown[] | undefined): Record<string
 }
 
 /** The calls that read the account's drafts and their conversations (#1798). */
-function draftThreadCalls(accountId: string): JMAPMethodCall[] {
+function draftThreadCalls(accountId: string): JmapMethodCall[] {
   return [
     ["Email/query", {
       accountId,
@@ -1114,12 +1056,6 @@ function computeHasMore(position: number, emailCount: number, total: number, lim
   return emailCount === limit;
 }
 
-interface JMAPMethodError {
-  type?: string;
-  description?: string;
-  properties?: string[];
-}
-
 /**
  * The method errors of a send request. JMAP names a failed call `"error"`
  * (RFC 8620 §3.6.2), not `"<Method>/error"`. An error after a created
@@ -1133,16 +1069,16 @@ interface JMAPMethodError {
  * non-existing object", which says nothing about why the message was refused.
  */
 export function sendMethodErrors(
-  methodResponses: JMAPResponse['methodResponses'] | undefined,
-): { failure?: JMAPMethodError; filing?: JMAPMethodError } {
+  methodResponses: JmapResponse['methodResponses'] | undefined,
+): { failure?: JmapErrorInfo; filing?: JmapErrorInfo } {
   let submitted = false;
-  let failure: JMAPMethodError | undefined;
-  let filing: JMAPMethodError | undefined;
+  let failure: JmapErrorInfo | undefined;
+  let filing: JmapErrorInfo | undefined;
   for (const [name, result] of methodResponses ?? []) {
     if (name === 'EmailSubmission/set' && Object.keys(result?.created ?? {}).length > 0) {
       submitted = true;
     } else if (!submitted && name !== 'EmailSubmission/set' && name !== 'error') {
-      const refused = Object.values((result?.notCreated ?? {}) as Record<string, JMAPMethodError>)[0];
+      const refused = Object.values((result?.notCreated ?? {}) as Record<string, JmapErrorInfo>)[0];
       if (refused) failure ??= refused;
     } else if (name === 'error') {
       if (submitted) filing ??= result;
@@ -1169,7 +1105,7 @@ const DELIVERY_STATUS_CALL_ID = 'deliveryStatus';
  * A creation-id reference (RFC 8620 §5.3), not a `#ids` result reference:
  * Stalwart does not evaluate result references into /set responses.
  */
-function deliveryStatusCall(accountId: string, creationId: string): JMAPMethodCall {
+function deliveryStatusCall(accountId: string, creationId: string): JmapMethodCall {
   return ['EmailSubmission/get', {
     accountId,
     ids: [`#${creationId}`],
@@ -1182,11 +1118,11 @@ function deliveryStatusCall(accountId: string, creationId: string): JMAPMethodCa
  * an error from it (a failed set leaves its back-reference dangling) must not
  * be taken for a failed send or a filing problem by sendMethodErrors.
  */
-function takeDeliveryStatus(response: JMAPResponse): {
-  response: JMAPResponse;
+function takeDeliveryStatus(response: JmapResponse): {
+  response: JmapResponse;
   deliveryStatus?: Record<string, DeliveryStatus>;
 } {
-  const entry = response.methodResponses?.find(([, , callId]) => callId === DELIVERY_STATUS_CALL_ID);
+  const entry = answerFor(response, DELIVERY_STATUS_CALL_ID);
   if (!entry) return { response };
   const [name, result] = entry;
   return {
@@ -1241,29 +1177,6 @@ export class SendUnconfirmedError extends Error {
 function numberedFileName(name: string, n: number): string {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`;
-}
-
-/** Throw on a method error of the query that a search request starts with. */
-function assertQuerySucceeded(response: JMAPResponse, what: string): void {
-  const [name, result] = response.methodResponses?.[0] ?? [];
-  if (name === 'error') {
-    throw jmapError(`${what} failed: ${result?.description || result?.type || 'unknown error'}`, result);
-  }
-}
-
-/**
- * The answer to call `callId` of a request. A method error throws with its
- * JMAP type: read as an empty list, a refused calendar get or query used to
- * show an empty calendar instead of a failure.
- */
-function methodResult(response: JMAPResponse, callId: string, what: string): JMAPResponseResult {
-  const entry = response.methodResponses?.find((r) => r[2] === callId);
-  if (!entry) throw new Error(`${what} failed: no response`);
-  const [name, result] = entry;
-  if (name === 'error') {
-    throw jmapError(`${what} failed: ${result?.description || result?.type || 'unknown error'}`, result);
-  }
-  return result;
 }
 
 /**
@@ -1435,29 +1348,22 @@ function splitRefusedChunk(chunk: RangeChunk, error: unknown): RangeChunk[] | nu
 }
 
 /** The busy periods of a Principal/getAvailability response. */
-function busyPeriodsOf(result: JMAPResponseResult | undefined): BusyPeriod[] {
+function busyPeriodsOf(result: JmapResult | undefined): BusyPeriod[] {
   const list = (result?.list ?? []) as Array<{ utcStart: string; utcEnd: string; busyStatus?: BusyPeriod['busyStatus'] }>;
   return list.map((p) => ({ utcStart: p.utcStart, utcEnd: p.utcEnd, busyStatus: p.busyStatus ?? null }));
 }
 
-function hasSubmissionMethod(methodCalls: JMAPMethodCall[]): boolean {
+function hasSubmissionMethod(methodCalls: JmapMethodCall[]): boolean {
   return methodCalls.some(([method]) => method.startsWith('Identity/') || method.startsWith('EmailSubmission/'));
 }
 
-/** A SetError (RFC 8620 §5.3) as returned in notCreated / notUpdated / notDestroyed. */
-interface JMAPSetError {
-  type?: string;
-  description?: string;
-  properties?: string[];
-}
-
 /** The SetError an EmailSubmission/set create came back with, if it failed that way. */
-function submissionCreateError(response: JMAPResponse, creationId: string): JMAPSetError | undefined {
+function submissionCreateError(response: JmapResponse, creationId: string): JmapErrorInfo | undefined {
   return response.methodResponses
     ?.find(([name]) => name === 'EmailSubmission/set')?.[1]?.notCreated?.[creationId];
 }
 
-function submissionDestroyCall(ids: string[], accountId: string, callId: string): JMAPMethodCall {
+function submissionDestroyCall(ids: string[], accountId: string, callId: string): JmapMethodCall {
   return ['EmailSubmission/set', { accountId, destroy: ids }, callId];
 }
 
@@ -1467,13 +1373,13 @@ function submissionDestroyCall(ids: string[], accountId: string, callId: string)
  * caller wanted. Any other failure is only logged: a leftover record costs
  * quota, never mail.
  */
-function readSubmissionDestroy(response: JMAPResponse, callId: string): string[] {
-  const [name, result] = response.methodResponses?.find(([, , id]) => id === callId) ?? [];
+function readSubmissionDestroy(response: JmapResponse, callId: string): string[] {
+  const [name, result] = answerFor(response, callId) ?? [];
   if (name !== 'EmailSubmission/set') {
     console.warn('[EmailSubmission] destroy failed:', result);
     return [];
   }
-  const failures = Object.entries((result?.notDestroyed ?? {}) as Record<string, JMAPSetError>)
+  const failures = Object.entries((result?.notDestroyed ?? {}) as Record<string, JmapErrorInfo>)
     .filter(([, error]) => error?.type !== 'notFound');
   if (failures.length > 0) {
     console.warn('[EmailSubmission] not destroyed:', Object.fromEntries(failures));
@@ -1823,7 +1729,7 @@ export class JMAPClient implements IJMAPClient {
   private accountId: string = "";
   private downloadUrl: string = "";
   private capabilities: Record<string, unknown> = {};
-  private session: JMAPSession | null = null;
+  private session: JmapSession | null = null;
   private lastPingTime: number = 0;
   private pingInterval: NodeJS.Timeout | null = null;
   // Set by disconnect() so async callbacks that were already in flight
@@ -1846,7 +1752,7 @@ export class JMAPClient implements IJMAPClient {
   // (30s -> 1m -> 2m -> ~5m) instead of hammering a down server (#588).
   private pingFailureCount = 0;
   private pingSkipRemaining = 0;
-  private accounts: Record<string, JMAPAccount> = {};
+  private accounts: Record<string, JmapAccount> = {};
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
   private eventSource: EventSource | null = null;
@@ -1904,7 +1810,7 @@ export class JMAPClient implements IJMAPClient {
   static fromOfflineSession(serverUrl: string, username: string, session: unknown): JMAPClient {
     const client = new JMAPClient(serverUrl, username, '');
     client.offlineOnly = true;
-    const snapshot = session as JMAPSession;
+    const snapshot = session as JmapSession;
     client.session = snapshot;
     client.capabilities = snapshot.capabilities || {};
     client.apiUrl = snapshot.apiUrl;
@@ -2009,10 +1915,7 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      const getResponse = response.methodResponses?.[0]?.[1];
-      if (response.methodResponses?.[0]?.[0] !== "Email/get" || !getResponse) {
-        throw new Error(methodErrorMessage(response, 'Failed to get emails'));
-      }
+      const getResponse = requireResult(response, "Email/get", 'Failed to get emails');
       emails.push(...applyListAuthenticationResults((getResponse.list || []) as Email[]));
     }
 
@@ -2048,10 +1951,9 @@ export class JMAPClient implements IJMAPClient {
           bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
         }, "0"],
       ]);
-      if (response.methodResponses?.[0]?.[0] !== "Email/get") {
-        throw new Error("Email/get for list attachments failed");
-      }
-      const list = (response.methodResponses[0][1]?.list || []) as Pick<Email, "id" | "attachments" | "textBody" | "htmlBody">[];
+      const getResult = resultOf(answerAt(response), "Email/get");
+      if (!getResult) throw new Error("Email/get for list attachments failed");
+      const list = (getResult.list || []) as Pick<Email, "id" | "attachments" | "textBody" | "htmlBody">[];
       for (const email of list) result.set(email.id, addBodyMediaToAttachments(email).attachments ?? []);
     }
     return result;
@@ -2556,7 +2458,7 @@ export class JMAPClient implements IJMAPClient {
       ["Core/echo", { ping: "pong" }, "0"]
     ]);
 
-    if (response.methodResponses?.[0]?.[0] !== "Core/echo") {
+    if (!resultOf(answerAt(response), "Core/echo")) {
       throw new Error('Ping failed');
     }
     this.lastPingTime = now;
@@ -2608,7 +2510,7 @@ export class JMAPClient implements IJMAPClient {
    * server's own `apiUrl` is one it deliberately hosts elsewhere (Fastmail
    * serves downloads from a separate domain) and is kept.
    */
-  private rewriteSessionUrls(session: JMAPSession): void {
+  private rewriteSessionUrls(session: JmapSession): void {
     const reportedOrigin = absoluteOrigin(session.apiUrl);
     const rewrite = (url: string): string => {
       const origin = absoluteOrigin(url);
@@ -2645,7 +2547,7 @@ export class JMAPClient implements IJMAPClient {
    * `deviceOnly`: the other way round. What belongs to a draft saved on the
    * device stays with it, even if the server came back in between.
    */
-  private async request(methodCalls: JMAPMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JMAPResponse> {
+  private async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
     if (!this.apiUrl) {
       throw new Error('Not connected. Call connect() first.');
     }
@@ -2670,16 +2572,16 @@ export class JMAPClient implements IJMAPClient {
       }
       onDeviceOnly = standIns.some((id) => !resolved[id]);
     }
-    const asAsked = (response: JMAPResponse) => (realIds ? withStandInsBack(response, realIds) : response);
+    const asAsked = (response: JmapResponse) => (realIds ? withStandInsBack(response, realIds) : response);
     if (this.offlineOnly || opts?.deviceOnly || onDeviceOnly || offline?.skipNetwork(this)) {
       const local = offline && !opts?.networkOnly ? await offline.answer(this, methodCalls) : null;
       if (local) {
         this.lastAnswerFromDevice = true;
-        return asAsked(local as JMAPResponse);
+        return asAsked(local as JmapResponse);
       }
       throw new OfflineUnavailableError();
     }
-    let answer: JMAPResponse;
+    let answer: JmapResponse;
     try {
       answer = await this.networkRequest(methodCalls, using, opts);
     } catch (error) {
@@ -2689,7 +2591,7 @@ export class JMAPClient implements IJMAPClient {
         const local = opts?.networkOnly ? null : await offline.answer(this, methodCalls, { networkTried: true });
         if (local) {
           this.lastAnswerFromDevice = true;
-          return asAsked(local as JMAPResponse);
+          return asAsked(local as JmapResponse);
         }
       }
       throw error;
@@ -2709,7 +2611,7 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** A request only the server may answer: for the outbox, which must see outages as outages. */
-  requestNetworkOnly(methodCalls: JMAPMethodCall[], using?: string[]): Promise<JMAPResponse> {
+  requestNetworkOnly(methodCalls: JmapMethodCall[], using?: string[]): Promise<JmapResponse> {
     return this.request(methodCalls, using, { networkOnly: true, skipOfflineRecord: true });
   }
 
@@ -2724,7 +2626,7 @@ export class JMAPClient implements IJMAPClient {
     return polarity ? polarity === 'inverted' : null;
   }
 
-  private async networkRequest(methodCalls: JMAPMethodCall[], using?: string[], opts?: { transfer?: boolean }): Promise<JMAPResponse> {
+  private async networkRequest(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean }): Promise<JmapResponse> {
 
     const requestBody = {
       using: using || (hasSubmissionMethod(methodCalls) ? [...SUBMISSION_USING] : ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"]),
@@ -2767,7 +2669,7 @@ export class JMAPClient implements IJMAPClient {
         throw failure;
       }
 
-      let parsed: JMAPResponse;
+      let parsed: JmapResponse;
       try {
         parsed = JSON.parse(responseText);
       } catch {
@@ -2791,9 +2693,8 @@ export class JMAPClient implements IJMAPClient {
         // here (RFC 9425, Stalwart 1.2.3+): the mail one, or no mail quota.
       ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:quota", "urn:ietf:params:jmap:mail"]);
 
-      if (response.methodResponses?.[0]?.[0] === "Quota/get") {
-        return toStorageQuota((response.methodResponses[0][1].list || []) as JMAPQuota[]);
-      }
+      const quotas = resultOf(answerAt(response), "Quota/get");
+      if (quotas) return toStorageQuota((quotas.list || []) as JMAPQuota[]);
 
       return null;
     } catch {
@@ -2805,7 +2706,7 @@ export class JMAPClient implements IJMAPClient {
    * Mailbox/get without ids can silently stop at maxObjectsInGet, leaving
    * children without their parents. Querying all ids keeps the tree complete.
    */
-  private async fetchMailboxTree(accountId: string): Promise<JMAPResponse> {
+  private async fetchMailboxTree(accountId: string): Promise<JmapResponse> {
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.fetchMailboxTreeOnce(accountId);
@@ -2815,7 +2716,7 @@ export class JMAPClient implements IJMAPClient {
     }
   }
 
-  private async fetchMailboxTreeOnce(accountId: string): Promise<JMAPResponse> {
+  private async fetchMailboxTreeOnce(accountId: string): Promise<JmapResponse> {
     const mailboxes: JMAPMailbox[] = [];
     const seenIds = new Set<string>();
     let position = 0;
@@ -2825,7 +2726,7 @@ export class JMAPClient implements IJMAPClient {
 
     let hasMorePages = true;
     while (hasMorePages) {
-      const queryCall: JMAPMethodCall = ["Mailbox/query", {
+      const queryCall: JmapMethodCall = ["Mailbox/query", {
         accountId,
         position,
         limit: this.getMaxObjectsInGet(),
@@ -2840,8 +2741,8 @@ export class JMAPClient implements IJMAPClient {
         }, "get"],
       ] : [queryCall], undefined, { skipOfflineRecord: true });
 
-      const queryResponse = response.methodResponses?.[0];
-      let getResponse = response.methodResponses?.[1];
+      const queryResponse = answerAt(response, 0);
+      let getResponse = answerAt(response, 1);
       if (!combined) {
         const queriedIds = queryResponse?.[1]?.ids;
         if (queryResponse?.[0] !== "Mailbox/query" || !Array.isArray(queriedIds) ||
@@ -2853,7 +2754,7 @@ export class JMAPClient implements IJMAPClient {
         const fetched = await this.request([["Mailbox/get", {
           accountId, properties: MAILBOX_PROPERTIES, ids: queriedIds,
         }, "get"]], undefined, { skipOfflineRecord: true });
-        getResponse = fetched.methodResponses?.[0];
+        getResponse = answerAt(fetched);
       }
       const ids = queryResponse?.[1]?.ids;
       const pageQueryState = queryResponse?.[1]?.queryState;
@@ -2912,18 +2813,18 @@ export class JMAPClient implements IJMAPClient {
   async getMailboxes(accountId?: string, options?: { includeHidden?: boolean }): Promise<Mailbox[]> {
     const acctId = accountId || this.accountId;
     try {
-      const calls: JMAPMethodCall[] = [
+      const calls: JmapMethodCall[] = [
         ["Mailbox/get", { accountId: acctId, properties: MAILBOX_PROPERTIES }, "0"],
       ];
       let response = await this.request(calls, undefined, { skipOfflineRecord: true });
-      const first = response.methodResponses?.[0];
-      if (mailboxListCapped(first, this.getMaxObjectsInGet())) {
+      if (mailboxListCapped(answerAt(response), this.getMaxObjectsInGet())) {
         response = await this.fetchMailboxTree(acctId);
       }
       getOfflineHooks()?.record(this, calls, response);
 
-      if (response.methodResponses?.[0]?.[0] === "Mailbox/get") {
-        const allMailboxes = (response.methodResponses[0][1].list || []) as JMAPMailbox[];
+      const mailboxResult = resultOf(answerAt(response), "Mailbox/get");
+      if (mailboxResult) {
+        const allMailboxes = (mailboxResult.list || []) as JMAPMailbox[];
         const { visible, hiddenIds } = splitHiddenFolders(allMailboxes, acctId === this.accountId);
         this.hiddenFolders.setAll(acctId, hiddenIds);
         const rawMailboxes = options?.includeHidden ? allMailboxes : visible;
@@ -2996,20 +2897,20 @@ export class JMAPClient implements IJMAPClient {
 
       const fetchBatch = async (batch: string[], offset: number) => {
         try {
-          const response = await this.request(batch.map((accountId, i): JMAPMethodCall => [
+          const response = await this.request(batch.map((accountId, i): JmapMethodCall => [
             "Mailbox/get",
             { accountId, properties: MAILBOX_PROPERTIES },
             String(i),
           ]), undefined, { skipOfflineRecord: true });
 
           for (const [i, accountId] of batch.entries()) {
-            let match = response.methodResponses?.find((r) => r[2] === String(i));
+            let match = answerFor(response, String(i));
             // Keep the packed fast path for small accounts. A full-sized result
             // may be capped, so reload that account through query/get pages.
             if (mailboxListCapped(match, maxObjects)) {
               try {
                 const complete = await this.fetchMailboxTree(accountId);
-                match = complete.methodResponses[0];
+                match = answerAt(complete);
               } catch (error) {
                 fetchFailed = true;
                 paginationFailed = true;
@@ -3122,11 +3023,10 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Mailbox/get", { accountId: acctId, ids: batchIds, properties: MAILBOX_PROPERTIES }, "0"],
       ]);
-      if (response.methodResponses?.[0]?.[0] !== "Mailbox/get") {
-        throw new Error('Unexpected response format');
-      }
+      const mailboxResult = resultOf(answerAt(response), "Mailbox/get");
+      if (!mailboxResult) throw new Error('Unexpected response format');
       const { visible, hiddenIds } = splitHiddenFolders(
-        (response.methodResponses[0][1].list || []) as JMAPMailbox[], acctId === this.accountId,
+        (mailboxResult.list || []) as JMAPMailbox[], acctId === this.accountId,
       );
       this.hiddenFolders.add(acctId, hiddenIds);
       mailboxes.push(...visible.map((mb) => this.mapRawMailbox(mb, acctId)));
@@ -3152,10 +3052,8 @@ export class JMAPClient implements IJMAPClient {
           ...(maxChanges ? { maxChanges } : {}),
         }, "0"],
       ]);
-      const [method, result] = response.methodResponses?.[0] ?? [];
-      if (method !== `${type}/changes` || !result) {
-        return null;
-      }
+      const result = resultOf(answerAt(response), `${type}/changes`);
+      if (!result) return null;
       const r = result as {
         oldState?: string;
         newState?: string;
@@ -3270,7 +3168,7 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** The probe's three calls (see resolveKeywordSortPolarity). */
-  private keywordSortProbeCalls(accountId: string): JMAPMethodCall[] {
+  private keywordSortProbeCalls(accountId: string): JmapMethodCall[] {
     const sortFor = (isAscending: boolean) => [
       { property: "hasKeyword", keyword: "$seen", isAscending },
       { property: "receivedAt", isAscending: false },
@@ -3291,19 +3189,19 @@ export class JMAPClient implements IJMAPClient {
    * was inconclusive. Throws when the probe failed.
    */
   private readKeywordSortProbe(accountId: string, responses: unknown[][]): KeywordSortPolarity | null {
-    const response = { methodResponses: responses as [string, Record<string, unknown>, string][] };
-    const [ascMethod, ascResult] = response.methodResponses?.[0] ?? [];
-    if (ascMethod === "error") {
-      if ((ascResult as { type?: string })?.type === "unsupportedSort") {
+    const response = { methodResponses: responses as JmapMethodResponse[] };
+    const ascError = methodErrorOf(answerAt(response, 0));
+    if (ascError) {
+      if (ascError.type === "unsupportedSort") {
         this.keywordSortUnsupported.add(accountId);
         return "rfc";
       }
-      throw new Error((ascResult as { description?: string })?.description || "Email/query failed");
+      throw new Error(ascError.description || "Email/query failed");
     }
-    const ascIds = ((ascResult as { ids?: string[] })?.ids) ?? [];
-    const descIds = ((response.methodResponses?.[1]?.[1] as { ids?: string[] })?.ids) ?? [];
+    const ascIds = (answerAt(response, 0)?.[1]?.ids as string[] | undefined) ?? [];
+    const descIds = (answerAt(response, 1)?.[1]?.ids as string[] | undefined) ?? [];
     if (ascIds.length === 0 || descIds.length === 0 || ascIds[0] === descIds[0]) return null;
-    const first = ((response.methodResponses?.[2]?.[1] as { list?: Email[] })?.list ?? [])[0];
+    const first = ((answerAt(response, 2)?.[1]?.list as Email[] | undefined) ?? [])[0];
     if (!first || first.id !== ascIds[0]) return null;
     // Ascending put a $seen message first: the server sorts has-keyword first
     // on isAscending: true, the inverse of the RFC's false < true reading.
@@ -3321,7 +3219,7 @@ export class JMAPClient implements IJMAPClient {
    */
   private keywordSortProbeRider(accountId: string): {
     guess: KeywordSortPolarity;
-    calls: JMAPMethodCall[];
+    calls: JmapMethodCall[];
     settle: (responses: unknown[][]) => KeywordSortPolarity;
     abandon: () => void;
   } | null {
@@ -3401,7 +3299,7 @@ export class JMAPClient implements IJMAPClient {
     // The drafts' conversations ride along only where the server takes the
     // calls: the list, the drafts' three and the sort probe's.
     const withDraftThreads = this.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
-    const query = (sort: ReturnType<typeof buildEmailSort>, extra: JMAPMethodCall[] = []) => this.request([
+    const query = (sort: ReturnType<typeof buildEmailSort>, extra: JmapMethodCall[] = []) => this.request([
       ["Email/query", {
         accountId: targetAccountId,
         filter,
@@ -3451,17 +3349,16 @@ export class JMAPClient implements IJMAPClient {
     // rather than showing an empty folder.
     if (
       built.keywordSortSupported &&
-      response.methodResponses?.[0]?.[0] === "error" &&
-      (response.methodResponses[0][1] as { type?: string })?.type === "unsupportedSort"
+      methodErrorOf(answerAt(response))?.type === "unsupportedSort"
     ) {
       this.keywordSortUnsupported.add(targetAccountId);
       response = await query(buildEmailSort(order, { pinnedFirst, keywordSortSupported: false }));
     }
 
-    const queryResponse = response.methodResponses?.[0]?.[1];
-    const getResponse = response.methodResponses?.[1]?.[1];
+    const queryResponse = answerAt(response, 0)?.[1];
+    const getResponse = resultOf(answerAt(response, 1), "Email/get");
 
-    if (response.methodResponses?.[1]?.[0] === "Email/get" && getResponse) {
+    if (getResponse) {
       const emails = applyListAuthenticationResults((getResponse.list || []) as Email[]);
       if (hasTextLevels(order) && this.keepsServerTextOrder(targetAccountId)) {
         // Stalwart 1.0's sender or subject collation, which the client
@@ -3490,7 +3387,7 @@ export class JMAPClient implements IJMAPClient {
       const state = typeof getResponse.state === 'string' ? getResponse.state : undefined;
       return {
         emails, hasMore, total, state,
-        threadCounts: threadCountsFrom(response.methodResponses?.[2]),
+        threadCounts: threadCountsFrom(answerAt(response, 2)),
         draftThreads: draftThreadsFrom(response.methodResponses),
       };
     }
@@ -3536,7 +3433,7 @@ export class JMAPClient implements IJMAPClient {
 
     for (const batch of batched(tagIds, perRequest)) {
       try {
-        const methodCalls: JMAPMethodCall[] = [];
+        const methodCalls: JmapMethodCall[] = [];
         for (let i = 0; i < batch.length; i++) {
           const keyword = `$label:${batch[i]}`;
           // Total count for this tag
@@ -3569,8 +3466,8 @@ export class JMAPClient implements IJMAPClient {
         const response = await this.request(methodCalls);
 
         for (let i = 0; i < batch.length; i++) {
-          const totalResp = response.methodResponses?.[i * 2]?.[1];
-          const unreadResp = response.methodResponses?.[i * 2 + 1]?.[1];
+          const totalResp = answerAt(response, i * 2)?.[1];
+          const unreadResp = answerAt(response, i * 2 + 1)?.[1];
           result[batch[i]] = {
             total: totalResp?.total ?? 0,
             unread: unreadResp?.total ?? 0,
@@ -3609,8 +3506,8 @@ export class JMAPClient implements IJMAPClient {
         [["Keyword/get", { accountId, ids: tagIds.map((id) => `$label:${id}`) }, "0"]],
         ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
       );
-      const [method, result] = response.methodResponses?.[0] ?? [];
-      if (method !== 'Keyword/get' || !Array.isArray(result?.list)) return null;
+      const result = resultOf(answerAt(response), 'Keyword/get');
+      if (!Array.isArray(result?.list)) return null;
       // Keywords are case-insensitive (RFC 8621 4.1.1).
       const byId = new Map((result.list as KeywordInfo[]).map((k) => [k.id.toLowerCase(), k]));
       const counts: Record<string, { total: number; unread: number }> = {};
@@ -3683,8 +3580,8 @@ export class JMAPClient implements IJMAPClient {
           }, "1"],
         ]);
 
-        const queryResponse = response.methodResponses?.[0]?.[1];
-        const getResponse = response.methodResponses?.[1]?.[1];
+        const queryResponse = answerAt(response, 0)?.[1];
+        const getResponse = answerAt(response, 1)?.[1];
         const ids: string[] = queryResponse?.ids || [];
         if (scanned === 0) total = queryResponse?.total ?? 0;
 
@@ -3759,7 +3656,7 @@ export class JMAPClient implements IJMAPClient {
       [["Keyword/get", { accountId: this.accountId }, "0"]],
       ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
     );
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== 'Keyword/get' || !Array.isArray(result?.list)) {
       const description = typeof result?.description === 'string' ? `: ${result.description}` : '';
       throw new Error(`JMAP Keyword/get failed${description}`);
@@ -3790,7 +3687,7 @@ export class JMAPClient implements IJMAPClient {
 
     for (const batch of batched(tabs, this.getMaxCallsInRequest())) {
       try {
-        const methodCalls: JMAPMethodCall[] = batch.map((tab, i) => {
+        const methodCalls: JmapMethodCall[] = batch.map((tab, i) => {
           const conditions: Record<string, unknown>[] = [
             { inMailbox: mailboxId },
             { notKeyword: "$seen" },
@@ -3807,7 +3704,7 @@ export class JMAPClient implements IJMAPClient {
 
         const response = await this.request(methodCalls);
         for (let i = 0; i < batch.length; i++) {
-          result[batch[i].id] = response.methodResponses?.[i]?.[1]?.total ?? 0;
+          result[batch[i].id] = answerAt(response, i)?.[1]?.total ?? 0;
         }
       } catch (error) {
         console.error('Failed to get category tab counts:', error);
@@ -3839,11 +3736,10 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      if (response.methodResponses?.[0]?.[0] !== "Email/get") {
-        return null;
-      }
+      const getResult = resultOf(answerAt(response), "Email/get");
+      if (!getResult) return null;
 
-      const email = (response.methodResponses[0][1].list || [])[0];
+      const email = (getResult.list || [])[0];
       if (!email) return null;
 
       if (accountId && accountId !== this.accountId) {
@@ -3882,8 +3778,7 @@ export class JMAPClient implements IJMAPClient {
         maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
       }, "0"],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
-    if (name !== "Email/parse") throw new Error(methodErrorMessage(response, 'Failed to parse the message'));
+    const result = requireResult(response, "Email/parse", 'Failed to parse the message');
     const parsed = (result?.parsed as Record<string, Partial<Email>> | undefined)?.[blobId];
     if (!parsed) return null;
     const email = {
@@ -3917,8 +3812,7 @@ export class JMAPClient implements IJMAPClient {
         limit,
       }, "0"],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
-    if (name !== "Email/query") throw new Error(methodErrorMessage(response, 'Failed to query emails'));
+    const result = requireResult(response, "Email/query", 'Failed to query emails');
     return (result?.ids ?? []) as string[];
   }
 
@@ -3944,7 +3838,7 @@ export class JMAPClient implements IJMAPClient {
           maxBodyValueBytes: OPEN_EMAIL_MAX_BODY_BYTES,
         }, "0"],
       ]);
-      out.push(...((response.methodResponses?.[0]?.[1]?.list ?? []) as Email[]));
+      out.push(...((answerAt(response)?.[1]?.list ?? []) as Email[]));
     }
     return out;
   }
@@ -3984,7 +3878,7 @@ export class JMAPClient implements IJMAPClient {
             maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
           }, "0"],
         ]);
-        for (const refetched of (response.methodResponses?.[0]?.[1]?.list || []) as Email[]) {
+        for (const refetched of (answerAt(response)?.[1]?.list || []) as Email[]) {
           refetchedById.set(refetched.id, refetched.bodyValues);
         }
       }
@@ -4085,7 +3979,7 @@ export class JMAPClient implements IJMAPClient {
     if (emailIds.length === 0) return;
 
     const batches = batched(emailIds, this.getMaxObjectsInSet());
-    const responses: JMAPResponse[] = [];
+    const responses: JmapResponse[] = [];
     let requestError: unknown;
     for (const batch of batches) {
       const updates = Object.fromEntries(batch.map(id => [id, { "keywords/$seen": read ? true : null }]));
@@ -4169,7 +4063,7 @@ export class JMAPClient implements IJMAPClient {
   async batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null>, accountId?: string): Promise<void> {
     if (emailIds.length === 0 || Object.keys(patch).length === 0) return;
     const batches = batched(emailIds, this.getMaxObjectsInSet());
-    const responses: JMAPResponse[] = [];
+    const responses: JmapResponse[] = [];
     let requestError: unknown;
     for (const batch of batches) {
       const update = Object.fromEntries(batch.map(id => [id, { ...patch }]));
@@ -4208,7 +4102,7 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      const [queryMethod, queryResult] = response.methodResponses?.[0] || [];
+      const [queryMethod, queryResult] = answerAt(response) ?? [];
       if (queryMethod === "error") {
         // Reading a refusal as "no messages carry the tag" would report a
         // clean migration of mail that still has the old keyword.
@@ -4279,7 +4173,7 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      const [setMethod, setResult] = response.methodResponses?.[0] || [];
+      const [setMethod, setResult] = answerAt(response) ?? [];
       if (setMethod === "error") {
         stopped = new Error(setResult?.description || "Failed to migrate keyword");
         refusals += batch.length;
@@ -4317,8 +4211,8 @@ export class JMAPClient implements IJMAPClient {
    * The error names the ids left unchanged (jmapErrorFailedIds): the refused
    * ones, or every one of `ids` when the whole call was refused.
    */
-  private assertEmailSetSucceeded(response: JMAPResponse, action: string, ids?: string[]): void {
-    const [name, result] = response.methodResponses?.[0] ?? [];
+  private assertEmailSetSucceeded(response: JmapResponse, action: string, ids?: string[]): void {
+    const [name, result] = answerAt(response) ?? [];
     if (name === "error") {
       const error = jmapError(`Failed to ${action}: ${result?.description || result?.type || 'unknown error'}`, result);
       if (ids) error.jmapFailedIds = [...ids];
@@ -4353,7 +4247,7 @@ export class JMAPClient implements IJMAPClient {
    * outright (the connection dropped), and the write stopped there. That batch
    * and the ones after it count as unchanged, the ones before as written.
    */
-  private assertEmailSetBatchesSucceeded(responses: JMAPResponse[], batches: string[][], action: string, requestError?: unknown): void {
+  private assertEmailSetBatchesSucceeded(responses: JmapResponse[], batches: string[][], action: string, requestError?: unknown): void {
     let failure: JmapError | null = null;
     const failedIds: string[] = [];
     for (let i = 0; i < responses.length; i++) {
@@ -4403,7 +4297,7 @@ export class JMAPClient implements IJMAPClient {
     const batches = batched(emailIds, this.getMaxObjectsInSet());
     const destroyedIds: string[] = [];
     for (const [index, batch] of batches.entries()) {
-      let response: JMAPResponse;
+      let response: JmapResponse;
       try {
         response = await this.request([
           ["Email/set", { accountId: accountId || this.accountId, destroy: batch }, "0"],
@@ -4413,16 +4307,17 @@ export class JMAPClient implements IJMAPClient {
         throw new IncompleteDeleteError({ destroyedIds, notDestroyed: {}, unknownIds: batch,
           unattemptedIds: batches.slice(index + 1).flat() }, cause);
       }
-      const [name, result] = response.methodResponses?.[0] ?? [];
+      const result = resultOf(answerAt(response), 'Email/set');
+      const methodError = methodErrorOf(answerAt(response));
       const notDestroyed: Record<string, JmapErrorInfo> = {};
       const unknownIds: string[] = [];
       for (const id of batch) {
-        if (name === 'Email/set' && Object.prototype.hasOwnProperty.call(result?.notDestroyed ?? {}, id)) {
+        if (result && Object.prototype.hasOwnProperty.call(result.notDestroyed ?? {}, id)) {
           notDestroyed[id] = result.notDestroyed[id];
-        } else if (name === 'Email/set' && Array.isArray(result?.destroyed) && result.destroyed.includes(id)) {
+        } else if (result && Array.isArray(result.destroyed) && result.destroyed.includes(id)) {
           destroyedIds.push(id);
-        } else if (name === 'error') {
-          notDestroyed[id] = result;
+        } else if (methodError) {
+          notDestroyed[id] = methodError;
         } else {
           unknownIds.push(id);
         }
@@ -4453,7 +4348,7 @@ export class JMAPClient implements IJMAPClient {
     // message left where it was: the batches after one that failed used to
     // stay unsent while a caller counted them as moved.
     const batches = batched(emailIds, this.getMaxObjectsInSet());
-    const responses: JMAPResponse[] = [];
+    const responses: JmapResponse[] = [];
     let requestError: unknown;
     for (const batch of batches) {
       const updates = Object.fromEntries(batch.map(id => [id, buildPatch()]));
@@ -4489,7 +4384,7 @@ export class JMAPClient implements IJMAPClient {
   }
 
   private confirmArchivedEmails(
-    entry: JMAPResponse['methodResponses'][number] | undefined,
+    entry: JmapResponse['methodResponses'][number] | undefined,
     requestedIds: string[],
     updatedIds: string[],
   ): void {
@@ -4499,7 +4394,7 @@ export class JMAPClient implements IJMAPClient {
         Object.prototype.hasOwnProperty.call(result?.updated ?? {}, id) && !result?.notUpdated?.[id],
       ));
     }
-    this.assertEmailSetSucceeded({ methodResponses: entry ? [entry] : [] } as JMAPResponse, 'archive emails');
+    this.assertEmailSetSucceeded({ methodResponses: entry ? [entry] : [] } as JmapResponse, 'archive emails');
     if (requestedIds.some(id => !updatedIds.includes(id))) {
       throw new Error('Failed to archive emails: update was not confirmed');
     }
@@ -4524,7 +4419,7 @@ export class JMAPClient implements IJMAPClient {
             update: Object.fromEntries(batch.map(e => [e.id, { mailboxIds: { [archiveMailboxId]: true } }])),
           }, '0'],
         ]);
-        this.confirmArchivedEmails(response.methodResponses?.[0], batch.map(e => e.id), updatedIds);
+        this.confirmArchivedEmails(answerAt(response), batch.map(e => e.id), updatedIds);
       }
       return;
     }
@@ -4606,7 +4501,7 @@ export class JMAPClient implements IJMAPClient {
           return [emailId, resolved ? { mailboxIds: { [resolved]: true } as Record<string, true> } : patch];
         });
 
-      const methodCalls: JMAPMethodCall[] = [];
+      const methodCalls: JmapMethodCall[] = [];
       const withCreates = hasCreates && i === 0;
       if (withCreates) {
         methodCalls.push(['Mailbox/set', { accountId: targetAccountId, create: createEntries }, '0']);
@@ -4623,11 +4518,11 @@ export class JMAPClient implements IJMAPClient {
       }
 
       if (withCreates) {
-        if (response.methodResponses?.[0]?.[0] === 'error') {
-          const error = response.methodResponses[0][1];
-          throw new Error(`Failed to create archive folders: ${error?.description || error?.type || 'unknown error'}`);
+        const error = methodErrorOf(answerAt(response));
+        if (error) {
+          throw new Error(`Failed to create archive folders: ${error.description || error.type || 'unknown error'}`);
         }
-        const mailboxResult = response.methodResponses?.[0]?.[1];
+        const mailboxResult = answerAt(response)?.[1];
         const notCreated = mailboxResult?.notCreated as Record<string, { type?: string; properties?: string[]; description?: string }> | undefined;
         const failures = notCreated ? Object.entries(notCreated) : [];
         if (failures.length > 0) {
@@ -4661,7 +4556,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ]);
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[emailId]) {
       throw new Error(`Failed to move email: ${result.notUpdated[emailId].type || 'unknown error'}`);
     }
@@ -4734,8 +4629,8 @@ export class JMAPClient implements IJMAPClient {
           }, "1"],
         ]);
 
-        const [queryName, query] = response.methodResponses?.find(([, , tag]) => tag === "0") ?? [];
-        const [setName, result] = response.methodResponses?.find(([, , tag]) => tag === "1") ?? [];
+        const [queryName, query] = answerFor(response, "0") ?? [];
+        const [setName, result] = answerFor(response, "1") ?? [];
         const ids: string[] | undefined = queryName === "Email/query" && Array.isArray(query?.ids) ? query.ids : undefined;
         const refused: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notDestroyed) || {};
         const destroyed = new Set<string>(setName === "Email/set" && Array.isArray(result?.destroyed) ? result.destroyed : []);
@@ -4803,7 +4698,7 @@ export class JMAPClient implements IJMAPClient {
             limit: batchSize,
           }, "0"],
         ]);
-        const ids: string[] = queryResponse.methodResponses?.[0]?.[1]?.ids || [];
+        const ids: string[] = answerAt(queryResponse)?.[1]?.ids || [];
         if (ids.length === 0) break;
 
         const setResponse = await this.request([
@@ -4812,7 +4707,7 @@ export class JMAPClient implements IJMAPClient {
             update: Object.fromEntries(ids.map(id => [id, patch])),
           }, "0"],
         ]);
-        const [setName, result] = setResponse.methodResponses?.[0] ?? [];
+        const [setName, result] = answerAt(setResponse) ?? [];
         const updated: Record<string, unknown> = (setName === "Email/set" && result?.updated) || {};
         const refused: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notUpdated) || {};
         let movedNow = 0;
@@ -4871,7 +4766,7 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      const ids: string[] = queryResponse.methodResponses?.[0]?.[1]?.ids || [];
+      const ids: string[] = answerAt(queryResponse)?.[1]?.ids || [];
       if (ids.length === 0) break;
 
       const updates = Object.fromEntries(
@@ -4915,8 +4810,8 @@ export class JMAPClient implements IJMAPClient {
         }, "1"],
       ]);
 
-      const queryResult = response.methodResponses?.[0]?.[1];
-      const getResult = response.methodResponses?.[1]?.[1];
+      const queryResult = answerAt(response)?.[1];
+      const getResult = answerAt(response, 1)?.[1];
       const ids: string[] = queryResult?.ids || [];
       const emails: Array<{ id: string; mailboxIds?: Record<string, boolean> }> = getResult?.list || [];
 
@@ -5088,7 +4983,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Mailbox/set", { accountId: targetAccountId, update: Object.fromEntries(batch) }, "0"],
       ]);
-      const [name, result] = response.methodResponses?.[0] ?? [];
+      const [name, result] = answerAt(response) ?? [];
       if (name === 'error') {
         throw new Error(result?.description || result?.type || 'Failed to update mailboxes');
       }
@@ -5162,7 +5057,7 @@ export class JMAPClient implements IJMAPClient {
         // No snippets here: excerpting every hit is the slow part, and most of
         // them are the server's to show. See localSnippets.
         const answer = await searchLocal.call(hooks, this, this.searchCalls(targetAccountId, filter, limit, at, true));
-        return answer ? this.searchResultFrom(answer as JMAPResponse, accountId, limit, at) : null;
+        return answer ? this.searchResultFrom(answer as JmapResponse, accountId, limit, at) : null;
       },
       verify: (rows) => this.currentSearchRows(rows, filter, accountId),
       localSnippets: async (ids) => {
@@ -5170,7 +5065,7 @@ export class JMAPClient implements IJMAPClient {
         const answer = await searchLocal.call(hooks, this, [
           ["SearchSnippet/get", { accountId: targetAccountId, filter: snippetFilterFor(filter), emailIds: ids }, "snippets"],
         ]);
-        return answer ? this.searchSnippetsFrom(answer as JMAPResponse) ?? null : null;
+        return answer ? this.searchSnippetsFrom(answer as JmapResponse) ?? null : null;
       },
       deferSnippets: options.deferSnippets,
     });
@@ -5189,7 +5084,7 @@ export class JMAPClient implements IJMAPClient {
         properties: [...EMAIL_LIST_PROPERTIES],
       }, "0"],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name !== "Email/get" || !result) throw new Error(methodErrorMessage(response, 'Failed to get emails'));
     const list = applyListAuthenticationResults((result.list || []) as Email[])
       .filter((email) => mailboxesFitFilter(filter, email.mailboxIds));
@@ -5203,7 +5098,7 @@ export class JMAPClient implements IJMAPClient {
     limit: number,
     position: number,
     deferSnippets: boolean | undefined,
-  ): JMAPMethodCall[] {
+  ): JmapMethodCall[] {
     // Searching all folders with no criteria yields an empty FilterCondition,
     // which servers reject; omit the key entirely to mean "no filter".
     const hasFilter = Object.keys(filter).length > 0;
@@ -5225,11 +5120,11 @@ export class JMAPClient implements IJMAPClient {
     ];
   }
 
-  private searchResultFrom(response: JMAPResponse, accountId: string | undefined, limit: number, position: number): SearchEmailsResult {
+  private searchResultFrom(response: JmapResponse, accountId: string | undefined, limit: number, position: number): SearchEmailsResult {
     assertQuerySucceeded(response, 'Search');
 
-    const queryResponse = response.methodResponses?.[0]?.[1];
-    const emails = applyListAuthenticationResults((response.methodResponses?.[1]?.[1]?.list || []) as Email[]);
+    const queryResponse = answerAt(response)?.[1];
+    const emails = applyListAuthenticationResults((answerAt(response, 1)?.[1]?.list || []) as Email[]);
     emails.sort((a: Email, b: Email) =>
       new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()
     );
@@ -5275,7 +5170,7 @@ export class JMAPClient implements IJMAPClient {
    * ids straight from the Email/query result, so it costs no extra round
    * trip; a failure of this call alone leaves the results without snippets.
    */
-  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): JMAPMethodCall {
+  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): JmapMethodCall {
     if (!filter || !filterHasSnippetTerms(filter)) {
       return ["Core/echo", {}, "snippets"];
     }
@@ -5316,7 +5211,7 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** The SearchSnippet list of a search response, if the call succeeded. */
-  private searchSnippetsFrom(response: JMAPResponse): SearchSnippetResult[] | undefined {
+  private searchSnippetsFrom(response: JmapResponse): SearchSnippetResult[] | undefined {
     for (const [method, result, callId] of response.methodResponses ?? []) {
       if (callId === "snippets" && method === "SearchSnippet/get") {
         return ((result as { list?: SearchSnippetResult[] })?.list) ?? undefined;
@@ -5347,7 +5242,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Email/get", { accountId: targetAccountId, ids: batchIds, properties: ["id", ...properties] }, "0"],
       ]);
-      const [name, result] = response.methodResponses?.[0] ?? [];
+      const [name, result] = answerAt(response) ?? [];
       if (name !== "Email/get" || !result) {
         throw new Error(methodErrorMessage(response, 'Failed to get emails'));
       }
@@ -5385,11 +5280,11 @@ export class JMAPClient implements IJMAPClient {
         }, "1"],
       ], undefined, opts?.transfer ? { transfer: true } : undefined);
       assertQuerySucceeded(response, 'Email query');
-      const [getName, getResult] = response.methodResponses?.[1] ?? [];
+      const [getName, getResult] = answerAt(response, 1) ?? [];
       if (getName !== "Email/get" || !getResult) {
         throw new Error(methodErrorMessage(response, 'Failed to get emails'));
       }
-      const ids = (response.methodResponses?.[0]?.[1]?.ids ?? []) as string[];
+      const ids = (answerAt(response)?.[1]?.ids ?? []) as string[];
       for (const email of (getResult.list || []) as Array<Record<string, unknown>>) {
         const id = email.id as string;
         if (seen.has(id)) continue;
@@ -5427,7 +5322,7 @@ export class JMAPClient implements IJMAPClient {
           properties: ["to", "cc"],
         }, "1"],
       ]);
-      const emails = (response.methodResponses?.[1]?.[1]?.list || []) as Email[];
+      const emails = (answerAt(response, 1)?.[1]?.list || []) as Email[];
       const lower = q.toLowerCase();
       const byEmail = new Map<string, { name: string; email: string }>();
       for (const email of emails) {
@@ -5460,8 +5355,9 @@ export class JMAPClient implements IJMAPClient {
         }, "0"],
       ]);
 
-      if (response.methodResponses?.[0]?.[0] === "Thread/get") {
-        const threads = response.methodResponses[0][1].list || [];
+      const threadResult = resultOf(answerAt(response), "Thread/get");
+      if (threadResult) {
+        const threads = threadResult.list || [];
         return threads[0] || null;
       }
 
@@ -5483,8 +5379,9 @@ export class JMAPClient implements IJMAPClient {
           ["Thread/get", { accountId: targetAccountId, ids: batchIds }, "0"],
         ]);
 
-        if (response.methodResponses?.[0]?.[0] === "Thread/get") {
-          threads.push(...((response.methodResponses[0][1].list || []) as Thread[]));
+        const threadResult = resultOf(answerAt(response), "Thread/get");
+        if (threadResult) {
+          threads.push(...((threadResult.list || []) as Thread[]));
         }
       }
 
@@ -5525,8 +5422,9 @@ export class JMAPClient implements IJMAPClient {
           }, "0"],
         ]);
 
-        if (response.methodResponses?.[0]?.[0] === "Email/get") {
-          emails.push(...applyListAuthenticationResults(response.methodResponses[0][1].list || []));
+        const emailResult = resultOf(answerAt(response), "Email/get");
+        if (emailResult) {
+          emails.push(...applyListAuthenticationResults(emailResult.list || []));
         }
       }
 
@@ -5561,8 +5459,9 @@ export class JMAPClient implements IJMAPClient {
         }, "0"]
       ]);
 
-      if (response.methodResponses?.[0]?.[0] === "Identity/get") {
-        const list = (response.methodResponses[0][1].list || []) as Identity[];
+      const identityResult = resultOf(answerAt(response), "Identity/get");
+      if (identityResult) {
+        const list = (identityResult.list || []) as Identity[];
         return list.map((id) => ({ ...id, name: sanitizeIdentityDisplayName(id.name) }));
       }
 
@@ -5595,8 +5494,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ]);
 
-    if (response.methodResponses?.[0]?.[0] === "Identity/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Identity/set");
+    if (result) {
 
       if (result.notCreated?.["new-identity"]) {
         const error = result.notCreated["new-identity"];
@@ -5637,8 +5536,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ]);
 
-    if (response.methodResponses?.[0]?.[0] === "Identity/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Identity/set");
+    if (result) {
 
       if (result.notUpdated?.[identityId]) {
         const error = result.notUpdated[identityId];
@@ -5665,8 +5564,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ]);
 
-    if (response.methodResponses?.[0]?.[0] === "Identity/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Identity/set");
+    if (result) {
 
       if (result.notDestroyed?.[identityId]) {
         const error = result.notDestroyed[identityId];
@@ -5696,8 +5595,9 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.vacationUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "VacationResponse/get") {
-      const list = response.methodResponses[0][1].list || [];
+    const vacationResponseResult = resultOf(answerAt(response), "VacationResponse/get");
+    if (vacationResponseResult) {
+      const list = vacationResponseResult.list || [];
       if (list.length > 0) {
         return list[0] as VacationResponse;
       }
@@ -5725,8 +5625,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.vacationUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "VacationResponse/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "VacationResponse/set");
+    if (result) {
 
       if (result.notUpdated?.["singleton"]) {
         const error = result.notUpdated["singleton"];
@@ -5760,7 +5660,7 @@ export class JMAPClient implements IJMAPClient {
     // Sent copy (#1090).
     const draftAccountId = options?.accountId ?? await this.resolveSendAccountId(fromEmail);
     const mailboxResponse = await this.request([["Mailbox/get", { accountId: draftAccountId }, "0"]]);
-    const mailboxes = (mailboxResponse.methodResponses?.[0]?.[1]?.list || []) as Mailbox[];
+    const mailboxes = (answerAt(mailboxResponse)?.[1]?.list || []) as Mailbox[];
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     if (!draftsMailbox) {
       throw new Error('No drafts mailbox found');
@@ -5863,7 +5763,7 @@ export class JMAPClient implements IJMAPClient {
     let response = await createVersion();
     // A part that died with the message it belonged to: its file is in the draft
     // under another id now. Once, with the parts the draft has.
-    if (draftId && response.methodResponses?.[0]?.[1]?.notCreated?.[emailId]?.type === 'blobNotFound') {
+    if (draftId && answerAt(response)?.[1]?.notCreated?.[emailId]?.type === 'blobNotFound') {
       const fresh = await this.withPartsOfDraft(attachments, draftId, options?.previousDraftAccountId);
       if (fresh !== attachments) {
         attachments = fresh;
@@ -5872,8 +5772,8 @@ export class JMAPClient implements IJMAPClient {
       }
     }
 
-    if (response.methodResponses?.[0]?.[0] === "Email/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Email/set");
+    if (result) {
 
       // An empty notCreated map is a success some servers spell out.
       if (result.notCreated && Object.keys(result.notCreated).length) {
@@ -5894,7 +5794,7 @@ export class JMAPClient implements IJMAPClient {
             const destroyResponse = await this.request([
               ["Email/set", { accountId: options?.previousDraftAccountId || this.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }, "0"],
             ], undefined, onDevice ? { deviceOnly: true } : undefined);
-            const destroyResult = destroyResponse.methodResponses?.[0]?.[1];
+            const destroyResult = answerAt(destroyResponse)?.[1];
             if (destroyResult?.notDestroyed) {
               console.warn('Failed to destroy old draft:', destroyResult.notDestroyed);
             }
@@ -5917,7 +5817,7 @@ export class JMAPClient implements IJMAPClient {
     let email: Pick<Email, "attachments" | "textBody" | "htmlBody"> | undefined;
     try {
       const response = await this.request([["Email/get", { accountId: accountId || this.accountId, ids: [draftId], properties: ["attachments", "textBody", "htmlBody"] }, "0"]]);
-      email = response.methodResponses?.[0]?.[1]?.list?.[0];
+      email = answerAt(response)?.[1]?.list?.[0];
     } catch (error) {
       debug.warn('email', 'Could not read the parts of the draft:', error);
     }
@@ -5969,7 +5869,7 @@ export class JMAPClient implements IJMAPClient {
     const mboxResp = await this.beforeSubmission(() => this.request([
       ["Mailbox/get", { accountId: targetAccountId, properties: ["id", "role"] }, "0"]
     ]));
-    const mailboxes = (mboxResp.methodResponses?.[0]?.[1]?.list || []) as Mailbox[];
+    const mailboxes = (answerAt(mboxResp)?.[1]?.list || []) as Mailbox[];
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
     if (!sentMailbox) {
       throw new Error('No sent mailbox found');
@@ -5992,13 +5892,14 @@ export class JMAPClient implements IJMAPClient {
       if (!finalIdentityId) {
         finalIdentityId = targetAccountId;
       }
-      if (identityResponse.methodResponses?.[0]?.[0] === "Identity/get") {
+      const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+      if (identityResult) {
         // In the user's order, not the server's: Stalwart 1.0 lists a group's
         // identity before the member's own, and a send that names no sender
         // (a List-Unsubscribe mailto: from the unified view) would go out
         // from the group's address.
         const identities = sortIdentities(
-          (identityResponse.methodResponses[0][1].list || []) as Identity[],
+          (identityResult.list || []) as Identity[],
           this.username,
         );
         if (identities.length > 0) {
@@ -6117,7 +6018,7 @@ export class JMAPClient implements IJMAPClient {
       }
     }
 
-    const methodCalls: JMAPMethodCall[] = [];
+    const methodCalls: JmapMethodCall[] = [];
 
     // Use onSuccessUpdateEmail to move from Drafts to Sent after submission.
     // This ensures SMTP send happens before the email lands in Sent, avoiding
@@ -6386,14 +6287,14 @@ export class JMAPClient implements IJMAPClient {
       const recordAlongside = submissionToDestroy && !isStandInId(draftId) ? submissionToDestroy : undefined;
       if (submissionToDestroy && !recordAlongside) await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
       try {
-        const cleanupCalls: JMAPMethodCall[] = [
+        const cleanupCalls: JmapMethodCall[] = [
           ["Email/set", { accountId: options?.draftAccountId || this.accountId, destroy: [draftId] }, "0"],
         ];
         if (recordAlongside) {
           cleanupCalls.push(submissionDestroyCall([recordAlongside], submissionAccountId, "1"));
         }
         const destroyResponse = await this.request(cleanupCalls);
-        const destroyResult = destroyResponse.methodResponses?.find(([, , callId]) => callId === "0")?.[1];
+        const destroyResult = answerFor(destroyResponse, "0")?.[1];
         if (destroyResult?.notDestroyed && Object.keys(destroyResult.notDestroyed).length) {
           console.error('[sendEmail] old draft cleanup notDestroyed:', JSON.stringify(destroyResult.notDestroyed, null, 2));
           const first = Object.values(destroyResult.notDestroyed as Record<string, { type?: string; description?: string }>)[0];
@@ -6461,8 +6362,9 @@ export class JMAPClient implements IJMAPClient {
       const identityResponse = await this.request([
         ["Identity/get", { accountId: this.accountId }, "0"]
       ]);
-      if (identityResponse.methodResponses?.[0]?.[0] === "Identity/get") {
-        const identities = (identityResponse.methodResponses[0][1].list || []) as { id: string; email: string }[];
+      const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+      if (identityResult) {
+        const identities = (identityResult.list || []) as { id: string; email: string }[];
         const match = identities.find((id) => id.email === opts.attendeeEmail);
         finalIdentityId = match?.id || identities[0]?.id || this.accountId;
       } else {
@@ -6577,7 +6479,7 @@ export class JMAPClient implements IJMAPClient {
       },
     };
 
-    const methodCalls: JMAPMethodCall[] = [
+    const methodCalls: JmapMethodCall[] = [
       ["Email/set", {
         accountId: this.accountId,
         create: { [emailId]: emailCreate },
@@ -6655,8 +6557,9 @@ export class JMAPClient implements IJMAPClient {
       ["Identity/get", { accountId: this.accountId }, "0"]
     ]);
     let identityId = this.accountId;
-    if (identityResponse.methodResponses?.[0]?.[0] === "Identity/get") {
-      const identities = (identityResponse.methodResponses[0][1].list || []) as { id: string; email: string }[];
+    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+    if (identityResult) {
+      const identities = (identityResult.list || []) as { id: string; email: string }[];
       const match = identities.find((id) => id.email === organizerEmail);
       identityId = match?.id || identities[0]?.id || this.accountId;
     }
@@ -6765,7 +6668,7 @@ export class JMAPClient implements IJMAPClient {
       },
     };
 
-    const methodCalls: JMAPMethodCall[] = [
+    const methodCalls: JmapMethodCall[] = [
       ["Email/set", {
         accountId: this.accountId,
         create: { [emailId]: emailCreate },
@@ -6834,8 +6737,9 @@ export class JMAPClient implements IJMAPClient {
       ["Identity/get", { accountId: this.accountId }, "0"]
     ]);
     let identityId = this.accountId;
-    if (identityResponse.methodResponses?.[0]?.[0] === "Identity/get") {
-      const identities = (identityResponse.methodResponses[0][1].list || []) as { id: string; email: string }[];
+    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+    if (identityResult) {
+      const identities = (identityResult.list || []) as { id: string; email: string }[];
       const match = identities.find((id) => id.email === organizerEmail);
       identityId = match?.id || identities[0]?.id || this.accountId;
     }
@@ -6922,7 +6826,7 @@ export class JMAPClient implements IJMAPClient {
       },
     };
 
-    const methodCalls: JMAPMethodCall[] = [
+    const methodCalls: JmapMethodCall[] = [
       ["Email/set", {
         accountId: this.accountId,
         create: { [emailId]: emailCreate },
@@ -7189,7 +7093,7 @@ export class JMAPClient implements IJMAPClient {
         },
       }, "0"],
     ]);
-    const res = response.methodResponses?.[0];
+    const res = answerAt(response);
     if (res?.[0] !== "Email/import") {
       console.error('Email/import: unexpected response', res);
       return null;
@@ -7267,8 +7171,8 @@ export class JMAPClient implements IJMAPClient {
       await this.makeRoomForSubmission(targetAccountId, { automatic: params.automatic });
       response = await submit();
     }
-    const [name, result] = response.methodResponses?.[0] ?? [];
-    const error: JMAPSetError | undefined = name === 'error' ? result : result?.notCreated?.[subId];
+    const [name, result] = answerAt(response) ?? [];
+    const error: JmapErrorInfo | undefined = name === 'error' ? result : result?.notCreated?.[subId];
     if (error) {
       // Nothing went out: take the receipt back out of Sent, where it would
       // pass for a sent one.
@@ -7390,13 +7294,15 @@ export class JMAPClient implements IJMAPClient {
       const call = () => this.request([
         ["Blob/get", { accountId: account, ids: chunk, properties: [property] }, "0"],
       ], ["urn:ietf:params:jmap:core", BLOB_CAPABILITY], { transfer: options?.sized });
-      let [name, result] = (await call()).methodResponses?.[0] ?? [];
-      if (name === "error" && result?.type === "forbidden" && account !== this.accountId) {
+      let answer = answerAt(await call());
+      if (methodErrorOf(answer)?.type === "forbidden" && account !== this.accountId) {
         account = this.accountId;
-        [name, result] = (await call()).methodResponses?.[0] ?? [];
+        answer = answerAt(await call());
       }
-      if (name !== "Blob/get") {
-        throw jmapError(`Blob/get failed: ${result?.description || result?.type || "unknown"}`, result);
+      const result = resultOf(answer, "Blob/get");
+      if (!result) {
+        const error = answer?.[1];
+        throw jmapError(`Blob/get failed: ${error?.description || error?.type || "unknown"}`, error);
       }
       return (result.list ?? []) as Array<Record<string, unknown>>;
     };
@@ -7600,7 +7506,7 @@ export class JMAPClient implements IJMAPClient {
           properties: ['sendAt', 'undoStatus'],
         }, '0'],
       ]);
-      const submission = response.methodResponses?.[0]?.[1]?.list?.[0] as { sendAt?: string } | undefined;
+      const submission = answerAt(response)?.[1]?.list?.[0] as { sendAt?: string } | undefined;
       return submission?.sendAt;
     } catch (error) {
       debug.warn('email', 'Could not read back the hold of a sent message:', error);
@@ -7626,7 +7532,7 @@ export class JMAPClient implements IJMAPClient {
    * The request that sends: only a refusal without touching the network means
    * it didn't start. The device never answers it: the send may be on its way.
    */
-  private async submissionRequest(methodCalls: JMAPMethodCall[]): Promise<JMAPResponse> {
+  private async submissionRequest(methodCalls: JmapMethodCall[]): Promise<JmapResponse> {
     try {
       return await this.request(methodCalls, undefined, { networkOnly: true });
     } catch (error) {
@@ -7643,7 +7549,7 @@ export class JMAPClient implements IJMAPClient {
         properties: ['identityId', 'envelope', 'sendAt'],
       }, '0'],
     ]);
-    return response.methodResponses?.[0]?.[1]?.list?.[0] as { identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined;
+    return answerAt(response)?.[1]?.list?.[0] as { identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined;
   }
 
   /**
@@ -7684,7 +7590,7 @@ export class JMAPClient implements IJMAPClient {
     } else {
       try {
         const response = await this.request(
-          candidates.map((id, i) => ["Identity/get", { accountId: id }, String(i)] as JMAPMethodCall),
+          candidates.map((id, i) => ["Identity/get", { accountId: id }, String(i)] as JmapMethodCall),
           ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:submission"],
         );
         identitiesByAccount = candidates.map((id, i) => {
@@ -7759,7 +7665,7 @@ export class JMAPClient implements IJMAPClient {
         const response = await this.request([
           ['EmailSubmission/get', { accountId, ids: [submissionId], properties: ['id'] }, '0'],
         ]);
-        const list = response.methodResponses?.[0]?.[1]?.list as Array<{ id?: string }> | undefined;
+        const list = answerAt(response)?.[1]?.list as Array<{ id?: string }> | undefined;
         if (list?.length) return accountId;
       } catch {
         // An account that cannot answer for this submission is simply not the
@@ -7944,8 +7850,9 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.sieveUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "SieveScript/get") {
-      return (response.methodResponses[0][1].list || []) as SieveScript[];
+    const sieveScriptResult = resultOf(answerAt(response), "SieveScript/get");
+    if (sieveScriptResult) {
+      return (sieveScriptResult.list || []) as SieveScript[];
     }
     throw new Error('Failed to fetch Sieve scripts');
   }
@@ -8010,8 +7917,8 @@ export class JMAPClient implements IJMAPClient {
       ["SieveScript/set", setArgs, "0"]
     ], this.sieveUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "SieveScript/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "SieveScript/set");
+    if (result) {
       if (result.notCreated?.["new-script"]) {
         const error = result.notCreated["new-script"];
         throw new Error(error.description || "Failed to create sieve script");
@@ -8044,8 +7951,8 @@ export class JMAPClient implements IJMAPClient {
       ["SieveScript/set", setArgs, "0"]
     ], this.sieveUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "SieveScript/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "SieveScript/set");
+    if (result) {
       if (result.notUpdated?.[scriptId]) {
         const error = result.notUpdated[scriptId];
         throw new Error(error.description || "Failed to update sieve script");
@@ -8063,8 +7970,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.sieveUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "SieveScript/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "SieveScript/set");
+    if (result) {
       if (result.notDestroyed?.[scriptId]) {
         const error = result.notDestroyed[scriptId];
         throw new Error(error.description || "Failed to delete sieve script");
@@ -8082,7 +7989,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.sieveUsing());
 
-    const [methodName, result] = response.methodResponses?.[0] || [];
+    const [methodName, result] = answerAt(response) ?? [];
     if (methodName === "error") {
       throw new Error(result?.description || "Failed to activate sieve script");
     }
@@ -8102,7 +8009,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.sieveUsing());
 
-    const [methodName, result] = response.methodResponses?.[0] || [];
+    const [methodName, result] = answerAt(response) ?? [];
     if (methodName === "error") {
       throw new Error(result?.description || "Failed to deactivate sieve script");
     }
@@ -8122,16 +8029,16 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.sieveUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "SieveScript/validate") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "SieveScript/validate");
+    if (result) {
       if (result.error) {
         return { isValid: false, errors: [result.error.description || "Validation failed"] };
       }
       return { isValid: true };
     }
 
-    if (response.methodResponses?.[0]?.[0] === 'error') {
-      const error = response.methodResponses[0][1];
+    const error = methodErrorOf(answerAt(response));
+    if (error) {
       return { isValid: false, errors: [error.description || "Validation failed"] };
     }
 
@@ -8227,10 +8134,11 @@ export class JMAPClient implements IJMAPClient {
         ["AddressBook/get", { accountId, properties: ADDRESS_BOOK_PROPERTIES }, "0"]
       ], this.contactUsing());
 
-      if (response.methodResponses?.[0]?.[0] === "AddressBook/get") {
-        return (response.methodResponses[0][1].list || []) as AddressBook[];
+      const addressBookResult = resultOf(answerAt(response), "AddressBook/get");
+      if (addressBookResult) {
+        return (addressBookResult.list || []) as AddressBook[];
       }
-      const methodError = response.methodResponses?.[0]?.[1];
+      const methodError = answerAt(response)?.[1];
       throw new Error(methodError?.description || methodError?.type || "AddressBook/get failed");
     } catch (error) {
       console.error('Failed to get address books:', error);
@@ -8262,8 +8170,9 @@ export class JMAPClient implements IJMAPClient {
             ["AddressBook/get", { accountId, properties: ADDRESS_BOOK_PROPERTIES }, "0"]
           ], this.contactUsing());
 
-          if (response.methodResponses?.[0]?.[0] === "AddressBook/get") {
-            const rawBooks = (response.methodResponses[0][1].list || []) as AddressBook[];
+          const addressBookResult = resultOf(answerAt(response), "AddressBook/get");
+          if (addressBookResult) {
+            const rawBooks = (addressBookResult.list || []) as AddressBook[];
             const books = rawBooks.map((book) => ({
               ...book,
               id: isPrimary ? book.id : `${accountId}:${book.id}`,
@@ -8273,8 +8182,8 @@ export class JMAPClient implements IJMAPClient {
               isShared: !isPrimary,
             }));
             allBooks.push(...books);
-          } else if (response.methodResponses?.[0]?.[0] === "error") {
-            const refused = response.methodResponses[0][1];
+          } else if (methodErrorOf(answerAt(response))) {
+            const refused = methodErrorOf(answerAt(response));
             throw new Error(refused?.description || refused?.type || "AddressBook/get failed");
           }
         } catch (error) {
@@ -8301,8 +8210,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.contactUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "AddressBook/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "AddressBook/set");
+    if (result) {
       const created = result.created?.["new-book"];
       if (created) {
         return { id: created.id, name, ...created } as AddressBook;
@@ -8332,8 +8241,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.contactUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "AddressBook/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "AddressBook/set");
+    if (result) {
       if (result.notUpdated?.[addressBookId]) {
         const error = result.notUpdated[addressBookId];
         throw new Error(error.description || "Failed to update address book");
@@ -8360,7 +8269,7 @@ export class JMAPClient implements IJMAPClient {
 
     const methodName = response.methodResponses?.[0]?.[0];
     if (methodName === "error") {
-      const error = response.methodResponses?.[0]?.[1];
+      const error = answerAt(response)?.[1];
       throw new Error(error?.description || error?.type || "Failed to set default address book");
     }
     if (methodName !== "AddressBook/set") {
@@ -8384,7 +8293,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.contactUsing());
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notDestroyed?.[addressBookId]) {
       const err = result.notDestroyed[addressBookId];
       throw new Error(err.description || "Failed to delete address book");
@@ -8500,7 +8409,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Principal/get", { accountId, ids: null, properties: PRINCIPAL_PROPERTIES }, "0"],
       ], this.principalsUsing());
-      const [method, result] = response.methodResponses?.[0] ?? [];
+      const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return [];
       return ((result as { list?: Principal[] }).list ?? []).map((p) => ({ ...p, accountId }));
     } catch (error) {
@@ -8577,7 +8486,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["ParticipantIdentity/get", { accountId }, "0"],
     ], this.calendarUsing());
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "ParticipantIdentity/get") {
       throw new Error((result as { description?: string })?.description || "Failed to load participant identities");
     }
@@ -8595,7 +8504,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["ParticipantIdentity/set", { accountId, onSuccessSetIsDefault: id }, "0"],
     ], this.calendarUsing());
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "ParticipantIdentity/set") {
       throw new Error((result as { description?: string })?.description || "Failed to set the default participant identity");
     }
@@ -8627,7 +8536,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Principal/get", { accountId: this.accountId, ids: [ownId], properties: ["id", "capabilities"] }, "0"],
     ], this.principalsUsing());
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Principal/get") {
       const error = result as JmapErrorInfo | undefined;
       if (error?.type === "forbidden") return false;
@@ -8650,7 +8559,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type"] }, "0"],
       ], this.principalsUsing());
-      const [method, result] = response.methodResponses?.[0] ?? [];
+      const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return null;
       const types: Record<string, string> = {};
       for (const principal of (result as { list?: Principal[] }).list ?? []) {
@@ -8674,7 +8583,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type", "name", "description", "email"] }, "0"],
       ], this.principalsUsing());
-      const [method, result] = response.methodResponses?.[0] ?? [];
+      const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return {};
       const owners: Record<string, Principal> = {};
       for (const principal of (result as { list?: Principal[] }).list ?? []) {
@@ -8810,7 +8719,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Mailbox/set", { accountId: id, update: { [inboxId]: update } }, "0"],
     ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY]);
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Mailbox/set") {
       throw jmapError((result as JmapErrorInfo | undefined)?.description || "Failed to save metadata", result as JmapErrorInfo | undefined);
     }
@@ -8837,7 +8746,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Principal/getAvailability", this.availabilityArgs(principalId, utcStart, utcEnd), "0"],
     ], [...this.principalsUsing(), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY]);
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Principal/getAvailability") {
       const error = result as JmapErrorInfo | undefined;
       throw jmapError(error?.description || "Failed to query availability", error);
@@ -8857,7 +8766,7 @@ export class JMAPClient implements IJMAPClient {
     if (!this.supportsAvailability()) return results;
     for (const batch of batched(principalIds, this.getMaxCallsInRequest())) {
       const response = await this.request(
-        batch.map((id, i): JMAPMethodCall => ["Principal/getAvailability", this.availabilityArgs(id, utcStart, utcEnd), String(i)]),
+        batch.map((id, i): JmapMethodCall => ["Principal/getAvailability", this.availabilityArgs(id, utcStart, utcEnd), String(i)]),
         [...this.principalsUsing(), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY],
       );
       const byCallId = new Map((response.methodResponses ?? []).map((r) => [r[2], r]));
@@ -8942,7 +8851,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.calendarUsing());
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[calendarId]) {
       const err = result.notUpdated[calendarId];
       throw new Error(err.description || "Failed to update calendar share");
@@ -8970,7 +8879,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.contactUsing());
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[addressBookId]) {
       const err = result.notUpdated[addressBookId];
       throw new Error(err.description || "Failed to update address book share");
@@ -9003,7 +8912,7 @@ export class JMAPClient implements IJMAPClient {
         properties: ["id", "shareWith"],
       }, "0"],
     ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY]);
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Mailbox/get") {
       throw new Error((result as { description?: string })?.description || "Failed to load folder sharing");
     }
@@ -9034,7 +8943,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY]);
 
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Mailbox/set") {
       throw new Error((result as { description?: string })?.description || "Failed to update folder share");
     }
@@ -9066,8 +8975,8 @@ export class JMAPClient implements IJMAPClient {
         accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: [...options.properties],
       }, "g"],
     ], undefined, { networkOnly: true });
-    const [qName, query] = response.methodResponses?.[0] ?? [];
-    const [gName, get] = response.methodResponses?.[1] ?? [];
+    const [qName, query] = answerAt(response) ?? [];
+    const [gName, get] = answerAt(response, 1) ?? [];
     if (qName !== "Email/query") throw jmapError("Failed to load notes", query as JmapErrorInfo);
     if (gName !== "Email/get") throw jmapError("Failed to load notes", get as JmapErrorInfo);
     const q = query as { ids?: string[]; total?: number };
@@ -9095,7 +9004,7 @@ export class JMAPClient implements IJMAPClient {
           ...(options.text ? { fetchTextBodyValues: true, maxBodyValueBytes: 65536 } : {}),
         }, "g"],
       ], undefined, { networkOnly: true });
-      const [name, result] = response.methodResponses?.[0] ?? [];
+      const [name, result] = answerAt(response) ?? [];
       if (name !== "Email/get") throw jmapError("Failed to load notes", result as JmapErrorInfo);
       const r = result as { list?: Array<Record<string, unknown>>; state?: string; notFound?: string[] };
       list.push(...(r.list ?? []));
@@ -9113,7 +9022,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Email/set", { accountId, create: { note: email } }, "0"],
     ], undefined, { networkOnly: true });
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name !== "Email/set") throw jmapError("Failed to save the note", result as JmapErrorInfo);
     const set = result as { created?: Record<string, { id: string; threadId?: string }>; notCreated?: Record<string, JmapErrorInfo> };
     const created = set.created?.note;
@@ -9126,7 +9035,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Email/set", { accountId, destroy: [id] }, "0"],
     ], undefined, { networkOnly: true });
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name !== "Email/set") throw jmapError("Failed to delete the note", result as JmapErrorInfo);
     const set = result as { destroyed?: string[]; notDestroyed?: Record<string, JmapErrorInfo> };
     if (!set.destroyed?.includes(id)) throw jmapError("Failed to delete the note", set.notDestroyed?.[id] ?? null);
@@ -9143,7 +9052,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Mailbox/set", { accountId, create: { notes: { name, isSubscribed: false } } }, "0"],
     ], undefined, { networkOnly: true });
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Mailbox/set") throw jmapError("Failed to create the notes folder", result as JmapErrorInfo);
     const set = result as { created?: Record<string, { id: string }>; notCreated?: Record<string, JmapErrorInfo> };
     const id = set.created?.notes?.id;
@@ -9162,7 +9071,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Mailbox/set", { accountId: accountId || this.accountId, update: { [mailboxId]: { shareWith } } }, "0"],
     ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY], { networkOnly: true });
-    const [method, result] = response.methodResponses?.[0] ?? [];
+    const [method, result] = answerAt(response) ?? [];
     if (method !== "Mailbox/set") throw jmapError("Failed to update folder share", result as JmapErrorInfo);
     const set = result as { notUpdated?: Record<string, JmapErrorInfo> };
     if (set.notUpdated?.[mailboxId]) throw jmapError("Failed to update folder share", set.notUpdated[mailboxId]);
@@ -9189,7 +9098,7 @@ export class JMAPClient implements IJMAPClient {
   async getShareTargets(
     include: { calendars?: boolean; contacts?: boolean; files?: boolean } = {},
   ): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> {
-    const calls: JMAPMethodCall[] = [];
+    const calls: JmapMethodCall[] = [];
     const using = new Set<string>(["urn:ietf:params:jmap:core"]);
     const accounts: { mailbox?: string; calendar?: string; addressBook?: string } = {};
     if (this.supportsMailboxSharing()) {
@@ -9313,7 +9222,7 @@ export class JMAPClient implements IJMAPClient {
         ["ContactCard/query", queryArgs, "q"],
       ], this.contactUsing());
 
-      const queryResult = response.methodResponses?.[0];
+      const queryResult = answerAt(response);
       // A refused call isn't an empty address book: the caller keeps what it has.
       if (queryResult?.[0] === "error") throw new Error(queryResult[1]?.description || queryResult[1]?.type || "ContactCard/query failed");
       if (queryResult?.[0] !== "ContactCard/query") break;
@@ -9338,7 +9247,7 @@ export class JMAPClient implements IJMAPClient {
         ["ContactCard/get", { accountId, ids: chunk }, "g"],
       ], this.contactUsing());
 
-      const getResult = response.methodResponses?.[0];
+      const getResult = answerAt(response);
       if (getResult?.[0] === "error") throw new Error(getResult[1]?.description || getResult[1]?.type || "ContactCard/get failed");
       if (getResult?.[0] === "ContactCard/get") {
         const list = (getResult[1].list || []) as ContactCard[];
@@ -9417,8 +9326,9 @@ export class JMAPClient implements IJMAPClient {
         }, "0"]
       ], this.contactUsing());
 
-      if (response.methodResponses?.[0]?.[0] === "ContactCard/get") {
-        const list = (response.methodResponses[0][1].list || []) as ContactCard[];
+      const contactCardResult = resultOf(answerAt(response), "ContactCard/get");
+      if (contactCardResult) {
+        const list = (contactCardResult.list || []) as ContactCard[];
         return list[0] ? contactFromWire(list[0]) : null;
       }
       return null;
@@ -9455,8 +9365,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.contactUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "ContactCard/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "ContactCard/set");
+    if (result) {
 
       if (result.notCreated?.["new-contact"]) {
         const error = result.notCreated["new-contact"];
@@ -9487,8 +9397,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.contactUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "ContactCard/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "ContactCard/set");
+    if (result) {
 
       if (result.notUpdated?.[contactId]) {
         const error = result.notUpdated[contactId];
@@ -9510,8 +9420,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.contactUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "ContactCard/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "ContactCard/set");
+    if (result) {
 
       if (result.notDestroyed?.[contactId]) {
         const error = result.notDestroyed[contactId];
@@ -9547,8 +9457,9 @@ export class JMAPClient implements IJMAPClient {
             }, "1"]
           ], this.contactUsing());
 
-          if (response.methodResponses?.[1]?.[0] === "ContactCard/get") {
-            const rawContacts = (response.methodResponses[1][1].list || []) as ContactCard[];
+          const contactResult = resultOf(answerAt(response, 1), "ContactCard/get");
+          if (contactResult) {
+            const rawContacts = (contactResult.list || []) as ContactCard[];
             const contacts = rawContacts.map(contactFromWire).map((contact) => ({
               ...contact,
               id: isPrimary ? contact.id : `${accountId}:${contact.id}`,
@@ -9578,8 +9489,8 @@ export class JMAPClient implements IJMAPClient {
    * calendarTimeZone), so the reads that follow need no round trip of their
    * own for them.
    */
-  private requestCalendars(accountId: string): Promise<JMAPResponse> {
-    const methodCalls: JMAPMethodCall[] = [
+  private requestCalendars(accountId: string): Promise<JmapResponse> {
+    const methodCalls: JmapMethodCall[] = [
       ["Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }, "0"],
     ];
     const isPrimary = accountId === this.getCalendarsAccountId();
@@ -9599,8 +9510,9 @@ export class JMAPClient implements IJMAPClient {
       const accountId = this.getCalendarsAccountId();
       const response = await this.requestCalendars(accountId);
 
-      if (response.methodResponses?.[0]?.[0] === "Calendar/get") {
-        const calendars = (response.methodResponses[0][1].list || []) as Calendar[];
+      const calendarResult = resultOf(answerAt(response), "Calendar/get");
+      if (calendarResult) {
+        const calendars = (calendarResult.list || []) as Calendar[];
         const tasksOnly = await this.getTasksOnlyCalendarIds(accountId, calendars);
         return calendars.map((cal) => ({ ...cal, isTasksOnly: tasksOnly.has(cal.id) }));
       }
@@ -9675,7 +9587,7 @@ export class JMAPClient implements IJMAPClient {
         const pageIds = new Map<string, string[]>();
         for (let i = 0; i < pending.length; i += maxCalls) {
           const chunk = pending.slice(i, i + maxCalls);
-          const queryCalls: JMAPMethodCall[] = chunk.map((calId, idx) => [
+          const queryCalls: JmapMethodCall[] = chunk.map((calId, idx) => [
             "CalendarEvent/query",
             {
               accountId,
@@ -9700,8 +9612,9 @@ export class JMAPClient implements IJMAPClient {
           const getResp = await this.request([
             ["CalendarEvent/get", { accountId, ids: allIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {}) }, "0"]
           ], this.calendarUsing());
-          if (getResp.methodResponses?.[0]?.[0] !== "CalendarEvent/get") return new Set(); // fail open
-          for (const obj of (getResp.methodResponses[0][1]?.list || []) as ScannedCalendarObject[]) {
+          const scanned = resultOf(answerAt(getResp), "CalendarEvent/get");
+          if (!scanned) return new Set(); // fail open
+          for (const obj of (scanned.list || []) as ScannedCalendarObject[]) {
             if (obj.id) objectMap.set(obj.id as string, obj);
           }
         }
@@ -9770,14 +9683,15 @@ export class JMAPClient implements IJMAPClient {
           getAccountSlotHeadersFor(this.username, this.serverUrl),
         ).catch(() => undefined);
         const response = await calendarsPromise;
-        const [method, result] = response.methodResponses?.[0] ?? [];
+        const result = resultOf(answerAt(response), "Calendar/get");
 
-        if (method !== "Calendar/get") {
+        if (!result) {
+          const error = answerAt(response)?.[1];
           // Shared accounts are probed on suspicion (see
           // getCalendarCapableAccountIds); one that grants no calendar access
           // has no calendars to lose.
-          if (!isPrimary && isCalendarAccessDenial(result?.type, result?.description)) continue;
-          throw new Error(result?.description || result?.type || "Calendar/get failed");
+          if (!isPrimary && isCalendarAccessDenial(error?.type, error?.description)) continue;
+          throw new Error(error?.description || error?.type || "Calendar/get failed");
         }
 
         const rawCalendars = (result.list || []) as Calendar[];
@@ -9827,8 +9741,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.calendarUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "Calendar/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Calendar/set");
+    if (result) {
 
       if (result.notCreated?.["new-calendar"]) {
         const error = result.notCreated["new-calendar"];
@@ -9849,8 +9763,9 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Calendar/get", { accountId, ids: [calendarId], properties: CALENDAR_PROPERTIES }, "0"]
     ], this.calendarUsing());
-    if (response.methodResponses?.[0]?.[0] === "Calendar/get") {
-      const list = response.methodResponses[0][1].list || [];
+    const calendarResult = resultOf(answerAt(response), "Calendar/get");
+    if (calendarResult) {
+      const list = calendarResult.list || [];
       if (list[0]) return list[0] as Calendar;
     }
     return null;
@@ -9860,10 +9775,9 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Calendar/get", { accountId, ids: null, properties }, "0"]
     ], this.calendarUsing());
-    if (response.methodResponses?.[0]?.[0] !== "Calendar/get") {
-      throw new Error("Failed to list calendars");
-    }
-    return (response.methodResponses[0][1].list || []) as Calendar[];
+    const calendarResult = resultOf(answerAt(response), "Calendar/get");
+    if (!calendarResult) throw new Error("Failed to list calendars");
+    return (calendarResult.list || []) as Calendar[];
   }
 
   /**
@@ -9948,8 +9862,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.calendarUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "Calendar/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Calendar/set");
+    if (result) {
 
       if (result.notUpdated?.[calendarId]) {
         const error = result.notUpdated[calendarId];
@@ -9978,7 +9892,7 @@ export class JMAPClient implements IJMAPClient {
 
     const methodName = response.methodResponses?.[0]?.[0];
     if (methodName === "error") {
-      const error = response.methodResponses?.[0]?.[1];
+      const error = answerAt(response)?.[1];
       throw new Error(error?.description || error?.type || "Failed to set default calendar");
     }
     if (methodName !== "Calendar/set") {
@@ -9997,8 +9911,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.calendarUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "Calendar/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "Calendar/set");
+    if (result) {
 
       if (result.notDestroyed?.[calendarId]) {
         const error = result.notDestroyed[calendarId];
@@ -10071,7 +9985,7 @@ export class JMAPClient implements IJMAPClient {
     const objects: Record<string, unknown>[] = [];
     for (const batch of batched(ids, this.getMaxObjectsInGet())) {
       const args = { accountId, ids: batch, ...(timeZone ? { timeZone } : {}) };
-      const calls: JMAPMethodCall[] = [["CalendarEvent/get", { ...args, properties: [...properties] }, "0"]];
+      const calls: JmapMethodCall[] = [["CalendarEvent/get", { ...args, properties: [...properties] }, "0"]];
       if (withOverrides) {
         calls.push(["CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, "1"]);
       }
@@ -10138,12 +10052,12 @@ export class JMAPClient implements IJMAPClient {
 
   private static readonly SYNTHETIC_ID_PROBE_CALL_ID = 'synthetic-id-probe';
 
-  private syntheticIdProbeCall(accountId: string): JMAPMethodCall {
+  private syntheticIdProbeCall(accountId: string): JmapMethodCall {
     return ["CalendarEvent/set", { accountId, update: { [SYNTHETIC_ID_PROBE]: {} } }, JMAPClient.SYNTHETIC_ID_PROBE_CALL_ID];
   }
 
   /** Derive (and cache) the probe verdict from a response that carried the probe call. */
-  private rememberSyntheticIdProbe(pending: Promise<JMAPResponse>): void {
+  private rememberSyntheticIdProbe(pending: Promise<JmapResponse>): void {
     this.syntheticCalendarIdSupport = pending.then(
       (response) => {
         const entry = response.methodResponses?.find((r) => r[2] === JMAPClient.SYNTHETIC_ID_PROBE_CALL_ID);
@@ -10168,12 +10082,12 @@ export class JMAPClient implements IJMAPClient {
   private static readonly TIME_ZONE_PROBE_CALL_ID = 'time-zone-probe';
 
   /** A get of no events, which the server only answers if it knows `timeZone`. */
-  private timeZoneProbeCall(accountId: string, timeZone: string): JMAPMethodCall {
+  private timeZoneProbeCall(accountId: string, timeZone: string): JmapMethodCall {
     return ["CalendarEvent/get", { accountId, ids: [], properties: ["id"], timeZone }, JMAPClient.TIME_ZONE_PROBE_CALL_ID];
   }
 
   /** Derive the verdict on `timeZone` from a response that carried its probe. */
-  private rememberTimeZoneProbe(timeZone: string, pending: Promise<JMAPResponse>): void {
+  private rememberTimeZoneProbe(timeZone: string, pending: Promise<JmapResponse>): void {
     this.timeZoneProbes.set(timeZone, pending.then(
       (response) => {
         const entry = response.methodResponses?.find((r) => r[2] === JMAPClient.TIME_ZONE_PROBE_CALL_ID);
@@ -10473,7 +10387,7 @@ export class JMAPClient implements IJMAPClient {
       for (const chunk of batch) if (chunk.position === 0) chunksSent.add(chunk);
       if (chunksSent.size > MAX_EXPANDED_CHUNKS) return null;
       const size = limit ? limit - ids.size : pageSize;
-      const response = await this.request(batch.map((chunk, i): JMAPMethodCall => ["CalendarEvent/query", {
+      const response = await this.request(batch.map((chunk, i): JmapMethodCall => ["CalendarEvent/query", {
         ...expandedArgs,
         filter: range.withBounds(localDateTimeOf(chunk.start), localDateTimeOf(chunk.end)),
         position: chunk.position,
@@ -10585,10 +10499,10 @@ export class JMAPClient implements IJMAPClient {
       ["CalendarEvent/set", setArgs, "0"]
     ], this.calendarUsing());
 
-    debug.log('calendar', 'CalendarEvent/create raw set response', response.methodResponses?.[0]?.[1] || null);
+    debug.log('calendar', 'CalendarEvent/create raw set response', answerAt(response)?.[1] || null);
 
-    if (response.methodResponses?.[0]?.[0] === "CalendarEvent/set") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "CalendarEvent/set");
+    if (result) {
 
       if (result.notCreated?.["new-event"]) {
         const error = result.notCreated["new-event"];
@@ -10685,8 +10599,8 @@ export class JMAPClient implements IJMAPClient {
       // not a per-event failure: nothing was created, say so. (#434)
       this.throwOnCalendarSetError(response, 'create calendar events');
 
-      if (response.methodResponses?.[0]?.[0] === "CalendarEvent/set") {
-        const result = response.methodResponses[0][1];
+      const result = resultOf(answerAt(response), "CalendarEvent/set");
+      if (result) {
         for (const { index } of batch) {
           const key = `new-${index}`;
           if (result.created?.[key]?.id) {
@@ -10767,17 +10681,16 @@ export class JMAPClient implements IJMAPClient {
       ["CalendarEvent/set", setArgs, "0"]
     ], this.calendarUsing());
 
-    const methodName = response.methodResponses?.[0]?.[0];
-    const result = response.methodResponses?.[0]?.[1];
-
-    if (methodName === "error") {
-      const errorType = result?.type || 'unknown';
-      const errorDesc = result?.description || '';
+    const methodError = methodErrorOf(answerAt(response));
+    if (methodError) {
+      const errorType = methodError.type || 'unknown';
+      const errorDesc = methodError.description || '';
       debug.error('CalendarEvent/set update returned JMAP error', { type: errorType, description: errorDesc });
-      throw jmapError(`JMAP error (${errorType}): ${errorDesc}`, result);
+      throw jmapError(`JMAP error (${errorType}): ${errorDesc}`, methodError);
     }
 
-    if (methodName === "CalendarEvent/set") {
+    const result = resultOf(answerAt(response), "CalendarEvent/set");
+    if (result) {
       if (result.notUpdated?.[eventId]) {
         const error = result.notUpdated[eventId];
         debug.error('CalendarEvent/set notUpdated', { eventId, error });
@@ -10788,12 +10701,12 @@ export class JMAPClient implements IJMAPClient {
         // differently (isOverrideSeriesKeyRejection).
         throw jmapSetError(error.description || "Failed to update calendar event", error);
       }
-      debug.log('calendar', 'CalendarEvent/set update full response', { methodName, result });
+      debug.log('calendar', 'CalendarEvent/set update full response', { result });
       debug.log('calendar', 'CalendarEvent/set update success', { eventId, updated: result.updated ? Object.keys(result.updated) : null });
       return;
     }
 
-    debug.error('CalendarEvent/set update unexpected response', { methodName, result });
+    debug.error('CalendarEvent/set update unexpected response', { answer: answerAt(response) });
     throw new Error("Failed to update calendar event");
   }
 
@@ -10805,8 +10718,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.calendarUsing());
 
-    if (response.methodResponses?.[0]?.[0] === "CalendarEvent/parse") {
-      const result = response.methodResponses[0][1];
+    const result = resultOf(answerAt(response), "CalendarEvent/parse");
+    if (result) {
       debug.log('calendar', '[CalendarEvent/parse] raw result:', result);
 
       if (result.notParsable && result.notParsable.includes(blobId)) {
@@ -10846,17 +10759,16 @@ export class JMAPClient implements IJMAPClient {
       ["CalendarEvent/set", setArgs, "0"]
     ], this.calendarUsing());
 
-    const methodName = response.methodResponses?.[0]?.[0];
-    const result = response.methodResponses?.[0]?.[1];
-
-    if (methodName === "error") {
-      const errorType = result?.type || 'unknown';
-      const errorDesc = result?.description || '';
+    const methodError = methodErrorOf(answerAt(response));
+    if (methodError) {
+      const errorType = methodError.type || 'unknown';
+      const errorDesc = methodError.description || '';
       debug.error('CalendarEvent/set destroy returned JMAP error', { type: errorType, description: errorDesc });
       throw new Error(`JMAP error (${errorType}): ${errorDesc}`);
     }
 
-    if (methodName === "CalendarEvent/set") {
+    const result = resultOf(answerAt(response), "CalendarEvent/set");
+    if (result) {
       if (result.notDestroyed?.[eventId]) {
         const error = result.notDestroyed[eventId];
         debug.error('CalendarEvent/set notDestroyed', { eventId, error });
@@ -10866,7 +10778,7 @@ export class JMAPClient implements IJMAPClient {
       return;
     }
 
-    debug.error('CalendarEvent/set destroy unexpected response', { methodName, result });
+    debug.error('CalendarEvent/set destroy unexpected response', { answer: answerAt(response) });
     throw new Error("Failed to delete calendar event");
   }
 
@@ -10875,8 +10787,8 @@ export class JMAPClient implements IJMAPClient {
    * error. Without this the callers counted the (empty) results and
    * reported "0 events cleared" with no error at all. (#434)
    */
-  private throwOnCalendarSetError(response: JMAPResponse, action: string): void {
-    const [name, result] = response.methodResponses?.[0] ?? [];
+  private throwOnCalendarSetError(response: JmapResponse, action: string): void {
+    const [name, result] = answerAt(response) ?? [];
     if (name === "error") {
       throw new Error(`Failed to ${action}: ${result?.description || result?.type || 'unknown error'}`);
     }
@@ -10903,8 +10815,8 @@ export class JMAPClient implements IJMAPClient {
       this.throwOnCalendarSetError(response, 'delete calendar events');
 
       let destroyedInBatch = 0;
-      if (response.methodResponses?.[0]?.[0] === "CalendarEvent/set") {
-        const result = response.methodResponses[0][1];
+      const result = resultOf(answerAt(response), "CalendarEvent/set");
+      if (result) {
         if (result.destroyed) {
           destroyed.push(...result.destroyed);
           destroyedInBatch = result.destroyed.length;
@@ -11123,7 +11035,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], this.calendarUsing());
 
-    let result: JMAPResponseResult;
+    let result: JmapResult;
     try {
       // A method-level error (unknown calendar, missing capability) means
       // nothing was created.
@@ -11212,8 +11124,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"]
     ], this.calendarUsing());
-    const [method, result] = response.methodResponses?.[0] ?? [];
-    const original = method === "CalendarEvent/get" ? result.list?.[0] : undefined;
+    const original = resultOf(answerAt(response), "CalendarEvent/get")?.list?.[0];
     if (!original) throw new Error("Task not found");
 
     // Drop what the server sets itself; keep the uid so it stays the same task.
@@ -11270,8 +11181,7 @@ export class JMAPClient implements IJMAPClient {
       });
       if (!response.ok) return false;
       const data = await response.json();
-      const result = data.methodResponses?.[0];
-      return result && result[0] === "FileNode/query";
+      return !!resultOf(answerAt(data), "FileNode/query");
     } catch {
       return false;
     }
@@ -11332,7 +11242,7 @@ export class JMAPClient implements IJMAPClient {
         [["FileNode/get", { accountId: shared.accountId, ids: rawIds, properties: properties || JMAPClient.FILE_NODE_PROPERTIES }, "fn0"]],
         this.fileUsing(),
       );
-      const result = response.methodResponses?.[0];
+      const result = answerAt(response);
       if (!result || result[0] === "error") {
         throw new Error(result?.[1]?.description || "FileNode/get failed");
       }
@@ -11346,7 +11256,7 @@ export class JMAPClient implements IJMAPClient {
       this.fileUsing(),
     );
 
-    const result = response.methodResponses?.[0];
+    const result = answerAt(response);
     if (!result || result[0] === "error") {
       throw new Error(result?.[1]?.description || "FileNode/get failed");
     }
@@ -11363,7 +11273,7 @@ export class JMAPClient implements IJMAPClient {
       this.fileUsing(),
     );
 
-    const result = response.methodResponses?.[0];
+    const result = answerAt(response);
     if (!result || result[0] === "error") {
       throw new Error(result?.[1]?.description || "FileNode/query failed");
     }
@@ -11428,7 +11338,7 @@ export class JMAPClient implements IJMAPClient {
     // round trips rather than one per batch - the tree is re-read on every
     // navigation.
     const fetchByIds = async (ids: string[]) => {
-      const calls = batched(ids, maxObjects).map((batch, i): JMAPMethodCall =>
+      const calls = batched(ids, maxObjects).map((batch, i): JmapMethodCall =>
         ["FileNode/get", { accountId, ids: batch, properties }, `fng${i + 1}`]);
       for (const group of batched(calls, this.getMaxCallsInRequest())) {
         const batchResponse = await this.request(group, using);
@@ -11448,7 +11358,7 @@ export class JMAPClient implements IJMAPClient {
           [["FileNode/query", { accountId, filter: {}, position, limit: FILE_NODE_QUERY_PAGE, calculateTotal: true }, "fnq0"]],
           using,
         );
-        const queryResult = queryResponse.methodResponses?.[0];
+        const queryResult = answerAt(queryResponse);
         if (!queryResult || queryResult[0] !== "FileNode/query") {
           throw new Error(queryResult?.[1]?.description || "FileNode/query failed");
         }
@@ -11550,7 +11460,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.fileUsing());
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[rawId]) {
       const err = result.notUpdated[rawId];
       throw new Error(err.description || "Failed to update file share");
@@ -11680,7 +11590,7 @@ export class JMAPClient implements IJMAPClient {
         [["FileNode/set", { accountId, onExists: "rename", create: { n0: wire } }, "fns0"]],
         this.fileUsing(),
       );
-      const result = response.methodResponses?.[0];
+      const result = answerAt(response);
       if (!result || result[0] === "error") {
         throw jmapError(result?.[1]?.description || "FileNode/set create failed", result?.[1]);
       }
@@ -11725,7 +11635,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["Blob/copy", { fromAccountId, accountId: toAccountId, blobIds }, "bc0"],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name !== "Blob/copy" || !result) {
       throw jmapError(result?.description || result?.type || "Blob/copy failed", result);
     }
@@ -11765,7 +11675,7 @@ export class JMAPClient implements IJMAPClient {
       this.fileUsing(),
     );
 
-    const result = response.methodResponses?.[0];
+    const result = answerAt(response);
     if (!result || result[0] === "error") {
       throw jmapError(result?.[1]?.description || "FileNode/set update failed", result?.[1]);
     }
@@ -11788,7 +11698,7 @@ export class JMAPClient implements IJMAPClient {
       this.fileUsing(),
     );
 
-    const result = response.methodResponses?.[0];
+    const result = answerAt(response);
     if (!result || result[0] === "error") {
       throw jmapError(result?.[1]?.description || "FileNode/set update failed", result?.[1]);
     }
@@ -11845,7 +11755,7 @@ export class JMAPClient implements IJMAPClient {
           this.fileUsing(),
         );
 
-        const result = response.methodResponses?.[0];
+        const result = answerAt(response);
         if (!result || result[0] === "error") {
           throw new Error(result?.[1]?.description || "FileNode/set update failed");
         }
@@ -11881,7 +11791,7 @@ export class JMAPClient implements IJMAPClient {
           this.fileUsing(),
         );
 
-        const result = response.methodResponses?.[0];
+        const result = answerAt(response);
         if (!result || result[0] === "error") {
           throw jmapError(result?.[1]?.description || "FileNode/set destroy failed", result?.[1]);
         }
@@ -12028,7 +11938,7 @@ export class JMAPClient implements IJMAPClient {
             [["FileNode/set", { accountId, destroy: batch }, "fns0"]],
             this.fileUsing(),
           );
-          const result = response.methodResponses?.[0];
+          const result = answerAt(response);
           if (!result || result[0] === "error") {
             kept += batch.length;
             continue;
@@ -12446,9 +12356,9 @@ export class JMAPClient implements IJMAPClient {
     return ids.length > 0 ? ids : [this.accountId];
   }
 
-  private buildStatePollingRequest(): { using: string[]; methodCalls: JMAPMethodCall[] } {
+  private buildStatePollingRequest(): { using: string[]; methodCalls: JmapMethodCall[] } {
     const using = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail'];
-    const methodCalls: JMAPMethodCall[] = [];
+    const methodCalls: JmapMethodCall[] = [];
     for (const acctId of this.pollAccountIds()) {
       methodCalls.push(
         ['Mailbox/get', { accountId: acctId, ids: null, properties: ['id'] }, `mbx:${acctId}`],
@@ -12493,9 +12403,9 @@ export class JMAPClient implements IJMAPClient {
    * a sound. The calls go out in batches the server accepts, one after the
    * other to keep the socket budget (#702). A batch that fails is skipped.
    */
-  private async fetchPolledStateResponses(): Promise<JMAPMethodResponse[]> {
+  private async fetchPolledStateResponses(): Promise<JmapMethodResponse[]> {
     const { using, methodCalls } = this.buildStatePollingRequest();
-    const responses: JMAPMethodResponse[] = [];
+    const responses: JmapMethodResponse[] = [];
     for (const group of batched(methodCalls, this.getMaxCallsInRequest())) {
       const response = await this.firstTouchGate.run(group, () =>
         this.authenticatedFetch(this.apiUrl, {
@@ -12885,7 +12795,7 @@ export class JMAPClient implements IJMAPClient {
     const srcResp = await this.request([
       ["Email/get", { accountId: fromAccountId, ids: [emailId], properties: ["keywords"] }, "0"],
     ]);
-    const keywords = srcResp.methodResponses?.[0]?.[1]?.list?.[0]?.keywords ?? {};
+    const keywords = answerAt(srcResp)?.[1]?.list?.[0]?.keywords ?? {};
 
     // No onSuccessDestroyOriginal: Stalwart before 0.16.15 destroys the wrong
     // id with it (support.stalw.art #1150), and from 0.16.15 it destroys the
@@ -12898,7 +12808,7 @@ export class JMAPClient implements IJMAPClient {
         create: { c: { id: emailId, mailboxIds: { [destMailboxId]: true }, keywords } },
       }, "0"],
     ]);
-    const [name, res] = response.methodResponses?.[0] ?? [];
+    const [name, res] = answerAt(response) ?? [];
     if (name === "error") {
       throw new Error(res?.description || res?.type || "Failed to copy email across accounts");
     }
@@ -12948,7 +12858,7 @@ export class JMAPClient implements IJMAPClient {
       }, '0'],
     ]);
 
-    const importResult = response.methodResponses?.[0]?.[1];
+    const importResult = answerAt(response)?.[1];
     if (importResult?.notCreated?.['smime-import']) {
       const err = importResult.notCreated['smime-import'];
       throw new Error(err.description || err.type || 'Failed to import email');
@@ -12977,7 +12887,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ['Email/import', { accountId: targetAccountId, emails }, '0'],
     ], undefined, { transfer: true, networkOnly: true });
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name !== 'Email/import') {
       throw jmapError(`Email/import failed: ${result?.description || result?.type || 'unknown'}`, result);
     }
@@ -13004,7 +12914,7 @@ export class JMAPClient implements IJMAPClient {
       response = await submit();
     }
 
-    const result = response.methodResponses?.[0]?.[1];
+    const result = answerAt(response)?.[1];
     if (result?.notCreated?.['smime-submit']) {
       const err = result.notCreated['smime-submit'];
       if (err.type === 'overQuota') throw this.submissionQuotaError(err.description, submissionAccountId);
@@ -13173,7 +13083,7 @@ export class JMAPClient implements IJMAPClient {
    * copy already on the server.
    */
   private async importAndSubmitRaw(
-    importCall: JMAPMethodCall | null,
+    importCall: JmapMethodCall | null,
     importCreationId: string,
     submissionAccountId: string,
     submissionSet: (emailId: string) => Record<string, unknown>,
@@ -13213,7 +13123,7 @@ export class JMAPClient implements IJMAPClient {
     let submissionId: string | undefined;
     let sendAt: string | undefined;
     for (const [methodName, result] of response.methodResponses ?? []) {
-      const r = result as { notCreated?: Record<string, JMAPSetError> };
+      const r = result as { notCreated?: Record<string, JmapErrorInfo> };
       if (r.notCreated) {
         const firstErr = Object.values(r.notCreated)[0];
         await this.discardUnsentCopy(importedId, this.accountId);
@@ -13297,7 +13207,7 @@ export class JMAPClient implements IJMAPClient {
             }, '0'],
           ]);
 
-          const query = queryResponse.methodResponses?.[0]?.[1] as { ids?: string[]; total?: number; position?: number } | undefined;
+          const query = answerAt(queryResponse)?.[1] as { ids?: string[]; total?: number; position?: number } | undefined;
           const ids = query?.ids ?? [];
           rawTotal = query?.total ?? rawPosition + ids.length;
           if (ids.length === 0) break;
@@ -13310,7 +13220,7 @@ export class JMAPClient implements IJMAPClient {
             }, '0'],
           ]);
 
-          const pending = ((submissionResponse.methodResponses?.[0]?.[1]?.list ?? []) as EmailSubmission[])
+          const pending = ((answerAt(submissionResponse)?.[1]?.list ?? []) as EmailSubmission[])
             .filter(submission => {
               if (submission.undoStatus !== 'pending' || !submission.sendAt) return false;
               const sendAtTime = new Date(submission.sendAt).getTime();
@@ -13374,7 +13284,7 @@ export class JMAPClient implements IJMAPClient {
           maxBodyValueBytes: 256000,
         }, '0'],
       ]);
-      const fetchedEmails = (emailResponse.methodResponses?.[0]?.[1]?.list ?? []) as Email[];
+      const fetchedEmails = (answerAt(emailResponse)?.[1]?.list ?? []) as Email[];
       await this.refetchTruncatedBodyValues(fetchedEmails, accountId);
       for (const email of fetchedEmails) addBodyMediaToAttachments(email);
       emailsByAccount.set(accountId, new Map(fetchedEmails.map(email => [email.id, email])));
@@ -13418,7 +13328,7 @@ export class JMAPClient implements IJMAPClient {
         update: { [submissionId]: { undoStatus: 'canceled' } },
       }, '0'],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name === 'error') {
       throw jmapError(result?.description || result?.type || 'Failed to cancel scheduled send', result);
     }
@@ -13460,7 +13370,7 @@ export class JMAPClient implements IJMAPClient {
       const identityResponse = await this.request([
         ['Identity/get', { accountId: submissionAccountId, ids: [submissionIdentityId], properties: ['id', 'email'] }, '0'],
       ]);
-      identity = ((identityResponse.methodResponses?.[0]?.[1]?.list ?? []) as Identity[])
+      identity = ((answerAt(identityResponse)?.[1]?.list ?? []) as Identity[])
         .find(item => item.id === submissionIdentityId);
     } catch (error) {
       console.error('Failed to get identity for reschedule:', error);
@@ -13504,10 +13414,11 @@ export class JMAPClient implements IJMAPClient {
       const statusReadBack = takeDeliveryStatus(response);
       // Only the submission call counts: the implied Email/set from
       // onSuccessUpdateEmail can fail while the submission was created.
-      const [methodName, result] = statusReadBack.response.methodResponses?.[0] ?? [];
-      if (methodName === 'error') {
-        throw jmapError(result?.description || result?.type || 'Failed to reschedule email', result);
+      const methodError = methodErrorOf(answerAt(statusReadBack.response));
+      if (methodError) {
+        throw jmapError(methodError.description || methodError.type || 'Failed to reschedule email', methodError);
       }
+      const result = answerAt(statusReadBack.response)?.[1];
       const createError = result?.notCreated?.replacement;
       if (createError) {
         if (createError.type === 'overQuota') throw this.submissionQuotaError(createError.description, submissionAccountId);
@@ -13613,7 +13524,7 @@ export class JMAPClient implements IJMAPClient {
         update: { [emailId]: update },
       }, '0'],
     ]);
-    const [name, result] = response.methodResponses?.[0] ?? [];
+    const [name, result] = answerAt(response) ?? [];
     if (name === 'error') {
       throw jmapError(result?.description || result?.type || 'Failed to restore email to drafts', result);
     }
@@ -13722,7 +13633,7 @@ export class JMAPClient implements IJMAPClient {
         }, '1'],
       ]);
       assertQuerySucceeded(response, 'EmailSubmission/query');
-      const query = response.methodResponses[0][1] as { ids?: string[]; total?: number };
+      const query = answerAt(response)?.[1] as { ids?: string[]; total?: number };
       const ids = query.ids ?? [];
       prunable.push(...prunableSubmissionIds(this.submissionGetList(response, '1'), now));
       position += ids.length;
@@ -13733,8 +13644,8 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** The list of an EmailSubmission/get response; throws when the get failed. */
-  private submissionGetList(response: JMAPResponse, callId: string): Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>> {
-    const [name, result] = response.methodResponses?.find(([, , id]) => id === callId) ?? [];
+  private submissionGetList(response: JmapResponse, callId: string): Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>> {
+    const [name, result] = answerFor(response, callId) ?? [];
     if (name !== 'EmailSubmission/get') {
       throw jmapError(`EmailSubmission/get failed: ${result?.description || result?.type || 'unknown error'}`, result);
     }
@@ -13825,10 +13736,7 @@ export class JMAPClient implements IJMAPClient {
       const response = await this.request([
         ['EmailSubmission/changes', { accountId, sinceState }, '0'],
       ]);
-      const [name, result] = response.methodResponses?.[0] ?? [];
-      if (name !== 'EmailSubmission/changes') {
-        throw jmapError(`EmailSubmission/changes failed: ${result?.description || result?.type || 'unknown error'}`, result);
-      }
+      const result = methodResult(response, '0', 'EmailSubmission/changes');
       for (const id of [...(result.created ?? []), ...(result.updated ?? [])] as string[]) ids.add(id);
       for (const id of (result.destroyed ?? []) as string[]) ids.delete(id);
       if (!result.hasMoreChanges || !result.newState || result.newState === sinceState) break;
@@ -13886,8 +13794,8 @@ export class JMAPClient implements IJMAPClient {
   // The body of the one PushSubscription call in a response. A method-level
   // error throws a plain jmapError: the server refused the whole call, which
   // says nothing about any one subscription.
-  private pushMethodResult<T>(response: JMAPResponse, method: string): T {
-    const [name, body] = response.methodResponses?.[0] ?? [];
+  private pushMethodResult<T>(response: JmapResponse, method: string): T {
+    const [name, body] = answerAt(response) ?? [];
     if (name !== method) {
       const error = body as JmapErrorInfo | undefined;
       throw jmapError(`${method} failed: ${error?.description || error?.type || 'no response'}`, error);
@@ -14031,7 +13939,7 @@ export class JMAPClient implements IJMAPClient {
     if (options.calculateTotal) args.calculateTotal = true;
     const ask = async (filtered: boolean) => {
       const response = await this.request([["x:ArchivedItem/query", filtered ? { ...args, filter: { accountId: id } } : args, "q"]], ARCHIVED_ITEM_USING);
-      return response.methodResponses?.[0] ?? [];
+      return answerAt(response) ?? [];
     };
     let [method, result] = await ask(!this.archiveFilterRefused.has(id));
     if (method === "error" && (result as JmapErrorInfo | undefined)?.type === "unsupportedFilter" && !this.archiveFilterRefused.has(id)) {
@@ -14053,8 +13961,8 @@ export class JMAPClient implements IJMAPClient {
     return {
       query: (position, limit) => this.queryArchivedItemIds(accountId, { position, limit, calculateTotal: true }),
       get: async (ids) => {
-        const calls: JMAPMethodCall[] = batched(ids, this.getMaxObjectsInGet())
-          .map((batch, i): JMAPMethodCall => ["x:ArchivedItem/get", { accountId, ids: batch }, `g${i}`]);
+        const calls: JmapMethodCall[] = batched(ids, this.getMaxObjectsInGet())
+          .map((batch, i): JmapMethodCall => ["x:ArchivedItem/get", { accountId, ids: batch }, `g${i}`]);
         const list: unknown[] = [];
         for (const group of batched(calls, this.getMaxCallsInRequest())) {
           const response = await this.request(group, ARCHIVED_ITEM_USING);

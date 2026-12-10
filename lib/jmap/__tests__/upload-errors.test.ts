@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { RateLimitError } from '../client';
 import { retryAfterMinutes, retryAfterMs, uploadRateLimit, uploadRefusedError } from '../upload-errors';
 import { fileErrorKind } from '@/lib/file-errors';
-import { jmapSetError } from '../jmap-error';
+import { jmapSetError } from '../core/errors';
 import { useUploadRateLimitText } from '@/hooks/use-upload-rate-limit-text';
 import { UploadXHR, uploadClient } from '@/lib/__tests__/helpers/upload-xhr';
 

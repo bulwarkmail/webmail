@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient, NoLongerScheduledError, RecipientsRejectedError, RescheduleRestoredError, ScheduleTooLateError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/client';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorType } from '../jmap/core/errors';
 import { undoDelayUntil } from '../outgoing/undo-delay';
 
 /**

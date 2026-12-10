@@ -1,4 +1,4 @@
-import { jmapError, jmapErrorProperties, jmapErrorType, type JmapError } from '@/lib/jmap/jmap-error';
+import { jmapError, jmapErrorProperties, jmapErrorType, type JmapError } from '@/lib/jmap/core/errors';
 import { uploadRateLimit } from '@/lib/jmap/upload-errors';
 
 /**

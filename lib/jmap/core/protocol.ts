@@ -1,0 +1,44 @@
+/**
+ * The JMAP wire format (RFC 8620): the session resource and the shapes of a
+ * request and its response. Kept loose on purpose: servers differ in what
+ * they put in a session and in a method's result.
+ */
+
+/** The session resource (RFC 8620 section 2). */
+export interface JmapSession {
+  /** The authenticated login (Session.username), confirmed by the server. */
+  username?: string;
+  apiUrl: string;
+  downloadUrl: string;
+  uploadUrl?: string;
+  eventSourceUrl?: string;
+  primaryAccounts?: Record<string, string>;
+  accounts?: Record<string, JmapAccount>;
+  capabilities?: Record<string, unknown>;
+}
+
+/** One account of a session. */
+export interface JmapAccount {
+  name?: string;
+  isPersonal?: boolean;
+  isReadOnly?: boolean;
+  accountCapabilities?: Record<string, unknown>;
+}
+
+/** One method call of a request: name, arguments, call id. */
+export type JmapMethodCall = [string, Record<string, unknown>, string];
+
+/** What a method answered, read as the caller expects it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type JmapResult = Record<string, any>;
+
+/** One entry of a response's `methodResponses`: name (or "error"), result, call id. */
+export type JmapMethodResponse = [string, JmapResult, string];
+
+export interface JmapResponse {
+  methodResponses: JmapMethodResponse[];
+}
+
+export const CORE_CAPABILITY = 'urn:ietf:params:jmap:core';
+export const MAIL_CAPABILITY = 'urn:ietf:params:jmap:mail';
+export const SUBMISSION_CAPABILITY = 'urn:ietf:params:jmap:submission';

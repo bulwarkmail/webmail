@@ -17,7 +17,7 @@ import {
   withNewOverrideDetails,
   withoutOverrideSeriesKeys,
 } from '../recurrence-instances';
-import { jmapError } from '../jmap/jmap-error';
+import { jmapError } from '../jmap/core/errors';
 
 // Shapes below mirror what Stalwart 0.16.19 returned for
 // CalendarEvent/query?expandRecurrences=true + CalendarEvent/get: the

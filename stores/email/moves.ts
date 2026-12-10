@@ -1,6 +1,6 @@
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { jmapErrorFailedIds } from "@/lib/jmap/jmap-error";
+import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { JMAPClient, SchedulingDeniedError } from '../jmap/client';
-import { jmapErrorProperties, jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 import { participantLimitOf } from '../calendar-participants';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient, submissionEnvelopeParameters } from '../jmap/client';
-import { isJmapSetError, jmapErrorType } from '../jmap/jmap-error';
+import { isJmapSetError, jmapErrorType } from '../jmap/core/errors';
 import { stalwartExactState, stalwartIntermediateState } from './helpers/stalwart-state';
 
 describe('submissionEnvelopeParameters', () => {

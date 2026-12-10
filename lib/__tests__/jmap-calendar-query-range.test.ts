@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorType } from '../jmap/core/errors';
 import { AUTO_TIME_ZONE, toLocalDateTime } from '../timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import {

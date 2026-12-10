@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient, RequestTimeoutError } from '../jmap/client';
-import { jmapErrorFailedIds } from '../jmap/jmap-error';
+import { jmapErrorFailedIds } from '../jmap/core/errors';
 
 // #956: Email/set failures were swallowed by the delete/move helpers because
 // request() only rejects on HTTP errors. Method-level errors and per-id
