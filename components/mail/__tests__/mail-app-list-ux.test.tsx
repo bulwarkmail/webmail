@@ -196,3 +196,17 @@ describe('the new folder dialogs', () => {
     expect(await screen.findByText(title)).toBeTruthy();
   });
 });
+
+describe('the search count line', () => {
+  it('counts the hits above the results', () => {
+    useEmailStore.setState({ searchQuery: 'm1' } as never);
+    render(<MailApp />);
+    expect(screen.getByText(/conversations_found/)).toBeTruthy();
+  });
+
+  it('stays away without hits, where the empty list already says so', () => {
+    useEmailStore.setState({ searchQuery: 'nothing', emails: [] } as never);
+    render(<MailApp />);
+    expect(screen.queryByText(/conversations_found|results_found|search_count/)).toBeNull();
+  });
+});

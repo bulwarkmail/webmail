@@ -7103,7 +7103,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
             )}
 
-            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && (
+            {/* No hits: the list's empty state already says so. */}
+            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
               <div className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">
                 <SearchResultCount emails={activeEmails} hasMore={activeHasMore} />
               </div>
