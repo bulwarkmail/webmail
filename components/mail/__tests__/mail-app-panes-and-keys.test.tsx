@@ -65,7 +65,7 @@ vi.mock('@/components/layout/sidebar', () => ({
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
-vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: () => null }));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: ({ title }: { title: string }) => <div data-testid="phone-title">{title}</div> }));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
 vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
@@ -194,6 +194,16 @@ describe('panes on a phone', () => {
     await press('Escape');
     expect(openId()).toBeNull();
     expect(pane()).toBe('list');
+  });
+});
+
+describe("the phone header's folder name", () => {
+  it('names a folder the list no longer has in the language of the page', async () => {
+    device.current = { isMobile: true, isCompact: false };
+    useEmailStore.setState({ selectedMailbox: 'gone' } as never);
+    render(<MailApp />);
+    await ready();
+    expect(screen.getByTestId('phone-title')).toHaveTextContent('sidebar.mailboxes.inbox');
   });
 });
 

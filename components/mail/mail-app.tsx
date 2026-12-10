@@ -3322,7 +3322,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         const mb = mailboxes.find(m => m.id === selectedMailbox);
         return mb
           ? localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))
-          : "Inbox";
+          : t('sidebar.mailboxes.inbox');
       })();
   // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
   // nor once its time has come and the server still lists it (mail-p3, p2-1).
