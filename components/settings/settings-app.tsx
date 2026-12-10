@@ -61,7 +61,8 @@ import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } f
 import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -277,12 +278,11 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const tDelegates = useTranslations('delegates');
   const tPalette = useTranslations('command_palette');
   const skeletonLabels = useSkeletonLabels();
-  const { client, isAuthenticated, logout, checkAuth, isLoading: authLoading } = useAuthStore();
+  const { client, isAuthenticated, logout } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const isEmbedded = useIsEmbedded();
   // Mountain View's desktop chrome: its top bar in place of the left rail.
   const mvShell = useMountainViewShell(isEmbedded);
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
   const { quota, isPushConnected } = useEmailStore();
   const { stalwartFeaturesEnabled, appName: configAppName } = useConfig();
   const appName = productName(configAppName);
@@ -474,19 +474,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     if (el) el.scrollTop = mobileListScrollTop.current;
   }, []);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
+  useAuthGate();
 
   // Listen for tab change events from child components (with legacy
   // migration). The detail is a tab id, or `{ tab, section }` to land on one
@@ -543,12 +531,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // leaks into the next visit or another session.
   useEffect(() => () => clearManagedAccount(), [clearManagedAccount]);
 
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading]);
 
   // Sync the mobile submenu view with browser history so the system back
   // button (or gesture) returns to the settings list before exiting /settings.

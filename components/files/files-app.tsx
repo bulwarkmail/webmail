@@ -6,7 +6,8 @@ import { canPickFolder, isPickerCancelled, pickFolder, type FolderHandle } from 
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useFilesSyncStore } from "@/stores/files-sync-store";
@@ -86,12 +87,11 @@ export function FilesApp({ linkSegments: routeSegments }: FilesAppProps = {}) {
   useDesktopWindowName(tSidebar("files"), { withAccount: true });
   const tDeepLink = useTranslations("deep_link");
   const filesEnabled = usePolicyStore((s) => s.isFeatureEnabled('filesEnabled'));
-  const { isAuthenticated, logout, checkAuth, isLoading: authLoading, client } = useAuthStore();
+  const { isAuthenticated, logout, client } = useAuthStore();
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const getClientForAccount = useAuthStore((s) => s.getClientForAccount);
   const accounts = useAccountStore((s) => s.accounts);
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
   const { quota: mailQuota, isPushConnected } = useEmailStore();
   // In the desktop app the engine keeps the storage Files counts against: the ring shows the
   // same numbers as Settings > Files on this computer and Explorer.
@@ -177,27 +177,7 @@ export function FilesApp({ linkSegments: routeSegments }: FilesAppProps = {}) {
   const wopiStatus = useWopiStatus(filesEnabled);
   const isOfficeEditable = useCallback((name: string) => canWopiOpen(wopiStatus, name), [wopiStatus]);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
-
-  // Redirect if not authenticated
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading]);
+  useAuthGate();
 
   // Initialize JMAP files client. In the Pro shell, all connected accounts
   // are surfaced as top-level folders at the root, so we *don't* auto-attach

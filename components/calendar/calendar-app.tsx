@@ -12,7 +12,8 @@ import {
 } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { isCalendarViewMode, type CalendarViewMode } from "@/stores/calendar-store";
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -263,8 +264,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const closeNarrowSidebar = useCallback(() => setNarrowSidebarOpen(false), []);
   useEffect(() => { if (!isNarrow) setNarrowSidebarOpen(false); }, [isNarrow]);
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const { client, isAuthenticated, logout, checkAuth, switchAccount, activeAccountId, isLoading: authLoading } = useAuthStore();
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
+  const { client, isAuthenticated, logout, switchAccount, activeAccountId, isLoading: authLoading } = useAuthStore();
   // A .ics opened from the OS (lib/launch-handoff.ts). The standard page that
   // renders while the Pro shell takes over leaves it for the Pro one. A demo
   // has no import.
@@ -452,25 +452,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
   }, [events, detailEvent]);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
+  const initialCheckDone = useAuthGate();
 
   useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    } else if (client && !calendarEnabled) {
+    // Signed out: the gate above goes to the login.
+    if (initialCheckDone && !isAuthenticated && !authLoading) return;
+    if (client && !calendarEnabled) {
       // Calendar disabled by admin policy - send the user back to mail.
       router.push("/");
     } else if (client && tasksSurface && !(enableCalendarTasks && tasksPolicyEnabled)) {

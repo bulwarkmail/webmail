@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Sidebar } from "@/components/layout/sidebar";
+import { useAuthGate } from "@/hooks/use-auth-gate";
 import { EmailList } from "@/components/email/email-list";
 import { MvComposeInline, MvComposeWindow } from "@/components/email/mv-compose-window";
 import { usePinnedPerSession } from "@/hooks/use-pinned-per-session";
@@ -438,7 +439,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
   const { dialogProps: promptDialogProps, prompt: promptDialog } = usePromptDialog();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   // A message that couldn't be fetched: the reader says so, with Retry (mail-p2-7).
   const [openFailure, setOpenFailure] = useQuietState<{ target: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>; offline: boolean } | null>(null);
@@ -524,11 +524,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [initialMailLoadDone, setInitialMailLoadDone] = useState(false);
   // Counts opens, so a slow fetch can tell it was overtaken (handleEmailSelect).
   const emailOpenSeqRef = useRef(0);
-  const { isAuthenticated, client, logout, checkAuth, switchAccount, activeAccountId, isLoading: authLoading, connectionLost, isRateLimited, rateLimitUntil } = useAuthStore(useShallow((state) => ({
+  const { isAuthenticated, client, logout, switchAccount, activeAccountId, isLoading: authLoading, connectionLost, isRateLimited, rateLimitUntil } = useAuthStore(useShallow((state) => ({
     isAuthenticated: state.isAuthenticated,
     client: state.client,
     logout: state.logout,
-    checkAuth: state.checkAuth,
     switchAccount: state.switchAccount,
     activeAccountId: state.activeAccountId,
     isLoading: state.isLoading,
@@ -1927,19 +1926,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
+  // Without a session so far, going to the login is a client-side
+  // navigation: reloading would download and start the whole app again just
+  // to show the form.
+  const router = useRouter();
+  const initialCheckDone = useAuthGate(() => {
+    saveRedirectAfterLogin();
+    if (canEnterLoginInPlace()) router.replace('/login');
+    else redirectToLogin();
+  });
 
   // Initialize plugins on mount (re-activates enabled plugins after refresh)
   // Also syncs server-managed plugins to the client; themes sync from
@@ -1962,17 +1957,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Redirect to login if not authenticated. Without a session so far this is
-  // a client-side navigation: reloading would download and start the whole
-  // app again just to show the form.
-  const router = useRouter();
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      if (canEnterLoginInPlace()) router.replace('/login');
-      else redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading, router]);
 
   // onBeforeCompose, in front of every way the composer opens. `open` runs
   // once plugins agreed (straight away when none listens); a plugin's

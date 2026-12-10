@@ -9,6 +9,7 @@ import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
 import { InlineAppView } from "@/components/layout/inline-app-view";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useAuthStore, redirectToLogin } from "@/stores/auth-store";
+import { useAuthGate } from "@/hooks/use-auth-gate";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
@@ -194,9 +195,6 @@ export default function ProHome() {
   const { isMobile, isDesktop } = useDeviceDetection();
   const router = useRouter();
 
-  const [initialCheckDone, setInitialCheckDone] = useState(
-    () => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client
-  );
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const {
     showAppsModal,
@@ -210,7 +208,6 @@ export default function ProHome() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const client = useAuthStore((s) => s.client);
   const logout = useAuthStore((s) => s.logout);
-  const checkAuth = useAuthStore((s) => s.checkAuth);
   const authLoading = useAuthStore((s) => s.isLoading);
   const quota = useEmailStore((s) => s.quota);
   const isPushConnected = useEmailStore((s) => s.isPushConnected);
@@ -232,23 +229,7 @@ export default function ProHome() {
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [bodyDropTarget, setBodyDropTarget] = useState<BodyDropTarget>(null);
 
-  // Auth bootstrap (mirrors standard page)
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
-
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading]);
+  const initialCheckDone = useAuthGate(redirectToLogin);
 
   useEffect(() => {
     if (!initialCheckDone || typeof window === "undefined") return;
