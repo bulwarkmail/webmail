@@ -7255,7 +7255,13 @@ exports[`JMAPClient requests, server mode errnodesc > submitEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -15196,7 +15202,13 @@ exports[`JMAPClient requests, server mode error > submitEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "EmailSubmission/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -87067,7 +87079,13 @@ exports[`JMAPClient requests, server mode seterror > submitEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "EmailSubmission/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 

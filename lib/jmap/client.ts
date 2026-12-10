@@ -8726,6 +8726,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       response = await submit();
     }
 
+    const refused = methodErrorOf(answerAt(response));
+    if (refused) throw jmapError(refused.description || refused.type || 'Failed to submit email', refused);
     const result = answerAt(response)?.[1];
     if (result?.notCreated?.['smime-submit']) {
       const err = result.notCreated['smime-submit'];
