@@ -153,6 +153,40 @@ function readStatePatch(
   };
 }
 
+/** The read-state requests in flight without `key`. */
+function withoutProcessing(state: EmailStore, key: string): Set<string> {
+  const next = new Set(state.processingReadStatus);
+  next.delete(key);
+  return next;
+}
+
+/**
+ * The list once one message is read (or unread): its rows, the open message
+ * and loaded conversation members; its folders' unread counters in the
+ * message's own account's list (#281) and its tags' badges, which follow the
+ * same delta; and in the unread cross view the row kept where it is (marking
+ * it unread again makes it match, so the retention goes). Nothing but the
+ * request in flight when the row is gone or already in that state.
+ */
+function readRowPatch(state: EmailStore, target: (email: Email) => boolean, emailId: string, read: boolean, processingKey: string): Partial<EmailStore> {
+  const processingReadStatus = withoutProcessing(state, processingKey);
+  const emailInState = state.emails.find(target);
+  if (!emailInState || (emailInState.keywords?.[KEYWORD_SEEN] ?? false) === read) return { processingReadStatus };
+  const delta = read ? -1 : 1;
+  return {
+    ...withRowKeywords(state, target, setKeyword(KEYWORD_SEEN, read)),
+    retainedInViewIds: updateRetainedForView(
+      state.retainedInViewIds,
+      retainingCrossView(state) === 'unread' ? (read ? 'add' : 'remove') : 'none',
+      emailId,
+    ),
+    ...applyMailboxCounterUpdate(state, emailInState, readCounts([emailInState], read, knownMessages(state))),
+    tagCounts: applyTagCountReadDelta(state.tagCounts, [{ keywords: emailInState.keywords, delta }]),
+    processingReadStatus,
+    threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, KEYWORD_SEEN, read),
+  };
+}
+
 export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsRead' | 'toggleStar' | 'markEmailKeyword' | 'setEmailKeywords' | 'patchEmailKeywords' | 'setEmailKeywordsLocal' | 'batchMarkAsRead' | 'batchSetTag' | 'batchSetStarred'> {
   return {
     markAsRead: async (client, emailId, read, emailKey, source): Promise<boolean> => {
@@ -191,11 +225,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         if (emailHooks.onBeforeEmailReadStateChange.size > 0
           && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds: [emailId], read }))) {
-          setHere((state) => {
-            const next = new Set(state.processingReadStatus);
-            next.delete(processingKey);
-            return { processingReadStatus: next };
-          });
+          setHere((state) => ({ processingReadStatus: withoutProcessing(state, processingKey) }));
           return false;
         }
 
@@ -205,64 +235,15 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         await actionClient.markAsRead(emailId, read, accountId);
 
-        // Update local state including mailbox counters
-        setHere((state) => {
-          // The rows that are the message in the list as it is now.
-          const target = context ? context.matcherFor(state) : isTarget;
-          // Remove from processing set
-          const newProcessingSet = new Set(state.processingReadStatus);
-          newProcessingSet.delete(processingKey);
-
-          // Only update counters if the state is actually changing
-          const emailInState = state.emails.find(target);
-          if (!emailInState) return { processingReadStatus: newProcessingSet };
-
-          const wasRead = emailInState.keywords?.[KEYWORD_SEEN] ?? false;
-          if (wasRead === read) {
-            return { processingReadStatus: newProcessingSet }; // State unchanged, skip counter update
-          }
-
-          // Adjust the unread counter on the folder(s) holding this email, in the
-          // email's *own* account's mailbox list (#281). -1 marking read, +1 unread.
-          const delta = read ? -1 : 1;
-          const mailboxPatch = applyMailboxCounterUpdate(state, emailInState, readCounts([emailInState], read, knownMessages(state)));
-
-          // In the unread cross view, a mail just marked read no longer matches the
-          // filter. Retain it so the row stays put (status + counter update only)
-          // rather than vanishing on the next push refresh; marking it unread again
-          // makes it match, so drop the retention.
-          const retainedInViewIds = updateRetainedForView(
-            state.retainedInViewIds,
-            retainingCrossView(state) === 'unread' ? (read ? 'add' : 'remove') : 'none',
-            emailId,
-          );
-
-          return {
-            ...withRowKeywords(state, target, setKeyword(KEYWORD_SEEN, read)),
-            retainedInViewIds,
-            ...mailboxPatch,
-            // Same delta, applied to every tag this email carries, so the sidebar
-            // tag badges track the folder counters instead of going stale.
-            tagCounts: applyTagCountReadDelta(state.tagCounts, [
-              { keywords: emailInState.keywords, delta },
-            ]),
-            processingReadStatus: newProcessingSet,
-            // Also update threadEmailsCache so expanded dropdowns reflect the change
-            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, KEYWORD_SEEN, read),
-          };
-        });
+        // The rows that are the message in the list as it is now.
+        setHere((state) => readRowPatch(state, context ? context.matcherFor(state) : isTarget, emailId, read, processingKey));
         void emailHooks.onEmailReadStateChange.emit({ emailIds: [emailId], read });
         refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
       } catch (error) {
-        // Remove from processing set on error
-        setHere((state) => {
-          const newProcessingSet = new Set(state.processingReadStatus);
-          newProcessingSet.delete(processingKey);
-          return {
-            processingReadStatus: newProcessingSet,
-            error: error instanceof Error ? error.message : "Failed to update email"
-          };
-        });
+        setHere((state) => ({
+          processingReadStatus: withoutProcessing(state, processingKey),
+          error: error instanceof Error ? error.message : "Failed to update email"
+        }));
         throw error;
       }
       return true;
