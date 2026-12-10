@@ -5172,7 +5172,6 @@
       "send_invitations": "Enviar invitaciones a los participantes",
       "status_summary": "{accepted} aceptado(s), {pending} pendiente(s)",
       "invited_by": "Invitación de {name}",
-      "respond_below": "Responde con los botones de abajo",
       "rsvp_label": "Tu respuesta",
       "cancel_notification": "Se notificará a los participantes de la cancelación",
       "you_organizer": "Eres el organizador",

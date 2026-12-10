@@ -5172,7 +5172,6 @@
       "send_invitations": "Katılımcılara davet gönder",
       "status_summary": "{accepted} kabul etti, {pending} bekliyor",
       "invited_by": "{name} tarafından davet",
-      "respond_below": "Aşağıdaki düğmeleri kullanarak yanıt verin",
       "rsvp_label": "Yanıtınız",
       "cancel_notification": "Katılımcılar iptal hakkında bilgilendirilecek",
       "you_organizer": "Siz organizatörsünüz",

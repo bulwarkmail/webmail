@@ -5172,7 +5172,6 @@
       "send_invitations": "Envia invitacions als participants",
       "status_summary": "{accepted} acceptats, {pending} pendents",
       "invited_by": "Invitació de {name}",
-      "respond_below": "Responeu utilitzant els botons de sota",
       "rsvp_label": "La vostra resposta",
       "cancel_notification": "S'informarà els participants de la cancel·lació",
       "you_organizer": "Sou l'organitzador",

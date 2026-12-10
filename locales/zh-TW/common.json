@@ -5172,7 +5172,6 @@
       "send_invitations": "向參與者傳送邀請",
       "status_summary": "{accepted} 已接受，{pending} 待處理",
       "invited_by": "來自 {name} 的邀請",
-      "respond_below": "使用下方按鈕回覆",
       "rsvp_label": "您的回覆",
       "cancel_notification": "參與者將收到取消通知",
       "you_organizer": "您是主辦人",

@@ -5172,7 +5172,6 @@
       "send_invitations": "Meghívók küldése a résztvevőknek",
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",
-      "respond_below": "Válaszolj az alábbi gombok segítségével",
       "rsvp_label": "Válaszod",
       "cancel_notification": "A résztvevők értesítést kapnak a lemondásról",
       "you_organizer": "Te vagy a szervező",

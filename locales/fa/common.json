@@ -5172,7 +5172,6 @@
       "send_invitations": "ارسال دعوت‌نامه به شرکت‌کنندگان",
       "status_summary": "{accepted} پذیرفته، {pending} در انتظار",
       "invited_by": "دعوت از طرف {name}",
-      "respond_below": "با دکمه‌های زیر پاسخ دهید",
       "rsvp_label": "پاسخ شما",
       "cancel_notification": "شرکت‌کنندگان از لغو مطلع خواهند شد",
       "you_organizer": "شما برگزارکننده هستید",

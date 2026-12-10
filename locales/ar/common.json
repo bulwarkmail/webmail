@@ -5172,7 +5172,6 @@
       "send_invitations": "إرسال الدعوات إلى المشاركين",
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",
-      "respond_below": "أجب باستخدام الأزرار أدناه",
       "rsvp_label": "ردّك",
       "cancel_notification": "سيتم إعلام المشاركين بالإلغاء",
       "you_organizer": "أنت المنظّم",

@@ -5172,7 +5172,6 @@
       "send_invitations": "Отправить приглашения участникам",
       "status_summary": "{accepted} принято, {pending} ожидает",
       "invited_by": "Приглашение от {name}",
-      "respond_below": "Ответьте с помощью кнопок ниже",
       "rsvp_label": "Ваш ответ",
       "cancel_notification": "Участники будут уведомлены об отмене",
       "you_organizer": "Вы являетесь организатором",

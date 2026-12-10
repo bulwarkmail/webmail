@@ -5171,7 +5171,6 @@
       "send_invitations": "Sūtīt uzaicinājumus dalībniekiem",
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",
-      "respond_below": "Atbildiet, izmantojot pogas zemāk",
       "rsvp_label": "Jūsu atbilde",
       "cancel_notification": "Dalībnieki tiks informēti par atcelšanu",
       "you_organizer": "Jūs esat organizators",

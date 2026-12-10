@@ -5172,7 +5172,6 @@
       "send_invitations": "참석자에게 초대장 보내기",
       "status_summary": "{accepted}명 수락, {pending}명 대기 중",
       "invited_by": "{name}님의 초대",
-      "respond_below": "아래 버튼을 눌러 응답해 주세요",
       "rsvp_label": "내 응답",
       "cancel_notification": "참석자들에게 취소 알림이 전송돼요",
       "you_organizer": "내가 주최자예요",

@@ -5172,7 +5172,6 @@
       "send_invitations": "Оролцогчдод урилга илгээх",
       "status_summary": "{accepted} зөвшөөрсөн, {pending} хүлээгдэж байна",
       "invited_by": "{name}",
-      "respond_below": "Доорх товчлууруудыг ашиглан хариу бичнэ үү",
       "rsvp_label": "Таны хариулт",
       "cancel_notification": "Оролцогчдод цуцлагдсан тухай мэдэгдэх болно",
       "you_organizer": "Та бол зохион байгуулагч",

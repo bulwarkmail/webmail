@@ -5172,7 +5172,6 @@
       "send_invitations": "Send invitasjoner til deltakerne",
       "status_summary": "{accepted} har godtatt, {pending} har ikke svart",
       "invited_by": "Invitasjon fra {name}",
-      "respond_below": "Bruk knappene nedenfor til å svare",
       "rsvp_label": "Ditt svar",
       "cancel_notification": "Deltakerne blir varslet om avlysningen",
       "you_organizer": "Du er arrangøren",

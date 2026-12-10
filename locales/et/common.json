@@ -5172,7 +5172,6 @@
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
-      "respond_below": "Vasta allolevate nuppudega",
       "rsvp_label": "Sinu vastus",
       "cancel_notification": "Osalejaid teavitatakse tühistamisest",
       "you_organizer": "Sina oled korraldaja",

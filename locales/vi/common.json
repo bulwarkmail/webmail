@@ -5184,7 +5184,6 @@
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",
-      "respond_below": "Trả lời bằng các nút bên dưới",
       "rsvp_label": "Phản hồi của bạn",
       "cancel_notification": "Người tham gia sẽ được thông báo về việc hủy bỏ",
       "you_organizer": "Bạn là người tổ chức",

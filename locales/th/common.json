@@ -4575,7 +4575,6 @@
       "send_invitations": "ส่งคำเชิญไปยังผู้เข้าร่วม",
       "status_summary": "ตอบรับแล้ว {accepted} คน, รอดำเนินการ {pending} คน",
       "invited_by": "คำเชิญจาก {name}",
-      "respond_below": "ตอบกลับโดยใช้ปุ่มด้านล่าง",
       "rsvp_label": "การตอบกลับของคุณ",
       "cancel_notification": "ผู้เข้าร่วมจะได้รับการแจ้งเตือนการยกเลิก",
       "you_organizer": "คุณเป็นผู้จัด",

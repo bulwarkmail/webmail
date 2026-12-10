@@ -5172,7 +5172,6 @@
       "send_invitations": "Einladungen an Teilnehmer senden",
       "status_summary": "{accepted} zugesagt, {pending} ausstehend",
       "invited_by": "Einladung von {name}",
-      "respond_below": "Antworten Sie mit den Schaltflächen unten",
       "rsvp_label": "Ihre Antwort",
       "cancel_notification": "Die Teilnehmer werden über die Absage benachrichtigt",
       "you_organizer": "Sie sind der Organisator",

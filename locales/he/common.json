@@ -5031,7 +5031,6 @@
       "send_invitations": "שלח הזמנות למשתתפים",
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",
-      "respond_below": "השב באמצעות הכפתורים למטה",
       "rsvp_label": "התגובה שלך",
       "cancel_notification": "המשתתפים יקבלו הודעה על הביטול",
       "you_organizer": "אתה המארגן",

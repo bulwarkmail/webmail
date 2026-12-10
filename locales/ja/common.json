@@ -5172,7 +5172,6 @@
       "send_invitations": "参加者に招待を送信",
       "status_summary": "{accepted}人承諾、{pending}人保留",
       "invited_by": "{name}からの招待",
-      "respond_below": "以下のボタンで返答してください",
       "rsvp_label": "あなたの返答",
       "cancel_notification": "キャンセルの通知が参加者に送信されます",
       "you_organizer": "あなたは主催者です",

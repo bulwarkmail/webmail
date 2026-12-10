@@ -5187,7 +5187,6 @@
       "send_invitations": "Skicka inbjudningar till deltagare",
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
-      "respond_below": "Svara med knapparna nedan",
       "rsvp_label": "Ditt svar",
       "cancel_notification": "Deltagarna aviseras om att händelsen ställs in",
       "you_organizer": "Du är organisatör",
