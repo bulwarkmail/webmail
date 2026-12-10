@@ -1,31 +1,28 @@
 import { recordJmapCall, reportJmapFailure } from "@/lib/error-reporting/client";
 import { getDesktopBridge } from '@/lib/desktop/bridge';
-import { throwIfSignatureRefused } from './signature-error';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
 import { desktopJmapBase, desktopJmapOrigin, isDesktopProxiedServer, withDesktopBlobType } from '@/lib/desktop/jmap-route';
-import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath,escapeMetadataPathSegment, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
+import { type BulwarkMetadataChange } from "./bulwark-metadata";
 import { downloadAllowed, saveBlobAs, type DownloadKind } from "@/lib/download-guard";
-import { generateUUID } from '@/lib/utils';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { PushSubscription } from "./core/push-subscriptions";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import type { ClientKind, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
-import { textFilter } from "./search-utils";
-import { batched } from "./core/request-limits";
-import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
-import { sanitizeDisplayName } from "@/lib/rfc5322-mailbox";
-import { PartialAccountsError } from "./partial-accounts";
-import { contactFromWire, contactToWire } from "./contact-wire";
-import { jmapError, type JmapErrorInfo } from "./core/errors";
-import { PrincipalsRequestError } from "./principals-error";
 import { type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
 import type { ShareKind } from "./share-rights";
-import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
+import { type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import type { ClientHost } from "./client-host";
+import { IdentitySteps } from "./identity-calls";
+import { PrincipalSteps } from "./principal-calls";
+import { AddressBookSteps } from "./address-books";
+import { ArchivedItemSteps } from "./archived-items";
+import { TeamNoteSteps } from "./team-notes";
+import { MetadataSteps } from "./metadata";
+import { ImipSteps } from "./imip-sending";
 import { MessageWriteSteps } from "./mail-writes";
 import { KeywordSteps } from "./mail-keywords";
 import { MailSearchSteps } from "./mail-search";
@@ -36,15 +33,9 @@ import { ShareSteps } from "./shares";
 import { CalendarSteps } from "./calendars";
 import { SubmissionSteps } from "./submission";
 import * as sieve from "./core/sieve";
-import * as identities from "./core/identities";
 import * as quota from "./core/quota";
-import * as principals from "./core/principals";
-import * as contacts from "./core/contacts";
-import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
-import { scopedId, scopedKeys } from "./scoped-ids";
-import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
-import { CONTACTS_CAPABILITY, type JmapMethodCall, type JmapSession } from "./core/protocol";
+import { type JmapSession } from "./core/protocol";
 import { answerAt, requireResult, resultOf } from "./core/calls";
 
 import { type FileNameRules } from "@/lib/file-name-rules";
@@ -56,22 +47,7 @@ import { IS_LITE_STALWART } from "@/lib/lite";
 import { toStorageQuota, type StorageQuota } from "@/lib/quota";
 import { type MessagePriority } from "@/lib/message-priority";
 import { type CalendarSetError } from "./calendar-wire";
-import { type SubmissionSendOptions, generateMessageId, sendMethodErrors } from "./email-submission";
-import { mailboxIdsReplacement } from "./mailbox-wire";
-import { icsDateLine, imipCalendar } from "./imip";
-
-
-
-// How Stalwart 1.0 words its refusal of Principal/query while the
-// administrator has directory queries off (jmap/src/principal/query.rs). A
-// role without the permission gets `forbidden` too, as "You are not
-// authorized to perform this action", so only the wording tells the two
-// apart; it picks the explanation shown, never what Bulwark does.
-const DIRECTORY_QUERIES_OFF = "The administrator has disabled directory queries.";
-
-/** RFC 9404; Blob/get needs it in `using`. */
-/** Identity/get read as refused: no identities. */
-const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state: '', list: [], notFound: [] };
+import { type SubmissionSendOptions } from "./email-submission";
 
 /**
  * How the core reaches the server from this app: the desktop shell's route
@@ -179,6 +155,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       fileUsing: () => this.files.fileUsing(),
       isLegacyFileNodeServer: (accountId) => this.files.isLegacyFileNodeServer(accountId),
       setShareWith: (method, accountId, id, principalId, rights, using, failure) => this.shares.setShareWith(method, accountId, id, principalId, rights, using, failure),
+      hideFolders: (accountId, ids) => this.mailboxes.hiddenFolders.add(accountId, ids),
     };
   }
 
@@ -207,9 +184,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   private readonly lists = new MailListSteps(this.host);
 
-  // Accounts whose server refused a blobId in ContactCard media although the
-  // capability suggested it takes one; see supportsContactBlobMedia.
-  private contactBlobMediaRejected = new Set<string>();
+  private readonly addressBooks = new AddressBookSteps(this.host);
+
   private readonly search = new MailSearchSteps(this.host);
 
   /** A client that answers from this device only, from a session kept with the offline data (#523). */
@@ -264,7 +240,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   private readonly mailboxes = new MailboxSteps(this.host);
-
 
   hiddenMailboxIds(accountId?: string): string[] {
     return this.mailboxes.hiddenMailboxIds(accountId);
@@ -451,8 +426,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.keywords.migrateKeyword(oldKeyword, newKeyword);
   }
 
-
-
   deleteEmail(emailId: string, accountId?: string): Promise<void> {
     return this.writes.deleteEmail(emailId, accountId);
   }
@@ -568,111 +541,36 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.lists.getThreadEmails(threadId, accountId, options);
   }
 
-  async getIdentities(): Promise<Identity[]> {
-    try {
-      const result = await identities.getIdentities(this.transport, this.accountId, { onError: 'empty', empty: NO_IDENTITIES });
-      // Stalwart may send an identity's name in RFC 5322 mailbox form,
-      // "Name <addr>"; re-sent as from.name it doubles the address.
-      return (result.list || []).map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
-    } catch (error) {
-      console.error('Failed to get identities:', error);
-      return [];
-    }
+  private readonly identitySteps = new IdentitySteps(this.host);
+
+  getIdentities(): Promise<Identity[]> {
+    return this.identitySteps.getIdentities();
   }
 
-  async createIdentity(
-    name: string,
-    email: string,
-    replyTo?: EmailAddress[] | null,
-    bcc?: EmailAddress[] | null,
-    textSignature?: string | null,
-    htmlSignature?: string | null
-  ): Promise<Identity> {
-    // The signatures are String (default ""), so null is not a valid value in
-    // a create. Leave blank ones out and let the server apply the default.
-    // replyTo and bcc are nullable, so null is fine there.
-    const create: Record<string, unknown> = { name, email, replyTo, bcc };
-    if (textSignature != null) create.textSignature = textSignature;
-    if (htmlSignature != null) create.htmlSignature = htmlSignature;
-
-    const unexpected = "Failed to create identity: Server response was unexpected. Check server logs.";
-    const result = await identities.setIdentities(this.transport, this.accountId, { create: { "new-identity": create } }, { onError: 'throw', message: unexpected });
-    if (result.notCreated?.["new-identity"]) {
-      const error = result.notCreated["new-identity"];
-      throwIfSignatureRefused(error);
-      if (error.type === "forbidden") {
-        throw new Error("You are not authorized to send from this email address");
-      }
-      throw new Error(error.description || "Failed to create identity");
-    }
-
-    const createdId = result.created?.["new-identity"]?.id;
-    if (createdId) {
-      const all = await this.getIdentities();
-      const identity = all.find(i => i.id === createdId);
-      if (identity) return identity;
-    }
-    throw new Error(unexpected);
+  createIdentity(name: string, email: string, replyTo?: EmailAddress[] | null, bcc?: EmailAddress[] | null, textSignature?: string | null, htmlSignature?: string | null): Promise<Identity> {
+    return this.identitySteps.createIdentity(name, email, replyTo, bcc, textSignature, htmlSignature);
   }
 
-  async updateIdentity(
-    identityId: string,
-    updates: {
+  updateIdentity(identityId: string, updates: {
       name?: string | null;
       replyTo?: EmailAddress[] | null;
       bcc?: EmailAddress[] | null;
       textSignature?: string | null;
       htmlSignature?: string | null;
-    }
-  ): Promise<void> {
-    const result = await identities.setIdentities(this.transport, this.accountId, { update: { [identityId]: updates } }, {
-      onError: 'throw', message: "Failed to update identity: Server response was unexpected. Check server logs.",
-    });
-    if (result.notUpdated?.[identityId]) {
-      const error = result.notUpdated[identityId];
-      throwIfSignatureRefused(error);
-      if (error.type === "notFound") {
-        throw new Error("Identity not found (may have been deleted)");
-      }
-      if (error.type === "forbidden") {
-        throw new Error("You are not authorized to modify this identity");
-      }
-      throw new Error(error.description || "Failed to update identity");
-    }
+    }): Promise<void> {
+    return this.identitySteps.updateIdentity(identityId, updates);
   }
 
-  async deleteIdentity(identityId: string): Promise<void> {
-    const result = await identities.setIdentities(this.transport, this.accountId, { destroy: [identityId] }, {
-      onError: 'throw', message: "Failed to delete identity: Server response was unexpected. Check server logs.",
-    });
-    if (result.notDestroyed?.[identityId]) {
-      const error = result.notDestroyed[identityId];
-      if (error.type === "forbidden") {
-        throw new Error("This identity cannot be deleted");
-      }
-      if (error.type === "notFound") {
-        throw new Error("Identity not found (may already be deleted)");
-      }
-      throw new Error(error.description || "Failed to delete identity");
-    }
+  deleteIdentity(identityId: string): Promise<void> {
+    return this.identitySteps.deleteIdentity(identityId);
   }
 
-  async getVacationResponse(accountId?: string): Promise<VacationResponse> {
-    const result = await identities.getVacationResponse(this.transport, accountId || this.accountId, {
-      onError: 'throw', message: "Failed to fetch vacation response: unexpected server response",
-    });
-    const list = result.list || [];
-    return list.length > 0 ? list[0] : { ...identities.VACATION_RESPONSE_UNSET };
+  getVacationResponse(accountId?: string): Promise<VacationResponse> {
+    return this.identitySteps.getVacationResponse(accountId);
   }
 
-  async setVacationResponse(updates: Partial<VacationResponse>, accountId?: string): Promise<void> {
-    const result = await identities.setVacationResponse(this.transport, accountId || this.accountId, updates, {
-      onError: 'throw', message: "Failed to update vacation response",
-    });
-    if (result.notUpdated?.["singleton"]) {
-      const error = result.notUpdated["singleton"];
-      throw new Error(error.description || "Failed to update vacation response");
-    }
+  setVacationResponse(updates: Partial<VacationResponse>, accountId?: string): Promise<void> {
+    return this.identitySteps.setVacationResponse(updates, accountId);
   }
 
   createDraft(to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, fromName?: string, htmlBody?: string, inReplyTo?: string[], references?: string[], options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] }): Promise<string> {
@@ -683,6 +581,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.submission.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, attachments, inReplyTo, references, delayedUntil, envelopeMailFrom, options);
   }
 
+  private readonly imipSteps = new ImipSteps(this.host);
+
   /**
    * Send an iMIP (RFC 6047) REPLY email to the organizer after an RSVP.
    *
@@ -690,7 +590,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * CalendarEvent/set RSVP patch, the server sends the iTIP REPLY itself -
    * calling this in addition produces duplicate reply emails.
    */
-  async sendImipReply(opts: {
+  sendImipReply(opts: {
     organizerEmail: string;
     organizerName?: string;
     attendeeEmail: string;
@@ -705,156 +605,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     status: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED';
     identityId?: string;
   }): Promise<void> {
-    if (!opts.uid) {
-      debug.warn('calendar', '[iMIP] sendImipReply aborted: missing UID');
-      return;
-    }
-    const mailboxes = await this.imipMailboxes();
-    const identityId = opts.identityId || await this.imipIdentityId(opts.attendeeEmail);
-
-    // iCalendar REPLY (RFC 5546 §3.2.3)
-    const body: string[] = [];
-    if (opts.dtStart) body.push(icsDateLine('DTSTART', opts.dtStart, opts.isAllDay, opts.timeZone));
-    if (opts.dtEnd) body.push(icsDateLine('DTEND', opts.dtEnd, opts.isAllDay, opts.timeZone));
-    if (opts.summary) body.push(`SUMMARY:${escapeIcsText(opts.summary)}`);
-    if (opts.sequence != null) body.push(`SEQUENCE:${opts.sequence}`);
-    const orgCn = opts.organizerName ? `;CN=${icsParamValue(opts.organizerName)}` : '';
-    body.push(`ORGANIZER${orgCn}:mailto:${opts.organizerEmail}`);
-    const attCn = opts.attendeeName ? `;CN=${icsParamValue(opts.attendeeName)}` : '';
-    body.push(`ATTENDEE;PARTSTAT=${opts.status}${attCn}:mailto:${opts.attendeeEmail}`);
-    const ics = imipCalendar('REPLY', opts.uid, body);
-    debug.log('calendar', '[iMIP] Generated ICS:\n' + ics);
-
-    const statusLabels: Record<string, string> = {
-      ACCEPTED: 'Accepted',
-      TENTATIVE: 'Tentative',
-      DECLINED: 'Declined',
-    };
-    const statusLabel = statusLabels[opts.status] || opts.status;
-    debug.log('calendar', '[iMIP] identityId:', identityId);
-
-    await this.sendImipMessage({
-      kind: 'reply',
-      emailId: `imip-reply-${Date.now()}`,
-      from: { name: opts.attendeeName || undefined, email: opts.attendeeEmail },
-      to: [{ name: opts.organizerName || undefined, email: opts.organizerEmail }],
-      subject: `${statusLabel}: ${opts.summary || 'Event'}`,
-      text: `${opts.attendeeName || opts.attendeeEmail} has ${statusLabel.toLowerCase()} the invitation to: ${opts.summary || 'Event'}`,
-      method: 'REPLY',
-      fileName: 'reply.ics',
-      ics,
-      identityId,
-      mailboxes,
-    });
-    debug.log('calendar', '[iMIP] sendImipReply completed successfully');
-  }
-
-  /** Sent and Drafts of the primary account, where an iMIP message is filed. */
-  private async imipMailboxes(): Promise<{ sent: Mailbox; drafts: Mailbox }> {
-    const mailboxes = await this.getMailboxes();
-    const sent = mailboxes.find(mb => mb.role === 'sent');
-    if (!sent) {
-      throw new Error('No sent mailbox found');
-    }
-    const drafts = mailboxes.find(mb => mb.role === 'drafts');
-    if (!drafts) {
-      throw new Error('No drafts mailbox found');
-    }
-    return { sent, drafts };
-  }
-
-  /** The identity with the address `email`, else the first one, else the account id. */
-  private async imipIdentityId(email: string): Promise<string> {
-    const identityResponse = await this.request([
-      ["Identity/get", { accountId: this.accountId }, "0"]
-    ]);
-    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
-    if (!identityResult) return this.accountId;
-    const identities = (identityResult.list || []) as { id: string; email: string }[];
-    const match = identities.find((id) => id.email === email);
-    return match?.id || identities[0]?.id || this.accountId;
-  }
-
-  /**
-   * Sends an iMIP message (RFC 6047): a text part and the iCalendar object,
-   * saved in Drafts and filed in Sent once submitted.
-   */
-  private async sendImipMessage(message: {
-    kind: 'reply' | 'invitation' | 'cancellation';
-    emailId: string;
-    from: { name?: string; email: string };
-    to: Array<{ name?: string; email: string }>;
-    subject: string;
-    text: string;
-    method: 'REQUEST' | 'CANCEL' | 'REPLY';
-    fileName: string;
-    ics: string;
-    identityId: string;
-    mailboxes: { sent: Mailbox; drafts: Mailbox };
-  }): Promise<void> {
-    const emailCreate: Record<string, unknown> = {
-      from: [message.from],
-      to: message.to,
-      subject: message.subject,
-      messageId: [generateMessageId(message.from.email)],
-      keywords: { [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
-      mailboxIds: { [message.mailboxes.drafts.id]: true },
-      bodyStructure: {
-        // RFC 6047 §3 requires multipart/mixed when a text/calendar part is present.
-        // Using multipart/alternative causes most clients to ignore the iTIP method.
-        // @see https://www.rfc-editor.org/rfc/rfc6047#section-3
-        // @see https://devguide.calconnect.org/iMIP/iMIPBest-Practices/
-        // Note: Gmail-to-Gmail events use Google's internal scheduling API, not iMIP.
-        // This fix targets non-Gmail organizers and external CalDAV servers.
-        type: 'multipart/mixed',
-        subParts: [
-          { partId: 'text', type: 'text/plain' },
-          { partId: 'cal', type: `text/calendar; method=${message.method}; charset=UTF-8`, disposition: 'inline', name: message.fileName },
-        ],
-      },
-      bodyValues: {
-        text: { value: message.text },
-        cal: { value: message.ics },
-      },
-    };
-
-    const methodCalls: JmapMethodCall[] = [
-      ["Email/set", {
-        accountId: this.accountId,
-        create: { [message.emailId]: emailCreate },
-      }, "0"],
-      ["EmailSubmission/set", {
-        accountId: this.submission.getSubmissionAccountId(),
-        create: { "sub-1": { emailId: `#${message.emailId}`, identityId: message.identityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(message.mailboxes.sent.id),
-            [keywordPointer(KEYWORD_DRAFT)]: null,
-          },
-        },
-      }, "1"],
-    ];
-
-    debug.log('calendar', '[iMIP] Sending JMAP request with', methodCalls.length, 'method calls');
-    debug.log('calendar', '[iMIP] Email create payload:', JSON.stringify(emailCreate, null, 2));
-
-    const response = await this.request(methodCalls);
-
-    debug.log('calendar', '[iMIP] JMAP response:', JSON.stringify(response.methodResponses, null, 2));
-
-    const { failure } = sendMethodErrors(response.methodResponses);
-    if (failure) {
-      debug.error('[iMIP] method error:', failure);
-      throw new Error(failure.description || `iMIP ${message.kind} failed: ${failure.type}`);
-    }
-
-    for (const [, result] of response.methodResponses ?? []) {
-      const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
-      if (firstError) {
-        debug.error('[iMIP] create error:', JSON.stringify(result.notCreated, null, 2));
-        throw new Error(firstError.description || firstError.type || `Failed to send iMIP ${message.kind}`);
-      }
-    }
+    return this.imipSteps.sendImipReply(opts);
   }
 
   /**
@@ -866,8 +617,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * a minimal snapshot (no RRULE/VTIMEZONE), so server-side scheduling should
    * always be preferred.
    */
-  async sendImipInvitation(event: CalendarEvent): Promise<void> {
-    await this.sendImipForEvent(event, 'invitation');
+  sendImipInvitation(event: CalendarEvent): Promise<void> {
+    return this.imipSteps.sendImipInvitation(event);
   }
 
   /**
@@ -877,89 +628,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * CalendarEvent/set destroy, the server sends the iTIP CANCEL itself -
    * calling this in addition produces duplicate cancellation emails.
    */
-  async sendImipCancellation(event: CalendarEvent): Promise<void> {
-    await this.sendImipForEvent(event, 'cancellation');
-  }
-
-  /** The iMIP REQUEST or CANCEL of an event the user organises, to every attendee. */
-  private async sendImipForEvent(event: CalendarEvent, kind: 'invitation' | 'cancellation'): Promise<void> {
-    const cancel = kind === 'cancellation';
-    const caller = cancel ? 'sendImipCancellation' : 'sendImipInvitation';
-    if (!event.participants) return;
-    if (!event.uid) {
-      debug.warn('calendar', `[iMIP] ${caller} aborted: event has no UID`, { eventId: event.id });
-      return;
-    }
-    if (cancel && event.status && event.status !== 'cancelled') {
-      debug.warn('calendar', 'sendImipCancellation called on non-cancelled event, status:', event.status);
-    }
-
-    const mailboxes = await this.imipMailboxes();
-
-    const organizerEntry = Object.values(event.participants).find(p => p.roles?.owner);
-    const organizerEmail = organizerEntry?.email || organizerEntry?.sendTo?.imip?.replace('mailto:', '') || this.username;
-    const organizerName = organizerEntry?.name || '';
-    const identityId = await this.imipIdentityId(organizerEmail);
-
-    const attendees = Object.values(event.participants).filter(p => !p.roles?.owner);
-    if (attendees.length === 0) return;
-
-    const body: string[] = [];
-    if (cancel) body.push('STATUS:CANCELLED');
-    if (event.start) body.push(icsDateLine('DTSTART', event.start, event.showWithoutTime, event.timeZone));
-    // Prefer DURATION over DTEND (RFC 5545 §3.6.1): DTSTART above is a local
-    // date-time (optionally with TZID) while event.utcEnd is a UTC instant -
-    // emitting both mixed reference frames, and paired a floating DTSTART
-    // with a UTC DTEND for events without a timezone.
-    if (!cancel && event.duration) {
-      body.push(`DURATION:${event.duration}`);
-    } else if (!cancel && event.utcEnd) {
-      body.push(icsDateLine('DTEND', event.utcEnd, event.showWithoutTime, event.timeZone));
-    }
-    if (event.title) body.push(`SUMMARY:${escapeIcsText(event.title)}`);
-    if (!cancel && event.description) body.push(`DESCRIPTION:${escapeIcsText(event.description)}`);
-    if (event.sequence != null) body.push(`SEQUENCE:${event.sequence}`);
-    if (!cancel && event.status) body.push(`STATUS:${event.status.toUpperCase()}`);
-
-    const orgCn = organizerName ? `;CN=${icsParamValue(organizerName)}` : '';
-    body.push(`ORGANIZER${orgCn}:mailto:${organizerEmail}`);
-
-    for (const attendee of attendees) {
-      const email = attendee.email || attendee.sendTo?.imip?.replace('mailto:', '');
-      if (!email) continue;
-      const cn = attendee.name ? `;CN=${icsParamValue(attendee.name)}` : '';
-      if (cancel) {
-        body.push(`ATTENDEE${cn}:mailto:${email}`);
-        continue;
-      }
-      const partstat = attendee.participationStatus
-        ? `;PARTSTAT=${attendee.participationStatus.toUpperCase()}`
-        : ';PARTSTAT=NEEDS-ACTION';
-      const rsvp = attendee.expectReply ? ';RSVP=TRUE' : '';
-      body.push(`ATTENDEE${cn}${partstat}${rsvp}:mailto:${email}`);
-    }
-    const method = cancel ? 'CANCEL' : 'REQUEST';
-    const ics = imipCalendar(method, event.uid, body);
-
-    const toAddresses = attendees
-      .map(a => ({ name: a.name || undefined, email: a.email || a.sendTo?.imip?.replace('mailto:', '') || '' }))
-      .filter(a => a.email);
-    if (toAddresses.length === 0) return;
-
-    const title = event.title || 'Event';
-    await this.sendImipMessage({
-      kind,
-      emailId: `${cancel ? 'imip-cancel' : 'imip-invite'}-${Date.now()}`,
-      from: { name: organizerName || undefined, email: organizerEmail },
-      to: toAddresses,
-      subject: cancel ? `Cancelled: ${title}` : `Invitation: ${title}`,
-      text: cancel ? `The event "${title}" has been cancelled.` : `You have been invited to: ${title}`,
-      method,
-      fileName: cancel ? 'cancel.ics' : 'invite.ics',
-      ics,
-      identityId,
-      mailboxes,
-    });
+  sendImipCancellation(event: CalendarEvent): Promise<void> {
+    return this.imipSteps.sendImipCancellation(event);
   }
 
   /**
@@ -1175,10 +845,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * at runtime (rejectContactBlobMedia) wins for the rest of the session.
    */
   supportsContactBlobMedia(accountId?: string): boolean {
-    const id = accountId || this.getContactsAccountId();
-    if (this.contactBlobMediaRejected.has(id)) return false;
-    const blob = this.getAccountCapability("urn:ietf:params:jmap:blob", id) as { supportedTypeNames?: unknown } | undefined;
-    return Array.isArray(blob?.supportedTypeNames) && blob.supportedTypeNames.includes("ContactCard");
+    return this.addressBooks.supportsContactBlobMedia(accountId);
   }
 
   /**
@@ -1193,107 +860,27 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   rejectContactBlobMedia(accountId?: string): void {
-    this.contactBlobMediaRejected.add(accountId || this.getContactsAccountId());
+    return this.addressBooks.rejectContactBlobMedia(accountId);
   }
 
-  private getContactCapableAccountIds(): string[] {
-    return this.capableAccountIds(CONTACTS_CAPABILITY, this.getContactsAccountId());
-  }
-
-  async getAddressBooks(options?: { throwOnError?: boolean }): Promise<AddressBook[]> {
-    try {
-      const result = await contacts.getAddressBooks(this.transport, this.getContactsAccountId(), {
-        onError: 'throw', message: "AddressBook/get failed", serverReason: true,
-      });
-      return (result.list || []) as AddressBook[];
-    } catch (error) {
-      console.error('Failed to get address books:', error);
-      // Callers that would treat an empty list as "nothing exists yet" must be
-      // able to tell a real empty account from a failed fetch (#730).
-      if (options?.throwOnError) throw error;
-      return [];
-    }
+  getAddressBooks(options?: { throwOnError?: boolean }): Promise<AddressBook[]> {
+    return this.addressBooks.getAddressBooks(options);
   }
 
   /**
    * Throws PartialAccountsError when an account couldn't answer, with what the
    * others gave, so a failure doesn't read as that account having no books.
    */
-  async getAllAddressBooks(): Promise<AddressBook[]> {
-    const failed: string[] = [];
-    let failure: unknown;
-    const allBooks: AddressBook[] = [];
-    const primaryId = this.getContactsAccountId();
-    try {
-      const accountIds = this.getContactCapableAccountIds();
-
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.accounts[accountId];
-
-        try {
-          // A refusal fails this account; no answer at all lists nothing for it.
-          const result = await contacts.getAddressBooks(this.transport, accountId, {
-            onError: 'throw', message: "AddressBook/get failed", serverReason: true, ifUnanswered: null,
-          });
-          if (result) {
-            const books = ((result.list || []) as AddressBook[]).map((book) => ({
-              ...book,
-              id: isPrimary ? book.id : scopedId(accountId, book.id),
-              originalId: book.id,
-              accountId,
-              accountName: account?.name || (isPrimary ? this.username : accountId),
-              isShared: !isPrimary,
-            }));
-            allBooks.push(...books);
-          }
-        } catch (error) {
-          console.error(`Failed to fetch address books for account ${accountId}:`, error);
-          failed.push(accountId);
-          failure ??= error;
-        }
-      }
-
-      if (failed.length === 0) return allBooks;
-    } catch (error) {
-      console.error('Failed to fetch all address books:', error);
-      return this.getAddressBooks();
-    }
-    throw new PartialAccountsError(allBooks, failed, primaryId, failure);
+  getAllAddressBooks(): Promise<AddressBook[]> {
+    return this.addressBooks.getAllAddressBooks();
   }
 
-  async createAddressBook(name: string): Promise<AddressBook> {
-    const result = await contacts.setAddressBooks(this.transport, this.getContactsAccountId(), {
-      create: { "new-book": { name } },
-    }, { onError: 'throw', message: "Failed to create address book" });
-    const created = result.created?.["new-book"];
-    if (created) {
-      // The server answers a create with the id and what it set by itself.
-      return { id: created.id, name, ...(created as unknown as Record<string, unknown>) } as AddressBook;
-    }
-    const err = result.notCreated?.["new-book"];
-    throw new Error(err?.description || "Failed to create address book");
+  createAddressBook(name: string): Promise<AddressBook> {
+    return this.addressBooks.createAddressBook(name);
   }
 
-  async updateAddressBook(addressBookId: string, updates: Partial<AddressBook>, targetAccountId?: string): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    // Only forward server-settable properties. `isDefault` is deliberately not
-    // among them: it is read-only in AddressBook/set and including it fails the
-    // whole update with invalidProperties - use setDefaultAddressBook instead.
-    const { name, description, sortOrder, color } = updates as Record<string, unknown>;
-    const patch: Record<string, unknown> = {};
-    if (name !== undefined) patch.name = name;
-    if (description !== undefined) patch.description = description;
-    if (sortOrder !== undefined) patch.sortOrder = sortOrder;
-    if (color !== undefined) patch.color = color;
-
-    const result = await contacts.setAddressBooks(this.transport, accountId, {
-      update: { [addressBookId]: patch },
-    }, { onError: 'throw', message: "Failed to update address book" });
-    if (result.notUpdated?.[addressBookId]) {
-      const error = result.notUpdated[addressBookId];
-      throw new Error(error.description || "Failed to update address book");
-    }
+  updateAddressBook(addressBookId: string, updates: Partial<AddressBook>, targetAccountId?: string): Promise<void> {
+    return this.addressBooks.updateAddressBook(addressBookId, updates, targetAccountId);
   }
 
   /**
@@ -1301,9 +888,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * AddressBook/set - the default is changed via the `onSuccessSetIsDefault`
    * request argument instead (same shape as Calendar/set).
    */
-  async setDefaultAddressBook(addressBookId: string, targetAccountId?: string): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    await this.setDefaultIn("AddressBook/set", accountId, addressBookId, contacts.contactsUsing(this.transport), "Failed to set default address book");
+  setDefaultAddressBook(addressBookId: string, targetAccountId?: string): Promise<void> {
+    return this.addressBooks.setDefaultAddressBook(addressBookId, targetAccountId);
   }
 
   /**
@@ -1317,23 +903,11 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     requireResult(response, method, failure);
   }
 
-  async deleteAddressBook(
-    addressBookId: string,
-    targetAccountId?: string,
-    options?: { removeContents?: boolean },
-  ): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    // Without onDestroyRemoveContents a book that still holds cards is
-    // refused with `addressBookHasContents` (RFC 9610 §2.3).
-    const result = await contacts.setAddressBooks(this.transport, accountId, {
-      destroy: [addressBookId],
-      ...(options?.removeContents ? { onDestroyRemoveContents: true } : {}),
-    }, { onError: 'throw', message: "Failed to delete address book", serverReason: true, ifUnanswered: null });
-    if (result?.notDestroyed?.[addressBookId]) {
-      const err = result.notDestroyed[addressBookId];
-      throw new Error(err.description || "Failed to delete address book");
-    }
+  deleteAddressBook(addressBookId: string, targetAccountId?: string, options?: { removeContents?: boolean }): Promise<void> {
+    return this.addressBooks.deleteAddressBook(addressBookId, targetAccountId, options);
   }
+
+  private readonly principalSteps = new PrincipalSteps(this.host);
 
   // ── Sharing (RFC 9670) ──────────────────────────────────────────────────────
 
@@ -1352,86 +926,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * ids still returns: on 1.0 the principals the user knows, on 0.16
    * everyone, unless the role may not read principals either.
    */
-  async listPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<PrincipalListing> {
-    if (!this.supportsPrincipals()) return { principals: [], status: "ok" };
-    const accountId = targetAccountId || this.accountId;
-    const pageSize = this.getMaxObjectsInGet();
-    const MAX_PRINCIPALS = 20000;
-    const all: Principal[] = [];
-    try {
-      for (let position = 0; position < MAX_PRINCIPALS;) {
-        const page = await this.queryPrincipals(accountId, { position, limit: pageSize });
-        if (!page.ok) {
-          const { error } = page;
-          if (options?.throwOnError) throw new PrincipalsRequestError(error?.type ?? null, error?.description);
-          if (page.forbidden) {
-            return {
-              principals: await this.getKnownPrincipals(accountId),
-              status: "restricted",
-              ...(page.directoryQueriesOff ? { directoryQueriesOff: true } : {}),
-            };
-          }
-          console.error("Failed to fetch principals:", error);
-          return { principals: all, status: "error" };
-        }
-        const { ids, list } = page;
-        all.push(...list);
-        if (ids.length < pageSize) break;
-        position += ids.length;
-      }
-      return { principals: all, status: "ok" };
-    } catch (error) {
-      if (options?.throwOnError) {
-        throw error instanceof PrincipalsRequestError
-          ? error
-          : new PrincipalsRequestError(null, error instanceof Error ? error.message : undefined);
-      }
-      console.error("Failed to fetch principals:", error);
-      return { principals: all, status: "error" };
-    }
-  }
-
-  /**
-   * One Principal/query with the matching Principal/get, as listPrincipals
-   * and findPrincipalByEmail send it. When the query is refused the chained
-   * get fails with `invalidResultReference`, so only the query's own error
-   * says why: `forbidden`, and `directoryQueriesOff` when Stalwart 1.0 says
-   * the administrator turned directory queries off.
-   */
-  private async queryPrincipals(
-    accountId: string,
-    args: { filter?: Record<string, unknown>; position?: number; limit: number },
-  ): Promise<
-    | { ok: true; ids: string[]; list: Principal[] }
-    | { ok: false; forbidden: boolean; directoryQueriesOff: boolean; error: JmapErrorInfo | undefined }
-  > {
-    const page = await principals.queryPrincipals(this.transport, accountId, args);
-    if (!page.ok) {
-      const { error } = page;
-      return { ok: false, forbidden: error?.type === "forbidden", directoryQueriesOff: error?.description === DIRECTORY_QUERIES_OFF, error };
-    }
-    return { ok: true, ids: page.ids, list: page.list.map((p) => ({ ...p, accountId })) };
+  listPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<PrincipalListing> {
+    return this.principalSteps.listPrincipals(targetAccountId, options);
   }
 
   /** The principals of {@link listPrincipals}, without the status. */
-  async getPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<Principal[]> {
-    return (await this.listPrincipals(targetAccountId, options)).principals;
-  }
-
-  /**
-   * Principal/get without ids. When the directory can't be listed, Stalwart
-   * 1.0 still returns the principals the user already knows: their own
-   * account, their groups and the accounts that shared something with them.
-   * Empty when that is refused too.
-   */
-  private async getKnownPrincipals(accountId: string): Promise<Principal[]> {
-    try {
-      const result = await principals.getPrincipals(this.transport, accountId, null, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
-      return (result?.list ?? []).map((p) => ({ ...p, accountId }));
-    } catch (error) {
-      console.error("Failed to fetch principals:", error);
-      return [];
-    }
+  getPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<Principal[]> {
+    return this.principalSteps.getPrincipals(targetAccountId, options);
   }
 
   // ── CalendarEventNotification (draft-ietf-jmap-calendars §7) ───
@@ -1467,10 +968,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   // ── Principal/getAvailability (free/busy) ──────────────────────
 
-
   /** Whether the server can answer free/busy queries for its principals. */
   supportsAvailability(): boolean {
-    return this.supportsPrincipals() && this.hasCapability(principals.PRINCIPALS_AVAILABILITY_CAPABILITY);
+    return this.principalSteps.supportsAvailability();
   }
 
   /**
@@ -1482,19 +982,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * empty, which means go ahead. A `forbidden` answer here (a role without
    * the principal permissions) means no as well; other failures throw.
    */
-  async mayGetAvailability(): Promise<boolean> {
-    if (!this.supportsAvailability()) return false;
-    const principalsCapability = this.getAccountCapability("urn:ietf:params:jmap:principals") as
-      { currentUserPrincipalId?: string | null } | undefined;
-    const ownId = principalsCapability?.currentUserPrincipalId || this.accountId;
-    const outcome = await principals.readPrincipal(this.transport, this.accountId, ownId, ["id", "capabilities"]);
-    if ('refused' in outcome) {
-      const error = outcome.refused;
-      if (error?.type === "forbidden") return false;
-      throw jmapError(error?.description || "Failed to read the user's principal", error);
-    }
-    const calendars = outcome.principal?.capabilities?.["urn:ietf:params:jmap:calendars"] as { mayGetAvailability?: boolean } | undefined;
-    return calendars?.mayGetAvailability !== false;
+  mayGetAvailability(): Promise<boolean> {
+    return this.principalSteps.mayGetAvailability();
   }
 
   /**
@@ -1503,19 +992,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * the user can access even with directory queries off. Null when the
    * server has no principals or refuses.
    */
-  async getPrincipalTypes(ids: string[]): Promise<Record<string, string> | null> {
-    if (!this.supportsPrincipals() || ids.length === 0) return ids.length === 0 ? {} : null;
-    try {
-      const result = await principals.getPrincipals(this.transport, this.accountId, ids, ["id", "type"], { onError: 'empty', empty: null });
-      if (!result) return null;
-      const types: Record<string, string> = {};
-      for (const principal of result.list ?? []) {
-        if (principal.id && typeof principal.type === "string") types[principal.id] = principal.type;
-      }
-      return types;
-    } catch {
-      return null;
-    }
+  getPrincipalTypes(ids: string[]): Promise<Record<string, string> | null> {
+    return this.principalSteps.getPrincipalTypes(ids);
   }
 
   /**
@@ -1524,66 +1002,24 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * accounts the user can access even with directory queries off. A failed
    * request gives an empty answer.
    */
-  async getAccountOwners(ids: string[]): Promise<Record<string, Principal>> {
-    if (!this.supportsPrincipals() || ids.length === 0) return {};
-    try {
-      const result = await principals.getPrincipals(this.transport, this.accountId, ids, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
-      const owners: Record<string, Principal> = {};
-      for (const principal of result?.list ?? []) {
-        if (principal.id) owners[principal.id] = principal;
-      }
-      return owners;
-    } catch {
-      return {};
-    }
+  getAccountOwners(ids: string[]): Promise<Record<string, Principal>> {
+    return this.principalSteps.getAccountOwners(ids);
   }
 
-  /**
-   * Accounts whose metadata request failed, with when: not asked again for
-   * ten minutes. A dropped connection (the pre-release 1.0 build) looks the
-   * same as a network blip, so the pause is not for the whole session.
-   */
-  private metadataUnsupported = new Map<string, number>();
+  private readonly metadata = new MetadataSteps(this.host);
 
   /** Whether Bulwark may keep data in this account's Inbox metadata (lib/jmap/bulwark-metadata.ts). */
   supportsBulwarkMetadata(accountId?: string): boolean {
-    const id = accountId || this.accountId;
-    const failedAt = this.metadataUnsupported.get(id);
-    if (failedAt !== undefined && Date.now() - failedAt < 10 * 60_000) return false;
-    return advertisesMailboxMetadata(this.accounts[id]?.accountCapabilities as Record<string, unknown> | undefined);
+    return this.metadata.supportsBulwarkMetadata(accountId);
   }
 
   /**
    * Bulwark's metadata entries of the account's Inbox, by key, shared or the
    * user's private ones. Null when the server has no usable metadata.
    */
-  async getBulwarkMetadata(accountId?: string, options?: { private?: boolean }): Promise<Record<string, unknown> | null> {
-    const id = accountId || this.accountId;
-    if (!this.supportsBulwarkMetadata(id)) return null;
-    const property = options?.private ? "privateMetadata" : "metadata";
-    try {
-      // A request of its own: a server that can't answer it must not take
-      // other calls down with it.
-      const response = await this.request([
-        ["Mailbox/query", { accountId: id, filter: { role: "inbox" } }, "q"],
-        ["Mailbox/get", { accountId: id, "#ids": { resultOf: "q", name: "Mailbox/query", path: "/ids" }, properties: ["id", property] }, "g"],
-      ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY]);
-      const get = response.methodResponses?.find((r) => r[0] === "Mailbox/get");
-      const inbox = (get?.[1] as { list?: Array<Record<string, unknown>> } | undefined)?.list?.[0];
-      // An answer without the property is a server that doesn't keep it,
-      // never "every entry was removed".
-      if (!inbox || !(property in inbox)) throw new MetadataUnsupportedError("No Inbox metadata in the answer");
-      this.metadataInboxIds.set(id, inbox.id as string);
-      this.metadataUnsupported.delete(id);
-      return bulwarkEntries(inbox[property]);
-    } catch (error) {
-      debug.warn('jmap', `Metadata unavailable for account ${id}:`, error);
-      this.metadataUnsupported.set(id, Date.now());
-      return null;
-    }
+  getBulwarkMetadata(accountId?: string, options?: { private?: boolean }): Promise<Record<string, unknown> | null> {
+    return this.metadata.getBulwarkMetadata(accountId, options);
   }
-
-  private metadataInboxIds = new Map<string, string>();
 
   /**
    * Writes one Bulwark metadata entry of the account's Inbox (null removes
@@ -1591,14 +1027,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * when the server refuses the size, MetadataUnsupportedError when the
    * account has no metadata.
    */
-  async setBulwarkMetadata(accountId: string | undefined, key: string, value: unknown, options?: { private?: boolean }): Promise<void> {
-    const id = accountId || this.accountId;
-    if (!this.supportsBulwarkMetadata(id)) throw new MetadataUnsupportedError();
-    const property = options?.private ? "privateMetadata" : "metadata";
-    if (value !== null && metadataValueBytes(value) > MAX_METADATA_ENTRY_BYTES) {
-      throw new MetadataTooLargeError(`The entry is larger than ${MAX_METADATA_ENTRY_BYTES} bytes`);
-    }
-    await this.updateInboxMetadata(id, { [`${property}/${namespaceFor(key)}`]: value }, options);
+  setBulwarkMetadata(accountId: string | undefined, key: string, value: unknown, options?: { private?: boolean }): Promise<void> {
+    return this.metadata.setBulwarkMetadata(accountId, key, value, options);
   }
 
   /**
@@ -1607,8 +1037,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * failure). False means the server keeps no metadata for this account.
    */
   advertisesBulwarkMetadata(accountId?: string): boolean {
-    const id = accountId || this.accountId;
-    return advertisesMailboxMetadata(this.accounts[id]?.accountCapabilities as Record<string, unknown> | undefined);
+    return this.metadata.advertisesBulwarkMetadata(accountId);
   }
 
   /**
@@ -1620,20 +1049,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * MetadataPatchError (a parent of a path doesn't exist) and
    * MetadataUnsupportedError.
    */
-  async patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }> {
-    const id = accountId || this.accountId;
-    if (!this.supportsBulwarkMetadata(id)) throw new MetadataUnsupportedError();
-    const update: Record<string, unknown> = {};
-    for (const { path, value } of patches) {
-      update[[`metadata/${namespaceFor(key)}`, ...path.map(escapeMetadataPathSegment)].join("/")] = value;
-    }
-    return { newState: await this.updateInboxMetadata(id, update) };
+  patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }> {
+    return this.metadata.patchBulwarkMetadata(accountId, key, patches);
   }
 
   /** Whether the account advertises the user's own (private) metadata on mailboxes. */
   advertisesPrivateBulwarkMetadata(accountId?: string): boolean {
-    const id = accountId || this.accountId;
-    return advertisesPrivateMailboxMetadata(this.accounts[id]?.accountCapabilities as Record<string, unknown> | undefined);
+    return this.metadata.advertisesPrivateBulwarkMetadata(accountId);
   }
 
   /**
@@ -1642,38 +1064,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * Other entries and members stay as they are. Returns the Mailbox state
    * after the change. Throws like patchBulwarkMetadata.
    */
-  async updateBulwarkMetadata(accountId: string | undefined, changes: BulwarkMetadataChange[], options?: { private?: boolean }): Promise<{ newState?: string }> {
-    const id = accountId || this.accountId;
-    if (!this.supportsBulwarkMetadata(id)) throw new MetadataUnsupportedError();
-    if (changes.length === 0) return {};
-    const update: Record<string, unknown> = {};
-    for (const change of changes) update[metadataChangePath(change, options)] = change.value;
-    return { newState: await this.updateInboxMetadata(id, update, options) };
-  }
-
-  /** One Mailbox/set of the Inbox's metadata; answers the new Mailbox state. */
-  private async updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
-    let inboxId = this.metadataInboxIds.get(id);
-    if (!inboxId) {
-      await this.getBulwarkMetadata(id, options);
-      inboxId = this.metadataInboxIds.get(id);
-      if (!inboxId) throw new MetadataUnsupportedError();
-    }
-    const response = await this.request([
-      ["Mailbox/set", { accountId: id, update: { [inboxId]: update } }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY]);
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") {
-      throw jmapError((result as JmapErrorInfo | undefined)?.description || "Failed to save metadata", result as JmapErrorInfo | undefined);
-    }
-    const notUpdated = (result as { notUpdated?: Record<string, { type?: string; description?: string }> }).notUpdated?.[inboxId];
-    if (notUpdated) {
-      if (/exceeds the maximum/i.test(notUpdated.description ?? "")) throw new MetadataTooLargeError(notUpdated.description!);
-      if (notUpdated.type === "invalidPatch") throw new MetadataPatchError(notUpdated.description || "A parent of the patched value does not exist");
-      throw new MetadataRefusedError(notUpdated.type ?? "unknown", notUpdated.description || `Failed to save metadata (${notUpdated.type ?? "unknown"})`);
-    }
-    const newState = (result as { newState?: unknown }).newState;
-    return typeof newState === "string" ? newState : undefined;
+  updateBulwarkMetadata(accountId: string | undefined, changes: BulwarkMetadataChange[], options?: { private?: boolean }): Promise<{ newState?: string }> {
+    return this.metadata.updateBulwarkMetadata(accountId, changes, options);
   }
 
   /**
@@ -1684,9 +1076,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * won't answer free/busy for this user, `rateLimit` on Stalwart 1.0 after
    * 100 calls a minute.
    */
-  async getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]> {
-    if (!this.supportsAvailability()) return [];
-    return principals.getAvailability(this.transport, this.accountId, principalId, utcStart, utcEnd);
+  getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]> {
+    return this.principalSteps.getPrincipalAvailability(principalId, utcStart, utcEnd);
   }
 
   /**
@@ -1696,9 +1087,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * was refused with. Batching saves round trips only: Stalwart 1.0 counts
    * every call against its limit of 100 a minute. A failed request throws.
    */
-  async getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>> {
-    if (!this.supportsAvailability()) return {};
-    return principals.getAvailabilities(this.transport, this.accountId, principalIds, utcStart, utcEnd);
+  getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>> {
+    return this.principalSteps.getPrincipalsAvailability(principalIds, utcStart, utcEnd);
   }
 
   private readonly shares = new ShareSteps(this.host);
@@ -1742,7 +1132,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   // ── Mailbox sharing (urn:ietf:params:jmap:mail:share) ─────────────
 
-
   /** Whether the account's server accepts `shareWith` on Mailbox objects. */
   supportsMailboxSharing(accountId?: string): boolean {
     return this.shares.supportsMailboxSharing(accountId);
@@ -1766,89 +1155,33 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.shares.setMailboxShare(mailboxId, principalId, rights, accountId);
   }
 
+  private readonly teamNotes = new TeamNoteSteps(this.host);
+
   // ── Team notes (lib/team-mailboxes) ──────────────────────────────
   // Always the server's word (networkOnly): notes are never kept on the
   // device, so an offline answer would wrongly say "no notes".
 
   /** Email/query of team notes, newest first, and Email/get of the page, in one request. */
-  async queryTeamNotes(
-    accountId: string,
-    filter: Record<string, unknown>,
-    options: { limit: number; position?: number; properties: readonly string[] },
-  ): Promise<{ ids: string[]; list: Array<Record<string, unknown>>; total?: number; state?: string }> {
-    const response = await this.request([
-      ["Email/query", {
-        accountId, filter, sort: [{ property: "receivedAt", isAscending: false }],
-        position: options.position ?? 0, limit: options.limit, calculateTotal: true,
-      }, "q"],
-      ["Email/get", {
-        accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: [...options.properties],
-      }, "g"],
-    ], undefined, { networkOnly: true });
-    const [qName, query] = answerAt(response) ?? [];
-    const [gName, get] = answerAt(response, 1) ?? [];
-    if (qName !== "Email/query") throw jmapError("Failed to load notes", query as JmapErrorInfo);
-    if (gName !== "Email/get") throw jmapError("Failed to load notes", get as JmapErrorInfo);
-    const q = query as { ids?: string[]; total?: number };
-    const g = get as { list?: Array<Record<string, unknown>>; state?: string };
-    return { ids: q.ids ?? [], list: g.list ?? [], total: q.total, state: g.state };
+  queryTeamNotes(accountId: string, filter: Record<string, unknown>, options: { limit: number; position?: number; properties: readonly string[] }): Promise<{ ids: string[]; list: Array<Record<string, unknown>>; total?: number; state?: string }> {
+    return this.teamNotes.queryTeamNotes(accountId, filter, options);
   }
 
   /** Email/get of team notes by id; with `text`, their plain text too. */
-  async getTeamNotes(
-    accountId: string,
-    ids: readonly string[],
-    properties: readonly string[],
-    options: { text?: boolean } = {},
-  ): Promise<{ list: Array<Record<string, unknown>>; state?: string; notFound: string[] }> {
-    const list: Array<Record<string, unknown>> = [];
-    const notFound: string[] = [];
-    let state: string | undefined;
-    // No ids still asks once: the answer's state is a baseline for Email/changes.
-    const batches = ids.length > 0 ? batched([...ids], this.getMaxObjectsInGet()) : [[]];
-    for (const batch of batches) {
-      const response = await this.request([
-        ["Email/get", {
-          accountId, ids: batch,
-          properties: [...properties, ...(options.text ? ["textBody", "bodyValues"] : [])],
-          ...(options.text ? { fetchTextBodyValues: true, maxBodyValueBytes: 65536 } : {}),
-        }, "g"],
-      ], undefined, { networkOnly: true });
-      const [name, result] = answerAt(response) ?? [];
-      if (name !== "Email/get") throw jmapError("Failed to load notes", result as JmapErrorInfo);
-      const r = result as { list?: Array<Record<string, unknown>>; state?: string; notFound?: string[] };
-      list.push(...(r.list ?? []));
-      notFound.push(...(r.notFound ?? []));
-      state = r.state ?? state;
-    }
-    return { list, state, notFound };
+  getTeamNotes(accountId: string, ids: readonly string[], properties: readonly string[], options: { text?: boolean } = {}): Promise<{ list: Array<Record<string, unknown>>; state?: string; notFound: string[] }> {
+    return this.teamNotes.getTeamNotes(accountId, ids, properties, options);
   }
 
   /**
    * Creates one note (lib/team-mailboxes/note-format.ts buildNoteEmail).
    * Throws a JmapError whose type says why (forbidden, overQuota, ...).
    */
-  async createTeamNote(accountId: string, email: Record<string, unknown>): Promise<{ id: string; threadId?: string }> {
-    const response = await this.request([
-      ["Email/set", { accountId, create: { note: email } }, "0"],
-    ], undefined, { networkOnly: true });
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/set") throw jmapError("Failed to save the note", result as JmapErrorInfo);
-    const set = result as { created?: Record<string, { id: string; threadId?: string }>; notCreated?: Record<string, JmapErrorInfo> };
-    const created = set.created?.note;
-    if (!created) throw jmapError("Failed to save the note", set.notCreated?.note ?? null);
-    return { id: created.id, threadId: created.threadId };
+  createTeamNote(accountId: string, email: Record<string, unknown>): Promise<{ id: string; threadId?: string }> {
+    return this.teamNotes.createTeamNote(accountId, email);
   }
 
   /** Destroys one note for good (never to Trash). */
-  async destroyTeamNote(accountId: string, id: string): Promise<void> {
-    const response = await this.request([
-      ["Email/set", { accountId, destroy: [id] }, "0"],
-    ], undefined, { networkOnly: true });
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/set") throw jmapError("Failed to delete the note", result as JmapErrorInfo);
-    const set = result as { destroyed?: string[]; notDestroyed?: Record<string, JmapErrorInfo> };
-    if (!set.destroyed?.includes(id)) throw jmapError("Failed to delete the note", set.notDestroyed?.[id] ?? null);
+  destroyTeamNote(accountId: string, id: string): Promise<void> {
+    return this.teamNotes.destroyTeamNote(accountId, id);
   }
 
   /**
@@ -1858,22 +1191,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * its notes. Returns the new folder's raw id. A sharing failure doesn't
    * undo the folder.
    */
-  async createTeamNotesFolder(accountId: string, name: string, shareWith: Record<string, MailboxRights> | null): Promise<string> {
-    const response = await this.request([
-      ["Mailbox/set", { accountId, create: { notes: { name, isSubscribed: false } } }, "0"],
-    ], undefined, { networkOnly: true });
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") throw jmapError("Failed to create the notes folder", result as JmapErrorInfo);
-    const set = result as { created?: Record<string, { id: string }>; notCreated?: Record<string, JmapErrorInfo> };
-    const id = set.created?.notes?.id;
-    if (!id) throw jmapError("Failed to create the notes folder", set.notCreated?.notes ?? null);
-    this.mailboxes.hiddenFolders.add(accountId, [id]);
-    if (shareWith && Object.keys(shareWith).length > 0) {
-      await this.setMailboxShareWith(id, shareWith, accountId).catch((error) => {
-        debug.warn('jmap', 'Could not share the team notes folder like the Inbox:', error);
-      });
-    }
-    return id;
+  createTeamNotesFolder(accountId: string, name: string, shareWith: Record<string, MailboxRights> | null): Promise<string> {
+    return this.teamNotes.createTeamNotesFolder(accountId, name, shareWith);
   }
 
   /** Replaces a folder's whole `shareWith`. */
@@ -1917,193 +1236,40 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * when the server refuses queries (Stalwart 1.0 with directory queries off,
    * the default), with `directoryQueriesOff` when that is the reason.
    */
-  async findPrincipalByEmail(email: string): Promise<{ principal: Principal | null; status: "ok" | "forbidden" | "error"; directoryQueriesOff?: boolean }> {
-    if (!this.supportsPrincipals()) return { principal: null, status: "error" };
-    const wanted = email.trim().toLowerCase();
-    try {
-      const page = await this.queryPrincipals(this.accountId, { filter: { email: wanted }, limit: 10 });
-      if (!page.ok) {
-        if (page.forbidden) return { principal: null, status: "forbidden", ...(page.directoryQueriesOff ? { directoryQueriesOff: true } : {}) };
-        return { principal: null, status: "error" };
-      }
-      const principal = page.list.find((p) => p.email?.toLowerCase() === wanted || p.name?.toLowerCase() === wanted) ?? null;
-      return { principal, status: "ok" };
-    } catch (error) {
-      console.error("Failed to look up principal:", error);
-      return { principal: null, status: "error" };
-    }
+  findPrincipalByEmail(email: string): Promise<{ principal: Principal | null; status: "ok" | "forbidden" | "error"; directoryQueriesOff?: boolean }> {
+    return this.principalSteps.findPrincipalByEmail(email);
   }
 
-  private async fetchPaginatedContacts(
-    accountId: string,
-    filter?: Record<string, unknown>,
-  ): Promise<ContactCard[]> {
-    const ids = await contacts.queryContactCardIds(this.transport, accountId, filter);
-    if (ids.length === 0) return [];
-    const cards = await contacts.getContactCards(this.transport, accountId, ids);
-    return cards.map((card) => contactFromWire(card as unknown as ContactCard));
-  }
-
-  async getContacts(addressBookId?: string, options?: { throwOnError?: boolean }): Promise<ContactCard[]> {
-    try {
-      const accountId = this.getContactsAccountId();
-      const filter = addressBookId ? { inAddressBook: addressBookId } : undefined;
-      return await this.fetchPaginatedContacts(accountId, filter);
-    } catch (error) {
-      console.error('Failed to get contacts:', error);
-      if (options?.throwOnError) throw error;
-      return [];
-    }
+  getContacts(addressBookId?: string, options?: { throwOnError?: boolean }): Promise<ContactCard[]> {
+    return this.addressBooks.getContacts(addressBookId, options);
   }
 
   /**
    * Throws PartialAccountsError when an account couldn't answer, with what the
    * others gave, so a failure doesn't read as that account having no cards.
    */
-  async getAllContacts(): Promise<ContactCard[]> {
-    const failed: string[] = [];
-    let failure: unknown;
-    let allContacts: ContactCard[] = [];
-    const primaryId = this.getContactsAccountId();
-    try {
-      allContacts = [];
-      const accountIds = this.getContactCapableAccountIds();
-
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.accounts[accountId];
-
-        try {
-          const rawContacts = await this.fetchPaginatedContacts(accountId);
-          const contacts = rawContacts.map((contact) => ({
-            ...contact,
-            id: isPrimary ? contact.id : scopedId(accountId, contact.id),
-            originalId: contact.id,
-            addressBookIds: isPrimary ? contact.addressBookIds : (contact.addressBookIds ? scopedKeys(contact.addressBookIds, accountId) : contact.addressBookIds),
-            accountId,
-            accountName: account?.name || (isPrimary ? this.username : accountId),
-            isShared: !isPrimary,
-          }));
-          allContacts.push(...contacts);
-        } catch (error) {
-          console.error(`Failed to fetch contacts for account ${accountId}:`, error);
-          failed.push(accountId);
-          failure ??= error;
-        }
-      }
-
-      if (failed.length === 0) return allContacts;
-    } catch (error) {
-      console.error('Failed to fetch all contacts:', error);
-      return this.getContacts();
-    }
-    throw new PartialAccountsError(allContacts, failed, primaryId, failure);
+  getAllContacts(): Promise<ContactCard[]> {
+    return this.addressBooks.getAllContacts();
   }
 
-  async getContact(contactId: string, accountId?: string): Promise<ContactCard | null> {
-    try {
-      const result = await contacts.getContactCard(this.transport, accountId || this.getContactsAccountId(), contactId, { onError: 'empty', empty: null });
-      const card = result?.list?.[0];
-      return card ? contactFromWire(card as unknown as ContactCard) : null;
-    } catch (error) {
-      console.error('Failed to get contact:', error);
-      return null;
-    }
+  getContact(contactId: string, accountId?: string): Promise<ContactCard | null> {
+    return this.addressBooks.getContact(contactId, accountId);
   }
 
-  async createContact(contact: Partial<ContactCard>, targetAccountId?: string): Promise<ContactCard> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    let addressBookIds = contact.addressBookIds;
-    if (!addressBookIds || Object.keys(addressBookIds).length === 0) {
-      const books = await this.getAddressBooks();
-      const defaultBook = books.find(b => b.isDefault) || books[0];
-      if (defaultBook) {
-        addressBookIds = { [defaultBook.id]: true };
-      }
-    }
-
-    const contactData = contactToWire(contact, 'create');
-
-    const result = await contacts.setContactCards(this.transport, accountId, {
-      create: {
-        "new-contact": {
-          ...contactData,
-          //  Stalwart stores the card without one if omitted (#644)
-          uid: contact.uid || `urn:uuid:${generateUUID()}`,
-          addressBookIds,
-        }
-      }
-    }, { onError: 'throw', message: "Failed to create contact" });
-
-    if (result.notCreated?.["new-contact"]) {
-      const error = result.notCreated["new-contact"];
-      throw jmapError(error.description || "Failed to create contact", error);
-    }
-
-    const createdId = result.created?.["new-contact"]?.id;
-    if (createdId) {
-      const created = await this.getContact(createdId, accountId);
-      if (created) return created;
-    }
-    throw new Error("Failed to create contact");
+  createContact(contact: Partial<ContactCard>, targetAccountId?: string): Promise<ContactCard> {
+    return this.addressBooks.createContact(contact, targetAccountId);
   }
 
-  async updateContact(contactId: string, updates: Partial<ContactCard>, targetAccountId?: string): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    const result = await contacts.setContactCards(this.transport, accountId, {
-      update: { [contactId]: contactToWire(updates, 'update') },
-    }, { onError: 'throw', message: "Failed to update contact" });
-    if (result.notUpdated?.[contactId]) {
-      const error = result.notUpdated[contactId];
-      throw jmapError(error.description || "Failed to update contact", error);
-    }
+  updateContact(contactId: string, updates: Partial<ContactCard>, targetAccountId?: string): Promise<void> {
+    return this.addressBooks.updateContact(contactId, updates, targetAccountId);
   }
 
-  async deleteContact(contactId: string, targetAccountId?: string): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    const result = await contacts.setContactCards(this.transport, accountId, {
-      destroy: [contactId],
-    }, { onError: 'throw', message: "Failed to delete contact" });
-    if (result.notDestroyed?.[contactId]) {
-      const error = result.notDestroyed[contactId];
-      throw new Error(error.description || "Failed to delete contact");
-    }
+  deleteContact(contactId: string, targetAccountId?: string): Promise<void> {
+    return this.addressBooks.deleteContact(contactId, targetAccountId);
   }
 
-  async searchContacts(query: string): Promise<ContactCard[]> {
-    try {
-      const allResults: ContactCard[] = [];
-      const primaryId = this.getContactsAccountId();
-      const accountIds = this.getContactCapableAccountIds();
-
-      for (const accountId of accountIds) {
-        const isPrimary = accountId === primaryId;
-        const account = this.accounts[accountId];
-
-        try {
-          // Same text rules as mail search (see splitSearchText).
-          const rawContacts = await contacts.searchContactCards(this.transport, accountId, textFilter(query), 50);
-          if (rawContacts) {
-            const found = rawContacts.map((card) => contactFromWire(card as unknown as ContactCard)).map((contact) => ({
-              ...contact,
-              id: isPrimary ? contact.id : scopedId(accountId, contact.id),
-              originalId: contact.id,
-              accountId,
-              accountName: account?.name || (isPrimary ? this.username : accountId),
-              isShared: !isPrimary,
-            }));
-            allResults.push(...found);
-          }
-        } catch (error) {
-          console.error(`Failed to search contacts for account ${accountId}:`, error);
-        }
-      }
-
-      return allResults;
-    } catch (error) {
-      console.error('Failed to search contacts:', error);
-      return [];
-    }
+  searchContacts(query: string): Promise<ContactCard[]> {
+    return this.addressBooks.searchContacts(query);
   }
 
   getCalendars(): Promise<Calendar[]> {
@@ -2528,14 +1694,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return pushSubscriptions.destroyPushSubscription(this.transport, id);
   }
 
+  private readonly archived = new ArchivedItemSteps(this.host);
+
   // ── Recover deleted items (Stalwart Enterprise, lib/recovery/archived-items.ts) ──
 
   advertisesArchivedItems(accountId?: string): boolean {
-    return this.hasAccountCapability(STALWART_CAPABILITY, accountId || this.accountId);
+    return this.archived.advertisesArchivedItems(accountId);
   }
-
-  /** Accounts whose server refused the `accountId` filter (every user without Impersonate). */
-  private archiveFilterRefused = new Set<string>();
 
   /**
    * One page of the account's archived item ids, newest first. A request of
@@ -2544,82 +1709,21 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * keeps an admin's answer to this account; a normal user is refused it
    * (`unsupportedFilter`) and asked again without it, once per account.
    */
-  async queryArchivedItemIds(accountId?: string, options: { position?: number; limit?: number; calculateTotal?: boolean } = {}): Promise<ArchiveQueryPage> {
-    const id = accountId || this.accountId;
-    const args: Record<string, unknown> = { accountId: id };
-    if (options.position) args.position = options.position;
-    if (options.limit) args.limit = options.limit;
-    if (options.calculateTotal) args.calculateTotal = true;
-    const ask = async (filtered: boolean) => {
-      const response = await this.request([["x:ArchivedItem/query", filtered ? { ...args, filter: { accountId: id } } : args, "q"]], ARCHIVED_ITEM_USING);
-      return answerAt(response) ?? [];
-    };
-    let [method, result] = await ask(!this.archiveFilterRefused.has(id));
-    if (method === "error" && (result as JmapErrorInfo | undefined)?.type === "unsupportedFilter" && !this.archiveFilterRefused.has(id)) {
-      this.archiveFilterRefused.add(id);
-      [method, result] = await ask(false);
-    }
-    if (method !== "x:ArchivedItem/query") {
-      const error = result as JmapErrorInfo | undefined;
-      throw jmapError(error?.description || "Failed to list deleted items", error);
-    }
-    const { ids, total } = result as { ids?: unknown; total?: unknown };
-    return {
-      ids: Array.isArray(ids) ? ids.filter((v): v is string => typeof v === "string") : [],
-      total: typeof total === "number" ? total : null,
-    };
-  }
-
-  private archiveIo(accountId: string): ArchiveIo {
-    return {
-      query: (position, limit) => this.queryArchivedItemIds(accountId, { position, limit, calculateTotal: true }),
-      get: async (ids) => {
-        const calls: JmapMethodCall[] = batched(ids, this.getMaxObjectsInGet())
-          .map((batch, i): JmapMethodCall => ["x:ArchivedItem/get", { accountId, ids: batch }, `g${i}`]);
-        const list: unknown[] = [];
-        for (const group of batched(calls, this.getMaxCallsInRequest())) {
-          const response = await this.request(group, ARCHIVED_ITEM_USING);
-          for (const [method, result] of response.methodResponses ?? []) {
-            if (method !== "x:ArchivedItem/get") {
-              const error = result as JmapErrorInfo | undefined;
-              throw jmapError(error?.description || "Failed to read deleted items", error);
-            }
-            const items = (result as { list?: unknown }).list;
-            if (Array.isArray(items)) list.push(...items);
-          }
-        }
-        return list;
-      },
-    };
+  queryArchivedItemIds(accountId?: string, options: { position?: number; limit?: number; calculateTotal?: boolean } = {}): Promise<ArchiveQueryPage> {
+    return this.archived.queryArchivedItemIds(accountId, options);
   }
 
   /** The account's deleted messages inside the days window, newest first, in pages (see listArchivedEmailsPaged). */
-  async listArchivedEmails(accountId?: string, options: { days?: number; startPosition?: number } = {}): Promise<ArchiveListResult> {
-    const id = accountId || this.accountId;
-    return listArchivedEmailsPaged(this.archiveIo(id), id, { days: options.days ?? 0, startPosition: options.startPosition });
+  listArchivedEmails(accountId?: string, options: { days?: number; startPosition?: number } = {}): Promise<ArchiveListResult> {
+    return this.archived.listArchivedEmails(accountId, options);
   }
 
   /** Whether at least one deleted message of the account is inside the days window. */
-  async hasArchivedEmail(accountId?: string, options: { days?: number } = {}): Promise<boolean> {
-    const id = accountId || this.accountId;
-    return hasArchivedEmail(this.archiveIo(id), id, { days: options.days ?? 0 });
+  hasArchivedEmail(accountId?: string, options: { days?: number } = {}): Promise<boolean> {
+    return this.archived.hasArchivedEmail(accountId, options);
   }
 
-  async restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]> {
-    const id = accountId || this.accountId;
-    const calls = buildRestoreCalls(ids, id, this.getMaxObjectsInSet());
-    const results: RestoreResult[] = [];
-    for (const group of batched(calls, this.getMaxCallsInRequest())) {
-      try {
-        const response = await this.request(group, ARCHIVED_ITEM_USING);
-        results.push(...readRestoreResults(group, (response.methodResponses ?? [])));
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        for (const [, args] of group) {
-          results.push(...Object.keys(args.update as Record<string, unknown>).map((itemId) => ({ id: itemId, ok: false, error: reason })));
-        }
-      }
-    }
-    return results;
+  restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]> {
+    return this.archived.restoreArchivedItems(ids, accountId);
   }
 }

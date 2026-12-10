@@ -37,4 +37,6 @@ export interface ClientHost {
   isLegacyFileNodeServer(accountId: string): boolean;
   /** Sets one principal's rights in an object's shareWith through `method` (Calendar/set, FileNode/set ...). */
   setShareWith(method: string, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
+  /** Keeps folders out of the folder tree (a team mailbox's notes folder). */
+  hideFolders(accountId: string, ids: readonly string[]): void;
 }
