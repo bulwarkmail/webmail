@@ -16,6 +16,7 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
 import { matchAdminGroup, readAdminGroups, readAdminGroupsClaim } from '@/lib/admin/admin-groups';
 import { providerGroups } from '@/lib/admin/provider-groups';
+import { isAdminPasswordLoginOn, isAdminSsoOffered } from '@/lib/admin/sign-in-options';
 import type { AdminSignInRoute } from '@/lib/admin/types';
 
 /**
@@ -372,6 +373,15 @@ export async function POST(request: NextRequest) {
     if (!isAdminEnabled()) {
       return NextResponse.json({ error: 'Admin dashboard is not configured' }, { status: 404 });
     }
+    // Turned off: no password is tried, so nothing counts against the limits
+    // and anonymous requests leave no line in the log.
+    await configManager.ensureLoaded();
+    if (!isAdminPasswordLoginOn()) {
+      return NextResponse.json(
+        { error: 'Signing in with the admin password is turned off. Sign in with an admin mail account.' },
+        { status: 403 },
+      );
+    }
 
     const blocked = await refusedAttemptLimit(ip);
     if (blocked) return blocked;
@@ -409,6 +419,9 @@ export async function POST(request: NextRequest) {
  * `stalwartAutoLogin` whether clicking it may mint an admin session without
  * the password (only in "auto" mode). In "auto" mode a Stalwart admin keeps
  * the panel reachable even without a configured admin password.
+ *
+ * `passwordLogin` and `sso` are what the admin sign-in page offers: the
+ * password form, and signing in to the webmail through the identity provider.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -417,10 +430,12 @@ export async function GET(request: NextRequest) {
     const mode = await getStalwartAdminAccessMode();
     const isStalwartAdmin = (await checkStalwartAdmin(request, mode)) !== null;
     const stalwartAutoLogin = isStalwartAdmin && mode === 'auto';
+    const passwordLogin = adminEnabled && isAdminPasswordLoginOn();
+    const sso = isAdminSsoOffered(mode);
 
     // If neither password-based admin nor Stalwart auto-login, admin is disabled
     if (!adminEnabled && !stalwartAutoLogin) {
-      return NextResponse.json({ enabled: false, authenticated: false, stalwartAdmin: false, stalwartAutoLogin: false }, {
+      return NextResponse.json({ enabled: false, authenticated: false, stalwartAdmin: false, stalwartAutoLogin: false, passwordLogin, sso }, {
         headers: { 'Cache-Control': 'no-store' },
       });
     }
@@ -432,6 +447,8 @@ export async function GET(request: NextRequest) {
         authenticated: false,
         stalwartAdmin: isStalwartAdmin,
         stalwartAutoLogin,
+        passwordLogin,
+        sso,
       }, {
         headers: { 'Cache-Control': 'no-store' },
       });
@@ -443,6 +460,8 @@ export async function GET(request: NextRequest) {
       authenticated: true,
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
+      passwordLogin,
+      sso,
       // The mail account this session was opened by; none for the admin password.
       ...(result.payload.name ? { signedInAs: result.payload.name } : {}),
       lastLogin: meta?.lastLogin,

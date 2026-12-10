@@ -976,6 +976,25 @@ function LoginPageContent() {
     if (LITE_OAUTH_AVAILABLE || oauthMetadata) void handleOAuthLoginRef.current?.();
   }, [ssoForAccount, reauthenticateAccount?.id, oauthDiscoveryDone, oauthDiscoveredFor, serverUrl, selectedServer?.id, oauthMetadata]);
 
+  // "Sign in with SSO" on the admin sign-in page leads here with ?sso=1:
+  // the provider sign-in starts as the button would, once. With several
+  // servers there is none to start for, so the user picks. Not again soon
+  // after the last attempt (#1819), so one that comes back failed can't
+  // loop. No dependency list, like the effect below: the handler's ref is
+  // set during render.
+  const ssoRequested = searchParams.get("sso") === "1";
+  const ssoRequestTriggered = useRef(false);
+  useEffect(() => {
+    if (!ssoRequested || ssoRequestTriggered.current || ssoError || oauthLoading) return;
+    // A browser that is signed in already is on its way to the mailbox.
+    if (isAuthenticated && !isAddAccountMode) return;
+    if (jmapServers.length > 1) return;
+    if (!serverOauthEnabled || !oauthDiscoveryDone || !oauthMetadata || !handleOAuthLoginRef.current) return;
+    ssoRequestTriggered.current = true;
+    if (!claimAutoSsoAttempt()) return;
+    void handleOAuthLoginRef.current();
+  });
+
   // Lite on Stalwart: a link that names the account (?login_hint=) and an
   // account that signs in at an outside provider start that sign-in once,
   // as the button would (#1860). Not after a sign-out on purpose (#905), nor

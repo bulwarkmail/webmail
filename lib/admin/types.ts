@@ -497,6 +497,11 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // provider's userinfo answer (lib/admin/admin-groups.ts).
   adminGroups: { envVar: 'ADMIN_GROUPS', type: 'json', defaultValue: [] },
   adminGroupsClaim: { envVar: 'ADMIN_GROUPS_CLAIM', type: 'string', defaultValue: 'groups' },
+  // Whether the shared admin password still opens the dashboard. Off leaves
+  // the mail accounts above as the only way in, so every admin session
+  // carries a name. ADMIN_PASSWORD_LOGIN=true in the environment wins over
+  // the dashboard's setting, as the way back in (lib/admin/sign-in-options.ts).
+  adminPasswordLogin: { envVar: 'ADMIN_PASSWORD_LOGIN', type: 'boolean', defaultValue: true },
   jmapServers: { envVar: 'JMAP_SERVERS', type: 'json', defaultValue: [] },
   jmapServerAutoPickByDomain: { envVar: 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', type: 'boolean', defaultValue: false },
   domainBranding: { envVar: 'DOMAIN_BRANDING', type: 'json', defaultValue: [] },

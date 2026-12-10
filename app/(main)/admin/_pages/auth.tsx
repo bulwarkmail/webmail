@@ -449,6 +449,7 @@ export function AuthPage() {
             onChange={(next) => handleChange('adminGroups', next)}
             onRevert={() => handleRevert('adminGroups')}
           />
+          <ConfigToggleItem label="Admin password sign-in" description="Whether the shared admin password still opens this dashboard. Turn it off once admins sign in with their mail accounts, so every session and audit entry carries a name. To turn it off, open the dashboard with your mail account first." configKey="adminPasswordLogin" value={currentValue('adminPasswordLogin') as boolean} source={config.adminPasswordLogin?.source} onChange={handleChange} onRevert={handleRevert} />
           <ConfigTextItem label="Group claim" description="The claim of the provider's userinfo answer that lists a user's groups. A dot reaches into a nested claim, such as realm_access.roles for Keycloak's realm roles." configKey="adminGroupsClaim" value={currentValue('adminGroupsClaim') as string} source={config.adminGroupsClaim?.source} onChange={handleChange} onRevert={handleRevert} placeholder="groups" advanced />
         </SettingsSection>
 

@@ -41,6 +41,7 @@ describe('admin layout with several logins', () => {
   beforeEach(() => {
     replace.mockReset();
     apiFetch.mockReset();
+    sessionStorage.clear();
     useAccountStore.setState({
       accounts: [account('user@example.com', 0), account('admin@example.com', 1)],
       activeAccountId: 'user@example.com',
@@ -74,5 +75,35 @@ describe('admin layout with several logins', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(apiFetch).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('page')).toBeNull();
+  });
+
+  it('goes to the sign-in page when the password or the provider can sign someone in', async () => {
+    apiFetch.mockImplementation(async () => json({ enabled: false, authenticated: false, stalwartAdmin: false, stalwartAutoLogin: false, passwordLogin: false, sso: true }));
+
+    render(<AdminLayoutClient><p>page</p></AdminLayoutClient>);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin/login?next=%2Fadmin%2Fsettings'));
+  });
+
+  it('tells the sign-in page when the account that just signed in through the provider is no admin', async () => {
+    sessionStorage.setItem('admin_sso_attempt', '1');
+    apiFetch.mockImplementation(async () => json({ enabled: true, authenticated: false, stalwartAdmin: false, stalwartAutoLogin: false, passwordLogin: true, sso: true }));
+
+    render(<AdminLayoutClient><p>page</p></AdminLayoutClient>);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin/login?next=%2Fadmin%2Fsettings&denied=1'));
+    expect(sessionStorage.getItem('admin_sso_attempt')).toBeNull();
+  });
+
+  it('forgets the provider sign-in once it opened the dashboard', async () => {
+    sessionStorage.setItem('admin_sso_attempt', '1');
+    apiFetch.mockImplementation(async (_url: string, init: { method?: string }) => (init.method === 'POST'
+      ? json({ ok: true })
+      : json({ enabled: false, authenticated: false, stalwartAdmin: true, stalwartAutoLogin: true, passwordLogin: false, sso: true })));
+
+    render(<AdminLayoutClient><p>page</p></AdminLayoutClient>);
+
+    expect(await screen.findByText('page')).toBeTruthy();
+    expect(sessionStorage.getItem('admin_sso_attempt')).toBeNull();
   });
 });
