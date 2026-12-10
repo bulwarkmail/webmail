@@ -4,7 +4,7 @@
  * same way. Answers carry no state: a made-up one would reach the server later.
  */
 
-import { isStandInId } from '@/lib/jmap/stand-in-ids';
+import { isStandInId } from '@/lib/jmap/core/stand-in-ids';
 import { MethodError, type MethodContext, type MethodHandler, type RecordOverlay } from '../area';
 import { createLocalDraft, destroyForDraft, updateLocalDraft } from '../drafts/pending';
 import type { DraftCreate } from '../drafts/local-email';

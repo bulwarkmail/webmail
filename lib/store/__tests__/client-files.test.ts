@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
-import { setOfflineHooks, type OfflineHooks } from '@/lib/jmap/offline-hooks';
+import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
+import { type OfflineHooks } from '@/lib/jmap/core/offline';
 import { DEFAULT_SCOPE } from '../area';
 import { AccountEngine } from '../engine/account-engine';
 import { filesArea } from '../files';

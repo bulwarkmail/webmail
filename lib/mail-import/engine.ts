@@ -2,7 +2,7 @@ import type { IJMAPClient, UploadedEmailImport, UploadedEmailImportResult } from
 import type { Mailbox } from "@/lib/jmap/types";
 import { checkpointKey, deleteCheckpoint, readCheckpoint, writeCheckpoint } from "./checkpoints";
 import type { ImportDedupe } from "./dedupe";
-import { isNetworkFailure } from "@/lib/jmap/offline-hooks";
+import { isNetworkFailure } from "@/lib/jmap/core/offline";
 import { holdLock } from "./locks";
 import { emlSource, importedKeywords, maildirSource, mboxSource, zipSource, type ImportFormat, type ImportItem, type ItemSource, type MaildirFile, type SkipReason, type SourceOptions } from "./sources";
 

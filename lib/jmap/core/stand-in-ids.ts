@@ -8,7 +8,7 @@
  * look up the outcome under the id they asked about.
  */
 
-import type { JmapMethodCall, JmapResponse } from './core/protocol';
+import type { JmapMethodCall, JmapResponse } from './protocol';
 
 const STAND_IN_PREFIX = 'local-';
 

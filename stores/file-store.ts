@@ -1,4 +1,5 @@
-import { getOfflineHooks, type OfflineClientRef } from '@/lib/jmap/offline-hooks';
+import { getOfflineHooks } from '@/lib/jmap/offline-hooks';
+import { type OfflineClientRef } from '@/lib/jmap/core/offline';
 import { create } from 'zustand';
 import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';

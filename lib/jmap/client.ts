@@ -9,7 +9,7 @@ import { downloadAllowed, saveBlobAs, type DownloadKind } from "@/lib/download-g
 import { ArchiveEmailsError } from "./archive-error";
 import { generateUUID } from '@/lib/utils';
 import { applyListPriority, LIST_PRIORITY_PROPERTIES } from '@/lib/message-priority';
-import { isStandInId, standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
+import { isStandInId, standInsIn, withRealIds, withStandInsBack } from './core/stand-in-ids';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
@@ -59,7 +59,8 @@ import { emailMatchesLogin, sortIdentities } from "@/lib/identity-order";
 import type { AccountInfo } from "./types";
 import { stalwartChangeId } from "./stalwart-state";
 import { downloadNameSegment } from "./download-name";
-import { getOfflineHooks, isNetworkFailure, OfflineUnavailableError, SendNotStartedError } from "./offline-hooks";
+import { getOfflineHooks } from "./offline-hooks";
+import { isNetworkFailure, OfflineUnavailableError, SendNotStartedError } from "./core/offline";
 import { toInertBlob } from "@/lib/file-preview";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, topAuthenticationResultsOnReceipt } from "@/lib/email-headers";
 import { IS_LITE_STALWART } from "@/lib/lite";

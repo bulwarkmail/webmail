@@ -14,7 +14,7 @@
  */
 
 import { applyPatchObject } from '@/lib/jmap/patch-object';
-import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
+import { isStandInId, newStandInId } from '@/lib/jmap/core/stand-in-ids';
 import { mergeOverrideEntry, stableJson } from '@/lib/recurrence-instances';
 import type { StoreContext } from '../area';
 import type { StorageAdapter } from '../storage';
