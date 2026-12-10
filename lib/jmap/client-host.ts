@@ -10,6 +10,7 @@ import type { Email } from './types';
 
 export interface ClientHost {
   readonly transport: JmapTransport;
+  readonly serverUrl: string;
   readonly accountId: string;
   readonly username: string;
   readonly session: JmapSession | null;
@@ -20,4 +21,10 @@ export interface ClientHost {
   readonly api: IJMAPClient;
   /** Refetches the body values a list fetch cut short (see getEmail). */
   refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void>;
+  /** The other accounts that advertise `capability`, `primaryId` left out. */
+  capableAccountIds(capability: string, primaryId: string): string[];
+  /** `using` for `capability`, with the principals owner capability when the server has it. */
+  usingWithOwner(capability: string): string[];
+  /** Makes `id` the default through `method`'s onSuccessSetIsDefault. */
+  setDefaultIn(method: string, accountId: string, id: string, using: string[], failure: string): Promise<void>;
 }

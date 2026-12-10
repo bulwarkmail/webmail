@@ -1,5 +1,6 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
+import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapCalendarVirtualLocation, JmapTask } from './core/calendars';
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
@@ -595,22 +596,8 @@ export type DeliveryStatus = JmapDeliveryStatus;
 
 // JMAP Calendar Types (RFC 8984 JSCalendar + RFC 9553 JMAP Calendars)
 
-export interface Calendar {
-  id: string;
+export interface Calendar extends JmapCalendar {
   originalId?: string;
-  name: string;
-  description: string | null;
-  color: string | null;
-  sortOrder: number;
-  isSubscribed: boolean;
-  isVisible: boolean;
-  isDefault: boolean;
-  includeInAvailability: 'all' | 'attending' | 'none';
-  defaultAlertsWithTime: Record<string, CalendarEventAlert> | null;
-  defaultAlertsWithoutTime: Record<string, CalendarEventAlert> | null;
-  timeZone: string | null;
-  shareWith: Record<string, CalendarRights> | null;
-  myRights: CalendarRights;
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
@@ -653,224 +640,45 @@ export interface CreateCalendarOptions {
   components?: CalendarComponentType[];
 }
 
-export interface CalendarRights {
-  mayReadFreeBusy: boolean;
-  mayReadItems: boolean;
-  mayWriteAll: boolean;
-  mayWriteOwn: boolean;
-  mayUpdatePrivate: boolean;
-  mayRSVP: boolean;
-  mayShare: boolean;
-  mayDelete: boolean;
-}
+export type CalendarRights = JmapCalendarRights;
 
-export interface CalendarEvent {
-  id: string;
+export interface CalendarEvent extends JmapCalendarEvent {
   originalId?: string;
-  // Set by the server on every CalendarEvent/get result. For an occurrence
-  // handed out by CalendarEvent/query?expandRecurrences=true (a "synthetic"
-  // id) this is the id of the stored base event; for a base event it equals
-  // `id`. See lib/recurrence-instances.ts.
-  baseEventId?: string | null;
-  calendarIds: Record<string, boolean>;
   originalCalendarIds?: Record<string, boolean>;
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
   // See `Calendar.localAccountId` - same purpose for events.
   localAccountId?: string;
-  isDraft: boolean;
-  isOrigin: boolean;
-  utcStart: string | null;
-  utcEnd: string | null;
-  '@type': 'Event';
-  uid: string;
-  title: string;
-  description: string;
-  descriptionContentType: string;
-  created: string | null;
-  updated: string;
-  sequence: number;
-  start: string;
-  duration: string;
-  timeZone: string | null;
-  showWithoutTime: boolean;
-  status: 'tentative' | 'confirmed' | 'cancelled';
-  freeBusyStatus: 'free' | 'busy';
-  privacy: 'public' | 'private' | 'secret';
-  color: string | null;
-  keywords: Record<string, boolean> | null;
-  categories: Record<string, boolean> | null;
-  locale: string | null;
-  replyTo: Record<string, string> | null;
-  organizerCalendarAddress: string | null;
-  /** The iTIP method ("request", "reply", ...) of a parsed .ics; only CalendarEvent/parse sets it. */
-  method?: string;
-  participants: Record<string, CalendarParticipant> | null;
-  mayInviteSelf: boolean;
-  mayInviteOthers: boolean;
-  hideAttendees: boolean;
-  recurrenceId: string | null;
-  recurrenceIdTimeZone: string | null;
-  recurrenceRules: CalendarRecurrenceRule[] | null;
   recurrenceOverrides: Record<string, Partial<CalendarEvent>> | null;
-  excludedRecurrenceRules: CalendarRecurrenceRule[] | null;
-  useDefaultAlerts: boolean;
-  alerts: Record<string, CalendarEventAlert> | null;
-  locations: Record<string, CalendarLocation> | null;
-  virtualLocations: Record<string, CalendarVirtualLocation> | null;
-  links: Record<string, CalendarLink> | null;
-  relatedTo: Record<string, CalendarRelation> | null;
 }
 
-export interface CalendarParticipant {
-  '@type': 'Participant';
-  name: string;
-  email: string;
-  calendarAddress: string | null;
-  description: string | null;
-  sendTo: Record<string, string> | null;
-  kind: 'individual' | 'group' | 'location' | 'resource';
-  roles: Record<string, boolean>;
-  participationStatus: 'accepted' | 'declined' | 'tentative' | 'delegated' | 'needs-action';
-  participationComment: string | null;
-  expectReply: boolean;
-  scheduleAgent: 'server' | 'client' | 'none';
-  scheduleForceSend: boolean;
-  scheduleId: string | null;
-  scheduleSequence: number;
-  scheduleStatus: string[] | null;
-  scheduleUpdated: string | null;
-  invitedBy: string | null;
-  /**
-   * Who answered for this participant (RFC 5545 SENT-BY), as a
-   * `mailto:` address. Set when a delegate answers for the calendar's owner.
-   */
-  sentBy?: string | null;
-  delegatedTo: Record<string, boolean> | null;
-  delegatedFrom: Record<string, boolean> | null;
-  memberOf: Record<string, boolean> | null;
-  locationId: string | null;
-  language: string | null;
-  links: Record<string, CalendarLink> | null;
-}
+export type CalendarParticipant = JmapCalendarParticipant;
 
-export interface CalendarRecurrenceRule {
-  '@type': 'RecurrenceRule';
-  frequency: 'yearly' | 'monthly' | 'weekly' | 'daily' | 'hourly' | 'minutely' | 'secondly';
-  interval: number;
-  // Optional and normally omitted: these RFC 7529 (RSCALE/SKIP) fields only
-  // apply to non-Gregorian scales / invalid-date handling. Emitting a default
-  // SKIP=OMIT breaks some CalDAV clients (DAVx5) - see lib/recurrence-rule.ts (#805).
-  rscale?: string;
-  skip?: 'omit' | 'backward' | 'forward';
-  firstDayOfWeek: 'mo' | 'tu' | 'we' | 'th' | 'fr' | 'sa' | 'su';
-  byDay: CalendarNDay[] | null;
-  byMonthDay: number[] | null;
-  byMonth: string[] | null;
-  byYearDay: number[] | null;
-  byWeekNo: number[] | null;
-  byHour: number[] | null;
-  byMinute: number[] | null;
-  bySecond: number[] | null;
-  bySetPosition: number[] | null;
-  count: number | null;
-  until: string | null;
-}
+export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
-export interface CalendarNDay {
-  day: string;
-  nthOfPeriod?: number;
-}
+export type CalendarNDay = JmapCalendarNDay;
 
-export interface CalendarEventAlert {
-  '@type': 'Alert';
-  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger;
-  action: 'display' | 'email';
-  acknowledged: string | null;
-  relatedTo: Record<string, CalendarRelation> | null;
-}
+export type CalendarEventAlert = JmapCalendarEventAlert;
 
-export interface CalendarOffsetTrigger {
-  '@type': 'OffsetTrigger';
-  offset: string;
-  relativeTo: 'start' | 'end';
-}
+export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;
 
-export interface CalendarAbsoluteTrigger {
-  '@type': 'AbsoluteTrigger';
-  when: string;
-}
+export type CalendarAbsoluteTrigger = JmapCalendarAbsoluteTrigger;
 
-export interface CalendarLocation {
-  '@type': 'Location';
-  name: string;
-  description: string | null;
-  locationTypes: Record<string, boolean> | null;
-  coordinates: string | null;
-  timeZone: string | null;
-  links: Record<string, CalendarLink> | null;
-  relativeTo: 'start' | 'end' | null;
-}
+export type CalendarLocation = JmapCalendarLocation;
 
-export interface CalendarVirtualLocation {
-  '@type': 'VirtualLocation';
-  name: string | null;
-  description: string | null;
-  uri: string;
-  features: Record<string, boolean> | null;
-}
+export type CalendarVirtualLocation = JmapCalendarVirtualLocation;
 
-export interface CalendarLink {
-  '@type': 'Link';
-  /** A link points either to a URL or to a blob the server stores (JSCalendar 2.0). */
-  href?: string;
-  blobId?: string;
-  cid: string | null;
-  contentType: string | null;
-  size: number | null;
-  rel: string | null;
-  display: string | null;
-  title: string | null;
-}
+export type CalendarLink = JmapCalendarLink;
 
-export interface CalendarRelation {
-  '@type': 'Relation';
-  relation: Record<string, boolean> | null;
-}
+export type CalendarRelation = JmapCalendarRelation;
 
-export interface CalendarTask {
-  id: string;
-  calendarIds: Record<string, boolean>;
-  '@type': 'Task';
-  uid: string;
-  title: string;
-  description: string;
-  due: string | null;
-  start: string | null;
-  duration: string | null;
-  timeZone: string | null;
-  showWithoutTime: boolean;
-  progress: 'needs-action' | 'in-process' | 'completed' | 'cancelled';
-  progressUpdated?: string | null;
-  priority: number;
-  privacy: 'public' | 'private' | 'secret';
-  keywords: Record<string, boolean> | null;
-  categories: Record<string, boolean> | null;
-  color: string | null;
-  created: string | null;
-  updated: string;
-  recurrenceRules: CalendarRecurrenceRule[] | null;
+export interface CalendarTask extends JmapTask {
   /** Client-only, on an occurrence the calendar expanded: its LocalDateTime key in the series' recurrenceOverrides. */
   recurrenceId?: string;
   /** Client-only, on an occurrence the calendar expanded: the id of the task it repeats. */
   seriesId?: string;
   recurrenceOverrides?: Record<string, Partial<CalendarTask> & { excluded?: boolean }> | null;
-  // While on, Stalwart 1.0 fills the calendar's default alerts into `alerts`.
-  useDefaultAlerts?: boolean;
-  alerts: Record<string, CalendarEventAlert> | null;
-  relatedTo: Record<string, CalendarRelation> | null;
-  links?: Record<string, CalendarLink> | null;
   // Client-only, set on tasks from a shared calendar account. Their `id` and
   // `calendarIds` are namespaced `accountId:id` like shared events.
   originalId?: string;
@@ -880,59 +688,13 @@ export interface CalendarTask {
   localAccountId?: string;
 }
 
-/**
- * A ParticipantIdentity (draft-ietf-jmap-calendars §6): one of the calendar
- * addresses the user may act as when organising or replying to events. The
- * server derives them from the account's addresses; the default one is what
- * new invitations are sent from.
- */
-export interface CalendarParticipantIdentity {
-  id: string;
-  name: string;
-  /** `mailto:` URI of the scheduling address. */
-  calendarAddress: string;
-  isDefault: boolean;
-}
+export type CalendarParticipantIdentity = JmapCalendarParticipantIdentity;
 
-export interface CalendarEventNotification {
-  id: string;
-  created: string;
-  changedBy: {
-    name: string;
-    email: string;
-    principalId: string | null;
-    scheduleId: string | null;
-  };
-  comment: string | null;
-  type: 'created' | 'updated' | 'destroyed';
-  calendarEventId: string;
-  isDraft: boolean;
+export interface CalendarEventNotification extends JmapCalendarEventNotification {
   event?: CalendarEvent;
-  eventPatch?: Record<string, unknown>;
 }
 
-export interface CalendarEventFilter {
-  /**
-   * A FilterOperator (RFC 8620 §5.5) sets these and no property keys:
-   * Stalwart rejects a filter that mixes the two.
-   */
-  operator?: 'AND' | 'OR' | 'NOT';
-  conditions?: CalendarEventFilter[];
-  inCalendars?: string[];
-  /** One calendar: what Stalwart (0.16 and 1.0) takes; 0.16 refuses `inCalendars`. */
-  inCalendar?: string;
-  after?: string;
-  before?: string;
-  text?: string;
-  title?: string;
-  description?: string;
-  location?: string;
-  owner?: string;
-  attendee?: string;
-  participationStatus?: string;
-  uid?: string;
-  types?: string[];
-}
+export type CalendarEventFilter = JmapCalendarEventFilter;
 
 // JMAP Push Notification Types (RFC 8620 Section 7)
 

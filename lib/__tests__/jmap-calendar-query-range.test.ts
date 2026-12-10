@@ -22,7 +22,8 @@ function clientAnswering(answer: (args: Record<string, unknown>) => [string, Rec
   const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
   Object.assign(client, { accountId: 'a1', capabilities: {}, session: { accounts: {}, primaryAccounts: {} } });
   const queries: Record<string, unknown>[] = [];
-  vi.spyOn(client as unknown as { supportsSyntheticCalendarIds: () => Promise<boolean> }, 'supportsSyntheticCalendarIds')
+  // The calendar steps behind the client ask for themselves.
+  vi.spyOn((client as unknown as { calendars: { supportsSyntheticCalendarIds: () => Promise<boolean> } }).calendars, 'supportsSyntheticCalendarIds')
     .mockResolvedValue(true);
   vi.spyOn(client as unknown as { request: (c: Call[]) => Promise<unknown> }, 'request')
     .mockImplementation(async (calls: Call[]) => ({
