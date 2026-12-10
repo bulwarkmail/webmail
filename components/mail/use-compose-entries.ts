@@ -24,8 +24,6 @@ import { composerDataForEditAsNew, composerDataFromDraft, withReplyAllRecipients
 import { ownReplyAddresses } from "@/lib/reply-recipients";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { clientForLogin } from "@/lib/login-client";
-import {
-} from "@/components/error";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
@@ -43,8 +41,6 @@ import { formatMailto } from "@/lib/protocol-handlers/mailto";
 import { buildQuoteHeader } from "@/lib/quote-header";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { getEffectiveLocale } from '@/i18n/detect-locale';
-import {
-} from "@/lib/deep-links";
 
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
