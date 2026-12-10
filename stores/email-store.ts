@@ -5,9 +5,9 @@ import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { create } from "zustand";
 import { Email, Mailbox, StateChange, ScheduledEmail, SendEmailResult, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
-import type { UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
+import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { HeldSendCounts } from "@/lib/held-send";
-import type { IJMAPClient, SearchEmailsResult } from "@/lib/jmap/client-interface";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/jmap-error";
 import { withSearchSnippets, type DeferredSnippetBatch } from "@/lib/search-snippet";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
@@ -15,8 +15,8 @@ import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-stor
 import { hiddenSharedMailIds } from "@/lib/shared-mail-visibility";
 import { isMailboxMuted } from "@/lib/notification-mutes";
 import { useCalendarStore } from "@/stores/calendar-store";
-import { orderKeywords, placeHeldRows, sanitizeSortLevels } from "@/lib/message-list-order";
-import { SearchFilters, DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, isPluginMessageList, textFilter } from "@/lib/jmap/search-utils";
+import { orderKeywords, placeHeldRows } from "@/lib/message-list-order";
+import { DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, isPluginMessageList, textFilter } from "@/lib/jmap/search-utils";
 import { knownTagIds } from "@/lib/known-tag-ids";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
@@ -26,14 +26,12 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { emailKeyFor, threadKeyFor, threadIdFromKey, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
 import { provideSearchResults, type ProvidedSearchResult } from "@/lib/plugin-search-results";
-import { positionsByAccount, fetchUnifiedEmails, fetchUnifiedMailboxCounts, searchUnifiedEmails, advancedSearchUnifiedEmails, fetchCrossViewEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, trashAndJunkIds, resolveJmapTarget, unifiedEmptyTargets, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts, getCrossUnreadTotal, dedupeUnifiedAccounts, jmapIdOf, unifiedServerKey, type AcrossAccountsSearchOptions, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
-import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
+import { positionsByAccount, fetchUnifiedEmails, searchUnifiedEmails, advancedSearchUnifiedEmails, fetchCrossViewEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, trashAndJunkIds, resolveJmapTarget, unifiedEmptyTargets, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts, dedupeUnifiedAccounts, jmapIdOf, unifiedServerKey, type UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { activeTeamFilterCondition, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
 import { teamFor } from "@/lib/team-mailboxes/team";
 import { usePolicyStore } from "@/stores/policy-store";
-import { defaultSearchScopeFor, isAllFoldersSearchScope, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
+import { defaultSearchScopeFor, isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
-import { pathNamesMailFolder } from "@/lib/deep-links";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { folderListKey, forgetFolderLists, rememberFolderList, rememberedFolderList, type FolderList } from "@/lib/folder-list-cache";
 import { keywordPointer } from "@/lib/jmap/patch-pointer";
@@ -44,12 +42,16 @@ import { mailAccountKind } from "@/lib/plugin-sandbox/account-kind";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
-import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
-import { useOfflineStore } from "@/lib/offline/state";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
+import { mergeRetainedRows, retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
+import { followUnifiedCounts, projectUnifiedCounts } from "@/stores/email/unified-projection";
+import { acrossAccountsSearchOptions, currentSearchScopeDefault, isUnscopedSearchActive, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
+import { mockEmailData } from "@/stores/email/mock-data";
+import { bootEmailSnapshot } from "@/stores/email/snapshot";
 import { initialEmailState } from "@/stores/email/initial-state";
 import type { BatchActionTarget, CrossAccountMoveReceipt, EmailActionSource, EmailBlobContext, EmailListSync, EmailRestoreBatch, EmailRestorePoint, EmailStore, EmailWriteSource, ListRow, MoveFolders, MoveUnavailableReason, PendingUndoSend, ScheduledSubmissionMetadata, StoreGet, StoreSet } from "@/stores/email/types";
+export { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 export type { EmailRestorePoint, EmailRestoreBatch, CrossAccountMoveReceipt, BatchActionTarget, ListHold, EmailListSync, MoveUnavailableReason, MoveFolders, ListRow, EmailBlobContext, EmailWriteSource, EmailActionSource } from "@/stores/email/types";
 import { NO_SELECTION, dropFromSelection, nextSelectedAfterRemoval, setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords, withoutRows } from "@/stores/email/row-patches";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, countOut, movedCounts, patchViewedFolders, readCounts, shiftCounts } from "@/stores/email/counters";
@@ -720,17 +722,6 @@ function reportNewInboxMail(client: IJMAPClient, accountId: string, pushedState:
   return next;
 }
 
-/** Let plugins change a search before it runs (onSearch); keeps what they return only when it is usable. */
-async function transformSearch(query: string, filters: SearchFilters): Promise<{ query: string; filters: SearchFilters }> {
-  const out = await emailHooks.onSearch.transform({ query, filters: { ...filters } }) as { query?: unknown; filters?: unknown } | null;
-  return {
-    query: typeof out?.query === 'string' ? out.query : query,
-    filters: out?.filters && typeof out.filters === 'object'
-      ? { ...DEFAULT_SEARCH_FILTERS, ...(out.filters as Partial<SearchFilters>) }
-      : filters,
-  };
-}
-
 /** Overlapping state-change runs share one syncing/idle cycle (onSyncStateChange). */
 let syncRuns = 0;
 
@@ -984,11 +975,6 @@ export class MoveFolderUnavailableError extends Error {
     super(reason === 'several_logins' ? 'The messages are in several accounts' : 'The folder is not in this message\'s account');
     this.name = 'MoveFolderUnavailableError';
   }
-}
-
-/** The search scope `openMailboxId` starts with under the user's "Search in" setting (#1485). */
-function currentSearchScopeDefault(mailboxes: Mailbox[], openMailboxId: string | null | undefined): string {
-  return defaultSearchScopeFor(mailboxes, openMailboxId, useSettingsStore.getState().searchDefaultScope);
 }
 
 function resolveActionMailboxes(): Mailbox[] {
@@ -1870,33 +1856,6 @@ function tagViewAccounts(passedClient: IJMAPClient): UnifiedAccountClient[] {
 }
 
 /**
- * Whether a search is running under a folder-less scope (the default "All
- * folders except Spam and Trash" or "All folders", see
- * isAllFoldersSearchScope) of the standard (non-unified) list. Those scopes
- * span the folders of the own account AND of the group/shared accounts this
- * login reaches, so the search fans out like a tag view and stamps its hits
- * with their source account (#1082). A search scoped to one folder stays
- * single-account.
- */
-export function isUnscopedSearchActive(
-  s: Pick<EmailStore, 'isUnifiedView' | 'searchMailboxId' | 'searchQuery' | 'searchFilters'>,
-): boolean {
-  return !s.isUnifiedView && isAllFoldersSearchScope(s.searchMailboxId) && (!!s.searchQuery || !isFilterEmpty(s.searchFilters));
-}
-
-/**
- * The fan-out options of a folder-less search scope: only "All folders"
- * searches Trash and Junk, the default scope ("") leaves them out.
- */
-/** A single-account search result with its deferred snippets in fan-out shape. */
-function withSnippetBatches(
-  result: SearchEmailsResult,
-): Omit<SearchEmailsResult, 'snippets'> & { snippets?: Promise<DeferredSnippetBatch[]> } {
-  const { snippets, ...rest } = result;
-  return snippets ? { ...rest, snippets: snippets.then((list) => (list ? [{ list }] : [])) } : rest;
-}
-
-/**
  * Highlights the results of an interactive search once its deferred
  * SearchSnippet/get lands (see SearchRequestOptions.deferSnippets). The list
  * is on screen by then, so this applies only while that same search still is:
@@ -1914,10 +1873,6 @@ function highlightWhenSnippetsArrive(snippets: Promise<DeferredSnippetBatch[]> |
     const emails = withSearchSnippets(state.emails, batches);
     if (emails !== state.emails) useEmailStore.setState({ emails });
   });
-}
-
-function acrossAccountsSearchOptions(searchMailboxId: string): AcrossAccountsSearchOptions {
-  return { excludeTrashAndJunk: searchMailboxId !== SEARCH_SCOPE_ALL_FOLDERS };
 }
 
 /**
@@ -2778,62 +2733,6 @@ async function runBatchSpamAction(
   return true;
 }
 
-// ─── Unified-badge live projection ────────────────────────────────────────────
-//
-// The unified-section badges (unifiedCounts / crossUnreadCount) are a pure
-// projection of the live per-account mailbox lists - the SAME lists the
-// optimistic delete/move/markRead paths patch and that push refreshes. Rather
-// than trusting the counter snapshot baked into the UnifiedAccountClient[] (which
-// came from a server fetch and goes stale the moment a local mutation runs), we
-// look each scope mailbox up by id in the live store list and use its current
-// counters. This keeps the badges in lockstep with the per-folder counters - one
-// source of truth, no server round trip, no eventual-consistency snap-back.
-
-// The live store list that holds a unified-scope account's folders. Mirrors
-// applyMailboxCounterUpdate's routing exactly: the active client's folders (incl.
-// its delegated shared folders) live in `mailboxes`; every other logged-in
-// account's folders live in `accountMailboxes[clientAccountId]`. Falls back to
-// the account's own (snapshot) list so an unknown account still contributes its
-// last-known counters instead of vanishing.
-function liveListForAccount(
-  account: UnifiedAccountClient,
-  state: { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> },
-): Mailbox[] {
-  const activeId = useAuthStore.getState().activeAccountId;
-  if (account.clientAccountId === activeId) return state.mailboxes;
-  return state.accountMailboxes[account.clientAccountId] ?? account.mailboxes;
-}
-
-// Returns a shallow copy of the scope account whose mailboxes carry LIVE counter
-// values (matched by id against the live store list). Structure - which
-// mailboxes, their roles, originalId, crossIncludedMailboxIds - is preserved from
-// the scope snapshot; only the counter numbers are refreshed. This lets the
-// existing lib aggregators (fetchUnifiedMailboxCounts / getCrossUnreadTotal) run
-// unchanged over live data.
-function accountWithLiveCounters(
-  account: UnifiedAccountClient,
-  state: { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> },
-): UnifiedAccountClient {
-  const live = liveListForAccount(account, state);
-  const byId = new Map(live.map((m) => [m.id, m]));
-  return { ...account, mailboxes: account.mailboxes.map((m) => byId.get(m.id) ?? m) };
-}
-
-// Project the live mailbox state over the current unified scope into the two
-// badge values. Pure function of (unifiedScope, mailboxes, accountMailboxes).
-function projectUnifiedCounts(
-  state: { unifiedScope: UnifiedAccountClient[]; mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> },
-): { unifiedCounts: UnifiedMailboxCounts[]; crossUnreadCount: number } {
-  if (state.unifiedScope.length === 0) {
-    return { unifiedCounts: [], crossUnreadCount: 0 };
-  }
-  const live = state.unifiedScope.map((a) => accountWithLiveCounters(a, state));
-  return {
-    unifiedCounts: fetchUnifiedMailboxCounts(live),
-    crossUnreadCount: getCrossUnreadTotal(live),
-  };
-}
-
 // Find the trash mailbox for a given account scope. Prefers JMAP role, but
 // falls back to name matching ("trash" / "deleted") so users with custom or
 // pre-existing folders (e.g. "Deleted Items") aren't silently destroyed.
@@ -2899,84 +2798,6 @@ if (typeof window !== 'undefined') {
     const emails = await prepareFetchedRows(useEmailStore.getState().emails, useEmailStore.getState);
     useEmailStore.setState({ emails });
   });
-}
-
-/**
- * The two cross views whose filter is the very keyword the read/star actions
- * flip: 'unread' (notKeyword $seen) and 'starred' (hasKeyword $flagged). In
- * those views a just-read / just-unstarred mail no longer matches the query, so
- * a naive push refresh drops it. We keep such rows (see retainedInViewIds).
- * The 'all' view has no keyword filter and needs no retention.
- */
-function retainingCrossView(state: { isUnifiedView: boolean; crossView: CrossView | null }): 'unread' | 'starred' | null {
-  if (!state.isUnifiedView) return null;
-  return state.crossView === 'unread' || state.crossView === 'starred' ? state.crossView : null;
-}
-
-/**
- * Immutably add/remove an id from the retain set. Returns the same set instance
- * when nothing changes (op 'none', or a no-op add/remove) to avoid needless
- * re-renders.
- */
-function updateRetainedForView(current: Set<string>, op: 'add' | 'remove' | 'none', id: string): Set<string> {
-  if (op === 'none') return current;
-  if (op === 'add') {
-    if (current.has(id)) return current;
-    return new Set(current).add(id);
-  }
-  if (!current.has(id)) return current;
-  const next = new Set(current);
-  next.delete(id);
-  return next;
-}
-
-/**
- * Re-insert rows the user just read/unstarred in an unread/starred cross view
- * that fell out of the fresh keyword-filtered page, keeping them at their prior
- * position so the row updates its status + counter instead of vanishing from
- * under the cursor. Rows genuinely gone (deleted/moved, hence absent from
- * `previous`) are NOT resurrected - only ids still present locally are kept.
- * Returns the original `merged` untouched when nothing needs retaining.
- */
-function mergeRetainedRows(previous: Email[], merged: Email[], retainedIds: Set<string>): Email[] {
-  if (retainedIds.size === 0) return merged;
-  const mergedById = new Map(merged.map(e => [e.id, e] as const));
-  const toRetain = previous.filter(e => retainedIds.has(e.id) && !mergedById.has(e.id));
-  if (toRetain.length === 0) return merged;
-
-  const previousIds = new Set(previous.map(e => e.id));
-  const out: Email[] = [];
-  const emitted = new Set<string>();
-  // Genuinely new arrivals (not previously loaded) keep their fresh top slot.
-  for (const e of merged) {
-    if (!previousIds.has(e.id)) { out.push(e); emitted.add(e.id); }
-  }
-  // Then previous order: fresh copy if the row still matches, retained local
-  // copy otherwise. Rows absent from both `merged` and the retain set are the
-  // truly-removed ones and get dropped here.
-  for (const e of previous) {
-    if (emitted.has(e.id)) continue;
-    const fresh = mergedById.get(e.id);
-    if (fresh) { out.push(fresh); emitted.add(e.id); }
-    else if (retainedIds.has(e.id)) { out.push(e); emitted.add(e.id); }
-  }
-  // Any deeper-page rows merged in but not covered above, in merged order.
-  for (const e of merged) {
-    if (!emitted.has(e.id)) { out.push(e); emitted.add(e.id); }
-  }
-  return out;
-}
-
-/** Most message ids a plugin may add to one search through onSearchResults. */
-const MAX_PLUGIN_SEARCH_IDS = 100;
-
-async function pluginSearchResultIds(query: string, filters: unknown, emails: Email[]): Promise<string[]> {
-  if (emailHooks.onSearchResults.size === 0) return [];
-  const shown = new Set(emails.map((e) => e.id));
-  const ids = await emailHooks.onSearchResults.transform([] as string[], { query, filters, emailIds: [...shown] });
-  if (!Array.isArray(ids)) return [];
-  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length < 256 && !shown.has(id)))]
-    .slice(0, MAX_PLUGIN_SEARCH_IDS);
 }
 
 /**
@@ -8430,183 +8251,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     });
   },
 
-  loadMockData: () => {
-    const mockEmails: Email[] = [
-      {
-        id: "1",
-        threadId: "thread-1",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: false },
-        size: 1024,
-        receivedAt: new Date().toISOString(),
-        from: [{ name: "GitHub", email: "notifications@github.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "[bulwark-webmail] New pull request #42: Add OAuth2 module",
-        preview: "dependabot[bot] opened a pull request in bulwarkmail/webmail. This PR adds a comprehensive authentication module with OAuth2 PKCE support...",
-        hasAttachment: false,
-      },
-      {
-        id: "2",
-        threadId: "thread-2",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true, $flagged: true },
-        size: 512,
-        receivedAt: new Date(Date.now() - 3600000).toISOString(),
-        from: [{ name: "Emily Chen", email: "emily.chen@gmail.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Re: Dashboard Redesign v2 - feedback",
-        preview: "Hey! I just pushed the updated mockups to Figma. I incorporated all the feedback from last week's meeting. Let me know what you think about the new nav...",
-        hasAttachment: true,
-      },
-      {
-        id: "3",
-        threadId: "thread-3",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: false },
-        size: 2048,
-        receivedAt: new Date(Date.now() - 7200000).toISOString(),
-        from: [{ name: "Slack", email: "notifications@slack.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "3 new messages in #engineering",
-        preview: "Marcus: Hey team, the CI pipeline is green again. Sarah: Great, merging the feature branch now. Alex: Let's do a quick sync at 3 PM...",
-        hasAttachment: false,
-      },
-      {
-        id: "4",
-        threadId: "thread-4",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true },
-        size: 768,
-        receivedAt: new Date(Date.now() - 14400000).toISOString(),
-        from: [{ name: "Marcus Rivera", email: "marcus.rivera@outlook.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Quick question about the API rate limits",
-        preview: "Hey, I was looking at the JMAP spec and I'm not sure how we should handle rate limiting on the server side. Do you have any thoughts on...",
-        hasAttachment: false,
-      },
-      {
-        id: "5",
-        threadId: "thread-5",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true },
-        size: 1536,
-        receivedAt: new Date(Date.now() - 86400000).toISOString(),
-        from: [{ name: "Stripe", email: "receipts@stripe.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Your invoice from Acme Corp is ready",
-        preview: "Invoice #INV-2026-0312 for $49.00 has been paid. Thank you for your payment. View your receipt and download your invoice...",
-        hasAttachment: true,
-      },
-      {
-        id: "6",
-        threadId: "thread-6",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: false },
-        size: 3072,
-        receivedAt: new Date(Date.now() - 108000000).toISOString(),
-        from: [{ name: "Sarah Kim", email: "sarah.kim@proton.me" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Conference talk proposal - need your review",
-        preview: "I'm submitting a talk to ReactConf about our email client architecture. Could you take a look at my abstract before the deadline on Friday?...",
-        hasAttachment: true,
-      },
-      {
-        id: "7",
-        threadId: "thread-7",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true, $flagged: true },
-        size: 4096,
-        receivedAt: new Date(Date.now() - 172800000).toISOString(),
-        from: [{ name: "Vercel", email: "notifications@vercel.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Deployment successful: bulwark-webmail \u2192 Production",
-        preview: "Your project bulwark-webmail has been deployed to production. Build completed in 47s. All checks passed. Preview: https://bulwark-webmail.vercel.app...",
-        hasAttachment: false,
-      },
-      {
-        id: "8",
-        threadId: "thread-8",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true },
-        size: 2560,
-        receivedAt: new Date(Date.now() - 259200000).toISOString(),
-        from: [{ name: "Alex Petrov", email: "alex.petrov@fastmail.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Meeting notes from yesterday's standup",
-        preview: "Here are the action items from yesterday. 1) Finish the drag-and-drop implementation by Wednesday. 2) Review the accessibility audit results...",
-        hasAttachment: false,
-      },
-      {
-        id: "9",
-        threadId: "thread-9",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: false },
-        size: 1280,
-        receivedAt: new Date(Date.now() - 345600000).toISOString(),
-        from: [{ name: "Linear", email: "notifications@linear.app" }],
-        to: [{ email: "you@example.com" }],
-        subject: "ENG-384: Implement email threading view \u2014 moved to In Progress",
-        preview: "Alice Johnson moved ENG-384 to In Progress. This issue covers implementing the conversation thread view for the email client...",
-        hasAttachment: false,
-      },
-      {
-        id: "10",
-        threadId: "thread-10",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true },
-        size: 896,
-        receivedAt: new Date(Date.now() - 432000000).toISOString(),
-        from: [{ name: "Priya Sharma", email: "priya.sharma@icloud.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "Re: Onboarding docs for new contributors",
-        preview: "Thanks for putting this together! I added a section on setting up the dev environment. Also linked the architecture diagram from our wiki...",
-        hasAttachment: false,
-      },
-      {
-        id: "11",
-        threadId: "thread-11",
-        mailboxIds: { inbox: true },
-        keywords: { $seen: true },
-        size: 5120,
-        receivedAt: new Date(Date.now() - 518400000).toISOString(),
-        from: [{ name: "LaunchWeekly", email: "newsletter@launchweekly.com" }],
-        to: [{ email: "you@example.com" }],
-        subject: "\uD83D\uDE80 This week in tech: AI agents, new frameworks, and more",
-        preview: "Happy Monday! Here's your weekly roundup of the most interesting launches, open-source projects, and developer tools you might have missed...",
-        hasAttachment: false,
-      },
-    ];
-
-    const mockMailboxes: Mailbox[] = [
-      {
-        id: "inbox",
-        name: "Inbox",
-        role: "inbox",
-        sortOrder: 1,
-        totalEmails: 11,
-        unreadEmails: 4,
-        totalThreads: 11,
-        unreadThreads: 4,
-        myRights: {
-          mayReadItems: true,
-          mayAddItems: true,
-          mayRemoveItems: true,
-          maySetSeen: true,
-          maySetKeywords: true,
-          mayCreateChild: true,
-          mayRename: true,
-          mayDelete: true,
-          maySubmit: true,
-        },
-        isSubscribed: true,
-      },
-    ];
-
-    set({
-      emails: mockEmails,
-      mailboxes: mockMailboxes,
-    });
-  },
+  loadMockData: () => set(mockEmailData()),
 }));
 
 // Plugin hooks that follow a piece of store state rather than one action, so
@@ -8636,33 +8281,7 @@ useEmailStore.subscribe((state, prev) => {
   }
 });
 
-// Keep the unified-section badges in lockstep with the live per-account mailbox
-// lists. Whenever `mailboxes`, `accountMailboxes`, or the unified scope change -
-// i.e. after any optimistic delete/move/markRead patch or a push-driven mailbox
-// refresh - re-project the badges from that single source of truth. The guard
-// short-circuits on every unrelated state change (emails, loading flags, …) by
-// reference equality, and our own counter writes don't re-enter the projection
-// because they leave the three watched lists untouched (no loop). (#281)
-useEmailStore.subscribe((state, prev) => {
-  if (
-    state.mailboxes === prev.mailboxes &&
-    state.accountMailboxes === prev.accountMailboxes &&
-    state.unifiedScope === prev.unifiedScope
-  ) {
-    return;
-  }
-  if (state.unifiedScope.length === 0) return;
-  const projected = projectUnifiedCounts(state);
-  const sameCross = projected.crossUnreadCount === state.crossUnreadCount;
-  const sameUnified =
-    projected.unifiedCounts.length === state.unifiedCounts.length &&
-    projected.unifiedCounts.every((c, i) => {
-      const cur = state.unifiedCounts[i];
-      return cur && cur.role === c.role && cur.unreadEmails === c.unreadEmails && cur.totalEmails === c.totalEmails;
-    });
-  if (sameCross && sameUnified) return;
-  useEmailStore.setState(projected);
-});
+followUnifiedCounts(useEmailStore);
 
 // Opening a message holds its list row (see listHold), however it was opened:
 // a click, next/previous, or the pick after a delete. This runs before the
@@ -8710,140 +8329,4 @@ useEmailStore.subscribe((state, prev) => {
   rememberFolderList(shownFolderList.key, folderListState(state), shownFolderList.pageSize);
 });
 
-// ---------------------------------------------------------------------------
-// Boot snapshot: persist the mailbox list and the first page of the current
-// list so a returning visit paints rows the moment auth resolves, instead of
-// waiting on the Mailbox/get + Email/query round trips. The live fetch still
-// runs and replaces the snapshot in the background (mail-app passes
-// { background: true } when the list is already populated).
-// ---------------------------------------------------------------------------
-const EMAIL_SNAPSHOT_KEY = 'email-snapshot';
-// v2: unified / cross-account lists are no longer snapshotted (their rows carry
-// per-account source stamps that a fresh boot ignores, so a colliding JMAP id
-// opened the wrong account's mail - #847). Older snapshots are discarded.
-// v3: the snapshot names its account and is only restored for that account.
-const EMAIL_SNAPSHOT_VERSION = 3;
-const EMAIL_SNAPSHOT_MAX_EMAILS = 50;
-
-function isEmailListSync(value: unknown, mailboxId: string): value is EmailListSync {
-  const sync = value as EmailListSync | null;
-  return !!sync && typeof sync.state === 'string' && typeof sync.accountId === 'string' && sync.mailboxId === mailboxId;
-}
-
-/** The signed-in session persisted by auth-store, read without importing it. */
-function persistedAuthState(): { isAuthenticated?: unknown; activeAccountId?: unknown } | null {
-  try {
-    const raw = window.localStorage.getItem('auth-storage');
-    return raw ? JSON.parse(raw)?.state ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-if (typeof window !== 'undefined') {
-  // Restore at module load, before the first render reads the store - and only
-  // when the last session ended authenticated, so a logged-out visitor never
-  // sees cached mail, and for the account the snapshot was taken from.
-  try {
-    const auth = persistedAuthState();
-    const authed = auth?.isAuthenticated === true;
-    const raw = authed ? window.localStorage.getItem(EMAIL_SNAPSHOT_KEY) : null;
-    if (raw) {
-      const snap = JSON.parse(raw);
-      if (
-        snap?.v === EMAIL_SNAPSHOT_VERSION &&
-        typeof snap.account === 'string' &&
-        snap.account === auth?.activeAccountId &&
-        Array.isArray(snap.mailboxes) &&
-        snap.mailboxes.length > 0
-      ) {
-        const snapMailbox = typeof snap.selectedMailbox === 'string' ? snap.selectedMailbox : '';
-        // A snapshot written by an older build may still list the team notes
-        // folder; it never reaches the store.
-        const snapMailboxes = withoutHiddenFolders(snap.mailboxes as Mailbox[]);
-        // The snapshot holds the last plain folder that was open, which may be
-        // Trash from a session that ended in a unified view. Only a reload of
-        // a folder link continues there; opening the app starts in the
-        // account's own inbox, and rows cached for another folder are dropped.
-        const ownInbox = snapMailboxes.find(m => m.role === 'inbox' && !m.isShared);
-        const selectedMailbox = pathNamesMailFolder(window.location.pathname) || !ownInbox
-          ? snapMailbox
-          : ownInbox.id;
-        useEmailStore.setState({
-          mailboxes: snapMailboxes,
-          selectedMailbox,
-          searchMailboxId: currentSearchScopeDefault(snapMailboxes, selectedMailbox),
-          ...(selectedMailbox === snapMailbox && Array.isArray(snap.emails) && snap.emails.length > 0
-            ? {
-                emails: snap.emails,
-                totalEmails: typeof snap.totalEmails === 'number' ? snap.totalEmails : snap.emails.length,
-                hasMoreEmails: !!snap.hasMoreEmails,
-                // The order the rows were fetched in; the list is drawn sorted
-                // by it, so without it an "unread first" page shows by date
-                // until the live fetch lands and re-sorts it.
-                ...(Array.isArray(snap.listOrder) ? { listOrder: sanitizeSortLevels(snap.listOrder) } : {}),
-                // Without the baseline the live load re-reads the page and its
-                // total: a saved total that doesn't cover the rows is wrong, and
-                // a catch-up from the baseline would keep it, and "no more
-                // mail" with it, across reloads (#1364).
-                ...(isEmailListSync(snap.emailListSync, snapMailbox) && !(snap.totalEmails < snap.emails.length)
-                  ? { emailListSync: snap.emailListSync }
-                  : {}),
-              }
-            : {}),
-        });
-      }
-    }
-  } catch { /* corrupt snapshot - start empty */ }
-
-  let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
-  useEmailStore.subscribe((state, prev) => {
-    if (
-      state.emails === prev.emails &&
-      state.mailboxes === prev.mailboxes &&
-      state.selectedMailbox === prev.selectedMailbox
-    ) {
-      return;
-    }
-    // A reset (logout / store wipe) must drop the snapshot immediately - mail
-    // data may not outlive the session in localStorage.
-    if (state.mailboxes.length === 0 && state.emails.length === 0) {
-      if (snapshotTimer) { clearTimeout(snapshotTimer); snapshotTimer = null; }
-      try { window.localStorage.removeItem(EMAIL_SNAPSHOT_KEY); } catch { /* ignore */ }
-      return;
-    }
-    if (snapshotTimer) clearTimeout(snapshotTimer);
-    // Debounced trailing write: the store updates far too often to serialize
-    // the list on every set().
-    snapshotTimer = setTimeout(() => {
-      snapshotTimer = null;
-      const s = useEmailStore.getState();
-      if (s.mailboxes.length === 0) return;
-      // Don't snapshot search results, keyword filters, the scheduled view, a
-      // secondary account's view or a unified/cross-account list - the previous
-      // plain listing stays in place for the next boot. A unified list mixes
-      // accounts whose email ids collide; restored without its view flags it
-      // would be read as the active account's mail. (#847)
-      if (s.searchQuery || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
-      const account = persistedAuthState()?.activeAccountId;
-      if (typeof account !== 'string' || !account) return;
-      // Its mail lives encrypted in the store, and not in plain localStorage too.
-      if (useOfflineStore.getState().enabled.includes(account)) return;
-      // Nor with an app lock, which must not leave subjects readable on disk.
-      if (isAppLockOn()) return;
-      try {
-        window.localStorage.setItem(EMAIL_SNAPSHOT_KEY, JSON.stringify({
-          v: EMAIL_SNAPSHOT_VERSION,
-          account,
-          mailboxes: s.mailboxes,
-          selectedMailbox: s.selectedMailbox,
-          emails: s.emails.slice(0, EMAIL_SNAPSHOT_MAX_EMAILS),
-          totalEmails: s.totalEmails,
-          hasMoreEmails: s.hasMoreEmails || s.emails.length > EMAIL_SNAPSHOT_MAX_EMAILS,
-          listOrder: s.listOrder,
-          emailListSync: s.emailListSync,
-        }));
-      } catch { /* storage quota - skip */ }
-    }, 1000);
-  });
-}
+if (typeof window !== 'undefined') bootEmailSnapshot(useEmailStore);
