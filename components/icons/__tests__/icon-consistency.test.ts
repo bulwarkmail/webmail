@@ -46,14 +46,12 @@ function glyphsAt(file: string, pattern: RegExp): string[] {
 }
 
 type Site = [file: string, pattern: RegExp, min?: number];
-const role = (r: string): RegExp => new RegExp(`case ['"]${r}['"]: return (\\w+)`);
 const key = (k: string): RegExp => new RegExp(`"${k.replace(/\./g, '\\.')}": (\\w+)`);
 const prop = (k: string): RegExp => new RegExp(`^\\s+${k}: (\\w+),`, 'm');
 const appId = (id: string): RegExp => new RegExp(`id: "${id}",[^\\n]*?icon: (\\w+)`);
 
-const SIDEBAR = 'components/layout/sidebar.tsx';
-const MOVE = 'components/email/move-target-list.tsx';
-const RULES = 'components/email/rules-menu.tsx';
+/** The folder role icons the sidebar, the Move lists and the Rules menu all read. */
+const ROLES = 'components/icons/mailbox-role-icon.ts';
 const FOLDERS = 'components/settings/folder-settings.tsx';
 const MENU_BAR = 'components/layout/window-menu-bar.tsx';
 const ACTIONS = 'components/email/message-actions.ts';
@@ -66,15 +64,15 @@ const PALETTE = 'components/command-palette/command-palette.tsx';
 const TABS = 'components/pro/pro-tab-bar.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
-  { meaning: 'Inbox', glyph: 'inbox', sites: [[SIDEBAR, role('inbox'), 2], [MOVE, role('inbox')], [RULES, role('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },
-  { meaning: 'Drafts', glyph: 'file-pencil', sites: [[SIDEBAR, role('drafts'), 2], [MOVE, role('drafts')], [RULES, role('drafts')], [FOLDERS, prop('drafts')], [MENU_BAR, key('go.drafts')]] },
-  { meaning: 'Sent', glyph: 'send', sites: [[SIDEBAR, role('sent'), 2], [MOVE, role('sent')], [RULES, role('sent')], [FOLDERS, prop('sent')], [MENU_BAR, key('go.sent')]] },
-  { meaning: 'Trash, delete', glyph: 'trash', sites: [[SIDEBAR, role('trash'), 2], [MOVE, role('trash')], [RULES, role('trash')], [FOLDERS, prop('trash')], [MENU_BAR, key('message.delete')], [ACTIONS, /item\("delete", (\w+)/, 2], [HOVER, /delete: \{\s*icon: (\w+)/], [SWIPE, /delete: \{ icon: (\w+)/]] },
-  { meaning: 'Junk, report spam', glyph: 'shield-exclamation', sites: [[SIDEBAR, role('junk'), 2], [MOVE, role('junk')], [FOLDERS, prop('junk')], [MENU_BAR, key('message.spam')], [ACTIONS, /inJunk \? ShieldCheck : (\w+)/, 2], [SWIPE, /spam: \{ icon: (\w+)/]] },
-  { meaning: 'Archive', glyph: 'archive', sites: [[SIDEBAR, role('archive'), 2], [MOVE, role('archive')], [RULES, role('archive')], [FOLDERS, prop('archive')], [MENU_BAR, key('message.archive')], [ACTIONS, /item\("archive", (Archive)/, 2], [HOVER, /archive: \{\s*icon: (\w+)/], [SWIPE, /archive: \{ icon: (\w+)/]] },
-  { meaning: 'Important', glyph: 'label-important', sites: [[SIDEBAR, role('important')], [FOLDERS, prop('important')]] },
-  { meaning: 'Snoozed', glyph: 'alarm-snooze', sites: [[SIDEBAR, role('snoozed')], [FOLDERS, prop('snoozed')]] },
-  { meaning: 'Scheduled', glyph: 'calendar-clock', sites: [[SIDEBAR, role('scheduled')], [FOLDERS, prop('scheduled')]] },
+  { meaning: 'Inbox', glyph: 'inbox', sites: [[ROLES, prop('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },
+  { meaning: 'Drafts', glyph: 'file-pencil', sites: [[ROLES, prop('drafts')], [FOLDERS, prop('drafts')], [MENU_BAR, key('go.drafts')]] },
+  { meaning: 'Sent', glyph: 'send', sites: [[ROLES, prop('sent')], [FOLDERS, prop('sent')], [MENU_BAR, key('go.sent')]] },
+  { meaning: 'Trash, delete', glyph: 'trash', sites: [[ROLES, prop('trash')], [FOLDERS, prop('trash')], [MENU_BAR, key('message.delete')], [ACTIONS, /item\("delete", (\w+)/, 2], [HOVER, /delete: \{\s*icon: (\w+)/], [SWIPE, /delete: \{ icon: (\w+)/]] },
+  { meaning: 'Junk, report spam', glyph: 'shield-exclamation', sites: [[ROLES, prop('junk')], [FOLDERS, prop('junk')], [MENU_BAR, key('message.spam')], [ACTIONS, /inJunk \? ShieldCheck : (\w+)/, 2], [SWIPE, /spam: \{ icon: (\w+)/]] },
+  { meaning: 'Archive', glyph: 'archive', sites: [[ROLES, prop('archive')], [FOLDERS, prop('archive')], [MENU_BAR, key('message.archive')], [ACTIONS, /item\("archive", (Archive)/, 2], [HOVER, /archive: \{\s*icon: (\w+)/], [SWIPE, /archive: \{ icon: (\w+)/]] },
+  { meaning: 'Important', glyph: 'label-important', sites: [[ROLES, prop('important')], [FOLDERS, prop('important')]] },
+  { meaning: 'Snoozed', glyph: 'alarm-snooze', sites: [[ROLES, prop('snoozed')], [FOLDERS, prop('snoozed')]] },
+  { meaning: 'Scheduled', glyph: 'calendar-clock', sites: [[ROLES, prop('scheduled')], [FOLDERS, prop('scheduled')]] },
   { meaning: 'Reply', glyph: 'arrow-back-up', sites: [[ACTIONS, /item\("reply", (\w+)/], [MENU_BAR, key('message.reply')]] },
   { meaning: 'Reply all', glyph: 'arrow-back-up-double', sites: [[ACTIONS, /item\("reply_all", (\w+)/], [MENU_BAR, key('message.replyAll')]] },
   { meaning: 'Forward', glyph: 'arrow-forward-up', sites: [[ACTIONS, /item\("forward", (\w+)/], [MENU_BAR, key('message.forward')]] },
@@ -111,6 +109,18 @@ describe('one glyph per meaning', () => {
         expect(found.length, `${file} ${pattern}`).toBeGreaterThanOrEqual(min);
         for (const g of found) expect(g, `${meaning} in ${file}`).toBe(glyph);
       }
+    });
+  }
+});
+
+describe('folder role icons come from one map', () => {
+  // The meanings above check the map: a list with its own switch over the
+  // roles would draw past it.
+  for (const file of ['components/layout/sidebar.tsx', 'components/email/move-target-list.tsx', 'components/email/rules-menu.tsx']) {
+    it(`${file} reads the shared map`, () => {
+      const src = read(file);
+      expect(src).toMatch(/from ['"]@\/components\/icons\/mailbox-role-icon['"]/);
+      expect(src).not.toMatch(/case ['"](inbox|sent|drafts|trash|junk|archive)['"]: return \w+/);
     });
   }
 });
