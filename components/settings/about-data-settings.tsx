@@ -64,7 +64,11 @@ function VersionUpdateTag() {
  * source (AGPL-3.0 §13), so a configured URL replaces the upstream link.
  * Three clicks on the logo open Spam Siege, as before.
  */
-export function AboutFooter() {
+/**
+ * `showVersion` off leaves the version line empty: the admin console draws
+ * this before it knows whether anyone is signed in.
+ */
+export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
   const t = useTranslations('settings.advanced');
   const { sourceCodeUrl, appName, appLogoLightUrl, appLogoDarkUrl } = useConfig();
   // A branded deployment (APP_NAME / APP_LOGO_*) shows its own name and logo
@@ -111,8 +115,12 @@ export function AboutFooter() {
           <div className="min-w-0">
             <p className="text-xs font-medium text-foreground truncate">{branded ? appName : t('about.title')}</p>
             <p className="text-[0.6875rem] text-muted-foreground truncate">
-              v{APP_VERSION} <span className="text-muted-foreground">({GIT_COMMIT})</span>
-              <VersionUpdateTag />
+              {showVersion ? (
+                <>
+                  v{APP_VERSION} <span className="text-muted-foreground">({GIT_COMMIT})</span>
+                  <VersionUpdateTag />
+                </>
+              ) : "\u200b"}
             </p>
           </div>
         </button>

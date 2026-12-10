@@ -70,4 +70,21 @@ describe('About card', () => {
     expect(button.className).not.toContain('outline-none');
     expect(button.textContent).toContain('about.title');
   });
+
+  it('shows the version, and leaves it out where the visitor may not be signed in', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '9.8.7');
+    vi.resetModules();
+    try {
+      const { AboutFooter } = await import('../about-data-settings');
+      const shown = render(<AboutFooter />);
+      expect(shown.container.textContent).toContain('v9.8.7');
+      shown.unmount();
+
+      const hidden = render(<AboutFooter showVersion={false} />);
+      expect(hidden.container.textContent).toContain('about.title');
+      expect(hidden.container.textContent).not.toContain('9.8.7');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

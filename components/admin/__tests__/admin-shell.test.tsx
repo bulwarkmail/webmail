@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin' }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
-vi.mock('@/components/settings/about-data-settings', () => ({ AboutFooter: () => null }));
+vi.mock('@/components/settings/about-data-settings', () => ({
+  AboutFooter: ({ showVersion }: { showVersion?: boolean }) => <span data-testid="about" data-version={String(showVersion)} />,
+}));
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(() => Promise.resolve({ ok: false })),
   getPathPrefix: () => '',
@@ -48,6 +50,16 @@ describe('AdminShell', () => {
     expect(region!.querySelector('[role="status"]')?.textContent).toBe('common.loading');
     expect(container.querySelectorAll('a[href], button, input')).toHaveLength(0);
     expect(html).not.toContain('<p>page</p>');
+  });
+
+  // The shell is drawn before the admin check answers, so its about card
+  // names the version only once someone is signed in.
+  it('keeps the version out of the about card until the admin is signed in', () => {
+    const { unmount } = render(shell({ authenticated: false, isStalwartAutoLogin: false }));
+    expect(screen.getAllByTestId('about').map((el) => el.dataset.version)).toEqual(['false']);
+    unmount();
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    expect(screen.getAllByTestId('about').map((el) => el.dataset.version)).toEqual(['true']);
   });
 
   // The shell's own names come from the translations, and the tab says

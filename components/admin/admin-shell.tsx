@@ -363,7 +363,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                     {showSessionLinks ? sessionLinks(true) : <AdminSessionLinksSkeleton mobile labels={sessionLabels} />}
                   </div>
                 )}
-                <div className="border-t border-border px-2 py-2"><AboutFooter /></div>
+                <div className="border-t border-border px-2 py-2"><AboutFooter showVersion={authenticated} /></div>
               </>
             ) : (
               <div className="p-4 pb-6">
@@ -460,7 +460,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                 {showSessionLinks ? sessionLinks(false) : <AdminSessionLinksSkeleton mobile={false} labels={sessionLabels} />}
               </div>
             )}
-            <AboutFooter />
+            <AboutFooter showVersion={authenticated} />
           </div>
         </aside>
 
