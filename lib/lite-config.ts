@@ -34,6 +34,10 @@ function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+/**
+ * Trims whitespace as well as trailing slashes, unlike
+ * withoutTrailingSlashes: config.json may be edited by hand.
+ */
 function trimUrl(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
