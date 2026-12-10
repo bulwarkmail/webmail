@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { mailboxRoleIcon, standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -12,13 +13,8 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-sections";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import {
-  Inbox,
-  Send,
-  File,
   Star,
   Trash2,
-  Archive,
-  Ban,
   ChevronsLeft,
   ChevronsRight,
   ChevronRight,
@@ -28,7 +24,6 @@ import {
   FolderOpen,
   FolderSync,
   User,
-  Users,
   Palmtree,
   Settings,
   X,
@@ -37,8 +32,6 @@ import {
   FlaskConical,
   PlayCircle,
   Loader2,
-  AlertTriangle,
-  NotebookPen,
   Pencil,
   PenSquare,
   Plus,
@@ -249,20 +242,8 @@ const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpanded?: bo
     return User;
   }
 
-  switch (role) {
-    case "inbox": return Inbox;
-    case "sent": return Send;
-    case "drafts": return File;
-    case "trash": return Trash2;
-    case "junk": return Ban;
-    case "archive": return Archive;
-    case "shared": return Users;
-    case "important": return AlertTriangle;
-    case "memos": return NotebookPen;
-    case "scheduled": return CalendarClock;
-    case "snoozed": return BellOff;
-    case "flagged": return Star;
-  }
+  const roleIcon = mailboxRoleIcon(role);
+  if (roleIcon) return roleIcon;
 
   if (hasChildren) {
     return isExpanded ? FolderOpen : Folder;
@@ -2475,17 +2456,7 @@ function SidebarImpl({
     );
   };
 
-  const getUnifiedIcon = (role: UnifiedMailboxRole) => {
-    switch (role) {
-      case 'inbox': return Inbox;
-      case 'sent': return Send;
-      case 'drafts': return File;
-      case 'trash': return Trash2;
-      case 'archive': return Archive;
-      case 'junk': return Ban;
-      default: return Folder;
-    }
-  };
+  const getUnifiedIcon = (role: UnifiedMailboxRole) => standardRoleIcon(role) ?? Folder;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
