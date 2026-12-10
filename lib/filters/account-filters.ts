@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { FilterRule, SieveCapabilities, SieveScript } from '@/lib/jmap/sieve-types';
+import type { FilterRule } from '@/lib/jmap/sieve-types';
+import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
 import { parseScript, type ParseResult } from '@/lib/sieve/parser';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,

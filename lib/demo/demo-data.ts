@@ -17,7 +17,7 @@ import { NORA, NORA_PERSONAL } from './fixtures/people';
 import { createDemoMailboxShares } from './fixtures/directory';
 
 import type { Email, EmailAddress, Mailbox, ContactCard, AddressBook, Calendar, CalendarEvent, CalendarTask, Identity, VacationResponse, FileNode, SharedAccount } from '@/lib/jmap/types';
-import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
+import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 
 /**
  * The demo signs in to two accounts. "work" is the primary login with mail,

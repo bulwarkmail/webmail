@@ -6,7 +6,8 @@
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { isDesktopApp } from '@/lib/desktop/bridge';
-import type { AccountInfo, EmailPushConfig, Mailbox } from '@/lib/jmap/types';
+import type { AccountInfo, Mailbox } from '@/lib/jmap/types';
+import type { EmailPushConfig } from '@/lib/jmap/core/push-subscriptions';
 import { isJmapSetError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { WebPushStepError } from '@/lib/web-push-errors';
 import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';

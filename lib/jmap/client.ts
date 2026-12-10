@@ -11,8 +11,9 @@ import { generateUUID } from '@/lib/utils';
 import { applyListPriority, LIST_PRIORITY_PROPERTIES } from '@/lib/message-priority';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
-import type { Attachment, Email, Mailbox, MailboxRights,  CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
-import type { SieveScript, SieveCapabilities } from "./sieve-types";
+import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarComponentType, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
+import type { PushSubscription } from "./core/push-subscriptions";
+import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import { DEFAULT_MAILBOX_RIGHTS } from "./types";
 import type { BlobBatch, CalendarEventUpdateOptions, CalendarQueryOptions, FileNodeListings, IJMAPClient, KeywordDiscoveryResult, KeywordInfo, KeywordMigration, SearchEmailsResult, SearchRequestOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
@@ -45,10 +46,12 @@ import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
 import { isStandInId } from "./core/stand-in-ids";
 import { JmapCore, type JmapCoreHooks } from "./core/client";
+import * as sieve from "./core/sieve";
+import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
-import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
+import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
 
 export { SchedulingDeniedError, RescheduleRestoredError };
@@ -60,7 +63,6 @@ import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type Ke
 import { emailMatchesLogin, sortIdentities } from "@/lib/identity-order";
 import type { AccountInfo } from "./types";
 import { stalwartChangeId } from "./stalwart-state";
-import { downloadNameSegment } from "./download-name";
 import { getOfflineHooks } from "./offline-hooks";
 import { isNetworkFailure, OfflineUnavailableError, SendNotStartedError } from "./core/offline";
 import { toInertBlob } from "@/lib/file-preview";
@@ -462,9 +464,6 @@ class MailboxListChangedError extends Error {
     super("Mailbox list changed while it was being loaded");
   }
 }
-
-// SieveScript properties (RFC 9661 §2), explicit for the same reason.
-const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 
 // How Stalwart 1.0 words its refusal of Principal/query while the
 // administrator has directory queries off (jmap/src/principal/query.rs). A
@@ -5801,21 +5800,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     await this.destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
   }
 
-  getBlobDownloadUrl(blobId: string, name?: string, type?: string, accountId?: string): string {
-    if (!this.downloadUrl) {
-      throw new Error('Download URL not available. Please reconnect.');
-    }
-
-    // RFC 6570 level 1 URI template expansion. Blobs are scoped per account,
-    // so a caller fetching a blob from a delegated/shared account must pass
-    // that owner's accountId rather than defaulting to the primary one.
-    return this.downloadUrl
-      .replace('{accountId}', encodeURIComponent(accountId || this.accountId))
-      .replace('{blobId}', encodeURIComponent(blobId))
-      .replace('{name}', encodeURIComponent(downloadNameSegment(name)))
-      .replace('{type}', encodeURIComponent(type || 'application/octet-stream'));
-  }
-
   async fetchBlob(blobId: string, name?: string, type?: string, accountId?: string): Promise<Blob> {
     const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
     const response = await this.offlineAwareDownload(url, blobId, accountId);
@@ -6316,199 +6300,40 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   getSieveCapabilities(accountId?: string): SieveCapabilities | null {
-    const sieveAccountId = accountId || this.getSieveAccountId();
-    const accountInfo = this.accounts[sieveAccountId];
-    if (!accountInfo?.accountCapabilities) return null;
-    const caps = accountInfo.accountCapabilities["urn:ietf:params:jmap:sieve"];
-    return (caps as SieveCapabilities) || null;
+    return sieve.getSieveCapabilities(this, accountId);
   }
 
-  async getSieveScripts(accountId?: string): Promise<SieveScript[]> {
-    const response = await this.request([
-      ["SieveScript/get", {
-        accountId: accountId || this.getSieveAccountId(),
-        properties: SIEVE_SCRIPT_PROPERTIES,
-      }, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    const sieveScriptResult = resultOf(answerAt(response), "SieveScript/get");
-    if (sieveScriptResult) {
-      return (sieveScriptResult.list || []) as SieveScript[];
-    }
-    throw new Error('Failed to fetch Sieve scripts');
+  getSieveScripts(accountId?: string): Promise<SieveScript[]> {
+    return sieve.getSieveScripts(this, accountId);
   }
 
-  async getSieveScriptContent(blobId: string, accountId?: string): Promise<string> {
-    // Blobs are scoped per account, so a shared/group account's script must be
-    // downloaded against that owner's accountId, not the primary one.
-    const url = this.getBlobDownloadUrl(
-      blobId, 'script.sieve', 'application/sieve', accountId || this.getSieveAccountId(),
-    );
-    const response = await this.authenticatedFetch(url, {});
-    if (!response.ok) throw new Error(`Failed to download script: ${response.status}`);
-    return response.text();
+  getSieveScriptContent(blobId: string, accountId?: string): Promise<string> {
+    return sieve.getSieveScriptContent(this, blobId, accountId);
   }
 
-  private async uploadSieveBlob(content: string, accountId?: string): Promise<string> {
-    if (!this.session?.uploadUrl) {
-      throw new Error('Upload URL not available');
-    }
-
-    const targetAccountId = accountId || this.getSieveAccountId();
-    const uploadUrl = this.session.uploadUrl.replace(
-      '{accountId}',
-      encodeURIComponent(targetAccountId)
-    );
-
-    const response = await this.authenticatedFetch(uploadUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/sieve',
-      },
-      body: content,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Failed to upload sieve script: ${response.status} - ${errorText.substring(0, 200)}`);
-    }
-
-    const result = await response.json();
-    if (result.blobId) return result.blobId;
-    const blobInfo = result[targetAccountId];
-    if (blobInfo?.blobId) return blobInfo.blobId;
-    throw new Error('Invalid upload response: blobId not found');
+  createSieveScript(name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
+    return sieve.createSieveScript(this, name, content, activate, accountId);
   }
 
-  async createSieveScript(name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
-    const targetAccountId = accountId || this.getSieveAccountId();
-    const blobId = await this.uploadSieveBlob(content, targetAccountId);
-
-    const setArgs: Record<string, unknown> = {
-      accountId: targetAccountId,
-      create: {
-        "new-script": { name, blobId }
-      },
-    };
-    if (activate) {
-      setArgs.onSuccessActivateScript = "#new-script";
-    }
-
-    const response = await this.request([
-      ["SieveScript/set", setArgs, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    const result = resultOf(answerAt(response), "SieveScript/set");
-    if (result) {
-      if (result.notCreated?.["new-script"]) {
-        const error = result.notCreated["new-script"];
-        throw new Error(error.description || "Failed to create sieve script");
-      }
-      const createdId = result.created?.["new-script"]?.id;
-      if (createdId) {
-        const scripts = await this.getSieveScripts(targetAccountId);
-        const script = scripts.find(s => s.id === createdId);
-        if (script) return script;
-      }
-    }
-    throw new Error("Failed to create sieve script");
+  updateSieveScript(scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
+    return sieve.updateSieveScript(this, scriptId, content, activate, accountId);
   }
 
-  async updateSieveScript(scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
-    const targetAccountId = accountId || this.getSieveAccountId();
-    const blobId = await this.uploadSieveBlob(content, targetAccountId);
-
-    const setArgs: Record<string, unknown> = {
-      accountId: targetAccountId,
-      update: {
-        [scriptId]: { blobId }
-      },
-    };
-    if (activate) {
-      setArgs.onSuccessActivateScript = scriptId;
-    }
-
-    const response = await this.request([
-      ["SieveScript/set", setArgs, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    const result = resultOf(answerAt(response), "SieveScript/set");
-    if (result) {
-      if (result.notUpdated?.[scriptId]) {
-        const error = result.notUpdated[scriptId];
-        throw new Error(error.description || "Failed to update sieve script");
-      }
-      return;
-    }
-    throw new Error("Failed to update sieve script");
+  deleteSieveScript(scriptId: string, accountId?: string): Promise<void> {
+    return sieve.deleteSieveScript(this, scriptId, accountId);
   }
 
-  async deleteSieveScript(scriptId: string, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["SieveScript/set", {
-        accountId: accountId || this.getSieveAccountId(),
-        destroy: [scriptId]
-      }, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    const result = resultOf(answerAt(response), "SieveScript/set");
-    if (result) {
-      if (result.notDestroyed?.[scriptId]) {
-        const error = result.notDestroyed[scriptId];
-        throw new Error(error.description || "Failed to delete sieve script");
-      }
-      return;
-    }
-    throw new Error("Failed to delete sieve script");
+  activateSieveScript(scriptId: string, accountId?: string): Promise<void> {
+    return sieve.activateSieveScript(this, scriptId, accountId);
   }
 
-  async activateSieveScript(scriptId: string, accountId?: string): Promise<void> {
-    await this.setActiveSieveScript({ onSuccessActivateScript: scriptId }, accountId, "Failed to activate sieve script");
-  }
-
-  async deactivateSieveScript(accountId?: string): Promise<void> {
-    // RFC 9661 deactivates with onSuccessDeactivateScript. Stalwart (0.16 and
-    // 1.0) answers onSuccessActivateScript: null without error but leaves the
-    // script active, so a script could not be removed afterwards.
-    await this.setActiveSieveScript({ onSuccessDeactivateScript: true }, accountId, "Failed to deactivate sieve script");
+  deactivateSieveScript(accountId?: string): Promise<void> {
+    return sieve.deactivateSieveScript(this, accountId);
   }
 
   /** A SieveScript/set made only of the activation request argument `change`. */
-  private async setActiveSieveScript(change: Record<string, unknown>, accountId: string | undefined, failure: string): Promise<void> {
-    const response = await this.request([
-      ["SieveScript/set", {
-        accountId: accountId || this.getSieveAccountId(),
-        ...change,
-      }, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-    requireResult(response, "SieveScript/set", failure);
-  }
-
-  async validateSieveScript(content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
-    const targetAccountId = accountId || this.getSieveAccountId();
-    const blobId = await this.uploadSieveBlob(content, targetAccountId);
-
-    const response = await this.request([
-      ["SieveScript/validate", {
-        accountId: targetAccountId,
-        blobId,
-      }, "0"]
-    ], usingCapabilities(SIEVE_CAPABILITY));
-
-    const result = resultOf(answerAt(response), "SieveScript/validate");
-    if (result) {
-      if (result.error) {
-        return { isValid: false, errors: [result.error.description || "Validation failed"] };
-      }
-      return { isValid: true };
-    }
-
-    const error = methodErrorOf(answerAt(response));
-    if (error) {
-      return { isValid: false, errors: [error.description || "Validation failed"] };
-    }
-
-    return { isValid: false, errors: ['Unexpected validation response'] };
+  validateSieveScript(content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
+    return sieve.validateSieveScript(this, content, accountId);
   }
 
   /**
@@ -11337,148 +11162,27 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return new SubmissionQuotaError(description, this.hasAccountCapability('urn:stalwart:jmap', accountId));
   }
 
-  // ── PushSubscription (RFC 8620 §7.2) ──────────────────────────────
-  // Used by the PWA Web Push integration. The mobile app does the same dance
-  // through its own JMAP client - keep these in sync.
+  // ── PushSubscription (RFC 8620 §7.2, lib/jmap/core/push-subscriptions.ts) ──
+  // Used by the PWA Web Push integration.
 
-  // draft-ietf-jmap-emailpush: the session advertises this when
-  // PushSubscription accepts a per-account `emailPush` delivery filter.
-  // Stalwart >= 0.16.16. Older servers reject the capability in `using` and
-  // the `emailPush` property outright, so every push call gates on it.
-  static readonly EMAIL_PUSH_CAPABILITY = 'urn:ietf:params:jmap:emailpush';
-
-  private hasEmailPushCapability(): boolean {
-    return this.hasCapability(JMAPClient.EMAIL_PUSH_CAPABILITY);
+  listPushSubscriptions(): Promise<PushSubscription[]> {
+    return pushSubscriptions.listPushSubscriptions(this);
   }
 
-  private pushUsing(withEmailPush: boolean): string[] {
-    return withEmailPush
-      ? ['urn:ietf:params:jmap:core', JMAPClient.EMAIL_PUSH_CAPABILITY]
-      : ['urn:ietf:params:jmap:core'];
+  createPushSubscription(params: Parameters<typeof pushSubscriptions.createPushSubscription>[1]): Promise<string> {
+    return pushSubscriptions.createPushSubscription(this, params);
   }
 
-  // The body of the one PushSubscription call in a response. A method-level
-  // error throws a plain jmapError: the server refused the whole call, which
-  // says nothing about any one subscription.
-  private pushMethodResult<T>(response: JmapResponse, method: string): T {
-    const [name, body] = answerAt(response) ?? [];
-    if (name !== method) {
-      const error = body as JmapErrorInfo | undefined;
-      throw jmapError(`${method} failed: ${error?.description || error?.type || 'no response'}`, error);
-    }
-    return (body ?? {}) as T;
+  verifyPushSubscription(id: string, verificationCode: string): Promise<void> {
+    return pushSubscriptions.verifyPushSubscription(this, id, verificationCode);
   }
 
-  async listPushSubscriptions(): Promise<PushSubscription[]> {
-    const emailPush = this.hasEmailPushCapability();
-    // `emailPush` is not in the server's default property set, so ask for it
-    // explicitly - but only where the server knows the property at all.
-    const args: Record<string, unknown> = { ids: null };
-    if (emailPush) {
-      args.properties = ['id', 'deviceClientId', 'verificationCode', 'expires', 'types', 'emailPush'];
-    }
-    const response = await this.request(
-      [['PushSubscription/get', args, '0']],
-      this.pushUsing(emailPush),
-    );
-    // Throws rather than answering []: to web-push an empty list means "the
-    // server dropped our subscription", which forgets a working registration.
-    return this.pushMethodResult<{ list?: PushSubscription[] }>(response, 'PushSubscription/get').list ?? [];
+  updatePushSubscription(id: string, patch: Parameters<typeof pushSubscriptions.updatePushSubscription>[2]): Promise<void> {
+    return pushSubscriptions.updatePushSubscription(this, id, patch);
   }
 
-  async createPushSubscription(params: {
-    deviceClientId: string;
-    url: string;
-    types: string[];
-    expires?: string;
-    emailPush?: Record<string, EmailPushConfig>;
-  }): Promise<string> {
-    const created: Record<string, unknown> = {
-      deviceClientId: params.deviceClientId,
-      url: params.url,
-      types: params.types,
-    };
-    if (params.expires) created.expires = params.expires;
-    const withEmailPush = !!params.emailPush && this.hasEmailPushCapability();
-    if (withEmailPush) created.emailPush = params.emailPush;
-
-    const response = await this.request(
-      [['PushSubscription/set', { create: { new: created } }, '0']],
-      this.pushUsing(withEmailPush),
-    );
-    const result = this.pushMethodResult<{
-      created?: { new?: { id?: string } };
-      notCreated?: { new?: JmapErrorInfo };
-    }>(response, 'PushSubscription/set');
-    // Stalwart refuses the whole emailPush map as `forbidden` when it names an
-    // account the user doesn't own, and answers `overQuota` past its
-    // subscription limit (15 per account by default).
-    const refused = result.notCreated?.new;
-    if (refused) {
-      throw jmapSetError(
-        `PushSubscription/set create failed: ${refused.description || refused.type || 'unknown error'}`,
-        refused,
-      );
-    }
-    const id = result.created?.new?.id;
-    if (!id) throw new Error('PushSubscription/set create returned no id');
-    return id;
-  }
-
-  async verifyPushSubscription(id: string, verificationCode: string): Promise<void> {
-    const response = await this.request(
-      [['PushSubscription/set', { update: { [id]: { verificationCode } } }, '0']],
-      ['urn:ietf:params:jmap:core'],
-    );
-    const result = this.pushMethodResult<{ notUpdated?: Record<string, JmapErrorInfo> }>(
-      response,
-      'PushSubscription/set',
-    );
-    const refused = result.notUpdated?.[id];
-    if (refused) {
-      throw jmapSetError(
-        `PushSubscription verification failed: ${refused.description || refused.type || 'unknown error'}`,
-        refused,
-      );
-    }
-  }
-
-  // Throws when the server refuses the update: a jmapSetError with the
-  // SetError type (`notFound` once the subscription is gone, `forbidden` for
-  // an emailPush map naming an account the user may not subscribe to), a
-  // plain error for anything that says nothing about the subscription.
-  async updatePushSubscription(
-    id: string,
-    patch: { expires?: string; types?: string[]; emailPush?: Record<string, EmailPushConfig> | null },
-  ): Promise<void> {
-    const withEmailPush = patch.emailPush !== undefined && this.hasEmailPushCapability();
-    const update: Record<string, unknown> = { ...patch };
-    if (!withEmailPush) delete update.emailPush;
-    const response = await this.request(
-      [['PushSubscription/set', { update: { [id]: update } }, '0']],
-      this.pushUsing(withEmailPush),
-    );
-    const result = this.pushMethodResult<{
-      updated?: Record<string, unknown> | null;
-      notUpdated?: Record<string, JmapErrorInfo>;
-    }>(response, 'PushSubscription/set');
-    const refused = result.notUpdated?.[id];
-    if (refused) {
-      throw jmapSetError(
-        `PushSubscription/set update failed: ${refused.description || refused.type || 'unknown error'}`,
-        refused,
-      );
-    }
-    if (!result.updated || !(id in result.updated)) {
-      throw new Error(`PushSubscription/set did not report ${id} as updated`);
-    }
-  }
-
-  async destroyPushSubscription(id: string): Promise<void> {
-    await this.request(
-      [['PushSubscription/set', { destroy: [id] }, '0']],
-      ['urn:ietf:params:jmap:core'],
-    );
+  destroyPushSubscription(id: string): Promise<void> {
+    return pushSubscriptions.destroyPushSubscription(this, id);
   }
 
   // ── Recover deleted items (Stalwart Enterprise, lib/recovery/archived-items.ts) ──

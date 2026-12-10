@@ -1,4 +1,4 @@
-import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
+import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 
 export function createDemoSieveCapabilities(): SieveCapabilities {
   return {

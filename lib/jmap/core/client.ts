@@ -8,6 +8,7 @@
  * error reporting, offline answers, and a gate in front of requests.
  */
 import { batched } from './request-limits';
+import { downloadNameSegment } from './download-name';
 import { answerAt, resultOf } from './calls';
 import { AccountUnavailableError, CredentialsRefusedError, RateLimitError, RequestTimeoutError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError, type OfflineHooks } from './offline';
@@ -300,6 +301,31 @@ export class JmapCore {
   }
 
   /** The session resource, for offline mode to keep (it names the accounts and URLs, no credentials). */
+  /** The session's entry for one account. */
+  getAccount(accountId: string): JmapAccount | undefined {
+    return this.accounts[accountId];
+  }
+
+  /** The session's upload URL template, if it names one. */
+  getUploadUrl(): string | undefined {
+    return this.session?.uploadUrl;
+  }
+
+  getBlobDownloadUrl(blobId: string, name?: string, type?: string, accountId?: string): string {
+    if (!this.downloadUrl) {
+      throw new Error('Download URL not available. Please reconnect.');
+    }
+
+    // RFC 6570 level 1 URI template expansion. Blobs are scoped per account,
+    // so a caller fetching a blob from a delegated/shared account must pass
+    // that owner's accountId rather than defaulting to the primary one.
+    return this.downloadUrl
+      .replace('{accountId}', encodeURIComponent(accountId || this.accountId))
+      .replace('{blobId}', encodeURIComponent(blobId))
+      .replace('{name}', encodeURIComponent(downloadNameSegment(name)))
+      .replace('{type}', encodeURIComponent(type || 'application/octet-stream'));
+  }
+
   getSessionSnapshot(): unknown {
     return this.session;
   }
@@ -432,7 +458,8 @@ export class JmapCore {
     }
   }
 
-  protected async authenticatedFetch(
+  /** `fetch` with the session's credentials, deadlines, refusal holds and token renewal. */
+  async authenticatedFetch(
     url: string,
     init?: Parameters<typeof fetch>[1],
     opts?: { timeoutMs?: number; transfer?: boolean },
@@ -926,7 +953,7 @@ export class JmapCore {
    * `deviceOnly`: the other way round. What belongs to a draft saved on the
    * device stays with it, even if the server came back in between.
    */
-  protected async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
+  async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
     if (!this.apiUrl) {
       throw new Error('Not connected. Call connect() first.');
     }

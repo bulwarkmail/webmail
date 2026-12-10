@@ -2,7 +2,7 @@ import type { BlobBatch, IJMAPClient, KeywordDiscoveryResult, KeywordMigration, 
 import type { FileNameRules } from '@/lib/file-name-rules';
 import type { AccountInfo, Email, Mailbox, StateChange, AccountStates, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarEvent, CalendarEventFilter, CalendarRights, CalendarTask, BusyPeriod, FileNode, FileNodeRights, MailboxRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
 import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
-import type { SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
+import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 import type { ShareChange, ShareChangeResult, ShareTarget } from '@/lib/jmap/share-batch';
 import type { AnyRights, ShareKind } from '@/lib/jmap/share-rights';
 import { createDemoPrincipals } from './fixtures/directory';

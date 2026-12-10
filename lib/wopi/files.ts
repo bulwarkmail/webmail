@@ -4,7 +4,7 @@ import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-b
 import { jmapError, type JmapErrorInfo } from '@/lib/jmap/core/errors';
 import { fromDraftFileNode } from '@/lib/jmap/filenode-kind';
 import type { FileNode } from '@/lib/jmap/types';
-import { downloadNameSegment } from '@/lib/jmap/download-name';
+import { downloadNameSegment } from '@/lib/jmap/core/download-name';
 
 /**
  * Server-side JMAP FileNode content I/O for the WOPI host (#425).
