@@ -102,7 +102,7 @@ export function LanguageSettings() {
               { value: 'full', label: withExample(t('date_format.full'), preview.dateFormat.full) },
             ]}
           />
-          <div className="text-xs text-muted-foreground text-end space-y-0.5 font-mono">
+          <div className="text-xs text-muted-foreground text-end space-y-0.5 tabular-nums">
             <div>
               <span className="opacity-70">{t('date_format.preview_today')} </span>
               <span className="text-foreground/90">{preview.today}</span>
@@ -150,7 +150,7 @@ export function LanguageSettings() {
         <div className="flex flex-col items-end gap-2">
           <TimeZonePicker value={timeZone} onChange={(value) => updateSetting('timeZone', value)} />
           {timeZonePreview && (
-            <div className="text-xs text-muted-foreground text-end font-mono">
+            <div className="text-xs text-muted-foreground text-end tabular-nums">
               <span className="opacity-70">{t('time_zone.preview_now')} </span>
               <span className="text-foreground/90">{timeZonePreview}</span>
             </div>
