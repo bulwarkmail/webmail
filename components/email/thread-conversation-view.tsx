@@ -11,6 +11,7 @@ import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { EmailBodyFrame } from "./email-body-frame";
+import { useInAppBlobPreview } from "./in-app-blob-preview";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
 import { BookingCalendarActions } from "./structured-mail/booking-calendar-actions";
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
@@ -752,6 +753,8 @@ export function ConversationEmailBody({
   const [saveToFilesTarget, setSaveToFilesTarget] = useState<SaveableAttachment | null>(null);
   // Reported as phishing: a banner, links off, no cards (as in the reader).
   const phishingMarked = usePhishingMarked(email);
+  // A part held as a Blob, shown in the app where no window of its own opens (#865).
+  const { show: showInApp, preview: inAppPreview } = useInAppBlobPreview(email, phishingMarked);
   // Booking, parcel and order cards; only an expanded message mounts this body.
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
   const pluginBody = usePluginRenderedBody(email);
@@ -847,8 +850,9 @@ export function ConversationEmailBody({
       preview: useSettingsStore.getState().mailAttachmentAction === 'preview',
       downloadsOff: downloadsOffRef.current,
       subject: emailRef.current,
+      showInApp: (part) => showInApp({ name: part.name, downloadName: part.name, blob: part.blob, contentType: part.type || part.blob.type }),
     });
-  }, [cidParts]);
+  }, [cidParts, showInApp]);
   const onFrameReady = useCallback((doc: Document) => setHtmlBodyEl(doc.body), []);
   // Phones always fit wide mail; any screen with "Fit wide mail" on.
   const fit = useMemo(
@@ -1095,6 +1099,7 @@ export function ConversationEmailBody({
       {canSaveToFiles && client && saveToFilesTarget && (
         <SaveToFilesDialog attachment={saveToFilesTarget} client={client} blobAccountId={accountId} onClose={() => setSaveToFilesTarget(null)} />
       )}
+      {inAppPreview}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { ReadAloudBar } from "./read-aloud-bar";
 import { EmailBodyFrame } from "./email-body-frame";
+import { useInAppBlobPreview } from "./in-app-blob-preview";
 import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachments";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { ReaderViewDialog } from "./reader-view-dialog";
@@ -176,7 +177,6 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { canPickFolder, createUniqueNamer, isPickerCancelled, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
@@ -865,18 +865,6 @@ export function EmailViewer({
   const setShowFullHeaders = (open: boolean) => setDetails({ emailId: shownEmailId, open });
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [allowExternalContent, setAllowExternalContent] = useState(false);
-  // A locally held attachment (TNEF, decrypted, cid: part) shown in the
-  // in-app preview because an installed app cannot open its blob: URL in a
-  // new window (#865).
-  const [inAppPreview, setInAppPreview] = useState<{ name: string; downloadName: string; blob: Blob; contentType: string } | null>(null);
-  const getInAppPreviewContent = useCallback(async () => {
-    if (!inAppPreview) throw new Error('No attachment selected');
-    return { blob: inAppPreview.blob, contentType: inAppPreview.contentType };
-  }, [inAppPreview]);
-  const downloadInAppPreview = useCallback(() => {
-    if (!inAppPreview) return;
-    saveBlobAs(inAppPreview.blob, inAppPreview.downloadName, { kind: 'attachment', subject: guardEmailRef.current });
-  }, [inAppPreview]);
   const [quickReplyText, setQuickReplyText] = useState("");
   const quickReplyRef = useRef<HTMLTextAreaElement>(null);
   const [isQuickReplyFocused, setIsQuickReplyFocused] = useQuietState(false);
@@ -1614,6 +1602,9 @@ export function EmailViewer({
   // Reported as phishing ($phishing): a banner, its links turned off and
   // no cards (a phishing mail's "booking" is the lure).
   const phishingMarked = usePhishingMarked(email);
+  // A locally held attachment (TNEF, decrypted, cid: part) shown in the app
+  // when an installed app can't open its blob: URL in a window (#865).
+  const { show: setInAppPreview, preview: inAppPreview } = useInAppBlobPreview(email, phishingMarked);
   const tPhishing = useTranslations('phishing_report');
 
   // Booking, parcel and order cards of the message itself (never of an
@@ -1746,7 +1737,7 @@ export function EmailViewer({
       emailHooks.onAttachmentDownload.emit(info);
       saveBlobAs(blob, downloadName, { kind: 'attachment', subject: email });
     }
-  }, [mailAttachmentAction, downloadsOff, onDownloadAttachment, email, resolveAttachmentName]);
+  }, [mailAttachmentAction, downloadsOff, onDownloadAttachment, email, resolveAttachmentName, setInAppPreview]);
 
   const handleEffectiveAttachmentDownload = useCallback((attachment: EffectiveAttachment) => {
     if (!downloadAllowed('attachment', email)) return;
@@ -2119,7 +2110,7 @@ export function EmailViewer({
       subject: guardEmailRef.current,
       showInApp: (part) => setInAppPreview({ name: part.name, downloadName: part.name, blob: part.blob, contentType: part.type || part.blob.type }),
     });
-  }, [cidBlobParts]);
+  }, [cidBlobParts, setInAppPreview]);
 
   // Export email as .eml file; the row's menu exports the same way.
   const exportEmail = useEmailExport();
@@ -4330,16 +4321,7 @@ export function EmailViewer({
       />
     )}
 
-    {inAppPreview && (
-      <FilePreviewModal
-        name={inAppPreview.name}
-        onClose={() => setInAppPreview(null)}
-        onDownload={downloadInAppPreview}
-        getFileContent={getInAppPreviewContent}
-        linksOff={phishingMarked}
-        policyAccount={email ?? undefined}
-      />
-    )}
+    {inAppPreview}
     </>
     </div>
     </div>
