@@ -163,8 +163,9 @@ const PQC_MARKERS = [
   "MLKEM768-X25519",
   // lib/pqc/signature.ts: RFC 10073's prefix.
   "CompositeAlgorithmSignatures2025",
-  // @noble/post-quantum's ML-KEM and ML-DSA.
-  "prepared key used after clean()",
+  // @noble/post-quantum's hybrid KEMs (X-Wing) and ML-DSA. Error texts, which differ between its
+  // versions: the check below fails when a version drops one, rather than passing on nothing.
+  "combineKEMS requires at least one KEM",
   "Wrong GAMMA1",
 ];
 
@@ -199,7 +200,7 @@ test("no post-quantum code in the chunks the mail UI loads at boot", async ({ pa
   const lazy = chunkFiles(chunks)
     .map((file) => ({ file, body: readFileSync(file, "utf8") }))
     .filter(({ body }) => PQC_MARKERS.some((marker) => body.includes(marker)));
-  for (const marker of ["MLKEM768-X25519", "prepared key used after clean()"]) {
+  for (const marker of ["MLKEM768-X25519", "combineKEMS requires at least one KEM"]) {
     expect(lazy.some(({ body }) => body.includes(marker)), `no chunk has "${marker}": update PQC_MARKERS`).toBe(true);
   }
   for (const { file, body } of lazy) {
