@@ -647,10 +647,16 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
     }
   }
   const hasRowErrors = rowErrors.length > 0;
+  // A freshly added row is empty: its errors wait until the admin tries Next.
+  const [showRowErrors, setShowRowErrors] = useState(false);
 
   async function handle(e: FormEvent) {
     e.preventDefault();
-    if (hasRowErrors) return;
+    if (hasRowErrors) {
+      setShowRowErrors(true);
+      setShowAdditional(true);
+      return;
+    }
     setSubmitting(true);
     try {
       // Auto-probe the URL on Next so the operator can't accidentally
@@ -824,7 +830,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
               />
             )}
 
-            {hasRowErrors && (
+            {showRowErrors && hasRowErrors && (
               <ul className="text-xs text-destructive list-disc ps-5 space-y-0.5">
                 {rowErrors.map((err, i) => (
                   <li key={i}>{err}</li>
@@ -848,7 +854,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
           disabled={
             submitting ||
             !config.jmapServerUrl ||
-            hasRowErrors ||
+            (showRowErrors && hasRowErrors) ||
             // Once probed, gate the button on the result so the user gets a
             // visual signal rather than a silent no-op when clicking Next.
             (probe?.url === config.jmapServerUrl &&
