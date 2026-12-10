@@ -1,14 +1,17 @@
 /**
  * App lock's sealing keys: a P-256 key and an X-Wing key whose seed rides inside the P-256 wrap,
- * rows in two databases, new keys at every PIN change, and every way an older build, a PIN change
- * elsewhere or a missing chunk could lose a row, keep it readable or seal to a key nobody can
- * open. "Older build" is the code as it was before X-Wing, unchanged:
- * fixtures/vault-before-xwing.ts and lib/popout/__tests__/fixtures/sealed-before-xwing.ts.
+ * rows in two databases, new keys at every PIN change with every waiting row sealed again inside
+ * it, and every way an older build, a lock in another tab, a stop halfway or a missing chunk could
+ * lose a row, keep it readable or seal to a key nobody can open. "Older build" is the code as it
+ * was before X-Wing, unchanged: fixtures/vault-before-xwing.ts and
+ * lib/popout/__tests__/fixtures/sealed-before-xwing.ts. "Earlier beta" is a vault whose wrap holds
+ * retired keys (`bret`), which an earlier beta build wrote at a PIN change.
  */
 
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importLockKey, open } from '../crypto';
+import { importLockKey, open, seal } from '../crypto';
+import { preloadSealing, resetSealingCodeForTests } from '../sealing-code';
 import {
   addVaultHello,
   addVaultPrf,
@@ -20,24 +23,25 @@ import {
   openSealedDrafts,
   openSealedLocal,
   openVaultPrevious,
-  preloadSealing,
   readVault,
-  resetSealingCodeForTests,
   rotateVaultKey,
   sealDraft,
-  xwingRowsLeft,
+  SealingCodeMissingError,
   sealLocal,
   setVaultPauseForTests,
   upgradeVaultSealing,
   VAULT_DB,
   VaultChangedError,
+  VaultExistsError,
+  xwingRowsLeft,
 } from '../vault';
 import * as before from './fixtures/vault-before-xwing';
 
 const PIN = 'correct-pin';
 const XWING_DB = `${VAULT_DB}-xwing`;
+const PURPOSE = 'bulwark-app-lock-seal-v2';
 
-type Row = { id: number; sealed: Record<string, unknown>; local?: string; at?: number };
+type Row = { id: number; sealed: Record<string, unknown>; local?: string; at?: number; nonce?: string };
 
 function idb<T>(name: string, store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -60,8 +64,12 @@ function idb<T>(name: string, store: string, mode: IDBTransactionMode, run: (obj
 
 const p256Rows = () => idb<Row[]>(VAULT_DB, 'sealed', 'readonly', (store) => store.getAll());
 const xwingRows = () => idb<Row[]>(XWING_DB, 'rows', 'readonly', (store) => store.getAll());
+const allRows = async () => [...(await p256Rows()), ...(await xwingRows())];
 const putRow = (name: string, store: string, row: Omit<Row, 'id'> & { id?: number }) => idb(name, store, 'readwrite', (objects) => objects.put(row));
 const putVault = (record: unknown) => idb(VAULT_DB, 'records', 'readwrite', (store) => store.put(record));
+
+const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 /** What's inside the P-256 wrap: the private JWK and this build's members. */
 async function secrets(raw: Uint8Array): Promise<Record<string, unknown>> {
@@ -73,6 +81,40 @@ async function databaseNames(): Promise<string[]> {
   return (await indexedDB.databases()).map((db) => db.name ?? '');
 }
 
+/**
+ * The vault as an earlier beta build's PIN change left it, under the same lock key for brevity: new
+ * P-256 and X-Wing keys, and the keys before them retired into `bret`. Rows sealed before this are
+ * on the retired keys.
+ */
+async function asEarlierBeta(raw: Uint8Array, moreRetired: Array<{ jwk?: JsonWebKey; bxw?: string }> = []): Promise<void> {
+  const vault = (await readVault())!;
+  const { bxw: oldSeed, ...oldJwk } = await secrets(raw);
+  const pqc = (await preloadSealing())!;
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+  const xwing = await pqc.generateSealingKey();
+  const inside = {
+    ...(await crypto.subtle.exportKey('jwk', pair.privateKey)),
+    bxw: b64(xwing.seed),
+    bret: [{ jwk: oldJwk as JsonWebKey, bxw: oldSeed as string }, ...moreRetired],
+  };
+  const privateKey = await seal(await importLockKey(raw), new TextEncoder().encode(JSON.stringify(inside)));
+  await putVault({ ...vault, sealing: { publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey), privateKey }, sealingV2: { alg: 'xwing', publicKey: b64(xwing.publicKey) } });
+}
+
+/** Another tab holds the vault lock: every lock-time seal here goes on without it. */
+function anotherTabHoldsTheLock(): void {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: async (_name: string, ...rest: unknown[]) => {
+        const callback = rest.at(-1) as (lock: unknown) => Promise<unknown>;
+        const options = rest.length > 1 ? (rest[0] as { ifAvailable?: boolean }) : {};
+        return callback(options.ifAvailable ? null : { name: 'bulwark-app-lock-vault' });
+      },
+    },
+  });
+}
+
 beforeEach(async () => {
   await deleteVault();
   await preloadSealing();
@@ -81,6 +123,7 @@ beforeEach(async () => {
 afterEach(() => {
   setVaultPauseForTests(null);
   vi.restoreAllMocks();
+  delete (navigator as unknown as { locks?: unknown }).locks;
 });
 
 describe('a new vault', () => {
@@ -90,6 +133,7 @@ describe('a new vault', () => {
     const vault = (await readVault())!;
     expect(vault.sealing?.publicKey.crv).toBe('P-256');
     expect(vault.sealingV2).toEqual({ alg: 'xwing', publicKey: expect.any(String) });
+    expect(vault.xwingExpected).toBe(true);
     const inside = await secrets(raw);
     expect(atob(inside.bxw as string).length).toBe(32);
     expect(inside.d).toEqual(expect.any(String));
@@ -119,6 +163,15 @@ describe('a new vault', () => {
     await putRow(XWING_DB, 'rows', { sealed: { v: 2, alg: 'xwing', ct: 'AA==', iv: 'AA==', data: 'AA==' } });
     await createVault(PIN);
     expect(await xwingRows()).toEqual([]);
+  });
+
+  it('an enable that finds another window\'s vault once it has the lock leaves that vault\'s rows alone', async () => {
+    await createVault(PIN);
+    await sealDraft({ subject: 'the other window\'s' });
+    // The first look (before the lock) saw no vault yet.
+    vi.spyOn(indexedDB, 'databases').mockResolvedValueOnce([]);
+    await expect(createVault('another-pin')).rejects.toBeInstanceOf(VaultExistsError);
+    expect((await xwingRows()).length).toBe(1);
   });
 
   it('goes with both its databases', async () => {
@@ -204,48 +257,49 @@ describe('an older build on a vault this build made (going back a release)', () 
 
   it('its PIN change on a vault this build made leaves the old lock key opening nothing', async () => {
     const oldRaw = await createVault(PIN);
-    const copy = await readVault();
     const newRaw = await before.rotateVaultKey('older-build-pin', oldRaw);
     await before.sealDraft({ subject: 'p' });
     await expect(openSealedDrafts(await importLockKey(oldRaw))).rejects.toBeDefined();
     expect(await openSealedDrafts(await importLockKey(newRaw))).toEqual([{ subject: 'p' }]);
-    expect(copy).toBeDefined();
   });
 });
 
 describe('a PIN change on this build', () => {
-  it('makes new sealing keys: the old PIN and an old copy of the record open nothing sealed after it', async () => {
+  it('makes new sealing keys and seals every waiting row to them inside the change: an old copy of the record opens nothing after it', async () => {
     const oldRaw = await createVault(PIN);
     const oldCopy = (await readVault())!;
     const oldSeed = (await secrets(oldRaw)).bxw;
     await before.sealDraft({ subject: 'P-256 row before' });
     await sealDraft({ subject: 'X-Wing row before' });
+    await sealLocal('contact-storage', 'X-Wing contacts before');
 
     const newRaw = await rotateVaultKey('another-pin', oldRaw);
     const after = (await readVault())!;
     expect(after.sealing!.publicKey).not.toEqual(oldCopy.sealing!.publicKey);
     expect(after.sealingV2!.publicKey).not.toBe(oldCopy.sealingV2!.publicKey);
-    expect((await secrets(newRaw)).bxw).not.toBe(oldSeed);
+    const inside = await secrets(newRaw);
+    expect(inside.bxw).not.toBe(oldSeed);
+    // No retired keys: the rows moved instead.
+    expect(inside.bret).toBeUndefined();
+    expect((await p256Rows()).length).toBe(1);
+    expect((await xwingRows()).length).toBe(2);
 
     await sealDraft({ subject: 'X-Wing row after' });
     await before.sealDraft({ subject: 'P-256 row after' });
-    // The old copy of the record and the old lock key: the keys inside open none of the new rows.
+    // The old copy of the record and the old lock key: the keys inside open none of the rows now.
     const oldInside = JSON.parse(new TextDecoder().decode(await open(await importLockKey(oldRaw), oldCopy.sealing!.privateKey)));
     const pqc = (await preloadSealing())!;
-    const oldRecipient = await pqc.recipientFromSeed(Uint8Array.from(atob(oldInside.bxw), (c) => c.charCodeAt(0)));
-    const [, xwingAfter] = await xwingRows();
-    await expect(oldRecipient.open(xwingAfter.sealed as never, 'bulwark-app-lock-seal-v2')).rejects.toBeDefined();
+    const oldRecipient = await pqc.recipientFromSeed(unb64(oldInside.bxw));
+    for (const row of await xwingRows()) await expect(oldRecipient.open(row.sealed as never, PURPOSE)).rejects.toBeDefined();
     const { importLegacyPrivateKey, openLegacySealed } = await import('@/lib/popout/sealed');
-    const oldP256 = await importLegacyPrivateKey({ ...oldInside, bxw: undefined, bret: undefined });
-    const p256After = (await p256Rows()).at(-1)!;
-    await expect(openLegacySealed(oldP256, p256After.sealed as never)).rejects.toBeDefined();
+    const oldP256 = await importLegacyPrivateKey({ ...oldInside, bxw: undefined });
+    for (const row of await p256Rows()) await expect(openLegacySealed(oldP256, row.sealed as never)).rejects.toBeDefined();
 
-    // Under the new lock key everything opens, the rows from before with the retired keys.
-    const drafts = await openSealedDrafts(await importLockKey(newRaw));
+    const newKey = await importLockKey(newRaw);
+    const drafts = await openSealedDrafts(newKey);
     expect(drafts).toEqual(expect.arrayContaining([{ subject: 'P-256 row before' }, { subject: 'X-Wing row before' }, { subject: 'X-Wing row after' }, { subject: 'P-256 row after' }]));
     expect(drafts).toHaveLength(4);
-    // Nothing left for them: the retired keys go.
-    expect((await secrets(newRaw)).bret).toBeUndefined();
+    expect(await openSealedLocal(newKey)).toEqual([['contact-storage', 'X-Wing contacts before']]);
   });
 
   it('moves the P-256 rows waiting through it to the new P-256 key, so an older build opens them after', async () => {
@@ -255,60 +309,141 @@ describe('a PIN change on this build', () => {
     expect(await before.openSealedDrafts(await importLockKey(newRaw))).toEqual([{ subject: 'waiting' }]);
   });
 
-  it('without the X-Wing code here, retires the X-Wing key and leaves the new one to the next unlock', async () => {
+  it('is refused without the X-Wing code, and nothing changes', async () => {
     const oldRaw = await createVault(PIN);
     await sealDraft({ subject: 'X-Wing, before' });
+    const vault = await readVault();
     vi.resetModules();
     vi.doMock('@/lib/pqc/seal', () => {
       throw new Error('Loading chunk failed');
     });
-    let newRaw: Uint8Array;
     try {
       const offline = await import('../vault');
-      newRaw = await offline.rotateVaultKey('another-pin', oldRaw);
+      await expect(offline.rotateVaultKey('another-pin', oldRaw)).rejects.toBeInstanceOf(offline.SealingCodeMissingError);
     } finally {
       vi.doUnmock('@/lib/pqc/seal');
       vi.resetModules();
     }
-    expect((await readVault())!.sealingV2).toBeUndefined();
-    const key = await importLockKey(newRaw);
-    expect(await upgradeVaultSealing(key)).toBe('created');
-    expect(await openSealedDrafts(key)).toEqual([{ subject: 'X-Wing, before' }]);
+    expect(await readVault()).toEqual(vault);
+    expect(await openSealedDrafts(await importLockKey(oldRaw))).toEqual([{ subject: 'X-Wing, before' }]);
+    expect(SealingCodeMissingError).toBeDefined();
   });
-});
 
-describe('writes that cross a PIN change', () => {
-  it('an upgrade that read the vault before a PIN change writes nothing', async () => {
-    const oldRaw = await before.createVault(PIN);
+  it('leaves a row no key opens, and one of a format it doesn\'t know, where they are', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealDraft({ subject: 'known' });
+    const [known] = await xwingRows();
+    const stranger = await (await preloadSealing())!.generateSealingKey();
+    const strangers = await (await preloadSealing())!.sealJson(stranger.publicKey, PURPOSE, 'for someone else');
+    await putRow(XWING_DB, 'rows', { sealed: strangers as never });
+    await putRow(XWING_DB, 'rows', { sealed: { ...known.sealed, v: 3 } });
+    await putRow(VAULT_DB, 'sealed', { sealed: { v: 3, alg: 'p384-later', iv: 'AA==', data: 'AA==' } });
+    await rotateVaultKey('another-pin', oldRaw);
+    // The known one moved; the other three are untouched until an opening decides.
+    const left = await allRows();
+    expect(left.filter((row) => row.sealed.v === 3)).toHaveLength(2);
+    expect(left.some((row) => JSON.stringify(row.sealed) === JSON.stringify(strangers))).toBe(true);
+    expect(left).toHaveLength(4);
+  });
+
+  it('a stop before the record is written leaves the old PIN opening everything, and the new rows go at the opening', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealDraft({ subject: 'X-Wing' });
+    await before.sealDraft({ subject: 'P-256' });
+    const vault = await readVault();
+    setVaultPauseForTests(async (step) => {
+      if (step === 'rotate') throw new Error('tab closed');
+    });
+    await expect(rotateVaultKey('another-pin', oldRaw)).rejects.toThrow('tab closed');
+    setVaultPauseForTests(null);
+    expect(await readVault()).toEqual(vault);
+    expect(await allRows()).toHaveLength(4);
+    expect(await openSealedDrafts(await importLockKey(oldRaw))).toEqual(expect.arrayContaining([{ subject: 'X-Wing' }, { subject: 'P-256' }]));
+    expect(await allRows()).toEqual([]);
+  });
+
+  it('a stop after the record is written opens each value once under the new key, here and in an older build', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealDraft({ subject: 'X-Wing' });
+    await before.sealDraft({ subject: 'P-256' });
     let newRaw: Uint8Array | null = null;
     setVaultPauseForTests(async (step) => {
-      if (step !== 'upgrade' || newRaw) return;
-      newRaw = await rotateVaultKey('another-pin', oldRaw);
+      if (step === 'rotate-written') throw new Error('tab closed');
     });
-    expect(await upgradeVaultSealing(await importLockKey(oldRaw))).toBe('unchanged');
+    newRaw = randomRaw();
+    await expect(rotateVaultKey('another-pin', oldRaw, newRaw)).rejects.toThrow('tab closed');
     setVaultPauseForTests(null);
-    const newKey = await importLockKey(newRaw!);
-    expect(await upgradeVaultSealing(newKey)).toBe('unchanged');
-    await sealDraft({ subject: 'x' });
-    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'x' }]);
+    const newKey = await importLockKey(newRaw);
+    expect(await before.openSealedDrafts(newKey)).toEqual([{ subject: 'P-256' }]);
+    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'X-Wing' }]);
+    expect(await allRows()).toEqual([]);
   });
 
-  it('a PIN change that read the vault before an upgrade wrote starts over from what it wrote', async () => {
-    const oldRaw = await before.createVault(PIN);
-    let upgraded = false;
+  it('refused because an older build changed the PIN meanwhile: its own new rows go, and the older build\'s change stands', async () => {
+    const oldRaw = await createVault(PIN);
+    await sealDraft({ subject: 'X-Wing' });
+    await before.sealDraft({ subject: 'P-256' });
+    let olderRaw: Uint8Array | null = null;
     setVaultPauseForTests(async (step) => {
-      if (step !== 'rotate' || upgraded) return;
-      upgraded = true;
-      expect(await upgradeVaultSealing(await importLockKey(oldRaw))).toBe('created');
-      // A tab with no key seals to the X-Wing key the upgrade just wrote.
-      await sealDraft({ subject: 'sealed in between' });
+      if (step !== 'rotate' || olderRaw) return;
+      olderRaw = await before.rotateVaultKey('older-build-pin', oldRaw);
+    });
+    await expect(rotateVaultKey('another-pin', oldRaw)).rejects.toBeInstanceOf(VaultChangedError);
+    setVaultPauseForTests(null);
+    expect(await allRows()).toHaveLength(2);
+    const olderKey = await importLockKey(olderRaw!);
+    expect(await openSealedDrafts(olderKey)).toEqual(expect.arrayContaining([{ subject: 'X-Wing' }, { subject: 'P-256' }]));
+  });
+
+  it('a lock in another tab that sealed to the old keys just before the write loses nothing', async () => {
+    const oldRaw = await createVault(PIN);
+    let sealed = false;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'rotate' || sealed) return;
+      sealed = true;
+      // Lock-time sealing doesn't wait for the vault lock the change holds.
+      expect(await sealDraft({ subject: 'sealed during the change' })).toBe(true);
+      expect(await sealLocal('notification-center', '[1]')).toBe(true);
     });
     const newRaw = await rotateVaultKey('another-pin', oldRaw);
     setVaultPauseForTests(null);
     const newKey = await importLockKey(newRaw);
-    expect(await upgradeVaultSealing(newKey)).toBe('unchanged');
+    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'sealed during the change' }]);
+    expect(await openSealedLocal(newKey)).toEqual([['notification-center', '[1]']]);
+  });
+
+  it('a lock in another tab whose check comes after the write seals again to the new keys', async () => {
+    const oldRaw = await createVault(PIN);
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal' || newRaw) return;
+      newRaw = await rotateVaultKey('another-pin', oldRaw);
+    });
+    expect(await sealLocal('contact-storage', 'Ada')).toBe(true);
+    setVaultPauseForTests(null);
+    expect(await openSealedLocal(await importLockKey(newRaw!))).toEqual([['contact-storage', 'Ada']]);
+  });
+});
+
+function randomRaw(): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+describe('writes that cross a PIN change', () => {
+  it('an upgrade that read the vault before an older build\'s PIN change writes nothing', async () => {
+    const oldRaw = await before.createVault(PIN);
+    await before.sealDraft({ subject: 'x' });
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'upgrade' || newRaw) return;
+      newRaw = await before.rotateVaultKey('older-build-pin', oldRaw);
+    });
+    expect(await upgradeVaultSealing(await importLockKey(oldRaw))).toBe('unchanged');
+    setVaultPauseForTests(null);
+    const newKey = await importLockKey(newRaw!);
+    expect(await upgradeVaultSealing(newKey)).toBe('created');
     await sealDraft({ subject: 'y' });
-    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'sealed in between' }, { subject: 'y' }]);
+    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'x' }, { subject: 'y' }]);
   });
 
   it('an unlock still holding the lock key from before a PIN change changes nothing', async () => {
@@ -331,12 +466,12 @@ describe('writes that cross a PIN change', () => {
     expect((await readVault())!.hello).toBeDefined();
   });
 
-  it('an enrolment that read the vault before a PIN change elsewhere doesn\'t undo it', async () => {
+  it('an enrolment that read the vault before an older build\'s PIN change doesn\'t undo it', async () => {
     const oldRaw = await createVault(PIN);
     let newRaw: Uint8Array | null = null;
     setVaultPauseForTests(async (step) => {
       if (step !== 'enrol' || newRaw) return;
-      newRaw = await rotateVaultKey('another-pin', oldRaw);
+      newRaw = await before.rotateVaultKey('older-build-pin', oldRaw);
     });
     await expect(addVaultHello(oldRaw, new Uint8Array(32).fill(1), new Uint8Array(64).fill(2))).rejects.toBeInstanceOf(VaultChangedError);
     setVaultPauseForTests(null);
@@ -355,16 +490,85 @@ describe('writes that cross a PIN change', () => {
   });
 });
 
-describe('an X-Wing public key that doesn\'t belong to the seed', () => {
-  it('is replaced at the next unlock: nothing is sealed to a key nobody can open', async () => {
+describe('a vault an earlier beta build left with retired keys', () => {
+  it('opens a P-256 row on a retired key at an unlock without the X-Wing code', async () => {
+    const raw = await createVault(PIN);
+    await before.sealDraft({ subject: 'on the retired P-256 key' });
+    await asEarlierBeta(raw);
+    resetSealingCodeForTests();
+    expect(await openSealedDrafts(await importLockKey(raw))).toEqual([{ subject: 'on the retired P-256 key' }]);
+  });
+
+  it('keeps the retired seed through an unlock without the code, and the first unlock with it moves its rows and drops the retired keys', async () => {
     const raw = await createVault(PIN);
     const key = await importLockKey(raw);
+    await sealDraft({ subject: 'on the retired seed' });
+    await sealLocal('contact-storage', 'on the retired seed too');
+    await before.sealDraft({ subject: 'on the retired P-256 key' });
+    await asEarlierBeta(raw);
+
+    resetSealingCodeForTests();
+    expect(await upgradeVaultSealing(key)).toBe('unchanged');
+    expect(await openSealedDrafts(key)).toEqual([{ subject: 'on the retired P-256 key' }]);
+    expect(await xwingRowsLeft()).toBe(true);
+
+    await preloadSealing();
+    expect(await upgradeVaultSealing(key)).toBe('retired-moved');
+    expect((await secrets(raw)).bret).toBeUndefined();
+    expect(await upgradeVaultSealing(key)).toBe('unchanged');
+    expect(await openSealedDrafts(key)).toEqual([{ subject: 'on the retired seed' }]);
+    expect(await openSealedLocal(key)).toEqual([['contact-storage', 'on the retired seed too']]);
+  });
+
+  it('moves a P-256 row on a retired key to the current one, so an older build opens it after', async () => {
+    const raw = await createVault(PIN);
+    await before.sealDraft({ subject: 'on the retired P-256 key' });
+    await asEarlierBeta(raw);
+    expect(await upgradeVaultSealing(await importLockKey(raw))).toBe('retired-moved');
+    expect(await before.openSealedDrafts(await importLockKey(raw))).toEqual([{ subject: 'on the retired P-256 key' }]);
+  });
+
+  it('a retired seed that doesn\'t decode costs nothing else: the rows open and the retired keys go', async () => {
+    const raw = await createVault(PIN);
+    const key = await importLockKey(raw);
+    await sealDraft({ subject: 'X-Wing' });
+    await before.sealDraft({ subject: 'P-256' });
+    await asEarlierBeta(raw, [{ bxw: 'AAAA' }, { bxw: '!!not base64!!' }, { jwk: { kty: 'EC', crv: 'P-256' } }]);
+    expect(await upgradeVaultSealing(key)).toBe('retired-moved');
+    expect((await secrets(raw)).bret).toBeUndefined();
+    expect(await openSealedDrafts(key)).toEqual(expect.arrayContaining([{ subject: 'X-Wing' }, { subject: 'P-256' }]));
+  });
+
+  it('a migration that read the vault before an older build\'s PIN change writes nothing, and runs again under the new key', async () => {
+    const raw = await createVault(PIN);
+    await sealDraft({ subject: 'on the retired seed' });
+    await asEarlierBeta(raw);
+    let newRaw: Uint8Array | null = null;
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'upgrade' || newRaw) return;
+      newRaw = await before.rotateVaultKey('older-build-pin', raw);
+    });
+    expect(await upgradeVaultSealing(await importLockKey(raw))).toBe('unchanged');
+    setVaultPauseForTests(null);
+    expect((await xwingRows()).length).toBe(1);
+    const newKey = await importLockKey(newRaw!);
+    expect((await secrets(newRaw!)).bret).toBeDefined();
+    expect(await upgradeVaultSealing(newKey)).toBe('retired-moved');
+    expect(await openSealedDrafts(newKey)).toEqual([{ subject: 'on the retired seed' }]);
+  });
+});
+
+describe('an X-Wing public key that doesn\'t belong to the seed', () => {
+  it('is replaced at the next unlock: nothing is sealed to a key nobody can open, and rows on the old seed still open', async () => {
+    const raw = await createVault(PIN);
+    const key = await importLockKey(raw);
+    await sealDraft({ subject: 'sealed before the key went wrong' });
     const vault = (await readVault())!;
     const stranger = await (await preloadSealing())!.generateSealingKey();
-    await putVault({ ...vault, sealingV2: { alg: 'xwing', publicKey: btoa(String.fromCharCode(...stranger.publicKey)) } });
+    await putVault({ ...vault, sealingV2: { alg: 'xwing', publicKey: b64(stranger.publicKey) } });
     expect(await upgradeVaultSealing(key)).toBe('replaced');
     await sealDraft({ subject: 'opens' });
-    expect(await openSealedDrafts(key)).toEqual([{ subject: 'opens' }]);
+    expect(await openSealedDrafts(key)).toEqual([{ subject: 'sealed before the key went wrong' }, { subject: 'opens' }]);
   });
 });
 
@@ -392,7 +596,7 @@ describe('rows this build can\'t read', () => {
 });
 
 describe('a lock and an unlock without the X-Wing code', () => {
-  it('the lock seals with P-256 at once, nothing readable is left, and the unlock is told', async () => {
+  it('the lock seals with P-256, nothing readable is left, and the unlock is told', async () => {
     const key = await importLockKey(await createVault(PIN));
     vi.resetModules();
     vi.doMock('@/lib/pqc/seal', () => {
@@ -400,10 +604,8 @@ describe('a lock and an unlock without the X-Wing code', () => {
     });
     try {
       const offline = await import('../vault');
-      const started = performance.now();
       expect(await offline.sealDraft({ subject: 'Unsaved' })).toBe(true);
       expect(await offline.sealLocal('contact-storage', 'Ada')).toBe(true);
-      expect(performance.now() - started).toBeLessThan(1_000);
     } finally {
       vi.doUnmock('@/lib/pqc/seal');
       vi.resetModules();
@@ -411,6 +613,7 @@ describe('a lock and an unlock without the X-Wing code', () => {
     const rows = await p256Rows();
     expect(rows.map((row) => row.sealed.alg)).toEqual(['p256-aesgcm', 'p256-aesgcm']);
     expect(JSON.stringify(rows)).not.toContain('Unsaved');
+    expect((await readVault())!.classicalSeal?.reason).toBe('code-missing');
     expect(await classicalSealNoticeDue()).toBe(true);
     await clearClassicalSeal();
     expect(await classicalSealNoticeDue()).toBe(false);
@@ -430,30 +633,114 @@ describe('a lock and an unlock without the X-Wing code', () => {
     expect(await xwingRowsLeft()).toBe(false);
   });
 
-  it('a chunk request that never answers holds up neither the lock nor the unlock', async () => {
+  it('a chunk request that hasn\'t answered holds up neither the lock nor the unlock: both finish before the code arrives', async () => {
     const raw = await createVault(PIN);
     await sealDraft({ subject: 'X-Wing, before' });
+    const events: string[] = [];
+    let arrive: (module: unknown) => void = () => {};
     vi.resetModules();
-    vi.doMock('@/lib/pqc/seal', () => new Promise(() => {}));
+    vi.doMock('@/lib/pqc/seal', () => new Promise((resolve) => {
+      events.push('code requested');
+      arrive = resolve as (module: unknown) => void;
+    }));
     try {
+      const code = await import('../sealing-code');
       const hanging = await import('../vault');
-      void hanging.preloadSealing();
-      const started = performance.now();
+      void code.preloadSealing();
       for (const subject of ['a', 'b', 'c']) await hanging.sealDraft({ subject });
       await hanging.sealLocal('contact-storage', 'Ada');
       await hanging.sealLocal('notification-center', '[]');
-      const lockMs = performance.now() - started;
-      const unlockStarted = performance.now();
-      const drafts = await hanging.openSealedDrafts(await importLockKey(raw));
-      const unlockMs = performance.now() - unlockStarted;
-      expect(drafts).toEqual([{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }]);
-      expect(lockMs).toBeLessThan(1_000);
-      expect(unlockMs).toBeLessThan(1_000);
+      events.push('locked');
+      expect(await hanging.openSealedDrafts(await importLockKey(raw))).toEqual([{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }]);
+      events.push('unlocked');
+      arrive(await vi.importActual('@/lib/pqc/seal'));
+      await code.whenSealingLoaded();
+      events.push('code arrived');
     } finally {
       vi.doUnmock('@/lib/pqc/seal');
       vi.resetModules();
     }
+    expect(events).toEqual(['code requested', 'locked', 'unlocked', 'code arrived']);
     expect(await openSealedDrafts(await importLockKey(raw))).toEqual([{ subject: 'X-Wing, before' }]);
+  });
+
+  it('a row the X-Wing database refuses goes to the P-256 store, and the notice stays quiet about it', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    const original = IDBObjectStore.prototype.add;
+    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (this: IDBObjectStore, value: unknown, id?: IDBValidKey) {
+      if (this.transaction.db.name === XWING_DB) throw new DOMException('Damaged', 'UnknownError');
+      return original.call(this, value, id);
+    });
+    expect(await sealDraft({ subject: 'Unsaved' })).toBe(true);
+    expect(await sealLocal('contact-storage', 'Ada')).toBe(true);
+    vi.restoreAllMocks();
+    expect((await p256Rows()).map((row) => row.sealed.alg)).toEqual(['p256-aesgcm', 'p256-aesgcm']);
+    expect((await readVault())!.classicalSeal?.reason).toBe('store-failed');
+    expect(await classicalSealNoticeDue()).toBe(false);
+    expect(await openSealedDrafts(key)).toEqual([{ subject: 'Unsaved' }]);
+    expect(await openSealedLocal(key)).toEqual([['contact-storage', 'Ada']]);
+  });
+
+  it('the notice: due after a fallback for want of the code, kept over a later fallback of another kind, never for a vault an older build made', async () => {
+    await before.createVault(PIN);
+    resetSealingCodeForTests();
+    await sealDraft({ subject: 'no key yet' });
+    expect((await readVault())!.classicalSeal?.reason).toBe('no-key');
+    expect(await classicalSealNoticeDue()).toBe(false);
+
+    await deleteVault();
+    await preloadSealing();
+    await createVault(PIN);
+    resetSealingCodeForTests();
+    await sealDraft({ subject: 'code missing' });
+    await preloadSealing();
+    const original = IDBObjectStore.prototype.add;
+    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (this: IDBObjectStore, value: unknown, id?: IDBValidKey) {
+      if (this.transaction.db.name === XWING_DB) throw new DOMException('Damaged', 'UnknownError');
+      return original.call(this, value, id);
+    });
+    await sealDraft({ subject: 'store failed' });
+    vi.restoreAllMocks();
+    expect((await readVault())!.classicalSeal?.reason).toBe('code-missing');
+    expect(await classicalSealNoticeDue()).toBe(true);
+  });
+});
+
+describe('two tabs locking at once', () => {
+  it('the same stored value sealed by both keeps exactly one copy, and both drafts stay', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    anotherTabHoldsTheLock();
+    await Promise.all([
+      sealLocal('notification-center', '["from tab one"]'),
+      sealLocal('notification-center', '["from tab two"]'),
+      sealDraft({ subject: 'tab one' }),
+      sealDraft({ subject: 'tab two' }),
+    ]);
+    expect((await allRows()).filter((row) => row.local === 'notification-center')).toHaveLength(1);
+    const restored = await openSealedLocal(key);
+    expect(restored).toHaveLength(1);
+    expect(['["from tab one"]', '["from tab two"]']).toContain(restored[0][1]);
+    expect(await openSealedDrafts(key)).toEqual(expect.arrayContaining([{ subject: 'tab one' }, { subject: 'tab two' }]));
+  });
+
+  it('one with the code and one without, interleaved: the newer copy stays, in whichever store', async () => {
+    const key = await importLockKey(await createVault(PIN));
+    anotherTabHoldsTheLock();
+    let second: Promise<boolean> | null = null;
+    // Tab one (X-Wing) has added its row and not yet looked at the other store; tab two (no code) seals all the way.
+    setVaultPauseForTests(async (step) => {
+      if (step !== 'seal' || second) return;
+      second = sealLocal('contact-storage', 'tab two', null);
+      await second;
+    });
+    const first = await sealLocal('contact-storage', 'tab one');
+    setVaultPauseForTests(null);
+    expect(first).toBe(true);
+    expect(await second).toBe(true);
+    const copies = (await allRows()).filter((row) => row.local === 'contact-storage');
+    expect(copies).toHaveLength(1);
+    const newest = await openSealedLocal(key);
+    expect(newest).toHaveLength(1);
   });
 });
 
@@ -497,11 +784,11 @@ describe('opening rows', () => {
   it('puts the newest copy of a stored value back last', async () => {
     const key = await importLockKey(await createVault(PIN));
     const pqc = (await preloadSealing())!;
-    const publicKey = Uint8Array.from(atob((await readVault())!.sealingV2!.publicKey), (c) => c.charCodeAt(0));
+    const publicKey = unb64((await readVault())!.sealingV2!.publicKey);
     const now = Date.now();
     // Two copies, as a stop between adding the new one and deleting the old leaves them; the newer first.
-    await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, 'bulwark-app-lock-seal-v2', 'newer') as never, local: 'contact-storage', at: now });
-    await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, 'bulwark-app-lock-seal-v2', 'older') as never, local: 'contact-storage', at: now - 500 });
+    await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, PURPOSE, 'newer') as never, local: 'contact-storage', at: now });
+    await putRow(XWING_DB, 'rows', { sealed: await pqc.sealJson(publicKey, PURPOSE, 'older') as never, local: 'contact-storage', at: now - 500 });
     const restored = new Map<string, string>();
     await openSealedLocal(key, (entries) => {
       for (const [name, value] of entries) restored.set(name, value);

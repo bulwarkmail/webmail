@@ -1,7 +1,8 @@
 /**
  * What pqc-browser.spec.ts loads into the page, bundled by esbuild: lib/pqc
  * with both implementations reachable, the window handover of this build and
- * of the build before X-Wing, and timing helpers.
+ * of the build before X-Wing, app lock's vault and its Web Lock, and timing
+ * helpers.
  */
 
 import { loadXWing, nativeXWing, nobleXWing } from '@/lib/pqc/xwing';
@@ -9,6 +10,10 @@ import { sealerFor } from '@/lib/pqc/seal';
 import { compositeWith, loadCompositeHalves, nativeEd25519, nativeMlDsa65, nobleEd25519, nobleMlDsa65 } from '@/lib/pqc/signature';
 import * as popout from '@/lib/popout/sealed';
 import * as popoutBefore from '@/lib/popout/__tests__/fixtures/sealed-before-xwing';
+import * as vault from '@/lib/app-lock/vault';
+import { preloadSealing } from '@/lib/app-lock/sealing-code';
+import { withVaultLock, withVaultLockIfFree } from '@/lib/app-lock/vault-lock';
+import { importLockKey } from '@/lib/app-lock/crypto';
 
 declare global {
   interface Window {
@@ -42,6 +47,7 @@ const api = {
   compositeWith,
   popout,
   popoutBefore,
+  appLock: { vault, preloadSealing, withVaultLock, withVaultLockIfFree, importLockKey },
   time,
   hex(text: string): Uint8Array {
     return Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));

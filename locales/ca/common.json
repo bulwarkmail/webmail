@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello ja no desbloca l'aplicació en aquest ordinador. Escriviu el PIN."
   },
   "appLockSealing": {
-    "classical_notice": "Alguns elements es van bloquejar amb un xifratge més antic perquè una part de l'aplicació no s'ha pogut carregar. Ara tornen a estar oberts."
+    "classical_notice": "Alguns elements es van bloquejar amb un xifratge més antic perquè una part de l'aplicació no s'ha pogut carregar. Ara tornen a estar oberts.",
+    "pin_change_code_missing": "No s'ha canviat el PIN perquè una part de l'aplicació no s'ha pogut carregar. Comproveu la connexió i torneu-ho a provar."
   },
   "uxs_general": {
     "time_zone_common": "Zones horàries habituals",

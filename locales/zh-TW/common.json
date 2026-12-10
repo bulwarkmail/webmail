@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello 在這台電腦上已無法解鎖應用程式。請輸入 PIN。"
   },
   "appLockSealing": {
-    "classical_notice": "由於應用程式的一部分無法載入，部分項目使用了較舊的加密方式鎖定。現在已重新開啟。"
+    "classical_notice": "由於應用程式的一部分無法載入，部分項目使用了較舊的加密方式鎖定。現在已重新開啟。",
+    "pin_change_code_missing": "由於應用程式的一部分無法載入，PIN 未變更。請檢查網路連線後再試一次。"
   },
   "uxs_general": {
     "time_zone_common": "常用時區",

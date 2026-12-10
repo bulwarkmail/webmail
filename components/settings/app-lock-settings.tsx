@@ -51,6 +51,7 @@ export function AppLockSettings() {
   const tEdit = useTranslations("desktopEdit");
   const tGeneral = useTranslations("uxs_general");
   const tHello = useTranslations("appLockHello");
+  const tSealing = useTranslations("appLockSealing");
   // The desktop app has windows, no tabs.
   const desktop = useIsDesktopApp();
   const { appName } = useConfig();
@@ -90,6 +91,7 @@ export function AppLockSettings() {
     if (name === "PinBlockedError") return t("blocked_later");
     if (name === "PasskeyNoPrfError") return t("passkey_no_prf");
     if (name === "ObviousPinError") return t("pin_obvious");
+    if (name === "SealingCodeMissingError") return tSealing("pin_change_code_missing");
     if (name === "HelloError") {
       const reason = (failure as Error & { reason?: string }).reason;
       if (reason === "cancelled") return tHello("cancelled");

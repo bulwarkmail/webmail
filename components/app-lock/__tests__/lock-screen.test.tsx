@@ -15,6 +15,7 @@ const unlockWithHello = vi.hoisted(() => vi.fn());
 const cancelHello = vi.hoisted(() => vi.fn());
 const enableHello = vi.hoisted(() => vi.fn());
 const disableHello = vi.hoisted(() => vi.fn());
+const changeAppLockPin = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/app-lock/controller', async (original) => ({
   ...(await original<typeof import('@/lib/app-lock/controller')>()),
   unlockWithPin,
@@ -24,6 +25,7 @@ vi.mock('@/lib/app-lock/controller', async (original) => ({
   cancelHello,
   enableHello,
   disableHello,
+  changeAppLockPin,
 }));
 
 function setPolicy(required: boolean, minutes: number | null, locked: boolean): void {
@@ -45,7 +47,7 @@ beforeEach(async () => {
   localStorage.clear();
   unlockWithPin.mockReset();
   forgetEverything.mockReset();
-  for (const mock of [unlockWithHello, cancelHello, enableHello, disableHello]) mock.mockReset();
+  for (const mock of [unlockWithHello, cancelHello, enableHello, disableHello, changeAppLockPin]) mock.mockReset();
   helloState.mockReset();
   // A browser, or a shell without Hello: what the tests above expect.
   helloState.mockResolvedValue({ shown: false, on: false });
@@ -231,6 +233,21 @@ describe('the PIN hint', () => {
 });
 
 describe('the settings', () => {
+  it('say why a PIN change was refused when the sealing code could not load, and keep the dialog open', async () => {
+    const { SealingCodeMissingError } = await import('@/lib/app-lock/vault');
+    changeAppLockPin.mockRejectedValue(new SealingCodeMissingError());
+    writeAppLockFile({ on: true, locked: false });
+    render(<AppLockSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
+    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
+    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
+    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    fireEvent.click(screen.getByTestId('app-lock-dialog-save'));
+    expect(await screen.findByText('pin_change_code_missing')).toBeInTheDocument();
+    expect(changeAppLockPin).toHaveBeenCalledWith('correct-pin', '48291');
+    expect(screen.getByTestId('app-lock-current-pin')).toBeInTheDocument();
+  });
+
   it('say what a PIN protects against here', () => {
     render(<AppLockSettings />);
     expect(screen.getByText('protects_desc')).toBeInTheDocument();

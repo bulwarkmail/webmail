@@ -8090,7 +8090,8 @@
     "gone": "Windows Hello v tem računalniku ne odklepa več aplikacije. Vnesite PIN."
   },
   "appLockSealing": {
-    "classical_notice": "Nekateri elementi so bili zaklenjeni s starejšim šifriranjem, ker se del aplikacije ni naložil. Zdaj so spet odprti."
+    "classical_notice": "Nekateri elementi so bili zaklenjeni s starejšim šifriranjem, ker se del aplikacije ni naložil. Zdaj so spet odprti.",
+    "pin_change_code_missing": "PIN ni bil spremenjen, ker se del aplikacije ni naložil. Preverite povezavo in poskusite znova."
   },
   "uxs_general": {
     "time_zone_common": "Pogosti časovni pasovi",

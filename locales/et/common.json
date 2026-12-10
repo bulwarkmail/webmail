@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello ei ava selles arvutis enam rakendust. Sisestage PIN-kood."
   },
   "appLockSealing": {
-    "classical_notice": "Mõned üksused lukustati vanema krüpteeringuga, sest osa rakendusest ei laadinud. Nüüd on need jälle avatud."
+    "classical_notice": "Mõned üksused lukustati vanema krüpteeringuga, sest osa rakendusest ei laadinud. Nüüd on need jälle avatud.",
+    "pin_change_code_missing": "PIN-koodi ei muudetud, sest osa rakendusest ei laadinud. Kontrollige ühendust ja proovige uuesti."
   },
   "uxs_general": {
     "time_zone_common": "Levinud ajavööndid",

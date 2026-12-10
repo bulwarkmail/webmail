@@ -8091,7 +8091,8 @@
     "gone": "Windows Hello låser inte längre upp appen på den här datorn. Ange din PIN-kod."
   },
   "appLockSealing": {
-    "classical_notice": "Vissa objekt låstes med äldre kryptering eftersom en del av appen inte kunde laddas. De är öppna igen nu."
+    "classical_notice": "Vissa objekt låstes med äldre kryptering eftersom en del av appen inte kunde laddas. De är öppna igen nu.",
+    "pin_change_code_missing": "PIN-koden ändrades inte eftersom en del av appen inte kunde laddas. Kontrollera anslutningen och försök igen."
   },
   "uxs_general": {
     "time_zone_common": "Vanliga tidszoner",

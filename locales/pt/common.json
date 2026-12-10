@@ -8076,7 +8076,8 @@
     "gone": "O Windows Hello não desbloqueia mais o app neste computador. Digite seu PIN."
   },
   "appLockSealing": {
-    "classical_notice": "Alguns itens foram bloqueados com uma criptografia mais antiga porque parte do app não pôde ser carregada. Agora estão abertos de novo."
+    "classical_notice": "Alguns itens foram bloqueados com uma criptografia mais antiga porque parte do app não pôde ser carregada. Agora estão abertos de novo.",
+    "pin_change_code_missing": "O PIN não foi alterado porque parte do app não pôde ser carregada. Verifique sua conexão e tente novamente."
   },
   "uxs_general": {
     "time_zone_common": "Fusos horários comuns",

@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello už v tomto počítači aplikáciu neodomyká. Zadajte PIN."
   },
   "appLockSealing": {
-    "classical_notice": "Niektoré položky boli uzamknuté starším šifrovaním, pretože sa nepodarilo načítať časť aplikácie. Teraz sú opäť otvorené."
+    "classical_notice": "Niektoré položky boli uzamknuté starším šifrovaním, pretože sa nepodarilo načítať časť aplikácie. Teraz sú opäť otvorené.",
+    "pin_change_code_missing": "PIN nebol zmenený, pretože sa nepodarilo načítať časť aplikácie. Skontrolujte pripojenie a skúste to znova."
   },
   "uxs_general": {
     "time_zone_common": "Bežné časové pásma",

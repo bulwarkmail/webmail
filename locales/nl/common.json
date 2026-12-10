@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello ontgrendelt de app op deze computer niet meer. Voer uw pincode in."
   },
   "appLockSealing": {
-    "classical_notice": "Sommige items zijn vergrendeld met oudere versleuteling, omdat een deel van de app niet kon worden geladen. Ze zijn nu weer geopend."
+    "classical_notice": "Sommige items zijn vergrendeld met oudere versleuteling, omdat een deel van de app niet kon worden geladen. Ze zijn nu weer geopend.",
+    "pin_change_code_missing": "De pincode is niet gewijzigd, omdat een deel van de app niet kon worden geladen. Controleer je verbinding en probeer het opnieuw."
   },
   "uxs_general": {
     "time_zone_common": "Veelgebruikte tijdzones",

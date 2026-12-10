@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello no longer unlocks the app on this computer. Enter your PIN."
   },
   "appLockSealing": {
-    "classical_notice": "Some items were locked with older encryption because part of the app could not load. They are open again now."
+    "classical_notice": "Some items were locked with older encryption because part of the app could not load. They are open again now.",
+    "pin_change_code_missing": "The PIN wasn't changed because part of the app couldn't load. Check your connection and try again."
   },
   "uxs_general": {
     "time_zone_common": "Common time zones",

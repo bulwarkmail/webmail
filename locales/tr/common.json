@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello artık bu bilgisayarda uygulamanın kilidini açmıyor. PIN'inizi girin."
   },
   "appLockSealing": {
-    "classical_notice": "Uygulamanın bir kısmı yüklenemediği için bazı öğeler daha eski bir şifrelemeyle kilitlendi. Şimdi yeniden açıklar."
+    "classical_notice": "Uygulamanın bir kısmı yüklenemediği için bazı öğeler daha eski bir şifrelemeyle kilitlendi. Şimdi yeniden açıklar.",
+    "pin_change_code_missing": "Uygulamanın bir kısmı yüklenemediği için PIN değiştirilmedi. Bağlantınızı kontrol edip yeniden deneyin."
   },
   "uxs_general": {
     "time_zone_common": "Sık kullanılan saat dilimleri",

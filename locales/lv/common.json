@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello šajā datorā vairs neatbloķē lietotni. Ievadiet PIN kodu."
   },
   "appLockSealing": {
-    "classical_notice": "Daži vienumi tika bloķēti ar vecāku šifrēšanu, jo daļu lietotnes neizdevās ielādēt. Tagad tie atkal ir atvērti."
+    "classical_notice": "Daži vienumi tika bloķēti ar vecāku šifrēšanu, jo daļu lietotnes neizdevās ielādēt. Tagad tie atkal ir atvērti.",
+    "pin_change_code_missing": "PIN netika mainīts, jo daļu lietotnes neizdevās ielādēt. Pārbaudiet savienojumu un mēģiniet vēlreiz."
   },
   "uxs_general": {
     "time_zone_common": "Bieži izmantotās laika joslas",

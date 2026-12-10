@@ -8076,7 +8076,8 @@
     "gone": "A Windows Hello ezen a számítógépen már nem oldja fel az alkalmazást. Írja be a PIN-kódját."
   },
   "appLockSealing": {
-    "classical_notice": "Néhány elem régebbi titkosítással lett zárolva, mert az alkalmazás egy része nem töltődött be. Most újra elérhetők."
+    "classical_notice": "Néhány elem régebbi titkosítással lett zárolva, mert az alkalmazás egy része nem töltődött be. Most újra elérhetők.",
+    "pin_change_code_missing": "A PIN-kód nem változott, mert az alkalmazás egy része nem töltődött be. Ellenőrizze a kapcsolatot, és próbálja újra."
   },
   "uxs_general": {
     "time_zone_common": "Gyakori időzónák",

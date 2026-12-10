@@ -8076,7 +8076,8 @@
     "gone": "Windows Hello nu mai deblochează aplicația pe acest computer. Introduceți PIN-ul."
   },
   "appLockSealing": {
-    "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise."
+    "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise.",
+    "pin_change_code_missing": "PIN-ul nu a fost schimbat, deoarece o parte a aplicației nu s-a putut încărca. Verificați conexiunea și încercați din nou."
   },
   "uxs_general": {
     "time_zone_common": "Fusuri orare uzuale",

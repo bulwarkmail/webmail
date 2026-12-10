@@ -32,6 +32,8 @@ test.beforeAll(async () => {
     platform: "browser",
     target: "es2022",
     tsconfig: join(root, "tsconfig.json"),
+    // App lock's modules read the build's environment, which a page without Next has none of.
+    define: { "process.env": "{}" },
     logLevel: "silent",
   });
   bundle = result.outputFiles[0].text;
@@ -193,6 +195,74 @@ test("the window handover works between this build and the one before, both ways
   expect(result.bothNew.opened).toEqual({ activeAccountId: "a", sessions: [{ accountId: "a", authHeader: "Bearer x" }] });
   expect(result.oldAsks.opened).toEqual(result.bothNew.opened);
   expect(result.newAsks.opened).toEqual(result.bothNew.opened);
+});
+
+test("two tabs locking at once keep exactly one copy of each stored value, and every draft", async ({ context, browserName }) => {
+  const [one, two] = [await context.newPage(), await context.newPage()];
+  await open(one);
+  await open(two);
+  const raw = await one.evaluate(async () => {
+    const { appLock } = window.pqc;
+    await appLock.vault.deleteVault();
+    await appLock.preloadSealing();
+    return Array.from(await appLock.vault.createVault("correct-pin"));
+  });
+  // Tab two without the X-Wing code half the time: its rows go to the other store.
+  const seal = (page: Page, tab: string, round: number) => page.evaluate(async ({ tab, round }) => {
+    const { appLock } = window.pqc;
+    const pqc = round % 2 === 0 || tab === "one" ? await appLock.preloadSealing() : null;
+    await Promise.all([
+      appLock.vault.sealLocal("notification-center", JSON.stringify([tab, round]), pqc),
+      appLock.vault.sealLocal("contact-storage", JSON.stringify([tab, round]), pqc),
+      appLock.vault.sealDraft({ tab, round }, pqc),
+    ]);
+  }, { tab, round });
+  // Odd rounds cross the two stores; the last round (even) seals both with X-Wing.
+  const rounds = 13;
+  for (let round = 0; round < rounds; round += 1) {
+    await Promise.all([seal(one, "one", round), seal(two, "two", round)]);
+  }
+  const opened = await one.evaluate(async (raw) => {
+    const { appLock } = window.pqc;
+    const key = await appLock.importLockKey(Uint8Array.from(raw));
+    return { local: await appLock.vault.openSealedLocal(key), drafts: await appLock.vault.openSealedDrafts(key) };
+  }, raw);
+  expect(opened.local.map(([name]) => name).sort()).toEqual(["contact-storage", "notification-center"]);
+  for (const [, value] of opened.local) expect(JSON.parse(value)[1]).toBe(rounds - 1);
+  expect(opened.drafts).toHaveLength(rounds * 2);
+  console.log(`two tabs (${browserName}): ${rounds} rounds, one copy per stored value, ${opened.drafts.length} drafts`);
+});
+
+test("the vault lock: a lock-time seal doesn't wait for it, and a tab that closes holding it lets it go", async ({ context }) => {
+  const [one, two] = [await context.newPage(), await context.newPage()];
+  await open(one);
+  await open(two);
+  // Tab two takes the vault lock and never lets go by itself.
+  await two.evaluate(() => {
+    void navigator.locks.request("bulwark-app-lock-vault", () => new Promise(() => {}));
+  });
+  await two.waitForFunction(async () => ((await navigator.locks.query()).held ?? []).some((lock) => lock.name === "bulwark-app-lock-vault"));
+  const order = await one.evaluate(async () => {
+    const { appLock } = window.pqc;
+    const events: string[] = [];
+    const waiting = appLock.withVaultLock(async () => {
+      events.push("change ran");
+    });
+    await appLock.withVaultLockIfFree(async () => {
+      events.push("seal ran");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    events.push("300 ms later");
+    (window as unknown as { waiting: Promise<void> }).waiting = waiting;
+    return events;
+  });
+  expect(order).toEqual(["seal ran", "300 ms later"]);
+  await two.close();
+  const after = await one.evaluate(async () => {
+    await (window as unknown as { waiting: Promise<void> }).waiting;
+    return ((await navigator.locks.query()).held ?? []).filter((lock) => lock.name === "bulwark-app-lock-vault").length;
+  });
+  expect(after).toBe(0);
 });
 
 test("timings at a throttled CPU (printed)", async ({ page, browserName }, testInfo) => {
