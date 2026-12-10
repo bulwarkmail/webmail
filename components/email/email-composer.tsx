@@ -4,7 +4,6 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
-import { isServerOutage } from "@/lib/jmap/offline-hooks";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
@@ -163,9 +162,7 @@ import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
-import { sendFailureMessage } from "@/lib/send-failure-message";
-import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
-import { RequestTimeoutError } from "@/lib/jmap/core/errors";
+import { composerSendErrorToast } from "@/components/email/composer-send-error";
 import {
   replaceInlineImagePlaceholders,
   collectInlineImageCids,
@@ -594,14 +591,6 @@ const MAX_PLUGIN_INSERT_LENGTH = 100_000;
 /** How long after the last caret move the selection goes to the plugin frames. */
 const PLUGIN_SELECTION_DELAY_MS = 150;
 const EMPTY_SELECTION = { text: '', empty: true } as const;
-
-/** Offline mode's refusals to keep a send (#523) and the text that explains each. */
-const OFFLINE_SEND_ERRORS: Record<string, string> = {
-  OfflinePluginsDownError: 'errors.plugins_down',
-  OfflineFileMissingError: 'errors.file_missing',
-  OfflineUnavailableError: 'errors.unavailable',
-  SendNotStartedError: 'errors.unavailable',
-};
 
 // The formatting toolbar, opened once, stays open on this device.
 const FORMATTING_BAR_KEY = 'composer-formatting-bar';
@@ -1882,6 +1871,12 @@ export function EmailComposer({
   // Keep a ref to current state for the unmount save
   const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds });
   stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds };
+
+  // An empty snapshot: what the unmount save finds once the message was sent,
+  // discarded or saved and closed.
+  const clearStateSnapshot = () => {
+    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+  };
 
   // Track initial values for dirty detection (captured once on first render)
   const initialValuesRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, attachmentCount: attachments.length });
@@ -4069,6 +4064,105 @@ export function EmailComposer({
     else editor.commands.focus();
   };
 
+  // The words the user wrote, without the signature or quoted messages,
+  // which can contain keywords unrelated to this send.
+  const authoredText = () => extractUserAuthoredText(
+    plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
+    { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
+  );
+
+  // What the user may have missed, asked about in one dialog before sending.
+  // Answered with "Send anyway", the subject, the text, the placeholders
+  // listed and the proofreading issues aren't asked about again.
+  const sendWarningsNow = (): SendWarning[] => {
+    const warnings: SendWarning[] = [];
+    // Empty subject confirmation (#684).
+    if (!emptySubjectConfirmedRef.current && emptySubjectWarningEnabled && !subject.trim()) {
+      warnings.push({ kind: 'subject' });
+    }
+    // No text and no file: Send stays enabled and asks instead.
+    if (!emptyTextConfirmedRef.current && !hasContent()) {
+      warnings.push({ kind: 'text' });
+    }
+
+    const checkMissingAttachment = attachmentReminderEnabled
+      && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
+    // Both warnings look at the words the user wrote, without the signature
+    // or quoted messages, which can contain keywords unrelated to this send.
+    const bodyText = placeholderWarningEnabled || checkMissingAttachment ? authoredText() : '';
+
+    // Unfilled placeholders: template fields left as {{name}}, fill-ins like
+    // [TIME] from AI drafts, and markers like TODO.
+    if (placeholderWarningEnabled) {
+      // The fill-in words of the UI language, and of English: AI drafts and
+      // templates are often English whatever the UI language is.
+      const found = findUnfilledPlaceholders(subject, bodyText, [
+        enMessages.email_composer.placeholder_words,
+        t.raw('placeholder_words'),
+      ]);
+      if (found.some(p => !confirmedPlaceholdersRef.current.has(p))) {
+        warnings.push({ kind: 'placeholders', matches: found });
+      }
+    }
+
+    if (checkMissingAttachment) {
+      const searchText = `${subject} ${bodyText}`.toLowerCase();
+      const matched = attachmentReminderKeywords.find(kw => searchText.includes(kw.toLowerCase()));
+      if (matched) warnings.push({ kind: 'attachment', keyword: matched });
+    }
+
+    // Open proofreading issues, when a checker asked for the warning (the
+    // LanguageTool plugin's "warn before sending" option).
+    if (!proofreadingConfirmedRef.current) {
+      const open = proofreading.sendWarningIssues().length;
+      if (open > 0) warnings.push({ kind: 'proofreading', count: open });
+    }
+
+    // A reply leaving from another account than the one the original came
+    // to (#1666). The draft of a reply re-opened later is still a reply.
+    const accountMismatch = replyAccountMismatch(
+      titleMode,
+      replyTo?.accountId ?? composerAccountIdRef.current,
+      composingAccountId,
+      useAccountStore.getState().accounts.map((a) => a.id),
+    );
+    if (accountMismatch && accountConfirmedRef.current !== accountMismatch.sending) {
+      warnings.push({
+        kind: 'account',
+        login: accountMismatch.sending,
+        received: accountNameOf(accountMismatch.received),
+        sending: accountNameOf(accountMismatch.sending),
+      });
+    }
+    return warnings;
+  };
+
+  // A sent message leaves an empty composer behind: no recipients, text or
+  // draft, and nothing for the unmount save to hand back.
+  const resetAfterSend = () => {
+    composerEdits.finish();
+    setTo([]);
+    setCc([]);
+    setBcc([]);
+    setToInput("");
+    setCcInput("");
+    setBccInput("");
+    setSubject("");
+    setBody("");
+    draftIdRef.current = null;
+    draftAccountIdRef.current = undefined;
+    draftLocalAccountIdRef.current = undefined;
+    setDraftId(null);
+    setDraftAccountId(undefined);
+    setDraftLocalAccountId(undefined);
+    setSubAddressTag("");
+    setValidationErrors({});
+    setShowScheduleDialog(false);
+    setSelectedTagIds([]);
+    // So the unmount save hands nothing back.
+    clearStateSnapshot();
+  };
+
   const handleSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: {
     /** "Send anyway" in the warnings dialog: don't check those again. */
     warningsConfirmed?: boolean;
@@ -4169,71 +4263,7 @@ export function EmailComposer({
     // subject, the text, the placeholders listed and the proofreading issues
     // aren't asked about again for this message.
     if (!warningsConfirmed) {
-      const warnings: SendWarning[] = [];
-      // Empty subject confirmation (#684).
-      if (!emptySubjectConfirmedRef.current && emptySubjectWarningEnabled && !subject.trim()) {
-        warnings.push({ kind: 'subject' });
-      }
-      // No text and no file: Send stays enabled and asks instead.
-      if (!emptyTextConfirmedRef.current && !hasContent()) {
-        warnings.push({ kind: 'text' });
-      }
-
-      const checkMissingAttachment = attachmentReminderEnabled
-        && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
-      // Both warnings look at the words the user wrote, without the signature
-      // or quoted messages, which can contain keywords unrelated to this send.
-      const bodyText = placeholderWarningEnabled || checkMissingAttachment
-        ? extractUserAuthoredText(
-            plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
-            { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
-          )
-        : '';
-
-      // Unfilled placeholders: template fields left as {{name}}, fill-ins like
-      // [TIME] from AI drafts, and markers like TODO.
-      if (placeholderWarningEnabled) {
-        // The fill-in words of the UI language, and of English: AI drafts and
-        // templates are often English whatever the UI language is.
-        const found = findUnfilledPlaceholders(subject, bodyText, [
-          enMessages.email_composer.placeholder_words,
-          t.raw('placeholder_words'),
-        ]);
-        if (found.some(p => !confirmedPlaceholdersRef.current.has(p))) {
-          warnings.push({ kind: 'placeholders', matches: found });
-        }
-      }
-
-      if (checkMissingAttachment) {
-        const searchText = `${subject} ${bodyText}`.toLowerCase();
-        const matched = attachmentReminderKeywords.find(kw => searchText.includes(kw.toLowerCase()));
-        if (matched) warnings.push({ kind: 'attachment', keyword: matched });
-      }
-
-      // Open proofreading issues, when a checker asked for the warning (the
-      // LanguageTool plugin's "warn before sending" option).
-      if (!proofreadingConfirmedRef.current) {
-        const open = proofreading.sendWarningIssues().length;
-        if (open > 0) warnings.push({ kind: 'proofreading', count: open });
-      }
-
-      // A reply leaving from another account than the one the original came
-      // to (#1666). The draft of a reply re-opened later is still a reply.
-      const accountMismatch = replyAccountMismatch(
-        titleMode,
-        replyTo?.accountId ?? composerAccountIdRef.current,
-        composingAccountId,
-        useAccountStore.getState().accounts.map((a) => a.id),
-      );
-      if (accountMismatch && accountConfirmedRef.current !== accountMismatch.sending) {
-        warnings.push({
-          kind: 'account',
-          login: accountMismatch.sending,
-          received: accountNameOf(accountMismatch.received),
-          sending: accountNameOf(accountMismatch.sending),
-        });
-      }
-
+      const warnings = sendWarningsNow();
       if (warnings.length > 0) {
         setSendWarnings({ items: warnings, delayedUntil, ...(checkOnly ? { schedule: true } : {}) });
         return;
@@ -4426,10 +4456,7 @@ export function EmailComposer({
         inReplyTo: threadingHeaders?.inReplyTo?.[0],
         surface: 'composer',
         mode,
-        authoredText: extractUserAuthoredText(
-          plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
-          { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
-        ),
+        authoredText: authoredText(),
         externalRecipients: await externalRecipientsFor({ ...outgoingContext, ...recipients }),
         ...(pluginComposerIdRef.current ? { composerId: pluginComposerIdRef.current } : {}),
       });
@@ -4669,27 +4696,7 @@ export function EmailComposer({
         }
       }
 
-      composerEdits.finish();
-      setTo([]);
-      setCc([]);
-      setBcc([]);
-      setToInput("");
-      setCcInput("");
-      setBccInput("");
-      setSubject("");
-      setBody("");
-      draftIdRef.current = null;
-      draftAccountIdRef.current = undefined;
-      draftLocalAccountIdRef.current = undefined;
-      setDraftId(null);
-      setDraftAccountId(undefined);
-      setDraftLocalAccountId(undefined);
-      setSubAddressTag("");
-      setValidationErrors({});
-      setShowScheduleDialog(false);
-      setSelectedTagIds([]);
-      // Clear ref so unmount effect doesn't re-save
-      stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+      resetAfterSend();
       // The host closes the composer from onSend or onScheduledSendCreated;
       // a send the plugin made itself reaches neither (#1207). A window of
       // its own closes only now: closing it stops whatever is still running,
@@ -4707,36 +4714,9 @@ export function EmailComposer({
         toast.error(tClassification('required_toast'));
         return;
       }
-      if (err instanceof RecipientsRejectedError) {
-        // Nothing went out; the message stays open here so the addresses
-        // can be fixed. The SMTP replies say why each one was refused (#1123).
-        toast.error(t('send_recipients_rejected'), { message: formatRejectedRecipients(err.recipients) });
-        return;
-      }
-      // A timeout is not a clean failure: the submission may have reached the
-      // server and gone out, with only the answer lost. Saying "send failed"
-      // would invite a re-send and a duplicate, so point at Sent instead (#702).
-      // The same goes for a send the server answered without confirming it.
-      if (err instanceof RequestTimeoutError || err instanceof SendUnconfirmedError) {
-        toast.error(t('send_timeout'));
-      } else if (err instanceof ScheduleTooLateError) {
-        toast.error(t('schedule_send_too_late'));
-      } else if (err instanceof SubmissionQuotaError) {
-        // At a full submission quota only an administrator can help.
-        toast.error(sendFailureMessage(err, t));
-      } else if (isServerOutage(err)) {
-        toast.error(t('send_failed'), { message: tOfflineNotes('server_not_answering') });
-      } else if (err instanceof Error && OFFLINE_SEND_ERRORS[err.name]) {
-        // Offline mode (#523) refused to keep it: says why, in the user's language.
-        toast.error(t('send_failed'), { message: tOffline(OFFLINE_SEND_ERRORS[err.name]) });
-      } else if (err instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-        // fetch() rejects with a TypeError when the network is gone; its
-        // "Failed to fetch" told the user nothing.
-        toast.error(t('send_failed'), { message: t('send_offline') });
-      } else {
-        // The server's own words go under a plain title instead of on their own.
-        toast.error(t('send_failed'), { message: err instanceof Error ? err.message : undefined });
-      }
+      const { title, options } = composerSendErrorToast(err, { t, tOffline, tOfflineNotes });
+      if (options) toast.error(title, options);
+      else toast.error(title);
     } finally {
       isSendingRef.current = false;
       setIsSending(false);
@@ -4776,7 +4756,7 @@ export function EmailComposer({
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+    clearStateSnapshot();
     emitClose();
   };
 
@@ -4867,7 +4847,7 @@ export function EmailComposer({
       }
       announceKeptDraft();
       explicitCloseRef.current = true;
-      stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+      clearStateSnapshot();
       emitClose();
     } finally {
       if (saveCloseAttemptRef.current === attempt) {
@@ -5145,7 +5125,7 @@ export function EmailComposer({
         localAccountId: draftLocalAccountIdRef.current,
       });
     }
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+    clearStateSnapshot();
     emitClose();
   };
 
