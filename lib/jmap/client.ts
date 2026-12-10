@@ -43,7 +43,7 @@ import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { RescheduleRestoredError } from "./reschedule-error";
 import { applyPatchObject } from "./patch-object";
-import type { JmapAccount, JmapMethodCall, JmapMethodResponse, JmapResponse, JmapResult, JmapSession } from "./core/protocol";
+import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapAccount, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
 
 export { SchedulingDeniedError, RescheduleRestoredError };
@@ -5583,17 +5583,13 @@ export class JMAPClient implements IJMAPClient {
     throw new Error("Failed to delete identity: Server response was unexpected. Check server logs.");
   }
 
-  private vacationUsing(): string[] {
-    return ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:vacationresponse"];
-  }
-
   async getVacationResponse(accountId?: string): Promise<VacationResponse> {
     const response = await this.request([
       ["VacationResponse/get", {
         accountId: accountId || this.accountId,
         ids: ["singleton"],
       }, "0"]
-    ], this.vacationUsing());
+    ], usingCapabilities(MAIL_CAPABILITY, VACATION_CAPABILITY));
 
     const vacationResponseResult = resultOf(answerAt(response), "VacationResponse/get");
     if (vacationResponseResult) {
@@ -5623,7 +5619,7 @@ export class JMAPClient implements IJMAPClient {
           "singleton": updates,
         },
       }, "0"]
-    ], this.vacationUsing());
+    ], usingCapabilities(MAIL_CAPABILITY, VACATION_CAPABILITY));
 
     const result = resultOf(answerAt(response), "VacationResponse/set");
     if (result) {
@@ -7778,12 +7774,36 @@ export class JMAPClient implements IJMAPClient {
   }
 
   getSieveAccountId(): string {
-    const sieveAccount = this.session?.primaryAccounts?.["urn:ietf:params:jmap:sieve"];
-    return sieveAccount || this.accountId;
+    return this.primaryAccountFor(SIEVE_CAPABILITY);
   }
 
-  private sieveUsing(): string[] {
-    return ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:sieve"];
+  /** The session's primary account for `capability`, else the mail account. */
+  private primaryAccountFor(capability: string): string {
+    return this.session?.primaryAccounts?.[capability] || this.accountId;
+  }
+
+  /**
+   * The primary account for `capability` first, then every other account
+   * that supports it (accountSupports).
+   */
+  private capableAccountIds(capability: string, primaryId: string): string[] {
+    const accountIds: string[] = [];
+    for (const id of Object.keys(this.accounts)) {
+      if (id === primaryId) continue;
+      if (this.accountSupports(id, capability)) {
+        accountIds.push(id);
+      }
+    }
+    return [primaryId, ...accountIds];
+  }
+
+  /** `using` for calls on `capability`'s data, with principals:owner where the session advertises it. */
+  private usingWithOwner(capability: string): string[] {
+    const using = usingCapabilities(capability);
+    if (this.hasCapability(PRINCIPALS_OWNER_CAPABILITY)) {
+      using.push(PRINCIPALS_OWNER_CAPABILITY);
+    }
+    return using;
   }
 
   /**
@@ -7848,7 +7868,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: accountId || this.getSieveAccountId(),
         properties: SIEVE_SCRIPT_PROPERTIES,
       }, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const sieveScriptResult = resultOf(answerAt(response), "SieveScript/get");
     if (sieveScriptResult) {
@@ -7915,7 +7935,7 @@ export class JMAPClient implements IJMAPClient {
 
     const response = await this.request([
       ["SieveScript/set", setArgs, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const result = resultOf(answerAt(response), "SieveScript/set");
     if (result) {
@@ -7949,7 +7969,7 @@ export class JMAPClient implements IJMAPClient {
 
     const response = await this.request([
       ["SieveScript/set", setArgs, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const result = resultOf(answerAt(response), "SieveScript/set");
     if (result) {
@@ -7968,7 +7988,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: accountId || this.getSieveAccountId(),
         destroy: [scriptId]
       }, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const result = resultOf(answerAt(response), "SieveScript/set");
     if (result) {
@@ -7987,7 +8007,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: accountId || this.getSieveAccountId(),
         onSuccessActivateScript: scriptId,
       }, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const [methodName, result] = answerAt(response) ?? [];
     if (methodName === "error") {
@@ -8007,7 +8027,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: accountId || this.getSieveAccountId(),
         onSuccessDeactivateScript: true,
       }, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const [methodName, result] = answerAt(response) ?? [];
     if (methodName === "error") {
@@ -8027,7 +8047,7 @@ export class JMAPClient implements IJMAPClient {
         accountId: targetAccountId,
         blobId,
       }, "0"]
-    ], this.sieveUsing());
+    ], usingCapabilities(SIEVE_CAPABILITY));
 
     const result = resultOf(answerAt(response), "SieveScript/validate");
     if (result) {
@@ -8046,13 +8066,11 @@ export class JMAPClient implements IJMAPClient {
   }
 
   getContactsAccountId(): string {
-    const contactsAccount = this.session?.primaryAccounts?.["urn:ietf:params:jmap:contacts"];
-    return contactsAccount || this.accountId;
+    return this.primaryAccountFor(CONTACTS_CAPABILITY);
   }
 
   getCalendarsAccountId(): string {
-    const calendarsAccount = this.session?.primaryAccounts?.["urn:ietf:params:jmap:calendars"];
-    return calendarsAccount || this.accountId;
+    return this.primaryAccountFor(CALENDARS_CAPABILITY);
   }
 
   /**
@@ -8088,43 +8106,19 @@ export class JMAPClient implements IJMAPClient {
   }
 
   private contactUsing(): string[] {
-    const using = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:contacts"];
-    if (this.hasCapability("urn:ietf:params:jmap:principals:owner")) {
-      using.push("urn:ietf:params:jmap:principals:owner");
-    }
-    return using;
+    return this.usingWithOwner(CONTACTS_CAPABILITY);
   }
 
   private calendarUsing(): string[] {
-    const using = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:calendars"];
-    if (this.hasCapability("urn:ietf:params:jmap:principals:owner")) {
-      using.push("urn:ietf:params:jmap:principals:owner");
-    }
-    return using;
+    return this.usingWithOwner(CALENDARS_CAPABILITY);
   }
 
   private getCalendarCapableAccountIds(): string[] {
-    const primaryId = this.getCalendarsAccountId();
-    const accountIds: string[] = [];
-    for (const id of Object.keys(this.accounts)) {
-      if (id === primaryId) continue;
-      if (this.accountSupports(id, "urn:ietf:params:jmap:calendars")) {
-        accountIds.push(id);
-      }
-    }
-    return [primaryId, ...accountIds];
+    return this.capableAccountIds(CALENDARS_CAPABILITY, this.getCalendarsAccountId());
   }
 
   private getContactCapableAccountIds(): string[] {
-    const primaryId = this.getContactsAccountId();
-    const accountIds: string[] = [];
-    for (const id of Object.keys(this.accounts)) {
-      if (id === primaryId) continue;
-      if (this.accountSupports(id, "urn:ietf:params:jmap:contacts")) {
-        accountIds.push(id);
-      }
-    }
-    return [primaryId, ...accountIds];
+    return this.capableAccountIds(CONTACTS_CAPABILITY, this.getContactsAccountId());
   }
 
   async getAddressBooks(options?: { throwOnError?: boolean }): Promise<AddressBook[]> {
@@ -8302,10 +8296,6 @@ export class JMAPClient implements IJMAPClient {
 
   // ── Sharing (RFC 9670) ──────────────────────────────────────────────────────
 
-  private principalsUsing(): string[] {
-    return ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:principals"];
-  }
-
   /**
    * List all principals visible to the user (RFC 9670), and how complete the
    * list is; callers filter client-side. Paged by maxObjectsInGet: an
@@ -8381,7 +8371,7 @@ export class JMAPClient implements IJMAPClient {
         "#ids": { resultOf: "0", name: "Principal/query", path: "/ids" },
         properties: PRINCIPAL_PROPERTIES,
       }, "1"],
-    ], this.principalsUsing());
+    ], usingCapabilities(PRINCIPALS_CAPABILITY));
     const responses = response.methodResponses ?? [];
     const queryResp = responses.find((r) => r[0] === "Principal/query");
     const getResp = responses.find((r) => r[0] === "Principal/get");
@@ -8408,7 +8398,7 @@ export class JMAPClient implements IJMAPClient {
     try {
       const response = await this.request([
         ["Principal/get", { accountId, ids: null, properties: PRINCIPAL_PROPERTIES }, "0"],
-      ], this.principalsUsing());
+      ], usingCapabilities(PRINCIPALS_CAPABILITY));
       const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return [];
       return ((result as { list?: Principal[] }).list ?? []).map((p) => ({ ...p, accountId }));
@@ -8535,7 +8525,7 @@ export class JMAPClient implements IJMAPClient {
     const ownId = principals?.currentUserPrincipalId || this.accountId;
     const response = await this.request([
       ["Principal/get", { accountId: this.accountId, ids: [ownId], properties: ["id", "capabilities"] }, "0"],
-    ], this.principalsUsing());
+    ], usingCapabilities(PRINCIPALS_CAPABILITY));
     const [method, result] = answerAt(response) ?? [];
     if (method !== "Principal/get") {
       const error = result as JmapErrorInfo | undefined;
@@ -8558,7 +8548,7 @@ export class JMAPClient implements IJMAPClient {
     try {
       const response = await this.request([
         ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type"] }, "0"],
-      ], this.principalsUsing());
+      ], usingCapabilities(PRINCIPALS_CAPABILITY));
       const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return null;
       const types: Record<string, string> = {};
@@ -8582,7 +8572,7 @@ export class JMAPClient implements IJMAPClient {
     try {
       const response = await this.request([
         ["Principal/get", { accountId: this.accountId, ids, properties: ["id", "type", "name", "description", "email"] }, "0"],
-      ], this.principalsUsing());
+      ], usingCapabilities(PRINCIPALS_CAPABILITY));
       const [method, result] = answerAt(response) ?? [];
       if (method !== "Principal/get") return {};
       const owners: Record<string, Principal> = {};
@@ -8745,7 +8735,7 @@ export class JMAPClient implements IJMAPClient {
     if (!this.supportsAvailability()) return [];
     const response = await this.request([
       ["Principal/getAvailability", this.availabilityArgs(principalId, utcStart, utcEnd), "0"],
-    ], [...this.principalsUsing(), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY]);
+    ], [...usingCapabilities(PRINCIPALS_CAPABILITY), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY]);
     const [method, result] = answerAt(response) ?? [];
     if (method !== "Principal/getAvailability") {
       const error = result as JmapErrorInfo | undefined;
@@ -8767,7 +8757,7 @@ export class JMAPClient implements IJMAPClient {
     for (const batch of batched(principalIds, this.getMaxCallsInRequest())) {
       const response = await this.request(
         batch.map((id, i): JmapMethodCall => ["Principal/getAvailability", this.availabilityArgs(id, utcStart, utcEnd), String(i)]),
-        [...this.principalsUsing(), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY],
+        [...usingCapabilities(PRINCIPALS_CAPABILITY), JMAPClient.PRINCIPALS_AVAILABILITY_CAPABILITY],
       );
       const byCallId = new Map((response.methodResponses ?? []).map((r) => [r[2], r]));
       batch.forEach((id, i) => {
@@ -8814,7 +8804,7 @@ export class JMAPClient implements IJMAPClient {
         accountId,
         "#ids": { resultOf: "0", name: "ShareNotification/query", path: "/ids" },
       }, "1"],
-    ], this.principalsUsing());
+    ], usingCapabilities(PRINCIPALS_CAPABILITY));
     const getResp = response.methodResponses?.find((r) => r[0] === "ShareNotification/get");
     if (!getResp) {
       const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
@@ -8829,7 +8819,7 @@ export class JMAPClient implements IJMAPClient {
     for (const batch of batched(ids, this.getMaxObjectsInSet())) {
       await this.request([
         ["ShareNotification/set", { accountId: this.accountId, destroy: batch }, "0"],
-      ], this.principalsUsing());
+      ], usingCapabilities(PRINCIPALS_CAPABILITY));
     }
   }
 
@@ -11188,22 +11178,16 @@ export class JMAPClient implements IJMAPClient {
   }
 
   getFilesAccountId(): string {
-    const filesAccount = this.session?.primaryAccounts?.["urn:ietf:params:jmap:filenode"];
-    return filesAccount || this.accountId;
+    return this.primaryAccountFor(FILENODE_CAPABILITY);
   }
 
+  // RFC 9670 places principals:owner in accountCapabilities rather than the
+  // session capabilities, so it is only added on servers that also
+  // advertise it in the session. The filenode capability is left out of a
+  // session that doesn't advertise it (probeFileNodeSupport).
   private fileUsing(): string[] {
-    const using = ["urn:ietf:params:jmap:core"];
-    if (this.hasCapability("urn:ietf:params:jmap:filenode")) {
-      using.push("urn:ietf:params:jmap:filenode");
-    }
-    // RFC 9670 places principals:owner in accountCapabilities rather than
-    // the session capabilities, so this only fires on servers that also
-    // advertise it in the session.
-    if (this.hasCapability("urn:ietf:params:jmap:principals:owner")) {
-      using.push("urn:ietf:params:jmap:principals:owner");
-    }
-    return using;
+    if (this.hasCapability(FILENODE_CAPABILITY)) return this.usingWithOwner(FILENODE_CAPABILITY);
+    return this.hasCapability(PRINCIPALS_OWNER_CAPABILITY) ? usingCapabilities(PRINCIPALS_OWNER_CAPABILITY) : usingCapabilities();
   }
 
   private static FILE_NODE_PROPERTIES = [
@@ -11218,18 +11202,9 @@ export class JMAPClient implements IJMAPClient {
     "shareWith", "myRights",
   ];
 
-  // Accounts (primary + shared/group) that can hold FileNodes. Mirrors
-  // getCalendarCapableAccountIds().
+  // Accounts (primary + shared/group) that can hold FileNodes.
   private getFilesCapableAccountIds(): string[] {
-    const primaryId = this.getFilesAccountId();
-    const accountIds: string[] = [];
-    for (const id of Object.keys(this.accounts)) {
-      if (id === primaryId) continue;
-      if (this.accountSupports(id, "urn:ietf:params:jmap:filenode")) {
-        accountIds.push(id);
-      }
-    }
-    return [primaryId, ...accountIds];
+    return this.capableAccountIds(FILENODE_CAPABILITY, this.getFilesAccountId());
   }
 
   async getFileNodes(ids: string[] | null, properties?: string[]): Promise<FileNode[]> {

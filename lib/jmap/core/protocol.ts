@@ -42,3 +42,16 @@ export interface JmapResponse {
 export const CORE_CAPABILITY = 'urn:ietf:params:jmap:core';
 export const MAIL_CAPABILITY = 'urn:ietf:params:jmap:mail';
 export const SUBMISSION_CAPABILITY = 'urn:ietf:params:jmap:submission';
+export const VACATION_CAPABILITY = 'urn:ietf:params:jmap:vacationresponse';
+export const SIEVE_CAPABILITY = 'urn:ietf:params:jmap:sieve';
+export const CONTACTS_CAPABILITY = 'urn:ietf:params:jmap:contacts';
+export const CALENDARS_CAPABILITY = 'urn:ietf:params:jmap:calendars';
+export const PRINCIPALS_CAPABILITY = 'urn:ietf:params:jmap:principals';
+/** RFC 9670: lets calls name the owner of shared data. */
+export const PRINCIPALS_OWNER_CAPABILITY = 'urn:ietf:params:jmap:principals:owner';
+export const FILENODE_CAPABILITY = 'urn:ietf:params:jmap:filenode';
+
+/** The `using` list of a request on the given capabilities' data. */
+export function usingCapabilities(...capabilities: string[]): string[] {
+  return [CORE_CAPABILITY, ...capabilities];
+}
