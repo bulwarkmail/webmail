@@ -68,7 +68,7 @@ export function decodeCssEscapes(value: string): string {
  * is, so a decoded `</style>` would end the element and what follows would
  * reach the frame as markup the sanitizer never saw.
  */
-function styleElementText(css: string): string {
+export function styleElementText(css: string): string {
   return css.replace(/</g, '\\3c ');
 }
 

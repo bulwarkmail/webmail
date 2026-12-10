@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
+import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, decodeCssEscapes, proxyExternalResourcesOnNode, styleElementText } from './email-external-resources';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -192,6 +192,8 @@ export function sanitizeEmailBodyForIframe(
     } else if (proxyBase) {
       proxyExternalResourcesOnNode(node, proxyBase);
     }
+    // The frame's policy CSS stays out of the mail's reach.
+    restrictPolicyCssOnNode(node);
     // http(s) links open in a new tab; other schemes keep their default.
     applyNewTabToAnchor(node);
     // Re-apply the data:-URI allowlist DOMPurify skips on media tags.
@@ -464,5 +466,32 @@ export function restrictDataUriResourcesOnNode(node: Element): void {
     if (value && srcsetHasDisallowedDataUri(value)) {
       node.removeAttribute(attr);
     }
+  }
+}
+
+/** Properties the frame's "No downloads" rules set (NO_SAVE_MEDIA_CSS). */
+const POLICY_PROPERTIES = /(^|;)\s*(?:-webkit-user-drag|user-drag|-webkit-touch-callout)\s*:[^;]*/gi;
+
+/**
+ * Keep a mail's CSS from lifting the frame's device-policy rules
+ * (buildEmailFrameDocument's policy layer). A mail's @layer rules are taken
+ * out of its <style>, so none of its rules joins or precedes that layer, and
+ * the properties those rules set are taken out of its inline styles, which
+ * beat any layer.
+ */
+export function restrictPolicyCssOnNode(node: Element): void {
+  if (node.tagName === 'STYLE') {
+    const css = node.textContent || '';
+    const decoded = css.includes('\\') ? decodeCssEscapes(css) : css;
+    if (/@layer\b/i.test(decoded)) {
+      // An unknown at-rule: the browser drops it with its block.
+      node.textContent = styleElementText(decoded.replace(/@layer\b/gi, '@bulwark-removed-layer'));
+    }
+  }
+  const style = node.getAttribute('style');
+  if (style) {
+    const decoded = style.includes('\\') ? decodeCssEscapes(style) : style;
+    const next = decoded.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
+    if (next !== decoded) node.setAttribute('style', next);
   }
 }

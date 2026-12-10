@@ -37,6 +37,8 @@ interface EmailBodyFrameProps {
   title: string;
   emailId: string | undefined;
   style: CSSProperties;
+  /** False under "No printing": the frame is left off a printout of the page as well. */
+  printable: boolean;
   /** Our dark recolouring runs over the loaded body. */
   recolorDark: boolean;
   ownDarkStyles: boolean;
@@ -73,6 +75,7 @@ export function EmailBodyFrame({
   title,
   emailId,
   style,
+  printable,
   recolorDark,
   ownDarkStyles,
   remoteContentAllowed,
@@ -415,7 +418,7 @@ export function EmailBodyFrame({
       srcDoc={srcDoc}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       title={title}
-      className="w-full border-0 block"
+      className={printable ? "w-full border-0 block" : "w-full border-0 block print:hidden"}
       scrolling="no"
       style={style}
       onLoad={() => wire(true)}

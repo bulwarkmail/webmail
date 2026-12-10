@@ -3963,6 +3963,7 @@ export function EmailViewer({
                 title={frameTitle}
                 emailId={email?.id}
                 style={{ minHeight: '100px', colorScheme: emailColorScheme(recolorDark, emailHasNativeDarkMode) }}
+                printable={!devices.noPrint}
                 recolorDark={recolorDark}
                 ownDarkStyles={emailHasNativeDarkMode}
                 remoteContentAllowed={!effectiveEmailContent.externalBlocked}

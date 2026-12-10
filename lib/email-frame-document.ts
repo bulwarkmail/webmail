@@ -36,6 +36,25 @@ export interface EmailFrameDocument {
   noDownloads: boolean;
 }
 
+/**
+ * The device policies' rules for the frame ("No printing", "No downloads"),
+ * out of a mail's reach. Important declarations in the first cascade layer
+ * beat every important declaration of the mail's own <style>, which is
+ * unlayered: the sanitizer takes a mail's @layer rules out, and the
+ * properties set here out of its inline styles (restrictPolicyCssOnNode).
+ * The unlayered copy is for engines without cascade layers.
+ */
+function policyStyle(noPrint: boolean, noDownloads: boolean): string {
+  const rules = [
+    noPrint ? '@media print{html,body{display:none!important}}' : '',
+    noDownloads ? NO_SAVE_MEDIA_CSS.replace(/:([^;}]+)/g, ':$1!important') : '',
+  ].join('');
+  return rules ? `<style>@layer ${POLICY_LAYER}{${rules}}${rules}</style>` : '';
+}
+
+/** The frame's own cascade layer; a mail can't name it (its @layer rules are taken out). */
+export const POLICY_LAYER = 'bulwark-policy';
+
 /** Word and Outlook HTML: MsoNormal paragraphs, Office namespaces. */
 function isWordHtml(html: string): boolean {
   return /class=["']?(?:Mso|WordSection)|<o:p[\s>/]|urn:schemas-microsoft-com:office:office/i.test(html);
@@ -82,7 +101,7 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
 <meta http-equiv="Content-Security-Policy" content="${frame.csp}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
-<style>
+${policyStyle(frame.noPrint, frame.noDownloads)}<style>
   /* Force content height: some emails set html/body { height: 100% }, which -
      combined with overflow:hidden and our scrollHeight-based auto-resize -
      collapses the measured height and clips everything below the fold. The
@@ -131,5 +150,5 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   pre { white-space: pre-wrap; word-wrap: break-word; }
   ${wordHtmlCSS}
   ${darkModeCSS}
-</style><style>${HELD_LINK_CSS}</style>${frame.noPrint ? '<style>@media print{html,body{display:none!important}}</style>' : ''}${frame.noDownloads ? `<style>${NO_SAVE_MEDIA_CSS}</style>` : ''}</head><body dir="auto">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
+</style><style>${HELD_LINK_CSS}</style></head><body dir="auto">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
 }

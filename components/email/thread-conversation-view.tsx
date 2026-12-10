@@ -1046,6 +1046,7 @@ export function ConversationEmailBody({
             title={frameTitle}
             emailId={email.id}
             style={{ minHeight: '60px', colorScheme: emailColorScheme(isDark, ownDarkStyles) }}
+            printable={!devices.noPrint}
             recolorDark={isDark}
             ownDarkStyles={ownDarkStyles}
             remoteContentAllowed={allowExternal}
