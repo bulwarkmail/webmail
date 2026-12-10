@@ -511,12 +511,12 @@ export function isWebPushSupported(): boolean {
   );
 }
 
-/** Every relay request is built here, so the built-in relay can't be reached in the no-third-party mode (#903). */
 /** The relay a call names, or the built-in one, without trailing slashes. */
 function relayBase(relayBaseUrl: string | undefined): string {
   return (relayBaseUrl ?? DEFAULT_RELAY_BASE_URL).replace(/\/+$/, '');
 }
 
+/** Every relay request is built here, so the built-in relay can't be reached in the no-third-party mode (#903). */
 function buildRelayUrl(base: string, suffix: string): string {
   if (!relayAllowed(base)) throw new Error('The built-in push relay is off: this server does not contact outside services');
   return base.replace(/\/+$/, '') + suffix;
