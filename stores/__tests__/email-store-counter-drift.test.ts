@@ -402,3 +402,30 @@ describe('a batch move while the list changes', () => {
     void done;
   });
 });
+
+describe('removing from a folder while the browsed login changes', () => {
+  it('takes the count from the folder of the login it was started in', async () => {
+    show([]);
+    let finish!: () => void;
+    const other = { ...makeClient(), removeEmailsFromMailbox: vi.fn(() => new Promise<void>((r) => { finish = r; })) } as unknown as IJMAPClient;
+    useAuthStore.setState({
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' || id === 'login-c' ? other : undefined),
+    } as never);
+    const listed = row('e1', { work: true, inbox: true });
+    useEmailStore.setState({
+      viewingAccountId: 'login-b', selectedMailbox: 'work', emails: [listed],
+      accountMailboxes: {
+        'login-b': [folder('work', undefined, { totalEmails: 3, unreadEmails: 1, totalThreads: 3, unreadThreads: 1 }), folder('inbox', 'inbox')],
+        'login-c': [folder('work', undefined, { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
+      },
+    });
+    const done = useEmailStore.getState().removeFromMailbox(client, [listed]);
+    await vi.waitFor(() => expect(other.removeEmailsFromMailbox).toHaveBeenCalled());
+    useEmailStore.setState({ viewingAccountId: 'login-c' });
+    finish();
+    await done;
+    const s = useEmailStore.getState();
+    expect(s.accountMailboxes['login-b'][0].totalEmails).toBe(2);
+    expect(s.accountMailboxes['login-c'][0].totalEmails).toBe(4);
+  });
+});

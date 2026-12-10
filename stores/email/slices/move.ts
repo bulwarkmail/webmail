@@ -378,6 +378,9 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     removeFromMailbox: async (client, targets): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
+      // The login browsed now: the server answers after the user may have
+      // browsed another login, whose folders the ids name too.
+      const browsed = get().viewingAccountId;
       const folder = removalFolder(get());
       if (!folder) return false;
       // Rows are matched by key, not id: ids of different accounts can collide.
@@ -420,7 +423,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           totalEmails: Math.max(0, mb.totalEmails - leaving.length),
           unreadEmails: Math.max(0, mb.unreadEmails - unread),
         };
-        const counters = patchViewedFolders(state, state.viewingAccountId, adjust);
+        const counters = patchViewedFolders(state, browsed, adjust);
 
         // The open message moves on to its neighbour, as after a move.
         let selectedEmail = state.selectedEmail;
