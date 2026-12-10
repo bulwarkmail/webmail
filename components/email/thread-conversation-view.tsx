@@ -346,7 +346,8 @@ export function ThreadConversationView({
       <div className="flex-1 overflow-y-auto">
         <PluginSlot name="thread-summary" className="w-full" extraProps={threadSummaryProps} />
         <NotesSummaryLine />
-        <div ref={cardsRef} className="space-y-3" style={{ padding: 'var(--density-card-p)' }}>
+        {/* One row per message, split by lines as in the desktop reader. */}
+        <div ref={cardsRef} className="divide-y divide-border">
           {ordered.map((email) => {
             const draft = !!email.keywords?.$draft;
             return (
@@ -487,9 +488,8 @@ function EmailCard({
     // Unfolded, focusable by a click (tabIndex -1), so Ctrl+P knows which
     // message the user is in.
     <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} className={cn(
-      "rounded-lg border border-border overflow-hidden transition-all duration-200 outline-none",
-      isExpanded ? "bg-background shadow-sm" : "bg-muted/30",
-      isUnread && !isExpanded && "start-bar border-s-transparent [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
+      "overflow-hidden bg-background outline-none",
+      isUnread && !isExpanded && "start-bar [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
     )}>
       {isExpanded && <PluginSlot name="reader-header" className="w-full" extraProps={plugin.emailProps} />}
       {/* Card Header - Always visible */}

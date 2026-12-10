@@ -524,7 +524,7 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
 
 /**
  * A conversation on a phone while it loads (ThreadConversationView): the
- * header with back, subject and count, then the message cards.
+ * header with back, subject and count, then the message rows.
  */
 export function MailConversationSkeleton({ className }: { className?: string }) {
   return (
@@ -546,9 +546,9 @@ export function MailConversationSkeleton({ className }: { className?: string }) 
         </span>
       </div>
       <div className="flex-1 overflow-hidden">
-        <div className="space-y-3" style={{ padding: "var(--density-card-p)" }}>
+        <div className="divide-y divide-border">
           {repeat(3, (i) => (
-            <div className="rounded-lg border border-border overflow-hidden bg-background shadow-sm">
+            <div className="overflow-hidden bg-background">
               <div className="w-full flex items-start" style={{ gap: "var(--density-item-gap)", padding: "var(--density-card-p)" }}>
                 <Circle className="w-10 h-10" />
                 <span className="flex-1 min-w-0">
