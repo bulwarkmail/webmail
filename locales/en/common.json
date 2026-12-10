@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} conversations",
     "no_conversations": "No conversations",
     "loading_more": "Loading more emails...",
-    "no_more_emails": "No more emails to load",
     "batch_actions": {
       "select": "Select emails",
       "select_row": "Select {sender}: {subject}",

@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} vestlust",
     "no_conversations": "Vestlusi pole",
     "loading_more": "Laen rohkem kirju...",
-    "no_more_emails": "Rohkem kirju pole laadida",
     "batch_actions": {
       "select": "Vali kirjad",
       "select_row": "Vali {sender}: {subject}",

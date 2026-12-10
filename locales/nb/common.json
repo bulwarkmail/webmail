@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} samtaler",
     "no_conversations": "Ingen samtaler",
     "loading_more": "Laster inn flere e-poster...",
-    "no_more_emails": "Ingen flere e-poster å laste inn",
     "batch_actions": {
       "select": "Velg e-poster",
       "select_row": "Velg {sender}: {subject}",

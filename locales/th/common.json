@@ -910,7 +910,6 @@
     "conversations_count_simple": "{count} การสนทนา",
     "no_conversations": "ไม่มีการสนทนา",
     "loading_more": "กำลังโหลดอีเมลเพิ่มเติม...",
-    "no_more_emails": "ไม่มีอีเมลเพิ่มเติมแล้ว",
     "batch_actions": {
       "select": "เลือกอีเมล",
       "select_row": "เลือก {sender}: {subject}",

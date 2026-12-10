@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} розмов",
     "no_conversations": "Жодних розмов",
     "loading_more": "Завантаження інших електронних листів...",
-    "no_more_emails": "Більше не потрібно завантажувати електронні листи",
     "batch_actions": {
       "select": "Виберіть електронні листи",
       "select_row": "Вибрати {sender}: {subject}",

@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} conversații",
     "no_conversations": "Fără conversații",
     "loading_more": "Se încarcă mai multe e-mailuri...",
-    "no_more_emails": "Nu mai sunt e-mailuri de încărcat",
     "batch_actions": {
       "select": "Selectați e-mailurile",
       "select_row": "Selectează {sender}: {subject}",

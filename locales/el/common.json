@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} συνομιλίες",
     "no_conversations": "Δεν υπάρχουν συνομιλίες",
     "loading_more": "Φόρτωση περισσότερων μηνυμάτων...",
-    "no_more_emails": "Δεν υπάρχουν άλλα μηνύματα",
     "batch_actions": {
       "select": "Επιλογή μηνυμάτων",
       "select_row": "Επιλογή {sender}: {subject}",

@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} konuşma",
     "no_conversations": "Konuşma yok",
     "loading_more": "Daha fazla e-posta yükleniyor...",
-    "no_more_emails": "Yüklenecek başka e-posta yok",
     "batch_actions": {
       "select": "E-postaları seç",
       "select_row": "{sender} seç: {subject}",

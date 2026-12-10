@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} харилцан яриа",
     "no_conversations": "Ярилцлага байхгүй",
     "loading_more": "Дэлгэрэнгүй имэйл ачаалж байна...",
-    "no_more_emails": "Ачаалах имэйл байхгүй",
     "batch_actions": {
       "select": "Имэйл сонгох",
       "select_row": "{sender} сонгох: {subject}",

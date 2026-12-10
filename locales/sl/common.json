@@ -400,7 +400,6 @@
     "conversations_count_simple": "Pogovori: {count}",
     "no_conversations": "Ni pogovorov",
     "loading_more": "Nalaganje dodatnih sporočil...",
-    "no_more_emails": "Ni več sporočil za nalaganje",
     "batch_actions": {
       "select": "Izberi sporočila",
       "select_row": "Izberi {sender}: {subject}",

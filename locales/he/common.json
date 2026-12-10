@@ -344,7 +344,6 @@
     "conversations_count_simple": "שיחות{count}",
     "no_conversations": "אין שיחות",
     "loading_more": "טוען אימיילים נוספים...",
-    "no_more_emails": "אין יותר מיילים לטעינה",
     "batch_actions": {
       "select": "בחר אימיילים",
       "select_row": "בחירת {sender}: {subject}",

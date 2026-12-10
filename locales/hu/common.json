@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} beszélgetés",
     "no_conversations": "Nincs beszélgetés",
     "loading_more": "További e-mailek betöltése...",
-    "no_more_emails": "Nincs több betölthető e-mail",
     "batch_actions": {
       "select": "E-mailek kijelölése",
       "select_row": "{sender} kijelölése: {subject}",

@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} 个会话",
     "no_conversations": "暂无会话",
     "loading_more": "正在加载更多邮件...",
-    "no_more_emails": "没有更多邮件了",
     "batch_actions": {
       "select": "选择邮件",
       "select_row": "选择 {sender}：{subject}",

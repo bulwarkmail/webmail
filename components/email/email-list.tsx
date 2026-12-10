@@ -1822,19 +1822,15 @@ export function EmailList({
               })}
             </div>
 
-            {loadsMore && <div className="py-4 flex justify-center">
-              {footerIsLoadingMore && footerHasMore && (
+            {/* The list's end needs no caption: the rows stop. */}
+            {loadsMore && footerIsLoadingMore && footerHasMore && (
+              <div className="py-4 flex justify-center">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>{t('loading_more')}</span>
                 </div>
-              )}
-              {!footerHasMore && emails.length > 0 && (
-                <div className="text-sm text-muted-foreground border-t border-border pt-6">
-                  {t('no_more_emails')}
-                </div>
-              )}
-            </div>}
+              </div>
+            )}
             {composeButtonRoom}
           </>
           )

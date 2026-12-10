@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count}개의 대화",
     "no_conversations": "대화가 없어요",
     "loading_more": "메일을 더 불러오는 중...",
-    "no_more_emails": "더 이상 메일이 없어요",
     "batch_actions": {
       "select": "메일 선택",
       "select_row": "{sender} 선택: {subject}",

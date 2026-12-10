@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} gesprekken",
     "no_conversations": "Geen gesprekken",
     "loading_more": "Meer e-mails laden...",
-    "no_more_emails": "Geen e-mails meer om te laden",
     "batch_actions": {
       "select": "E-mails selecteren",
       "select_row": "{sender} selecteren: {subject}",

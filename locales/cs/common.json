@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} konverzací",
     "no_conversations": "Žádné konverzace",
     "loading_more": "Načítání dalších zpráv...",
-    "no_more_emails": "Žádné další zprávy k načtení",
     "batch_actions": {
       "select": "Vybrat zprávy",
       "select_row": "Vybrat {sender}: {subject}",

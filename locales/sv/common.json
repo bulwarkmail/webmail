@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count} konversationer",
     "no_conversations": "Inga konversationer",
     "loading_more": "Läser in fler e-postmeddelanden...",
-    "no_more_emails": "Inga fler e-postmeddelanden att läsa in",
     "batch_actions": {
       "select": "Välj e-postmeddelanden",
       "select_row": "Välj {sender}: {subject}",

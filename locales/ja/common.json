@@ -400,7 +400,6 @@
     "conversations_count_simple": "{count}件の会話",
     "no_conversations": "会話がありません",
     "loading_more": "さらにメールを読み込み中...",
-    "no_more_emails": "読み込むメールがありません",
     "batch_actions": {
       "select": "メールを選択",
       "select_row": "{sender} を選択: {subject}",
