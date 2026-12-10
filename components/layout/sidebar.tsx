@@ -59,7 +59,6 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useEmailStore } from "@/stores/email-store";
 import { unifiedRoleMailboxIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
-import { debug } from "@/lib/debug";
 import { AccountSwitcher } from "./account-switcher";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { buildSettingsPath, SCHEDULED_MAILBOX_ID, scopedScheduledMailboxId } from "@/lib/deep-links";
@@ -79,6 +78,7 @@ import {
 } from "@/lib/notification-mutes";
 import { serverSupportsEmailPush } from "@/lib/web-push";
 import { commonFolderCountMode } from "@/lib/folder-counts";
+import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
 import { DemoBanner, VacationBanner } from "@/components/layout/sidebar/banners";
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
@@ -506,8 +506,6 @@ function SidebarImpl({
     nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }, [isCollapsed]);
   const { primaryIdentity: _primaryIdentity, activeAccountId } = useAuthStore(useShallow((state) => ({ primaryIdentity: state.primaryIdentity, activeAccountId: state.activeAccountId })));
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
-  const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set());
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [foldersExpanded, setFoldersExpanded] = usePersistedState('sidebarFoldersExpanded', true);
@@ -608,78 +606,23 @@ function SidebarImpl({
     closeRailPeek();
   }, { event: 'pointerdown', capture: true });
 
-  useEffect(() => {
-    const stored = localStorage.getItem('expandedMailboxes');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        setExpandedFolders(new Set(parsed));
-      } catch (e) {
-        debug.error('Failed to parse expanded mailboxes:', e);
-      }
-    } else {
-      const tree = buildMailboxTree(mailboxes);
-      const collectExpandable = (nodes: MailboxNode[]): string[] => {
-        const ids: string[] = [];
-        for (const node of nodes) {
-          if (node.children.length > 0) {
-            ids.push(node.id);
-            ids.push(...collectExpandable(node.children));
-          }
+  // Large imports first show their top-level folders; saved expansion
+  // choices take precedence.
+  const [expandedFolders, handleToggleExpand] = useExpandedSet('expandedMailboxes', mailboxes, () => {
+    const collectExpandable = (nodes: MailboxNode[]): string[] => {
+      const ids: string[] = [];
+      for (const node of nodes) {
+        if (node.children.length > 0) {
+          ids.push(node.id);
+          ids.push(...collectExpandable(node.children));
         }
-        return ids;
-      };
-      // Large imports should first show their top-level folders; saved
-      // expansion choices above still take precedence.
-      setExpandedFolders(new Set(mailboxes.length <= MAX_AUTO_EXPANDED_MAILBOXES ? collectExpandable(tree) : []));
-    }
-  }, [mailboxes]);
-
-  const handleToggleExpand = (mailboxId: string) => {
-    setExpandedFolders((prev) => {
-      const next = new Set(prev);
-      if (next.has(mailboxId)) {
-        next.delete(mailboxId);
-      } else {
-        next.add(mailboxId);
       }
-      try {
-        localStorage.setItem('expandedMailboxes', JSON.stringify(Array.from(next)));
-      } catch { /* storage full or unavailable */ }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    const stored = localStorage.getItem('expandedTags');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        setExpandedTags(new Set(parsed));
-      } catch (e) {
-        debug.error('Failed to parse expanded tags:', e);
-      }
-    } else {
-      setExpandedTags(
-        new Set(emailKeywords.filter((kw) => hasChildKeywords(kw.id, emailKeywords)).map((kw) => kw.id))
-      );
-    }
-  }, [emailKeywords]);
-
-  const handleToggleTagExpand = (keywordId: string) => {
-    setExpandedTags((prev) => {
-      const next = new Set(prev);
-      if (next.has(keywordId)) {
-        next.delete(keywordId);
-      } else {
-        next.add(keywordId);
-      }
-      try {
-        localStorage.setItem('expandedTags', JSON.stringify(Array.from(next)));
-      } catch { /* storage full or unavailable */ }
-      return next;
-    });
-  };
+      return ids;
+    };
+    return mailboxes.length <= MAX_AUTO_EXPANDED_MAILBOXES ? collectExpandable(buildMailboxTree(mailboxes)) : [];
+  });
+  const [expandedTags, handleToggleTagExpand] = useExpandedSet('expandedTags', emailKeywords, () =>
+    emailKeywords.filter((kw) => hasChildKeywords(kw.id, emailKeywords)).map((kw) => kw.id));
 
   // When the app renders its own virtual "Scheduled" folder (for delayed
   // sends, driven by EmailSubmission), hide the server-provided scheduled
@@ -1162,7 +1105,7 @@ function SidebarImpl({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedMailbox, isCollapsed, expandedFolders, mailboxTree]);
+  }, [selectedMailbox, isCollapsed, expandedFolders, mailboxTree, handleToggleExpand]);
 
   const toggleUnified = () => {
     setUnifiedExpanded((prev) => !prev);
