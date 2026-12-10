@@ -6701,6 +6701,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       }
       return {
         ...withRowKeywords(state, (e) => written.has(emailKeyFor(e)), restar),
+        // An unfolded conversation's messages show their own star (#1985).
+        threadEmailsCache: withCachedKeyword(state.threadEmailsCache, (e) => written.has(emailKeyFor(e)), '$flagged', starred),
         retainedInViewIds: retained,
       };
     });

@@ -240,6 +240,12 @@ describe('batch actions', () => {
     expect(s.emails[2]).toBe(e3);
   });
 
+  it('batch star shows on a loaded member of an unfolded conversation', async () => {
+    select(e1);
+    await useEmailStore.getState().batchSetStarred(client, true);
+    expect(useEmailStore.getState().threadEmailsCache.get(threadKeyFor(e1))?.[0].keywords.$flagged).toBe(true);
+  });
+
   it('batch tag patches the selected rows and the open message', async () => {
     select(e2);
     await useEmailStore.getState().batchSetTag(client, 'work', true);
