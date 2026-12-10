@@ -7,27 +7,27 @@ import { expectResult, type ErrorPolicy, type GetResult, type QueryResult, type 
 import type { JmapTransport, RequestOptions } from './transport';
 
 /** `Type/get` of `args` (accountId, ids, properties ...). */
-export async function getObjects<T>(
+export async function getObjects<T, E = GetResult<T>>(
   t: JmapTransport,
   type: string,
   args: Record<string, unknown>,
   using: string[],
-  policy: ErrorPolicy<GetResult<T>>,
+  policy: ErrorPolicy<GetResult<T> | E>,
   options?: RequestOptions,
-): Promise<GetResult<T>> {
+): Promise<GetResult<T> | E> {
   const response = await t.request([[`${type}/get`, args, "0"]], using, options);
   return expectResult(response, `${type}/get`, policy);
 }
 
 /** `Type/query` of `args` (accountId, filter, sort, position, limit ...). */
-export async function queryObjects(
+export async function queryObjects<E = QueryResult>(
   t: JmapTransport,
   type: string,
   args: Record<string, unknown>,
   using: string[],
-  policy: ErrorPolicy<QueryResult>,
+  policy: ErrorPolicy<QueryResult | E>,
   options?: RequestOptions,
-): Promise<QueryResult> {
+): Promise<QueryResult | E> {
   const response = await t.request([[`${type}/query`, args, "0"]], using, options);
   return expectResult(response, `${type}/query`, policy);
 }
@@ -38,14 +38,14 @@ export async function queryObjects(
  * notUpdated and notDestroyed for the caller to read; `policy` covers a
  * refusal of the whole call.
  */
-export async function setObjects<T>(
+export async function setObjects<T, E = SetResult<T>>(
   t: JmapTransport,
   type: string,
   args: Record<string, unknown>,
   using: string[],
-  policy: ErrorPolicy<SetResult<T>>,
+  policy: ErrorPolicy<SetResult<T> | E>,
   options?: RequestOptions,
-): Promise<SetResult<T>> {
+): Promise<SetResult<T> | E> {
   const response = await t.request([[`${type}/set`, args, "0"]], using, options);
   return expectResult(response, `${type}/set`, policy);
 }

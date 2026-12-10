@@ -46,6 +46,7 @@ import { isStandInId } from "./core/stand-in-ids";
 import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import * as sieve from "./core/sieve";
 import * as identities from "./core/identities";
+import * as quota from "./core/quota";
 import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
@@ -67,7 +68,7 @@ import { isNetworkFailure, OfflineUnavailableError, SendNotStartedError } from "
 import { toInertBlob } from "@/lib/file-preview";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults } from "@/lib/email-headers";
 import { IS_LITE_STALWART } from "@/lib/lite";
-import { toStorageQuota, type JMAPQuota, type StorageQuota } from "@/lib/quota";
+import { toStorageQuota, type StorageQuota } from "@/lib/quota";
 import { messagePriorityHeaders, type MessagePriority } from "@/lib/message-priority";
 import { customHeaderProperties, withLabelHeaders } from "@/lib/outgoing/custom-headers";
 import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
@@ -337,20 +338,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async getQuota(): Promise<StorageQuota | null> {
     if (!this.supportsQuota()) return null;
-
     try {
-      const response = await this.request([
-        ["Quota/get", {
-          accountId: this.accountId,
-        }, "0"]
-        // A server lists only the quota types of the capabilities named
-        // here (RFC 9425, Stalwart 1.2.3+): the mail one, or no mail quota.
-      ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:quota", "urn:ietf:params:jmap:mail"]);
-
-      const quotas = resultOf(answerAt(response), "Quota/get");
-      if (quotas) return toStorageQuota((quotas.list || []) as JMAPQuota[]);
-
-      return null;
+      const quotas = await quota.getQuotas(this.transport, this.accountId, { onError: 'empty', empty: null });
+      return quotas ? toStorageQuota(quotas.list || []) : null;
     } catch {
       return null;
     }
