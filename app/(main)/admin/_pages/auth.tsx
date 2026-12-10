@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { AdminAccountsSection, type AdminAccountServerOption } from './_admin-accounts-section';
+import { AdminGroupsSection } from './_admin-groups-section';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface ConfigEntry {
@@ -441,6 +442,14 @@ export function AuthPage() {
             onChange={(next) => handleChange('adminAccounts', next)}
             onRevert={() => handleRevert('adminAccounts')}
           />
+          <AdminGroupsSection
+            value={Array.isArray(currentValue('adminGroups')) ? currentValue('adminGroups') as string[] : []}
+            source={config.adminGroups?.source}
+            mode={String(currentValue('stalwartAdminAccess') ?? 'auto')}
+            onChange={(next) => handleChange('adminGroups', next)}
+            onRevert={() => handleRevert('adminGroups')}
+          />
+          <ConfigTextItem label="Group claim" description="The claim of the provider's userinfo answer that lists a user's groups. A dot reaches into a nested claim, such as realm_access.roles for Keycloak's realm roles." configKey="adminGroupsClaim" value={currentValue('adminGroupsClaim') as string} source={config.adminGroupsClaim?.source} onChange={handleChange} onRevert={handleRevert} placeholder="groups" advanced />
         </SettingsSection>
 
         <SettingsSection id="session" title={nav.section('auth', 'session')}>

@@ -491,6 +491,12 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // only in the dashboard, so it has no environment variable
   // (lib/admin/admin-accounts.ts).
   adminAccounts: { type: 'json', defaultValue: [] },
+  // Groups at the identity provider whose members get what a Stalwart
+  // superuser gets under stalwartAdminAccess, as a JSON list of names
+  // (["mail-admins"]). Read from the claim named in adminGroupsClaim of the
+  // provider's userinfo answer (lib/admin/admin-groups.ts).
+  adminGroups: { envVar: 'ADMIN_GROUPS', type: 'json', defaultValue: [] },
+  adminGroupsClaim: { envVar: 'ADMIN_GROUPS_CLAIM', type: 'string', defaultValue: 'groups' },
   jmapServers: { envVar: 'JMAP_SERVERS', type: 'json', defaultValue: [] },
   jmapServerAutoPickByDomain: { envVar: 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', type: 'boolean', defaultValue: false },
   domainBranding: { envVar: 'DOMAIN_BRANDING', type: 'json', defaultValue: [] },

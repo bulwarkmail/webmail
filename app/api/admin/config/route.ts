@@ -6,6 +6,7 @@ import { CONFIG_ENV_MAP, SENSITIVE_CONFIG_KEYS } from '@/lib/admin/types';
 import { parseJmapServers, redactJmapServersForAdmin, withStoredClientSecrets } from '@/lib/admin/jmap-servers';
 import { parseDomainBranding } from '@/lib/admin/domain-branding';
 import { ADMIN_ACCOUNTS_INVALID_MESSAGE, configuredServerUrls, sanitizeAdminAccounts } from '@/lib/admin/admin-accounts';
+import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGroups } from '@/lib/admin/admin-groups';
 import { initAdminPassword, isAdminEnabled } from '@/lib/admin/password';
 import { logger } from '@/lib/logger';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
@@ -208,6 +209,22 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: ADMIN_ACCOUNTS_INVALID_MESSAGE }, { status: 400 });
       }
       updates.adminAccounts = sanitized;
+    }
+
+    // Admin groups are names as the identity provider reports them.
+    if ('adminGroups' in updates) {
+      const sanitized = sanitizeAdminGroups(updates.adminGroups);
+      if (!sanitized) {
+        return NextResponse.json({ error: ADMIN_GROUPS_INVALID_MESSAGE }, { status: 400 });
+      }
+      updates.adminGroups = sanitized;
+    }
+    if ('adminGroupsClaim' in updates) {
+      const claim = updates.adminGroupsClaim;
+      if (typeof claim !== 'string' || claim.length > ADMIN_GROUP_MAX_LENGTH) {
+        return NextResponse.json({ error: 'adminGroupsClaim must be the name of a claim' }, { status: 400 });
+      }
+      updates.adminGroupsClaim = claim.trim();
     }
 
     // Normalize domainBranding: drop entries with an invalid/missing host or

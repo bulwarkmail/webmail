@@ -14,6 +14,8 @@ import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
+import { matchAdminGroup, readAdminGroups, readAdminGroupsClaim } from '@/lib/admin/admin-groups';
+import { providerGroups } from '@/lib/admin/provider-groups';
 import type { AdminSignInRoute } from '@/lib/admin/types';
 
 /**
@@ -44,6 +46,10 @@ function signInUnavailable(): NextResponse {
  * An account the admin listed in `adminAccounts` for this server passes too.
  * It is matched on the names the JMAP session reports for the credential,
  * never on the username the caller put in the sign-in context.
+ *
+ * So does a member of one of the identity provider's `adminGroups`, on a
+ * server whose superusers count. The provider is asked about the credential
+ * only after the mail server accepted it (lib/admin/provider-groups.ts).
  *
  * What the server said is cached briefly per (server, credential): the
  * admin panel's layout and dashboard page between them trigger this three
@@ -116,6 +122,8 @@ function configuredServerUrl(): string {
 interface StalwartAdmin {
   via: AdminSignInRoute;
   name?: string;
+  /** The admin group that let the account in, when one did. */
+  group?: string;
 }
 
 function namedBy(facts: StalwartSessionFacts): string | undefined {
@@ -155,6 +163,8 @@ async function checkStalwartAdmin(
     configuredServerUrls(configManager.get<unknown>('jmapServerUrl', ''), configManager.get<unknown>('jmapServers', [])),
   );
   const server = normalizeUrl(creds.serverUrl);
+  // A group makes its members admins only where a superuser would be one.
+  const groups = superuserCounts ? readAdminGroups(configManager.get<unknown>('adminGroups', [])) : [];
   // A server that can make no one an admin here is not asked at all.
   if (!superuserCounts && !entries.some((e) => normalizeUrl(e.serverUrl) === server)) return null;
 
@@ -187,9 +197,19 @@ async function checkStalwartAdmin(
   if (facts.superuser && superuserCounts) return { via: 'superuser', name: namedBy(facts) };
 
   // For the same reason, only the names the server reported count here.
-  if (!isListedAdminAccount(entries, creds.serverUrl, [facts.username, facts.accountName])) return null;
-  logger.info('Stalwart admin check (account list)', { username: facts.username, isAdmin: true });
-  return { via: 'account_list', name: namedBy(facts) };
+  if (isListedAdminAccount(entries, creds.serverUrl, [facts.username, facts.accountName])) {
+    logger.info('Stalwart admin check (account list)', { username: facts.username, isAdmin: true });
+    return { via: 'account_list', name: namedBy(facts) };
+  }
+
+  // The provider is asked only about a credential the mail server accepted
+  // and named: one it refused carries no names, and its token goes nowhere.
+  if (groups.length === 0 || !namedBy(facts)) return null;
+  const reported = await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')));
+  const group = reported ? matchAdminGroup(groups, reported) : undefined;
+  if (!group) return null;
+  logger.info('Stalwart admin check (group)', { username: facts.username, isAdmin: true });
+  return { via: 'group', name: namedBy(facts), group };
 }
 
 async function runStalwartAdminCheck(
@@ -336,9 +356,13 @@ export async function POST(request: NextRequest) {
       await setAdminDeviceCookie(request);
       await auditLog(
         'admin.login',
-        admin.via === 'superuser' ? { method: 'stalwart' } : { method: 'stalwart', via: admin.via },
+        {
+          method: 'stalwart',
+          ...(admin.via === 'superuser' ? {} : { via: admin.via }),
+          ...(admin.group ? { group: admin.group } : {}),
+        },
         ip,
-        admin,
+        { via: admin.via, ...(admin.name ? { name: admin.name } : {}) },
       );
       return NextResponse.json({ ok: true });
     }
