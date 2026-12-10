@@ -882,7 +882,7 @@ body[data-theme-skin="builtin-aurora-glass"] [role="menu"] [role="menuitem"]:foc
 body[data-theme-skin="builtin-aurora-glass"] [data-menu-row][data-unread="false"].bg-background:not([data-mv-row]):not([data-mv-mobile-row]):not(:hover) {
   background-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
-/* A selected unread row keeps bg-accent/30 as its selection colour. */
+/* The open unread row (aria-current, bg-accent) keeps its selection colour. */
 body[data-theme-skin="builtin-aurora-glass"] [data-menu-row][data-unread="true"].bg-accent\\/30:not([aria-current]):not([data-mv-row]):not([data-mv-mobile-row]):not(:hover) {
   background-color: var(--color-background);
   background-image:

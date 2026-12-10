@@ -61,14 +61,14 @@ export function SearchFolderSelect({ className, mailboxes, value, onChange }: {
       <option value={SEARCH_SCOPE_ALL_FOLDERS}>{t("advanced_search.all_folders")}</option>
       {folders.own.map((mb) => (
         <option key={mb.id} value={mb.id}>
-          {" ".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
+          {"\u00A0".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
         </option>
       ))}
       {folders.shared.map((group) => (
         <optgroup key={group.ownerId} label={group.label}>
           {group.mailboxes.map((mb) => (
             <option key={mb.id} value={mb.id}>
-              {" ".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
+              {"\u00A0".repeat(mb.depth * 3)}{localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))}
             </option>
           ))}
         </optgroup>
