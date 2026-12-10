@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Mailbox, ThreadGroup, UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -81,7 +82,13 @@ export function useEmailActions({
   const {
     markAsRead, toggleStar, deleteEmail, batchDelete, moveThreadToMailbox, fetchMailboxes, moveToMailboxCrossAware,
     markAsSpam, undoSpam, patchEmailKeywords, refreshCurrentMailbox, fetchTagCounts,
-  } = useEmailStore.getState();
+  } = useEmailStore(useShallow((state) => ({
+    markAsRead: state.markAsRead, toggleStar: state.toggleStar, deleteEmail: state.deleteEmail,
+    batchDelete: state.batchDelete, moveThreadToMailbox: state.moveThreadToMailbox,
+    fetchMailboxes: state.fetchMailboxes, moveToMailboxCrossAware: state.moveToMailboxCrossAware,
+    markAsSpam: state.markAsSpam, undoSpam: state.undoSpam, patchEmailKeywords: state.patchEmailKeywords,
+    refreshCurrentMailbox: state.refreshCurrentMailbox, fetchTagCounts: state.fetchTagCounts,
+  })));
 
   // A read or star change the server refused (a read-only shared folder)
   // leaves the message as it was; say so rather than fail silently.

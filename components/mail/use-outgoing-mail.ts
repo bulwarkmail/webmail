@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { ComposerDraftData } from "@/components/email/email-composer";
@@ -108,7 +109,13 @@ export function useOutgoingMail({
   const {
     selectEmail, sendEmail, refreshScheduledMetadata, fetchScheduledEmails, refreshCurrentMailbox,
     rescheduleScheduledEmail, cancelScheduledEmailForEdit, cancelUndoSend, clearPendingUndoSend,
-  } = useEmailStore.getState();
+  } = useEmailStore(useShallow((state) => ({
+    selectEmail: state.selectEmail, sendEmail: state.sendEmail,
+    refreshScheduledMetadata: state.refreshScheduledMetadata, fetchScheduledEmails: state.fetchScheduledEmails,
+    refreshCurrentMailbox: state.refreshCurrentMailbox, rescheduleScheduledEmail: state.rescheduleScheduledEmail,
+    cancelScheduledEmailForEdit: state.cancelScheduledEmailForEdit, cancelUndoSend: state.cancelUndoSend,
+    clearPendingUndoSend: state.clearPendingUndoSend,
+  })));
 
   /** When a scheduled message goes out, as the user reads times, if known. */
   // Reschedule from the list's menu, which does not wait for it: report here.

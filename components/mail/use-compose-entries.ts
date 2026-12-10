@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import type { MutableRefObject } from "react";
@@ -126,8 +127,12 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   const tCommon = useTranslations('common');
   const tQuote = useTranslations('quote_header');
   const tComposeWords = useTranslations('compose_words');
-  const { selectEmail, clearSelection } = useEmailStore.getState();
-  const { switchAccount } = useAuthStore.getState();
+  const {
+    selectEmail, clearSelection,
+  } = useEmailStore(useShallow((state) => ({
+    selectEmail: state.selectEmail, clearSelection: state.clearSelection,
+  })));
+  const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
 
   // onBeforeCompose, in front of every way the composer opens. `open` runs
   // once plugins agreed (straight away when none listens); a plugin's

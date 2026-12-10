@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CROSS_VIEW_IDS, type Mailbox } from "@/lib/jmap/types";
@@ -55,7 +56,14 @@ export function useMailSearch({
     setSearchQuery, setSearchFilters, clearSearchFilters, advancedSearch, searchEmails, selectEmail, fetchEmails,
     fetchUnifiedEmails: fetchUnifiedEmailsAction, fetchCrossView: fetchCrossViewAction, selectAccountMailbox,
     setScheduledView, setSearchMailboxId,
-  } = useEmailStore.getState();
+  } = useEmailStore(useShallow((state) => ({
+    setSearchQuery: state.setSearchQuery, setSearchFilters: state.setSearchFilters,
+    clearSearchFilters: state.clearSearchFilters, advancedSearch: state.advancedSearch,
+    searchEmails: state.searchEmails, selectEmail: state.selectEmail, fetchEmails: state.fetchEmails,
+    fetchUnifiedEmails: state.fetchUnifiedEmails, fetchCrossView: state.fetchCrossView,
+    selectAccountMailbox: state.selectAccountMailbox, setScheduledView: state.setScheduledView,
+    setSearchMailboxId: state.setSearchMailboxId,
+  })));
   const savedSearches = useSettingsStore((state) => activeAccountId ? state.savedSearches?.[activeAccountId] : undefined);
   const [openedSavedSearch, setOpenedSavedSearch] = useState<{ id: string; accountId: string; viewToken: number } | null>(null);
   const isOpenedSavedSearchView = useEmailStore((state) =>

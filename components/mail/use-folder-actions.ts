@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -40,7 +41,12 @@ export function useFolderActions({
   const {
     markMailboxAsRead, fetchMailboxes, fetchEmails, emptyMailbox, emptyUnifiedMailbox, createMailbox, renameMailbox,
     deleteMailbox, refreshUnifiedCounts,
-  } = useEmailStore.getState();
+  } = useEmailStore(useShallow((state) => ({
+    markMailboxAsRead: state.markMailboxAsRead, fetchMailboxes: state.fetchMailboxes, fetchEmails: state.fetchEmails,
+    emptyMailbox: state.emptyMailbox, emptyUnifiedMailbox: state.emptyUnifiedMailbox,
+    createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, deleteMailbox: state.deleteMailbox,
+    refreshUnifiedCounts: state.refreshUnifiedCounts,
+  })));
 
   const tCtxMenu = t;
 

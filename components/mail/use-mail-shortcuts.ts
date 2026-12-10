@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useMemo, useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -129,7 +130,13 @@ export function useMailShortcuts({
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations('email_list.confirm_remove');
   const tP2Desk = useTranslations('mail_p2_desk');
-  const { batchArchive, batchMarkAsSpam, batchUndoSpam, clearSelection, selectAllEmails, selectEmail, toggleEmailSelection } = useEmailStore.getState();
+  const {
+    batchArchive, batchMarkAsSpam, batchUndoSpam, clearSelection, selectAllEmails, selectEmail, toggleEmailSelection,
+  } = useEmailStore(useShallow((state) => ({
+    batchArchive: state.batchArchive, batchMarkAsSpam: state.batchMarkAsSpam, batchUndoSpam: state.batchUndoSpam,
+    clearSelection: state.clearSelection, selectAllEmails: state.selectAllEmails, selectEmail: state.selectEmail,
+    toggleEmailSelection: state.toggleEmailSelection,
+  })));
   const {
     handleEmailSelect, handleMobileBack, handleClearSearch, handleCompose,
     handleForward, handleToggleStar, handleArchive, handleDelete,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
 import { isUnifiedMailboxId, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -39,14 +40,22 @@ export function useMailboxNavigation({
   delayedSendSupported, buildPopulatedUnifiedAccounts,
 }: MailboxNavigationOptions) {
   const t = useTranslations();
-  const {
-    switchAccount,
-  } = useAuthStore.getState();
+  const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
   const {
     selectAccountMailbox, selectEmail, selectMailbox, selectKeyword, clearSelection, setScheduledView, exitUnifiedView,
     setSearchQuery, clearSearchFilters, advancedSearch, searchEmails, fetchEmails, fetchScheduledEmails,
-    fetchUnifiedEmails: fetchUnifiedEmailsAction, fetchCrossView: fetchCrossViewAction, refreshUnifiedCounts, refreshCrossCounts,
-  } = useEmailStore.getState();
+    fetchUnifiedEmails: fetchUnifiedEmailsAction, fetchCrossView: fetchCrossViewAction, refreshUnifiedCounts,
+    refreshCrossCounts,
+  } = useEmailStore(useShallow((state) => ({
+    selectAccountMailbox: state.selectAccountMailbox, selectEmail: state.selectEmail,
+    selectMailbox: state.selectMailbox, selectKeyword: state.selectKeyword, clearSelection: state.clearSelection,
+    setScheduledView: state.setScheduledView, exitUnifiedView: state.exitUnifiedView,
+    setSearchQuery: state.setSearchQuery, clearSearchFilters: state.clearSearchFilters,
+    advancedSearch: state.advancedSearch, searchEmails: state.searchEmails, fetchEmails: state.fetchEmails,
+    fetchScheduledEmails: state.fetchScheduledEmails, fetchUnifiedEmails: state.fetchUnifiedEmails,
+    fetchCrossView: state.fetchCrossView, refreshUnifiedCounts: state.refreshUnifiedCounts,
+    refreshCrossCounts: state.refreshCrossCounts,
+  })));
 
   // On a phone the folder drawer closes over the list it opened.
   const showListOnPhone = () => {
