@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
@@ -209,16 +210,6 @@ export function UndoDeck({
   useEffect(() => {
     if (deckGone) setTapped(false);
   }, [deckGone]);
-  useEffect(() => {
-    if (!tapped) return;
-    const away = (e: PointerEvent) => {
-      if (wrapRef.current?.contains(e.target as Node | null)) return;
-      setTapped(false);
-      swallowNextClick();
-    };
-    document.addEventListener("pointerdown", away, true);
-    return () => document.removeEventListener("pointerdown", away, true);
-  }, [tapped]);
   const [folding, setFolding] = useState(false);
   const wasOpenRef = useRef(open);
   useLayoutEffect(() => {
@@ -252,6 +243,10 @@ export function UndoDeck({
   }, [open]);
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  useOutsidePress(tapped, [wrapRef], () => {
+    setTapped(false);
+    swallowNextClick();
+  }, { event: "pointerdown", capture: true });
   const [natural, setNatural] = useState(0);
   useLayoutEffect(() => {
     let tallest = 0;

@@ -33,7 +33,20 @@ describe('useOutsidePress', () => {
     expect(onOutside).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores presses while none of its elements is drawn', () => {
+    const onOutside = vi.fn();
+    function Closed() {
+      const ref = useRef<HTMLDivElement>(null);
+      useOutsidePress(true, [ref], onOutside);
+      return null;
+    }
+    render(<Closed />);
+    fireEvent.mouseDown(document.body);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
   it('listens to nothing while disabled', () => {
+
     const onOutside = vi.fn();
     render(<Popover onOutside={onOutside} enabled={false} />);
     fireEvent.mouseDown(screen.getByText('elsewhere'));

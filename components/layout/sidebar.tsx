@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { memo, createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Fragment, ReactNode } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useTranslations } from "next-intl";
@@ -1986,17 +1987,15 @@ function SidebarImpl({
     const target = root?.querySelector<HTMLElement>('nav [aria-current="page"]')
       ?? root?.querySelector<HTMLElement>('nav button:not([disabled])');
     target?.focus();
-    const onPointerDown = (e: PointerEvent) => {
-      // The scrim behind the drawer closes it on its own click: gone at the
-      // press, it would let that click through to the message under it.
-      if (e.target instanceof Element && e.target.closest('[data-drawer-scrim]')) return;
-      // A folder's menu is open: the press closes the menu, not the drawer.
-      if (menuOpenRef.current) return;
-      if (root && !root.contains(e.target as Node)) closeRailPeek();
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [railOpen, closeRailPeek]);
+  }, [railOpen]);
+  useOutsidePress(railOpen, [rootRef], (e) => {
+    // The scrim behind the drawer closes it on its own click: gone at the
+    // press, it would let that click through to the message under it.
+    if (e.target instanceof Element && e.target.closest('[data-drawer-scrim]')) return;
+    // A folder's menu is open: the press closes the menu, not the drawer.
+    if (menuOpenRef.current) return;
+    closeRailPeek();
+  }, { event: 'pointerdown', capture: true });
 
   useEffect(() => {
     const stored = localStorage.getItem('expandedMailboxes');

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } fr
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
@@ -422,25 +423,13 @@ export function EventDetailPopover({
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose, onEdit, noteExpanded, canEditBody]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
-      if (el?.closest?.('[role="menu"]')) return;
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
+  useOutsidePress(true, [popoverRef], (e) => {
+    const target = e.target as Element | null;
+    const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
+    if (el?.closest?.('[role="menu"]')) return;
+    onClose();
+  }, { defer: true });
 
-    const timer = setTimeout(() => {
-      document.addEventListener("mousedown", handleClickOutside);
-    }, 0);
-
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [onClose]);
 
   const handleSaveNote = useCallback(async () => {
     const trimmed = noteText.trim();

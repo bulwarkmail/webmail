@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, isValid, parseISO } from "date-fns";
 import { CalendarDays } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayNow } from "@/lib/timezone";
 import { resolveDateLocale } from "@/lib/utils";
@@ -58,15 +59,9 @@ export function EventDateField({ id, label, value, onChange }: EventDateFieldPro
   };
 
   useEffect(() => {
-    if (!open) return;
-    panelRef.current?.querySelector<HTMLButtonElement>('[data-mini-day][tabindex="0"]')?.focus();
-    const document = fieldRef.current?.ownerDocument;
-    const outside = (event: PointerEvent) => {
-      if (!fieldRef.current?.contains(event.target as Node)) setMonth(null);
-    };
-    document?.addEventListener("pointerdown", outside);
-    return () => document?.removeEventListener("pointerdown", outside);
+    if (open) panelRef.current?.querySelector<HTMLButtonElement>('[data-mini-day][tabindex="0"]')?.focus();
   }, [open]);
+  useOutsidePress(open, [fieldRef], () => setMonth(null), { event: "pointerdown" });
 
   const closePicker = () => {
     triggerRef.current?.focus();

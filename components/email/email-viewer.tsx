@@ -2,6 +2,7 @@
 
 import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, ContactCard, Identity, Mailbox } from "@/lib/jmap/types";
 import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHMENT_TEMPLATE, renamedAttachmentFilename } from "@/lib/download-filename";
 import { HELD_LINK_CSS, holdFrameLinks, releaseFrameLinks } from "@/lib/email-frame-links";
@@ -2350,34 +2351,27 @@ export function EmailViewer({
     ? archiveInboxTarget(mailboxes, selectedMailbox || mailboxes.find((m) => emailInMailbox(email, m))?.id)
     : undefined;
 
-  // Close dropdown menus on click outside
+  // Close dropdown menus on click outside.
+  // On mobile the More menu is an off-canvas panel rendered as a sibling of
+  // the toolbar, so it is not inside `moreMenuRef`. Without counting it as
+  // part of the menu every tap on one of its rows read as a click away and
+  // tore the menu down before the row's own click could open its sub-view -
+  // "tag" and "move" just dropped the user back on the trigger (#779).
+  useOutsidePress(moreMenuOpen, [moreMenuRef, mobileMoreRef], () => {
+    setMoreMenuOpen(false);
+    setMoreMenuSub(null);
+  });
   useEffect(() => {
     if (!moreMenuOpen) return;
-    function handleClickOutside(e: MouseEvent) {
-      // On mobile the More menu is an off-canvas panel rendered as a sibling of
-      // the toolbar, so it is not inside `moreMenuRef`. Without counting it as
-      // part of the menu every tap on one of its rows read as a click away and
-      // tore the menu down before the row's own click could open its sub-view -
-      // "tag" and "move" just dropped the user back on the trigger (#779).
-      const moreRoots = [moreMenuRef.current, mobileMoreRef.current].filter((el): el is HTMLDivElement => el !== null);
-      if (moreMenuOpen && moreRoots.length > 0 && !moreRoots.some((root) => root.contains(e.target as Node))) {
-        setMoreMenuOpen(false);
-        setMoreMenuSub(null);
-      }
-    }
     // A click into a frame (the message body, a plugin's side panel) never
     // reaches this document; the window losing focus to it is the click away.
     function handleWindowBlur() {
       setMoreMenuOpen(false);
       setMoreMenuSub(null);
     }
-    document.addEventListener('mousedown', handleClickOutside);
     window.addEventListener('blur', handleWindowBlur);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('blur', handleWindowBlur);
-    };
-  }, [moreMenuOpen, mobileMoreRef, setMoreMenuOpen]);
+    return () => window.removeEventListener('blur', handleWindowBlur);
+  }, [moreMenuOpen, setMoreMenuOpen]);
 
   // Close dropdowns when email changes
   const closeMoveMenu = moveMenu.closeContextMenu;

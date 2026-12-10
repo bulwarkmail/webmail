@@ -17,6 +17,7 @@ import {
   iconForName,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
@@ -173,18 +174,7 @@ export function MvTopBar({
     triggerRef: appsButtonRef,
   });
 
-  useEffect(() => {
-    if (!appsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        appsButtonRef.current?.contains(e.target as Node) ||
-        appsMenuRef.current?.contains(e.target as Node)
-      ) return;
-      setAppsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [appsOpen, appsMenuRef]);
+  useOutsidePress(appsOpen, [appsButtonRef, appsMenuRef], () => setAppsOpen(false));
 
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },

@@ -1,6 +1,7 @@
 "use client";
 
 import { freshLoginRequired } from "@/lib/app-lock/sign-out";
+import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { Suspense, useState, useEffect, useRef, useCallback, useId, useMemo, useSyncExternalStore } from "react";
@@ -106,23 +107,11 @@ function VersionBadge() {
 
   // Opened by click or keyboard (hover alone left keyboard and touch users
   // without it): closed again by Escape or a click elsewhere.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useOutsidePress(open, [rootRef], () => setOpen(false));
+  useEscapeKey(open, () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  });
 
   // Stays English: it is pasted into bug reports.
   const versionInfo = `Version: ${APP_VERSION}\nBuild: ${GIT_COMMIT}${banner?.latest ? `\nLatest: ${banner.latest}` : ""}`;
@@ -796,18 +785,11 @@ function LoginPageContent() {
     setSelectedSuggestionIndex(-1);
   }, [formData.username, savedUsernames, serverUrl]);
 
-  useEffect(() => {
-    if (!serverUrl) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (suggestionsRef.current && !suggestionsRef.current.contains(event.target as Node) &&
-          inputRef.current && !inputRef.current.contains(event.target as Node)) {
-        setShowSuggestions(false);
-      }
-    };
+  useOutsidePress(!!serverUrl, [suggestionsRef, inputRef], () => {
+    // Only while the list is drawn: a press with it gone changes nothing.
+    if (suggestionsRef.current && inputRef.current) setShowSuggestions(false);
+  });
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [serverUrl]);
 
   useEffect(() => {
     if (!serverOauthEnabled || !serverUrl) return;

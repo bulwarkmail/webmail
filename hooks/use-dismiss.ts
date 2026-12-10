@@ -26,9 +26,10 @@ function ownerDocumentOf(refs: ReadonlyArray<RefObject<Element | null> | null | 
 
 /**
  * Calls `onOutside` for a press outside every element in `inside` while
- * `enabled`. The handler gets the event and may still ignore it (a press on
- * a menu of its own, on another underline). Refs and handler are read when
- * the press comes, so callers can pass new ones on every render.
+ * `enabled` and at least one of them is drawn. The handler gets the event
+ * and may still ignore it (a press on a menu of its own, on another
+ * underline). Refs and handler are read when the press comes, so callers
+ * can pass new ones on every render.
  */
 export function useOutsidePress(
   enabled: boolean,
@@ -48,7 +49,10 @@ export function useOutsidePress(
       // Not instanceof Node: a dialog window's nodes come from that window's realm.
       const target = e.target as Node | null;
       const { inside: refs, onOutside: handler } = latest.current;
-      if (target && refs.some((ref) => ref?.current?.contains(target))) return;
+      const elements = refs.map((ref) => ref?.current).filter((el): el is Element => !!el);
+      // Nothing drawn yet (or any more): there is no outside to press.
+      if (refs.length > 0 && elements.length === 0) return;
+      if (target && elements.some((el) => el.contains(target))) return;
       handler(e);
     };
     let listening = false;

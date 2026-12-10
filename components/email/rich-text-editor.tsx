@@ -37,6 +37,7 @@ import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle
 import { MentionChipCard, setMentionRecipients } from "@/components/email/mention-chip";
 import { mentionSuggestions, type MentionCandidate, type MentionContact } from "@/lib/recipient-mentions";
 import { cn } from "@/lib/utils";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { getMarkRange } from "@tiptap/core";
 import { LinkDialog, withLinkScheme } from "@/components/email/link-dialog";
 import { ImageUrlDialog } from "@/components/email/image-url-dialog";
@@ -1047,58 +1048,11 @@ export function RichTextEditor({
     return () => observer.disconnect();
   }, [hasEditor, rtlEditingSupport, extraCount]);
 
-  useEffect(() => {
-    if (!moreOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (moreWrapperRef.current && !moreWrapperRef.current.contains(e.target as Node)) setMoreOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [moreOpen]);
-
-  useEffect(() => {
-    if (!fontSizeMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (fontSizeWrapperRef.current && !fontSizeWrapperRef.current.contains(e.target as Node)) {
-        setFontSizeMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [fontSizeMenuOpen]);
-
-  useEffect(() => {
-    if (!colorMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (colorWrapperRef.current && !colorWrapperRef.current.contains(e.target as Node)) {
-        setColorMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [colorMenuOpen]);
-
-  useEffect(() => {
-    if (!bgColorMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (bgColorWrapperRef.current && !bgColorWrapperRef.current.contains(e.target as Node)) {
-        setBgColorMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [bgColorMenuOpen]);
-
-  useEffect(() => {
-    if (!tableMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (tableWrapperRef.current && !tableWrapperRef.current.contains(e.target as Node)) {
-        setTableMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [tableMenuOpen]);
+  useOutsidePress(moreOpen, [moreWrapperRef], () => setMoreOpen(false));
+  useOutsidePress(fontSizeMenuOpen, [fontSizeWrapperRef], () => setFontSizeMenuOpen(false));
+  useOutsidePress(colorMenuOpen, [colorWrapperRef], () => setColorMenuOpen(false));
+  useOutsidePress(bgColorMenuOpen, [bgColorWrapperRef], () => setBgColorMenuOpen(false));
+  useOutsidePress(tableMenuOpen, [tableWrapperRef], () => setTableMenuOpen(false));
 
   // The submenu's open state only makes sense while its parent menu is.
   useEffect(() => {
