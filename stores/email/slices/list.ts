@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
 import { Email, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
@@ -598,6 +599,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     fetchEmailContent: async (client, emailId, ownerAccountId, options) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         // Route to the owning account. In aggregate views (All Mail, unified,
         // cross-account) the selected mailbox is virtual, so derive the client +
@@ -631,12 +634,12 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           annotatedEmail.accountId = listEmail?.accountId;
           annotatedEmail.accountLabel = listEmail?.accountLabel;
           annotatedEmail.sourceFolder = listEmail?.sourceFolder;
-          if (options?.select !== false) set({ selectedEmail: annotatedEmail });
+          if (options?.select !== false) setHere({ selectedEmail: annotatedEmail });
           return annotatedEmail;
         }
         return email;
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to fetch email content"
         });
         return null;

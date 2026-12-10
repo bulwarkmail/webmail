@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -52,6 +53,8 @@ export async function runBatchSpamAction(
   run: (actionClient: IJMAPClient, email: Email, accountId: string | undefined, destination: Mailbox | undefined) => Promise<void>,
   arrivesUnread: (email: Email) => boolean,
 ): Promise<boolean> {
+  // The answer is about this login: after an account switch it touches nothing.
+  const write = setForThisLogin(set);
   // Act on the selected emails themselves: bare ids collide across accounts,
   // so looking them up in the list could pick another account's namesake.
   const wanted = new Set(emailIds);
@@ -100,7 +103,7 @@ export async function runBatchSpamAction(
 
   if (destinationByKey.size > 0) {
     const moved = targets.filter(e => destinationByKey.has(emailKeyFor(e)));
-    set(s => {
+    write(s => {
       // Counters change in the email's own account list (#281).
       const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
         movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread)(mb));

@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -15,6 +16,8 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
   return {
     // Spam operations
     markAsSpam: async (client, emailId, emailKey, options): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const isTarget = singleEmailMatcher(emailId, emailKey);
       // The viewer may show an email the list no longer holds (e.g. the unread
       // quick-filter dropped it once it was read), so fall back to the selected
@@ -69,7 +72,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // After marking read in the same request, the email arrives in junk as read.
         const arrivesUnread = isUnread && !alsoMarkRead;
 
-        set(state => {
+        setHere(state => {
           // Counter changes go to the email's own account list; source and junk
           // live in the same account. (#281)
           const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => junkMailbox?.id, () => arrivesUnread));
@@ -85,6 +88,8 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     undoSpam: async (client, emailId, emailKey, options): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const isTarget = singleEmailMatcher(emailId, emailKey);
       if (emailHooks.onBeforeEmailSpamToggle.size > 0
         && !(await emailHooks.onBeforeEmailSpamToggle.intercept({ emailIds: [emailId], spam: false }))) {
@@ -146,7 +151,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // Drop the restored mail from the current junk view and advance the open
         // message to the next one, mirroring markAsSpam. Without this the viewer
         // stays stuck on the mail that just left the folder.
-        set(state => withoutRows(state, isTarget));
+        setHere(state => withoutRows(state, isTarget));
         void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: false });
 
         // Refresh the view the user is actually looking at. If they leave it

@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
@@ -47,6 +48,8 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     fetchThreadEmails: async (client, threadKey) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const { threadEmailsCache, selectedMailbox } = get();
       const mailboxes = resolveActionMailboxes();
 
@@ -96,7 +99,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         const newCache = new Map(get().threadEmailsCache);
         newCache.set(threadKey, emails);
 
-        set({
+        setHere({
           threadEmailsCache: newCache,
           isLoadingThread: null
         });
@@ -104,7 +107,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         return emails;
       } catch (error) {
         console.error('Failed to fetch thread emails:', error);
-        set({ isLoadingThread: null });
+        setHere({ isLoadingThread: null });
         return [];
       }
     },
@@ -242,6 +245,8 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     fetchThreadEmailCounts: (client) => coalesceRefresh(client, 'threadCounts', async () => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const { emails } = get();
       if (emails.length === 0) return;
 
@@ -273,7 +278,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
             newCounts.set(key, thread.emailIds?.length ?? 0);
           }
         }
-        set({ threadEmailCounts: newCounts });
+        setHere({ threadEmailCounts: newCounts });
       } catch {
         // Non-critical — fall back to inbox-only counts
       }

@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
@@ -20,6 +21,8 @@ import { EmailActionSource, EmailStore, StoreGet, StoreSet } from "@/stores/emai
 export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsRead' | 'toggleStar' | 'markEmailKeyword' | 'setEmailKeywords' | 'patchEmailKeywords' | 'setEmailKeywordsLocal' | 'batchMarkAsRead' | 'batchSetTag' | 'batchSetStarred'> {
   return {
     markAsRead: async (client, emailId, read, emailKey, source): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       let isTarget = singleEmailMatcher(emailId, emailKey);
       const processingKey = source
         ? `${source.clientAccountId}|${source.accountId ?? ''}#${emailId}-${read}`
@@ -53,7 +56,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         if (emailHooks.onBeforeEmailReadStateChange.size > 0
           && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds: [emailId], read }))) {
-          set((state) => {
+          setHere((state) => {
             const next = new Set(state.processingReadStatus);
             next.delete(processingKey);
             return { processingReadStatus: next };
@@ -68,7 +71,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         await actionClient.markAsRead(emailId, read, accountId);
 
         // Update local state including mailbox counters
-        set((state) => {
+        setHere((state) => {
           // The rows that are the message in the list as it is now.
           const target = context ? context.matcherFor(state) : isTarget;
           // Remove from processing set
@@ -125,7 +128,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         refillAfterKeywordChange(get, client, ['$seen']);
       } catch (error) {
         // Remove from processing set on error
-        set((state) => {
+        setHere((state) => {
           const newProcessingSet = new Set(state.processingReadStatus);
           newProcessingSet.delete(processingKey);
           return {
@@ -139,6 +142,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     },
 
     toggleStar: async (client, emailId, emailKey, source): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       let isTarget = singleEmailMatcher(emailId, emailKey);
       try {
         // Read outside the list: its own login and account, whatever is listed.
@@ -162,7 +167,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         await actionClient.toggleStar(emailId, !isFlagged, accountId);
 
         // Update local state: the rows that are the message in the list as it is now.
-        set((state) => {
+        setHere((state) => {
           const target = context ? context.matcherFor(state) : isTarget;
           return {
             ...withRowKeywords(state, target, setKeyword('$flagged', !isFlagged)),
@@ -181,7 +186,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         void emailHooks.onEmailStarToggle.emit(hookPayload);
         refillAfterKeywordChange(get, client, ['$flagged']);
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to update star"
         });
         throw error;
@@ -521,6 +526,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     },
 
     batchSetTag: async (client, tagId, add, target): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const { selectedEmailKeys } = get();
       if (!target && selectedEmailKeys.size === 0) return true;
 
@@ -574,7 +581,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         else for (const key of tagKeys) delete next[key];
         return next;
       };
-      set((state) => withRowKeywords(state, (e) => written.has(emailKeyFor(e)), retag));
+      setHere((state) => withRowKeywords(state, (e) => written.has(emailKeyFor(e)), retag));
       if (written.size > 0) {
         void emailHooks.onEmailKeywordChange.emit({ emailIds: [...new Set(writtenEmails.map(e => e.id))], ...tagChange });
         void get().fetchTagCounts(client);
@@ -587,6 +594,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     },
 
     batchSetStarred: async (client, starred): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       if (get().selectedEmailKeys.size === 0) return true;
       // By the account each message lives in, as toggleStar routes one.
       const groups = new Map<IJMAPClient, Map<string | undefined, Email[]>>();
@@ -617,7 +626,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         else delete next.$flagged;
         return next;
       };
-      set((state) => {
+      setHere((state) => {
         let retained = state.retainedInViewIds;
         // In the starred cross view an un-starred row stays until the view is opened again.
         if (retainingCrossView(state) === 'starred') {

@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import { Email, Mailbox } from "@/lib/jmap/types";
@@ -95,6 +96,8 @@ export async function ensureArchiveMailbox(opts: {
  * move hooks asked and told. The moved rows leave the open list.
  */
 export async function archiveTarget(client: IJMAPClient, target: BatchActionTarget): Promise<boolean> {
+  // The answer is about this login: after an account switch it touches nothing.
+  const write = setForThisLogin(setEmailState);
   const emails = target.emails ?? [];
   if (emails.length === 0) return true;
   const own = async () => (await target.client.getMailboxes(target.accountId)).filter(m => !m.isShared);
@@ -132,7 +135,7 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
   const searching = !!state.searchQuery || !isFilterEmpty(state.searchFilters);
   const stillListed = searching || (!!state.selectedMailbox && archiveTree.has(state.selectedMailbox));
   if (!stillListed) {
-    setEmailState(current => ({
+    write(current => ({
       emails: current.emails.filter(e => !moved.has(e.id)),
       selectedEmailKeys: dropFromSelection(current, e => moved.has(e.id)),
     }));
@@ -158,6 +161,8 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
  * Archive). Plugins are asked per group, each about its own Archive.
  */
 export async function archiveAggregateSelection(passedClient: IJMAPClient, selected: Email[], notFound: string[] = []): Promise<boolean> {
+  // The answer is about this login: after an account switch it touches nothing.
+  const write = setForThisLogin(setEmailState);
   if (selected.length === 0 && notFound.length === 0) return true;
   const mode = useSettingsStore.getState().archiveMode;
   const { selectedMailbox } = emailState();
@@ -226,12 +231,12 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
 
   const error = failures.length > 0 ? batchFailureMessage(failures, 'archive') : null;
   if (archived.length === 0) {
-    setEmailState({ error, isLoading: false });
+    write({ error, isLoading: false });
     if (failures.length > 0) throw failures[0].error;
     return false;
   }
   const archivedKeys = new Set(archived.map(sourceRowKey));
-  setEmailState((state) => {
+  write((state) => {
     const selectedEmailKeys = new Set(state.selectedEmailKeys);
     for (const email of archived) selectedEmailKeys.delete(emailKeyFor(email));
     const threadEmailsCache = new Map(state.threadEmailsCache);
@@ -269,17 +274,19 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
  * cache for non-active accounts so the Pro sidebar stays in sync.
  */
 export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPClient): Promise<void> {
+  // The answer is about this login: after an account switch it touches nothing.
+  const write = setForThisLogin(setEmailState);
   const viewingId = emailState().viewingAccountId;
   try {
     // Never another login's folders under the browsed login's name.
     const client = resolveActionClient(fallbackClient);
     const mailboxes = await client.getMailboxes();
     if (viewingId) {
-      setEmailState((state) => ({
+      write((state) => ({
         accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
       }));
     } else {
-      setEmailState({ mailboxes });
+      write({ mailboxes });
     }
   } catch (error) {
     console.error('Failed to refresh mailboxes after mutation:', error);

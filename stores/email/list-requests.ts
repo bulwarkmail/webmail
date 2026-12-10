@@ -1,7 +1,7 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { emailState } from "@/stores/email/store-handle";
-import { EmailStore } from "@/stores/email/types";
+import type { EmailStore, StoreSet } from "@/stores/email/types";
 
 export function captureEmailListView(): () => boolean {
   const view = emailState();
@@ -69,4 +69,17 @@ export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore
 export function captureViewToken(): () => boolean {
   const token = emailState().viewToken;
   return () => emailState().viewToken === token;
+}
+
+/**
+ * `set` for an action's answer: once an account switch handed the stores to
+ * another login (lib/store-epoch), it writes nothing, as the answer is about
+ * the previous login's mail and folders, whose ids name other things in the
+ * next login's.
+ */
+export function setForThisLogin(set: StoreSet): StoreSet {
+  const epoch = currentStoreEpoch();
+  return (partial) => {
+    if (currentStoreEpoch() === epoch) set(partial);
+  };
 }

@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
@@ -158,13 +159,15 @@ async function moveSourceBatches<T extends SourceStamped>(
  * counters; the others stay. Returns what failed.
  */
 export async function moveRowsToMailbox(rows: Email[], destination: MoveDestination, passedClient: IJMAPClient, receipts?: CrossAccountMoveReceipt[]): Promise<BatchFailure[]> {
+  // The answer is about this login: after an account switch it touches nothing.
+  const write = setForThisLogin(setEmailState);
   const { moved, failures } = await moveSourceBatches(groupBySource(rows), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
   const arrive = (mailbox: Mailbox) => (mailbox.id === destination.storeId
     ? shiftCounts(mailbox, arrivalCounts(moved))
     : mailbox);
-  setEmailState((state) => {
+  write((state) => {
     // Out of each message's own account list, into the folder's login's list.
     const patch = applyBatchMailboxCounterUpdate(state, moved, countOut);
     const activeId = useAuthStore.getState().activeAccountId;

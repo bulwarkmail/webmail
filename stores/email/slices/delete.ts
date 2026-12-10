@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -16,6 +17,8 @@ import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'deleteEmail' | 'batchDelete'> {
   return {
     deleteEmail: async (client, emailId, forceDelete, emailKey, source): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         // Get the email to check if it's unread and which mailboxes it belongs to
         let isTarget: (email: Email) => boolean;
@@ -95,7 +98,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             // Remove from local state (email moved to trash, not in current view).
             // Counter changes go to the email's own account list (#281). Source and
             // trash live in the same account. Only a listed row moves the counters.
-            set((state) => {
+            setHere((state) => {
               const target = matcherFor ? matcherFor(state) : isTarget;
               const listedRow = matcherFor ? state.emails.find(target) : row;
               const mailboxPatch = listedRow?.mailboxIds
@@ -118,7 +121,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
 
         // Remove from local state and update mailbox counters (in the email's own
         // account list). Unread emails also decrement the unread counters. (#281)
-        set((state) => {
+        setHere((state) => {
           const target = matcherFor ? matcherFor(state) : isTarget;
           const listedRow = matcherFor ? state.emails.find(target) : row;
           const mailboxPatch = listedRow?.mailboxIds
@@ -129,7 +132,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         });
         void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to delete email"
         });
         throw error;
@@ -138,6 +141,8 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     },
 
     batchDelete: async (client, permanent = false): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const { selectedEmailKeys, emails, selectedMailbox } = get();
       const mailboxes = resolveActionMailboxes();
       if (selectedEmailKeys.size === 0) return true;
@@ -152,7 +157,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         }
       }
 
-      set({ isLoading: true, error: null });
+      setHere({ isLoading: true, error: null });
       try {
         // The selection is keyed by owning account; JMAP takes the bare ids of
         // exactly those emails, never the keys and never a lookup by id (which
@@ -163,10 +168,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const notFound = isAggregateListView() ? unknown : [];
         if (selectedEmails.length === 0) {
           if (notFound.length > 0) {
-            set({ error: NOT_IN_LIST, isLoading: false });
+            setHere({ error: NOT_IN_LIST, isLoading: false });
             return false;
           }
-          set({ selectedEmailKeys: new Set(), isLoading: false });
+          setHere({ selectedEmailKeys: new Set(), isLoading: false });
           return true;
         }
 
@@ -235,7 +240,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
             const remainingEmails = emails.filter(e => !movedKeys.has(emailKeyFor(e)));
             const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, intoTrash);
-            set({
+            setHere({
               emails: remainingEmails,
               ...mailboxPatch,
               selectedEmailKeys: new Set(notFound),
@@ -255,7 +260,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // selection's rows include the members of expanded threads.
         const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, intoTrash);
 
-        set({
+        setHere({
           emails: remainingEmails,
           ...mailboxPatch,
           selectedEmailKeys: new Set(notFound),
@@ -265,7 +270,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         });
         if (deletedIds.size > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to delete emails",
           isLoading: false
         });

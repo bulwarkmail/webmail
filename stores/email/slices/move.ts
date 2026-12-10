@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
@@ -88,6 +89,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     moveToMailbox: async (client, emailId, destinationMailboxId, emailKey, source): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         let isTarget = singleEmailMatcher(emailId, emailKey);
         let row: Email | undefined;
@@ -128,18 +131,18 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         if (matcherFor) {
           // The row that is the message in the list as it is now, if any.
           const sameMessage = matcherFor;
-          set((state) => {
+          setHere((state) => {
             const target = sameMessage(state);
             const current = state.emails.find(target);
             return current ? movedEmailState(state, current, destinationMailboxId, target) : {};
           });
         } else if (row) {
           const listedRow = row;
-          set((state) => movedEmailState(state, listedRow, destinationMailboxId, isTarget));
+          setHere((state) => movedEmailState(state, listedRow, destinationMailboxId, isTarget));
         }
         emitEmailMove(move, mailboxes);
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to move email"
         });
         throw error;
@@ -148,6 +151,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     moveEmailsToMailbox: async (client, emailIds, destinationMailboxId, destLocalAccountId, rows, receipts): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       if (emailIds.length === 0) return true;
       const idSet = new Set(emailIds);
 
@@ -171,7 +176,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         if (movedIds.length > 0) emitEmailMove({ ...move, emailIds: movedIds }, hookMailboxes);
         if (failures.length > 0) {
           const error = new Error(batchFailureMessage(failures, 'move'));
-          set({ error: error.message });
+          setHere({ error: error.message });
           throw error;
         }
         return true;
@@ -196,7 +201,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         await resolveActionClient(client).batchMoveEmails(emailIds, jmapDestId, accountId);
 
         // Adjust counters and drop moved emails from the current view.
-        set((state) => {
+        setHere((state) => {
           // Decrement source folders per the email's own account list (#281).
           const patch = applyBatchMailboxCounterUpdate(state, affected, countOut);
           // The destination folder (picked from the active/viewing list) gains them.
@@ -217,13 +222,15 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         });
         emitEmailMove(move, mailboxes);
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to move emails' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to move emails' });
         throw error;
       }
       return true;
     },
 
     removeFromMailbox: async (client, targets): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const folder = removalFolder(get());
       if (!folder) return false;
       // Rows are matched by key, not id: ids of different accounts can collide.
@@ -246,7 +253,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           folder.isShared ? folder.accountId : undefined,
         );
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to remove from folder' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to remove from folder' });
         throw error;
       }
 
@@ -259,7 +266,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         return { ...e, mailboxIds };
       };
 
-      set((state) => {
+      setHere((state) => {
         // Only the open folder loses them; their other folders keep them.
         const adjust = (mb: Mailbox): Mailbox => mb.id !== folder.id ? mb : {
           ...mb,
@@ -298,6 +305,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     crossAccountMoveEmails: async (emailIdsBySource, destAccountId, destMailboxId, destJmapAccountId, sourceJmapAccountId, options): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       if (emailIdsBySource.size === 0) return true;
       const keepOriginal = options?.keepOriginal === true;
       // A copy keeps the original, so there is nothing to take back.
@@ -311,7 +320,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         toMailboxId: destMailboxId,
       };
       if (move && !(await allowEmailMove(move, hookMailboxes))) return false;
-      set({ isLoading: true, error: null });
+      setHere({ isLoading: true, error: null });
       try {
         const destClient = useAuthStore.getState().getClientForAccount(destAccountId);
         if (!destClient) {
@@ -402,8 +411,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // with its id, which can be another account's message. Counter accuracy
         // comes from the mailbox refresh below. A copy leaves the view and the
         // selection as they are.
-        if (keepOriginal) set({ isLoading: false });
-        else set((state) => {
+        if (keepOriginal) setHere({ isLoading: false });
+        else setHere((state) => {
           const sourceOf = listRowSource(state);
           const moved = (e: Email) => {
             const { login, account } = sourceOf(e);
@@ -447,7 +456,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           );
         }
       } catch (error) {
-        set({
+        setHere({
           isLoading: false,
           error:
             error instanceof Error
@@ -507,6 +516,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     copyToFolder: async (emails, destinationMailboxId) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       if (emails.length === 0) return;
       const state = get();
       const auth = useAuthStore.getState();
@@ -554,7 +565,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       // goes by it), and its counters catch up in the background.
       const keys = new Set(added.map(emailKeyFor));
       const withFolder = (e: Email): Email => (keys.has(emailKeyFor(e)) ? { ...e, mailboxIds: { ...e.mailboxIds, [dest.id]: true } } : e);
-      set((s) => ({
+      setHere((s) => ({
         emails: s.emails.map(withFolder),
         selectedEmail: s.selectedEmail ? withFolder(s.selectedEmail) : s.selectedEmail,
       }));
@@ -566,6 +577,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     moveThreadToMailbox: async (client, emailId, destinationMailboxId, emailKey, onMoved): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const isTarget = singleEmailMatcher(emailId, emailKey);
       try {
         const state = get();
@@ -620,7 +633,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         await effectiveClient.batchMoveEmails(threadEmailIds, jmapDestId, accountId);
 
         const removedEmailIds = new Set(threadEmailIds);
-        set((currentState) => {
+        setHere((currentState) => {
           const nextSelectedEmail = nextSelectedAfterRemoval(currentState, (e) => removedEmailIds.has(e.id));
           const removedKeys = new Set(
             currentState.emails.filter(e => removedEmailIds.has(e.id)).map(emailKeyFor)
@@ -652,7 +665,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           onMoved([{ client: effectiveClient, accountId, points, messages }]);
         }
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to move email thread"
         });
         throw error;
@@ -726,6 +739,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     batchMoveToMailbox: async (client, toMailboxId, target, receipts): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const { selectedEmailKeys, emails } = get();
       // Keyed selection as in batchMarkAsRead; a targeted call names its own.
       const selection = target ? null : resolveSelectionRows();
@@ -763,7 +778,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       };
       if (move.emailIds.length > 0 && !(await allowEmailMove(move, hookMailboxes))) return false;
 
-      set({ isLoading: true, error: null });
+      setHere({ isLoading: true, error: null });
       try {
         // Ids of an account group whose move failed.
         const notMoved = new Set<string>();
@@ -782,7 +797,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           const failures = await moveRowsToMailbox(selectedEmails, resolveMoveDestination(client, toMailboxId, offered.login), client, receipts);
           for (const failure of failures) failure.ids.forEach(id => notMoved.add(id));
           failures.push(...notFoundFailures(selection?.unknown ?? []));
-          set({ isLoading: false, error: failures.length > 0 ? batchFailureMessage(failures, 'move') : null });
+          setHere({ isLoading: false, error: failures.length > 0 ? batchFailureMessage(failures, 'move') : null });
         } else {
           if (target) {
             // Messages named by the caller need not be loaded, so the list's
@@ -806,7 +821,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           const moved = (e: Email) => (targetIds ? targetIds.has(e.id) : selectedEmailKeys.has(emailKeyFor(e)));
           const remainingEmails = emails.filter(e => !moved(e));
 
-          set({
+          setHere({
             emails: remainingEmails,
             // A targeted call only drops the moved messages from the selection.
             selectedEmailKeys: target ? dropFromSelection(get(), moved) : new Set(),
@@ -821,7 +836,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           await get().refreshCurrentMailbox(client);
         }
       } catch (error) {
-        set({
+        setHere({
           error: error instanceof Error ? error.message : "Failed to move emails",
           isLoading: false
         });

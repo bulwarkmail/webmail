@@ -261,3 +261,60 @@ describe('conversations counted once', () => {
     expect(counters('inbox')).toEqual([3, 0, 3, 1]);
   });
 });
+
+describe('an answer that arrives after an account switch', () => {
+  // Login B shows a list and folders with the same ids as login A's.
+  function switchToLoginB() {
+    clearAllStores();
+    useAuthStore.setState({ activeAccountId: 'login-b' } as never);
+    const next = {
+      emails: [row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')],
+      mailboxes: [
+        folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+        folder('trash', 'trash', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+        folder('junk', 'junk', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+        folder('work', undefined, { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+      ],
+    };
+    useEmailStore.setState(next);
+    return next;
+  }
+
+  const cases: Array<[string, string, (c: IJMAPClient) => Promise<unknown>, unknown]> = [
+    ['delete', 'moveToTrash', (c) => useEmailStore.getState().deleteEmail(c, 'e1'), undefined],
+    ['mark as read', 'markAsRead', (c) => useEmailStore.getState().markAsRead(c, 'e1', true), undefined],
+    ['star', 'toggleStar', (c) => useEmailStore.getState().toggleStar(c, 'e1'), undefined],
+    ['move', 'moveEmail', (c) => useEmailStore.getState().moveToMailbox(c, 'e1', 'work'), undefined],
+    ['spam', 'markAsSpam', (c) => useEmailStore.getState().markAsSpam(c, 'e1'), undefined],
+    ['batch move', 'batchMoveEmails', (c) => useEmailStore.getState().moveEmailsToMailbox(c, ['e1', 'e3'], 'work'), undefined],
+    ['batch delete', 'batchMoveEmails', (c) => {
+      useEmailStore.setState({ selectedEmailKeys: new Set(['e1', 'e3']) });
+      return useEmailStore.getState().batchDelete(c);
+    }, undefined],
+  ];
+
+  it.each(cases)('%s leaves the list and folders of the next login alone', async (_name, method, start, answer) => {
+    show([row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')]);
+    let finish!: (value: unknown) => void;
+    (client as unknown as Record<string, unknown>)[method] = vi.fn(() => new Promise((r) => { finish = r; }));
+    const done = start(client);
+    await vi.waitFor(() => expect((client as unknown as Record<string, ReturnType<typeof vi.fn>>)[method]).toHaveBeenCalled());
+    const next = switchToLoginB();
+    finish(answer);
+    await done.catch(() => {});
+    const s = useEmailStore.getState();
+    expect(s.emails).toBe(next.emails);
+    expect(s.mailboxes).toBe(next.mailboxes);
+  });
+
+  it('a quota answer is not shown for the next login', async () => {
+    let finish!: (value: unknown) => void;
+    (client as unknown as Record<string, unknown>).getQuota = vi.fn(() => new Promise((r) => { finish = r; }));
+    const done = useEmailStore.getState().fetchQuota(client);
+    await vi.waitFor(() => expect(client.getQuota).toHaveBeenCalled());
+    switchToLoginB();
+    finish({ used: 1, total: 2 });
+    await done;
+    expect(useEmailStore.getState().quota).toBeNull();
+  });
+});

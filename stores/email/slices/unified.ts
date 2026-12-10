@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
@@ -117,6 +118,8 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     emptyUnifiedMailbox: async (accounts, role) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const errors = new Map<string, string>();
       const activeId = useAuthStore.getState().activeAccountId;
 
@@ -149,7 +152,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           // Same live-list routing as liveListForAccount/applyMailboxCounterUpdate:
           // the active client's folders live in `mailboxes`, every other logged-in
           // account's in `accountMailboxes[clientAccountId]`.
-          set((state) => {
+          setHere((state) => {
             const zeroed = (mb: Mailbox) =>
               mb.id === mailbox.id
                 ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 }
@@ -190,7 +193,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           const key = sourceKey(email.sourceClientAccountId, email.sourceAccountId);
           return gone.has(key) || partlyEmptied.get(key)?.has(email.id) === true;
         };
-        set((state) => {
+        setHere((state) => {
           const emails = state.emails.filter((email) => !isGone(email));
           const totalEmails = Math.max(0, state.totalEmails - total);
           return {

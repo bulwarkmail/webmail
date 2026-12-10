@@ -1,3 +1,4 @@
+import { setForThisLogin } from "@/stores/email/list-requests";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import { Email, Mailbox, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -225,6 +226,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     }),
 
     applyMailboxDelta: async (client, changed) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       if (!client.getMailboxChanges || !client.getMailboxesByIds) return false;
       const states = { ...get().mailboxSyncStates };
       let mailboxes = get().mailboxes;
@@ -272,7 +275,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         states[acct] = delta.newState;
       }
 
-      set({ mailboxes, mailboxSyncStates: states });
+      setHere({ mailboxes, mailboxSyncStates: states });
       if (patched) {
         // Same extension hook a full refresh publishes, so plugins that mirror
         // folder counters see delta updates too.
@@ -283,6 +286,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     // Mailbox management
     createMailbox: async (client, name, parentId, accountId): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         // Root creation is personal unless its UI caller explicitly supplies a
         // shared/group account (the account header's context menu). Never infer
@@ -302,7 +307,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await get().fetchMailboxes(client);
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to create folder' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to create folder' });
         throw error;
       }
       return true;
@@ -367,6 +372,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     deleteMailbox: async (client, mailboxId, options): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         const target = resolveMailboxMutationContext(client, mailboxId);
         const deletedName = resolveActionMailboxes().find(mb => mb.id === mailboxId)?.name ?? null;
@@ -392,7 +399,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             const inbox = updatedList.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) patch.selectedMailbox = inbox.id;
           }
-          set(patch);
+          setHere(patch);
         } else {
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
           const updates: Partial<EmailStore> = { mailboxes: newMailboxes };
@@ -400,10 +407,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) updates.selectedMailbox = inbox.id;
           }
-          set(updates);
+          setHere(updates);
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to delete folder' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to delete folder' });
         throw error;
       }
       return true;
@@ -433,6 +440,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     setMailboxRole: async (client, mailboxId, role) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         const target = resolveMailboxMutationContext(client, mailboxId);
         // If assigning a role, first clear that role from every other mailbox in
@@ -456,7 +465,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await get().fetchMailboxes(client);
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to update folder role' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to update folder role' });
         // The role may already be off its old folder: show what the server has.
         try {
           if (get().viewingAccountId) {
@@ -470,6 +479,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     reorderMailboxes: async (client, orderedIds) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       // Assign a 1-based sortOrder to the given sibling group in its new order.
       // sortOrder is the primary sort key (see buildMailboxTree), so this pins
       // the folders' arrangement in the sidebar and settings.
@@ -497,7 +508,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await target.client.updateMailbox(target.mailboxId, { sortOrder: u.sortOrder }, target.accountId);
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to reorder folders' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to reorder folders' });
         // Re-sync from server so local state doesn't drift from persisted order.
         if (viewingId) {
           await refreshMailboxesForViewingAccount(client);
@@ -509,6 +520,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const target = resolveMailboxMutationContext(client, mailboxId);
       // The new parent may itself be a namespaced shared id; the server needs
       // the owner's bare id. Cross-account moves are not supported by JMAP.
@@ -550,7 +563,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           await siblingTarget.client.updateMailbox(siblingTarget.mailboxId, { sortOrder: u.sortOrder }, siblingTarget.accountId);
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to move folder' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to move folder' });
         // Re-sync from server so local state doesn't drift from the real hierarchy.
         if (viewingId) {
           await refreshMailboxesForViewingAccount(client);
@@ -569,6 +582,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     moveMailboxes: async (client, mailboxIds, newParentId) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       // One Mailbox/set per owning account instead of one request per folder,
       // so moving a hundred folders under a new parent stays quick (#1173).
       const parentTarget = newParentId ? resolveMailboxMutationContext(client, newParentId) : null;
@@ -613,7 +628,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           }
         }
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to move folders' });
+        setHere({ error: error instanceof Error ? error.message : 'Failed to move folders' });
         throw error;
       } finally {
         // Refused folders kept their old parent, so the optimistic patch is
@@ -818,9 +833,11 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     setQuota: (quota) => set({ quota }),
 
     fetchQuota: async (client) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       try {
         const quota = await resolveActionClient(client).getQuota();
-        set({ quota });
+        setHere({ quota });
       } catch {
         // Don't set error state as quota is optional
       }
