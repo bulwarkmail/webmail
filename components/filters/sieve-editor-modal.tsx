@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { AlertTriangle, CheckCircle, Loader2 } from "@/components/icons";
+import { AlertTriangle, CheckCircle, Loader2, AlertCircle } from "@/components/icons";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
@@ -179,7 +179,7 @@ export function SieveEditorModal({
                 </>
               ) : (
                 <>
-                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="font-medium">{t("invalid")}</p>
                     {validationResult.errors?.map((err, i) => (

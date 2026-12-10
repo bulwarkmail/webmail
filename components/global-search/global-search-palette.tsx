@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CornerDownLeft, Loader2, Search, History } from "@/components/icons";
+import { CornerDownLeft, Loader2, Search, History, AlertCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useGlobalSearch } from "@/hooks/use-global-search";
@@ -239,7 +239,7 @@ export function GlobalSearchPalette({ proShell = true }: { proShell?: boolean })
           </div>
           {errors.map((error) => (
             <div key={error.localAccountId} className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-500" aria-hidden="true" />
               {t('account_error', { account: error.accountLabel })}
             </div>
           ))}

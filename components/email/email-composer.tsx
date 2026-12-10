@@ -5899,7 +5899,7 @@ export function EmailComposer({
             )}
             {saveStatus === 'error' && (
               <div className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-                <X className="w-3 h-3" />
+                <AlertCircle className="w-3 h-3" />
                 <span className={phoneLayout ? "hidden md:inline" : undefined}>{t('save_failed')}</span>
               </div>
             )}

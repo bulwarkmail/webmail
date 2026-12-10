@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, LogOut, Mails, Star, ChevronDown, AlertCircle, GripVertical, X, Settings, Cloud } from "@/components/icons";
+import { Check, Plus, LogOut, Mails, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -495,7 +495,7 @@ export function AccountSwitcher({
                         when two accounts have the same address. */}
                     {(account.hasError || sharesAddress(account)) && (
                       <div className="flex items-center gap-1 mt-0.5" data-testid="account-server">
-                        {account.hasError && <AlertCircle className="w-3 h-3 text-destructive" />}
+                        {account.hasError && <AlertTriangle className="w-3 h-3 text-destructive" />}
                         <span className="text-xs text-muted-foreground truncate">
                           {(() => { try { return toUnicodeDomain(new URL(account.serverUrl).hostname); } catch { return account.serverUrl; } })()}
                         </span>
@@ -526,7 +526,7 @@ export function AccountSwitcher({
                   router.push(`/login?mode=add-account&username=${encodeURIComponent(wait.username)}` as never);
                 }}
               >
-                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
+                <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium truncate">{toUnicodeEmail(wait.label)}</span>
                   <span className="block text-xs text-foreground">{tWipe("needs_sign_in")}</span>

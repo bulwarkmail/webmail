@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Puzzle, SwatchBook, Loader2, Eye, EyeOff, Lock, RotateCcw, Trash2, Shield, ShieldAlert, Store, Upload } from '@/components/icons';
+import { Puzzle, SwatchBook, Loader2, Eye, EyeOff, Lock, RotateCcw, Trash2, Shield, Store, Upload, AlertTriangle } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
@@ -480,7 +480,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
                   return (
                     <li key={perm} className="flex items-center gap-2.5 px-3 py-2 text-sm">
                       {risky
-                        ? <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="High risk" />
+                        ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="High risk" />
                         : <Shield className="h-4 w-4 shrink-0 text-muted-foreground/60" />}
                       <PermissionText perm={perm} />
                       {risky && <Badge tone="warning">High risk</Badge>}

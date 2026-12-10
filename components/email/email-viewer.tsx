@@ -134,7 +134,7 @@ import {
   BookOpen,
   ArrowLeft,
   Pencil,
-  Inbox, FilePen, UserCheck, Hand,
+  Inbox, FilePen, UserCheck, Hand, AlertTriangle,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useLocale, useTranslations } from "next-intl";
@@ -6005,7 +6005,7 @@ export function EmailViewer({
                   "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
                   senderVerification.status === 'failed' ? "bg-destructive/15 text-destructive" : "bg-warning/15 text-warning",
                 )}>
-                  <ShieldAlert className="w-5 h-5" />
+                  <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[0.6875rem] font-semibold text-muted-foreground">

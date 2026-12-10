@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { cn } from "@/lib/utils";
-import { ShieldAlert } from "@/components/icons";
+import { AlertTriangle } from "@/components/icons";
 import { getLuminance, parseColor } from "@/lib/color-transform";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore, getContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
@@ -404,7 +404,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
         title={`${name || email || ""} (${senderWarning})`}
         data-sender-warning=""
       >
-        <ShieldAlert className={warningIconClasses[size]} aria-hidden />
+        <AlertTriangle className={warningIconClasses[size]} aria-hidden />
       </div>
     );
   }

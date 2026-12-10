@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, AlertTriangle,
-  ArrowUpCircle, ExternalLink, Ban, ShieldAlert, Info, Upload,
+  ArrowUpCircle, ExternalLink, Ban, Info, Upload,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions } from '@/lib/version-compare';
@@ -703,7 +703,7 @@ function UpdatesSection({
         <ul className="space-y-2 text-sm">
           {updates.advisories.map((a) => (
             <li key={a.id} className="flex items-start gap-2 text-destructive">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 <AdminLink href={detailHref(a.extension)} className="font-medium hover:underline">{name(a.extension)}</AdminLink>
                 {' '}has a security advisory ({a.severity}): {a.summary}
@@ -808,7 +808,7 @@ function InstalledView({
                   {entry.source?.kind === 'upload'
                     ? <Badge icon={<Upload className="h-3 w-3" />}>Uploaded</Badge>
                     : <Badge icon={<Store className="h-3 w-3" />}>Marketplace</Badge>}
-                  {advisory && <Badge tone="danger" icon={<ShieldAlert className="h-3 w-3" />}>Advisory</Badge>}
+                  {advisory && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>Advisory</Badge>}
                   {yanked && <Badge tone="warning" icon={<Ban className="h-3 w-3" />}>Withdrawn</Badge>}
                 </>
               )}

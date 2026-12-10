@@ -10,7 +10,7 @@ import { DesktopOsSettings } from './desktop-os-settings';
 import { playNotificationSound, NOTIFICATION_SOUNDS } from '@/lib/notification-sound';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { Button } from '@/components/ui/button';
-import { Loader2, RefreshCw, Volume2, XCircle } from '@/components/icons';
+import { Loader2, RefreshCw, Volume2, AlertCircle } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -525,7 +525,7 @@ export function NotificationSettings() {
 
         {pushStatus.kind === 'error' && (
           <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
-            <XCircle className="w-3.5 h-3.5 mt-px shrink-0" />
+            <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" />
             {pushStatus.message}
           </p>
         )}

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, KeyRound, LogIn, Logs, Palette, Password, ShieldAlert } from '@/components/icons';
+import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, KeyRound, LogIn, Logs, Palette, Password } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
@@ -386,7 +386,7 @@ function InsecureContextScreen({ onContinue }: { onContinue: () => void }) {
     <CenteredCard>
       <div className="text-center">
         <div className="mx-auto h-12 w-12 rounded-full bg-warning/15 text-warning flex items-center justify-center mb-4">
-          <ShieldAlert className="h-6 w-6" />
+          <AlertTriangle className="h-6 w-6" />
         </div>
         <h1 className="text-xl font-semibold">{t('insecure.title')}</h1>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">

@@ -13,7 +13,6 @@ import {
   Settings as SettingsIcon,
   ExternalLink,
   Shield,
-  ShieldAlert,
   AlertTriangle,
   FileCode,
   ChevronDown,
@@ -729,7 +728,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                           : 'bg-muted/50 text-foreground',
                       )}
                     >
-                      {risky ? <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-50" />}
+                      {risky ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-50" />}
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           {text && <span className="font-medium">{text.title}</span>}
@@ -840,7 +839,7 @@ const NOTICE_TONES = {
 } as const;
 
 function Notice({ tone, title, children }: { tone: 'info' | 'warning' | 'danger'; title: string; children?: React.ReactNode }) {
-  const Icon = tone === 'danger' ? ShieldAlert : tone === 'warning' ? AlertTriangle : Info;
+  const Icon = tone === 'danger' ? AlertTriangle : tone === 'warning' ? AlertTriangle : Info;
   return (
     <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm', NOTICE_TONES[tone])}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />

@@ -6,7 +6,6 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  ShieldAlert,
   ExternalLink,
 } from '@/components/icons';
 import { SettingsSection, SettingItem } from '@/components/settings/settings-section';
@@ -50,9 +49,9 @@ function timeAgo(iso: string | null): string {
 function severityChip(severity: UpdateSeverity): { label: string; tone: BadgeTone; Icon: typeof CheckCircle2 } {
   switch (severity) {
     case 'security':
-      return { label: 'Security update', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Security update', tone: 'danger', Icon: AlertTriangle };
     case 'deprecated':
-      return { label: 'Deprecated', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Deprecated', tone: 'danger', Icon: AlertTriangle };
     case 'normal':
       return { label: 'Update available', tone: 'warning', Icon: AlertTriangle };
     case 'unknown':
