@@ -200,6 +200,8 @@ export function FilesSidebar({
     },
   });
 
+  // Rows without a chevron keep its 24px button's room (the same negative
+  // margins), so icons line up whether or not a row can expand.
   const renderFolder = (folder: FileResource, parentPath: string, depth: number): React.ReactNode => {
     const path = parentPath === "/" ? `/${folder.name}` : `${parentPath}/${folder.name}`;
     const children = childrenByParent.get(folder.id) ?? [];
@@ -225,7 +227,7 @@ export function FilesSidebar({
               {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           ) : (
-            <span className="w-3.5 -ms-1 shrink-0" />
+            <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
           )}
           <button
             type="button"
@@ -329,7 +331,7 @@ export function FilesSidebar({
                 {collapsed.tree ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
             ) : (
-              <span className="w-3.5 -ms-1 shrink-0" />
+              <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
             )}
             <button
               type="button"
@@ -401,7 +403,7 @@ export function FilesSidebar({
               return (
                 <div key={page.id} role="listitem">
                   <div className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
-                    <span className="w-3.5 -ms-1 shrink-0" />
+                    <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
                     <button
                       type="button"
                       onClick={() => onNavigate(`/${name}`, page.id)}
@@ -444,7 +446,7 @@ export function FilesSidebar({
                 if (names.length > 0) onDropToTrash(names);
               }}
             >
-              <span className="w-3.5 -ms-1 shrink-0" />
+              <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
               <Trash2 className="w-4 h-4 shrink-0" />
               <span className="truncate flex-1">{t("trash")}</span>
               {trashCount > 0 && <span className="text-xs text-muted-foreground tabular-nums">{trashCount}</span>}
