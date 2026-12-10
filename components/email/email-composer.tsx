@@ -23,7 +23,6 @@ import {
   Loader2,
   AlertCircle,
   FileText,
-  BookmarkPlus,
   CalendarClock,
   ChevronDown,
   Search,
@@ -6821,7 +6820,7 @@ export function EmailComposer({
                     {t('insert_template')}
                   </ComposerToolbarMenuItem>
                   {!personalTemplatesHidden && (
-                    <ComposerToolbarMenuItem icon={BookmarkPlus} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
+                    <ComposerToolbarMenuItem icon={Save} onSelect={() => { close(); setShowSaveAsTemplate(true); }}>
                       {t('save_as_template')}
                     </ComposerToolbarMenuItem>
                   )}

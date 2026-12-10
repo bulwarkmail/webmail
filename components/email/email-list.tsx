@@ -21,7 +21,7 @@ import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-mess
 import { BatchTagButton } from "./batch-tag-button";
 import { cn } from "@/lib/utils";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
-import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, Fish, FolderInput } from "@/components/icons";
+import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
 import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/ui/context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
@@ -1568,7 +1568,7 @@ export function EmailList({
                 disabled={isProcessing}
                 data-testid="batch-report-phishing"
               >
-                <Fish />
+                <FishHook />
               </IconButton>
             )}
             <IconButton

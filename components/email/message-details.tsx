@@ -6,7 +6,7 @@ import type { ContactCard, Email } from "@/lib/jmap/types";
 import type { EmailReadView } from "@/lib/plugin-types";
 import { cn, formatDateTime, formatFileSize } from "@/lib/utils";
 import { getSecurityStatus, getSenderVerification, isImportedMessage, type extractListHeaders } from "@/lib/email-headers";
-import { AlertTriangle, Brain, Check, ChevronDown, ChevronUp, Minus, Shield, ShieldAlert, X } from "@/components/icons";
+import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
@@ -363,10 +363,10 @@ export function MessageDetailsPanel({
   const AuthChip = ({ name, result, extra, tooltip }: { name: string; result?: string; extra?: React.ReactNode; tooltip?: string }) => {
     if (!result) return null;
     const status = getSecurityStatus(result);
-    const Icon = status.icon === 'check' ? Check
-      : status.icon === 'x' ? X
+    const Icon = status.icon === 'check' ? CheckCircle
+      : status.icon === 'x' ? AlertTriangle
       : status.icon === 'alert' ? AlertTriangle
-      : Minus;
+      : CircleDashed;
     // One plain row: the mark's shape (check, cross, warning, dash) and the
     // result word say pass or fail, the colour only repeats it.
     return (
@@ -525,7 +525,7 @@ export function MessageDetailsPanel({
                   "text-green-700 dark:text-green-400";
                 return (
                   <AuthRow
-                    icon={<Shield className={cn("w-4 h-4", spamColor)} />}
+                    icon={<ShieldAlert className={cn("w-4 h-4", spamColor)} />}
                     name={t('authentication.spam_score')}
                     value={<span className={spamColor}>{email.spamScore.toFixed(1)}</span>}
                     extra={email.spamStatus}
@@ -535,7 +535,7 @@ export function MessageDetailsPanel({
             </ul>
             {email.spamLLM && (
               <div className="mt-2 flex items-start gap-2 text-sm" data-plugin-list-avoid="">
-                {email.spamLLM.verdict === 'LEGITIMATE' ? <Brain className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
+                {email.spamLLM.verdict === 'LEGITIMATE' ? <ShieldCheck className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
                  email.spamLLM.verdict === 'SPAM' ? <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-700 dark:text-red-400" /> :
                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-700 dark:text-amber-400" />}
                 <div className="min-w-0">

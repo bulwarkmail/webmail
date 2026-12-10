@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Info } from '@/components/icons';
+import { Info, Upload } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { AdminLink } from '@/components/admin/admin-link';
@@ -159,7 +159,7 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
         />
         {plugin && (
           <Button type="button" variant="outline" size="sm" onClick={() => void importFromPlugin()} disabled={importing} className="gap-1.5" data-testid="org-external-import-plugin">
-            <Download className="h-4 w-4" /> Import from the plugin
+            <Upload className="h-4 w-4" /> Import from the plugin
           </Button>
         )}
       </div>

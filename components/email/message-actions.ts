@@ -31,23 +31,19 @@ import {
   ExternalLink,
   CalendarClock,
   CalendarX,
-  Paperclip,
   Link as LinkIcon,
   MessagesSquare,
   Copy,
   Search,
   Pencil,
   FilePen,
-  Filter,
   Download,
   Save,
   Printer,
   Code,
-  Fish,
   Undo,
   Inbox,
-  CalendarPlus,
-  BookmarkPlus,
+  CalendarPlus, MailForward, FilterCog, FishHook,
 } from "@/components/icons";
 import { useCreateEventFromMail } from "./use-create-event-from-mail";
 import { useSaveAsTemplate } from "./use-save-as-template";
@@ -272,7 +268,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       item("reply", Reply, t("reply"), o.onReply),
       item("reply_all", ReplyAll, t("reply_all"), o.onReplyAll),
       item("forward", Forward, t("forward"), o.onForward),
-      item("forward_as_attachment", Paperclip, tViewer("forward_as_attachment"), o.onForwardAsAttachment, {
+      item("forward_as_attachment", MailForward, tViewer("forward_as_attachment"), o.onForwardAsAttachment, {
         disabled: !o.onForwardAsAttachment || !email.blobId,
       }),
       // Sent mail: send it again, changed (#1781).
@@ -299,7 +295,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       : [];
     // Its subject and body as one of the user's templates, as from the composer.
     const template = saveAsTemplate
-      ? [item("save_as_template", BookmarkPlus, tComposer("save_as_template"), () => saveAsTemplate(email), { testId: "ctx-save-as-template" })]
+      ? [item("save_as_template", Save, tComposer("save_as_template"), () => saveAsTemplate(email), { testId: "ctx-save-as-template" })]
       : [];
     // In Trash the first thing after answering: getting it back.
     const restore = o.onRestore && o.currentMailboxRole === "trash"
@@ -335,7 +331,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       ? [{ kind: "submenu", key: "copy_to_account", icon: Copy, label: t("copy_to"), testId: "ctx-copy-to" }]
       : [];
     const rules: MessageActionEntry[] = o.rules !== false
-      ? [{ kind: "submenu", key: "rules", icon: Filter, label: t("rules.title"), testId: "ctx-rules" }]
+      ? [{ kind: "submenu", key: "rules", icon: FilterCog, label: t("rules.title"), testId: "ctx-rules" }]
       : [];
     const star = item("star", Star, isStarred ? t("unstar") : t("star"), o.onToggleStar, { testId: isStarred ? "ctx-unstar" : "ctx-star" });
     const pin = o.onTogglePinned ? [item("pin", isPinned ? PinOff : Pin, isPinned ? t("unpin") : t("pin"), o.onTogglePinned)] : [];
@@ -348,7 +344,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
         })]
       : [];
     const reportPhishing = phishing.available
-      ? [item("report_phishing", Fish, tPhishing("action"), phishing.report, { testId: "ctx-report-phishing" })]
+      ? [item("report_phishing", FishHook, tPhishing("action"), phishing.report, { testId: "ctx-report-phishing" })]
       : [];
     const sender = email.from?.[0];
     const find = o.onFindFromSender && sender?.email
@@ -546,15 +542,15 @@ export function useSelectionActionList(o: SelectionActionOptions): { top: Messag
     ? [{ kind: "submenu", key: "copy_to_account", icon: Copy, label: t("copy_to"), testId: "ctx-copy-to" }]
     : [];
   const more = tidySeparators([
-    item("forward_as_attachment", Paperclip, t("forward_as_attachments"), o.onForwardAsAttachment, { testId: "ctx-batch-forward-as-attachment" }),
+    item("forward_as_attachment", MailForward, t("forward_as_attachments"), o.onForwardAsAttachment, { testId: "ctx-batch-forward-as-attachment" }),
     SEPARATOR,
     ...copy,
-    { kind: "submenu", key: "rules", icon: Filter, label: t("rules.title"), testId: "ctx-rules" },
+    { kind: "submenu", key: "rules", icon: FilterCog, label: t("rules.title"), testId: "ctx-rules" },
     ...(o.canRemoveFromFolder && o.onRemoveFromFolder
       ? [item("remove_from_folder", FolderX, t("remove_from_folder"), o.onRemoveFromFolder, { testId: "ctx-remove-from-folder" })]
       : []),
     ...(phishing.available
-      ? [SEPARATOR, item("report_phishing", Fish, tPhishing("action"), phishing.report, { testId: "ctx-batch-report-phishing" })]
+      ? [SEPARATOR, item("report_phishing", FishHook, tPhishing("action"), phishing.report, { testId: "ctx-batch-report-phishing" })]
       : []),
   ]);
   return { top, more };

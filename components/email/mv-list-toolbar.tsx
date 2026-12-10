@@ -16,8 +16,7 @@ import {
   Tag,
   Trash2,
   RefreshCw,
-  Fish,
-  Plus,
+  Plus, CheckCheck, TrashX, FishHook,
 } from "@/components/icons";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
@@ -419,7 +418,7 @@ export function MvListToolbar({
             <MailGroupByDateItem onPicked={closeMenu} />
             <ContextMenuSeparator />
             <ContextMenuItem
-              icon={MailOpen}
+              icon={CheckCheck}
               label={tFolder("mark_folder_read")}
               disabled={!onMarkFolderRead}
               onClick={() => {
@@ -429,7 +428,7 @@ export function MvListToolbar({
             />
             {onMarkAllFoldersRead && (
               <ContextMenuItem
-                icon={MailOpen}
+                icon={CheckCheck}
                 label={tFolder("mark_all_folders_read")}
                 onClick={() => {
                   closeMenu();
@@ -443,7 +442,7 @@ export function MvListToolbar({
               <>
                 <ContextMenuSeparator />
                 <ContextMenuItem
-                  icon={FolderX}
+                  icon={TrashX}
                   label={isInTrash ? tP2("empty_trash") : tP2("empty_spam")}
                   destructive
                   onClick={() => {
@@ -490,7 +489,7 @@ export function MvListToolbar({
           )}
           {phishing.available && (
             <ToolbarButton
-              icon={Fish}
+              icon={FishHook}
               label={tPhishing("action")}
               onClick={phishing.report}
               disabled={isProcessing}

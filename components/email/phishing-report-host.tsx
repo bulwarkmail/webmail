@@ -2,7 +2,7 @@
 
 import { useId, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { Loader2, ShieldAlert } from '@/components/icons';
+import { Loader2, FishHook } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { reportEmailsAsPhishing, undoPhishingReports, type PhishingReportOutcome } from '@/lib/phishing-report-flow';
@@ -110,7 +110,7 @@ export function PhishingReportHost() {
           <div className="px-5 pt-5 sm:px-6 sm:pt-6">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-                <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+                <FishHook className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
                 <h2 id={`${id}-title`} className="text-lg font-semibold text-foreground">{t('confirm_title')}</h2>

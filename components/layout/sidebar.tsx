@@ -40,10 +40,9 @@ import {
   CalendarClock,
   BellOff,
   Mails,
-  MailOpen,
   MoreHorizontal,
   MoreVertical,
-  Search, PanelLeftOpen, PanelLeftClose,
+  Search, PanelLeftOpen, PanelLeftClose, AlarmSnooze, Mail,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -255,7 +254,7 @@ const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpanded?: bo
     case "important": return AlertTriangle;
     case "memos": return NotebookPen;
     case "scheduled": return CalendarClock;
-    case "snoozed": return BellOff;
+    case "snoozed": return AlarmSnooze;
     case "flagged": return Star;
   }
 
@@ -3016,7 +3015,7 @@ function SidebarImpl({
             title={t("compose_hint")}
             aria-label={t("compose")}
           >
-            <Pencil className="w-6 h-6 flex-shrink-0" />
+            <PenSquare className="w-6 h-6 flex-shrink-0" />
             {!isCollapsed && <span className="min-w-0 truncate text-sm font-medium">{t("compose")}</span>}
           </button>
         </div>
@@ -3119,7 +3118,7 @@ function SidebarImpl({
                   );
                 })}
                 {[
-                  { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: MailOpen, label: t('unified_all_unread'), unread: crossUnreadCount },
+                  { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
                   { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
                   { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Mails, label: t('unified_all_mail'), unread: crossUnreadCount },
                 ].map(({ show, id, Icon, label, unread }) => {

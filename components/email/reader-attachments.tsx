@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronUp, CloudUpload, Copy, Download, FolderInput, Loader2, Paperclip, Eye, Pencil } from "@/components/icons";
+import { ChevronDown, ChevronUp, CloudUpload, Copy, Download, FolderInput, Loader2, Paperclip, Eye, Pencil, Save } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -314,7 +314,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
             <ContextMenuItem icon={Eye} label={tDesktop("open")} onClick={() => { menu.closeContextMenu(); onOpen(menuTarget); }} />
           )}
           {!downloadsOff && (
-            <ContextMenuItem icon={Download} label={tDesktop("save_as")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
+            <ContextMenuItem icon={Save} label={tDesktop("save_as")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
           )}
           {!downloadsOff && onRename && (
             <ContextMenuItem icon={Pencil} label={tRename("rename_menu")} onClick={() => { menu.closeContextMenu(); onRename(menuTarget); }} />

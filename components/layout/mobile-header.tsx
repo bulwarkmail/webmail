@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Menu, ArrowLeft, Plus, Search, X } from "@/components/icons";
+import { Menu, ArrowLeft, Search, X, PenSquare } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useUIStore } from "@/stores/ui-store";
@@ -171,7 +171,7 @@ export function MobileHeader({
             className="h-11 w-11 text-primary"
             aria-label={t('mobile.compose')}
           >
-            <Plus className="h-5 w-5" />
+            <PenSquare className="h-5 w-5" />
           </Button>
         )}
 

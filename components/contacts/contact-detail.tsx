@@ -3,7 +3,7 @@
 import { useEffect, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
-import { Mail, Phone, Building, MapPin, StickyNote, Pencil, BookUser, Copy, Send, Globe, Cake, KeyRound, Users, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
+import { Mail, Phone, Building, MapPin, StickyNote, Pencil, BookUser, Copy, Globe, Cake, KeyRound, Users, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { Button } from "@/components/ui/button";
@@ -186,7 +186,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
           <div className="flex items-center gap-1.5 max-w-full flex-wrap">
             {email && onCompose && (
               <Button variant="outline" size="xs" onClick={onCompose} className="gap-1.5 touch-manipulation">
-                <Send />
+                <Mail />
                 {t("detail.compose_email")}
               </Button>
             )}
@@ -263,7 +263,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                         title={t("detail.compose_email")}
                         aria-label={t("detail.compose_email")}
                       >
-                        <Send className="w-3.5 h-3.5 text-muted-foreground" />
+                        <Mail className="w-3.5 h-3.5 text-muted-foreground" />
                       </MailtoLink>
                       <CopyButton value={e.address} label={t("detail.copy_email")} successMsg={t("detail.copied")} failMsg={t("detail.copy_failed")} />
                     </RowActions>

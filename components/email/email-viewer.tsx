@@ -136,7 +136,7 @@ import {
   BookOpen,
   ArrowLeft,
   Pencil,
-  Inbox,
+  Inbox, FilePen, UserCheck,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useLocale, useTranslations } from "next-intl";
@@ -611,7 +611,7 @@ export function ContactSidebarPanel({
             className="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow transition-all duration-200 focus-visible:outline-hidden"
             title={t('contact_sidebar.action_email_title')}
           >
-            <Send className="w-4 h-4" />
+            <Mail className="w-4 h-4" />
             {t('contact_sidebar.action_email')}
           </MailtoLink>
           <div className="flex gap-2">
@@ -3912,7 +3912,7 @@ export function EmailViewer({
   const replyDraftCard = replyDraft && (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive shrink-0">
-        <File className="w-4 h-4" />
+        <FilePen className="w-4 h-4" />
         {tList('draft')}
       </span>
       <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{replyDraft.preview}</span>
@@ -6086,7 +6086,7 @@ export function EmailViewer({
           <div className="border-b border-border bg-warning/10">
             <div className="px-6 py-2.5 flex items-center justify-between">
               <div className="flex items-center gap-2 text-warning">
-                <File className="w-4 h-4" />
+                <FilePen className="w-4 h-4" />
                 <span className="text-sm font-medium">{t('draft_banner')}</span>
               </div>
             </div>
@@ -6147,7 +6147,7 @@ export function EmailViewer({
                             }}
                             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <UserCheck className="w-3.5 h-3.5" />
                             {t('trust_sender')}
                           </button>
                         )}
@@ -6446,7 +6446,7 @@ export function EmailViewer({
                             </>
                           ) : (
                             <>
-                              <Reply className="w-4 h-4 me-1" />
+                              <Send className="w-4 h-4 me-1" />
                               {t('send')}
                             </>
                           )}

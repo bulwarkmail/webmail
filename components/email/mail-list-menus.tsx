@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUpDown, CheckCheck, FolderX, MailOpen, MoreVertical, RefreshCw } from "@/components/icons";
+import { ArrowUpDown, CheckCheck, MoreVertical, RefreshCw, TrashX } from "@/components/icons";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -225,7 +225,7 @@ export function MailFolderMenuItems({
   return (
     <>
       <ContextMenuItem
-        icon={MailOpen}
+        icon={CheckCheck}
         label={tFolder("mark_folder_read")}
         disabled={!onMarkFolderRead}
         onClick={() => { onPicked(); onMarkFolderRead?.(); }}
@@ -241,7 +241,7 @@ export function MailFolderMenuItems({
         <>
           <ContextMenuSeparator />
           <ContextMenuItem
-            icon={FolderX}
+            icon={TrashX}
             label={tRoot(emptyFolderLabelKey(folderRole) ?? "mailbox_context_menu.empty_folder")}
             destructive
             testId="mail-empty-folder"

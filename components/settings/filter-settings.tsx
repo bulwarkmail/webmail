@@ -36,10 +36,9 @@ import {
   Code,
   AlertTriangle,
   Loader2,
-  Filter,
   RotateCcw,
   PalmtreeIcon,
-  Lock,
+  Lock, FilterCog,
 } from "@/components/icons";
 
 function isReadonlyRule(r: FilterRule): boolean {
@@ -649,7 +648,7 @@ export function FilterSettings() {
 
         {!isOpaque && rules.length === 0 && !vacationEnabled && (
           <div className="flex flex-col items-center py-8 text-muted-foreground">
-            <Filter className="w-10 h-10 mb-3 opacity-40" />
+            <FilterCog className="w-10 h-10 mb-3 opacity-40" />
             <p className="text-sm">{t("no_rules")}</p>
           </div>
         )}

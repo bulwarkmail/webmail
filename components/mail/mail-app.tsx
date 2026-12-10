@@ -7380,7 +7380,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   }}
                   className="grid h-9 w-9 shrink-0 place-items-center me-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-primary/15 transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             )}

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   Menu, ChevronRight, Search, X, ArrowUpDown, LayoutGrid, LayoutList,
   PanelRight, Download, Trash2, Scissors, Copy, Pencil, Share2, Clipboard,
-  MoreHorizontal, FolderOpen, Folder, ArrowUp, ArrowDown, RefreshCw, RotateCcw, FolderInput,
+  MoreHorizontal, FolderOpen, Folder, ArrowUp, ArrowDown, RefreshCw, RotateCcw, FolderInput, TrashX,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -371,7 +371,7 @@ export function FilesHeader({
               disabled={emptyTrash.disabled}
               title={t("empty_trash")}
             >
-              <Trash2 className="w-4 h-4" />
+              <TrashX className="w-4 h-4" />
               <span className={cn(compact && "sr-only")}>{t("empty_trash")}</span>
             </Button>
           )}

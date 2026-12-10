@@ -8,7 +8,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, Clock, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Send, Check, MoreVertical, Printer, Calendar as CalendarIcon,
+  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save,
 } from "@/components/icons";
 import { format, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -783,7 +783,7 @@ export function EventDetailPopover({
                   onClick={handleSaveNote}
                   disabled={!noteText.trim() || isSavingNote}
                 >
-                  <Send className="w-3 h-3 me-1" />
+                  <Save className="w-3 h-3 me-1" />
                   {t("detail.save_note")}
                 </Button>
               </div>

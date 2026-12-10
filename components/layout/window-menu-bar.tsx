@@ -6,8 +6,8 @@ import {
   Archive, ArrowLeft, ArrowRight, Calendar, CalendarDays, CalendarPlus, Check, CheckSquare,
   ChevronRight, Clipboard, Copy, Download, ExternalLink, FileText, FolderInput, Forward, Inbox, Info, Keyboard,
   Lock, LogOut, Mail, MailOpen, Maximize2, Minus, Paperclip, PanelRight, Printer, RefreshCw, Reply, ReplyAll, Save, Scissors,
-  Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, Users, ZoomIn, ZoomOut,
-  Server, RotateCcw, Zap, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle,
+  Search, Send, Settings, ShieldAlert, SquarePen, Star, Trash2, Undo, Redo, Upload, UserPlus, ZoomIn, ZoomOut,
+  Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, BookUser, Files, AppWindow, HelpCircle, PenSquare,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -41,9 +41,9 @@ type Glyph = React.ComponentType<{ className?: string }>;
 const MENU_BAR_ICONS: Record<string, Glyph> = {
   "file.newMessage": SquarePen, "file.newEvent": CalendarPlus, "file.newTask": ListCheck, "file.newContact": UserPlus,
   "file.newFolder": FolderPlus, "file.uploadFiles": Upload,
-  "file.quickCompose": Zap, "file.newWindow": ExternalLink, "file.open": FolderOpen, "file.saveAs": Save,
+  "file.quickCompose": PenSquare, "file.newWindow": ExternalLink, "file.open": FolderOpen, "file.saveAs": Save,
   "file.print": Printer, "file.savePdf": Download,
-  "file.import": Upload, "file.importMenu": Upload, "file.importCalendar": Calendar, "file.importContacts": Users,
+  "file.import": Upload, "file.importMenu": Upload, "file.importCalendar": Upload, "file.importContacts": Upload,
   "file.settings": Settings, "app.settings": Settings, "file.switchMode": Server, "file.lock": Lock, "file.close": Minus,
   "file.quit": Power, "role.quit": Power, "role.close": Minus,
   "role.undo": Undo, "role.redo": Redo, "role.cut": Scissors, "role.copy": Copy, "role.paste": Clipboard,

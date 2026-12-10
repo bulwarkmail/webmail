@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { MessageListOrderSettings } from './message-list-order-settings';
 import { PrivacyLinkRow } from './privacy-settings';
-import { AlertTriangle, Check, FolderSync, Loader2 } from '@/components/icons';
+import { AlertTriangle, Check, Loader2, Archive } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from '@/lib/plugin-mail-hooks';
 import type { Mailbox } from '@/lib/jmap/types';
@@ -405,7 +405,7 @@ export function MessageListSettings() {
                   {isReorganizing ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <FolderSync className="w-4 h-4" />
+                    <Archive className="w-4 h-4" />
                   )}
                   <span>{t('archive_mode.reorganize')}</span>
                 </button>

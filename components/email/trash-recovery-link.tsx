@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { Clock, RotateCcw } from "@/components/icons";
+import { Clock, Restore } from "@/components/icons";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { RECOVERY_SETTINGS_TAB } from "@/lib/recovery/archived-items";
 import { useDeletedItemsRecovery } from "@/hooks/use-deleted-items-recovery";
@@ -59,7 +59,7 @@ export function TrashRecoveryLink({ mailbox, notice }: { mailbox: Mailbox | unde
         onClick={() => router.push(buildSettingsPath(RECOVERY_SETTINGS_TAB))}
         className="ms-auto inline-flex min-h-11 shrink-0 items-center gap-1 font-medium text-primary hover:underline sm:min-h-0"
       >
-        <RotateCcw className="h-3.5 w-3.5" />
+        <Restore className="h-3.5 w-3.5" />
         {t("trash_link")}
       </button>
     </div>

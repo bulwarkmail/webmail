@@ -25,11 +25,10 @@ import {
   Mail,
   Menu,
   MoreVertical,
-  Pencil,
   RefreshCw,
   Search,
   Settings,
-  Square, PanelLeftClose, PanelLeftOpen, Calendar, BookUser,
+  Square, PanelLeftClose, PanelLeftOpen, Calendar, BookUser, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
@@ -155,7 +154,7 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
       {!embedded && (
         <div className="hidden desk:mv:block pt-2 pb-3 px-3">
           <span className="flex w-fit items-center gap-3 ps-4 pe-6 h-[var(--mv-compose-h,56px)] rounded-2xl bg-[var(--mv-compose-bg)] text-[var(--mv-compose-fg)]">
-            <Pencil className="w-6 h-6 flex-shrink-0" />
+            <PenSquare className="w-6 h-6 flex-shrink-0" />
             <TextLine className="text-sm w-14 desk:max-lg:hidden" w="100%" />
           </span>
         </div>

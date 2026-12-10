@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Shield,
   ShieldAlert,
-  ShieldCheck,
   AlertTriangle,
   FileCode,
   ChevronDown,
@@ -22,7 +21,7 @@ import {
   RotateCcw,
   Ban,
   Info,
-  Eye,
+  Eye, RosetteDiscountCheck,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions, isVersionSatisfied } from '@/lib/version-compare';
@@ -397,7 +396,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
             {ext.author && (
               <span className="inline-flex items-center gap-1">
                 by {ext.author.displayName}
-                {ext.author.verified && <ShieldCheck className="h-3.5 w-3.5" aria-label="verified author" />}
+                {ext.author.verified && <RosetteDiscountCheck className="h-3.5 w-3.5" aria-label="verified author" />}
               </span>
             )}
             {ext.license && <span>{ext.license}</span>}
@@ -538,7 +537,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               {bundle.size > 0 && <span>Bundle: {fmtSize(bundle.size)}</span>}
               {bundle.signature?.status === 'verified' && (
                 <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400" title={`Signed by the directory, key ${bundle.signature.keyId}`}>
-                  <ShieldCheck className="h-3 w-3" /> Signed by the directory
+                  <RosetteDiscountCheck className="h-3 w-3" /> Signed by the directory
                 </span>
               )}
               {bundle.signature?.status === 'unsigned' && (
@@ -604,7 +603,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <code className="font-mono text-xs text-foreground">v{v.version}</code>
                           {v.channel === 'beta' && <Badge tone="info">beta</Badge>}
-                          {v.signed && <ShieldCheck className="h-3 w-3 text-muted-foreground" aria-label="signed" />}
+                          {v.signed && <RosetteDiscountCheck className="h-3 w-3 text-muted-foreground" aria-label="signed" />}
                           <ChangelogBadges flags={v.notes ?? undefined} />
                         </div>
                         {v.changelog && (

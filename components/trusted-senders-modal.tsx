@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { ShieldCheck, Search, Trash2, Plus } from "@/components/icons";
+import { Search, Trash2, Plus, UserCheck } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -240,7 +240,7 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
         // empty list or not.
         <EmptyState
           compact
-          icon={ShieldCheck}
+          icon={UserCheck}
           title={t("empty_title")}
           description={t("empty_description")}
           actions={!isAdding && !readOnly ? (

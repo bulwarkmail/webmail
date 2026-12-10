@@ -24,10 +24,9 @@ import {
   Smartphone,
   Store,
   SwatchBook,
-  Tag,
   SpellCheck,
   Users,
-  type AppIcon, Calendar,
+  type AppIcon, Calendar, LabelIcon,
 } from '@/components/icons';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 
@@ -42,7 +41,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
   'org-templates': LayoutTemplate,
   'org-security': ShieldCheck,
   'org-sharing': Share2,
-  'org-labels': Tag,
+  'org-labels': LabelIcon,
   'org-proofreading': SpellCheck,
   'org-team-mailboxes': Users,
   'org-calendars': Calendar,
