@@ -26,6 +26,11 @@ export function formatAuditActor(actor: AuditActor | null | undefined): string {
 export function formatAuditDetail(detail: Record<string, unknown> | null | undefined): string {
   if (!detail || Object.keys(detail).length === 0) return '';
   if (detail.reason) return String(detail.reason);
+  // A sign-in through a mail account: what let the account in.
+  if (detail.method === 'stalwart') {
+    if (detail.via === 'group') return shorten(`Admin group ${show(detail.group)}`);
+    return detail.via === 'account_list' ? 'Admin account' : 'Stalwart admin';
+  }
   if (typeof detail.key === 'string') {
     // config.revert logs { key, oldValue }; other entries { key, old, new }.
     if ('oldValue' in detail) return shorten(`${detail.key}: reverted from ${show(detail.oldValue)}`);

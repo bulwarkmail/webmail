@@ -21,6 +21,14 @@ describe('formatAuditDetail', () => {
     expect(line.length).toBe(101);
   });
 
+  it('says what let a mail account in, not the raw entry', () => {
+    expect(formatAuditDetail({ method: 'stalwart' })).toBe('Stalwart admin');
+    expect(formatAuditDetail({ method: 'stalwart', via: 'account_list' })).toBe('Admin account');
+    expect(formatAuditDetail({ method: 'stalwart', via: 'group', group: 'mail-admins' })).toBe('Admin group mail-admins');
+    // A refused one still gives its reason.
+    expect(formatAuditDetail({ method: 'stalwart', reason: 'auto_login_disabled', mode: 'password' })).toBe('auto_login_disabled');
+  });
+
   it('is empty without a detail', () => {
     expect(formatAuditDetail({})).toBe('');
     expect(formatAuditDetail(undefined)).toBe('');
