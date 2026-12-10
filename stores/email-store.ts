@@ -827,6 +827,15 @@ export function annotateScheduledEmail(
   };
 }
 
+/**
+ * Fetched rows as the list shows them: as the plugins' onEmailsFetched hands
+ * them back, with the scheduled sends they are.
+ */
+async function prepareFetchedRows(emails: Email[], get: () => EmailStore): Promise<Email[]> {
+  const transformed = await emailHooks.onEmailsFetched.transform(emails);
+  return annotateScheduledEmails(transformed, get().scheduledSubmissionByEmailId);
+}
+
 /** One scheduled send: submission and email ids repeat across accounts. */
 function isSameScheduledSend(a: ScheduledEmail, b: ScheduledEmail): boolean {
   return a.emailSubmissionId === b.emailSubmissionId && a.scheduledAccountId === b.scheduledAccountId;
@@ -4514,7 +4523,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         const currentEmails = get().emails;
         const existingIds = new Set(currentEmails.map(e => e.id));
         const newEmails = result.emails.filter(e => !existingIds.has(e.id));
-        const enrichedNewEmails = await emailHooks.onEmailsFetched.transform(newEmails);
+        const enrichedNewEmails = await prepareFetchedRows(newEmails, get);
         if (!isCurrentView()) return;
         set({
           emails: [...currentEmails, ...enrichedNewEmails],
@@ -8711,11 +8720,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       const emailsPerPage = useSettingsStore.getState().emailsPerPage;
       const order = getMessageListOrderFor(role);
       const result = await fetchUnifiedEmails(accounts, role, emailsPerPage, 0, order);
+      const emails = await prepareFetchedRows(result.emails, get);
       // The user may have navigated to a different mailbox/keyword/unified view
       // while this was in flight — don't let a stale response overwrite it.
       if (!isCurrentView()) return;
       set({
-        emails: result.emails,
+        emails,
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         listOrder: order,
@@ -8746,9 +8756,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       const position = positionsByAccount(emails);
       const result = await fetchUnifiedEmails(accounts, unifiedRole, emailsPerPage, position, getMessageListOrderFor(unifiedRole));
 
+      const listedIds = new Set(get().emails.map(e => e.id));
+      const newEmails = await prepareFetchedRows(result.emails.filter(e => !listedIds.has(e.id)), get);
       const currentEmails = get().emails;
-      const existingIds = new Set(currentEmails.map(e => e.id));
-      const newEmails = result.emails.filter(e => !existingIds.has(e.id));
 
       set({
         emails: [...currentEmails, ...newEmails],
@@ -8892,11 +8902,12 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     try {
       const emailsPerPage = useSettingsStore.getState().emailsPerPage;
       const result = await fetchCrossViewEmails(accounts, view, emailsPerPage, 0);
+      const emails = await prepareFetchedRows(result.emails, get);
       // The user may have navigated to a different mailbox/keyword/unified view
       // while this was in flight — don't let a stale response overwrite it.
       if (!isCurrentView()) return;
       set({
-        emails: result.emails,
+        emails,
         hasMoreEmails: result.hasMore,
         totalEmails: result.total,
         isLoading: false,
