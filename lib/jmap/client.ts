@@ -263,16 +263,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const emails: Email[] = [];
 
     for (const batchIds of batched(emailsId, this.getMaxObjectsInGet())) {
-      const response = await this.request([
-        ["Email/get", {
-          accountId: targetAccountId,
-          ids: batchIds,
-          properties: [...EMAIL_LIST_PROPERTIES],
-        }, "0"],
-      ]);
-
-      const getResponse = requireResult(response, "Email/get", 'Failed to get emails');
-      emails.push(...applyListAuthenticationResults((getResponse.list || []) as Email[]));
+      const getResponse = await mail.getEmailObjects<Email>(this.transport, targetAccountId, batchIds, {
+        properties: [...EMAIL_LIST_PROPERTIES],
+      }, { onError: 'throw', message: 'Failed to get emails', serverReason: true });
+      emails.push(...applyListAuthenticationResults(getResponse.list || []));
     }
 
     emails.sort((a: Email, b: Email) =>
@@ -297,19 +291,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const targetAccountId = accountId || this.accountId;
     const result = new Map<string, Attachment[]>();
     for (const batchIds of batched(emailIds, this.getMaxObjectsInGet())) {
-      const response = await this.request([
-        ["Email/get", {
-          accountId: targetAccountId,
-          ids: batchIds,
-          // The body lists come from the same parse as attachments and cost
-          // nothing more; they hold Apple Mail's inline pictures (#1478).
-          properties: ["id", "attachments", "textBody", "htmlBody"],
-          bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
-        }, "0"],
-      ]);
-      const getResult = resultOf(answerAt(response), "Email/get");
-      if (!getResult) throw new Error("Email/get for list attachments failed");
-      const list = (getResult.list || []) as Pick<Email, "id" | "attachments" | "textBody" | "htmlBody">[];
+      const getResult = await mail.getEmailObjects<Pick<Email, "id" | "attachments" | "textBody" | "htmlBody">>(this.transport, targetAccountId, batchIds, {
+        // The body lists come from the same parse as attachments and cost
+        // nothing more; they hold Apple Mail's inline pictures (#1478).
+        properties: ["id", "attachments", "textBody", "htmlBody"],
+        bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
+      }, { onError: 'throw', message: "Email/get for list attachments failed" });
+      const list = getResult.list || [];
       for (const email of list) result.set(email.id, addBodyMediaToAttachments(email).attachments ?? []);
     }
     return result;
@@ -1270,25 +1258,19 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     try {
       const targetAccountId = accountId || this.accountId;
 
-      const response = await this.request([
-        ["Email/get", {
-          accountId: targetAccountId,
-          ids: [emailId],
-          properties: [
-            "id", "threadId", "mailboxIds", "keywords", "size",
-            "receivedAt", "sentAt", "from", "to", "cc", "bcc", "replyTo",
-            "subject", "preview", "textBody", "htmlBody", "bodyValues",
-            "hasAttachment", "attachments", "messageId", "inReplyTo",
-            "references", "headers", "bodyStructure", "blobId",
-          ],
-          fetchTextBodyValues: true,
-          fetchHTMLBodyValues: true,
-          fetchAllBodyValues: true,
-          maxBodyValueBytes: OPEN_EMAIL_MAX_BODY_BYTES,
-        }, "0"],
-      ]);
-
-      const getResult = resultOf(answerAt(response), "Email/get");
+      const getResult = await mail.getEmailObjects<Email, null>(this.transport, targetAccountId, [emailId], {
+        properties: [
+          "id", "threadId", "mailboxIds", "keywords", "size",
+          "receivedAt", "sentAt", "from", "to", "cc", "bcc", "replyTo",
+          "subject", "preview", "textBody", "htmlBody", "bodyValues",
+          "hasAttachment", "attachments", "messageId", "inReplyTo",
+          "references", "headers", "bodyStructure", "blobId",
+        ],
+        fetchTextBodyValues: true,
+        fetchHTMLBodyValues: true,
+        fetchAllBodyValues: true,
+        maxBodyValueBytes: OPEN_EMAIL_MAX_BODY_BYTES,
+      }, { onError: 'empty', empty: null });
       if (!getResult) return null;
 
       const email = (getResult.list || [])[0];
@@ -1313,25 +1295,20 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   async parseEmailBlob(blobId: string, accountId?: string): Promise<Email | null> {
-    const response = await this.request([
-      ["Email/parse", {
-        accountId: accountId || this.accountId,
-        blobIds: [blobId],
-        // getEmail's, without what only a stored message has.
-        properties: [
-          "size", "sentAt", "from", "to", "cc", "bcc", "replyTo",
-          "subject", "preview", "textBody", "htmlBody", "bodyValues",
-          "hasAttachment", "attachments", "messageId", "inReplyTo",
-          "references", "headers", "bodyStructure", "blobId",
-        ],
-        fetchTextBodyValues: true,
-        fetchHTMLBodyValues: true,
-        fetchAllBodyValues: true,
-        maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
-      }, "0"],
-    ]);
-    const result = requireResult(response, "Email/parse", 'Failed to parse the message');
-    const parsed = (result?.parsed as Record<string, Partial<Email>> | undefined)?.[blobId];
+    const result = await mail.parseEmailBlobs<Partial<Email>>(this.transport, accountId || this.accountId, [blobId], {
+      // getEmail's, without what only a stored message has.
+      properties: [
+        "size", "sentAt", "from", "to", "cc", "bcc", "replyTo",
+        "subject", "preview", "textBody", "htmlBody", "bodyValues",
+        "hasAttachment", "attachments", "messageId", "inReplyTo",
+        "references", "headers", "bodyStructure", "blobId",
+      ],
+      fetchTextBodyValues: true,
+      fetchHTMLBodyValues: true,
+      fetchAllBodyValues: true,
+      maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
+    }, { onError: 'throw', message: 'Failed to parse the message', serverReason: true });
+    const parsed = result.parsed?.[blobId];
     if (!parsed) return null;
     const email = {
       ...parsed,
@@ -1378,18 +1355,14 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     try {
       const refetchedById = new Map<string, Email['bodyValues']>();
       for (const batchIds of batched(truncated.map((email) => email.id), this.getMaxObjectsInGet())) {
-        const response = await this.request([
-          ["Email/get", {
-            accountId,
-            ids: batchIds,
-            properties: ["id", "bodyValues"],
-            fetchTextBodyValues: true,
-            fetchHTMLBodyValues: true,
-            fetchAllBodyValues: true,
-            maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
-          }, "0"],
-        ]);
-        for (const refetched of (answerAt(response)?.[1]?.list || []) as Email[]) {
+        const refetchedBatch = await mail.getEmailObjects<Email, null>(this.transport, accountId, batchIds, {
+          properties: ["id", "bodyValues"],
+          fetchTextBodyValues: true,
+          fetchHTMLBodyValues: true,
+          fetchAllBodyValues: true,
+          maxBodyValueBytes: TRUNCATED_BODY_REFETCH_MAX_BYTES,
+        }, { onError: 'empty', empty: null });
+        for (const refetched of refetchedBatch?.list || []) {
           refetchedById.set(refetched.id, refetched.bodyValues);
         }
       }
@@ -2734,14 +2707,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     const targetAccountId = accountId || this.accountId;
     const list: Array<Record<string, unknown>> = [];
     for (const batchIds of batched(emailIds, this.getMaxObjectsInGet())) {
-      const response = await this.request([
-        ["Email/get", { accountId: targetAccountId, ids: batchIds, properties: ["id", ...properties] }, "0"],
-      ]);
-      const [name, result] = answerAt(response) ?? [];
-      if (name !== "Email/get" || !result) {
-        throw new Error(methodErrorMessage(response, 'Failed to get emails'));
-      }
-      list.push(...((result.list || []) as Array<Record<string, unknown>>));
+      const result = await mail.getEmailObjects<Record<string, unknown>>(this.transport, targetAccountId, batchIds, {
+        properties: ["id", ...properties],
+      }, { onError: 'throw', message: 'Failed to get emails', serverReason: true });
+      list.push(...(result.list || []));
     }
     return list;
   }
@@ -2872,24 +2841,18 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       const emails: Email[] = [];
 
       for (const batchIds of batched(ids, this.getMaxObjectsInGet())) {
-        const response = await this.request([
-          ["Email/get", {
-            accountId: targetAccountId,
-            ids: batchIds,
-            properties: [
-              ...EMAIL_LIST_PROPERTIES,
-              "textBody", "htmlBody", "bodyValues",
-              "attachments", "blobId", "sentAt", "bcc", "replyTo",
-              "messageId", "inReplyTo", "references", "headers", "bodyStructure",
-            ],
-            fetchTextBodyValues: true,
-            fetchHTMLBodyValues: true,
-            fetchAllBodyValues: true,
-            maxBodyValueBytes: 256000,
-          }, "0"],
-        ]);
-
-        const emailResult = resultOf(answerAt(response), "Email/get");
+        const emailResult = await mail.getEmailObjects<Email, null>(this.transport, targetAccountId, batchIds, {
+          properties: [
+            ...EMAIL_LIST_PROPERTIES,
+            "textBody", "htmlBody", "bodyValues",
+            "attachments", "blobId", "sentAt", "bcc", "replyTo",
+            "messageId", "inReplyTo", "references", "headers", "bodyStructure",
+          ],
+          fetchTextBodyValues: true,
+          fetchHTMLBodyValues: true,
+          fetchAllBodyValues: true,
+          maxBodyValueBytes: 256000,
+        }, { onError: "empty", empty: null });
         if (emailResult) {
           emails.push(...applyListAuthenticationResults(emailResult.list || []));
         }

@@ -1,5 +1,5 @@
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
-import type { JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
+import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights } from './core/contacts';
 
@@ -36,13 +36,7 @@ export interface AccountInfo {
   accountCapabilities: Record<string, unknown>;
 }
 
-export interface Email {
-  id: string;
-  threadId: string;
-  mailboxIds: Record<string, boolean>;
-  keywords: Record<string, boolean>;
-  size: number;
-  receivedAt: string;
+export interface Email extends JmapEmail {
   from?: EmailAddress[];
   to?: EmailAddress[];
   cc?: EmailAddress[];
@@ -61,7 +55,6 @@ export interface Email {
   htmlBody?: EmailBodyPart[];
   bodyValues?: Record<string, EmailBodyValue>;
   attachments?: Attachment[];
-  hasAttachment: boolean;
   // Extended header information
   messageId?: string;
   inReplyTo?: string[];
@@ -234,25 +227,11 @@ export interface AuthenticationResults {
   };
 }
 
-export interface EmailBodyValue {
-  value: string;
-  isEncodingProblem?: boolean;
-  isTruncated?: boolean;
-}
+export interface EmailBodyValue extends JmapEmailBodyValue {}
 
 export interface EmailAddress extends JmapEmailAddress {}
 
-export interface EmailBodyPart {
-  partId: string;
-  blobId: string;
-  size: number;
-  name?: string;
-  type: string;
-  charset?: string;
-  disposition?: string;
-  cid?: string;
-  language?: string[];
-  location?: string;
+export interface EmailBodyPart extends JmapEmailBodyPart {
   subParts?: EmailBodyPart[];
 }
 

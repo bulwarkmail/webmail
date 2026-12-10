@@ -1,8 +1,9 @@
 /**
  * Mail (RFC 8621): threads, and in time the mailboxes and messages.
  */
-import { answerAt, type ChangesResult, type ErrorPolicy, type GetResult, type SetResult } from './calls';
+import { answerAt, expectResult, type ChangesResult, type ErrorPolicy, type GetResult, type SetResult } from './calls';
 import { changesOf, getObjects, setObjects } from './methods';
+import type { JmapEmailAddress } from './identities';
 import { MAIL_CAPABILITY, usingCapabilities, type JmapMethodCall } from './protocol';
 import { batched } from './request-limits';
 import type { JmapTransport, RequestOptions } from './transport';
@@ -221,4 +222,84 @@ export function getChanges<E = ChangesResult>(
   policy: ErrorPolicy<ChangesResult | E>,
 ): Promise<ChangesResult | E> {
   return changesOf<E>(t, type, { accountId, sinceState, ...(maxChanges ? { maxChanges } : {}) }, [...MAIL_USING], policy);
+}
+
+/** One part of a message's body structure (RFC 8621 section 4.1.4). */
+export interface JmapEmailBodyPart {
+  partId: string;
+  blobId: string;
+  size: number;
+  name?: string;
+  type: string;
+  charset?: string;
+  disposition?: string;
+  cid?: string;
+  language?: string[];
+  location?: string;
+  subParts?: JmapEmailBodyPart[];
+}
+
+/** The decoded text of a body part (RFC 8621 section 4.1.4). */
+export interface JmapEmailBodyValue {
+  value: string;
+  isEncodingProblem?: boolean;
+  isTruncated?: boolean;
+}
+
+/** A message as the server sends it (RFC 8621 section 4), for the properties asked for. */
+export interface JmapEmail {
+  id: string;
+  threadId: string;
+  mailboxIds: Record<string, boolean>;
+  keywords: Record<string, boolean>;
+  size: number;
+  receivedAt: string;
+  from?: JmapEmailAddress[];
+  to?: JmapEmailAddress[];
+  cc?: JmapEmailAddress[];
+  bcc?: JmapEmailAddress[];
+  replyTo?: JmapEmailAddress[];
+  subject?: string;
+  sentAt?: string;
+  preview?: string;
+  textBody?: JmapEmailBodyPart[];
+  htmlBody?: JmapEmailBodyPart[];
+  bodyValues?: Record<string, JmapEmailBodyValue>;
+  attachments?: JmapEmailBodyPart[];
+  hasAttachment: boolean;
+  inReplyTo?: string[];
+  references?: string[];
+  blobId?: string;
+  bodyStructure?: JmapEmailBodyPart;
+}
+
+/** Email/get of `ids` with `args` (properties, bodyProperties, fetch*BodyValues, maxBodyValueBytes). */
+export function getEmailObjects<T = JmapEmail, E = GetResult<T>>(
+  t: JmapTransport,
+  accountId: string,
+  ids: string[],
+  args: Record<string, unknown>,
+  policy: ErrorPolicy<GetResult<T> | E>,
+): Promise<GetResult<T> | E> {
+  return getObjects<T, E>(t, "Email", { accountId, ids, ...args }, [...MAIL_USING], policy);
+}
+
+/** An Email/parse answer: each blob parsed as a message, or listed as not one. */
+export interface ParseResult<T> {
+  accountId: string;
+  parsed?: Record<string, T> | null;
+  notParsable?: string[] | null;
+  notFound?: string[] | null;
+}
+
+/** Email/parse of `blobIds` with `args` (properties and the body value options). */
+export async function parseEmailBlobs<T = JmapEmail>(
+  t: JmapTransport,
+  accountId: string,
+  blobIds: string[],
+  args: Record<string, unknown>,
+  policy: ErrorPolicy<ParseResult<T>>,
+): Promise<ParseResult<T>> {
+  const response = await t.request([["Email/parse", { accountId, blobIds, ...args }, "0"]], [...MAIL_USING]);
+  return expectResult(response, "Email/parse", policy);
 }
