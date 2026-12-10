@@ -187,7 +187,7 @@ export function FileListView({
         <SortHeader label={t("name")} column="name" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label={dateLabel ?? t("modified")} column="modified" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden md:block" />
         <SortHeader label={t("size")} column="size" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden sm:block text-end" />
-        <div role="columnheader" className="w-[4.75rem]"><span className="sr-only">{t("context_menu")}</span></div>
+        <div role="columnheader" className="w-[6.25rem]"><span className="sr-only">{t("context_menu")}</span></div>
       </div>
       {resources.map((resource) => (
         <FileListRow
@@ -263,7 +263,10 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
             className="w-6 h-6 rounded object-cover"
             fallback={icon}
           />
-        ) : icon}
+        ) : (
+          // As wide as a thumbnail, so folder and file names start in one column.
+          <span className="flex w-6 h-6 shrink-0 items-center justify-center">{icon}</span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 min-w-0">
             {/* Plain text, as in grid view and a file manager: a click selects
@@ -295,7 +298,9 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
       <div role="gridcell" className="hidden sm:block text-muted-foreground tabular-nums text-end">
         {!touch && (resource.isDirectory || resource.isSymlink ? "—" : <FileSize bytes={resource.contentLength} />)}
       </div>
-      <div role="gridcell" className="flex items-center justify-end gap-0.5 w-[4.75rem]">
+      {/* Room for download, share and ⋮ at full size, so no button shrinks and
+          the ⋮ stands in one column on folder and file rows. */}
+      <div role="gridcell" className="flex items-center justify-end gap-0.5 w-[6.25rem]">
         {!touch && !resource.isDirectory && !resource.isSymlink && handlers.onDownload && (
           <RowAction icon={Download} label={t("download")} onClick={() => handlers.onDownload?.(resource)} />
         )}
