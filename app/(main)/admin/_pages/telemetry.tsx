@@ -251,7 +251,20 @@ export function TelemetryPage() {
             />
           </SettingItem>
           <SettingItem label="Last sent">
-            <span className="text-sm text-foreground">{timeAgo(status.lastSentAt)}</span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-foreground">{timeAgo(status.lastSentAt)}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                disabled={busy === 'send' || !isOn}
+                onClick={() => void sendNow()}
+              >
+                {busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Send now
+              </Button>
+            </div>
           </SettingItem>
           {/* Only a running schedule has a next send and a consent date; with
               heartbeats off they were stale ("Next scheduled: 7 hours ago"). */}
@@ -304,22 +317,17 @@ export function TelemetryPage() {
           title={nav.section('telemetry', 'payload')}
           description="Exactly what the next heartbeat would send from this install, right now."
         >
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              disabled={busy === 'send' || !isOn}
-              onClick={() => void sendNow()}
-            >
-              {busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Send now
-            </Button>
-          </div>
-          <pre className="text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
-            {JSON.stringify(previewPayload, null, 2)}
-          </pre>
+          {/* One click away instead of a page-long block of JSON. Send now
+              sits with Last sent above. */}
+          <details className="group">
+            <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">
+              <span className="group-open:hidden">Show the heartbeat</span>
+              <span className="hidden group-open:inline">Hide the heartbeat</span>
+            </summary>
+            <pre data-testid="telemetry-payload-preview" className="mt-2 text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
+              {JSON.stringify(previewPayload, null, 2)}
+            </pre>
+          </details>
           {errorsMode === 'instant' && (
             <>
               <p className="text-sm text-muted-foreground">

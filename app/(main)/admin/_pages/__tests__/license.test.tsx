@@ -123,6 +123,8 @@ describe('without a licence', () => {
   it('shows what a sync would send, and syncs nothing', async () => {
     await renderPage();
     expect(JSON.parse(screen.getByTestId('license-report-preview').textContent ?? '')).toEqual(current.reportPreview);
+    // Folded away by default: one click shows it, the page isn't a wall of JSON.
+    expect((screen.getByTestId('license-report-preview').closest('details') as HTMLDetailsElement).open).toBe(false);
     expect((screen.getByRole('button', { name: /Sync now/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Nothing is sent without a licence/)).toBeTruthy();
     expect(screen.getByText(/separate from the anonymous usage stats/)).toBeTruthy();
