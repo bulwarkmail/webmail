@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello aplikáciu neodomklo. Zadajte PIN.",
     "gone": "Windows Hello už v tomto počítači aplikáciu neodomyká. Zadajte PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Niektoré položky boli uzamknuté starším šifrovaním, pretože sa nepodarilo načítať časť aplikácie. Teraz sú opäť otvorené."
+  },
   "uxs_general": {
     "time_zone_common": "Bežné časové pásma",
     "time_zone_all": "Všetky časové pásma",

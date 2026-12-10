@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello でアプリのロックを解除できませんでした。PIN を入力してください。",
     "gone": "このコンピューターでは Windows Hello でアプリのロックを解除できなくなりました。PIN を入力してください。"
   },
+  "appLockSealing": {
+    "classical_notice": "アプリの一部を読み込めなかったため、一部の項目は古い暗号化方式でロックされました。現在は再び開いています。"
+  },
   "uxs_general": {
     "time_zone_common": "よく使うタイムゾーン",
     "time_zone_all": "すべてのタイムゾーン",

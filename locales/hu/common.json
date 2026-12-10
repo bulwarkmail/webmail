@@ -8075,6 +8075,9 @@
     "failed": "A Windows Hello nem oldotta fel az alkalmazást. Írja be a PIN-kódját.",
     "gone": "A Windows Hello ezen a számítógépen már nem oldja fel az alkalmazást. Írja be a PIN-kódját."
   },
+  "appLockSealing": {
+    "classical_notice": "Néhány elem régebbi titkosítással lett zárolva, mert az alkalmazás egy része nem töltődött be. Most újra elérhetők."
+  },
   "uxs_general": {
     "time_zone_common": "Gyakori időzónák",
     "time_zone_all": "Minden időzóna",

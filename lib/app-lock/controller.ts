@@ -68,12 +68,14 @@ import {
   removeVaultHello,
   removeVaultPrf,
   rotateVaultKey,
+  classicalSealNoticeDue,
+  clearClassicalSeal,
   preloadSealing,
   sealDraft,
-  sealingReady,
-  takeClassicalSealNotice,
+  xwingRowsLeft,
   upgradeVaultSealing,
   vaultExists,
+  whenSealingLoaded,
 } from './vault';
 
 export type AppLockPhase =
@@ -185,6 +187,8 @@ export function bootAppLock(): void {
   desktopControls();
   const file = readAppLockFile();
   if (file.on) {
+    // The X-Wing code from the start: a lock never waits for it (lib/app-lock/vault.ts).
+    void preloadSealing();
     setLockedHere(true);
     hold = newHold();
     if (file.locked) {
@@ -436,13 +440,35 @@ function warmSealing(): void {
   void preloadSealing();
 }
 
-/** A lock had to seal something with P-256 instead of X-Wing; the unlock after it says so once. */
+/** A lock sealed with P-256 for want of the X-Wing code; the main window's unlock after it says so. */
 let classicalSealNotice = false;
 
-export function takeClassicalSealNoticeHere(): boolean {
-  const had = classicalSealNotice;
+/** True when the notice is due. The vault keeps it until classicalSealNoticeShown(). */
+export function takeClassicalSealNotice(): boolean {
+  const due = classicalSealNotice;
   classicalSealNotice = false;
-  return had;
+  return due;
+}
+
+/** The notice was on screen: it isn't due again. */
+export async function classicalSealNoticeShown(): Promise<void> {
+  await clearClassicalSeal().catch(() => {});
+}
+
+/**
+ * Once the X-Wing code is here, with this tab still unlocked under the same key: a vault without an
+ * X-Wing key gets one, and X-Wing rows the unlock had to leave are opened now.
+ */
+function whenSealingArrives(key: CryptoKey, openRows: boolean): void {
+  void preloadSealing();
+  void whenSealingLoaded().then(async () => {
+    if (heldKey !== key || phase !== 'open') return;
+    await upgradeVaultSealing(key).catch(() => {});
+    if (!openRows || isPopoutWindow()) return;
+    await restoreSealedStorage(key);
+    await reloadSealedStores();
+    await deliverSealedDrafts(key);
+  });
 }
 
 // ---- Locking ----
@@ -677,14 +703,15 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   await askShell();
   await becomeHolder();
   const key = heldKey!;
-  // Before the store keys move over and the key before a PIN change goes: an X-Wing key an older
-  // build's PIN change left under that key is rewrapped from it. Skipped when the code isn't here.
-  if (await sealingReady()) {
-    await upgradeVaultSealing(key).catch(() => {
-      // Tried again at the next unlock; tabs seal with P-256 meanwhile if the key isn't usable.
-    });
+  // Only with the code already here: an unlock never waits on the network.
+  await upgradeVaultSealing(key).catch(() => {
+    // Tried again once the code has loaded, or at the next unlock.
+  });
+  if (!isPopoutWindow()) {
+    classicalSealNotice = await classicalSealNoticeDue().catch(() => false);
+    // A first lock after an upgrade from a build before X-Wing (`no-key`) isn't worth a word.
+    if (!classicalSealNotice) await clearClassicalSeal().catch(() => {});
   }
-  if (!isPopoutWindow()) classicalSealNotice = await takeClassicalSealNotice().catch(() => false) || classicalSealNotice;
   await moveFromPreviousKey(key);
   await addLayerWhereMissing(key);
   await storeBackend().unlock?.(OWNER_WAIT_MS);
@@ -698,13 +725,17 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   postAppLockMessage({ type: 'unlocked' });
   openUp();
   await deliverSealedDrafts(key);
+  whenSealingArrives(key, await xwingRowsLeft().catch(() => false));
 }
 
 /** A pop-out is about to close and nothing listens for it with no main window: they wait for one. */
 async function deliverSealedDrafts(key: CryptoKey): Promise<void> {
   if (isPopoutWindow()) return;
   try {
-    for (const state of await openSealedDrafts(key)) keepRescuedDraft(state as ComposerDraftData);
+    // Kept before the rows come off the list: a failure in between costs a duplicate, never a draft.
+    await openSealedDrafts(key, (drafts) => {
+      for (const state of drafts) keepRescuedDraft(state as ComposerDraftData);
+    });
   } catch {
     // They stay sealed for the next unlock.
   }
@@ -889,10 +920,10 @@ async function removeLayerEverywhere(key: CryptoKey): Promise<void> {
 
 /** A changed PIN made a new lock key. Every store key moves over before the old one goes. */
 async function moveFromPreviousKey(key: CryptoKey): Promise<void> {
-  const old = await openVaultPrevious(key).catch(() => null);
-  if (!old) return;
-  const oldKey = await importLockKey(old);
-  old.fill(0);
+  const previous = await openVaultPrevious(key).catch(() => null);
+  if (!previous) return;
+  const oldKey = await importLockKey(previous.raw);
+  previous.raw.fill(0);
   const shell = shellLayer();
   const layers = (lock: CryptoKey) => (shell ? [shell, lockLayer(lock)] : [lockLayer(lock)]);
   let allMoved = true;
@@ -907,7 +938,7 @@ async function moveFromPreviousKey(key: CryptoKey): Promise<void> {
       });
     }
   }
-  if (allMoved) await clearVaultPrevious();
+  if (allMoved) await clearVaultPrevious(previous.tag);
 }
 
 /** The desktop's safeStorage around the database key (the build prompt's second layer), lock or no lock. */
@@ -993,6 +1024,8 @@ async function enable(pin: string): Promise<void> {
   noteUnlocked();
   postAppLockMessage({ type: 'enabled' });
   openUp();
+  // A vault made without the X-Wing code here gets its key once the code has loaded.
+  whenSealingArrives(key, false);
   // Another tab has the store open and no key for what comes next. Everyone starts over.
   if (await ownerIsElsewhere()) lockEverywhere();
   else void storeBackend().rekeyPending?.();

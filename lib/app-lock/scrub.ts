@@ -43,7 +43,7 @@ export async function scrubBrowserStorage(): Promise<void> {
     try {
       const value = localStorage.getItem(key);
       if (value === null) continue;
-      // Sealed with X-Wing, or with P-256 when its code can't load (lib/app-lock/vault.ts). If even
+      // Sealed with X-Wing, or with P-256 when its code isn't here (lib/app-lock/vault.ts). If even
       // that fails, the vault's database can't be written: the value goes anyway, because nothing a
       // lock covers may stay readable. Contacts come back from the server; notices are lost.
       await sealLocal(key, value).catch(() => false);
@@ -64,7 +64,10 @@ export async function scrubBrowserStorage(): Promise<void> {
 /** Puts back what a lock sealed. Only the tab with the lock key can. */
 export async function restoreSealedStorage(lockKey: CryptoKey): Promise<void> {
   try {
-    for (const [key, value] of await openSealedLocal(lockKey)) localStorage.setItem(key, value);
+    // Put back before the rows come off the list, oldest first, so the newest copy of a key wins.
+    await openSealedLocal(lockKey, (entries) => {
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+    });
   } catch {
     // They stay sealed for the next unlock.
   }

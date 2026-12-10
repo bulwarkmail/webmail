@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello låste ikke opp appen. Skriv inn PIN-koden.",
     "gone": "Windows Hello låser ikke lenger opp appen på denne datamaskinen. Skriv inn PIN-koden."
   },
+  "appLockSealing": {
+    "classical_notice": "Noen elementer ble låst med eldre kryptering fordi en del av appen ikke kunne lastes inn. De er åpne igjen nå."
+  },
   "uxs_general": {
     "time_zone_common": "Vanlige tidssoner",
     "time_zone_all": "Alle tidssoner",

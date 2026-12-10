@@ -28,13 +28,14 @@ import {
   storeKeyLayers,
   unlockWithHello,
   unlockWithOs,
-  takeClassicalSealNoticeHere,
+  classicalSealNoticeShown,
+  takeClassicalSealNotice,
   unlockWithPin,
 } from '../controller';
 import { importLockKey, LOCK_LAYER, lockLayer, mainProof, seal } from '../crypto';
 import { appLockRequired, effectiveTimeout } from '../policy';
 import { APP_LOCK_KEY, appLockBootScript, isAppLockedNow, readAppLockFile, setLockedHere } from '../state';
-import { createVault, deleteVault, openVaultWithPin, pinBlockedUntil, readVault, rotateVaultKey, sealDraft, VAULT_DB, VaultExistsError, WrongPinError } from '../vault';
+import { classicalSealNoticeDue, createVault, deleteVault, openVaultWithPin, pinBlockedUntil, readVault, resetSealingCodeForTests, rotateVaultKey, sealDraft, VAULT_DB, VaultExistsError, WrongPinError } from '../vault';
 
 const PIN = 'correct-pin';
 
@@ -346,9 +347,9 @@ describe('a vault from before the X-Wing sealing key', () => {
 
     await unlockWithPin(PIN);
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
-    // That lock had only P-256 to seal with: the unlock says so, once.
-    expect(takeClassicalSealNoticeHere()).toBe(true);
-    expect(takeClassicalSealNoticeHere()).toBe(false);
+    // The first lock after an upgrade from an older vault has no X-Wing key: nobody is told.
+    expect(takeClassicalSealNotice()).toBe(false);
+    await vi.waitFor(async () => expect((await readVault())!.sealingV2?.alg).toBe('xwing'));
     const moved = (await readVault())!;
     expect(moved.sealingV2?.alg).toBe('xwing');
     expect(moved.sealing).toBeDefined();
@@ -361,8 +362,40 @@ describe('a vault from before the X-Wing sealing key', () => {
 
     await unlockWithPin(PIN);
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
-    expect(takeClassicalSealNoticeHere()).toBe(false);
+    expect(takeClassicalSealNotice()).toBe(false);
     expect((await readVault())!.sealing).toBeDefined();
+  });
+
+  it('a lock without the X-Wing code seals with P-256 and the unlock after it says so, until it was shown', async () => {
+    await enableAppLock(PIN);
+    await vi.waitFor(async () => expect((await readVault())!.sealingV2?.alg).toBe('xwing'));
+    localStorage.setItem('contact-storage', '{"state":{"contacts":[{"name":"Secret Person"}]},"version":0}');
+    resetSealingCodeForTests();
+    await lockedAndReloaded();
+    const sealed = await vaultStore<Array<{ sealed: Record<string, unknown> }>>('sealed', 'readonly', (store) => store.getAll());
+    expect(sealed.map((row) => row.sealed.alg)).toEqual(['p256-aesgcm']);
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Secret Person');
+
+    await unlockWithPin(PIN);
+    expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
+    expect(takeClassicalSealNotice()).toBe(true);
+    // Not shown yet: the vault keeps it for the next unlock.
+    expect(await classicalSealNoticeDue()).toBe(true);
+    await classicalSealNoticeShown();
+    expect(await classicalSealNoticeDue()).toBe(false);
+  });
+
+  it('an unlock without the X-Wing code opens what it can at once and the X-Wing rows when the code arrives', async () => {
+    await enableAppLock(PIN);
+    await vi.waitFor(async () => expect((await readVault())!.sealingV2?.alg).toBe('xwing'));
+    localStorage.setItem('contact-storage', '{"state":{"contacts":[{"name":"Secret Person"}]},"version":0}');
+    await lockedAndReloaded();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Secret Person');
+    resetSealingCodeForTests();
+    await unlockWithPin(PIN);
+    // The app is open; the contacts come back once the code has loaded.
+    expect(isAppLockedNow()).toBe(false);
+    await vi.waitFor(() => expect(localStorage.getItem('contact-storage')).toContain('Secret Person'));
   });
 });
 

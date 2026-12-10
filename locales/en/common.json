@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello didn't unlock the app. Enter your PIN.",
     "gone": "Windows Hello no longer unlocks the app on this computer. Enter your PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Some items were locked with older encryption because part of the app could not load. They are open again now."
+  },
   "uxs_general": {
     "time_zone_common": "Common time zones",
     "time_zone_all": "All time zones",

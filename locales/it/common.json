@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello non ha sbloccato l'app. Inserisci il PIN.",
     "gone": "Windows Hello non sblocca più l'app su questo computer. Inserisci il PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Alcuni elementi sono stati bloccati con una crittografia meno recente perché una parte dell'app non è stata caricata. Ora sono di nuovo aperti."
+  },
   "uxs_general": {
     "time_zone_common": "Fusi orari comuni",
     "time_zone_all": "Tutti i fusi orari",

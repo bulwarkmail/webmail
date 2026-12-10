@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello uygulamanın kilidini açmadı. PIN'inizi girin.",
     "gone": "Windows Hello artık bu bilgisayarda uygulamanın kilidini açmıyor. PIN'inizi girin."
   },
+  "appLockSealing": {
+    "classical_notice": "Uygulamanın bir kısmı yüklenemediği için bazı öğeler daha eski bir şifrelemeyle kilitlendi. Şimdi yeniden açıklar."
+  },
   "uxs_general": {
     "time_zone_common": "Sık kullanılan saat dilimleri",
     "time_zone_all": "Tüm saat dilimleri",

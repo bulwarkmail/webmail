@@ -8075,6 +8075,9 @@
     "failed": "Windows Hello nu a deblocat aplicația. Introduceți PIN-ul.",
     "gone": "Windows Hello nu mai deblochează aplicația pe acest computer. Introduceți PIN-ul."
   },
+  "appLockSealing": {
+    "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise."
+  },
   "uxs_general": {
     "time_zone_common": "Fusuri orare uzuale",
     "time_zone_all": "Toate fusurile orare",
