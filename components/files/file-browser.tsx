@@ -1441,7 +1441,8 @@ export function FileBrowser({
           compact={isMobile}
           toolsHidden={accountPickerMode}
           selection={selectionActions}
-          emptyTrash={inTrash && onEmptyTrash ? { onEmpty: onEmptyTrash, disabled: trashCount === 0 } : undefined}
+          // Only with something to empty: a greyed red button over an empty trash reads as broken.
+          emptyTrash={inTrash && onEmptyTrash && trashCount > 0 ? { onEmpty: onEmptyTrash, disabled: false } : undefined}
           panelToggle={sidePanel.toggle}
         />
 

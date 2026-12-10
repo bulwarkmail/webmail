@@ -466,6 +466,13 @@ describe('FileBrowser', () => {
     expect(screen.getByRole('columnheader', { name: 'deleted' })).toBeInTheDocument();
   });
 
+  it("leaves Empty trash out while the trash is empty", () => {
+    act(() => { useFileStore.setState({ trashCount: 0 }); });
+    renderBrowser({ resources: [], props: { currentPath: '/.Trash', onEmptyTrash: vi.fn() } });
+    act(() => { useFileStore.setState({ currentParentId: '*trash', trashCount: 0 }); });
+    expect(screen.queryByRole('button', { name: 'empty_trash' })).toBeNull();
+  });
+
   it("lists the trash in the sidebar", () => {
     const { onNavigate } = renderBrowser();
     fireEvent.click(within(tree()).getByRole('button', { name: /trash/ }));
