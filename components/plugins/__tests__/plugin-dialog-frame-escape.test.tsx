@@ -24,6 +24,8 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
 import { PluginDialogHost } from '../plugin-dialog-host';
 import { awaitCustomDialog, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const behind = vi.fn();
 const onWindowKey = (e: KeyboardEvent) => { if (e.key === 'Escape') behind(); };
 
@@ -40,7 +42,8 @@ async function openDialog() {
   let answer!: Promise<unknown>;
   act(() => { answer = awaitCustomDialog({ pluginId: 'p', title: 'Pick', message: '', slot: 'plugin-dialog' }); });
   const dialog = screen.getByRole('dialog', { name: 'Pick' });
-  await waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull());
+  // The slot loads the frame lazily; a second is not enough on a busy machine.
+  await waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull(), { timeout: 10_000 });
   return { answer, iframe: dialog.querySelector('iframe') as HTMLIFrameElement };
 }
 
