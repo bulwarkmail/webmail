@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock } from "@/components/mail/reply-dock";
 import { useComposerSession } from "@/components/mail/use-composer-session";
+import { usePhoneConversation } from "@/components/mail/use-phone-conversation";
 import { useMailboxNavigation } from "@/components/mail/use-mailbox-navigation";
 import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { useMailAttachments } from "@/components/mail/use-mail-attachments";
@@ -382,10 +383,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [isResizing, setIsResizing] = useState(false);
   const dragStartWidth = useRef(0);
   const listPaneRef = useRef<HTMLElement>(null);
-  // Mobile conversation view state
-  const [conversationBlobSource, setConversationBlobSource] = useState<EmailBlobContext | undefined>();
-  const conversationOpenSeqRef = useRef(0);
-  const [conversationThread, setConversationThread] = useState<ThreadGroup | null>(null);
   // Mountain View: the open message's whole conversation, light properties only.
   const [mvConversationResult, setMvConversationResult] = useQuietState<{
     emails: Email[]; source: EmailBlobContext; threadId: string;
@@ -425,8 +422,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return next;
   });
   const conversationDraftsRef = useRef<{ threadId: string; emailId: string; drafts: Email[] } | null>(null);
-  const [conversationEmails, setConversationEmails] = useState<Email[]>([]);
-  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
@@ -553,6 +548,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     mvReplyPoppedOut, handleMvPopOut, closeOpenComposer,
     revealComposer, openFreshComposer, clearComposer,
   } = useComposerSession(isMobile, setActiveView);
+  const {
+    conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
+    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
+  } = usePhoneConversation(setActiveView);
   // On a phone the reading pane covers the list, the header and the tab bar.
   // The view outlives this component, but the composer and the conversation
   // in that pane don't: coming back to Mail after the tour opened the
@@ -959,12 +958,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // but reopening requires the thread group; if the user pressed forward
     // to return to a thread, we silently skip - back navigation always works.
     if ((state.threadId ?? null) !== ctx.conversationThreadId) {
-      if (state.threadId === null) {
-        ++conversationOpenSeqRef.current;
-        setConversationBlobSource(undefined);
-        setConversationThread(null);
-        setConversationEmails([]);
-      }
+      if (state.threadId === null) closePhoneConversation();
     }
 
     // Restore email selection. By the row's key where the entry has one: in
@@ -2498,10 +2492,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return;
       }
       if (isMobile) {
-        setConversationThread(group);
-        setConversationBlobSource(source);
-        setConversationEmails(threadEmails);
-        setActiveView('viewer');
+        showPhoneConversation(group, threadEmails, source);
       } else {
         // The own account when the link names none (as for a message).
         const owner = link.ownerAccountId ?? activeClient.getAccountId();
@@ -4226,12 +4217,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const archived = await moveThreadToMailbox(client, emailToArchive.id, destination.id, emailKeyFor(emailToArchive), (batches) => { restore = batches; });
       if (!archived) return;
 
-      if (conversationThread && conversationThread.threadKey === threadKeyFor(emailToArchive)) {
-        ++conversationOpenSeqRef.current;
-        setConversationBlobSource(undefined);
-        setConversationThread(null);
-        setConversationEmails([]);
-      }
+      if (conversationThread && conversationThread.threadKey === threadKeyFor(emailToArchive)) closePhoneConversation();
 
       toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(client, restore, undo, undefined, reopen));
       void refreshMailboxes();
@@ -5319,12 +5305,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // so history.back() would pop to the previous email rather than the list.
   // The OS / hardware back button is still wired through popstate → handleNavRestore.
   const handleMobileBack = () => {
-    if (conversationThread) {
-      ++conversationOpenSeqRef.current;
-      setConversationBlobSource(undefined);
-      setConversationThread(null);
-      setConversationEmails([]);
-    }
+    if (conversationThread) closePhoneConversation();
     selectEmail(null);
     setActiveView("list");
   };
@@ -5342,41 +5323,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const handleNavigateNext = nextEmail ? () => handleEmailSelect(nextEmail) : undefined;
   const handleNavigatePrev = previousEmail ? () => handleEmailSelect(previousEmail) : undefined;
 
-  // Handle opening conversation view on mobile
-  const handleOpenConversation = async (thread: ThreadGroup) => {
-    if (!client) return;
-    const source = resolveEmailBlobContext(thread.latestEmail, client);
-    // Never fetch a stamped thread through an unrelated login.
-    if (!source.client) return;
-    const openSeq = ++conversationOpenSeqRef.current;
-
-    useEmailStore.getState().holdListRow(thread.threadKey);
-    setConversationThread(thread);
-    setConversationBlobSource(source);
-    setConversationEmails([]);
-    setIsLoadingConversation(true);
-    setActiveView("viewer");
-
-    try {
-      const emails = await source.client.getThreadEmails(thread.threadId, source.accountId);
-      if (openSeq !== conversationOpenSeqRef.current) return;
-      // Preserve UI identity stamps; direct-folder messages stay unstamped.
-      const ref = thread.latestEmail;
-      setConversationEmails(emails.map(e => ({
-        ...e,
-        accountId: ref.accountId,
-        accountLabel: ref.accountLabel,
-        sourceClientAccountId: ref.sourceClientAccountId,
-        sourceAccountId: ref.sourceAccountId,
-      })));
-    } catch (error) {
-      if (openSeq !== conversationOpenSeqRef.current) return;
-      console.error('Failed to fetch thread emails:', error);
-      setConversationEmails(thread.emails);
-    } finally {
-      if (openSeq === conversationOpenSeqRef.current) setIsLoadingConversation(false);
-    }
-  };
+  // A conversation row on a phone opens the phone's conversation view.
+  const handleOpenConversation = (thread: ThreadGroup) => openPhoneConversation(thread, client);
 
   // The folder the advanced search runs in. `rerun` re-queries straight away
   // when a search is running; Mountain View's form waits for its Search button.
