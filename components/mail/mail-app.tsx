@@ -80,7 +80,7 @@ import { buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailb
 import { captureViewToken } from "@/stores/email/list-requests";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { type EmailBlobContext, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
+import { type EmailBlobContext, type EmailWriteSource, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { emptyFolderMovesToTrash, bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
@@ -3101,12 +3101,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const answeredSource = answeredEmailSource;
       const markAnswered = async () => {
         if (!originalEmailId || !(effectiveMode === 'reply' || effectiveMode === 'replyAll' || effectiveMode === 'forward')) return;
-        const keyword = effectiveMode === 'forward' ? '$forwarded' : '$answered';
-        try {
-          await useEmailStore.getState().markEmailKeyword(client, originalEmailId, keyword, answeredSource);
-        } catch (e) {
-          debug.error(`Failed to set ${keyword} keyword:`, e);
-        }
+        await markOriginal(originalEmailId, effectiveMode === 'forward' ? '$forwarded' : '$answered', answeredSource);
       };
       // "File in folder": the reply goes into the folder too, and the
       // original moves there. Like the flag, only once the message has gone.
@@ -3155,18 +3150,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         client: clientForLogin(answeredSource?.clientAccountId, client),
         accountId: answeredSource?.accountId,
       });
-      // Kept in the offline outbox: the reply hasn't gone, so the original stays.
-      if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
-      const answerAndFile = async () => {
+      await settleReply(result, async () => {
         await markAnswered();
         await fileWithOriginal();
-        if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
-      };
-      const held = holdSend(result, {
-        answer: answerAndFile,
-        origin: composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined,
-      });
-      if (!held) await answerAndFile();
+      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
@@ -3175,17 +3162,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         });
       }
 
-      const refreshRepliedThreadAfterSend = async (emailId: string | undefined) => {
-        if (!emailId || !client) return;
-        try {
-          // The answered message's own conversation, by the login and
-          // account the reply was written to (refreshRepliedThread).
-          await refreshRepliedThread(emailId, answeredSource, client);
-        } catch (e) {
-          debug.error('Failed to refresh replied thread after send:', e);
-        }
-      };
-
       if (result.scheduled) {
         await refreshScheduledMetadata(client);
         if (isScheduledView) {
@@ -3193,14 +3169,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         } else {
           await refreshCurrentMailbox(client);
         }
-        await refreshRepliedThreadAfterSend(originalEmailId);
+        await refreshAnsweredConversation(originalEmailId, answeredSource);
         return;
       }
 
       // Refresh the current mailbox to update the UI
       if (!isScheduledView) {
         await refreshCurrentMailbox(client);
-        await refreshRepliedThreadAfterSend(originalEmailId);
+        await refreshAnsweredConversation(originalEmailId, answeredSource);
       }
     } catch (error) {
       console.error("Failed to send email:", error);
@@ -3606,6 +3582,43 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const remainingMs = Math.max(Date.parse(result.sendAt!) - Date.now(), 0);
     setTimeout(() => releaseHeldSend(submissionId), remainingMs);
     return true;
+  };
+  // Flags the message a reply or forward answered, in that message's own
+  // account, so the flag lands on shared and group mail too (#281).
+  const markOriginal = async (emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined) => {
+    if (!client) return;
+    try {
+      await useEmailStore.getState().markEmailKeyword(client, emailId, keyword, source);
+    } catch (e) {
+      debug.error(`Failed to set ${keyword} keyword:`, e);
+    }
+  };
+  // What waits for a reply to really go (mail-p2-8): `answer` (the flag),
+  // then "Archive after replying". Before the scheduled return, so a delayed
+  // send is flagged too (#985); in its Undo window it waits with the send.
+  const settleReply = async (
+    result: SendEmailResult,
+    answer: () => Promise<void>,
+    archivePlan: ArchiveAfterReply | null,
+    origin: HeldSendExtras['origin'],
+  ) => {
+    // Kept in the offline outbox: the reply hasn't gone, so the original stays.
+    if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
+    const settle = async () => {
+      await answer();
+      if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
+    };
+    if (!holdSend(result, { answer: settle, origin })) await settle();
+  };
+  // The answered message's own conversation, read again by the login and
+  // account the reply was written to (refreshRepliedThread), so it shows the reply.
+  const refreshAnsweredConversation = async (emailId: string | undefined, source: EmailWriteSource | undefined) => {
+    if (!emailId || !client) return;
+    try {
+      await refreshRepliedThread(emailId, source, client);
+    } catch (e) {
+      debug.error('Failed to refresh replied thread after send:', e);
+    }
   };
   // Undo: the message goes back where it was written, as it was.
   const restoreUndoneSend = async (
@@ -5510,13 +5523,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // being dropped against the reaching account. (#281) Runs before the
     // scheduled early-return so a delayed (undo-send) reply is flagged too. (#985)
     // In the Undo window it waits until the reply really goes (mail-p2-8).
-    const markAnswered = async () => {
-      try {
-        await useEmailStore.getState().markEmailKeyword(client, originalEmailId, '$answered', originalSource);
-      } catch (e) {
-        debug.error('Failed to set $answered keyword:', e);
-      }
-    };
     // "Archive after replying", as after the composer's send.
     const archivePlan = planArchiveAfterReply({
       mode: 'reply',
@@ -5525,36 +5531,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       client: clientForLogin(originalSource.clientAccountId, client),
       accountId: originalSource.accountId,
     });
-    if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
-    const answerAndArchive = async () => {
-      await markAnswered();
-      if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
-    };
-    const held = holdSend(result, {
-      answer: answerAndArchive,
-      origin: { kind: 'quick-reply', emailId: originalEmailId, text: body },
-    });
-    if (!held) await answerAndArchive();
+    await settleReply(result, () => markOriginal(originalEmailId, '$answered', originalSource), archivePlan,
+      { kind: 'quick-reply', emailId: originalEmailId, text: body });
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,
       fromEmail: headerFromEmail, fromName: headerFromName,
     });
-
-    const refreshInlineRepliedThread = async () => {
-      try {
-        // The answered message's own conversation (refreshRepliedThread).
-        await refreshRepliedThread(originalEmailId, originalSource, client);
-      } catch (e) {
-        debug.error('Failed to refresh replied thread after send:', e);
-      }
-    };
 
     if (result.scheduled) {
       await refreshScheduledMetadata(client);
       // As below: a failed refresh must not reach the quick-reply box.
       try {
         await refreshCurrentMailbox(client);
-        await refreshInlineRepliedThread();
+        await refreshAnsweredConversation(originalEmailId, originalSource);
       } catch (error) {
         console.error('Quick reply scheduled, but refreshing the view failed:', error);
       }
@@ -5569,7 +5558,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     try {
       // Refresh emails to show the sent reply
       await refreshCurrentMailbox(client);
-      await refreshInlineRepliedThread();
+      await refreshAnsweredConversation(originalEmailId, originalSource);
     } catch (error) {
       console.error('Quick reply sent, but refreshing the view failed:', error);
     }
