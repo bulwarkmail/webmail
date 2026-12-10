@@ -1600,6 +1600,13 @@ export function EmailViewer({
     // the srcDoc rebuild contract described in useEmailBodyHtml).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, externalContentPolicy, allowExternalContent, remoteHeldBack, pluginBlocksExternal]);
+  // A winmail.dat's or an attached message's body: its From line is text
+  // the message brings along, unchecked, so no sender's trust covers it -
+  // neither the outer sender's nor a trusted address it claims. Its remote
+  // content stays blocked unless the policy allows everyone's or the user
+  // loads it for this message.
+  const decodedBlockExternal = !!email && (remoteHeldBack || pluginBlocksExternal
+    || externalContentPolicy === 'block' || (externalContentPolicy === 'ask' && !allowExternalContent));
   // Allowed remote pictures load through this server when the admin turned
   // that on (#1021); the frame's CSP then names only that folder.
   const remoteProxyBase = useRemoteContentProxyBase();
@@ -1622,6 +1629,7 @@ export function EmailViewer({
     email,
     cidUrls: cidBlobUrls,
     blockExternal: shouldBlockExternal,
+    decodedBlockExternal,
     proxyBase: remoteProxyBase,
     decoded: {
       pluginHtml: pluginRenderedHtml,
@@ -1636,6 +1644,8 @@ export function EmailViewer({
   });
   // The sanitizer held back external content of the body shown (the banner).
   const hasBlockedContent = decodedEmailContent.blockedContent === true;
+  // A winmail.dat's or an attached message's body is shown in place of the message's own.
+  const decodedBodyShown = !pluginRenderedHtml && !pluginRenderedText && !!(tnefHtml || tnefText || embeddedEmailHtml || embeddedEmailText);
   const hasHtmlBody = decodedEmailContent.isHtml;
   // Reader view: the message full screen in the app's own look.
   const [readerViewOpen, setReaderViewOpen] = useQuietState(false);
@@ -3798,10 +3808,10 @@ export function EmailViewer({
             <div className="px-6 py-1.5">
               <div className="flex flex-col gap-3 isolate">
                 {/* External Content Controls */}
-                {/* shouldBlockExternal: gone once trust applies (e.g. the
+                {/* externalBlocked: gone once trust applies (e.g. the
                     policy finished loading after the first paint). */}
                 {/* A plugin's own banner says why it keeps external content off, and there's nothing to load. */}
-                {!plainView && !pluginBlocksExternal && hasBlockedContent && shouldBlockExternal && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
+                {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
                   <div className="flex items-start gap-3 py-1" data-testid="external-content-notice">
                     <div className="w-10 h-10 rounded-full bg-info/15 text-info flex items-center justify-center flex-shrink-0 shadow-sm">
                       <Image className="w-5 h-5" />
@@ -3828,7 +3838,8 @@ export function EmailViewer({
                         )}
                         {/* Trusting a forged address would load remote content
                             for the next forgery too. */}
-                        {email.from?.[0]?.email && !senderVerification && (
+                        {/* No sender's trust covers an attached message's body (decodedBlockExternal). */}
+                        {email.from?.[0]?.email && !senderVerification && !decodedBodyShown && (
                           <button
                             onClick={() => {
                               const senderEmail = email.from?.[0]?.email;

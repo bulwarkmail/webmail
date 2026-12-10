@@ -45,6 +45,11 @@ interface EmailBodyHtmlInput {
   cidUrls: Record<string, string>;
   /** The user's policy blocks external resources for this message. */
   blockExternal: boolean;
+  /**
+   * The same for a winmail.dat's or an attached message's body, which no
+   * sender's trust covers; the message's own decision by default.
+   */
+  decodedBlockExternal?: boolean;
   /** Allowed remote pictures load through this server (#1021). */
   proxyBase: string | null;
   decoded?: DecodedBodies;
@@ -66,7 +71,7 @@ const NO_DECODED: DecodedBodies = {};
  * `body` is the decoded body, `shown` what goes on screen (plain view and
  * the phishing link block applied), `readableText` the body as plain text.
  */
-export function useEmailBodyHtml({ email, cidUrls, blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
+export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockExternal = blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
   const t = useTranslations('email_viewer');
   const tPhishing = useTranslations('phishing_report');
   // "Always collapse quoted text" (Settings > Reading).
@@ -162,28 +167,28 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, proxyBase, dec
     // message/rfc822) are still email content the user never asked to trust, so
     // they get the same external-resource treatment - blocking walk, blocked
     // banner, and the strict iframe CSP via `externalBlocked` (#797).
-    const renderHtml = (html: string) => {
+    const renderHtml = (html: string, block = blockExternal) => {
       const { html: cleanHtml, blockedExternalContent } =
-        sanitizeEmailBodyForIframe(groupNativeReplyQuote(html), blockExternal, proxyBase);
+        sanitizeEmailBodyForIframe(groupNativeReplyQuote(html), block, proxyBase);
       return {
         html: cleanHtml,
         isHtml: true,
         blockedContent: blockedExternalContent,
         hasStyleTag: /<style[\s>]/i.test(html),
-        externalBlocked: blockExternal,
+        externalBlocked: block,
       };
     };
     const text = (value: string) => ({ html: plainToHtml(value), isHtml: false, hasStyleTag: false, externalBlocked: false });
     if (pluginHtml) return renderHtml(rewriteCidReferences(pluginHtml, cidUrls, TRANSPARENT_BLOCKED_PIXEL));
     if (pluginText) return text(pluginText);
     // TNEF (winmail.dat) extracted content
-    if (tnefHtml) return renderHtml(tnefHtml);
+    if (tnefHtml) return renderHtml(tnefHtml, decodedBlockExternal);
     if (tnefText) return text(tnefText);
     // Embedded message/rfc822 unwrapped content
-    if (embeddedHtml) return renderHtml(embeddedHtml);
+    if (embeddedHtml) return renderHtml(embeddedHtml, decodedBlockExternal);
     if (embeddedText) return text(embeddedText);
     return ownBody;
-  }, [cidUrls, ownBody, blockExternal, proxyBase, pluginHtml, pluginText, tnefHtml, tnefText, embeddedHtml, embeddedText, t, alwaysCollapseQuotes]);
+  }, [cidUrls, ownBody, blockExternal, decodedBlockExternal, proxyBase, pluginHtml, pluginText, tnefHtml, tnefText, embeddedHtml, embeddedText, t, alwaysCollapseQuotes]);
 
   // The decoded body as plain text: the message's own text part when the
   // body shown is the message's own, else the HTML converted (link targets
