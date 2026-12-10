@@ -86,7 +86,9 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
         {/* Full screen on a phone it is a dialog of its own, titled like one. */}
         <h2 className={cn("flex-[1_0_auto] max-w-full truncate font-semibold", sheet ? "text-lg" : "text-sm")}>{t("title")}</h2>
         {/* On a phone the title keeps the room and the actions are icons: their
-            labels pushed the title out, and "Mark all as read" wrapped. */}
+            labels pushed the title out, and "Mark all as read" wrapped. An
+            empty list has nothing to mark or clear, so it shows neither. */}
+        {entries.length > 0 && <>
         <Button variant="ghost" size="xs" onClick={markAllRead} disabled={unread === 0} className="gap-1 px-2 text-xs text-muted-foreground shrink-0" title={t("mark_all_read")}>
           <CheckCheck className="w-4 h-4" />
           <span className={cn(sheet && "max-sm:sr-only")}>{t("mark_all_read")}</span>
@@ -95,6 +97,7 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
           <Trash2 className="w-4 h-4" />
           <span className={cn(sheet && "max-sm:sr-only")}>{t("clear")}</span>
         </Button>
+        </>}
         {sheet && (
           <IconButton size="icon-lg" label={t("close")} title="" onClick={onClose} className="text-muted-foreground">
             <X />
