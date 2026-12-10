@@ -27,4 +27,10 @@ export interface ClientHost {
   usingWithOwner(capability: string): string[];
   /** Makes `id` the default through `method`'s onSuccessSetIsDefault. */
   setDefaultIn(method: string, accountId: string, id: string, using: string[], failure: string): Promise<void>;
+  /** `using` for calendar calls. */
+  calendarUsing(): string[];
+  /** `using` for FileNode calls. */
+  fileUsing(): string[];
+  /** A FileNode server from before the draft's name rules (forbiddenNameChars). */
+  isLegacyFileNodeServer(accountId: string): boolean;
 }

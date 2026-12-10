@@ -50,6 +50,8 @@ export const PRINCIPALS_CAPABILITY = 'urn:ietf:params:jmap:principals';
 /** RFC 9670: lets calls name the owner of shared data. */
 export const PRINCIPALS_OWNER_CAPABILITY = 'urn:ietf:params:jmap:principals:owner';
 export const FILENODE_CAPABILITY = 'urn:ietf:params:jmap:filenode';
+/** RFC 9670 mail sharing: shareWith on mailboxes. */
+export const MAIL_SHARE_CAPABILITY = 'urn:ietf:params:jmap:mail:share';
 
 /** A StateChange push object (RFC 8620 section 7.1): the new state of each changed data type, per account. */
 export interface StateChange {

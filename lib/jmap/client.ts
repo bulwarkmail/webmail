@@ -29,11 +29,12 @@ import { contactFromWire, contactToWire } from "./contact-wire";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { isServerSetKeyword } from "./server-keywords";
 import { PrincipalsRequestError } from "./principals-error";
-import { buildShareSetCalls, failAll, parseShareTargets, readShareSetResults, SET_METHOD, type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
+import { type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
 import type { ShareKind } from "./share-rights";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import type { ClientHost } from "./client-host";
+import { ShareSteps } from "./shares";
 import { CalendarSteps } from "./calendars";
 import { SubmissionSteps } from "./submission";
 import * as sieve from "./core/sieve";
@@ -46,7 +47,7 @@ import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
-import { CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapSession } from "./core/protocol";
+import { CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
 
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
@@ -184,6 +185,9 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       capableAccountIds: (capability, primaryId) => this.capableAccountIds(capability, primaryId),
       usingWithOwner: (capability) => this.usingWithOwner(capability),
       setDefaultIn: (method, accountId, id, using, failure) => this.setDefaultIn(method, accountId, id, using, failure),
+      calendarUsing: () => this.calendars.calendarUsing(),
+      fileUsing: () => this.fileUsing(),
+      isLegacyFileNodeServer: (accountId) => this.isLegacyFileNodeServer(accountId),
     };
   }
 
@@ -3925,11 +3929,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return principals.getAvailabilities(this.transport, this.accountId, principalIds, utcStart, utcEnd);
   }
 
+  private readonly shares = new ShareSteps(this.host);
+
   // ── ShareNotification (RFC 9670 §3) ────────────────────────────
 
   /** Whether the server can report who shared what with this user. */
   supportsShareNotifications(): boolean {
-    return this.supportsPrincipals();
+    return this.shares.supportsShareNotifications();
   }
 
   /**
@@ -3937,104 +3943,37 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * first. The list is small by construction: notifications are destroyed
    * once they have been shown (see destroyShareNotifications).
    */
-  async getShareNotifications(): Promise<ShareNotification[]> {
-    if (!this.supportsShareNotifications()) return [];
-    const accountId = this.accountId;
-    const response = await this.request([
-      ["ShareNotification/query", {
-        accountId,
-        sort: [{ property: "created", isAscending: true }],
-      }, "0"],
-      ["ShareNotification/get", {
-        accountId,
-        "#ids": { resultOf: "0", name: "ShareNotification/query", path: "/ids" },
-      }, "1"],
-    ], usingCapabilities(PRINCIPALS_CAPABILITY));
-    const getResp = response.methodResponses?.find((r) => r[0] === "ShareNotification/get");
-    if (!getResp) {
-      const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
-      throw new Error(error?.description || "Failed to load share notifications");
-    }
-    return ((getResp[1] as { list?: ShareNotification[] }).list ?? []);
+  getShareNotifications(): Promise<ShareNotification[]> {
+    return this.shares.getShareNotifications();
   }
 
   /** Acknowledges (destroys) share notifications that have been shown. */
-  async destroyShareNotifications(ids: string[]): Promise<void> {
-    if (ids.length === 0 || !this.supportsShareNotifications()) return;
-    for (const batch of batched(ids, this.getMaxObjectsInSet())) {
-      await this.request([
-        ["ShareNotification/set", { accountId: this.accountId, destroy: batch }, "0"],
-      ], usingCapabilities(PRINCIPALS_CAPABILITY));
-    }
+  destroyShareNotifications(ids: string[]): Promise<void> {
+    return this.shares.destroyShareNotifications(ids);
   }
 
   /**
    * Add, update, or remove a principal's rights on a calendar.
    * Pass `rights: null` to revoke access.
    */
-  async setCalendarShare(
-    calendarId: string,
-    principalId: string,
-    rights: CalendarRights | null,
-    targetAccountId?: string,
-  ): Promise<void> {
-    const accountId = targetAccountId || this.getCalendarsAccountId();
-    await this.setShareWith("Calendar/set", accountId, calendarId, principalId, rights, this.calendars.calendarUsing(), "Failed to update calendar share");
-  }
-
-  /**
-   * Grants (`rights`) or revokes (`null`) a principal's access to one shared
-   * object with a `shareWith/{principalId}` patch (RFC 9670). Throws unless
-   * the server confirms it.
-   */
-  private async setShareWith(
-    method: string,
-    accountId: string,
-    id: string,
-    principalId: string,
-    rights: unknown,
-    using: string[],
-    failure: string,
-  ): Promise<void> {
-    const response = await this.request([
-      [method, {
-        accountId,
-        update: { [id]: { [`shareWith/${principalId}`]: rights } },
-      }, "0"],
-    ], using);
-
-    const refused = methodErrorOf(answerAt(response));
-    if (refused) throw new Error(refused.description || failure);
-    const result = answerAt(response)?.[1];
-    if (result?.notUpdated?.[id]) {
-      throw new Error(result.notUpdated[id].description || failure);
-    }
-    if (!result?.updated || !(id in result.updated)) {
-      throw new Error("Server did not confirm the share update");
-    }
+  setCalendarShare(calendarId: string, principalId: string, rights: CalendarRights | null, targetAccountId?: string): Promise<void> {
+    return this.shares.setCalendarShare(calendarId, principalId, rights, targetAccountId);
   }
 
   /**
    * Add, update, or remove a principal's rights on an address book.
    * Pass `rights: null` to revoke access.
    */
-  async setAddressBookShare(
-    addressBookId: string,
-    principalId: string,
-    rights: AddressBookRights | null,
-    targetAccountId?: string,
-  ): Promise<void> {
-    const accountId = targetAccountId || this.getContactsAccountId();
-    await this.setShareWith("AddressBook/set", accountId, addressBookId, principalId, rights, contacts.contactsUsing(this.transport), "Failed to update address book share");
+  setAddressBookShare(addressBookId: string, principalId: string, rights: AddressBookRights | null, targetAccountId?: string): Promise<void> {
+    return this.shares.setAddressBookShare(addressBookId, principalId, rights, targetAccountId);
   }
 
   // ── Mailbox sharing (urn:ietf:params:jmap:mail:share) ─────────────
 
-  static readonly MAIL_SHARE_CAPABILITY = 'urn:ietf:params:jmap:mail:share';
 
   /** Whether the account's server accepts `shareWith` on Mailbox objects. */
   supportsMailboxSharing(accountId?: string): boolean {
-    return this.hasAccountCapability(JMAPClient.MAIL_SHARE_CAPABILITY, accountId || this.accountId);
+    return this.shares.supportsMailboxSharing(accountId);
   }
 
   /**
@@ -4042,25 +3981,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * dialog) rather than with every folder list: Stalwart omits shareWith from
    * Mailbox/get unless it is requested, and it is only needed here.
    */
-  async getMailboxShareWith(mailboxId: string, accountId?: string): Promise<Record<string, MailboxRights> | null> {
-    const targetAccountId = accountId || this.accountId;
-    const response = await this.request([
-      ["Mailbox/get", {
-        accountId: targetAccountId,
-        ids: [mailboxId],
-        properties: ["id", "shareWith"],
-      }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY]);
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/get") {
-      throw new Error((result as { description?: string })?.description || "Failed to load folder sharing");
-    }
-    const mailbox = ((result as { list?: Array<{ id: string; shareWith?: Record<string, MailboxRights> | null }> }).list ?? [])
-      .find((mb) => mb.id === mailboxId);
-    if (!mailbox) {
-      throw new Error("Folder not found");
-    }
-    return mailbox.shareWith ?? null;
+  getMailboxShareWith(mailboxId: string, accountId?: string): Promise<Record<string, MailboxRights> | null> {
+    return this.shares.getMailboxShareWith(mailboxId, accountId);
   }
 
   /**
@@ -4068,16 +3990,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * via a `shareWith/{principalId}` patch, like the calendar / address book
    * variants.
    */
-  async setMailboxShare(
-    mailboxId: string,
-    principalId: string,
-    rights: MailboxRights | null,
-    accountId?: string,
-  ): Promise<void> {
-    await this.setShareWith(
-      "Mailbox/set", accountId || this.accountId, mailboxId, principalId, rights,
-      usingCapabilities(MAIL_CAPABILITY, JMAPClient.MAIL_SHARE_CAPABILITY), "Failed to update folder share",
-    );
+  setMailboxShare(mailboxId: string, principalId: string, rights: MailboxRights | null, accountId?: string): Promise<void> {
+    return this.shares.setMailboxShare(mailboxId, principalId, rights, accountId);
   }
 
   // ── Team notes (lib/team-mailboxes) ──────────────────────────────
@@ -4191,14 +4105,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   /** Replaces a folder's whole `shareWith`. */
-  async setMailboxShareWith(mailboxId: string, shareWith: Record<string, MailboxRights>, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["Mailbox/set", { accountId: accountId || this.accountId, update: { [mailboxId]: { shareWith } } }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY], { networkOnly: true });
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") throw jmapError("Failed to update folder share", result as JmapErrorInfo);
-    const set = result as { notUpdated?: Record<string, JmapErrorInfo> };
-    if (set.notUpdated?.[mailboxId]) throw jmapError("Failed to update folder share", set.notUpdated[mailboxId]);
+  setMailboxShareWith(mailboxId: string, shareWith: Record<string, MailboxRights>, accountId?: string): Promise<void> {
+    return this.shares.setMailboxShareWith(mailboxId, shareWith, accountId);
   }
 
   // ── Sharing many items at once (the Delegates page) ──────────────
@@ -4210,7 +4118,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * principals:owner, which 0.16 never does (see keepsServerTextOrder).
    */
   sharesSeenWithKeywords(accountId?: string): boolean {
-    return this.hasAccountCapability("urn:ietf:params:jmap:principals:owner", accountId);
+    return this.shares.sharesSeenWithKeywords(accountId);
   }
 
   /**
@@ -4219,58 +4127,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * account can't share is left out; one whose read failed is in `failed`,
    * so the caller doesn't mistake it for "shared with nobody".
    */
-  async getShareTargets(
-    include: { calendars?: boolean; contacts?: boolean; files?: boolean } = {},
-  ): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> {
-    const calls: JmapMethodCall[] = [];
-    const using = new Set<string>(["urn:ietf:params:jmap:core"]);
-    const accounts: { mailbox?: string; calendar?: string; addressBook?: string } = {};
-    if (this.supportsMailboxSharing()) {
-      accounts.mailbox = this.accountId;
-      calls.push(["Mailbox/get", { accountId: this.accountId, ids: null, properties: ["id", "name", "role", "parentId", "shareWith"] }, "m"]);
-      for (const u of ["urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY]) using.add(u);
-    }
-    const calendarsAccountId = this.getCalendarsAccountId();
-    if (include.calendars !== false && this.supportsCalendars(calendarsAccountId)) {
-      accounts.calendar = calendarsAccountId;
-      calls.push(["Calendar/get", { accountId: calendarsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "c"]);
-      for (const u of this.calendars.calendarUsing()) using.add(u);
-    }
-    const contactsAccountId = this.getContactsAccountId();
-    if (include.contacts !== false && this.supportsContacts(contactsAccountId)) {
-      accounts.addressBook = contactsAccountId;
-      calls.push(["AddressBook/get", { accountId: contactsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "a"]);
-      for (const u of contacts.contactsUsing(this.transport)) using.add(u);
-    }
-
-    const readCollections = async (): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> => {
-      if (calls.length === 0) return { targets: [], failed: [] };
-      try {
-        const response = await this.request(calls, [...using]);
-        return parseShareTargets(response.methodResponses, accounts);
-      } catch (error) {
-        console.error("Failed to read sharing:", error);
-        return { targets: [], failed: Object.keys(accounts) as ShareKind[] };
-      }
-    };
-    const filesAccountId = this.getFilesAccountId();
-    const readFiles = async (): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> => {
-      if (include.files === false || !this.supportsFiles(filesAccountId)) return { targets: [], failed: [] };
-      try {
-        const targets: ShareTarget[] = [];
-        for (const node of await this.listAllFileNodes()) {
-          if (!node.shareWith || Object.keys(node.shareWith).length === 0) continue;
-          targets.push({ kind: "file", accountId: filesAccountId, id: node.id, name: node.name, parentId: node.parentId ?? null, shareWith: node.shareWith });
-        }
-        return { targets, failed: [] };
-      } catch (error) {
-        console.error("Failed to read file sharing:", error);
-        return { targets: [], failed: ["file"] };
-      }
-    };
-    // The file tree can take several requests; it is read alongside the rest.
-    const [collections, fileTargets] = await Promise.all([readCollections(), readFiles()]);
-    return { targets: [...collections.targets, ...fileTargets.targets], failed: [...collections.failed, ...fileTargets.failed] };
+  getShareTargets(include: { calendars?: boolean; contacts?: boolean; files?: boolean } = {}): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> {
+    return this.shares.getShareTargets(include);
   }
 
   /**
@@ -4278,31 +4136,8 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * server's limits allow, and says for each one whether it worked. Never
    * throws: a request that fails marks its items failed.
    */
-  async applyShareChanges(changes: ShareChange[]): Promise<ShareChangeResult[]> {
-    if (changes.length === 0) return [];
-    const { calls, changesByCall } = buildShareSetCalls(changes, {
-      maxObjectsInSet: this.getMaxObjectsInSet(),
-      wireRights: (change) => change.kind === "file" && change.rights && this.isLegacyFileNodeServer(change.accountId)
-        ? toLegacyRights(change.rights as FileNodeRights)
-        : change.rights,
-    });
-    const usingFor: Record<string, string[]> = {
-      [SET_METHOD.mailbox]: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", JMAPClient.MAIL_SHARE_CAPABILITY],
-      [SET_METHOD.calendar]: this.calendars.calendarUsing(),
-      [SET_METHOD.addressBook]: contacts.contactsUsing(this.transport),
-      [SET_METHOD.file]: this.fileUsing(),
-    };
-    const results: ShareChangeResult[] = [];
-    for (const group of batched(calls, this.getMaxCallsInRequest())) {
-      const using = [...new Set(group.flatMap(([method]) => usingFor[method] ?? []))];
-      try {
-        const response = await this.request(group, using);
-        results.push(...readShareSetResults(group, changesByCall, response.methodResponses));
-      } catch (error) {
-        results.push(...failAll(group, changesByCall, error));
-      }
-    }
-    return results;
+  applyShareChanges(changes: ShareChange[]): Promise<ShareChangeResult[]> {
+    return this.shares.applyShareChanges(changes);
   }
 
   /**
@@ -4904,7 +4739,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       : this.resolveFileNodeId(fileNodeId);
     const accountId = node.accountId;
     const wireRights = rights && this.isLegacyFileNodeServer(accountId) ? toLegacyRights(rights) : rights;
-    await this.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
+    await this.shares.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
   }
 
   /**
