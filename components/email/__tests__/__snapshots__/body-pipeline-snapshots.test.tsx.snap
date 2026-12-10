@@ -38,7 +38,7 @@ exports[`remote content allowed > conversation: hostile html with cid parts 1`] 
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
-
+<style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
 
 
 <p class="x">Hello <b>there</b></p>
@@ -46,13 +46,13 @@ exports[`remote content allowed > conversation: hostile html with cid parts 1`] 
 <img src="https://t.example/logo.png" alt="logo" srcset="https://t.example/logo2.png 2x">
 <img src="blob:test/3/image%2Fpng/n" alt="inline">
 <img alt="svg">
-<a target="_blank" rel="noopener noreferrer">js</a>
+<a>js</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/a">web</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/x">tab</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="mailto:a@b.example">mail</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="tel:+491234">call</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="/settings">app</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
+<a data-bulwark-href="mailto:a@b.example">mail</a>
+<a data-bulwark-href="tel:+491234">call</a>
+<a data-bulwark-href="/settings">app</a>
+<a data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
 <map><area target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/area"></map>
 go
 
@@ -491,7 +491,7 @@ exports[`remote content blocked > conversation: hostile html with cid parts 1`] 
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
-
+<style>body { background: url() } .x { color: red }</style>
 
 
 <p class="x">Hello <b>there</b></p>
@@ -499,13 +499,13 @@ exports[`remote content blocked > conversation: hostile html with cid parts 1`] 
 <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" data-blocked-src="https://t.example/logo.png" style="display: none;" data-blocked-srcset="https://t.example/logo2.png 2x">
 <img src="blob:test/3/image%2Fpng/n" alt="inline">
 <img alt="svg">
-<a target="_blank" rel="noopener noreferrer">js</a>
+<a>js</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/a">web</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/x">tab</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="mailto:a@b.example">mail</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="tel:+491234">call</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="/settings">app</a>
-<a target="_blank" rel="noopener noreferrer" data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
+<a data-bulwark-href="mailto:a@b.example">mail</a>
+<a data-bulwark-href="tel:+491234">call</a>
+<a data-bulwark-href="/settings">app</a>
+<a data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
 <map><area target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/area"></map>
 go
 
@@ -592,7 +592,7 @@ go
 
 
 <div style="background-image:url()" data-blocked-style="background-image:url('https://t.example/bg.gif')">bg</div>
-<table data-blocked-background="https://t.example/table.gif"><tbody><tr><td data-blocked-collapsed-style="display: none; height: 0px; padding: 0px; overflow: hidden;" style="display: none; height: 0px; padding: 0px; overflow: hidden;"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/cell.gif" alt="" style="display: none;"></td></tr></tbody></table>
+<table data-blocked-background="https://t.example/table.gif"><tbody><tr><td data-blocked-collapsed-style="" style="display: none; height: 0px; padding: 0px; overflow: hidden;"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/cell.gif" alt="" style="display: none;"></td></tr></tbody></table>
 <video data-blocked-poster="https://t.example/poster.gif"></video>
 <img src="blob:test/3/image%2Fpng/n" alt="decrypted inline"></body></html>",
 }

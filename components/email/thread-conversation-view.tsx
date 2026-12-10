@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { escapeHtmlText } from "@/lib/html-escape";
-import DOMPurify from "dompurify";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
-import { EMAIL_SANITIZE_CONFIG, TRANSPARENT_BLOCKED_PIXEL, blockExternalResourcesOnNode, collapseBlockedImageContainers, emailIframeCsp, isOpenableLinkHref, plainTextToSafeHtml, proxyExternalResourcesOnNode, restrictDataUriResourcesOnNode, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { TRANSPARENT_BLOCKED_PIXEL, applyNewTabToAnchor, emailIframeCsp, isOpenableLinkHref, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
 import { HELD_LINK_CSS, holdFrameLinks, releaseFrameLinks } from "@/lib/email-frame-links";
 import { gateMessageLink } from "@/lib/link-gate-holder";
@@ -871,10 +870,7 @@ export function ConversationEmailBody({
     if (pluginBody.html) {
       const withCids = rewriteCidReferences(pluginBody.html, { ...cidBlobUrls, ...pluginBody.cidUrls }, TRANSPARENT_BLOCKED_PIXEL);
       const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(groupNativeReplyQuote(withCids), !allowExternal, remoteProxyBase);
-      if (blockedExternalContent) {
-        if (!hasBlockedContent) setHasBlockedContent(true);
-        return { html: collapseBlockedImageContainers(html), isHtml: true };
-      }
+      if (blockedExternalContent && !hasBlockedContent) setHasBlockedContent(true);
       return { html, isHtml: true };
     }
     if (pluginBody.text) {
@@ -896,41 +892,10 @@ export function ConversationEmailBody({
         if (email.attachments) {
           htmlContent = rewriteCidReferences(htmlContent, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL);
         }
-        htmlContent = groupNativeReplyQuote(htmlContent);
-
-        let blockedExternalContent = false;
-
-        // Use shared sanitization config as base (more secure)
-        const sanitizeConfig = { ...EMAIL_SANITIZE_CONFIG };
-
-        DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-          // Re-apply the data:-URI allowlist DOMPurify skips on media tags.
-          restrictDataUriResourcesOnNode(node);
-
-          // The desktop viewer's blocker: srcset, <source>, poster,
-          // background attributes and escaped url()s as well as img src.
-          if (!allowExternal && blockExternalResourcesOnNode(node)) {
-            blockedExternalContent = true;
-          }
-          if (allowExternal && remoteProxyBase) proxyExternalResourcesOnNode(node, remoteProxyBase);
-
-          if (node.tagName === 'A' || node.tagName === 'AREA') {
-            node.setAttribute('target', '_blank');
-            node.setAttribute('rel', 'noopener noreferrer');
-          }
-
-        });
-
-        const sanitized = DOMPurify.sanitize(htmlContent, sanitizeConfig);
-        DOMPurify.removeHook('afterSanitizeAttributes');
-
-        let finalHtml = sanitized;
-        if (blockedExternalContent) {
-          if (!hasBlockedContent) setHasBlockedContent(true);
-          finalHtml = collapseBlockedImageContainers(sanitized);
-        }
-
-        return { html: finalHtml, isHtml: true };
+        // The reader's sanitizer and remote-content blocking.
+        const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(groupNativeReplyQuote(htmlContent), !allowExternal, remoteProxyBase);
+        if (blockedExternalContent && !hasBlockedContent) setHasBlockedContent(true);
+        return { html, isHtml: true };
       }
 
       // Plain text fallback
@@ -1110,10 +1075,8 @@ export function ConversationEmailBody({
         resize();
       });
       frameRo.observe(iframe);
-      doc.querySelectorAll('a, area').forEach((a) => {
-        a.setAttribute('target', '_blank');
-        a.setAttribute('rel', 'noopener noreferrer');
-      });
+      // http(s) links open in a new tab, other schemes keep their default.
+      doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
       // The reader's link gate (email-viewer handleIframeLoad): web links go
       // through onBeforeExternalLink, and nothing resolving inside our own
       // origin (a relative path, data:) is opened. mailto: is written here
