@@ -265,6 +265,63 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
  * message and every unfolded message of a conversation show this same
  * panel (#1744).
  */
+/** The small heading over each block of the details panel. */
+function SectionHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+      {children}
+    </div>
+  );
+}
+
+/** One label and value of a details block's list. */
+function Row({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) {
+  return (
+    <>
+      <dt className="text-muted-foreground text-xs @sm:pt-1">{label}</dt>
+      <dd className={cn(
+        "text-sm text-foreground min-w-0 break-words",
+        mono && "font-mono text-xs",
+      )}>{children}</dd>
+    </>
+  );
+}
+
+/** One authentication result (SPF, DKIM, DMARC, iprev), coloured by how it came out. */
+function AuthChip({ name, result, resultLabel, extra, tooltip }: { name: string; result?: string; resultLabel: string; extra?: React.ReactNode; tooltip?: string }) {
+  if (!result) return null;
+  const status = getSecurityStatus(result);
+  const Icon = status.icon === 'check' ? Check
+    : status.icon === 'x' ? X
+    : status.icon === 'alert' ? AlertTriangle
+    : Minus;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs max-w-full min-w-0",
+        tooltip && "cursor-help",
+        status.icon === 'check' && "bg-green-500/[0.07] border-green-500/30",
+        status.icon === 'x' && "bg-red-500/[0.07] border-red-500/30",
+        status.icon === 'alert' && "bg-amber-500/[0.07] border-amber-500/30",
+        status.icon === 'minus' && "bg-muted/40 border-border",
+      )}
+      title={tooltip}
+    >
+      <Icon className={cn("w-3.5 h-3.5 flex-shrink-0", status.color)} />
+      <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
+      <span className={cn("text-[0.6875rem] whitespace-nowrap", status.color)}>
+        {resultLabel}
+      </span>
+      {extra && (
+        <>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function MessageDetailsPanel({
   email,
   timeFormat,
@@ -338,54 +395,6 @@ export function MessageDetailsPanel({
   const auth = isImportedMessage(email) ? undefined : email.authenticationResults;
   const totalAttachmentSize = attachments.reduce((s, a) => s + (a.size || 0), 0);
   const topMimeType = email.bodyStructure?.type;
-  const SectionHeader = ({ children }: { children: React.ReactNode }) => (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
-      {children}
-    </div>
-  );
-  const Row = ({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) => (
-    <>
-      <dt className="text-muted-foreground text-xs @sm:pt-1">{label}</dt>
-      <dd className={cn(
-        "text-sm text-foreground min-w-0 break-words",
-        mono && "font-mono text-xs",
-      )}>{children}</dd>
-    </>
-  );
-  const AuthChip = ({ name, result, extra, tooltip }: { name: string; result?: string; extra?: React.ReactNode; tooltip?: string }) => {
-    if (!result) return null;
-    const status = getSecurityStatus(result);
-    const Icon = status.icon === 'check' ? Check
-      : status.icon === 'x' ? X
-      : status.icon === 'alert' ? AlertTriangle
-      : Minus;
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs max-w-full min-w-0",
-          tooltip && "cursor-help",
-          status.icon === 'check' && "bg-green-500/[0.07] border-green-500/30",
-          status.icon === 'x' && "bg-red-500/[0.07] border-red-500/30",
-          status.icon === 'alert' && "bg-amber-500/[0.07] border-amber-500/30",
-          status.icon === 'minus' && "bg-muted/40 border-border",
-        )}
-        title={tooltip}
-      >
-        <Icon className={cn("w-3.5 h-3.5 flex-shrink-0", status.color)} />
-        <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
-        <span className={cn("text-[0.6875rem] whitespace-nowrap", status.color)}>
-          {translateAuthResult(result)}
-        </span>
-        {extra && (
-          <>
-            <span className="text-muted-foreground">·</span>
-            <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
-          </>
-        )}
-      </span>
-    );
-  };
-
   const hasIdentifiers = !!(email.messageId || email.inReplyTo?.length || email.references?.length || email.threadId);
   const hasListInfo = !!(listHeaders?.listId || listHeaders?.listUnsubscribe || listHeaders?.listHelp || listHeaders?.listPost);
   const hasAuthSection = !!(auth?.spf || auth?.dkim || auth?.dmarc || auth?.iprev || email.spamScore !== undefined || email.spamLLM);
@@ -509,19 +518,20 @@ export function MessageDetailsPanel({
                   <AuthChip
                     name="SPF"
                     result={auth.spf.result}
+                    resultLabel={translateAuthResult(auth.spf.result)}
                     extra={auth.spf.domain}
                     tooltip={breakdown ? `${t('authentication.tooltip_spf')}\n\n${breakdown}` : t('authentication.tooltip_spf')}
                   />
                 );
               })()}
               {auth?.dkim && (
-                <AuthChip name="DKIM" result={auth.dkim.result} extra={auth.dkim.domain} tooltip={t('authentication.tooltip_dkim')} />
+                <AuthChip name="DKIM" result={auth.dkim.result} resultLabel={translateAuthResult(auth.dkim.result)} extra={auth.dkim.domain} tooltip={t('authentication.tooltip_dkim')} />
               )}
               {auth?.dmarc && (
-                <AuthChip name="DMARC" result={auth.dmarc.result} extra={auth.dmarc.policy ? `${t('authentication.policy').toLowerCase()}: ${auth.dmarc.policy}` : undefined} tooltip={t('authentication.tooltip_dmarc')} />
+                <AuthChip name="DMARC" result={auth.dmarc.result} resultLabel={translateAuthResult(auth.dmarc.result)} extra={auth.dmarc.policy ? `${t('authentication.policy').toLowerCase()}: ${auth.dmarc.policy}` : undefined} tooltip={t('authentication.tooltip_dmarc')} />
               )}
               {auth?.iprev && (
-                <AuthChip name={t('details.iprev')} result={auth.iprev.result} extra={auth.iprev.ip} />
+                <AuthChip name={t('details.iprev')} result={auth.iprev.result} resultLabel={translateAuthResult(auth.iprev.result)} extra={auth.iprev.ip} />
               )}
               {email.spamScore !== undefined && (
                 <span className={cn(
