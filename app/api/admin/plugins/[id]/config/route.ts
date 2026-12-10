@@ -7,6 +7,7 @@ import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -36,7 +37,7 @@ export async function GET(
   try {
     const { id } = await params;
 
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)) {
+    if (!EXTENSION_ID_RE.test(id)) {
       return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
     }
 
@@ -94,7 +95,7 @@ export async function PUT(
 
     const { id } = await params;
 
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)) {
+    if (!EXTENSION_ID_RE.test(id)) {
       return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
     }
 
@@ -154,7 +155,7 @@ export async function DELETE(
 
     const { id } = await params;
 
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)) {
+    if (!EXTENSION_ID_RE.test(id)) {
       return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
     }
 

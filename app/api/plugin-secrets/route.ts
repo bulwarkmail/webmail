@@ -22,8 +22,8 @@ import {
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets/wipe-proof';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
-const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 const MAX_SECRET_LENGTH = 4096;
 const NO_STORE = { 'cache-control': 'no-store' };
 
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   if (current instanceof NextResponse) return current;
   const { user } = current;
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? undefined;
-  if (pluginId !== undefined && !PLUGIN_ID_RE.test(pluginId)) {
+  if (pluginId !== undefined && !EXTENSION_ID_RE.test(pluginId)) {
     return NextResponse.json({ error: 'Invalid plugin id' }, { status: 400 });
   }
   let credentials;
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
   const { pluginId, credentialId, label, username, secret } = body;
-  if (typeof pluginId !== 'string' || !PLUGIN_ID_RE.test(pluginId)) return bad('Invalid plugin id');
+  if (typeof pluginId !== 'string' || !EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (typeof credentialId !== 'string' || !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');
   if (typeof label !== 'string' || !label.trim() || label.length > 80) return bad('Invalid label');
   if (body.appPassword !== undefined) {
@@ -258,7 +258,7 @@ export async function DELETE(request: NextRequest) {
   }
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? '';
   const credentialId = request.nextUrl.searchParams.get('credential') ?? undefined;
-  if (!PLUGIN_ID_RE.test(pluginId)) return bad('Invalid plugin id');
+  if (!EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (credentialId !== undefined && !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');
   let removed;
   try {

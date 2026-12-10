@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { readApprovalBundle } from '@/lib/admin/plugin-approvals';
 import { readPluginPackage } from '@/lib/extension-package';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 /**
  * GET /api/admin/plugin-approvals/source?pluginId=…&bundleHash=…
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 
     const pluginId = request.nextUrl.searchParams.get('pluginId') ?? '';
     const bundleHash = request.nextUrl.searchParams.get('bundleHash') ?? '';
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(pluginId) || !/^[a-f0-9]{64}$/.test(bundleHash)) {
+    if (!EXTENSION_ID_RE.test(pluginId) || !/^[a-f0-9]{64}$/.test(bundleHash)) {
       return NextResponse.json({ error: 'invalid pluginId or bundleHash' }, { status: 400 });
     }
     const zip = await readApprovalBundle(pluginId, bundleHash);
