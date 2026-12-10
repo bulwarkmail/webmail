@@ -40,7 +40,7 @@ export interface SourceBatch<T extends SourceStamped = SourceStamped> {
 export type SourceStamped = { id: string; sourceClientAccountId?: string; sourceAccountId?: string };
 
 /** The login and account a message was stamped with; '' for an undecorated one. */
-export function sourceKey(message: { sourceClientAccountId?: string; sourceAccountId?: string }): string {
+function sourceKey(message: { sourceClientAccountId?: string; sourceAccountId?: string }): string {
   return message.sourceAccountId ? `${message.sourceClientAccountId ?? ''}|${message.sourceAccountId}` : '';
 }
 

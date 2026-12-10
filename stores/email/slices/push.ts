@@ -5,10 +5,10 @@ import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
-export let emailDeltaQueue: Promise<void> = Promise.resolve();
+let emailDeltaQueue: Promise<void> = Promise.resolve();
 
 /** Overlapping state-change runs share one syncing/idle cycle (onSyncStateChange). */
-export let syncRuns = 0;
+let syncRuns = 0;
 
 export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setPushConnected' | 'applyEmailDelta' | 'handleStateChange' | 'handleNewEmailNotification' | 'clearNewEmailNotification'> {
   return {

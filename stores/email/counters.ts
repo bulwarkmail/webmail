@@ -6,7 +6,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 type MailboxLists = { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> };
 
 /** Messages and unread messages to add to a folder's counts (negative: taken away). */
-export interface CountDelta {
+interface CountDelta {
   total: number;
   unread: number;
 }

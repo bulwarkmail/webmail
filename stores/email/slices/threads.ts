@@ -16,9 +16,9 @@ import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // Pending delayed "mark thread read" timers, by thread key. Collapsing the
 // thread, or opening a message outside it, cancels its timer.
-export const pendingThreadReads = new Map<string, () => void>();
+const pendingThreadReads = new Map<string, () => void>();
 
-export function cancelPendingThreadRead(threadKey?: string): void {
+function cancelPendingThreadRead(threadKey?: string): void {
   const keys = threadKey === undefined ? [...pendingThreadReads.keys()] : [threadKey];
   for (const key of keys) {
     pendingThreadReads.get(key)?.();

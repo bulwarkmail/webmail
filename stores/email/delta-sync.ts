@@ -15,12 +15,12 @@ import { StoreGet, StoreSet } from "@/stores/email/types";
 // is re-queried instead: past this a first-page fetch is cheaper than
 // resolving every id. Also passed as `maxChanges`, so the server signals
 // `hasMoreChanges` rather than returning a huge delta.
-export const EMAIL_DELTA_MAX_CHANGES = 200;
+const EMAIL_DELTA_MAX_CHANGES = 200;
 
 // Ids outside the loaded list (created, or updated elsewhere) that are
 // resolved to see whether they entered the folder; more than this and the
 // refresh path is used directly.
-export const EMAIL_DELTA_MAX_CANDIDATES = 50;
+const EMAIL_DELTA_MAX_CANDIDATES = 50;
 
 export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
   const isCurrentView = captureEmailListQuery();
@@ -139,15 +139,23 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   return true;
 }
 
+// ─── New mail for plugins (onNewEmailReceived) ───────────────────────────────
+//
+// A message is new mail when Email/changes reports it as created and it sits
+// in the Inbox. A move into the Inbox (undo spam, a drag, unarchive) keeps
+// its id and shows up as updated, and the initial load is the baseline, so
+// neither is reported. The check runs on its own baseline, independent of
+// whichever folder or view is open.
+
 /** Email state per JMAP account up to which new mail was reported. */
-export const newMailBaselines = new Map<string, string>();
+const newMailBaselines = new Map<string, string>();
 
 /** Recently reported ids, so an overlapping delta never reports one twice. */
-export const reportedNewMail: string[] = [];
+const reportedNewMail: string[] = [];
 
-export let newMailQueue: Promise<void> = Promise.resolve();
+let newMailQueue: Promise<void> = Promise.resolve();
 
-export const NEW_MAIL_MAX_PAGES = 5;
+const NEW_MAIL_MAX_PAGES = 5;
 
 export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushedState: string, seedState: string | undefined, get: StoreGet): Promise<void> {
   const run = async () => {

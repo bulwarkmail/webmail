@@ -2,7 +2,7 @@ import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import type { EmailStore } from "@/stores/email/types";
 
 /** The store's data, without its actions. */
-export type EmailStoreData = {
+type EmailStoreData = {
   [K in keyof EmailStore as EmailStore[K] extends (...args: never[]) => unknown ? never : K]: EmailStore[K];
 };
 

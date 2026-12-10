@@ -9,7 +9,7 @@ import {
 import { getMessageListOrderFor } from "@/stores/settings-store";
 
 /** The unified or cross view on screen and the search running in it. */
-export interface AggregateView {
+interface AggregateView {
   crossView: CrossView | null;
   unifiedRole: UnifiedMailboxRole | null;
   searchQuery: string;

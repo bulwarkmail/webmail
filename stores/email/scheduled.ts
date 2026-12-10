@@ -22,7 +22,7 @@ export function annotateScheduledEmails(
  * so by the bare id a row of another account got the badge, and its Send now,
  * Reschedule and Cancel acted on this message's submission.
  */
-export function scheduledEmailKey(clientAccountId: string | undefined, accountId: string | undefined, emailId: string): string {
+function scheduledEmailKey(clientAccountId: string | undefined, accountId: string | undefined, emailId: string): string {
   return `${clientAccountId ?? ''}|${accountId ?? ''}|${emailId}`;
 }
 
@@ -129,7 +129,7 @@ export function shouldClearPendingUndoSend(pending: PendingUndoSend | null, sche
  * restoring it to Drafts must use that account's Drafts - the store's own
  * list is the login account's (plus shared mailboxes under namespaced ids).
  */
-export async function submissionMailboxes(
+async function submissionMailboxes(
   client: IJMAPClient,
   storeMailboxes: Mailbox[],
   accountId: string | undefined,

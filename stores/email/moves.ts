@@ -16,7 +16,7 @@ import { emailState, setEmailState } from "@/stores/email/store-handle";
 import { CrossAccountMoveReceipt, EmailStore } from "@/stores/email/types";
 
 /** A folder that messages of an aggregate list are moved to (resolveMoveDestination). */
-export interface MoveDestination {
+interface MoveDestination {
   /** The login whose folder list the folder was picked from. */
   localAccountId: string | null;
   /** The store id the folder was picked by. */
@@ -93,7 +93,7 @@ export function otherAccountFolder(passedClient: IJMAPClient, toMailboxId: strin
  * Returns the rows moved in place (the cross-account move takes the rows it
  * moved off the list itself) and what failed.
  */
-export async function moveSourceBatches<T extends SourceStamped>(
+async function moveSourceBatches<T extends SourceStamped>(
   batches: SourceBatch<T>[],
   destination: MoveDestination,
   passedClient: IJMAPClient,

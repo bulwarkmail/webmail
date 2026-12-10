@@ -27,9 +27,9 @@ import { EmailStore } from "@/stores/email/types";
 // in-flight request still ends up seeing fresh data. Keyed per client so two
 // accounts' refreshes never collapse into each other.
 // ---------------------------------------------------------------------------
-export type InFlightRefresh = { promise: Promise<void>; rerun: boolean };
+type InFlightRefresh = { promise: Promise<void>; rerun: boolean };
 
-export const inFlightRefreshes = new WeakMap<object, Map<string, InFlightRefresh>>();
+const inFlightRefreshes = new WeakMap<object, Map<string, InFlightRefresh>>();
 
 export function coalesceRefresh(client: IJMAPClient, key: string, run: () => Promise<void>): Promise<void> {
   let byKey = inFlightRefreshes.get(client);
@@ -72,15 +72,15 @@ export function coalesceRefresh(client: IJMAPClient, key: string, run: () => Pro
 // for tag counts when it carries exactly the states the return recount
 // already covered.
 // ---------------------------------------------------------------------------
-export type TagCountStates = { client: IJMAPClient; emailStates: Record<string, string> };
+type TagCountStates = { client: IJMAPClient; emailStates: Record<string, string> };
 
-export let tagCountsOnReturn: (TagCountStates & { get: () => EmailStore }) | null = null;
+let tagCountsOnReturn: (TagCountStates & { get: () => EmailStore }) | null = null;
 
-export let tagCountsCoveredOnReturn: TagCountStates | null = null;
+let tagCountsCoveredOnReturn: TagCountStates | null = null;
 
-export let tagCountsVisibilityListener = false;
+let tagCountsVisibilityListener = false;
 
-export function changedEmailStates(change: StateChange): Record<string, string> {
+function changedEmailStates(change: StateChange): Record<string, string> {
   const states: Record<string, string> = {};
   for (const [accountId, types] of Object.entries(change.changed)) {
     if (types?.Email) states[accountId] = types.Email;
@@ -88,7 +88,7 @@ export function changedEmailStates(change: StateChange): Record<string, string> 
   return states;
 }
 
-export function recountTagCountsOnReturn(): void {
+function recountTagCountsOnReturn(): void {
   if (document.hidden || !tagCountsOnReturn) return;
   const { client, emailStates, get } = tagCountsOnReturn;
   tagCountsOnReturn = null;

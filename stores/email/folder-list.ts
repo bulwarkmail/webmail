@@ -47,7 +47,7 @@ export function unreadFirstFor(
  * The keyword filters plugins offer for the list (api.ui.setListFilters)
  * that the user turned on and that apply to this folder.
  */
-export function pluginListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+function pluginListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
   if (!mailbox || listFilters().length === 0) return null;
   return activeListFilterCondition(pluginFilterFolder(mailbox));
 }
@@ -56,7 +56,7 @@ export function pluginListFilter(mailbox: Mailbox | undefined): Record<string, u
  * The team mailbox filter (Open, Assigned to me, Mentions me, With notes,
  * lib/team-mailboxes/list-filter.ts) picked in this folder's team, if any.
  */
-export function teamListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+function teamListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
   if (!mailbox?.isShared || !mailbox.accountId || !useTeamListFilter.getState().active) return null;
   const auth = useAuthStore.getState();
   const loginId = emailState().viewingAccountId ?? auth.activeAccountId;
@@ -67,7 +67,7 @@ export function teamListFilter(mailbox: Mailbox | undefined): Record<string, unk
 }
 
 /** A folder as the plugins' list filters see it: its role and its account's kind. */
-export function pluginFilterFolder(mailbox: Mailbox): ListFilterFolder {
+function pluginFilterFolder(mailbox: Mailbox): ListFilterFolder {
   const auth = useAuthStore.getState();
   const viewing = emailState().viewingAccountId;
   const client = viewing ? auth.getClientForAccount(viewing) : auth.client;
@@ -91,7 +91,7 @@ export function folderListFilter(
   return andFilters(withPlugins, unreadFirstFor(mailbox, s) ? READ_FILTER : null);
 }
 
-export interface LoadedUnreadSection { emails: Email[]; total: number; position: number }
+interface LoadedUnreadSection { emails: Email[]; total: number; position: number }
 
 /**
  * The folder's unread mail for the "Unread first" inbox: the newest page, or

@@ -331,7 +331,7 @@ export function resolveMailboxMutationContext(
  * back into its parts. Bare (personal) ids carry no separator and yield
  * `undefined`, which keeps them on the personal path.
  */
-export function parseNamespacedMailboxId(
+function parseNamespacedMailboxId(
   storeMailboxId: string,
 ): { accountId: string; mailboxId: string } | undefined {
   const separator = storeMailboxId.indexOf(':');

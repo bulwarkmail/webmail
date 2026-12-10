@@ -47,11 +47,11 @@ import { emailState, setEmailState } from "@/stores/email/store-handle";
  * the push handlers). The time limit is a backstop for a change whose push was
  * lost, not the freshness mechanism.
  */
-export const UNIFIED_MAILBOX_TTL_MS = 60_000;
+const UNIFIED_MAILBOX_TTL_MS = 60_000;
 
-export let unifiedMailboxGeneration = 0;
+let unifiedMailboxGeneration = 0;
 
-export const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; promise: Promise<Mailbox[]> }>>();
+const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; promise: Promise<Mailbox[]> }>>();
 
 /**
  * `fresh` is true only for the build that started the fetch. Only that build
@@ -59,7 +59,7 @@ export const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number
  * what the store holds now - optimistic updates land there directly - and
  * writing it back would snap a just-changed counter back to its old value.
  */
-export async function unifiedMailboxesFor(
+async function unifiedMailboxesFor(
   client: IJMAPClient,
   includeGroup: boolean,
 ): Promise<{ mailboxes: Mailbox[]; fresh: boolean }> {
@@ -152,7 +152,7 @@ export function unifiedScopeOptions(): { includeGroup: boolean; scopeToClientAcc
  * yields an empty list (no own folders). `ownMailboxes` must already exclude
  * shared folders - the picker only ever scopes the user's own folders.
  */
-export function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox[]): string[] | undefined {
+function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox[]): string[] | undefined {
   const configured = useSettingsStore.getState().allMailFolderIds[accountId];
   if (configured === undefined) return undefined;
   const selected = new Set(configured);

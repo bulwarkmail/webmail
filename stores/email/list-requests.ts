@@ -27,7 +27,7 @@ export function captureEmailListView(): () => boolean {
 // First-page replacements (including background fetchEmails) take ownership.
 // Pagination, refreshCurrentMailbox and delta sync only capture it, so they
 // can still merge within this list, but never into a newer search/folder request.
-export let emailListRequest = 0;
+let emailListRequest = 0;
 
 export function captureEmailListRequest(): () => boolean {
   const request = emailListRequest;

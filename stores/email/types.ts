@@ -68,7 +68,7 @@ export interface CrossAccountMoveReceipt {
 }
 
 /** Enough of an email to key a selection by its owning account. */
-export type SelectableEmail = Pick<Email, 'id' | 'sourceClientAccountId' | 'sourceAccountId'>;
+type SelectableEmail = Pick<Email, 'id' | 'sourceClientAccountId' | 'sourceAccountId'>;
 
 /**
  * Explicit messages for a batch action, instead of the list selection. A
@@ -629,7 +629,7 @@ export interface EmailStore {
 }
 
 /** See EmailStore.listHold. */
-export interface ListHold {
+interface ListHold {
   rowKey: string;
   keywords: HeldKeywords;
 }
