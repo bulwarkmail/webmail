@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
 import { escapeHtmlText } from "@/lib/html-escape";
 import { choiceFormat, stringSetFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
@@ -8,19 +8,17 @@ import { copyWithToast } from "@/lib/clipboard";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, ContactCard, Identity, Mailbox } from "@/lib/jmap/types";
 import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHMENT_TEMPLATE, renamedAttachmentFilename } from "@/lib/download-filename";
-import { releaseFrameLinks } from "@/lib/email-frame-links";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
-import { gateMessageLink } from "@/lib/link-gate-holder";
-import { TRANSPARENT_BLOCKED_PIXEL, applyNewTabToAnchor, emailIframeCsp, isExternalResourceUrl, isOpenableLinkHref, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { TRANSPARENT_BLOCKED_PIXEL, emailIframeCsp, isExternalResourceUrl, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { mailLanguage } from "@/lib/mail-language";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
-import { pauseAnimatedImages } from "@/lib/animated-images";
-import { applyMailTextSize, mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
+import { mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { ReadAloudBar } from "./read-aloud-bar";
+import { EmailBodyFrame } from "./email-body-frame";
 import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachments";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { ReaderViewDialog } from "./reader-view-dialog";
@@ -36,13 +34,9 @@ import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
 import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { collapsePlainTextQuotes, groupNativeReplyQuote, setupQuoteCollapse } from "@/lib/quote-collapse";
-import { measureEmailFrameHeight } from "@/lib/email-frame-height";
-import { createFrameSizer } from "@/lib/email-frame-sizer";
-import { forwardFrameKeys } from "@/lib/email-frame-keys";
+import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
-import { EMAIL_DARK_CANVAS, applyEmailDarkMode, emailColorScheme, emailHasNativeDarkMode as htmlHasNativeDarkMode, readSurfaceColor } from "@/lib/email-dark-mode";
-import { fitEmailBodyWidth, type FitOptions } from "@/lib/email-fit-width";
+import { emailColorScheme, emailHasNativeDarkMode as htmlHasNativeDarkMode } from "@/lib/email-dark-mode";
 import { withBasePath } from "@/lib/browser-navigation";
 import { buildContactsPath } from "@/lib/deep-links";
 import { Button } from "@/components/ui/button";
@@ -62,7 +56,7 @@ import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { openEmailPrintWindow, useCopyToAccount, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
-import { ReaderSelectionMenu, useReaderSelectionMenu, watchBodySelection, watchElementSelection } from "./reader-selection-menu";
+import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/plugins/app-side-panel";
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
@@ -87,7 +81,6 @@ import { emailToReadView } from "@/lib/plugin-projection";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { deliveryAddresses } from "@/lib/reply-identity";
 import { toUnicodeEmail } from "@/lib/idn";
-import type { ExternalLinkContext } from "@/lib/plugin-types";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
@@ -186,9 +179,7 @@ import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invit
 import { RecipientPopover, RecipientCardPopover, type CardAnchor } from "./recipient-popover";
 import { SenderNameLine } from "./sender-name-line";
 import { AddressText } from "./address-context-menu";
-import { mentionFromLink } from "@/lib/recipient-mentions";
 import { MailtoLink } from "@/components/ui/mailto-link";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import { imageBlobUrl, inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
@@ -196,7 +187,6 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { canPickFolder, createUniqueNamer, isPickerCancelled, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { blockMediaSaving } from "@/lib/device-frame";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { parseTnef, isTnefAttachment } from "@/lib/tnef";
@@ -217,8 +207,8 @@ import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
-import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
-import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
+import { gateLinkClick } from "@/lib/plugin-hook-result";
+import { gateAppLinkClick } from "@/lib/sidebar-app-links";
 import type { AttachmentInfo, AttachmentPreview } from "@/lib/plugin-types";
 import { useAttachmentDrag, isDragOutSupported, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -3438,13 +3428,6 @@ export function EmailViewer({
   // Iframe for rendering HTML emails true-to-life
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Scale-to-fit is a phone behaviour: on a desktop reading pane a wide mail is
-  // legible at 1:1 and scrolls. Held in a ref because the measurement runs from
-  // observers wired up once per document - a plain closure would keep fitting
-  // (or not) across a rotation or a pane resize that crossed the breakpoint.
-  // Settings > Accessibility > "Fit wide mail" does it on any screen.
-  const fitBodyToWidthRef = useRef<FitOptions>({ enabled: isMobile });
-
   // Detect if the email HTML has native dark mode support
   const emailHasNativeDarkMode = useMemo(() => {
     if (!effectiveEmailContent.isHtml) return false;
@@ -3452,13 +3435,12 @@ export function EmailViewer({
   }, [effectiveEmailContent.html, effectiveEmailContent.isHtml]);
 
   const emailAlwaysLightMode = useSettingsStore((state) => state.emailAlwaysLightMode);
-  // Text size, minimum size and the other reading settings for the body. A
-  // ref for the iframe setup, which runs from observers wired once per
-  // document; the srcDoc changes with frameKey, so a new setting rebuilds it.
+  // Text size, minimum size and the other reading settings for the body.
   const reading = useMailReading({ wide: !isMobile });
-  const readingRef = useRef(reading);
-  readingRef.current = reading;
-  fitBodyToWidthRef.current = { ...mailFitOptions(isMobile, reading.fitWidth), readingMeasure: reading.comfortableWidth };
+  // Scale-to-fit is a phone behaviour: on a desktop reading pane a wide mail is
+  // legible at 1:1 and scrolls. Settings > Accessibility > "Fit wide mail" does
+  // it on any screen.
+  const fitBodyToWidth = { ...mailFitOptions(isMobile, reading.fitWidth), readingMeasure: reading.comfortableWidth };
   const [emailViewDarkOverride, setEmailViewDarkOverride] = useQuietState<boolean | null>(null);
   const isDark = emailViewDarkOverride !== null
     ? emailViewDarkOverride
@@ -3529,7 +3511,8 @@ export function EmailViewer({
   // the srcDoc layout effect rendered this component a second time, during
   // the commit, on every open.
   const [iframeReadyFor, setIframeReadyFor] = useState<string | null>(null);
-  const latestSrcDocRef = useRef<string | null>(null);
+  const onFrameReady = useCallback((_doc: Document, srcDoc: string) => setIframeReadyFor(srcDoc), []);
+  const onFrameHeight = useCallback((height: number) => { lastBodyHeightRef.current = height; }, []);
   const iframeReady = iframeReadyFor !== null && iframeReadyFor === emailIframeSrcDoc;
   // Not on spam: a reply confirms the address to the sender.
   // A reply docks under the message it answers: keep that message in view
@@ -3599,28 +3582,6 @@ export function EmailViewer({
     () => ({ __html: plainBodyIsShown ? sanitizePlainTextRenderedHtml(effectiveEmailContent.html) : '' }),
     [effectiveEmailContent.html, plainBodyIsShown],
   );
-  // Tracks which parsed document we've already wired up, so setup runs exactly
-  // once per srcDoc even though both the readiness poll below and the iframe
-  // 'load' event can trigger it.
-  const initializedDocRef = useRef<Document | null>(null);
-  // The document present at the instant srcDoc changed - i.e. the one about to
-  // be torn down. contentDocument keeps pointing at it until the browser swaps
-  // the new srcDoc in, so the poll skips it to avoid wiring up stale content.
-  const staleDocRef = useRef<Document | null>(null);
-  // Host-side observer on the iframe box itself: the in-document one watches
-  // body, whose width scale-to-fit pins to the content width, so a viewport
-  // change (rotation, pane resize) would otherwise never re-fit. Kept in a ref
-  // so each srcDoc replaces the previous one instead of stacking observers.
-  const frameSizeObserverRef = useRef<ResizeObserver | null>(null);
-  useEffect(() => () => frameSizeObserverRef.current?.disconnect(), []);
-  useLayoutEffect(() => {
-    latestSrcDocRef.current = emailIframeSrcDoc;
-    initializedDocRef.current = null;
-    // Runs during commit, before the browser processes the new srcDoc, so
-    // contentDocument here is still the outgoing document.
-    staleDocRef.current = iframeRef.current?.contentDocument ?? null;
-  }, [emailIframeSrcDoc]);
-
   // onEmailContentRender: once per opened message, after its body is on
   // screen (the iframe has loaded an HTML body; a text body renders at once).
   const contentRenderedForRef = useRef<string | null>(null);
@@ -3654,248 +3615,6 @@ export function EmailViewer({
       showInApp: (part) => setInAppPreview({ name: part.name, downloadName: part.name, blob: part.blob, contentType: part.type || part.blob.type }),
     });
   }, [cidBlobParts]);
-
-  const handleIframeLoad = useCallback(() => {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-    try {
-      const doc = iframe.contentDocument;
-      // Ignore the outgoing document, a transient about:blank (a fresh srcDoc
-      // document reports URL 'about:srcdoc'), and anything that hasn't finished
-      // parsing yet; run the setup below at most once per document.
-      if (!doc?.body || doc === staleDocRef.current || doc.URL !== 'about:srcdoc' || doc.readyState === 'loading') return;
-      if (initializedDocRef.current === doc) return;
-      initializedDocRef.current = doc;
-      {
-        // The links come alive first, before anything below looks at them:
-        // their hrefs are held until the link gate is in place, and where
-        // the browser won't run the click listener below (WebKit), web
-        // links go through the open-link page instead (lib/email-frame-links.ts).
-        releaseFrameLinks(doc, gateMessageLink(email?.id));
-
-        // Set up the quoted-text toggle before the first height measurement.
-        // Force a new measurement on clicks: folding can leave scrollHeight
-        // pinned to the old viewport, which the size cache would skip.
-        setupQuoteCollapse(doc, {
-          show: t('show_quoted_text'),
-          hide: t('hide_quoted_text'),
-        }, () => applyHeight(true), { always: useSettingsStore.getState().alwaysCollapseQuotes });
-
-        // Text size and minimum size (Settings > Accessibility), before the
-        // height wiring so the first measurement is already at the new size.
-        // With the app's styles in charge, sizes come from that stylesheet
-        // and the pass only takes out justified text.
-        applyMailTextSize(doc, {
-          factor: readingRef.current.textFactor,
-          minPx: readingRef.current.minFontSize,
-          unjustify: readingRef.current.overrideStyles,
-          sizesFromCss: readingRef.current.overrideStyles,
-        });
-        // Animated images as a still frame with a Play button. Before the
-        // link wiring below: its click listener has to see the button first.
-        if (readingRef.current.pauseImages) {
-          pauseAnimatedImages(doc, { play: t('play_animation'), pause: t('pause_animation') });
-        }
-
-        // Before the height wiring and after the quote toggle exists, so the
-        // toggle is converted too. Reads the mail's computed colours and
-        // un-hides the body when done.
-        if (recolorDark) {
-          applyEmailDarkMode(doc, {
-            remoteContentAllowed: !effectiveEmailContent.externalBlocked,
-            canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS),
-            ownDarkStyles: emailHasNativeDarkMode,
-          });
-        }
-
-        // Auto-resize iframe to fit content
-        // measureEmailFrameHeight reads the content, not the frame: the root's
-        // scrollHeight alone never shrinks below the frame's height (#1474).
-        // Re-measuring is not free: the fit first clears its own transform and
-        // width, which dirties the layout, so the read after it lays the whole
-        // mail out again. createFrameSizer reads the cheap scroll sizes first
-        // and only pays for the full pass when something changed.
-        const sizeFrame = createFrameSizer({
-          sizes: () => ({
-            width: Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth),
-            height: Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight),
-            viewport: doc.documentElement.clientWidth,
-          }),
-          fit: () => fitEmailBodyWidth(doc, fitBodyToWidthRef.current),
-          measure: () => measureEmailFrameHeight(doc),
-          write: (height) => {
-            iframe.style.height = height + 'px';
-            lastBodyHeightRef.current = height;
-          },
-          fitEnabled: () => fitBodyToWidthRef.current.enabled !== false,
-        });
-        const applyHeight = (force = false) => {
-          if (iframe.contentDocument !== doc) return; // navigated away; stale
-          sizeFrame(force);
-        };
-        // Forced: when the body shrinks (a folded quote), the scroll height
-        // stays pinned to the old viewport and the size cache would skip the
-        // re-measure. The quote toggle's own callback does not run in Safari.
-        const resizeObserver = new ResizeObserver(() => applyHeight(true));
-        resizeObserver.observe(doc.body);
-        // Re-fit when the iframe itself changes width. Height-only changes are
-        // our own applyHeight writing back, so they're ignored - re-entering on
-        // those would spin the observer.
-        let lastFrameWidth = iframe.clientWidth;
-        frameSizeObserverRef.current?.disconnect();
-        const frameObserver = new ResizeObserver(() => {
-          if (iframe.contentDocument !== doc) return;
-          if (iframe.clientWidth === lastFrameWidth) return;
-          lastFrameWidth = iframe.clientWidth;
-          applyHeight(true);
-        });
-        frameObserver.observe(iframe);
-        frameSizeObserverRef.current = frameObserver;
-        applyHeight(true);
-        // The ResizeObserver only fires on body's border box; a content overflow
-        // that grows scrollHeight without resizing that box (e.g. a height:100%
-        // wrapper, or images that reflow the layout after onload) is otherwise
-        // missed and the iframe stays short. Re-measure on a fixed cadence over a
-        // short settle window, then stop — a self-clearing catch-all that does
-        // not depend on image load/error events firing (blocked images may fire
-        // neither). Cheap: ~12 scrollHeight reads, no early-stop heuristic to
-        // mis-trigger on a brief-stable-then-grow reflow.
-        const poll = window.setInterval(() => {
-          if (iframe.contentDocument !== doc) { window.clearInterval(poll); return; }
-          applyHeight();
-        }, 200);
-        window.setTimeout(() => window.clearInterval(poll), 2400);
-        setIframeReadyFor(latestSrcDocRef.current);
-
-        // Hide images that fail to load (dead/mixed-content/unreachable external
-        // URLs) rather than leaving the browser's broken-image placeholder and
-        // alt text, which read as stray label text in an otherwise image-only
-        // email (e.g. a blocked "logo" alt). Blocked images already carry a 1x1
-        // transparent pixel (naturalWidth 1) and display:none, so they're skipped.
-        const hideIfBroken = (img: HTMLImageElement) => {
-          if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
-            img.style.display = 'none';
-          }
-        };
-        doc.querySelectorAll('img').forEach((el) => {
-          const img = el as HTMLImageElement;
-          if (img.complete) {
-            hideIfBroken(img);
-          } else {
-            img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
-            img.addEventListener('load', () => hideIfBroken(img), { once: true });
-          }
-        });
-
-        // Second pass over the rendered iframe DOM (the hook above only sees
-        // DOMPurify's output); http(s) → new tab, other schemes left in place.
-        doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
-
-        // Plugin intercept: let plugins cancel or rewrite external links inside
-        // the email body before navigation happens. Bound on the iframe doc so
-        // it survives later DOM mutations.
-        const onLinkClick = async (ev: MouseEvent) => {
-          // A middle-click opens a link too, through the link check while one
-          // listens; other buttons are left alone.
-          if (ev.type === 'auxclick' && (ev.button !== 1 || !linkCheckActive())) return;
-          const targetEl = (ev.target as Element | null)?.closest?.('a[href], area[href]') as HTMLAnchorElement | HTMLAreaElement | null;
-          if (!targetEl) return;
-          const href = targetEl.getAttribute('href') || '';
-          if (!href || href.startsWith('#')) return;
-          if (/^mailto:/i.test(href)) {
-            const mention = mentionFromLink(targetEl as HTMLElement);
-            if (mention) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              // The link's box is in the iframe's coordinates.
-              const frame = iframe.getBoundingClientRect();
-              const box = targetEl.getBoundingClientRect();
-              setBodyMention({
-                email: mention.email,
-                anchor: { top: frame.top + box.top, bottom: frame.top + box.bottom, left: frame.left + box.left },
-              });
-              return;
-            }
-            // Write it here, like any other address in the app; the mail page
-            // asks onMailtoIntercept first. Not taken (no recipient, nobody
-            // listening): the browser's own handling stays.
-            if (requestInternalMailto(href)) {
-              ev.preventDefault();
-              ev.stopPropagation();
-            }
-            return;
-          }
-          ev.preventDefault();
-          ev.stopPropagation();
-          // A link at a cid: part now carries the blob: URL we minted for it.
-          // Blob URLs inherit our origin, so it goes through the same
-          // preview/download gate as an attachment chip rather than
-          // window.open() (GHSA-xvjh-v9c6-qcvc).
-          if (href.startsWith('blob:')) {
-            openCidLink(href);
-            return;
-          }
-          // Only web links and external protocol handlers may be opened;
-          // data:, unresolved cid: and relative paths would land inside our
-          // own origin.
-          if (!isOpenableLinkHref(href)) return;
-          const ctx: ExternalLinkContext = {
-            href,
-            target: targetEl.getAttribute('target') ?? undefined,
-            emailId: email?.id,
-            text: linkText(targetEl),
-          };
-          // A plugin returns false to stop the link or { href } to send it
-          // somewhere else (a web address only).
-          const plain = isPlainLinkClick(ev);
-          const target = await resolveExternalLink(ctx);
-          // A link to an admin inline app (a chat's permalink) opens that app
-          // in its pane, as its rail button does, at that address; with a
-          // modifier key, a new tab as before.
-          if (target) openCheckedLink(target, plain);
-        };
-        doc.addEventListener('click', onLinkClick, true);
-        doc.addEventListener('auxclick', onLinkClick, true);
-        // A press in the body closes a mention's card. The page never sees
-        // it: the focus is already inside the iframe, so there is no blur.
-        doc.addEventListener('mousedown', () => setBodyMention(null), true);
-        // "No downloads": the message's own pictures can't be saved or dragged out either.
-        blockMediaSaving(doc, () => downloadsOffRef.current);
-        // Selected text, for the side panel, the onTextSelectionChange hook
-        // and the right-click menu plugins may add entries to.
-        watchBodySelection(doc, iframe, {
-          emailId: email?.id,
-          onSelection: (text) => { if (iframe.contentDocument === doc) onBodySelection(text); },
-          onContextMenu: (point, text) => selectionMenu.openRef.current(point, { emailId: emailIdRef.current, text }),
-        });
-        // j, k, e and the other shortcuts keep working after a click into the body.
-        forwardFrameKeys(doc, iframe);
-
-      }
-    } catch {
-      // Cross-origin restrictions - iframe will still display content
-    }
-  }, [recolorDark, emailHasNativeDarkMode, effectiveEmailContent.externalBlocked, email?.id, t, openCidLink, onBodySelection, selectionMenu.openRef, setBodyMention]);
-
-  // Wire up the iframe as soon as its sandboxed document has parsed, rather than
-  // waiting for the iframe 'load' event. 'load' also waits on every subresource,
-  // so a single unreachable remote image (server accepts the TCP connection but
-  // never responds) stalls it for the browser's ~60s timeout - freezing the body
-  // at its placeholder height that entire time. The parsed DOM we need for
-  // height, links and dark-mode is ready long before images resolve. Poll the
-  // fresh document's readyState because a sandbox without allow-scripts can't
-  // postMessage a DOMContentLoaded signal out, and the onLoad handler is
-  // idempotent per document so it stays a harmless backstop.
-  useEffect(() => {
-    if (!iframeRef.current) return;
-    const readyPoll = window.setInterval(() => {
-      handleIframeLoad();
-      if (initializedDocRef.current) window.clearInterval(readyPoll);
-    }, 50);
-    // Safety stop: the 'load' backstop covers anything the poll somehow misses.
-    const stop = window.setTimeout(() => window.clearInterval(readyPoll), 15000);
-    return () => { window.clearInterval(readyPoll); window.clearTimeout(stop); };
-  }, [emailIframeSrcDoc, handleIframeLoad]);
 
   // Export email as .eml file; the row's menu exports the same way.
   const exportEmail = useEmailExport();
@@ -5878,15 +5597,24 @@ export function EmailViewer({
                 <div className="h-2 bg-muted/15 rounded w-3/4"></div>
               </div>
             ) : effectiveEmailContent.isHtml ? (
-              <iframe
-                ref={iframeRef}
+              <EmailBodyFrame
+                frameRef={iframeRef}
                 srcDoc={emailIframeSrcDoc}
-                sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                 title={frameTitle}
-                className="w-full border-0 block"
-                scrolling="no"
+                emailId={email?.id}
                 style={{ minHeight: '100px', colorScheme: emailColorScheme(recolorDark, emailHasNativeDarkMode) }}
-                onLoad={handleIframeLoad}
+                recolorDark={recolorDark}
+                ownDarkStyles={emailHasNativeDarkMode}
+                remoteContentAllowed={!effectiveEmailContent.externalBlocked}
+                reading={reading}
+                fit={fitBodyToWidth}
+                downloadsOffRef={downloadsOffRef}
+                selectionMenu={selectionMenu}
+                onCidLink={openCidLink}
+                onSelection={onBodySelection}
+                onMention={setBodyMention}
+                onReady={onFrameReady}
+                onHeight={onFrameHeight}
               />
             ) : (
               <div
