@@ -1,4 +1,4 @@
-import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
+import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText as htmlToPlainTextShared } from "@/lib/html-to-text";
 import { sanitizePluginBodyHtml } from "@/lib/email-sanitization";
 import { embedTemplateImages, substitutePlaceholders } from "@/lib/template-utils";
@@ -39,7 +39,7 @@ export async function templateContent(
   // Plugins may rewrite the template before it goes in (onTemplateRender).
   const rendered = await renderTemplateWithPlugins(template.id, {
     subject: filledSubject,
-    html: plainTextMode && !template.isHTML ? `<p>${escapeHtml(filledBody).replace(/\n/g, '<br>')}</p>` : bodyContent,
+    html: template.isHTML ? filledBody : `<p>${textToHtmlLines(filledBody)}</p>`,
     text: template.isHTML ? htmlToPlainText(filledBody) : filledBody,
   });
   if (rendered) {
