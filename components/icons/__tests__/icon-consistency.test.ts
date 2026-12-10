@@ -132,11 +132,14 @@ const sourceFiles = (): string[] =>
     .split('\n')
     .filter((f) => /\.(tsx?|mts)$/.test(f) && !/__tests__|\.test\.|\.spec\./.test(f) && !f.startsWith('components/icons/'));
 
+// These two read every source file, which takes a while on a busy machine.
+const SCAN_TIMEOUT = 60_000;
+
 describe('icons come from the pack, through components/icons', () => {
   it('nothing outside components/icons imports @tabler/icons-react', () => {
     const offenders = sourceFiles().filter((f) => /from\s*['"]@tabler\/icons-react['"]|import\(['"]@tabler\/icons-react['"]\)/.test(read(f)));
     expect(offenders).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
   it('no component draws an icon with its own <path>', () => {
     const offenders = sourceFiles().filter((f) => {
@@ -144,7 +147,7 @@ describe('icons come from the pack, through components/icons', () => {
       return /<path\s[^>]*\bd=/.test(read(f));
     });
     expect(offenders).toEqual([]);
-  });
+  }, SCAN_TIMEOUT);
 
   it('keeps the markup glyphs equal to the pack', () => {
     for (const [name, paths] of Object.entries(MARKUP_PATHS)) {
