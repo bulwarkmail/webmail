@@ -6945,28 +6945,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
             {/* Search Bar + Inline Advanced Filters. On phones this is not a
                 permanent second bar: the header carries a search field, and
-                tapping it presents this panel full-screen. Select-all and
-                refresh stay reachable there too, and long-press / pull-to-
-                refresh already cover them on the list itself. */}
+                tapping it presents this panel full-screen, as one row: back,
+                the field, the folder menu. Long-press and pull-to-refresh
+                cover select and refresh on the list itself. */}
             {(!isMobile || mobileSearchOpen) && (
             <div className={cn(
               "border-b border-border bg-background",
               isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
             )}>
-              {isMobile && mobileSearchOpen && (
-                <div className="h-14 px-2 flex items-center border-b border-border">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11"
-                    onClick={() => setMobileSearchOpen(false)}
-                    aria-label={t('sidebar.mobile.go_back')}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <span className="font-medium truncate">{t('sidebar.search_placeholder')}</span>
-                </div>
-              )}
               {mvShell ? (
                 <MvListToolbar
                   loadedCount={activeEmails.length}
@@ -6981,9 +6967,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   disabled={isScheduledView}
                 />
               ) : (
-              <div className="px-3 h-14 flex items-center">
+              <div className={cn("h-14 flex items-center", isMobile && mobileSearchOpen ? "px-1" : "px-3")}>
                 <div className="flex items-center gap-1 w-full">
-                  {/* Select / Select All toggle */}
+                  {isMobile && mobileSearchOpen ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-11 w-11 flex-shrink-0"
+                      onClick={() => setMobileSearchOpen(false)}
+                      aria-label={t('sidebar.mobile.go_back')}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                  ) : (
+                  /* Select / Select All toggle */
                   <ToolbarButton
                     onClick={() => {
                       // One click ticks every loaded row, a second clears
@@ -6999,6 +6996,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   >
                     {selectedEmailKeys.size > 0 ? <CheckSquare /> : <Square />}
                   </ToolbarButton>
+                  )}
                   <SearchBox
                     value={searchQuery}
                     onChange={setSearchQuery}
