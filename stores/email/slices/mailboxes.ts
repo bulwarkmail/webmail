@@ -1,7 +1,8 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
-import { Email, Mailbox, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import type { Email, Mailbox} from "@/lib/jmap/types";
+import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -23,7 +24,7 @@ import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import { cancelEmailSearch } from "@/stores/email/search-results";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** Writes `update` to the folder list of `browsed`, the login browsed when the action started, or of the active login. */
 function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Mailbox, set: StoreSet, get: StoreGet): void {

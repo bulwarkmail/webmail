@@ -1,6 +1,6 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
@@ -9,10 +9,11 @@ import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
-import { MoveFolderUnavailableError, SourceActionContext, inAccountFolder, isAggregateListView, listRowSource, moveFoldersFor, resolveActionClient, resolveActionMailboxes, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders } from "@/stores/email/routing";
+import type { SourceActionContext} from "@/stores/email/routing";
+import { MoveFolderUnavailableError, inAccountFolder, isAggregateListView, listRowSource, moveFoldersFor, resolveActionClient, resolveActionMailboxes, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders } from "@/stores/email/routing";
 import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
-import { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** A move or copy of messages into another account (crossAccountMoveEmails). */
 interface AccountTransfer {

@@ -1,6 +1,6 @@
 import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
 import { jmapIdOf } from "@/lib/unified-mailbox";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
@@ -9,7 +9,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { emailState } from "@/stores/email/store-handle";
-import { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
+import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
 
 /**
  * The client of `login`: its own, never another login's. The active login's

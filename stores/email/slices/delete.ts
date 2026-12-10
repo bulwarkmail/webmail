@@ -1,7 +1,7 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -10,10 +10,12 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
 import { TrashMailboxNotFoundError, bulkDeleteIsPermanent, findTrashMailbox, permanentlyDeleteSelection, viewedFolder } from "@/stores/email/deletes";
-import { SourceActionContext, inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
+import type { SourceActionContext} from "@/stores/email/routing";
+import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
-import { NOT_IN_LIST, SourceBatch, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { SourceBatch} from "@/stores/email/source-batches";
+import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'deleteEmail' | 'batchDelete'> {
   return {

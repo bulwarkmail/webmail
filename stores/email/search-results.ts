@@ -2,7 +2,7 @@ import { withSearchSnippets, type DeferredSnippetBatch } from "@/lib/search-snip
 import { provideSearchResults, type ProvidedSearchResult } from "@/lib/plugin-search-results";
 import { captureEmailListRequest } from "@/stores/email/list-requests";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
-import { EmailStore } from "@/stores/email/types";
+import type { EmailStore } from "@/stores/email/types";
 
 /**
  * Plugins' results for the search that is running (onProvideSearchResults).

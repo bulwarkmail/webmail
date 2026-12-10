@@ -1,6 +1,6 @@
 import type { BatchActionTarget } from "@/stores/email/types";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { Email } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -17,7 +17,7 @@ import { retainingCrossView, updateRetainedForView } from "@/stores/email/retain
 import { isAggregateListView, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
 import { setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
-import { EmailActionSource, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailActionSource, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** One request of a batch read-state change, and the rows it covers. */
 interface ReadWrite {

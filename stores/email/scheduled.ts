@@ -1,10 +1,10 @@
-import { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
+import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
+import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
 
 export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
 

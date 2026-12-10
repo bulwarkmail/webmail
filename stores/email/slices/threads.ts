@@ -1,6 +1,6 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { Email } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -15,7 +15,7 @@ import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { isAggregateListView, loginClient, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // Pending delayed "mark thread read" timers, by thread key. Collapsing the
 // thread, or opening a message outside it, cancels its timer.

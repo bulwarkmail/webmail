@@ -1,13 +1,13 @@
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
-import { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
+import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmail' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
   return {

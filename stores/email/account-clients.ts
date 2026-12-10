@@ -1,4 +1,4 @@
-import { Mailbox } from "@/lib/jmap/types";
+import type { Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { hiddenSharedMailIds } from "@/lib/shared-mail-visibility";

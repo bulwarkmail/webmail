@@ -1,6 +1,6 @@
 import type { EmailStore } from "@/stores/email/types";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";

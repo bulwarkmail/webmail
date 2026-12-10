@@ -1,5 +1,5 @@
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
-import { Email } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { orderKeywords } from "@/lib/message-list-order";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -10,7 +10,7 @@ import { folderListFilter, withDraftChanges } from "@/stores/email/folder-list";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
-import { StoreGet, StoreSet } from "@/stores/email/types";
+import type { StoreGet, StoreSet } from "@/stores/email/types";
 
 // Upper bound on the ids one Email/changes delta may report before the list
 // is re-queried instead: past this a first-page fetch is cheaper than

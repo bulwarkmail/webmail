@@ -1,6 +1,6 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -13,9 +13,10 @@ import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCount
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveViewAccountId } from "@/stores/email/routing";
 import { withoutRows } from "@/stores/email/row-patches";
-import { BatchFailure, SourceBatch, SourceStamped, groupBySource, isOneOfRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
+import type { BatchFailure, SourceBatch, SourceStamped} from "@/stores/email/source-batches";
+import { groupBySource, isOneOfRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
-import { CrossAccountMoveReceipt, EmailStore } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailStore } from "@/stores/email/types";
 
 /** A folder that messages of an aggregate list are moved to (resolveMoveDestination). */
 interface MoveDestination {

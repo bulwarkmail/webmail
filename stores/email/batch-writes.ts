@@ -1,6 +1,6 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
@@ -9,7 +9,7 @@ import { applyBatchMailboxCounterUpdate, movedCounts } from "@/stores/email/coun
 import { findRoleMailbox } from "@/stores/email/moves";
 import { isAggregateListView, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { StoreGet, StoreSet } from "@/stores/email/types";
+import type { StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
  * Mark every unread message matching `filter` read. The server-side bulk

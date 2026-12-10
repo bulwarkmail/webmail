@@ -5,7 +5,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { applyEmailDeltaNow, reportNewInboxMail } from "@/stores/email/delta-sync";
 import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 let emailDeltaQueue: Promise<void> = Promise.resolve();
 

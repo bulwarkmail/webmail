@@ -1,7 +1,7 @@
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -12,9 +12,10 @@ import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
 import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
-import { BatchFailure, batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
+import type { BatchFailure} from "@/stores/email/source-batches";
+import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
-import { BatchActionTarget } from "@/stores/email/types";
+import type { BatchActionTarget } from "@/stores/email/types";
 
 /**
  * Thrown by archive actions when no archive folder exists in the target

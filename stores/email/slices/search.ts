@@ -16,7 +16,7 @@ import { NO_SELECTION } from "@/stores/email/row-patches";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions, currentSearchScopeDefault, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
 import { cancelEmailSearch, forgetProvidedSearchResults, highlightWhenSnippetsArrive, startProvidedSearchResults } from "@/stores/email/search-results";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** A page of search results, from one account or several. */
 interface SearchPage {

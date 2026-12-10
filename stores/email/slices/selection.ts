@@ -1,9 +1,9 @@
-import { Email } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { NO_SELECTION } from "@/stores/email/row-patches";
-import { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** The row a key belongs to: the row it names, else the first row holding it. */
 function findListRow(rows: ListRow[], key: string): number {

@@ -1,11 +1,11 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { Email } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { emailState } from "@/stores/email/store-handle";
-import { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint } from "@/stores/email/types";
 
 /** The restore point a receipt's message had before it left its account. */
 export function receiptPoint(receipt: CrossAccountMoveReceipt, batches: EmailRestoreBatch[]): EmailRestorePoint | undefined {

@@ -1,7 +1,7 @@
 import type { HeldSendCounts } from "@/lib/held-send";
 import { useAuthStore } from "@/stores/auth-store";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'sendEmail' | 'sendRawEmail'> {
   return {

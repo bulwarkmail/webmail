@@ -43,7 +43,7 @@ export interface PopoutSentNotice {
   queued?: boolean;
   filingError?: boolean;
   rejectedRecipients?: string;
-  /** stores/email-store.ts PendingUndoSend. */
+  /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
     submissionId: string;
     emailId?: string;
@@ -65,7 +65,7 @@ export interface PopoutSentNotice {
  */
 export interface PopoutMovedNotice {
   kind: 'archive' | 'delete' | 'move';
-  /** Where the messages were (stores/email-store.ts EmailRestoreBatch), by login instead of client. */
+  /** Where the messages were (stores/email/types.ts EmailRestoreBatch), by login instead of client. */
   batches: Array<{ login: string | null; accountId?: string; points: EmailRestorePoint[] }>;
 }
 

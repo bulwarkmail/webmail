@@ -3,7 +3,7 @@ import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
@@ -11,7 +11,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { beginEmailListRequest } from "@/stores/email/list-requests";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { cancelEmailSearch } from "@/stores/email/search-results";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { projectUnifiedCounts } from "@/stores/email/unified-projection";
 
 export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'fetchUnifiedEmails' | 'loadMoreUnifiedEmails' | 'refreshUnifiedCounts' | 'emptyUnifiedMailbox' | 'fetchCrossView' | 'refreshCrossCounts' | 'exitUnifiedView'> {

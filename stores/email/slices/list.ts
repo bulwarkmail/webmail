@@ -1,10 +1,10 @@
-import type { Mailbox } from "@/lib/jmap/types";
+import type { Mailbox , Email} from "@/lib/jmap/types";
 import type { SortLevel } from "@/lib/message-list-order";
 import type { FolderList } from "@/lib/folder-list-cache";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import type { StoreApi } from "zustand";
-import { Email, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
@@ -27,7 +27,7 @@ import { resolveActionClient, resolveActionMailboxes, resolveEmailBlobContext } 
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { cancelEmailSearch } from "@/stores/email/search-results";
-import { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // List requests can finish after navigation. Never apply an old folder/tag
 // response (or error) to the view the user has since selected.

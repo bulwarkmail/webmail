@@ -1,6 +1,6 @@
-import { StateChange } from "@/lib/jmap/types";
+import type { StateChange } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { EmailStore } from "@/stores/email/types";
+import type { EmailStore } from "@/stores/email/types";
 
 // ---------------------------------------------------------------------------
 // In-flight refresh coalescing

@@ -1,5 +1,5 @@
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
-import { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isMailboxMuted } from "@/lib/notification-mutes";
@@ -20,7 +20,7 @@ import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirs
 import { resolveActionClient, resolveActionMailboxes, viewedClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { emailState } from "@/stores/email/store-handle";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
  * The list row an email is shown in: its thread, or the email itself when the

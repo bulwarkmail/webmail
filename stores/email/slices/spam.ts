@@ -11,7 +11,7 @@ import { applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters"
 import { captureViewToken } from "@/stores/email/list-requests";
 import { isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
-import { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsSpam' | 'undoSpam' | 'batchMarkAsSpam' | 'batchUndoSpam'> {
   return {
