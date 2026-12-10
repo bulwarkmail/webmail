@@ -8009,13 +8009,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], usingCapabilities(SIEVE_CAPABILITY));
 
-    const [methodName, result] = answerAt(response) ?? [];
-    if (methodName === "error") {
-      throw new Error(result?.description || "Failed to activate sieve script");
-    }
-    if (methodName !== "SieveScript/set") {
-      throw new Error("Failed to activate sieve script");
-    }
+    requireResult(response, "SieveScript/set", "Failed to activate sieve script");
   }
 
   async deactivateSieveScript(accountId?: string): Promise<void> {
@@ -8029,13 +8023,7 @@ export class JMAPClient implements IJMAPClient {
       }, "0"]
     ], usingCapabilities(SIEVE_CAPABILITY));
 
-    const [methodName, result] = answerAt(response) ?? [];
-    if (methodName === "error") {
-      throw new Error(result?.description || "Failed to deactivate sieve script");
-    }
-    if (methodName !== "SieveScript/set") {
-      throw new Error("Failed to deactivate sieve script");
-    }
+    requireResult(response, "SieveScript/set", "Failed to deactivate sieve script");
   }
 
   async validateSieveScript(content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
@@ -8494,10 +8482,7 @@ export class JMAPClient implements IJMAPClient {
     const response = await this.request([
       ["ParticipantIdentity/set", { accountId, onSuccessSetIsDefault: id }, "0"],
     ], this.calendarUsing());
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "ParticipantIdentity/set") {
-      throw new Error((result as { description?: string })?.description || "Failed to set the default participant identity");
-    }
+    requireResult(response, "ParticipantIdentity/set", "Failed to set the default participant identity");
   }
 
   // ── Principal/getAvailability (free/busy) ──────────────────────
@@ -8841,6 +8826,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.calendarUsing());
 
+    const refused = methodErrorOf(answerAt(response));
+    if (refused) throw new Error(refused.description || "Failed to update calendar share");
     const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[calendarId]) {
       const err = result.notUpdated[calendarId];
@@ -8869,6 +8856,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.contactUsing());
 
+    const refused = methodErrorOf(answerAt(response));
+    if (refused) throw new Error(refused.description || "Failed to update address book share");
     const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[addressBookId]) {
       const err = result.notUpdated[addressBookId];
@@ -11435,6 +11424,8 @@ export class JMAPClient implements IJMAPClient {
       }, "0"],
     ], this.fileUsing());
 
+    const refused = methodErrorOf(answerAt(response));
+    if (refused) throw new Error(refused.description || "Failed to update file share");
     const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[rawId]) {
       const err = result.notUpdated[rawId];

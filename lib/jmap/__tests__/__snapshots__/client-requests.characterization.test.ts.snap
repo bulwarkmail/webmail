@@ -6760,7 +6760,7 @@ exports[`JMAPClient requests, server mode error > setAddressBookShare 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Server did not confirm the share update",
+      "message": "AddressBook/set refused",
       "name": "Error",
     },
   },
@@ -6841,7 +6841,7 @@ exports[`JMAPClient requests, server mode error > setCalendarShare 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Server did not confirm the share update",
+      "message": "Calendar/set refused",
       "name": "Error",
     },
   },
@@ -6963,7 +6963,7 @@ exports[`JMAPClient requests, server mode error > setFileNodeShare 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Server did not confirm the share update",
+      "message": "FileNode/set refused",
       "name": "Error",
     },
   },
