@@ -593,9 +593,11 @@ function EmailCard({
           <PluginSlot name="email-footer" className="w-full" extraProps={plugin.idProps} />
 
           {/* Action Buttons; plugin reader actions behind a "more" button, as
-              in the single reader's More panel on phones. Long names (Arabic
-              "Reply all") wrap to a second line instead of being cut. */}
-          <div className="px-4 pb-4 flex flex-wrap gap-2" data-conversation-message-actions="" data-plugin-list-avoid="">
+              in the single reader's More panel on phones. One row of equal
+              buttons; where it is narrow (a phone, German "Allen antworten")
+              each puts its icon over its name instead of wrapping Forward
+              onto a line of its own. */}
+          <div className="@container/actions px-4 pb-4 flex flex-wrap gap-2" data-conversation-message-actions="" data-plugin-list-avoid="">
             {onEditDraft && (
               <Button
                 variant="outline"
@@ -604,9 +606,9 @@ function EmailCard({
                   e.stopPropagation();
                   onEditDraft();
                 }}
-                className="flex-auto px-2 whitespace-nowrap"
+                className={MESSAGE_ACTION_CLASS}
               >
-                <Pencil className="w-4 h-4 me-1.5 shrink-0" />
+                <Pencil className={MESSAGE_ACTION_ICON_CLASS} />
                 {t("email_viewer.edit_draft")}
               </Button>
             )}
@@ -618,9 +620,9 @@ function EmailCard({
                   e.stopPropagation();
                   onDiscardDraft();
                 }}
-                className="flex-auto px-2 whitespace-nowrap"
+                className={MESSAGE_ACTION_CLASS}
               >
-                <Trash2 className="w-4 h-4 me-1.5 shrink-0" />
+                <Trash2 className={MESSAGE_ACTION_ICON_CLASS} />
                 {t("email_composer.discard")}
               </Button>
             )}
@@ -632,9 +634,9 @@ function EmailCard({
                   e.stopPropagation();
                   onReply();
                 }}
-                className="flex-auto px-2 whitespace-nowrap"
+                className={MESSAGE_ACTION_CLASS}
               >
-                <Reply className="w-4 h-4 me-1.5 shrink-0" />
+                <Reply className={MESSAGE_ACTION_ICON_CLASS} />
                 {t("email_viewer.reply")}
               </Button>
             )}
@@ -646,9 +648,9 @@ function EmailCard({
                   e.stopPropagation();
                   onReplyAll();
                 }}
-                className="flex-auto px-2 whitespace-nowrap"
+                className={MESSAGE_ACTION_CLASS}
               >
-                <ReplyAll className="w-4 h-4 me-1.5 shrink-0" />
+                <ReplyAll className={MESSAGE_ACTION_ICON_CLASS} />
                 {t("email_viewer.reply_all")}
               </Button>
             )}
@@ -660,9 +662,9 @@ function EmailCard({
                   e.stopPropagation();
                   onForward();
                 }}
-                className="flex-auto px-2 whitespace-nowrap"
+                className={MESSAGE_ACTION_CLASS}
               >
-                <Forward className="w-4 h-4 me-1.5 shrink-0" />
+                <Forward className={MESSAGE_ACTION_ICON_CLASS} />
                 {t("email_viewer.forward")}
               </Button>
             )}
@@ -671,7 +673,7 @@ function EmailCard({
               email={email}
               blobSource={blobSource}
               onPrint={onPrint}
-              className="w-auto h-8 px-2 flex-shrink-0 rounded-md border border-border"
+              className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
               renderExtraActions={readerActions.length > 0 ? (closeMenu) => (
                 <PluginActions
@@ -690,6 +692,10 @@ function EmailCard({
     </div>
   );
 }
+
+/** A conversation message's Reply, Reply all, Forward (and draft) buttons. */
+const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-[0.6875rem] @max-md/actions:whitespace-normal @max-md/actions:text-center";
+const MESSAGE_ACTION_ICON_CLASS = "w-4 h-4 me-1.5 shrink-0 @max-md/actions:me-0";
 
 interface ConversationEmailBodyProps {
   email: Email;
