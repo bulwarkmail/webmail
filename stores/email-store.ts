@@ -49,7 +49,7 @@ import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
-import { applyMailboxCounterUpdate, movedCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
   openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached, type UnreadSection,
@@ -2930,7 +2930,7 @@ async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<bo
     // Attribute undecorated rows to their captured login even if another login is now active.
     const counterRows = groups.flatMap(g => g.messages.filter(e => g.confirmed.has(e.id))
       .map(e => ({ ...e, sourceClientAccountId: g.login ?? undefined })));
-    set(state => applyBatchMailboxCounterUpdate(state, counterRows, applyDeleteCounters));
+    set(state => applyBatchMailboxCounterUpdate(state, counterRows, countOut));
   }
   reconcileList(true);
   if (confirmed.length > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });
@@ -3130,11 +3130,11 @@ async function moveRowsToMailbox(rows: Email[], destination: MoveDestination, pa
   const movedKeys = new Set(moved.map(sourceRowKey));
   const unread = moved.filter((email) => !email.keywords?.$seen).length;
   const arrive = (mailbox: Mailbox) => (mailbox.id === destination.storeId
-    ? { ...mailbox, totalEmails: mailbox.totalEmails + moved.length, unreadEmails: mailbox.unreadEmails + unread }
+    ? shiftCounts(mailbox, { total: moved.length, unread })
     : mailbox);
   useEmailStore.setState((state) => {
     // Out of each message's own account list, into the folder's login's list.
-    const patch = applyBatchMailboxCounterUpdate(state, moved, applyMoveOutCounters);
+    const patch = applyBatchMailboxCounterUpdate(state, moved, countOut);
     const activeId = useAuthStore.getState().activeAccountId;
     if (!destination.localAccountId || destination.localAccountId === activeId) {
       patch.mailboxes = patch.mailboxes.map(arrive);
@@ -3424,36 +3424,6 @@ export function captureListedMove(
   };
 }
 
-// Batch variant of applyMailboxCounterUpdate: a set of emails may span accounts,
-// so group them by the list that holds them and run `mapMailbox` per list using
-// only that group's emails. Each account's counters are adjusted in its own list
-// (active account → `mailboxes`, others → `accountMailboxes[sourceClientAccountId]`),
-// avoiding cross-account id collisions. (#281)
-function applyBatchMailboxCounterUpdate(
-  state: { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> },
-  emails: Array<{ sourceClientAccountId?: string }>,
-  mapMailbox: (mb: Mailbox, emailsForList: Array<{ sourceClientAccountId?: string }>) => Mailbox,
-): { mailboxes: Mailbox[]; accountMailboxes: Record<string, Mailbox[]> } {
-  const activeId = useAuthStore.getState().activeAccountId;
-  const ACTIVE = '__active__';
-  const groups = new Map<string, Array<{ sourceClientAccountId?: string }>>();
-  for (const e of emails) {
-    const k = e.sourceClientAccountId && e.sourceClientAccountId !== activeId ? e.sourceClientAccountId : ACTIVE;
-    const g = groups.get(k);
-    if (g) g.push(e); else groups.set(k, [e]);
-  }
-  let mailboxes = state.mailboxes;
-  const accountMailboxes = { ...state.accountMailboxes };
-  for (const [k, es] of groups) {
-    if (k === ACTIVE) {
-      mailboxes = mailboxes.map((mb) => mapMailbox(mb, es));
-    } else if (accountMailboxes[k]) {
-      accountMailboxes[k] = accountMailboxes[k].map((mb) => mapMailbox(mb, es));
-    }
-  }
-  return { mailboxes, accountMailboxes };
-}
-
 /**
  * The folder with `role` in one account's mailbox list. `accountId` scopes it
  * to a shared/group owner; without it, own folders only. Own folders may or
@@ -3562,25 +3532,8 @@ async function runBatchSpamAction(
     const moved = targets.filter(e => destinationByKey.has(emailKeyFor(e)));
     set(s => {
       // Counters change in the email's own account list (#281).
-      const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) => {
-        let dTotal = 0;
-        let dUnread = 0;
-        for (const e of group as Email[]) {
-          if (emailInMailbox(e, mb)) {
-            dTotal--;
-            if (!e.keywords?.$seen) dUnread--;
-          }
-          if (destinationByKey.get(emailKeyFor(e)) === mb.id) {
-            dTotal++;
-            if (arrivesUnread(e)) dUnread++;
-          }
-        }
-        return dTotal === 0 && dUnread === 0 ? mb : {
-          ...mb,
-          totalEmails: Math.max(0, mb.totalEmails + dTotal),
-          unreadEmails: Math.max(0, mb.unreadEmails + dUnread),
-        };
-      });
+      const patch = applyBatchMailboxCounterUpdate(s, moved, (mb, group) =>
+        movedCounts(group, e => destinationByKey.get(emailKeyFor(e)), arrivesUnread)(mb));
       const isMoved = (e: Email) => destinationByKey.has(emailKeyFor(e));
       return {
         emails: s.emails.filter(e => !isMoved(e)),
@@ -3628,52 +3581,6 @@ function applyTagCountReadDelta(
     }
   }
   return next ?? tagCounts;
-}
-
-// Per-mailbox counter map (for applyBatchMailboxCounterUpdate) for removing a
-// group of emails from a folder: decrement total (and unread for unseen) for
-// each group email that lives in the mailbox.
-function applyDeleteCounters(
-  mailbox: Mailbox,
-  group: Array<{ sourceClientAccountId?: string }>,
-): Mailbox {
-  let dTotal = 0;
-  let dUnread = 0;
-  for (const email of group as Email[]) {
-    if (emailInMailbox(email, mailbox)) {
-      dTotal--;
-      if (!email.keywords?.$seen) dUnread--;
-    }
-  }
-  return dTotal === 0 && dUnread === 0 ? mailbox : {
-    ...mailbox,
-    totalEmails: Math.max(0, mailbox.totalEmails + dTotal),
-    unreadEmails: Math.max(0, mailbox.unreadEmails + dUnread),
-    totalThreads: Math.max(0, mailbox.totalThreads + dTotal),
-    unreadThreads: Math.max(0, mailbox.unreadThreads + dUnread),
-  };
-}
-
-// Per-mailbox counter map (for applyBatchMailboxCounterUpdate) for moving a
-// group of emails out of their folders: message counts only, like the
-// destination's gain.
-function applyMoveOutCounters(
-  mailbox: Mailbox,
-  group: Array<{ sourceClientAccountId?: string }>,
-): Mailbox {
-  let dTotal = 0;
-  let dUnread = 0;
-  for (const email of group as Email[]) {
-    if (emailInMailbox(email, mailbox)) {
-      dTotal--;
-      if (!email.keywords?.$seen) dUnread--;
-    }
-  }
-  return dTotal === 0 && dUnread === 0 ? mailbox : {
-    ...mailbox,
-    totalEmails: Math.max(0, mailbox.totalEmails + dTotal),
-    unreadEmails: Math.max(0, mailbox.unreadEmails + dUnread),
-  };
 }
 
 // ─── Unified-badge live projection ────────────────────────────────────────────
@@ -5564,10 +5471,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       set((state) => {
         // Decrement source folders per the email's own account list (#281).
-        const patch = applyBatchMailboxCounterUpdate(state, affected, applyMoveOutCounters);
+        const patch = applyBatchMailboxCounterUpdate(state, affected, countOut);
         // The destination folder (picked from the active/viewing list) gains them.
         patch.mailboxes = patch.mailboxes.map(mb => mb.id === destinationMailboxId
-          ? { ...mb, totalEmails: mb.totalEmails + movedCount, unreadEmails: mb.unreadEmails + unreadDelta }
+          ? shiftCounts(mb, { total: movedCount, unread: unreadDelta })
           : mb);
         return {
           emails: state.emails.filter(e => !idSet.has(e.id)),
@@ -7049,7 +6956,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         if (movedKeys.size < selectedEmails.length) {
           const deletedEmails = selectedEmails.filter(e => movedKeys.has(emailKeyFor(e)));
           const remainingEmails = emails.filter(e => !movedKeys.has(emailKeyFor(e)));
-          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, applyDeleteCounters);
+          const mailboxPatch = applyBatchMailboxCounterUpdate(get(), deletedEmails, countOut);
           set({
             emails: remainingEmails,
             ...mailboxPatch,
@@ -7068,7 +6975,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Update mailbox counters per the email's own account list (#281). The
       // selection's rows include the members of expanded threads.
-      const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, applyDeleteCounters);
+      const mailboxPatch = applyBatchMailboxCounterUpdate(get(), selectedEmails, countOut);
 
       set({
         emails: remainingEmails,

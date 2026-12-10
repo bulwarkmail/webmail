@@ -58,6 +58,11 @@ export function movedCounts<T extends Pick<Email, 'mailboxIds' | 'sourceAccountI
   };
 }
 
+/** Counters for messages that leave their folders for none of them (a batch delete or move out). */
+export function countOut<T extends Pick<Email, 'mailboxIds' | 'sourceAccountId' | 'keywords'>>(mailbox: Mailbox, group: readonly T[]): Mailbox {
+  return movedCounts(group, () => null)(mailbox);
+}
+
 /**
  * Counters for messages whose read state changed to `read`: each folder that
  * holds one gains or loses an unread message and conversation.

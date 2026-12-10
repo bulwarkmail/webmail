@@ -3,6 +3,7 @@ import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { emailKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -86,5 +87,23 @@ describe('a message already in the destination folder', () => {
     await useEmailStore.getState().moveToMailbox(client, 'e1', 'work');
     expect(counters('inbox')).toEqual([2, 1, 2, 1]);
     expect(counters('work')).toEqual([1, 1, 1, 1]);
+  });
+});
+
+describe('conversation counts', () => {
+  it('a batch move counts the conversations out of the folder and into the destination', async () => {
+    show([row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')]);
+    await useEmailStore.getState().moveEmailsToMailbox(client, ['e1', 'e2'], 'work');
+    expect(counters('inbox')).toEqual([1, 1, 1, 1]);
+    expect(counters('work')).toEqual([3, 2, 3, 2]);
+  });
+
+  it('batch spam counts the conversations out of the folder and into Junk', async () => {
+    const rows = [row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')];
+    show(rows);
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0]), emailKeyFor(rows[1])]) });
+    await useEmailStore.getState().batchMarkAsSpam(client, ['e1', 'e2']);
+    expect(counters('inbox')).toEqual([1, 1, 1, 1]);
+    expect(counters('junk')).toEqual([6, 1, 6, 1]);
   });
 });
