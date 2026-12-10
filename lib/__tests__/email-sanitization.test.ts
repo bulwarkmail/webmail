@@ -1069,3 +1069,25 @@ describe('isOpenableLinkHref (message-body click -> window.open gate, GHSA-xvjh-
     expect(isOpenableLinkHref(' 	tel:123')).toBe(true);
   });
 });
+
+// ftp: and other non-web schemes in resource attributes passed the blocking
+// walk; only the frame's CSP stopped them (review O4).
+describe('resources under a non-web scheme', () => {
+  it('count as external, inline and local ones still do not', () => {
+    for (const url of ['ftp://evil.test/f.gif', 'FTP://evil.test/f.gif', ' gopher://evil.test/x', 'ws://evil.test/x']) {
+      expect(isExternalResourceUrl(url), url).toBe(true);
+    }
+    for (const url of ['data:image/png;base64,AAAA', 'blob:http://localhost/abc', 'cid:part@x', '/relative.png', 'logo.png']) {
+      expect(isExternalResourceUrl(url), url).toBe(false);
+    }
+  });
+
+  it('are blocked by the sanitizing pass itself while remote content is off', () => {
+    const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(
+      '<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>',
+      true,
+    );
+    expect(blockedExternalContent).toBe(true);
+    expect(html).not.toMatch(/\s(src|background|style)="[^"]*ftp:/i);
+  });
+});

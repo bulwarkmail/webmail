@@ -28,8 +28,9 @@ export const TRANSPARENT_BLOCKED_PIXEL =
  * anywhere in the string and trims leading/trailing C0-control + space before
  * resolving, so `"\n\nhttps://t"` and `"h\ttps://t"` are both external even
  * though they don't literally start with "https://" (the `imgNewlineSrc`
- * tracking bypass). Protocol-relative `//host` is external too. data:, blob:,
- * and cid: are inline/local and never count as external.
+ * tracking bypass). Protocol-relative `//host` is external too, and so is
+ * every other scheme (ftp:, ...), which otherwise only the CSP would stop.
+ * data:, blob:, and cid: are inline/local and never count as external.
  *
  * The parser also reads `\` as `/` in http(s) URLs and needs no slashes
  * after the scheme, so `/\host`, `https:\\host` and `https:host` all load
@@ -41,7 +42,8 @@ export function isExternalResourceUrl(value: string | null | undefined): boolean
   // ignores (leading/trailing trim plus tab/newline/CR removed anywhere).
   // eslint-disable-next-line no-control-regex
   const normalized = value.replace(/[\u0000-\u0020]+/g, '').replace(/\\/g, '/');
-  return /^(?:https?:|\/\/)/i.test(normalized);
+  if (/^(?:https?:|\/\/)/i.test(normalized)) return true;
+  return /^[a-z][a-z0-9+.-]*:/i.test(normalized) && !/^(?:data|blob|cid):/i.test(normalized);
 }
 
 /**
