@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { idsFromSelectionKeys, quotaToView } from "@/lib/plugin-mail-hooks";
@@ -109,5 +110,14 @@ useSettingsStore.subscribe((settings, prevSettings) => {
 });
 
 followShownFolderList(useEmailStore);
+
+// Signing out keeps nothing of the session, also what an account switch
+// keeps: the unified scope holds every login's client, the per-login folder
+// lists and the Undo send are that session's. The view token only grows, so
+// a fetch started before cannot take the next session's view for its own.
+useAuthStore.subscribe((auth, prev) => {
+  if (!prev.isAuthenticated || auth.isAuthenticated) return;
+  useEmailStore.setState({ ...initialEmailState(), viewToken: useEmailStore.getState().viewToken });
+});
 
 if (typeof window !== 'undefined') bootEmailSnapshot(useEmailStore);

@@ -7,6 +7,7 @@ import {
   evictAll,
 } from '@/lib/account-state-manager';
 import { useEmailStore } from '@/stores/email-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useFilterStore } from '@/stores/filter-store';
@@ -213,6 +214,32 @@ describe('clearAllStores and a search still running', () => {
     clearAllStores();
     expect(search.signal.aborted).toBe(true);
     expect(useEmailStore.getState().searchAbortController).toBeNull();
+  });
+});
+
+describe('signing out', () => {
+  it('keeps nothing of the session, also what an account switch keeps', () => {
+    useAuthStore.setState({ isAuthenticated: true } as never);
+    useEmailStore.setState({
+      unifiedScope: [{ accountId: 'login-a', clientAccountId: 'login-a', mailboxes: [] }] as never,
+      unifiedCounts: [{ role: 'inbox', unreadEmails: 3, totalEmails: 9 }] as never,
+      crossUnreadCount: 4,
+      accountMailboxes: { 'login-b': [makeMailbox({ id: 'b-in' })] },
+      pendingUndoSend: { submissionId: 's1', sendAt: '2026-12-11T10:00:00Z', isSmime: false },
+      viewToken: 7,
+    });
+
+    useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null } as never);
+    clearAllStores();
+
+    const s = useEmailStore.getState();
+    expect(s.unifiedScope).toEqual([]);
+    expect(s.unifiedCounts).toEqual([]);
+    expect(s.crossUnreadCount).toBe(0);
+    expect(s.accountMailboxes).toEqual({});
+    expect(s.pendingUndoSend).toBeNull();
+    // The token only grows.
+    expect(s.viewToken).toBe(7);
   });
 });
 
