@@ -3,6 +3,7 @@
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { BookUser, Building2, User, Users, Plus, Share2, Book, BookPlus, ChevronRight, ChevronDown, UserPlus, UsersRound, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical } from "@/components/icons";
+import { accountDisplayLabel } from "@/lib/account-utils";
 import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
@@ -205,7 +206,7 @@ export function ContactsSidebar({
       const acct = localAccounts.find(a => a.id === activeLocalAccountId);
       ordered.push({
         key: activeLocalAccountId,
-        label: acct?.label || acct?.email || acct?.username || activeLocalAccountId,
+        label: (acct && accountDisplayLabel(acct)) || activeLocalAccountId,
         split: splitAccountBooks(byAccount.get(activeLocalAccountId)!),
       });
       byAccount.delete(activeLocalAccountId);
@@ -214,7 +215,7 @@ export function ContactsSidebar({
       if (!byAccount.has(acct.id)) continue;
       ordered.push({
         key: acct.id,
-        label: acct.label || acct.email || acct.username,
+        label: accountDisplayLabel(acct),
         split: splitAccountBooks(byAccount.get(acct.id)!),
       });
       byAccount.delete(acct.id);

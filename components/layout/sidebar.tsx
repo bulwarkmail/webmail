@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { memo, createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Fragment, ReactNode } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
@@ -3145,7 +3146,7 @@ function SidebarImpl({
             return (
               <div key={account.id} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
                 <SidebarSectionHeader
-                  label={toUnicodeEmail(account.label || account.email || account.username)}
+                  label={toUnicodeEmail(accountDisplayLabel(account))}
                   expanded={expanded}
                   onToggle={() => toggleAccountGroup(account.id)}
                   onSettings={isActive ? openFolderSettings : undefined}

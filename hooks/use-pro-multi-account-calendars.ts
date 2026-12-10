@@ -7,6 +7,7 @@ import { useCalendarStore, type CalendarAccountClient } from "@/stores/calendar-
 import { useTaskStore } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { connectedAccountClients } from "@/lib/connected-account-clients";
 
 /**
  * Aggregate calendars from every connected account so the calendar sidebar
@@ -30,19 +31,12 @@ export function useProMultiAccountCalendars(start: string | null, end: string | 
   const fetchAllAccountsCalendars = useCalendarStore((s) => s.fetchAllAccountsCalendars);
   const fetchAllAccountsEvents = useCalendarStore((s) => s.fetchAllAccountsEvents);
 
-  const connected = useMemo(() => {
-    const getClientForAccount = useAuthStore.getState().getClientForAccount;
-    const pairs: CalendarAccountClient[] = [];
-    for (const account of accounts) {
-      if (!account.isConnected) continue;
-      const client = getClientForAccount(account.id);
-      if (!client || !client.supportsCalendars()) continue;
-      pairs.push({ localAccountId: account.id, client });
-    }
-    return pairs;
+  const connected = useMemo(
+    () => connectedAccountClients(accounts, (client) => client.supportsCalendars()),
     // accounts identity changes whenever the connected set or login states
     // change, so this is the only dependency we need.
-  }, [accounts]);
+    [accounts],
+  );
 
   const enabled = proInterface || isEmbedded || connected.length > 1;
   const accountClients = useMemo(() => (enabled ? connected : []), [enabled, connected]);
