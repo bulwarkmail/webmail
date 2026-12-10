@@ -1,6 +1,7 @@
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { Email, Mailbox } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailInMailbox } from "@/lib/move-targets";
@@ -12,6 +13,64 @@ import { captureViewToken } from "@/stores/email/list-requests";
 import { isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+/**
+ * Where "not spam" puts a message back, and through which login and account.
+ * Right after "spam" the undo record names the folder it came from and its
+ * login (#281); it is used up here. Otherwise (the button or menu, no record)
+ * the Inbox of the message's own account: in aggregate views (All Junk) the
+ * message's own login and account, so shared and group messages go back to
+ * their Inbox through their client; else the account of the folder on screen.
+ */
+function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, emailKey: string | undefined, isTarget: (email: Email) => boolean, selectedMailbox: string, mailboxes: Mailbox[]): { undoClient: IJMAPClient; targetMailboxId: string; accountId: string | undefined } {
+  let undoClient: IJMAPClient = resolveActionClient(client);
+  const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
+  if (cachedData) {
+    if (cachedData.sourceClientAccountId) undoClient = stampedClient(cachedData.sourceClientAccountId);
+    get().spamUndoCache.delete(emailKey ?? emailId);
+    return { undoClient, targetMailboxId: cachedData.originalMailboxId, accountId: cachedData.accountId };
+  }
+
+  const listEmail = get().emails.find(isTarget);
+  let accountId: string | undefined;
+  let inboxMailboxes = mailboxes;
+  if (listEmail?.sourceClientAccountId && listEmail?.sourceAccountId) {
+    undoClient = stampedClient(listEmail.sourceClientAccountId);
+    accountId = listEmail.sourceAccountId;
+    inboxMailboxes = sourceMailboxes(get(), listEmail.sourceClientAccountId, listEmail.sourceAccountId);
+  } else {
+    accountId = mailboxes.find(m => m.id === selectedMailbox)?.accountId;
+  }
+  const inboxMailbox = inboxMailboxes.find(m =>
+    m.role === 'inbox' &&
+    (accountId ? m.accountId === accountId : !m.accountId)
+  );
+  if (!inboxMailbox) {
+    throw new Error('Inbox not found');
+  }
+  return { undoClient, targetMailboxId: jmapIdOf(inboxMailbox), accountId };
+}
+
+/**
+ * Reloads the list the user is looking at: the cross view, the unified folder
+ * or `selectedMailbox`. Left while the account list loads, it skips the fetch
+ * rather than re-enter the view.
+ */
+async function refreshShownList(get: StoreGet, client: IJMAPClient, selectedMailbox: string): Promise<void> {
+  if (get().isUnifiedView && get().crossView) {
+    const isSameView = captureViewToken();
+    const view = get().crossView!;
+    const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
+    if (isSameView()) await get().fetchCrossView(accounts, view);
+  } else if (get().isUnifiedView && get().unifiedRole) {
+    const isSameView = captureViewToken();
+    const role = get().unifiedRole!;
+    const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
+    if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
+  } else {
+    await get().fetchEmails(client, selectedMailbox);
+  }
+}
 
 export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsSpam' | 'undoSpam' | 'batchMarkAsSpam' | 'batchUndoSpam'> {
   return {
@@ -99,51 +158,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const { selectedMailbox } = get();
       const mailboxes = resolveActionMailboxes();
 
-      // Try cache first (preserves exact original mailbox for toast undo)
-      const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
-
-      let targetMailboxId: string;
-      let accountId: string | undefined;
-      // In unified view the cache records the email's owning account so the undo
-      // is routed to that account's client, not the active one. (#281)
-      let undoClient: IJMAPClient = resolveActionClient(client);
-
-      if (cachedData) {
-        // Use cached original mailbox (more accurate for immediate undo)
-        targetMailboxId = cachedData.originalMailboxId;
-        accountId = cachedData.accountId;
-        if (cachedData.sourceClientAccountId) {
-          undoClient = stampedClient(cachedData.sourceClientAccountId);
-        }
-        get().spamUndoCache.delete(emailKey ?? emailId);
-      } else {
-        // Generic "not spam" (button/menu, no undo cache). In aggregate views
-        // (e.g. "All Junk") route to the email's own account so shared/group
-        // messages move back to *their* inbox via *their* client, not the active
-        // account's. (#281)
-        const listEmail = get().emails.find(isTarget);
-        let inboxMailboxes = mailboxes;
-        if (listEmail?.sourceClientAccountId && listEmail?.sourceAccountId) {
-          undoClient = stampedClient(listEmail.sourceClientAccountId);
-          accountId = listEmail.sourceAccountId;
-          inboxMailboxes = sourceMailboxes(get(), listEmail.sourceClientAccountId, listEmail.sourceAccountId);
-        } else {
-          const currentMailbox = mailboxes.find(m => m.id === selectedMailbox);
-          accountId = currentMailbox?.accountId;
-        }
-
-        // Find inbox in same account
-        const inboxMailbox = inboxMailboxes.find(m =>
-          m.role === 'inbox' &&
-          (accountId ? m.accountId === accountId : !m.accountId)
-        );
-
-        if (!inboxMailbox) {
-          throw new Error('Inbox not found');
-        }
-
-        targetMailboxId = jmapIdOf(inboxMailbox);
-      }
+      const { undoClient, targetMailboxId, accountId } = spamRestoreTarget(get, client, emailId, emailKey, isTarget, selectedMailbox, mailboxes);
 
       try {
         if (options?.clearKeywords?.length) await undoClient.undoSpam(emailId, targetMailboxId, accountId, options.clearKeywords);
@@ -155,21 +170,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         setHere(state => withoutRows(state, isTarget));
         void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: false });
 
-        // Refresh the view the user is actually looking at. If they leave it
-        // while the account list loads, skip the fetch rather than re-enter it.
-        if (get().isUnifiedView && get().crossView) {
-          const isSameView = captureViewToken();
-          const view = get().crossView!;
-          const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
-          if (isSameView()) await get().fetchCrossView(accounts, view);
-        } else if (get().isUnifiedView && get().unifiedRole) {
-          const isSameView = captureViewToken();
-          const role = get().unifiedRole!;
-          const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
-          if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
-        } else {
-          await get().fetchEmails(client, selectedMailbox);
-        }
+        await refreshShownList(get, client, selectedMailbox);
 
         // Folder counts don't move on their own without a reliable JMAP push
         // (often absent on subpath/cross-origin deploys), so refresh them here so
