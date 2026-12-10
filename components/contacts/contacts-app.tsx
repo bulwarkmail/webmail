@@ -1,6 +1,7 @@
 "use client";
 
 import { isAppLockedNow } from "@/lib/app-lock/state";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -292,18 +293,10 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   };
 
   // Panel resize state - sidebar (categories)
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem("contacts-sidebar-width"); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isSidebarResizing, setIsSidebarResizing] = useState(false);
-  const sidebarDragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth("contacts-sidebar-width", { initial: 256, min: 180, max: 400 });
 
   // Panel resize state - contact list
-  const [listWidth, setListWidth] = useState(() => {
-    try { const v = localStorage.getItem("contacts-list-width"); return v ? Number(v) : 384; } catch { return 384; }
-  });
-  const [isListResizing, setIsListResizing] = useState(false);
-  const listDragStartWidth = useRef(384);
+  const listPane = usePaneWidth("contacts-list-width", { initial: 384, min: 220, max: 500 });
 
   // Check auth on mount – skip when already authenticated so that navigating
   // between routes doesn't retrigger checkAuth's transient `{ client: null,
@@ -1479,24 +1472,15 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 data-pane="sidebar"
                 className={cn(
                   "border-e border-border flex flex-col flex-shrink-0 bg-background",
-                  !isSidebarResizing && "transition-[width] duration-300",
+                  !sidebarPane.isResizing && "transition-[width] duration-300",
                 )}
-                style={{ width: `${sidebarWidth}px` }}
+                style={{ width: `${sidebarPane.width}px` }}
               >
                 {contactsSidebar}
               </div>
               <ResizeHandle
                 pane="sidebar"
-                value={sidebarWidth}
-                min={180}
-                max={400}
-                onResizeStart={() => { sidebarDragStartWidth.current = sidebarWidth; setIsSidebarResizing(true); }}
-                onResize={(delta) => setSidebarWidth(Math.max(180, Math.min(400, sidebarDragStartWidth.current + delta)))}
-                onResizeEnd={() => {
-                  setIsSidebarResizing(false);
-                  localStorage.setItem("contacts-sidebar-width", String(sidebarWidth));
-                }}
-                onDoubleClick={() => { setSidebarWidth(256); localStorage.setItem("contacts-sidebar-width", "256"); }}
+                {...sidebarPane.handleProps}
               />
             </>
           )}
@@ -1515,9 +1499,9 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 className={cn(
                   "relative border-e border-border bg-background flex flex-col flex-shrink-0",
                   isMobile ? "w-full" : "",
-                  !isListResizing && !isMobile && "transition-[width] duration-300"
+                  !listPane.isResizing && !isMobile && "transition-[width] duration-300"
                 )}
-                style={!isMobile ? { width: `${listWidth}px` } : undefined}
+                style={!isMobile ? { width: `${listPane.width}px` } : undefined}
               >
                 {activeCategory === "directory" ? (
                   <>
@@ -1622,16 +1606,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
               {!isMobile && (
                 <ResizeHandle
                   pane="contactList"
-                  value={listWidth}
-                  min={220}
-                  max={500}
-                  onResizeStart={() => { listDragStartWidth.current = listWidth; setIsListResizing(true); }}
-                  onResize={(delta) => setListWidth(Math.max(220, Math.min(500, listDragStartWidth.current + delta)))}
-                  onResizeEnd={() => {
-                    setIsListResizing(false);
-                    localStorage.setItem("contacts-list-width", String(listWidth));
-                  }}
-                  onDoubleClick={() => { setListWidth(384); localStorage.setItem("contacts-list-width", "384"); }}
+                  {...listPane.handleProps}
                 />
               )}
             </>

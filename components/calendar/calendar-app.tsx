@@ -1,6 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -424,11 +425,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const hasFetched = useRef(false);
 
   // Sidebar resize state
-  const [calSidebarWidth, setCalSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem("calendar-sidebar-width"); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth("calendar-sidebar-width", { initial: 256, min: 180, max: 400 });
   // The burger in the toolbar hides the sidebar on wide screens, like
   // Google Calendar's main menu button; remembered across visits.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -2850,24 +2847,15 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
             data-pane="sidebar"
             className={cn(
               "border-e border-border bg-secondary flex flex-col overflow-hidden flex-shrink-0",
-              !isResizing && "transition-[width] duration-300",
+              !sidebarPane.isResizing && "transition-[width] duration-300",
             )}
-            style={{ width: `${calSidebarWidth}px` }}
+            style={{ width: `${sidebarPane.width}px` }}
           >
             {calendarSidebar}
           </div>
           <ResizeHandle
             pane="sidebar"
-            value={calSidebarWidth}
-            min={180}
-            max={400}
-            onResizeStart={() => { dragStartWidth.current = calSidebarWidth; setIsResizing(true); }}
-            onResize={(delta) => setCalSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-            onResizeEnd={() => {
-              setIsResizing(false);
-              localStorage.setItem("calendar-sidebar-width", String(calSidebarWidth));
-            }}
-            onDoubleClick={() => { setCalSidebarWidth(256); localStorage.setItem("calendar-sidebar-width", "256"); }}
+            {...sidebarPane.handleProps}
           />
         </>
       )}

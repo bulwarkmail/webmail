@@ -1,6 +1,7 @@
 "use client";
 
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
@@ -466,11 +467,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown]);
 
   // Sidebar resize state
-  const [settingsSidebarWidth, setSettingsSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem('settings-sidebar-width'); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);
   const attachMobileList = useCallback((el: HTMLElement | null) => {
@@ -1240,9 +1237,9 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           "border-e border-border bg-secondary flex flex-col",
           // A compact desktop keeps more of its width for the page.
           "max-lg:max-w-52",
-          !isResizing && "transition-[width] duration-300"
+          !sidebarPane.isResizing && "transition-[width] duration-300"
         )}
-        style={{ width: `${settingsSidebarWidth}px` }}
+        style={{ width: `${sidebarPane.width}px` }}
       >
         {!proInterface && (
           // Same h-14 box as the mail sidebar's account switcher, so the apps line up.
@@ -1342,16 +1339,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
       <ResizeHandle
         pane="sidebar"
-        value={settingsSidebarWidth}
-        min={180}
-        max={400}
-        onResizeStart={() => { dragStartWidth.current = settingsSidebarWidth; setIsResizing(true); }}
-        onResize={(delta) => setSettingsSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-        onResizeEnd={() => {
-          setIsResizing(false);
-          localStorage.setItem('settings-sidebar-width', String(settingsSidebarWidth));
-        }}
-        onDoubleClick={() => { setSettingsSidebarWidth(256); localStorage.setItem('settings-sidebar-width', '256'); }}
+        {...sidebarPane.handleProps}
       />
 
       {/* The page under a row with its name and the plugin side panel's
