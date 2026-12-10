@@ -6417,16 +6417,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     setActiveView("list");
   };
 
-  // Navigate to next/previous email in the list
+  // The reader's Next and Previous: the messages j and k open (stepFrom),
+  // left out at either end of the list.
   const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
-
-  const handleNavigateNext = selectedEmailIndex >= 0 && selectedEmailIndex < activeEmails.length - 1
-    ? () => handleEmailSelect(activeEmails[selectedEmailIndex + 1])
-    : undefined;
-
-  const handleNavigatePrev = selectedEmailIndex > 0
-    ? () => handleEmailSelect(activeEmails[selectedEmailIndex - 1])
-    : undefined;
+  const stepTarget = (direction: 1 | -1) => {
+    if (!selectedEmail || selectedEmailIndex < 0) return null;
+    const target = stepFrom(direction);
+    return target && emailKeyFor(target) !== emailKeyFor(selectedEmail) ? target : null;
+  };
+  const nextEmail = stepTarget(1);
+  const previousEmail = stepTarget(-1);
+  const handleNavigateNext = nextEmail ? () => handleEmailSelect(nextEmail) : undefined;
+  const handleNavigatePrev = previousEmail ? () => handleEmailSelect(previousEmail) : undefined;
 
   // Handle opening conversation view on mobile
   const handleOpenConversation = async (thread: ThreadGroup) => {

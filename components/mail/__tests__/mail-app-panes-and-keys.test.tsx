@@ -271,6 +271,26 @@ describe('next and previous', () => {
     await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
   });
 
+  it("the reader's Next and Previous step by the list's rows, as j and k do (#1904)", async () => {
+    // m1 and its older reply m0 are one conversation, drawn as m1's row.
+    useSettingsStore.setState({ disableThreading: false } as never);
+    const m0 = { ...message('m0', 25), threadId: 't-m1' } as Email;
+    useEmailStore.setState({
+      emails: [message('m1', 30), m0, message('m2', 20)],
+      listRows: [{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }],
+    } as never);
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
+    await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m2');
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
+    await act(async () => { await (seen.viewer!.onNavigatePrev as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m1');
+  });
+
   it('n opens the next unread message, and says so when none is left', async () => {
     render(<MailApp />);
     await ready();
