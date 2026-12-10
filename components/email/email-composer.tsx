@@ -1513,6 +1513,7 @@ export function EmailComposer({
     const account = accountEntries.find((a) => a.id === accountId);
     return account ? toUnicodeEmail(accountRowText(account, accountEntries).title) : accountId;
   };
+  const sameAddress = (a: string, b: string) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
   const sendingAccount = multiAccountIdentities.enabled
     ? accountEntries.find((a) => a.id === composingAccountId)
     : undefined;
@@ -5994,14 +5995,18 @@ export function EmailComposer({
                 <span
                   data-composer-from-account={sendingAccount.id}
                   title={t('from_account', { name: accountNameOf(sendingAccount.id) })}
-                  className="inline-flex items-center gap-1.5 shrink-0 max-w-[40%] md:max-w-[14rem] rounded-full border border-border bg-muted/60 ps-1.5 pe-2 py-0.5 me-1 text-xs text-foreground"
+                  className="inline-flex items-center gap-1.5 shrink-0 max-w-[40%] md:max-w-[14rem] me-1 text-sm text-muted-foreground"
                 >
                   <span
                     aria-hidden="true"
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: accountDotColor(sendingAccount.avatarColor) }}
                   />
-                  <span aria-hidden="true" className="truncate" dir="auto">{accountNameOf(sendingAccount.id)}</span>
+                  {/* An account named by its address would repeat the From
+                      address next to it: then the colour alone says which. */}
+                  {!sameAddress(accountNameOf(sendingAccount.id), currentIdentity?.email ? toUnicodeEmail(currentIdentity.email) : '') && (
+                    <span aria-hidden="true" className="truncate" dir="auto">{accountNameOf(sendingAccount.id)}</span>
+                  )}
                   <span className="sr-only">{t('from_account', { name: accountNameOf(sendingAccount.id) })}</span>
                 </span>
               )}

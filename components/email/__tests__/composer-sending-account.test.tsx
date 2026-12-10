@@ -268,6 +268,21 @@ describe('sending account in the composer', () => {
     expect((chip.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(234, 88, 12)');
   });
 
+  it('shows only the colour when the account name is the From address', () => {
+    render(<EmailComposer mode="reply" replyTo={FROM_WORK} initialData={draft(WORK_ME.id)} />);
+    // "jo@work.example" names the account and is the From address: the
+    // visible text would repeat what the select shows next to it.
+    const visible = [...accountChip()!.querySelectorAll('span:not(.sr-only)')].map((el) => el.textContent).join('');
+    expect(visible).toBe('');
+  });
+
+  it('names an account whose name is not the From address', () => {
+    accountStore.setState({ accounts: [HOME, { ...WORK, label: 'Office', displayName: 'Office' }] });
+    render(<EmailComposer mode="reply" replyTo={FROM_WORK} initialData={draft(WORK_ME.id)} />);
+    const visible = [...accountChip()!.querySelectorAll('span:not(.sr-only)')].map((el) => el.textContent).join('');
+    expect(visible).toBe('Office');
+  });
+
   it('follows the From when an address of another account is picked', () => {
     render(<EmailComposer mode="reply" replyTo={FROM_WORK} initialData={draft(WORK_ME.id)} />);
     fireEvent.change(screen.getByTestId('composer-from'), { target: { value: HOME_ME.id } });
