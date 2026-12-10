@@ -133,7 +133,6 @@ import {
   Sun,
   Moon,
   PlayCircle,
-  PenSquare,
   CalendarClock,
   CalendarX,
   Maximize2,
