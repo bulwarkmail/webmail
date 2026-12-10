@@ -1,3 +1,4 @@
+import type { BatchActionTarget } from "@/stores/email/types";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -17,6 +18,140 @@ import { isAggregateListView, loginClient, resolveActionClient, resolveEmailActi
 import { setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import { EmailActionSource, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+/** One request of a batch read-state change, and the rows it covers. */
+interface ReadWrite {
+  ids: string[];
+  rows: Email[];
+  write: () => Promise<void>;
+}
+
+/**
+ * The requests of a batch read-state change. Each names the rows it covers:
+ * by key for the selection, so a refusal in one account leaves a namesake in
+ * another marked; by id for a targeted call, whose messages need not be
+ * loaded (the caller names their account, as the list's source stamps cannot
+ * route them). In a list that mixes accounts, one request per login and
+ * owning JMAP account, through the reaching login's client (groupBySource);
+ * else one through the active client, to the viewed shared/group account if
+ * any.
+ */
+function readStateWrites(
+  client: IJMAPClient,
+  read: boolean,
+  target: BatchActionTarget | undefined,
+  selectedEmails: Email[],
+  emailIds: string[],
+  notFound: string[],
+): ReadWrite[] {
+  if (target) {
+    return [{ ids: emailIds, rows: [], write: () => target.client.batchMarkAsRead(emailIds, read, target.accountId) }];
+  }
+  if (!isAggregateListView()) {
+    return [{ ids: emailIds, rows: selectedEmails, write: () => resolveActionClient(client).batchMarkAsRead(emailIds, read, resolveViewAccountId()) }];
+  }
+  const writes: ReadWrite[] = groupBySource(selectedEmails).map((batch) => {
+    const acctClient = sourceBatchClient(batch, client);
+    return {
+      ids: batch.ids,
+      rows: batch.messages,
+      write: acctClient
+        ? () => acctClient.batchMarkAsRead(batch.ids, read, batch.accountId)
+        : () => Promise.reject(new Error('Not connected')),
+    };
+  });
+  if (notFound.length > 0) {
+    writes.push({ ids: [], rows: [], write: () => Promise.reject(new Error(NOT_IN_LIST)) });
+  }
+  return writes;
+}
+
+/**
+ * What the server accepted of the requests: a message it refused (a read-only
+ * shared folder) keeps its state, and the first refusal is reported.
+ */
+function settleReadWrites(writes: ReadWrite[], outcomes: PromiseSettledResult<void>[]): { changedIds: Set<string>; changedKeys: Set<string>; failure: unknown } {
+  const changedIds = new Set<string>();
+  const changedKeys = new Set<string>();
+  let failure: unknown = null;
+  for (let i = 0; i < outcomes.length; i++) {
+    const outcome = outcomes[i];
+    let refused: Set<string> | null = null;
+    if (outcome.status === 'rejected') {
+      failure ??= outcome.reason;
+      refused = new Set(jmapErrorFailedIds(outcome.reason) ?? writes[i].ids);
+    }
+    for (const id of writes[i].ids) if (!refused?.has(id)) changedIds.add(id);
+    for (const row of writes[i].rows) if (!refused?.has(row.id)) changedKeys.add(emailKeyFor(row));
+  }
+  return { changedIds, changedKeys, failure };
+}
+
+/**
+ * The rows on screen now with the accepted read state (a folder opened
+ * meanwhile owns the list), the counters and tag badges of the messages that
+ * changed in their own account's list (#281), the Unread view's kept rows,
+ * the members of expanded threads, and the open message.
+ */
+function readStatePatch(
+  get: StoreGet,
+  read: boolean,
+  target: BatchActionTarget | undefined,
+  selectedEmails: Email[],
+  changed: (email: Email) => boolean,
+  changedIds: Set<string>,
+  changedKeys: Set<string>,
+): Partial<EmailStore> {
+  const { emails } = get();
+  const updatedEmails = withRowKeywords({ emails, selectedEmail: null }, changed, setKeyword('$seen', read)).emails;
+
+  // The selection's rows include the members of expanded threads.
+  const affectedEmails = (target ? emails : selectedEmails).filter(changed);
+  const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) =>
+    readCounts(group.filter(email => (email.keywords?.$seen ?? false) !== read), read)(mailbox));
+
+  // Tag badges follow the same delta as the folder counters, counting only
+  // the emails whose read state actually changed.
+  const tagCounts = applyTagCountReadDelta(
+    get().tagCounts,
+    affectedEmails
+      .filter(email => (email.keywords?.$seen ?? false) !== read)
+      .map(email => ({ keywords: email.keywords, delta: read ? -1 : 1 })),
+  );
+
+  // In the unread cross view, retain every mail we just marked read so the
+  // rows stay put (status + counter update only); marking unread drops them.
+  let retainedInViewIds = get().retainedInViewIds;
+  if (retainingCrossView(get()) === 'unread') {
+    const op = read ? 'add' : 'remove';
+    for (const e of affectedEmails) {
+      retainedInViewIds = updateRetainedForView(retainedInViewIds, op, e.id);
+    }
+  }
+
+  const affectedKeys = new Set(affectedEmails.map(sourceRowKey));
+  const threadEmailsCache = withCachedKeyword(get().threadEmailsCache, member => affectedKeys.has(sourceRowKey(member)), '$seen', read);
+
+  // Keep the current reader's full message, patching only the accepted
+  // read state. A targeted write has ids rather than scoped selection keys.
+  const selectedEmail = get().selectedEmail;
+  const selectedSource = target && selectedEmail ? resolveEmailBlobContext(selectedEmail, useAuthStore.getState().client) : null;
+  const selectedChanged = selectedEmail && (target
+    ? changedIds.has(selectedEmail.id) && selectedSource?.client === target.client
+      && (selectedSource.accountId ?? target.client.getAccountId()) === (target.accountId ?? target.client.getAccountId())
+    : changedKeys.has(emailKeyFor(selectedEmail)));
+
+  return {
+    emails: updatedEmails,
+    selectedEmail: selectedEmail && selectedChanged
+      ? { ...selectedEmail, keywords: { ...selectedEmail.keywords, $seen: read } }
+      : selectedEmail,
+    ...mailboxPatch,
+    tagCounts,
+    retainedInViewIds,
+    threadEmailsCache,
+  };
+}
 
 export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsRead' | 'toggleStar' | 'markEmailKeyword' | 'setEmailKeywords' | 'patchEmailKeywords' | 'setEmailKeywordsLocal' | 'batchMarkAsRead' | 'batchSetTag' | 'batchSetStarred'> {
   return {
@@ -388,61 +523,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       if (currentStoreEpoch() !== epoch) return false;
       set({ isLoading: true, error: null });
       try {
-        // Each write names the rows it covers: by key for the selection, so a
-        // refusal in one account leaves a namesake in another marked; by id for
-        // a targeted call, whose messages need not be loaded.
-        const writes: { ids: string[]; rows: Email[]; write: () => Promise<void> }[] = [];
-        if (target) {
-          // Messages named by the caller need not be loaded, so the list's
-          // source stamps cannot route them; the caller names the account.
-          writes.push({
-            ids: emailIdsArray,
-            rows: [],
-            write: () => target.client.batchMarkAsRead(emailIdsArray, read, target.accountId),
-          });
-        } else if (isAggregateListView()) {
-          // Group by login and owning JMAP account; dispatch through the reaching
-          // login client (groupBySource).
-          for (const batch of groupBySource(selectedEmails)) {
-            const acctClient = sourceBatchClient(batch, client);
-            writes.push({
-              ids: batch.ids,
-              rows: batch.messages,
-              write: acctClient
-                ? () => acctClient.batchMarkAsRead(batch.ids, read, batch.accountId)
-                : () => Promise.reject(new Error('Not connected')),
-            });
-          }
-          if (notFound.length > 0) {
-            writes.push({ ids: [], rows: [], write: () => Promise.reject(new Error(NOT_IN_LIST)) });
-          }
-        } else {
-          // Non-unified: route to the viewed shared/group account (if any), reached
-          // through the active client; undefined for a normal own-account view.
-          writes.push({
-            ids: emailIdsArray,
-            rows: selectedEmails,
-            write: () => resolveActionClient(client).batchMarkAsRead(emailIdsArray, read, resolveViewAccountId()),
-          });
-        }
-
-        // A message the server refused (a read-only shared folder) keeps its
-        // state; the rest of the selection is written and shown as such, and
-        // the refusal is reported through `error`.
+        const writes = readStateWrites(client, read, target, selectedEmails, emailIdsArray, notFound);
         const outcomes = await Promise.allSettled(writes.map(({ write }) => write()));
-        const changedIds = new Set<string>();
-        const changedKeys = new Set<string>();
-        let failure: unknown = null;
-        for (let i = 0; i < outcomes.length; i++) {
-          const outcome = outcomes[i];
-          let refused: Set<string> | null = null;
-          if (outcome.status === 'rejected') {
-            failure ??= outcome.reason;
-            refused = new Set(jmapErrorFailedIds(outcome.reason) ?? writes[i].ids);
-          }
-          for (const id of writes[i].ids) if (!refused?.has(id)) changedIds.add(id);
-          for (const row of writes[i].rows) if (!refused?.has(row.id)) changedKeys.add(emailKeyFor(row));
-        }
+        const { changedIds, changedKeys, failure } = settleReadWrites(writes, outcomes);
         const changed = (email: Email) => (targetIds ? changedIds.has(email.id) : changedKeys.has(emailKeyFor(email)));
         if (failure && (targetIds ? changedIds.size : changedKeys.size) === 0) throw failure;
 
@@ -453,58 +536,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           return true;
         }
 
-        // Patch the rows on screen now: a folder opened meanwhile owns the list.
-        const { emails } = get();
-        const updatedEmails = withRowKeywords({ emails, selectedEmail: null }, changed, setKeyword('$seen', read)).emails;
-
-        // Update mailbox counters per the email's own account list (#281). The
-        // selection's rows include the members of expanded threads.
-        const affectedEmails = (targetIds ? emails : selectedEmails).filter(changed);
-        const mailboxPatch = applyBatchMailboxCounterUpdate(get(), affectedEmails, (mailbox, group) =>
-          readCounts(group.filter(email => (email.keywords?.$seen ?? false) !== read), read)(mailbox));
-
-        // Tag badges follow the same delta as the folder counters, counting only
-        // the emails whose read state actually changed.
-        const tagCounts = applyTagCountReadDelta(
-          get().tagCounts,
-          affectedEmails
-            .filter(email => (email.keywords?.$seen ?? false) !== read)
-            .map(email => ({ keywords: email.keywords, delta: read ? -1 : 1 })),
-        );
-
-        // In the unread cross view, retain every mail we just marked read so the
-        // rows stay put (status + counter update only); marking unread drops them.
-        let retainedInViewIds = get().retainedInViewIds;
-        if (retainingCrossView(get()) === 'unread') {
-          const op = read ? 'add' : 'remove';
-          for (const e of affectedEmails) {
-            retainedInViewIds = updateRetainedForView(retainedInViewIds, op, e.id);
-          }
-        }
-
-        // The members of expanded threads show their new state too.
-        const affectedKeys = new Set(affectedEmails.map(sourceRowKey));
-        const threadEmailsCache = withCachedKeyword(get().threadEmailsCache, member => affectedKeys.has(sourceRowKey(member)), '$seen', read);
-
-        // Keep the current reader's full message, patching only the accepted
-        // read state. A targeted write has ids rather than scoped selection keys.
-        const selectedEmail = get().selectedEmail;
-        const selectedSource = target && selectedEmail ? resolveEmailBlobContext(selectedEmail, useAuthStore.getState().client) : null;
-        // An account switch invalidates even bare-id matches; folder navigation does not.
-        const selectedChanged = currentStoreEpoch() === epoch && selectedEmail && (target
-          ? changedIds.has(selectedEmail.id) && selectedSource?.client === target.client
-            && (selectedSource.accountId ?? target.client.getAccountId()) === (target.accountId ?? target.client.getAccountId())
-          : changedKeys.has(emailKeyFor(selectedEmail)));
-
         set({
-          emails: updatedEmails,
-          selectedEmail: selectedEmail && selectedChanged
-            ? { ...selectedEmail, keywords: { ...selectedEmail.keywords, $seen: read } }
-            : selectedEmail,
-          ...mailboxPatch,
-          tagCounts,
-          retainedInViewIds,
-          threadEmailsCache,
+          ...readStatePatch(get, read, target, selectedEmails, changed, changedIds, changedKeys),
           // The user's own selection is not what a targeted call acted on, and
           // one made since (in another folder) is newer than this action.
           selectedEmailKeys: target || get().selectedEmailKeys !== selectedEmailKeys
