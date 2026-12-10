@@ -305,23 +305,37 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * The slot's remembered session, or the 401 when there is none or it
+ * doesn't open (or holds the master password): that cookie is cleared, with
+ * its context.
+ */
+async function readRememberedSession(
+  request: NextRequest,
+): Promise<{ error: NextResponse } | { slot: number; cookieStore: Awaited<ReturnType<typeof cookies>>; credentials: SessionCredentials }> {
+  const slot = getSlot(request);
+  const cookieName = sessionCookieName(slot);
+  const cookieStore = await cookies();
+  const token = cookieStore.get(cookieName)?.value;
+
+  if (!token) {
+    return { error: NextResponse.json({ error: 'No session' }, { status: 401 }) };
+  }
+
+  const credentials = decryptSession(token);
+  if (!credentials || holdsMasterPassword(credentials)) {
+    cookieStore.delete(cookieName);
+    clearStalwartAuthContextInStore(cookieStore, slot);
+    return { error: NextResponse.json({ error: 'Invalid session' }, { status: 401 }) };
+  }
+  return { slot, cookieStore, credentials };
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const slot = getSlot(request);
-    const cookieName = sessionCookieName(slot);
-    const cookieStore = await cookies();
-    const token = cookieStore.get(cookieName)?.value;
-
-    if (!token) {
-      return NextResponse.json({ error: 'No session' }, { status: 401 });
-    }
-
-    const credentials = decryptSession(token);
-    if (!credentials || holdsMasterPassword(credentials)) {
-      cookieStore.delete(cookieName);
-      clearStalwartAuthContextInStore(cookieStore, slot);
-      return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
-    }
+    const remembered = await readRememberedSession(request);
+    if ('error' in remembered) return remembered.error;
+    const { slot, cookieStore, credentials } = remembered;
 
     const age = await checkSessionAge(cookieStore, slot, credentials);
     if ('maxHours' in age) return sessionTooOld(age.maxHours);
@@ -357,21 +371,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const slot = getSlot(request);
-    const cookieName = sessionCookieName(slot);
-    const cookieStore = await cookies();
-    const token = cookieStore.get(cookieName)?.value;
-
-    if (!token) {
-      return NextResponse.json({ error: 'No session' }, { status: 401 });
-    }
-
-    const credentials = decryptSession(token);
-    if (!credentials || holdsMasterPassword(credentials)) {
-      cookieStore.delete(cookieName);
-      clearStalwartAuthContextInStore(cookieStore, slot);
-      return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
-    }
+    const remembered = await readRememberedSession(request);
+    if ('error' in remembered) return remembered.error;
+    const { slot, cookieStore, credentials } = remembered;
 
     // The device's OS policy refuses this server for now: nothing restores, and the
     // cookie stays, so the account comes back with no sign-in if the policy does.
