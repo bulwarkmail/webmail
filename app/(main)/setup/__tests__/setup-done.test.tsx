@@ -32,12 +32,10 @@ async function finishWizard() {
       <SetupWizardPage />
     </NextIntlClientProvider>,
   );
-  // Starts on Authentication; Next through Security, Logging and Branding.
-  for (const heading of [en.setup.auth.title, en.setup.security.title, en.setup.logging.title, en.setup.branding.title]) {
-    await screen.findByText(heading);
-    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
-  }
-  await screen.findByText(en.setup.review.title);
+  // Starts on Sign-in; Next goes to the admin password.
+  await screen.findByRole('heading', { name: en.setup.steps.auth });
+  fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+  await screen.findByText(en.setup.review.password_title);
   fireEvent.change(screen.getByLabelText(en.setup.review.new_password), { target: { value: 'correct horse battery' } });
   fireEvent.change(screen.getByLabelText(en.setup.review.confirm), { target: { value: 'correct horse battery' } });
   fireEvent.submit(screen.getByRole('button', { name: en.setup.review.finish }).closest('form')!);

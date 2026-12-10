@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, CheckCircle2, AlertTriangle, AlertCircle, Copy, Server, KeyRound, LogIn, Logs, Palette, Password } from '@/components/icons';
+import { Check, CheckCircle2, AlertTriangle, AlertCircle, ChevronDown, Copy } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
@@ -88,8 +88,11 @@ const EMPTY_CONFIG: WizardConfig = {
 };
 
 // The wizard follows the browser's language, like the login page; the
-// labels are setup.steps.<id>.
+// labels are setup.steps.<id>. The token comes before them and is no step.
 const STEPS = SETUP_STEPS;
+
+/** The shortest session secret the server takes (app/api/setup/step). */
+const MIN_SESSION_SECRET_LENGTH = 32;
 
 type SetupT = ReturnType<typeof useTranslations<'setup'>>;
 
@@ -148,8 +151,6 @@ export default function SetupWizardPage() {
           // If auth is OK and we already have a JMAP URL persisted, jump
           // ahead to the next unfilled step.
           if (data.authenticated && data.partialConfig.jmapServerUrl) {
-            setStepIndex(2);
-          } else if (data.authenticated) {
             setStepIndex(1);
           }
         }
@@ -177,10 +178,18 @@ export default function SetupWizardPage() {
       throw new Error(data.error ?? t('errors.token_rejected', { status: res.status }));
     }
     setAuthenticated(true);
-    setStepIndex(1);
+    setStepIndex(0);
   }
 
   // ─── Step persistence ───────────────────────────────────────────────────
+  function sessionExpired(message: string) {
+    // Session expired mid-flow - back to the token, without a refresh.
+    if (/wizard session required/i.test(message)) {
+      setAuthenticated(false);
+      setStepIndex(0);
+    }
+  }
+
   async function saveStep(step: string, values: Record<string, unknown>) {
     const res = await apiFetch('/api/setup/step', {
       method: 'POST',
@@ -206,8 +215,6 @@ export default function SetupWizardPage() {
         label={t('loading')}
         strings={{
           title: t('title'),
-          subtitle: t('subtitle'),
-          steps: STEPS.map((step) => t(`steps.${step.id}`)),
           welcomeTitle: t('welcome.title'),
           welcomeBody: t('welcome.body'),
           tokenLabel: t('welcome.token_label'),
@@ -238,12 +245,12 @@ export default function SetupWizardPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-2xl">
+    <div className="min-h-screen px-4 pt-12 pb-16 sm:pt-[4.5rem]">
+      <div className="mx-auto w-full max-w-xl">
         <Header />
-        <ProgressBar stepIndex={stepIndex} />
+        {authenticated && <ProgressBar stepIndex={stepIndex} />}
 
-        <div className="bg-card border border-border rounded-lg p-6 shadow-sm">
+        <div className="mt-10">
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
           {!authenticated ? (
@@ -269,16 +276,12 @@ export default function SetupWizardPage() {
                 } catch (e) {
                   const msg = humanError(e, t);
                   setError(msg);
-                  // Session expired mid-flow - kick the user back to the
-                  // welcome step so they can re-enter the token without
-                  // having to refresh.
-                  if (/wizard session required/i.test(msg)) {
-                    setAuthenticated(false);
-                    setStepIndex(0);
-                  }
+                  sessionExpired(msg);
                 }
               }}
-              onBack={() => setStepIndex((i) => Math.max(i - 1, 1))}
+              saveStep={saveStep}
+              onSessionExpired={sessionExpired}
+              onBack={() => setStepIndex((i) => Math.max(i - 1, 0))}
               // The finished screen stays until the admin picks where to go.
               onFinish={(signedIn) => {
                 setAdminSignedIn(signedIn);
@@ -296,51 +299,23 @@ export default function SetupWizardPage() {
 
 function Header() {
   const t = useTranslations('setup');
-  return (
-    <div className="text-center mb-6">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
-      <p className="text-sm text-muted-foreground mt-1">
-        {t('subtitle')}
-      </p>
-    </div>
-  );
+  return <h1 className="text-2xl font-semibold">{t('title')}</h1>;
 }
 
+/** The three steps as bars with their names; the current one is named in bold. */
 function ProgressBar({ stepIndex }: { stepIndex: number }) {
   const t = useTranslations('setup');
   return (
-    <div className="mb-6">
-      <div className="flex items-start gap-1.5 text-xs">
-        {STEPS.map((step, i) => (
-          <div key={step.id} className="flex-1 min-w-0">
-            <div
-              className={
-                'h-1 rounded-full transition-colors ' +
-                (i < stepIndex
-                  ? 'bg-primary'
-                  : i === stepIndex
-                    ? 'bg-primary/60'
-                    : 'bg-muted')
-              }
-            />
-            {/* Seven labels don't fit a phone: there only the current one shows, below. */}
-            <div
-              className={
-                'mt-1.5 text-center truncate hidden sm:block ' +
-                (i === stepIndex
-                  ? 'text-foreground font-medium'
-                  : 'text-muted-foreground')
-              }
-            >
-              {t(`steps.${step.id}`)}
-            </div>
+    <ol className="mt-5 grid grid-cols-3 gap-1.5 text-xs">
+      {STEPS.map((step, i) => (
+        <li key={step.id} className="min-w-0" aria-current={i === stepIndex ? 'step' : undefined}>
+          <div className={'h-1 rounded-full ' + (i < stepIndex ? 'bg-primary' : i === stepIndex ? 'bg-primary/60' : 'bg-muted')} />
+          <div className={'mt-1.5 truncate ' + (i === stepIndex ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+            {t(`steps.${step.id}`)}
           </div>
-        ))}
-      </div>
-      <div className="mt-1.5 text-xs font-medium text-foreground sm:hidden">
-        {t(`steps.${STEPS[stepIndex].id}`)}
-      </div>
-    </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -348,15 +323,10 @@ function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
   const t = useTranslations('setup');
   return (
     <CenteredCard>
-      <div className="text-center">
-        <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-          <Check className="h-6 w-6 text-primary" aria-hidden="true" />
-        </div>
-        <h1 className="text-xl font-semibold">{t('done.title')}</h1>
-        <p className="text-sm text-muted-foreground mt-2">
-          {t('done.body', { appName: 'Bulwark Webmail' })}
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold">{t('done.title')}</h1>
+      <p className="text-sm text-muted-foreground mt-2">
+        {t('done.body', { appName: 'Bulwark Webmail' })}
+      </p>
       <div className="mt-6 space-y-2">
         {/* The finish signed the admin in: the dashboard opens without the password. */}
         <a
@@ -384,15 +354,13 @@ function InsecureContextScreen({ onContinue }: { onContinue: () => void }) {
       : '';
   return (
     <CenteredCard>
-      <div className="text-center">
-        <div className="mx-auto h-12 w-12 rounded-full bg-warning/15 text-warning flex items-center justify-center mb-4">
-          <AlertTriangle className="h-6 w-6" />
-        </div>
-        <h1 className="text-xl font-semibold">{t('insecure.title')}</h1>
-        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          {t('insecure.body')}
-        </p>
-      </div>
+      <h1 className="flex items-start gap-2 text-xl font-semibold">
+        <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+        {t('insecure.title')}
+      </h1>
+      <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+        {t('insecure.body')}
+      </p>
       <div className="mt-6 space-y-2">
         {httpsUrl && (
           <a
@@ -418,15 +386,10 @@ function AlreadyConfiguredScreen() {
   const t = useTranslations('setup');
   return (
     <CenteredCard>
-      <div className="text-center">
-        <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-          <Check className="h-6 w-6 text-primary" aria-hidden="true" />
-        </div>
-        <h1 className="text-xl font-semibold">{t('already.title')}</h1>
-        <p className="text-sm text-muted-foreground mt-2">
-          {t('already.body', { appName: 'Bulwark Webmail' })}
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold">{t('already.title')}</h1>
+      <p className="text-sm text-muted-foreground mt-2">
+        {t('already.body', { appName: 'Bulwark Webmail' })}
+      </p>
       <div className="mt-6 space-y-2">
         <a
           href={`${getPathPrefix()}/admin/login`}
@@ -445,10 +408,11 @@ function AlreadyConfiguredScreen() {
   );
 }
 
+/** A short screen on its own: the read-only, finished and HTTP notices. */
 function CenteredCard({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="bg-card border border-border rounded-lg p-6 shadow-sm max-w-md w-full">
+    <div className="min-h-screen px-4 pt-12 pb-16 sm:pt-[4.5rem]">
+      <div className="mx-auto w-full max-w-md">
         {children}
       </div>
     </div>
@@ -522,9 +486,11 @@ function WelcomeStep({ tokenFromUrl, onSubmit }: { tokenFromUrl: string; onSubmi
       <Field label={t('welcome.token_label')}>
         <Input value={token} onChange={(v) => setToken(v)} autoFocus required placeholder={t('welcome.token_placeholder')} />
       </Field>
-      <PrimaryButton type="submit" disabled={submitting || !token.trim()}>
-        {submitting ? t('welcome.verifying') : t('welcome.continue')}
-      </PrimaryButton>
+      <Footer>
+        <PrimaryButton type="submit" disabled={submitting || !token.trim()}>
+          {submitting ? t('welcome.verifying') : t('welcome.continue')}
+        </PrimaryButton>
+      </Footer>
     </form>
   );
 }
@@ -535,28 +501,33 @@ interface StepProps {
   stepIndex: number;
   config: WizardConfig;
   setConfig: React.Dispatch<React.SetStateAction<WizardConfig>>;
+  /** Saves a step and goes on to the next one; errors go to the banner. */
   onNext: (step: string, values: Record<string, unknown>) => Promise<void>;
+  /** Saves a step and throws on failure, for the last step's own error line. */
+  saveStep: (step: string, values: Record<string, unknown>) => Promise<void>;
+  /** Back to the token when the wizard session ran out. */
+  onSessionExpired: (message: string) => void;
   onBack: () => void;
   onFinish: (adminSignedIn: boolean) => void;
 }
 
-function StepContent({ stepIndex, config, setConfig, onNext, onBack, onFinish }: StepProps) {
-  const t = useTranslations('setup');
+function StepContent({ stepIndex, config, setConfig, onNext, saveStep, onSessionExpired, onBack, onFinish }: StepProps) {
   switch (stepIndex) {
-    case 1:
+    case 0:
       return <ServerStep config={config} setConfig={setConfig} onNext={onNext} />;
-    case 2:
+    case 1:
       return <AuthStep config={config} setConfig={setConfig} onNext={onNext} onBack={onBack} />;
-    case 3:
-      return <SecurityStep config={config} setConfig={setConfig} onNext={onNext} onBack={onBack} />;
-    case 4:
-      return <LoggingStep config={config} setConfig={setConfig} onNext={onNext} onBack={onBack} />;
-    case 5:
-      return <BrandingStep config={config} setConfig={setConfig} onNext={onNext} onBack={onBack} />;
-    case 6:
-      return <ReviewStep config={config} onBack={onBack} onFinish={onFinish} />;
     default:
-      return <p className="text-sm text-muted-foreground">{t('loading')}</p>;
+      return (
+        <PasswordStep
+          config={config}
+          setConfig={setConfig}
+          saveStep={saveStep}
+          onSessionExpired={onSessionExpired}
+          onBack={onBack}
+          onFinish={onFinish}
+        />
+      );
   }
 }
 
@@ -688,7 +659,6 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       }
 
       await onNext('server', {
-        appName: config.appName,
         jmapServerUrl: config.jmapServerUrl,
         stalwartFeaturesEnabled: config.stalwartFeaturesEnabled,
         // The API route runs parseJmapServers on this; we pre-canonicalize
@@ -703,10 +673,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
 
   return (
     <form onSubmit={handle} className="space-y-4">
-      <StepHeader title={t('server.title')} subtitle={t('server.subtitle')} />
-      <Field label={t('server.app_name')}>
-        <Input value={config.appName} onChange={(v) => setConfig({ ...config, appName: v })} required />
-      </Field>
+      <StepHeader title={t('steps.server')} subtitle={t('server.subtitle')} />
       <Field
         label={t('server.url_label')}
         hint={t('server.url_hint')}
@@ -772,7 +739,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
       </Field>
 
       {/* Additional servers (optional) */}
-      <div className="rounded-md border border-border bg-muted/20 p-3">
+      <div className="border-y border-border py-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-sm font-medium">{t('server.additional_title')}</div>
@@ -792,7 +759,7 @@ function ServerStep({ config, setConfig, onNext }: Pick<StepProps, 'config' | 's
         {showAdditional && (
           <div className="mt-3 space-y-3">
             {config.jmapServers.map((row, i) => (
-              <div key={i} className="rounded-md border border-border bg-background p-3 space-y-2">
+              <div key={i} className="space-y-2 border-t border-border pt-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-muted-foreground">{t('server.row_title', { index: i + 1 })}</span>
                   <button
@@ -904,7 +871,7 @@ function AuthStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config
 
   return (
     <form onSubmit={handle} className="space-y-4">
-      <StepHeader title={t('auth.title')} subtitle={t('auth.subtitle')} />
+      <StepHeader title={t('steps.auth')} subtitle={t('auth.subtitle')} />
       <Toggle
         checked={config.oauthEnabled}
         onChange={(v) => setConfig({ ...config, oauthEnabled: v })}
@@ -1027,7 +994,7 @@ function RedirectUriLine({ uri }: { uri: string }) {
   );
 }
 
-// ─── Security step ───────────────────────────────────────────────────────
+// ─── Session secret ──────────────────────────────────────────────────────
 
 function generateSessionSecret(): string {
   // 32 random bytes, base64-encoded - same shape as `openssl rand -base64 32`.
@@ -1038,162 +1005,7 @@ function generateSessionSecret(): string {
   return btoa(bin);
 }
 
-function SecurityStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config' | 'setConfig' | 'onNext' | 'onBack'>) {
-  const t = useTranslations('setup');
-  const [submitting, setSubmitting] = useState(false);
-  const [reveal, setReveal] = useState(false);
-  const [customize, setCustomize] = useState(false);
-
-  // Auto-generate on first render so the operator doesn't have to click a
-  // button for the recommended path. They can still regenerate or paste
-  // their own via the "Customize" toggle.
-  useEffect(() => {
-    if (!config.sessionSecret) {
-      setConfig((prev) => ({ ...prev, sessionSecret: generateSessionSecret() }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  async function handle(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      // telemetryConsent is persisted to the telemetry state file by the API,
-      // not to admin config - see app/api/setup/step/route.ts.
-      const values: Record<string, unknown> = {
-        settingsSyncEnabled: config.settingsSyncEnabled,
-        telemetryConsent: config.telemetryEnabled ? 'on' : 'off',
-      };
-      if (config.sessionSecret) values.sessionSecret = config.sessionSecret;
-      await onNext('security', values);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handle} className="space-y-4">
-      <StepHeader
-        title={t('security.title')}
-        subtitle={t('security.subtitle')}
-      />
-
-      {/* A row like the toggles below it, with a check where they have a box. */}
-      <div className="flex items-start gap-3">
-        <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium">{t('security.generated')}</div>
-          <div className="text-xs text-muted-foreground mt-0.5">{t('security.generated_hint')}</div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCustomize((v) => !v)}
-          className="text-xs underline text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
-        >
-          {customize ? t('hide') : t('security.customize')}
-        </button>
-      </div>
-
-      {customize && (
-        <Field label={t('security.secret_label')} hint={t('security.secret_hint')}>
-          <div className="flex gap-2">
-            <Input
-              value={config.sessionSecret}
-              onChange={(v) => setConfig({ ...config, sessionSecret: v })}
-              type={reveal ? 'text' : 'password'}
-            />
-            <button
-              type="button"
-              onClick={() => setReveal((v) => !v)}
-              className="px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
-            >
-              {reveal ? t('hide') : t('show')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfig({ ...config, sessionSecret: generateSessionSecret() })}
-              className="px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
-            >
-              {t('security.regenerate')}
-            </button>
-          </div>
-        </Field>
-      )}
-
-      <Toggle
-        checked={config.settingsSyncEnabled}
-        onChange={(v) => setConfig({ ...config, settingsSyncEnabled: v })}
-        label={t('security.sync')}
-        hint={t('security.sync_hint')}
-        disabled={!config.sessionSecret}
-      />
-
-      <Toggle
-        checked={config.telemetryEnabled}
-        onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
-        label={t('security.telemetry')}
-        hint={t('security.telemetry_hint')}
-      />
-      <Footer>
-        <SecondaryButton onClick={onBack}>{t('back')}</SecondaryButton>
-        <PrimaryButton type="submit" disabled={submitting}>
-          {submitting ? t('saving') : t('next')}
-        </PrimaryButton>
-      </Footer>
-    </form>
-  );
-}
-
-// ─── Logging step ────────────────────────────────────────────────────────
-
-function LoggingStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config' | 'setConfig' | 'onNext' | 'onBack'>) {
-  const t = useTranslations('setup');
-  const [submitting, setSubmitting] = useState(false);
-  async function handle(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await onNext('logging', { logFormat: config.logFormat, logLevel: config.logLevel });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-  return (
-    <form onSubmit={handle} className="space-y-4">
-      <StepHeader title={t('logging.title')} subtitle={t('logging.subtitle')} />
-      <Field label={t('logging.format')}>
-        <Select
-          value={config.logFormat}
-          onChange={(v) => setConfig({ ...config, logFormat: v as 'text' | 'json' })}
-          options={[
-            { value: 'text', label: t('logging.format_text') },
-            { value: 'json', label: t('logging.format_json') },
-          ]}
-        />
-      </Field>
-      <Field label={t('logging.level')}>
-        <Select
-          value={config.logLevel}
-          onChange={(v) => setConfig({ ...config, logLevel: v as WizardConfig['logLevel'] })}
-          options={[
-            { value: 'error', label: 'error' },
-            { value: 'warn', label: 'warn' },
-            { value: 'info', label: t('logging.level_info') },
-            { value: 'debug', label: 'debug' },
-          ]}
-        />
-      </Field>
-      <Footer>
-        <SecondaryButton onClick={onBack}>{t('back')}</SecondaryButton>
-        <PrimaryButton type="submit" disabled={submitting}>
-          {submitting ? t('saving') : t('next')}
-        </PrimaryButton>
-      </Footer>
-    </form>
-  );
-}
-
-// ─── Branding step ───────────────────────────────────────────────────────
+// ─── Branding ────────────────────────────────────────────────────────────
 
 type BrandingSlot =
   | 'faviconUrl'
@@ -1201,107 +1013,6 @@ type BrandingSlot =
   | 'appLogoDarkUrl'
   | 'loginLogoLightUrl'
   | 'loginLogoDarkUrl';
-
-function BrandingStep({ config, setConfig, onNext, onBack }: Pick<StepProps, 'config' | 'setConfig' | 'onNext' | 'onBack'>) {
-  const t = useTranslations('setup');
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handle(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      // Only send fields with a value. Empty strings would create an admin
-      // override that shadows the system default and suppress the bundled
-      // Bulwark logo on the login page.
-      const allFields = {
-        faviconUrl: config.faviconUrl,
-        appLogoLightUrl: config.appLogoLightUrl,
-        appLogoDarkUrl: config.appLogoDarkUrl,
-        loginLogoLightUrl: config.loginLogoLightUrl,
-        loginLogoDarkUrl: config.loginLogoDarkUrl,
-        loginCompanyName: config.loginCompanyName,
-        loginImprintUrl: config.loginImprintUrl,
-        loginPrivacyPolicyUrl: config.loginPrivacyPolicyUrl,
-        loginWebsiteUrl: config.loginWebsiteUrl,
-      };
-      const values: Record<string, string> = {};
-      for (const [k, v] of Object.entries(allFields)) {
-        if (v.trim() !== '') values[k] = v.trim();
-      }
-      await onNext('branding', values);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handle} className="space-y-4">
-      <StepHeader
-        title={t('branding.title')}
-        subtitle={t('branding.subtitle')}
-      />
-      <Field label={t('branding.company')}>
-        <Input value={config.loginCompanyName} onChange={(v) => setConfig({ ...config, loginCompanyName: v })} />
-      </Field>
-
-      <div className="space-y-2">
-        <BrandingAsset
-          label={t('branding.favicon')}
-          hint={t('branding.favicon_hint')}
-          slot="faviconUrl"
-          value={config.faviconUrl}
-          onChange={(v) => setConfig({ ...config, faviconUrl: v })}
-        />
-        <BrandingAsset
-          label={t('branding.login_light')}
-          hint={t('branding.login_light_hint')}
-          slot="loginLogoLightUrl"
-          value={config.loginLogoLightUrl}
-          onChange={(v) => setConfig({ ...config, loginLogoLightUrl: v })}
-        />
-        <BrandingAsset
-          label={t('branding.login_dark')}
-          hint={t('branding.login_dark_hint')}
-          slot="loginLogoDarkUrl"
-          value={config.loginLogoDarkUrl}
-          onChange={(v) => setConfig({ ...config, loginLogoDarkUrl: v })}
-          previewBg="dark"
-        />
-        <BrandingAsset
-          label={t('branding.sidebar_light')}
-          hint={t('branding.sidebar_light_hint')}
-          slot="appLogoLightUrl"
-          value={config.appLogoLightUrl}
-          onChange={(v) => setConfig({ ...config, appLogoLightUrl: v })}
-        />
-        <BrandingAsset
-          label={t('branding.sidebar_dark')}
-          hint={t('branding.sidebar_dark_hint')}
-          slot="appLogoDarkUrl"
-          value={config.appLogoDarkUrl}
-          onChange={(v) => setConfig({ ...config, appLogoDarkUrl: v })}
-          previewBg="dark"
-        />
-      </div>
-
-      <Field label={t('branding.website')}>
-        <Input value={config.loginWebsiteUrl} onChange={(v) => setConfig({ ...config, loginWebsiteUrl: v })} type="url" />
-      </Field>
-      <Field label={t('branding.imprint')}>
-        <Input value={config.loginImprintUrl} onChange={(v) => setConfig({ ...config, loginImprintUrl: v })} type="url" />
-      </Field>
-      <Field label={t('branding.privacy')}>
-        <Input value={config.loginPrivacyPolicyUrl} onChange={(v) => setConfig({ ...config, loginPrivacyPolicyUrl: v })} type="url" />
-      </Field>
-      <Footer>
-        <SecondaryButton onClick={onBack}>{t('back')}</SecondaryButton>
-        <PrimaryButton type="submit" disabled={submitting}>
-          {submitting ? t('saving') : t('next')}
-        </PrimaryButton>
-      </Footer>
-    </form>
-  );
-}
 
 /**
  * One branding asset slot: shows a thumbnail preview if a value is set,
@@ -1373,7 +1084,7 @@ function BrandingAsset({
     (dragOver ? ' ring-2 ring-primary border-primary' : '');
 
   return (
-    <div className="rounded-lg border border-border bg-card/50 p-3">
+    <div>
       <div className="flex items-center gap-3">
         <label
           className={previewClasses + (uploading ? ' opacity-50' : ' cursor-pointer hover:border-foreground/30')}
@@ -1457,16 +1168,67 @@ function BrandingAsset({
   );
 }
 
-// ─── Review / finish step ─────────────────────────────────────────────────
+// ─── Admin password step ─────────────────────────────────────────────────
 
-function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack: () => void; onFinish: (adminSignedIn: boolean) => void }) {
+/** The branding fields that have a value. Empty ones would shadow the bundled defaults. */
+function brandingValues(config: WizardConfig): Record<string, string> {
+  const fields = {
+    faviconUrl: config.faviconUrl,
+    appLogoLightUrl: config.appLogoLightUrl,
+    appLogoDarkUrl: config.appLogoDarkUrl,
+    loginLogoLightUrl: config.loginLogoLightUrl,
+    loginLogoDarkUrl: config.loginLogoDarkUrl,
+    loginCompanyName: config.loginCompanyName,
+    loginImprintUrl: config.loginImprintUrl,
+    loginPrivacyPolicyUrl: config.loginPrivacyPolicyUrl,
+    loginWebsiteUrl: config.loginWebsiteUrl,
+  };
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value.trim() !== '') values[key] = value.trim();
+  }
+  return values;
+}
+
+/** The line under "More settings": what the folded settings are set to. */
+function moreSettingsSummary(config: WizardConfig, ownSecret: boolean, lockConfig: boolean, t: SetupT): string {
+  const parts = [
+    ownSecret ? t('more.secret_own') : t('security.generated'),
+    t('more.logs', { format: config.logFormat, level: config.logLevel }),
+    hasAnyBranding(config) || config.appName.trim() !== EMPTY_CONFIG.appName ? t('more.branding_custom') : t('more.branding_default'),
+  ];
+  if (!config.settingsSyncEnabled) parts.push(t('more.sync_off'));
+  if (config.telemetryEnabled) parts.push(t('more.telemetry_on'));
+  if (lockConfig) parts.push(t('more.locked'));
+  return parts.join(', ');
+}
+
+function PasswordStep({
+  config,
+  setConfig,
+  saveStep,
+  onSessionExpired,
+  onBack,
+  onFinish,
+}: Pick<StepProps, 'config' | 'setConfig' | 'saveStep' | 'onSessionExpired' | 'onBack' | 'onFinish'>) {
   const t = useTranslations('setup');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminConfirm, setAdminConfirm] = useState('');
-  const passwordFieldId = useId();
   const [lockConfig, setLockConfig] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // Pasted or typed by the admin, rather than generated here.
+  const [ownSecret, setOwnSecret] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const moreId = useId();
+
+  // The recommended path needs no click: a secret is there from the start.
+  useEffect(() => {
+    if (!config.sessionSecret) {
+      setConfig((prev) => ({ ...prev, sessionSecret: generateSessionSecret() }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handle(e: FormEvent) {
     e.preventDefault();
@@ -1479,8 +1241,40 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
       setLocalError(t('review.mismatch'));
       return;
     }
+    if (config.sessionSecret.length < MIN_SESSION_SECRET_LENGTH) {
+      setMoreOpen(true);
+      setLocalError(t('more.secret_too_short', { count: MIN_SESSION_SECRET_LENGTH }));
+      return;
+    }
     setSubmitting(true);
     try {
+      // The folded settings, each saved as the step it used to be. The
+      // telemetry consent goes to the telemetry state, not the config.
+      const sections: { title: string; step: string; values: Record<string, unknown> }[] = [
+        {
+          title: t('security.title'),
+          step: 'security',
+          values: {
+            sessionSecret: config.sessionSecret,
+            settingsSyncEnabled: config.settingsSyncEnabled,
+            telemetryConsent: config.telemetryEnabled ? 'on' : 'off',
+          },
+        },
+        { title: t('logging.title'), step: 'logging', values: { logFormat: config.logFormat, logLevel: config.logLevel } },
+        { title: t('branding.title'), step: 'branding', values: brandingValues(config) },
+        { title: t('branding.title'), step: 'server', values: { appName: config.appName.trim() || EMPTY_CONFIG.appName } },
+      ];
+      for (const section of sections) {
+        try {
+          await saveStep(section.step, section.values);
+        } catch (err) {
+          const message = humanError(err, t);
+          setMoreOpen(true);
+          setLocalError(t('more.save_failed', { section: section.title, reason: friendlyError(message, t) }));
+          onSessionExpired(message);
+          return;
+        }
+      }
       const res = await apiFetch('/api/setup/finish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1488,13 +1282,15 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setLocalError(data.error ?? t('errors.finish_failed', { status: res.status }));
+        const message = data.error ?? t('errors.finish_failed', { status: res.status });
+        setLocalError(friendlyError(message, t));
+        onSessionExpired(message);
         return;
       }
       const data = await res.json().catch(() => ({}));
       onFinish(data?.signedIn === true);
-    } catch (e) {
-      setLocalError(humanError(e, t));
+    } catch (err) {
+      setLocalError(humanError(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -1502,127 +1298,76 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
 
   const passwordsMatch = adminConfirm.length > 0 && adminPassword === adminConfirm;
   const passwordTooShort = adminPassword.length > 0 && adminPassword.length < 8;
-  const canSubmit =
-    !submitting &&
-    adminPassword.length >= 8 &&
-    passwordsMatch;
+  const canSubmit = !submitting && adminPassword.length >= 8 && passwordsMatch;
 
   return (
-    <form onSubmit={handle} className="space-y-5">
-      <StepHeader title={t('review.title')} subtitle={t('review.subtitle')} />
+    <form onSubmit={handle} className="space-y-4">
+      <StepHeader title={t('review.password_title')} subtitle={t.rich('review.password_hint', { path: '/admin', code })} />
+      <Field label={t('review.new_password')} after={passwordTooShort ? <Notice tone="warning" title={t('review.too_short')} /> : null}>
+        <Input value={adminPassword} onChange={setAdminPassword} type="password" required autoFocus />
+      </Field>
+      <Field
+        label={t('review.confirm')}
+        after={
+          adminConfirm.length > 0 && !passwordsMatch ? (
+            <Notice tone="error" title={t('review.mismatch')} />
+          ) : passwordsMatch && adminPassword.length >= 8 ? (
+            <Notice tone="success" title={t('review.looks_good')} />
+          ) : null
+        }
+      >
+        <Input value={adminConfirm} onChange={setAdminConfirm} type="password" required />
+      </Field>
 
-      {/* Summary card with grouped sections */}
-      <div className="rounded-lg border border-border divide-y divide-border overflow-hidden">
-        <SummaryGroup icon={<Server className="w-4 h-4" />} title={t('review.server')}>
-          <SummaryRow label={t('review.app_name')} value={config.appName} />
-          <SummaryRow label={t('review.jmap_server')} value={config.jmapServerUrl} mono />
-          {config.jmapServers.length > 0 && (
-            <SummaryRow
-              label={t('review.additional')}
-              value={t(config.jmapServerAutoPickByDomain ? 'review.additional_auto_pick' : 'review.additional_count', { count: config.jmapServers.length })}
-            />
-          )}
-          <SummaryRow label={t('review.stalwart')} value={config.stalwartFeaturesEnabled ? t('on') : t('off')} />
-        </SummaryGroup>
-
-        <SummaryGroup icon={<LogIn className="w-4 h-4" />} title={t('review.auth')}>
-          <SummaryRow
-            label={t('review.method')}
-            value={
-              config.oauthEnabled
-                ? config.oauthOnly
-                  ? t('review.oauth_only')
-                  : t('review.password_oauth')
-                : t('review.password_only')
-            }
-          />
-          {config.oauthEnabled && config.oauthClientId && (
-            <SummaryRow label={t('review.client_id')} value={config.oauthClientId} mono />
-          )}
-        </SummaryGroup>
-
-        <SummaryGroup icon={<KeyRound className="w-4 h-4" />} title={t('review.security')}>
-          <SummaryRow label={t('review.secret')} value={config.sessionSecret ? t('review.configured') : t('review.not_set')} />
-          <SummaryRow label={t('review.remember_me')} value={config.sessionSecret ? t('review.available') : t('review.disabled')} />
-          <SummaryRow
-            label={t('review.sync')}
-            value={
-              config.sessionSecret && config.settingsSyncEnabled
-                ? t('on')
-                : config.settingsSyncEnabled
-                  ? t('review.needs_secret')
-                  : t('off')
-            }
-          />
-          <SummaryRow label={t('review.telemetry')} value={config.telemetryEnabled ? t('on') : t('off')} />
-        </SummaryGroup>
-
-        <SummaryGroup icon={<Logs className="w-4 h-4" />} title={t('review.logging')}>
-          <SummaryRow label={t('review.format')} value={config.logFormat} />
-          <SummaryRow label={t('review.level')} value={config.logLevel} />
-        </SummaryGroup>
-
-        <SummaryGroup icon={<Palette className="w-4 h-4" />} title={t('review.branding')}>
-          <SummaryRow
-            label={t('review.customizations')}
-            value={hasAnyBranding(config) ? t('review.custom_assets') : t('review.defaults')}
-          />
-          {config.loginCompanyName && (
-            <SummaryRow label={t('review.company')} value={config.loginCompanyName} />
-          )}
-        </SummaryGroup>
+      {/* Everything nearly everyone leaves at its default, with the defaults spelled out. */}
+      <div className="mt-8 border-y border-border">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          aria-controls={moreId}
+          className="flex w-full items-center justify-between gap-4 py-3.5 text-start"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{t('more.title')}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{moreSettingsSummary(config, ownSecret, lockConfig, t)}</span>
+          </span>
+          <ChevronDown className={'h-4 w-4 shrink-0 text-muted-foreground ' + (moreOpen ? 'rotate-180' : '')} aria-hidden="true" />
+        </button>
+        {moreOpen && (
+          <div id={moreId} className="space-y-8 pb-6 pt-2">
+            <SessionSettings config={config} setConfig={setConfig} ownSecret={ownSecret} onOwnSecret={setOwnSecret} />
+            <MoreSection title={t('logging.title')} subtitle={t('logging.subtitle')}>
+              <Field label={t('logging.format')}>
+                <Select
+                  value={config.logFormat}
+                  onChange={(v) => setConfig({ ...config, logFormat: v as WizardConfig['logFormat'] })}
+                  options={[
+                    { value: 'text', label: t('logging.format_text') },
+                    { value: 'json', label: t('logging.format_json') },
+                  ]}
+                />
+              </Field>
+              <Field label={t('logging.level')}>
+                <Select
+                  value={config.logLevel}
+                  onChange={(v) => setConfig({ ...config, logLevel: v as WizardConfig['logLevel'] })}
+                  options={[
+                    { value: 'error', label: 'error' },
+                    { value: 'warn', label: 'warn' },
+                    { value: 'info', label: t('logging.level_info') },
+                    { value: 'debug', label: 'debug' },
+                  ]}
+                />
+              </Field>
+            </MoreSection>
+            <BrandingSettings config={config} setConfig={setConfig} />
+            <MoreSection title={t('review.advanced')}>
+              <Toggle checked={lockConfig} onChange={setLockConfig} label={t('review.lock')} hint={t('review.lock_hint')} />
+            </MoreSection>
+          </div>
+        )}
       </div>
-
-      {/* Admin password card */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="flex items-start gap-3 mb-3">
-          <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Password className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">{t('review.password_title')}</div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {t.rich('review.password_hint', { path: '/admin', code })}
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor={`${passwordFieldId}-new`} className="block text-xs text-muted-foreground mb-1">{t('review.new_password')}</label>
-            <Input id={`${passwordFieldId}-new`} value={adminPassword} onChange={setAdminPassword} type="password" required />
-            {passwordTooShort && (
-              <p className="text-xs text-warning mt-1">{t('review.too_short')}</p>
-            )}
-          </div>
-          <div>
-            <label htmlFor={`${passwordFieldId}-confirm`} className="block text-xs text-muted-foreground mb-1">{t('review.confirm')}</label>
-            <Input id={`${passwordFieldId}-confirm`} value={adminConfirm} onChange={setAdminConfirm} type="password" required />
-            {adminConfirm.length > 0 && !passwordsMatch && (
-              <p className="text-xs text-destructive mt-1">{t('review.mismatch')}</p>
-            )}
-            {passwordsMatch && adminPassword.length >= 8 && (
-              <p className="text-xs text-success mt-1">{t('review.looks_good')}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Advanced */}
-      <details className="rounded-lg border border-border bg-card/50 p-3 group">
-        <summary className="text-sm font-medium cursor-pointer flex items-center justify-between list-none [&::-webkit-details-marker]:hidden">
-          <span>{t('review.advanced')}</span>
-          <span className="text-xs text-muted-foreground group-open:hidden">{t('show')}</span>
-          <span className="text-xs text-muted-foreground hidden group-open:inline">{t('hide')}</span>
-        </summary>
-        <div className="mt-3 pt-3 border-t border-border">
-          <Toggle
-            checked={lockConfig}
-            onChange={setLockConfig}
-            label={t('review.lock')}
-            hint={t('review.lock_hint')}
-          />
-        </div>
-      </details>
 
       {localError && <Notice tone="error" title={localError} />}
 
@@ -1636,36 +1381,169 @@ function ReviewStep({ config, onBack, onFinish }: { config: WizardConfig; onBack
   );
 }
 
-function SummaryGroup({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+/** A group inside "More settings": a heading and its fields. */
+function MoreSection({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <div className="bg-card/50">
-      <div className="flex items-center gap-2 px-3 py-2 bg-muted/40">
-        <span className="text-muted-foreground">{icon}</span>
-        <span className="text-xs font-semibold text-muted-foreground">{title}</span>
+    <section className="space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
       </div>
-      <div className="px-3 py-2 space-y-1.5">{children}</div>
-    </div>
+      {children}
+    </section>
   );
 }
 
-function SummaryRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+/** The session secret, settings sync and the usage stats. */
+function SessionSettings({
+  config,
+  setConfig,
+  ownSecret,
+  onOwnSecret,
+}: Pick<StepProps, 'config' | 'setConfig'> & { ownSecret: boolean; onOwnSecret: (own: boolean) => void }) {
+  const t = useTranslations('setup');
+  const [reveal, setReveal] = useState(false);
+  const [customize, setCustomize] = useState(false);
   return (
-    <div className="flex justify-between items-baseline gap-3 text-sm">
-      <span className="text-muted-foreground shrink-0">{label}</span>
-      <span className={'text-foreground text-end truncate min-w-0 ' + (mono ? 'font-mono text-xs' : '')}>
-        {value || <span className="text-muted-foreground italic">-</span>}
-      </span>
-    </div>
+    <MoreSection title={t('security.title')} subtitle={t('security.subtitle')}>
+      {/* A row like the toggles below it, with a check where they have a box. */}
+      <div className="flex items-start gap-3">
+        <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium">{ownSecret ? t('more.secret_own') : t('security.generated')}</div>
+          {!ownSecret && <div className="text-xs text-muted-foreground mt-0.5">{t('security.generated_hint')}</div>}
+        </div>
+        <button
+          type="button"
+          onClick={() => setCustomize((v) => !v)}
+          aria-expanded={customize}
+          className="text-xs underline text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
+        >
+          {customize ? t('hide') : t('security.customize')}
+        </button>
+      </div>
+
+      {customize && (
+        <Field label={t('security.secret_label')} hint={t('security.secret_hint')}>
+          <div className="flex gap-2">
+            <Input
+              value={config.sessionSecret}
+              onChange={(v) => {
+                setConfig({ ...config, sessionSecret: v });
+                onOwnSecret(true);
+              }}
+              type={reveal ? 'text' : 'password'}
+            />
+            <button
+              type="button"
+              onClick={() => setReveal((v) => !v)}
+              className="px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
+            >
+              {reveal ? t('hide') : t('show')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfig({ ...config, sessionSecret: generateSessionSecret() });
+                onOwnSecret(false);
+              }}
+              className="px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
+            >
+              {t('security.regenerate')}
+            </button>
+          </div>
+        </Field>
+      )}
+
+      <Toggle
+        checked={config.settingsSyncEnabled}
+        onChange={(v) => setConfig({ ...config, settingsSyncEnabled: v })}
+        label={t('security.sync')}
+        hint={t('security.sync_hint')}
+        disabled={!config.sessionSecret}
+      />
+      <Toggle
+        checked={config.telemetryEnabled}
+        onChange={(v) => setConfig({ ...config, telemetryEnabled: v })}
+        label={t('security.telemetry')}
+        hint={t('security.telemetry_hint')}
+      />
+    </MoreSection>
+  );
+}
+
+/** The application name, company details and logos. */
+function BrandingSettings({ config, setConfig }: Pick<StepProps, 'config' | 'setConfig'>) {
+  const t = useTranslations('setup');
+  return (
+    <MoreSection title={t('branding.title')} subtitle={t('branding.subtitle')}>
+      <Field label={t('server.app_name')}>
+        <Input value={config.appName} onChange={(v) => setConfig({ ...config, appName: v })} placeholder={EMPTY_CONFIG.appName} />
+      </Field>
+      <Field label={t('branding.company')}>
+        <Input value={config.loginCompanyName} onChange={(v) => setConfig({ ...config, loginCompanyName: v })} />
+      </Field>
+
+      <div className="space-y-4">
+        <BrandingAsset
+          label={t('branding.favicon')}
+          hint={t('branding.favicon_hint')}
+          slot="faviconUrl"
+          value={config.faviconUrl}
+          onChange={(v) => setConfig((prev) => ({ ...prev, faviconUrl: v }))}
+        />
+        <BrandingAsset
+          label={t('branding.login_light')}
+          hint={t('branding.login_light_hint')}
+          slot="loginLogoLightUrl"
+          value={config.loginLogoLightUrl}
+          onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoLightUrl: v }))}
+        />
+        <BrandingAsset
+          label={t('branding.login_dark')}
+          hint={t('branding.login_dark_hint')}
+          slot="loginLogoDarkUrl"
+          value={config.loginLogoDarkUrl}
+          onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoDarkUrl: v }))}
+          previewBg="dark"
+        />
+        <BrandingAsset
+          label={t('branding.sidebar_light')}
+          hint={t('branding.sidebar_light_hint')}
+          slot="appLogoLightUrl"
+          value={config.appLogoLightUrl}
+          onChange={(v) => setConfig((prev) => ({ ...prev, appLogoLightUrl: v }))}
+        />
+        <BrandingAsset
+          label={t('branding.sidebar_dark')}
+          hint={t('branding.sidebar_dark_hint')}
+          slot="appLogoDarkUrl"
+          value={config.appLogoDarkUrl}
+          onChange={(v) => setConfig((prev) => ({ ...prev, appLogoDarkUrl: v }))}
+          previewBg="dark"
+        />
+      </div>
+
+      <Field label={t('branding.website')}>
+        <Input value={config.loginWebsiteUrl} onChange={(v) => setConfig({ ...config, loginWebsiteUrl: v })} type="url" />
+      </Field>
+      <Field label={t('branding.imprint')}>
+        <Input value={config.loginImprintUrl} onChange={(v) => setConfig({ ...config, loginImprintUrl: v })} type="url" />
+      </Field>
+      <Field label={t('branding.privacy')}>
+        <Input value={config.loginPrivacyPolicyUrl} onChange={(v) => setConfig({ ...config, loginPrivacyPolicyUrl: v })} type="url" />
+      </Field>
+    </MoreSection>
   );
 }
 
 // ─── Atoms ────────────────────────────────────────────────────────────────
 
-function StepHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+function StepHeader({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
   return (
-    <div className="border-b border-border pb-3 mb-2">
+    <div className="pb-2">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {subtitle && <p className="text-sm text-muted-foreground mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
     </div>
   );
 }
@@ -1788,15 +1666,16 @@ function Toggle({
   );
 }
 
+/** Back at the start, the step's primary action at the end. */
 function Footer({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end gap-2 pt-3 border-t border-border mt-4">{children}</div>;
+  return <div className="flex items-center gap-2 pt-4">{children}</div>;
 }
 
 function PrimaryButton({ children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       {...rest}
-      className="inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+      className="ms-auto inline-flex h-10 items-center justify-center rounded-md bg-primary text-primary-foreground px-4 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {children}
     </button>
@@ -1809,7 +1688,7 @@ function SecondaryButton({ children, onClick, disabled }: { children: ReactNode;
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+      className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
     >
       {children}
     </button>

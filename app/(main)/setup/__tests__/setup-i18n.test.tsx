@@ -43,7 +43,8 @@ describe('setup wizard language', () => {
   it('shows it in English for English', async () => {
     renderIn('en', en);
     expect(await screen.findByText('Setup token')).toBeTruthy();
-    expect(screen.getByText('Server')).toBeTruthy();
+    // The three steps come after the token, so their bar isn't shown yet.
+    expect(screen.queryByText(en.setup.steps.server)).toBeNull();
   });
 });
 
