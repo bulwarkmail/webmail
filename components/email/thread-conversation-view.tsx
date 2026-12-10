@@ -3,17 +3,15 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { escapeHtmlText } from "@/lib/html-escape";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
-import { TRANSPARENT_BLOCKED_PIXEL, applyNewTabToAnchor, emailIframeCsp, isOpenableLinkHref, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
-import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
-import { releaseFrameLinks } from "@/lib/email-frame-links";
-import { gateMessageLink } from "@/lib/link-gate-holder";
-import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
+import { TRANSPARENT_BLOCKED_PIXEL, emailIframeCsp, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { gateLinkClick } from "@/lib/plugin-hook-result";
+import { gateAppLinkClick } from "@/lib/sidebar-app-links";
 import { stripBidiControls } from "@/lib/bidi";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import { emailListDate } from "@/lib/email-date";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
+import { EmailBodyFrame } from "./email-body-frame";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
 import { BookingCalendarActions } from "./structured-mail/booking-calendar-actions";
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
@@ -22,17 +20,13 @@ import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
 import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
-import { collapsePlainTextQuotes, groupNativeReplyQuote, setupQuoteCollapse } from "@/lib/quote-collapse";
-import { measureEmailFrameHeight } from "@/lib/email-frame-height";
-import { forwardFrameKeys } from "@/lib/email-frame-keys";
-import { fitEmailBodyWidth } from "@/lib/email-fit-width";
+import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
 import { mailLanguage } from "@/lib/mail-language";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
-import { pauseAnimatedImages } from "@/lib/animated-images";
-import { applyMailTextSize, mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
+import { mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
-import { EMAIL_DARK_CANVAS, applyEmailDarkMode, emailColorScheme, emailHasNativeDarkMode, readSurfaceColor } from "@/lib/email-dark-mode";
+import { emailColorScheme, emailHasNativeDarkMode } from "@/lib/email-dark-mode";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
 import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
@@ -86,7 +80,7 @@ import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
-import { ReaderSelectionMenu, useReaderSelectionMenu, watchBodySelection } from "./reader-selection-menu";
+import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-menu";
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
@@ -103,7 +97,6 @@ import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { blockMediaSaving } from "@/lib/device-frame";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
 
@@ -954,130 +947,20 @@ export function ConversationEmailBody({
     [emailContent.html],
   );
 
-  // The document handleIframeLoad last set up: it runs once per document,
-  // from the readiness poll below or the load event, whichever comes first.
-  const wiredDocRef = useRef<Document | null>(null);
-  const handleIframeLoad = useCallback((loaded = false) => {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-    try {
-      const doc = iframe.contentDocument;
-      if (!doc?.body) return;
-      // The poll waits for the message's own document to finish parsing,
-      // not the initial about:blank; what fires load has loaded.
-      if (!loaded && (doc.URL !== 'about:srcdoc' || doc.readyState === 'loading')) return;
-      if (wiredDocRef.current === doc) return;
-      wiredDocRef.current = doc;
-      // The links first, before anything below looks at them: their hrefs
-      // are held until the link gate is in place, and where the browser
-      // won't run the click listener below (WebKit), web links go through
-      // the open-link page instead (lib/email-frame-links.ts).
-      releaseFrameLinks(doc, gateMessageLink(email.id));
-      // Set up the quoted-text toggle before the first resize, and remeasure
-      // after each user toggle.
-      setupQuoteCollapse(doc, {
-        show: t('email_viewer.show_quoted_text'),
-        hide: t('email_viewer.hide_quoted_text'),
-      }, () => resize(), { always: useSettingsStore.getState().alwaysCollapseQuotes });
-      // Text size and minimum size, before the first resize.
-      applyMailTextSize(doc, {
-        factor: reading.textFactor,
-        minPx: reading.minFontSize,
-        unjustify: reading.overrideStyles,
-        sizesFromCss: reading.overrideStyles,
-      });
-      // Before the link handling: a Play button inside a link must not open it.
-      if (reading.pauseImages) {
-        pauseAnimatedImages(doc, { play: t('email_viewer.play_animation'), pause: t('email_viewer.pause_animation') });
-      }
-      if (isDark) {
-        applyEmailDarkMode(doc, { remoteContentAllowed: allowExternal, canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS), ownDarkStyles });
-      }
-      const resize = () => {
-        // Fit desktop-width mail to the screen before measuring: the transform
-        // leaves the layout height untouched, so scale the box by hand.
-        // Phones always; any screen with "Fit wide mail" on.
-        const scale = fitEmailBodyWidth(doc, { ...(reading.fitWidth ? mailFitOptions(true, true) : {}), readingMeasure: reading.comfortableWidth });
-        iframe.style.height = Math.ceil(measureEmailFrameHeight(doc) * scale) + 'px';
-      };
-      resize();
-      const ro = new ResizeObserver(resize);
-      ro.observe(doc.body);
-      let frameWidth = iframe.clientWidth;
-      const frameRo = new ResizeObserver(() => {
-        if (iframe.contentDocument !== doc) { frameRo.disconnect(); return; }
-        if (iframe.clientWidth === frameWidth) return;
-        frameWidth = iframe.clientWidth;
-        resize();
-      });
-      frameRo.observe(iframe);
-      // http(s) links open in a new tab, other schemes keep their default.
-      doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
-      // The reader's link gate (email-viewer handleIframeLoad): web links go
-      // through onBeforeExternalLink, and nothing resolving inside our own
-      // origin (a relative path, data:) is opened. mailto: is written here
-      // when the mail page takes it; the blob: URLs of cid: parts are inert.
-      const onLinkClick = (ev: MouseEvent) => {
-        // A middle-click opens a link too, through the link check while one
-        // listens; other buttons are left alone.
-        if (ev.type === 'auxclick' && (ev.button !== 1 || !linkCheckActive())) return;
-        const link = (ev.target as Element | null)?.closest?.('a[href], area[href]');
-        if (!link) return;
-        const href = link.getAttribute('href') || '';
-        if (!href || href.startsWith('#')) return;
-        if (/^mailto:/i.test(href)) {
-          if (requestInternalMailto(href)) ev.preventDefault();
-          return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        // A link at a cid: part carries the blob: URL minted for it, in our
-        // origin: the attachment gate decides, and the download policy with it.
-        if (href.startsWith('blob:')) {
-          openCidPartLink(href, cidParts.get(href), {
-            preview: useSettingsStore.getState().mailAttachmentAction === 'preview',
-            downloadsOff: downloadsOffRef.current,
-            subject: emailRef.current,
-          });
-          return;
-        }
-        if (!isOpenableLinkHref(href)) return;
-        const plain = isPlainLinkClick(ev);
-        void resolveExternalLink({ href, target: link.getAttribute('target') ?? undefined, emailId: email.id, text: linkText(link) })
-          // An admin inline app's link opens the app in its pane (email-viewer's gate).
-          .then((target) => { if (target) openCheckedLink(target, plain); });
-      };
-      doc.addEventListener('click', onLinkClick, true);
-      doc.addEventListener('auxclick', onLinkClick, true);
-      // "No downloads": the message's own pictures can't be saved or dragged out either.
-      blockMediaSaving(doc, () => downloadsOffRef.current);
-      // Selected text: the onTextSelectionChange hook and the right-click
-      // menu plugins may add entries to.
-      watchBodySelection(doc, iframe, {
-        emailId: email.id,
-        onContextMenu: (point, text) => selectionMenu.openRef.current(point, { emailId: email.id, text }),
-      });
-      // j, k, e and the other shortcuts keep working after a click into the body.
-      forwardFrameKeys(doc, iframe);
-      setHtmlBodyEl(doc.body);
-    } catch {
-      // contentDocument may be inaccessible under stricter sandboxes; ignore.
-    }
-  }, [t, isDark, ownDarkStyles, allowExternal, email.id, cidParts, selectionMenu.openRef, reading.textFactor, reading.minFontSize, reading.overrideStyles, reading.fitWidth, reading.comfortableWidth, reading.pauseImages]);
-
-  // Set the frame up once its document has parsed, as the reader does:
-  // the load event also waits for every picture, and the links stay
-  // without an href until then. The load event stays as a backstop.
-  useEffect(() => {
-    if (!emailIframeSrcDoc) return;
-    const poll = window.setInterval(() => {
-      handleIframeLoad();
-      const doc = iframeRef.current?.contentDocument;
-      if (doc && wiredDocRef.current === doc) window.clearInterval(poll);
-    }, 50);
-    const stop = window.setTimeout(() => window.clearInterval(poll), 15000);
-    return () => { window.clearInterval(poll); window.clearTimeout(stop); };
-  }, [emailIframeSrcDoc, handleIframeLoad]);
+  // A cid: part's link goes through the attachment gate, and the download policy with it.
+  const openCidLink = useCallback((href: string) => {
+    openCidPartLink(href, cidParts.get(href), {
+      preview: useSettingsStore.getState().mailAttachmentAction === 'preview',
+      downloadsOff: downloadsOffRef.current,
+      subject: emailRef.current,
+    });
+  }, [cidParts]);
+  const onFrameReady = useCallback((doc: Document) => setHtmlBodyEl(doc.body), []);
+  // Phones always fit wide mail; any screen with "Fit wide mail" on.
+  const fit = useMemo(
+    () => ({ ...(reading.fitWidth ? mailFitOptions(true, true) : {}), readingMeasure: reading.comfortableWidth }),
+    [reading.fitWidth, reading.comfortableWidth],
+  );
 
   // Print in the message's ⋮, and Ctrl+P while it has the focus, print this
   // message alone, as it shows here, in the reader's single-message layout.
@@ -1263,15 +1146,21 @@ export function ConversationEmailBody({
       <div className="relative" style={bodyStyle ?? { padding: 'var(--density-card-p)' }}>
         <Watermark text={watermark} />
         {emailContent.isHtml ? (
-          <iframe
-            ref={iframeRef}
+          <EmailBodyFrame
+            frameRef={iframeRef}
             srcDoc={emailIframeSrcDoc}
-            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
             title={frameTitle}
-            className="w-full border-0 block"
-            scrolling="no"
+            emailId={email.id}
             style={{ minHeight: '60px', colorScheme: emailColorScheme(isDark, ownDarkStyles) }}
-            onLoad={() => handleIframeLoad(true)}
+            recolorDark={isDark}
+            ownDarkStyles={ownDarkStyles}
+            remoteContentAllowed={allowExternal}
+            reading={reading}
+            fit={fit}
+            downloadsOffRef={downloadsOffRef}
+            selectionMenu={selectionMenu}
+            onCidLink={openCidLink}
+            onReady={onFrameReady}
           />
         ) : (
           <div
