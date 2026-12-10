@@ -661,11 +661,6 @@ export function CalendarMonthView({
                   )}
                 >
                   <div className="flex items-center justify-center gap-1 mb-0.5">
-                    {firstOfMonth && (
-                      <span className="text-[0.625rem] font-medium text-muted-foreground">
-                        {t(`months.${monthLabelKeys[getMonth(day)]}`)}
-                      </span>
-                    )}
                     {/* The date opens that day in the day view; on phones the
                         whole cell already does. */}
                     <button
@@ -682,7 +677,9 @@ export function CalendarMonthView({
                       aria-current={today ? "date" : undefined}
                       className={cn(
                         "inline-flex items-center justify-center rounded-full transition-colors",
-                        isMobile ? "w-7 h-7 text-xs" : "w-6 h-6 text-xs",
+                        isMobile ? "min-w-7 h-7 text-xs" : "min-w-6 h-6 text-xs",
+                        // The month's name sits in the date as one label, "Dec 1".
+                        firstOfMonth && "gap-1 px-1.5",
                         today && "bg-primary text-primary-foreground font-bold",
                         selected && !today && "bg-primary/15 text-primary font-bold",
                         // Readable at 4.5:1 like any text; the muted colour
@@ -692,6 +689,11 @@ export function CalendarMonthView({
                         !today && !isMobile && "hover:bg-muted"
                       )}
                     >
+                      {firstOfMonth && (
+                        <span className={cn("font-normal", !today && !selected && "text-muted-foreground")}>
+                          {t(`months.${monthLabelKeys[getMonth(day)]}`)}
+                        </span>
+                      )}
                       {formatDayNumber(day)}
                     </button>
                     {/* Phones have no room for the text: a dot stands in for it. */}
