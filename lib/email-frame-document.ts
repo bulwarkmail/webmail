@@ -21,7 +21,7 @@ export interface EmailFrameDocument {
   csp: string;
   /** The body's language, for screen readers (mailLanguage). */
   lang: string | null;
-  /** useMailReading's frameKey and frameCss. */
+  /** useMailReading's frameKey (in a comment, see frameKeyComment) and frameCss. */
   readingKey: string;
   readingCss: string;
   /** Our dark recolouring runs after load (applyEmailDarkMode); this keeps the body hidden until then. */
@@ -54,6 +54,18 @@ function policyStyle(noPrint: boolean, noDownloads: boolean): string {
 
 /** The frame's own cascade layer; a mail can't name it (its @layer rules are taken out). */
 export const POLICY_LAYER = 'bulwark-policy';
+
+/**
+ * What makes the document new when the reading settings or, while it is
+ * recoloured, the app theme change, so the frame is built again. A comment,
+ * not attributes on the root: a mail's CSS can select those and, with remote
+ * content allowed, tell the sender the app's theme and settings.
+ */
+export function frameKeyComment(readingKey: string, surfaceId: string | null): string {
+  // Nothing that could end the comment: '>' and the rest written as %XX.
+  const safe = (value: string) => value.replace(/[^A-Za-z0-9._/-]/g, (c) => encodeURIComponent(c));
+  return `<!--reading ${safe(readingKey)}${surfaceId !== null ? ` surface ${safe(surfaceId)}` : ''}-->`;
+}
 
 /** Word and Outlook HTML: MsoNormal paragraphs, Office namespaces. */
 function isWordHtml(html: string): boolean {
@@ -97,7 +109,7 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
     ` : '';
 
   return `<!DOCTYPE html>
-<html${frame.lang ? ` lang="${frame.lang}"` : ''} data-reading="${frame.readingKey}" class="${recolorDark ? DARK_PENDING_CLASS : ''}"${recolorDark ? ` data-surface="${encodeURIComponent(frame.surfaceId ?? '')}"` : ''} style="color-scheme: ${colorScheme};"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html${frame.lang ? ` lang="${frame.lang}"` : ''} class="${recolorDark ? DARK_PENDING_CLASS : ''}" style="color-scheme: ${colorScheme};"><head><meta charset="utf-8">${frameKeyComment(frame.readingKey, recolorDark ? frame.surfaceId : null)}<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${frame.csp}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">

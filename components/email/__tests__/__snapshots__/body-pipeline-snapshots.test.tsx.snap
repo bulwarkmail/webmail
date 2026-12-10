@@ -4,7 +4,7 @@ exports[`dark theme > conversation: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="bulwark-dark-pending" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0 surface midnight--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -94,7 +94,7 @@ exports[`dark theme > conversation: word html with its own dark styles 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: dark;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="bulwark-dark-pending" style="color-scheme: dark;"><head><meta charset="utf-8"><!--reading 1/0 surface midnight--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -163,7 +163,7 @@ exports[`dark theme > reader: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="bulwark-dark-pending" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0 surface midnight--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -253,7 +253,7 @@ exports[`dark theme > reader: word html with its own dark styles 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: dark;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="bulwark-dark-pending" style="color-scheme: dark;"><head><meta charset="utf-8"><!--reading 1/0 surface midnight--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -322,7 +322,7 @@ exports[`remote content allowed > conversation: hostile html with cid parts 1`] 
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -422,7 +422,7 @@ exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -513,7 +513,7 @@ exports[`remote content allowed > conversation: word html with its own dark styl
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -577,7 +577,7 @@ exports[`remote content allowed > reader: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -662,7 +662,7 @@ exports[`remote content allowed > reader: nested eml 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -733,7 +733,7 @@ exports[`remote content allowed > reader: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -818,7 +818,7 @@ exports[`remote content allowed > reader: tnef attachment 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -879,7 +879,7 @@ exports[`remote content allowed > reader: word html with its own dark styles 1`]
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -943,7 +943,7 @@ exports[`remote content blocked > conversation: hostile html with cid parts 1`] 
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1043,7 +1043,7 @@ exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1134,7 +1134,7 @@ exports[`remote content blocked > conversation: word html with its own dark styl
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1198,7 +1198,7 @@ exports[`remote content blocked > reader: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1283,7 +1283,7 @@ exports[`remote content blocked > reader: nested eml 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1354,7 +1354,7 @@ exports[`remote content blocked > reader: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1439,7 +1439,7 @@ exports[`remote content blocked > reader: tnef attachment 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
@@ -1500,7 +1500,7 @@ exports[`remote content blocked > reader: word html with its own dark styles 1`]
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
   "srcdoc": "<!DOCTYPE html>
-<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html class="" style="color-scheme: light;"><head><meta charset="utf-8"><!--reading 1/0--><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
