@@ -1297,7 +1297,8 @@ html[data-window-controls-left] [data-window-rail] {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
-.tiptap a.mention.ProseMirror-selectednode {
+.tiptap a.mention.ProseMirror-selectednode,
+.tiptap .signature-block-island.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
