@@ -3410,7 +3410,7 @@
       "managing": "Verwaltung: {name}"
     },
     "advanced_switch": {
-      "label": "Erweiterte Einstellungen anzeigen",
+      "label": "Erweiterte Einstellungen",
       "show": "Erweiterte Einstellungen anzeigen",
       "badge": "Erweitert",
       "hidden_count": "{count, plural, one {1 erweiterte Einstellung ist auf dieser Seite ausgeblendet.} other {# erweiterte Einstellungen sind auf dieser Seite ausgeblendet.}}"
