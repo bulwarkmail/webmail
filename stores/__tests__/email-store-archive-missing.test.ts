@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, ArchiveMailboxNotFoundError } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';

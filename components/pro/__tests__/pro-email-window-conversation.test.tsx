@@ -48,7 +48,6 @@ vi.mock('@/stores/auth-store', () => ({
   useAuthStore: selectorStore({ client: null, activeAccountId: 'dso', getClientForAccount: () => undefined }),
 }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   useEmailStore: selectorStore({
     fetchEmailContent: async () => null,
     deleteEmail: async () => {},
@@ -60,6 +59,10 @@ vi.mock('@/stores/email-store', () => ({
     emails: [],
     selectedEmail: null,
   }),
+}));
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
 }));
 vi.mock('@/stores/identity-store', () => ({
   useIdentityStore: selectorStore({ identities: [{ id: 'b', email: 'dso@example.org', name: 'Dso' }] }),

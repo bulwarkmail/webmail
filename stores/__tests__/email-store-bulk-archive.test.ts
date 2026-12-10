@@ -8,7 +8,8 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => ({
   fetchCrossViewEmails: fetchCrossViewMock,
 }));
 
-import { ArchiveMailboxNotFoundError, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { ArchiveEmailsError } from '@/lib/jmap/archive-error';

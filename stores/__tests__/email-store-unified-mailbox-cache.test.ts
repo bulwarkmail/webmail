@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

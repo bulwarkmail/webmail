@@ -44,6 +44,9 @@ function storeHook(state: object) {
 vi.mock('@/stores/email-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/stores/email-store')>()),
   useEmailStore: storeHook(emailState),
+}));
+vi.mock('@/stores/email/account-clients', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/stores/email/account-clients')>()),
   buildUnifiedAccountClients: (opts?: unknown) => buildUnifiedAccountClients(opts),
 }));
 vi.mock('@/stores/contact-store', async (importOriginal) => ({

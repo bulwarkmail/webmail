@@ -17,7 +17,9 @@ import { readBoolean, readId, readInteger, readObject, readString, sessionClient
 import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, isFilterEmpty, textFilter } from '@/lib/jmap/search-utils';
 import type { Email } from '../../jmap/types';
 import { isAllFoldersSearchScope } from '@/lib/search-scope-folders';
-import { resolveEmailBlobContext, resolveSelectedEmails, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailSummary } from '@/lib/plugin-projection';
 

@@ -264,7 +264,7 @@ describe('MvListToolbar overflow menu', () => {
 });
 
 const { toast } = await import('@/stores/toast-store');
-const { ArchiveMailboxNotFoundError } = await import('@/stores/email-store');
+const { ArchiveMailboxNotFoundError } = await import('@/stores/email/archive');
 
 describe('MvListToolbar failure feedback', () => {
   beforeEach(() => {

@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEmailStore, removalFolder, canRemoveFromFolder } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useEmailTagScope, type TagScope } from "@/hooks/use-account-tags";
 import { Email, Mailbox } from "@/lib/jmap/types";

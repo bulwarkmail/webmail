@@ -14,7 +14,7 @@
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { MessagePriority } from '@/lib/message-priority';
-import type { EmailRestorePoint } from '@/stores/email-store';
+import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
 import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 

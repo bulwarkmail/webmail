@@ -12,8 +12,8 @@ vi.mock('next-intl', () => ({
 
 // The accounts the unified mailbox merges, as the settings leave them.
 const unifiedAccounts = vi.hoisted(() => ({ list: [] as unknown[] }));
-vi.mock('@/stores/email-store', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/stores/email-store')>();
+vi.mock('@/stores/email/account-clients', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/stores/email/account-clients')>();
   return { ...actual, buildUnifiedAccountClients: vi.fn(async () => unifiedAccounts.list) };
 });
 

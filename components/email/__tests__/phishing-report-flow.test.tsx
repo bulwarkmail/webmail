@@ -54,6 +54,9 @@ vi.mock('@/stores/email-store', () => ({
     (sel?: (s: typeof hoisted.store) => unknown) => (sel ? sel(hoisted.store) : hoisted.store),
     { getState: () => hoisted.store },
   ),
+}));
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveEmailActionContext: () => ({ client: hoisted.client, mailboxes: [], accountId: undefined }),
 }));
 

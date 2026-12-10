@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, withDraftChanges } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { withDraftChanges } from '@/stores/email/folder-list';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureArchiveMailbox, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { ensureArchiveMailbox } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';

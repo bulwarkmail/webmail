@@ -29,7 +29,8 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
   };
 });
 
-import { invalidateUnifiedMailboxes, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';

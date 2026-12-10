@@ -75,10 +75,6 @@ const MESSAGE = vi.hoisted(() => ({
 }));
 const store = vi.hoisted(() => ({ selectedMailbox: 'trash' }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-  restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
-  // The real rule's Trash part: deleting there destroys the mail.
-  bulkDeleteIsPermanent: (mailbox?: { role?: string }) => mailbox?.role === 'trash',
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async (...args: unknown[]) => {
@@ -99,6 +95,19 @@ vi.mock('@/stores/email-store', () => ({
     selectedEmail: null,
     get selectedMailbox() { return store.selectedMailbox; },
   }),
+}));
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
+}));
+vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
+}));
+vi.mock('@/stores/email/deletes', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // The real rule's Trash part: deleting there destroys the mail.
+  bulkDeleteIsPermanent: (mailbox?: { role?: string }) => mailbox?.role === 'trash',
 }));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));

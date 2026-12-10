@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ensureArchiveMailbox, ArchiveMailboxNotFoundError } from '../email-store';
+import { ensureArchiveMailbox, ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 

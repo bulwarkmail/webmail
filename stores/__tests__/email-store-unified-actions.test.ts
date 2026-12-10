@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, buildUnifiedAccountClients, ArchiveMailboxNotFoundError } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { buildUnifiedAccountClients } from '@/stores/email/account-clients';
+import { ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
 import { useSettingsStore } from '../settings-store';
