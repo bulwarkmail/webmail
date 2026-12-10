@@ -281,6 +281,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig): void {
     var view = surface === 'calendar' ? seg[1] || '' : '';
     var calView = has(c.calendarViews, view) ? view : '';
     if (!calView && /^\d{4}-\d{2}-\d{2}$/.test(view)) calView = 'month';
+    if (!calView && !desktop) {
+      // A phone opens on its own view, Agenda unless another was picked
+      // there (calendar-app.tsx, readPhoneView).
+      var phoneView = readLocal('calendar-phone-view');
+      calView = has(c.calendarViews, phoneView) ? phoneView : 'agenda';
+    }
     if (!calView) {
       var stored = stateOf('calendar-storage').viewMode;
       calView = has(c.calendarViews, stored) ? stored : 'month';

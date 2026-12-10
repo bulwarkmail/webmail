@@ -1,22 +1,18 @@
 "use client";
 
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton } from "@/components/ui/toolbar";
-import { ChevronLeft, ChevronRight, Upload, ChevronDown, ArrowLeft, Menu, MoreVertical, RefreshCw, Search, Printer, Calendar as CalendarIcon, Rss, Plus } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Upload, ChevronDown, ArrowLeft, Menu, MoreVertical, RefreshCw, Search, Printer, CalendarDot, Rss, Plus } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { startOfWeek } from "date-fns";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
-import { cn } from "@/lib/utils";
 import type { CalendarViewMode } from "@/stores/calendar-store";
-import type { Calendar } from "@/lib/jmap/types";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { displayNow } from "@/lib/timezone";
-import { useCvdColor } from "@/hooks/use-cvd-color";
-import { useCollectionNames } from "@/hooks/use-collection-names";
 
 interface CalendarToolbarProps {
   selectedDate: Date;
@@ -37,11 +33,7 @@ interface CalendarToolbarProps {
   /** Print the view with the dates on screen. */
   onPrint?: () => void;
   isMobile?: boolean;
-  firstDayOfWeek?: number;
   onNavigateBack?: () => void;
-  calendars?: Calendar[];
-  selectedCalendarIds?: string[];
-  onToggleVisibility?: (id: string) => void;
   enableCalendarTasks?: boolean;
   /** Show a burger button at the start that shows or hides the sidebar. */
   onMenuClick?: () => void;
@@ -96,11 +88,7 @@ export function CalendarToolbar({
   onRefresh,
   onPrint,
   isMobile,
-  firstDayOfWeek = 1,
   onNavigateBack,
-  calendars,
-  selectedCalendarIds,
-  onToggleVisibility,
   enableCalendarTasks,
   onMenuClick,
   sidebarOpen,
@@ -115,9 +103,7 @@ export function CalendarToolbar({
   showViewSwitcher = true,
   actions,
 }: CalendarToolbarProps) {
-  const shownName = useCollectionNames();
   const t = useTranslations("calendar");
-  const paint = useCvdColor();
   const tCommon = useTranslations("common");
   const {
     weekStartsOn,
@@ -128,9 +114,6 @@ export function CalendarToolbar({
     formatFullDate,
     formatDayShort,
   } = useCalendarLocale();
-  const views: CalendarViewMode[] = enableCalendarTasks
-    ? ["month", "week", "day", "agenda", "tasks"]
-    : ["month", "week", "day", "agenda"];
   // Desktop view menu, in the order Google Calendar lists them.
   const menuViews: CalendarViewMode[] = enableCalendarTasks
     ? ["day", "week", "month", "agenda", "tasks"]
@@ -141,20 +124,6 @@ export function CalendarToolbar({
     closeContextMenu: closeViewMenu,
     menuRef: viewMenuRef,
   } = useContextMenu<true>();
-  const [showCalendarDropdown, setShowCalendarDropdown] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showCalendarDropdown) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setShowCalendarDropdown(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showCalendarDropdown]);
-
   // The views scroll freely (#759): while the user has scrolled away from
   // the selected day, the title describes what is on screen instead.
   const titleDate = visibleDate ?? selectedDate;
@@ -162,9 +131,7 @@ export function CalendarToolbar({
     if (title) return title;
     switch (viewMode) {
       case "month":
-        return isMobile
-          ? formatMonthYearShort(titleDate)
-          : formatMonthYear(titleDate);
+        return formatMonthYear(titleDate);
       case "week": {
         // A reported visible date is the first column in view; the selected
         // day is shown from the start of its week.
@@ -179,9 +146,7 @@ export function CalendarToolbar({
           ? formatDayShort(titleDate)
           : formatFullDate(titleDate);
       case "agenda":
-        return isMobile
-          ? formatMonthYearShort(titleDate)
-          : formatMonthYear(titleDate);
+        return formatMonthYear(titleDate);
       case "tasks":
         return t("views.tasks");
     }
@@ -232,26 +197,40 @@ export function CalendarToolbar({
 
 
 
+  const currentViewLabel = t(`views.${viewMode}`);
+  // One menu of views for both layouts: on the desktop under the view
+  // button, on a phone under the title.
+  const viewMenuElement = (
+    <ContextMenu ref={viewMenuRef} isOpen={viewMenu.isOpen} position={viewMenu.position} onClose={closeViewMenu}>
+      {menuViews.map((v) => (
+        <ContextMenuCheckItem
+          key={v}
+          kind="radio"
+          checked={v === viewMode}
+          label={t(`views.${v}`)}
+          shortcut={isMobile ? undefined : VIEW_SHORTCUTS[v]}
+          onClick={() => { closeViewMenu(); onViewModeChange(v); }}
+        />
+      ))}
+    </ContextMenu>
+  );
+
   if (isMobile) {
+    // One row: the menu, the period with the views under it, search, today
+    // and the account. Paging is a swipe, as the views scroll themselves.
     return (
       <div className="border-b border-border">
-        {/* ── MOBILE TOOLBAR ── */}
-        {isMobile && (
-          <div data-window-top-row="" className="flex flex-col gap-1 px-2 py-2">
-            {/* Row 1 while searching: the search box with a way back. */}
-            {mobileSearchField ? (
-              <div className="flex items-center gap-1">
-                <IconButton size="icon-lg" label={t("search.close")} onClick={onCloseSearch} className="-ms-1 touch-manipulation">
-                  <ArrowLeft />
-                </IconButton>
-                <div className="flex-1 min-w-0">{mobileSearchField}</div>
-              </div>
-            ) : (
-            /* Row 1: Back / Date nav / Today. Below 400px (25rem, so a larger
-               text size counts too) the period title takes a line of its own
-               above the buttons: beside them it was cut to one letter. */
-            <div className="flex flex-wrap items-center gap-1">
-              {/* The way back to the month takes the menu's place: both left the date no room. */}
+        <div data-window-top-row="" className="flex min-h-14 items-center gap-1 px-2 py-1">
+          {mobileSearchField ? (
+            <>
+              <IconButton size="icon-lg" label={t("search.close")} onClick={onCloseSearch} className="-ms-1 touch-manipulation">
+                <ArrowLeft />
+              </IconButton>
+              <div className="flex-1 min-w-0">{mobileSearchField}</div>
+            </>
+          ) : (
+            <>
+              {/* The way back to the month takes the menu's place. */}
               {onMenuClick && !onNavigateBack && (
                 <IconButton size="icon-lg" label={t("nav_open_menu")} onClick={onMenuClick} className="-ms-1 touch-manipulation">
                   <Menu />
@@ -262,166 +241,37 @@ export function CalendarToolbar({
                   <ArrowLeft />
                 </IconButton>
               )}
-              {hasDateNav && (
-                <IconButton size="icon-lg" label={t("nav_prev")} onClick={onPrev} className="touch-manipulation">
-                  <ChevronLeft />
-                </IconButton>
-              )}
-              <span
-                className={cn(
-                  "text-sm font-semibold text-center flex-1 select-none truncate",
-                  // A period title is long; a name fits beside the buttons.
-                  !title && "max-[25rem]:order-first max-[25rem]:basis-full max-[25rem]:ps-1 max-[25rem]:text-start",
-                )}
-                title={viewMode === "day" ? formatFullDate(titleDate) : getDateLabel()}
-              >
-                {getDateLabel()}
-              </span>
-              {hasDateNav && (
-                <>
-                  <IconButton size="icon-lg" label={t("nav_next")} onClick={onNext} className="touch-manipulation">
-                    <ChevronRight />
-                  </IconButton>
-                  <Button variant="ghost" size="xs" onClick={onToday} className="touch-manipulation ms-0.5">
-                    {t("views.today")}
-                  </Button>
-                </>
-              )}
-              {/* The shell's phone ⋮ (notifications, palette, account) with the calendar's own entries on top. */}
-              <PhoneHeaderActions below="md" menuItems={phoneMenuItems} />
-            </div>
-            )}
-
-            {/* Row 2: View switcher pills + calendar toggle */}
-            {/* Each pill is as wide as its label plus an even share of the rest, so a
-                long label ("جدول الأعمال", "Aufgaben") neither wraps nor touches the edge. */}
-            {showViewSwitcher && (
-            <div className="flex items-center gap-1.5">
-              {/* Past the row's room (Finnish, a large text size) the pills scroll rather than slide under the buttons. */}
-              <div className="flex flex-1 min-w-0 border border-border rounded-md overflow-x-auto scroll-hidden">
-                {views.map((v) => (
-                  <button
-                    key={v}
-                    onClick={() => onViewModeChange(v)}
-                    className={cn(
-                      "flex-auto shrink-0 whitespace-nowrap min-h-11 px-1.5 text-[0.6875rem] font-medium transition-colors touch-manipulation",
-                      v === viewMode
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground active:bg-muted"
-                    )}
-                  >
-                    {t(`views.${v}`)}
-                  </button>
-                ))}
-              </div>
-
-              {/* Beside the calendar filter: the date row has no room left. */}
+              <FittingTitle
+                full={getDateLabel()}
+                // A month the row has no room for reads "Dec 2026".
+                short={!title && (viewMode === "month" || viewMode === "agenda") ? formatMonthYearShort(titleDate) : null}
+                tooltip={viewMode === "day" ? formatFullDate(titleDate) : getDateLabel()}
+                menu={showViewSwitcher ? {
+                  open: viewMenu.isOpen,
+                  label: t("toolbar.select_view", { view: currentViewLabel }),
+                  onOpen: (anchor) => openViewMenuFrom(anchor, true, "start"),
+                } : null}
+              />
               {onOpenSearch && (
-                <IconButton size="icon-lg" variant="outline" label={t("search.title")} onClick={onOpenSearch} className="touch-manipulation">
+                <IconButton size="icon-lg" label={t("search.title")} onClick={onOpenSearch} className="touch-manipulation">
                   <Search />
                 </IconButton>
               )}
-              {/* On the smallest phones the view names need its room; the drawer lists the calendars too. */}
-              {calendars && selectedCalendarIds && onToggleVisibility && (
-                <div className="relative max-[22.5rem]:hidden" ref={dropdownRef}>
-                  <IconButton
-                    size="icon-lg"
-                    variant="outline"
-                    label={t("my_calendars")}
-                    aria-expanded={showCalendarDropdown}
-                    onClick={() => setShowCalendarDropdown((v) => !v)}
-                    className={cn("touch-manipulation", showCalendarDropdown && "bg-muted")}
-                  >
-                    <CalendarIcon />
-                  </IconButton>
-                  {showCalendarDropdown && (
-                    <div className="absolute top-full end-0 mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg p-2 min-w-[180px]">
-                      <h3 className="text-xs font-medium text-muted-foreground mb-2 px-1">
-                        {t("my_calendars")}
-                      </h3>
-                      <div className="space-y-0.5">
-                        {calendars.filter(c => !c.isShared).map((cal) => {
-                          const isVisible = selectedCalendarIds.includes(cal.id);
-                          const color = paint(cal.color || "#3b82f6");
-                          return (
-                            <button
-                              key={cal.id}
-                              onClick={() => onToggleVisibility(cal.id)}
-                              className={cn(
-                                "flex items-center gap-2 w-full px-2 min-h-11 rounded-md text-sm transition-colors duration-150 touch-manipulation",
-                                "hover:bg-muted"
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "w-3.5 h-3.5 rounded-sm border-2 flex-shrink-0 transition-colors",
-                                  isVisible ? "border-transparent" : "border-muted-foreground/40 bg-transparent"
-                                )}
-                                style={isVisible ? { backgroundColor: color, borderColor: color } : undefined}
-                              />
-                              <span className={cn("truncate", !isVisible && "text-muted-foreground")} title={shownName.calendar(cal)}>
-                                {shownName.calendar(cal)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {(() => {
-                        const shared = calendars.filter(c => c.isShared);
-                        const groups = new Map<string, { accountName: string; cals: typeof shared }>();
-                        for (const c of shared) {
-                          const key = c.accountId || c.accountName || c.id;
-                          if (!groups.has(key)) groups.set(key, { accountName: c.accountName || key, cals: [] });
-                          groups.get(key)!.cals.push(c);
-                        }
-                        return Array.from(groups.values()).map((group) => (
-                          <div key={group.accountName} className="mt-2">
-                            <h3 className="text-xs font-medium text-muted-foreground mb-1 px-1">
-                              {group.accountName}
-                            </h3>
-                            <div className="space-y-0.5">
-                              {group.cals.map((cal) => {
-                                const isVisible = selectedCalendarIds.includes(cal.id);
-                                const color = paint(cal.color || "#3b82f6");
-                                return (
-                                  <button
-                                    key={cal.id}
-                                    onClick={() => onToggleVisibility(cal.id)}
-                                    className={cn(
-                                      "flex items-center gap-2 w-full px-2 min-h-11 rounded-md text-sm transition-colors duration-150 touch-manipulation",
-                                      "hover:bg-muted"
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        "w-3.5 h-3.5 rounded-sm border-2 flex-shrink-0 transition-colors",
-                                        isVisible ? "border-transparent" : "border-muted-foreground/40 bg-transparent"
-                                      )}
-                                      style={isVisible ? { backgroundColor: color, borderColor: color } : undefined}
-                                    />
-                                    <span className={cn("truncate", !isVisible && "text-muted-foreground")} title={shownName.calendar(cal)}>
-                                      {shownName.calendar(cal)}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ));
-                      })()}
-                    </div>
-                  )}
-                </div>
+              {hasDateNav && (
+                <IconButton size="icon-lg" label={t("views.today")} title={formatFullDate(displayNow())} onClick={onToday} className="touch-manipulation">
+                  <CalendarDot />
+                </IconButton>
               )}
-            </div>
-            )}
-          </div>
-        )}
+              {/* The shell's phone ⋮ (notifications, palette, account) with the calendar's own entries on top. */}
+              <PhoneHeaderActions below="md" menuItems={phoneMenuItems} />
+            </>
+          )}
+        </div>
+        {viewMenuElement}
       </div>
     );
   }
 
-  const currentViewLabel = t(`views.${viewMode}`);
 
   return (
     <div className="flex items-center gap-1 px-3 h-14 box-content border-b border-border flex-shrink-0">
@@ -490,23 +340,65 @@ export function CalendarToolbar({
           {currentViewLabel}
           <ChevronDown className="w-3 h-3" />
         </Button>
-        <ContextMenu ref={viewMenuRef} isOpen={viewMenu.isOpen} position={viewMenu.position} onClose={closeViewMenu}>
-          {menuViews.map((v) => (
-            <ContextMenuCheckItem
-              key={v}
-              kind="radio"
-              checked={v === viewMode}
-              label={t(`views.${v}`)}
-              shortcut={VIEW_SHORTCUTS[v]}
-              onClick={() => { closeViewMenu(); onViewModeChange(v); }}
-            />
-          ))}
-        </ContextMenu>
+        {viewMenuElement}
       </div>
       )}
 
       {/* The row is px-3; the margin puts the button where the reader has it (px-4, lg:px-6). */}
       {panelToggle && <div className="flex items-center ms-1 me-1 lg:me-3" data-panel-toggle-slot="">{panelToggle}</div>}
+    </div>
+  );
+}
+
+/**
+ * The phone's title: the period, and the views' menu when it opens one. It
+ * takes the room the row leaves and shows `short` when `full` doesn't fit,
+ * instead of cutting the year off.
+ */
+function FittingTitle({ full, short, tooltip, menu }: {
+  full: string;
+  short: string | null;
+  tooltip: string;
+  menu: { open: boolean; label: string; onOpen: (anchor: HTMLElement) => void } | null;
+}) {
+  const roomRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const room = roomRef.current;
+    const measure = measureRef.current;
+    if (!short || !room || !measure) return;
+    // The text, the chevron and the button's padding.
+    const check = () => setFits(measure.offsetWidth + 32 <= room.clientWidth);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(check);
+    observer.observe(room);
+    return () => observer.disconnect();
+  }, [full, short]);
+  const text = fits || !short ? full : short;
+  return (
+    <div ref={roomRef} className="relative flex min-w-0 flex-1">
+      {short && (
+        <span ref={measureRef} aria-hidden="true" className="invisible absolute start-0 top-0 whitespace-nowrap text-lg font-semibold">{full}</span>
+      )}
+      {menu ? (
+        <button
+          type="button"
+          onClick={(e) => menu.onOpen(e.currentTarget)}
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          data-testid="calendar-title-menu"
+          className="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 text-start touch-manipulation hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title={tooltip}
+        >
+          <span className="truncate text-lg font-semibold">{text}</span>
+          <span className="sr-only">{menu.label}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      ) : (
+        <span className="truncate px-1.5 text-lg font-semibold select-none" title={tooltip}>{text}</span>
+      )}
     </div>
   );
 }

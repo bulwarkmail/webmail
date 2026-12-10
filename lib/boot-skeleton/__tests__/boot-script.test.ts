@@ -252,6 +252,21 @@ describe('boot script: calendar', () => {
     expect(attr('calendar-view')).toBe('month');
   });
 
+  it('opens a phone on its own view, Agenda by default, unless the link names one', () => {
+    desktop(false);
+    localStorage.setItem('calendar-storage', JSON.stringify({ state: { viewMode: 'week' } }));
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('agenda');
+    localStorage.setItem('calendar-phone-view', 'month');
+    boot('/en/calendar/event/E1');
+    expect(attr('calendar-view')).toBe('month');
+    boot('/en/calendar/day/2026-11-04');
+    expect(attr('calendar-view')).toBe('day');
+    desktop(true);
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('week');
+  });
+
   it('counts week columns and display hours from the settings', () => {
     boot('/en/calendar/week');
     expect(cssVar('--boot-cal-cols')).toBe('7');

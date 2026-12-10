@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -112,6 +112,10 @@ async function saveFromEditor(title: string) {
   await waitFor(() => expect(useCalendarStore.getState().updateEvent).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByText('stub-save')).toBeNull());
 }
+
+// The phone was left on the week (a phone opens on Agenda otherwise).
+beforeEach(() => localStorage.setItem('calendar-phone-view', 'week'));
+afterEach(() => localStorage.removeItem('calendar-phone-view'));
 
 describe('CalendarApp, the hour shown after saving an event in the week', () => {
   it('scrolls to the start of a timed event', async () => {

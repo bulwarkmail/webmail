@@ -37,7 +37,7 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
   get IS_LITE() { return lite.on; },
 }));
 
-import { CalendarApp } from '../calendar-app';
+import { CalendarApp, PHONE_VIEW_KEY } from '../calendar-app';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { interceptLeave } from '@/lib/leave-guard';
 
@@ -115,8 +115,12 @@ function renderApp() {
 beforeEach(() => {
   media.mobile = false;
   media.desktop = true;
+  localStorage.removeItem(PHONE_VIEW_KEY);
   setUp();
 });
+
+// A phone opens on the view last picked on it; these tests leave it on one.
+const phoneLeftOn = (view: string) => localStorage.setItem(PHONE_VIEW_KEY, view);
 
 describe('CalendarApp keyboard shortcuts', () => {
   it('leaves Ctrl, Cmd and Alt combinations to the browser', () => {
@@ -203,6 +207,7 @@ describe('CalendarApp in the Tasks view', () => {
   it('creates a task with the phone create button', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('tasks');
     renderApp();
     // The floating button, after the drawer's.
     fireEvent.click(screen.getAllByRole('button', { name: 'events.new_task' }).at(-1)!);
@@ -754,6 +759,7 @@ describe('CalendarApp creating in the month view', () => {
   it('opens the day on a phone tap instead', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('month');
     setUp([], 'month');
     renderApp();
     const day = monthCell(/October 15, 2026/)!;
@@ -767,12 +773,51 @@ describe('CalendarApp creating in the month view', () => {
   it('does not take a phone tap into a day as a view picked', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('month');
     setUp([], 'month');
     const before = readLocalSettingStamps().calendarView;
     renderApp();
     fireEvent.click(monthCell(/October 15, 2026/)!);
     expect(useCalendarStore.getState().viewMode).toBe('day');
     expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+});
+
+describe('CalendarApp on a phone', () => {
+  it('opens on the week strip and the list, whatever view the desktop keeps', async () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([makeEvent()], 'month');
+    const before = readLocalSettingStamps().calendarView;
+    renderApp();
+    expect(useCalendarStore.getState().viewMode).toBe('agenda');
+    expect(await screen.findByTestId('phone-week-strip')).toBeInTheDocument();
+    // A look, not a pick: the desktop's view and the synced choice stay.
+    expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+
+  it('keeps a view picked in the title menu for this phone only', async () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([], 'week');
+    const before = readLocalSettingStamps().calendarView;
+    renderApp();
+    fireEvent.click(screen.getByTestId('calendar-title-menu'));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'views.month' }));
+    expect(useCalendarStore.getState().viewMode).toBe('month');
+    expect(localStorage.getItem(PHONE_VIEW_KEY)).toBe('month');
+    expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+
+  it('pages the agenda by the week of its strip', () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([makeEvent()], 'agenda');
+    renderApp();
+    const start = useCalendarStore.getState().selectedDate;
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    const moved = useCalendarStore.getState().selectedDate;
+    expect(Math.round((moved.getTime() - start.getTime()) / 86_400_000)).toBe(7);
   });
 });
 
@@ -1087,7 +1132,7 @@ describe('CalendarApp day view tasks', () => {
 });
 
 describe('CalendarApp company calendars on a phone', () => {
-  it('lists them in the toolbar\'s calendar list, where hiding one is the synced choice', async () => {
+  it('lists them in the drawer\'s calendar list, where hiding one is the synced choice', async () => {
     media.mobile = true;
     media.desktop = false;
     const policy = usePolicyStore.getState().policy;
@@ -1095,10 +1140,10 @@ describe('CalendarApp company calendars on a phone', () => {
     useSettingsStore.setState({ hiddenCompanyCalendars: [] } as never);
     try {
       renderApp();
-      // The toolbar's list (the sidebar heading has the same words).
-      fireEvent.click(document.querySelector<HTMLElement>('button[aria-label="my_calendars"]')!);
-      const list = (await screen.findByRole('heading', { name: 'my_calendars' })).parentElement!;
-      fireEvent.click(within(list).getByRole('button', { name: 'Holidays' }));
+      // The drawer the menu opens lists every calendar, the company's too.
+      fireEvent.click(screen.getByRole('button', { name: 'nav_open_menu' }));
+      const drawer = screen.getByTestId('calendar-sidebar-drawer');
+      fireEvent.click(await within(drawer).findByRole('checkbox', { name: /Holidays/ }));
       expect(useSettingsStore.getState().hiddenCompanyCalendars).toEqual(['hol']);
     } finally {
       usePolicyStore.setState({ policy });
