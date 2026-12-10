@@ -99,6 +99,20 @@ describe('Report phishing', () => {
     expect(hoisted.client.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('gives the focus to the menu’s button on close, not back to the menu item it was opened from', () => {
+    render(
+      <>
+        <button type="button" aria-haspopup="menu" aria-expanded="true">More</button>
+        <div role="menu"><button type="button" role="menuitem">Report phishing</button></div>
+        <PhishingReportHost />
+      </>,
+    );
+    screen.getByRole('menuitem').focus();
+    act(() => requestPhishingReport([e1], 'inbox'));
+    fireEvent.click(screen.getByTestId('phishing-report-cancel'));
+    expect(document.activeElement).toBe(screen.getByText('More'));
+  });
+
   it('sends one report per message, moves each to Junk with $phishing, and undoes the move', async () => {
     render(<PhishingReportHost />);
     act(() => requestPhishingReport([e1, e2], 'inbox'));

@@ -94,6 +94,8 @@ export function PhishingReportHost() {
       // Escape is handled with the other keys below.
       escape={false}
       closeOnBackdrop
+      // The store gives the focus back on close: to the button of the menu it came from.
+      restoreFocus={false}
       role="alertdialog"
       labelledBy={`${id}-title`}
       describedBy={`${id}-message`}
