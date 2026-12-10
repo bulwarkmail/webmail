@@ -1,20 +1,14 @@
 import { cookies } from 'next/headers';
 import { secureCookieFlag } from '@/lib/security/request-protocol';
 import { NextResponse } from 'next/server';
-import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'node:crypto';
-import { getSessionSecret } from '@/lib/auth/session-secret';
+import { randomBytes } from 'node:crypto';
+import { openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
 import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
 import { isStoreUnavailable } from './admin-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
-
-const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 12;
-const TAG_LENGTH = 16;
-
-const MIN_SECRET_LENGTH = 32;
 
 /**
  * Bound into every admin token as GCM associated data. The mailbox session
@@ -24,18 +18,6 @@ const MIN_SECRET_LENGTH = 32;
  */
 const ADMIN_SESSION_AAD = Buffer.from('bulwark-admin-session', 'utf8');
 
-function getKey(): Buffer {
-  const secret = getSessionSecret();
-  if (!secret) throw new Error('SESSION_SECRET not configured');
-  if (secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(
-      `SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters (got ${secret.length}). ` +
-      `Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-    );
-  }
-  return createHash('sha256').update(secret).digest();
-}
-
 function getSessionTTL(): number {
   const ttl = parseInt(process.env.ADMIN_SESSION_TTL || '', 10);
   return isNaN(ttl) || ttl <= 0 ? DEFAULT_ADMIN_SESSION_TTL : ttl;
@@ -43,34 +25,13 @@ function getSessionTTL(): number {
 
 /** Encrypt `payload` under the session key, bound to `aad`. */
 function sealToken(payload: object, aad: Buffer): string {
-  const key = getKey();
-  const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
-  cipher.setAAD(aad);
-
-  const json = JSON.stringify(payload);
-  const encrypted = Buffer.concat([cipher.update(json, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-
-  return Buffer.concat([iv, tag, encrypted]).toString('base64');
+  return sealEnvelope(sessionKey(), JSON.stringify(payload), aad).toString('base64');
 }
 
 /** Decrypt a token sealToken made with the same `aad`. Throws when it doesn't open. */
 function openToken(token: string, aad: Buffer): unknown {
-  const key = getKey();
-  const data = Buffer.from(token, 'base64');
-  if (data.length < IV_LENGTH + TAG_LENGTH) throw new Error('Token too short');
-
-  const iv = data.subarray(0, IV_LENGTH);
-  const tag = data.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
-  const encrypted = data.subarray(IV_LENGTH + TAG_LENGTH);
-
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAAD(aad);
-  decipher.setAuthTag(tag);
-
-  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-  return JSON.parse(decrypted.toString('utf8'));
+  const key = sessionKey();
+  return JSON.parse(openEnvelope(key, Buffer.from(token, 'base64'), aad));
 }
 
 /**
