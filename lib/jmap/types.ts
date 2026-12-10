@@ -1,3 +1,4 @@
+import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 
 
 /**
@@ -236,10 +237,7 @@ export interface EmailBodyValue {
   isTruncated?: boolean;
 }
 
-export interface EmailAddress {
-  name?: string;
-  email: string;
-}
+export interface EmailAddress extends JmapEmailAddress {}
 
 export interface EmailBodyPart {
   partId: string;
@@ -342,15 +340,7 @@ export interface ThreadGroup {
   emailCount: number;        // Total emails in thread
 }
 
-export interface Identity {
-  id: string;
-  name: string;
-  email: string;
-  replyTo?: EmailAddress[];
-  bcc?: EmailAddress[];
-  textSignature?: string;
-  htmlSignature?: string;
-  mayDelete: boolean;
+export interface Identity extends JmapIdentity {
   // See `Calendar.localAccountId` - set when the Pro shell aggregates
   // identities from multiple connected accounts so we can route sends
   // back through the owning JMAP client. `accountName` is the
@@ -648,15 +638,7 @@ export interface BusyPeriod {
  */
 export type PrincipalAvailability = { periods: BusyPeriod[] } | { error: string };
 
-export interface VacationResponse {
-  id: string;
-  isEnabled: boolean;
-  fromDate: string | null;
-  toDate: string | null;
-  subject: string;
-  textBody: string;
-  htmlBody: string | null;
-}
+export interface VacationResponse extends JmapVacationResponse {}
 
 export interface EmailSubmission {
   id: string;

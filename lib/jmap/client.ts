@@ -45,11 +45,13 @@ import { applyPatchObject } from "./patch-object";
 import { isStandInId } from "./core/stand-in-ids";
 import { JmapCore, type JmapCoreHooks, type PageLifecycle } from "./core/client";
 import * as sieve from "./core/sieve";
+import * as identities from "./core/identities";
+import type { GetResult } from "./core/calls";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { RateLimitError, RequestTimeoutError } from "./core/errors";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
-import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, VACATION_CAPABILITY, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
+import { CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, type JmapMethodCall, type JmapMethodResponse, type JmapResponse, type JmapResult, type JmapSession } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, assertSetSucceeded, methodErrorMessage, methodErrorOf, methodResult, requireResult, resultOf } from "./core/calls";
 
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
@@ -117,6 +119,9 @@ const BLOB_CAPABILITY = "urn:ietf:params:jmap:blob";
 const BLOB_BATCH_BYTES = 4 * 1024 * 1024;
 /** The largest contact photo Stalwart 1.0 takes by default (maxMediaSize). */
 const BLOB_LARGE_BYTES = 2 * 1024 * 1024;
+
+/** Identity/get read as refused: no identities. */
+const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state: '', list: [], notFound: [] };
 
 /**
  * How the core reaches the server from this app: the desktop shell's route
@@ -3080,19 +3085,10 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
 
   async getIdentities(): Promise<Identity[]> {
     try {
-      const response = await this.request([
-        ["Identity/get", {
-          accountId: this.accountId,
-        }, "0"]
-      ]);
-
-      const identityResult = resultOf(answerAt(response), "Identity/get");
-      if (identityResult) {
-        const list = (identityResult.list || []) as Identity[];
-        return list.map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
-      }
-
-      return [];
+      const result = await identities.getIdentities(this.transport, this.accountId, { onError: 'empty', empty: NO_IDENTITIES });
+      // Stalwart may send an identity's name in RFC 5322 mailbox form,
+      // "Name <addr>"; re-sent as from.name it doubles the address.
+      return (result.list || []).map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
     } catch (error) {
       console.error('Failed to get identities:', error);
       return [];
@@ -3114,34 +3110,24 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     if (textSignature != null) create.textSignature = textSignature;
     if (htmlSignature != null) create.htmlSignature = htmlSignature;
 
-    const response = await this.request([
-      ["Identity/set", {
-        accountId: this.accountId,
-        create: { "new-identity": create }
-      }, "0"]
-    ]);
-
-    const result = resultOf(answerAt(response), "Identity/set");
-    if (result) {
-
-      if (result.notCreated?.["new-identity"]) {
-        const error = result.notCreated["new-identity"];
-        throwIfSignatureRefused(error);
-        if (error.type === "forbidden") {
-          throw new Error("You are not authorized to send from this email address");
-        }
-        throw new Error(error.description || "Failed to create identity");
+    const unexpected = "Failed to create identity: Server response was unexpected. Check server logs.";
+    const result = await identities.setIdentities(this.transport, this.accountId, { create: { "new-identity": create } }, { onError: 'throw', message: unexpected });
+    if (result.notCreated?.["new-identity"]) {
+      const error = result.notCreated["new-identity"];
+      throwIfSignatureRefused(error);
+      if (error.type === "forbidden") {
+        throw new Error("You are not authorized to send from this email address");
       }
-
-      const createdId = result.created?.["new-identity"]?.id;
-      if (createdId) {
-        const identities = await this.getIdentities();
-        const identity = identities.find(i => i.id === createdId);
-        if (identity) return identity;
-      }
+      throw new Error(error.description || "Failed to create identity");
     }
 
-    throw new Error("Failed to create identity: Server response was unexpected. Check server logs.");
+    const createdId = result.created?.["new-identity"]?.id;
+    if (createdId) {
+      const all = await this.getIdentities();
+      const identity = all.find(i => i.id === createdId);
+      if (identity) return identity;
+    }
+    throw new Error(unexpected);
   }
 
   async updateIdentity(
@@ -3154,111 +3140,54 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
       htmlSignature?: string | null;
     }
   ): Promise<void> {
-    const response = await this.request([
-      ["Identity/set", {
-        accountId: this.accountId,
-        update: {
-          [identityId]: updates
-        }
-      }, "0"]
-    ]);
-
-    const result = resultOf(answerAt(response), "Identity/set");
-    if (result) {
-
-      if (result.notUpdated?.[identityId]) {
-        const error = result.notUpdated[identityId];
-        throwIfSignatureRefused(error);
-        if (error.type === "notFound") {
-          throw new Error("Identity not found (may have been deleted)");
-        }
-        if (error.type === "forbidden") {
-          throw new Error("You are not authorized to modify this identity");
-        }
-        throw new Error(error.description || "Failed to update identity");
+    const result = await identities.setIdentities(this.transport, this.accountId, { update: { [identityId]: updates } }, {
+      onError: 'throw', message: "Failed to update identity: Server response was unexpected. Check server logs.",
+    });
+    if (result.notUpdated?.[identityId]) {
+      const error = result.notUpdated[identityId];
+      throwIfSignatureRefused(error);
+      if (error.type === "notFound") {
+        throw new Error("Identity not found (may have been deleted)");
       }
-      return;
+      if (error.type === "forbidden") {
+        throw new Error("You are not authorized to modify this identity");
+      }
+      throw new Error(error.description || "Failed to update identity");
     }
-
-    throw new Error("Failed to update identity: Server response was unexpected. Check server logs.");
   }
 
   async deleteIdentity(identityId: string): Promise<void> {
-    const response = await this.request([
-      ["Identity/set", {
-        accountId: this.accountId,
-        destroy: [identityId]
-      }, "0"]
-    ]);
-
-    const result = resultOf(answerAt(response), "Identity/set");
-    if (result) {
-
-      if (result.notDestroyed?.[identityId]) {
-        const error = result.notDestroyed[identityId];
-        if (error.type === "forbidden") {
-          throw new Error("This identity cannot be deleted");
-        }
-        if (error.type === "notFound") {
-          throw new Error("Identity not found (may already be deleted)");
-        }
-        throw new Error(error.description || "Failed to delete identity");
+    const result = await identities.setIdentities(this.transport, this.accountId, { destroy: [identityId] }, {
+      onError: 'throw', message: "Failed to delete identity: Server response was unexpected. Check server logs.",
+    });
+    if (result.notDestroyed?.[identityId]) {
+      const error = result.notDestroyed[identityId];
+      if (error.type === "forbidden") {
+        throw new Error("This identity cannot be deleted");
       }
-      return;
+      if (error.type === "notFound") {
+        throw new Error("Identity not found (may already be deleted)");
+      }
+      throw new Error(error.description || "Failed to delete identity");
     }
-
-    throw new Error("Failed to delete identity: Server response was unexpected. Check server logs.");
   }
 
   async getVacationResponse(accountId?: string): Promise<VacationResponse> {
-    const response = await this.request([
-      ["VacationResponse/get", {
-        accountId: accountId || this.accountId,
-        ids: ["singleton"],
-      }, "0"]
-    ], usingCapabilities(MAIL_CAPABILITY, VACATION_CAPABILITY));
-
-    const vacationResponseResult = resultOf(answerAt(response), "VacationResponse/get");
-    if (vacationResponseResult) {
-      const list = vacationResponseResult.list || [];
-      if (list.length > 0) {
-        return list[0] as VacationResponse;
-      }
-      return {
-        id: "singleton",
-        isEnabled: false,
-        fromDate: null,
-        toDate: null,
-        subject: "",
-        textBody: "",
-        htmlBody: null,
-      };
-    }
-
-    throw new Error("Failed to fetch vacation response: unexpected server response");
+    const result = await identities.getVacationResponse(this.transport, accountId || this.accountId, {
+      onError: 'throw', message: "Failed to fetch vacation response: unexpected server response",
+    });
+    const list = result.list || [];
+    return list.length > 0 ? list[0] : { ...identities.VACATION_RESPONSE_UNSET };
   }
 
   async setVacationResponse(updates: Partial<VacationResponse>, accountId?: string): Promise<void> {
-    const response = await this.request([
-      ["VacationResponse/set", {
-        accountId: accountId || this.accountId,
-        update: {
-          "singleton": updates,
-        },
-      }, "0"]
-    ], usingCapabilities(MAIL_CAPABILITY, VACATION_CAPABILITY));
-
-    const result = resultOf(answerAt(response), "VacationResponse/set");
-    if (result) {
-
-      if (result.notUpdated?.["singleton"]) {
-        const error = result.notUpdated["singleton"];
-        throw new Error(error.description || "Failed to update vacation response");
-      }
-      return;
+    const result = await identities.setVacationResponse(this.transport, accountId || this.accountId, updates, {
+      onError: 'throw', message: "Failed to update vacation response",
+    });
+    if (result.notUpdated?.["singleton"]) {
+      const error = result.notUpdated["singleton"];
+      throw new Error(error.description || "Failed to update vacation response");
     }
-
-    throw new Error("Failed to update vacation response");
   }
 
   async createDraft(
