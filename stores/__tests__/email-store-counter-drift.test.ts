@@ -153,4 +153,11 @@ describe('a conversation marked read', () => {
     expect(counters('sent')[1]).toBe(0);
     expect(useEmailStore.getState().tagCounts.work).toEqual({ total: 2, unread: 0 });
   });
+
+  it('stays in the Unread view until the view is opened again', async () => {
+    const key = unfolded();
+    useEmailStore.setState({ isUnifiedView: true, crossView: 'unread' });
+    await useEmailStore.getState().markThreadAsRead(client, key);
+    expect([...useEmailStore.getState().retainedInViewIds]).toEqual(['e1', 's1']);
+  });
 });

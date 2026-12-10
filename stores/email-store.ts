@@ -8167,6 +8167,10 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         // The tag badges follow, as for any message marked read.
         tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
         ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword('$seen', true)),
+        // In the unread cross view the rows stay put until it is opened again.
+        retainedInViewIds: retainingCrossView(state) === 'unread'
+          ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
+          : state.retainedInViewIds,
         threadEmailsCache: newCache,
         ...mailboxPatch,
       };
