@@ -3,8 +3,8 @@
  * and validating the scripts of an account. The primary Sieve account is
  * the default; a shared or group account's scripts live in that account.
  */
-import { answerAt, methodErrorOf, requireResult, resultOf } from './calls';
-import type { JmapCore } from './client';
+import { answerAt, expectResult, methodErrorOf, requireResult, resultOf, type GetResult } from './calls';
+import type { JmapTransport } from './transport';
 import { SIEVE_CAPABILITY, usingCapabilities } from './protocol';
 
 export interface SieveScript {
@@ -30,58 +30,36 @@ const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 
 const SIEVE_USING = usingCapabilities(SIEVE_CAPABILITY);
 
-export function getSieveCapabilities(core: JmapCore, accountId?: string): SieveCapabilities | null {
-  const accountInfo = core.getAccount(accountId || core.getSieveAccountId());
+export function getSieveCapabilities(t: JmapTransport, accountId?: string): SieveCapabilities | null {
+  const accountInfo = t.account(accountId || t.accountFor(SIEVE_CAPABILITY));
   if (!accountInfo?.accountCapabilities) return null;
   const caps = accountInfo.accountCapabilities[SIEVE_CAPABILITY];
   return (caps as SieveCapabilities) || null;
 }
 
-export async function getSieveScripts(core: JmapCore, accountId?: string): Promise<SieveScript[]> {
-  const response = await core.request([
+export async function getSieveScripts(t: JmapTransport, accountId?: string): Promise<SieveScript[]> {
+  const response = await t.request([
     ["SieveScript/get", {
-      accountId: accountId || core.getSieveAccountId(),
+      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
       properties: SIEVE_SCRIPT_PROPERTIES,
     }, "0"]
   ], [...SIEVE_USING]);
 
-  const sieveScriptResult = resultOf(answerAt(response), "SieveScript/get");
-  if (sieveScriptResult) {
-    return (sieveScriptResult.list || []) as SieveScript[];
-  }
-  throw new Error('Failed to fetch Sieve scripts');
+  const result = expectResult<GetResult<SieveScript>>(response, "SieveScript/get", { onError: 'throw', message: 'Failed to fetch Sieve scripts' });
+  return result.list || [];
 }
 
-export async function getSieveScriptContent(core: JmapCore, blobId: string, accountId?: string): Promise<string> {
+export async function getSieveScriptContent(t: JmapTransport, blobId: string, accountId?: string): Promise<string> {
   // Blobs are scoped per account, so a shared/group account's script must be
   // downloaded against that owner's accountId, not the primary one.
-  const url = core.getBlobDownloadUrl(
-    blobId, 'script.sieve', 'application/sieve', accountId || core.getSieveAccountId(),
-  );
-  const response = await core.authenticatedFetch(url, {});
+  const response = await t.download(accountId || t.accountFor(SIEVE_CAPABILITY), blobId, 'script.sieve', 'application/sieve');
   if (!response.ok) throw new Error(`Failed to download script: ${response.status}`);
   return response.text();
 }
 
-async function uploadSieveBlob(core: JmapCore, content: string, accountId?: string): Promise<string> {
-  const uploadUrlTemplate = core.getUploadUrl();
-  if (!uploadUrlTemplate) {
-    throw new Error('Upload URL not available');
-  }
-
-  const targetAccountId = accountId || core.getSieveAccountId();
-  const uploadUrl = uploadUrlTemplate.replace(
-    '{accountId}',
-    encodeURIComponent(targetAccountId)
-  );
-
-  const response = await core.authenticatedFetch(uploadUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/sieve',
-    },
-    body: content,
-  });
+async function uploadSieveBlob(t: JmapTransport, content: string, accountId?: string): Promise<string> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  const response = await t.upload(targetAccountId, content, 'application/sieve');
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -95,9 +73,9 @@ async function uploadSieveBlob(core: JmapCore, content: string, accountId?: stri
   throw new Error('Invalid upload response: blobId not found');
 }
 
-export async function createSieveScript(core: JmapCore, name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
-  const targetAccountId = accountId || core.getSieveAccountId();
-  const blobId = await uploadSieveBlob(core, content, targetAccountId);
+export async function createSieveScript(t: JmapTransport, name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  const blobId = await uploadSieveBlob(t, content, targetAccountId);
 
   const setArgs: Record<string, unknown> = {
     accountId: targetAccountId,
@@ -109,7 +87,7 @@ export async function createSieveScript(core: JmapCore, name: string, content: s
     setArgs.onSuccessActivateScript = "#new-script";
   }
 
-  const response = await core.request([
+  const response = await t.request([
     ["SieveScript/set", setArgs, "0"]
   ], [...SIEVE_USING]);
 
@@ -121,7 +99,7 @@ export async function createSieveScript(core: JmapCore, name: string, content: s
     }
     const createdId = result.created?.["new-script"]?.id;
     if (createdId) {
-      const scripts = await getSieveScripts(core, targetAccountId);
+      const scripts = await getSieveScripts(t, targetAccountId);
       const script = scripts.find(s => s.id === createdId);
       if (script) return script;
     }
@@ -129,9 +107,9 @@ export async function createSieveScript(core: JmapCore, name: string, content: s
   throw new Error("Failed to create sieve script");
 }
 
-export async function updateSieveScript(core: JmapCore, scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
-  const targetAccountId = accountId || core.getSieveAccountId();
-  const blobId = await uploadSieveBlob(core, content, targetAccountId);
+export async function updateSieveScript(t: JmapTransport, scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  const blobId = await uploadSieveBlob(t, content, targetAccountId);
 
   const setArgs: Record<string, unknown> = {
     accountId: targetAccountId,
@@ -143,7 +121,7 @@ export async function updateSieveScript(core: JmapCore, scriptId: string, conten
     setArgs.onSuccessActivateScript = scriptId;
   }
 
-  const response = await core.request([
+  const response = await t.request([
     ["SieveScript/set", setArgs, "0"]
   ], [...SIEVE_USING]);
 
@@ -158,10 +136,10 @@ export async function updateSieveScript(core: JmapCore, scriptId: string, conten
   throw new Error("Failed to update sieve script");
 }
 
-export async function deleteSieveScript(core: JmapCore, scriptId: string, accountId?: string): Promise<void> {
-  const response = await core.request([
+export async function deleteSieveScript(t: JmapTransport, scriptId: string, accountId?: string): Promise<void> {
+  const response = await t.request([
     ["SieveScript/set", {
-      accountId: accountId || core.getSieveAccountId(),
+      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
       destroy: [scriptId]
     }, "0"]
   ], [...SIEVE_USING]);
@@ -177,33 +155,33 @@ export async function deleteSieveScript(core: JmapCore, scriptId: string, accoun
   throw new Error("Failed to delete sieve script");
 }
 
-export async function activateSieveScript(core: JmapCore, scriptId: string, accountId?: string): Promise<void> {
-  await setActiveSieveScript(core, { onSuccessActivateScript: scriptId }, accountId, "Failed to activate sieve script");
+export async function activateSieveScript(t: JmapTransport, scriptId: string, accountId?: string): Promise<void> {
+  await setActiveSieveScript(t, { onSuccessActivateScript: scriptId }, accountId, "Failed to activate sieve script");
 }
 
-export async function deactivateSieveScript(core: JmapCore, accountId?: string): Promise<void> {
+export async function deactivateSieveScript(t: JmapTransport, accountId?: string): Promise<void> {
   // RFC 9661 deactivates with onSuccessDeactivateScript. Stalwart (0.16 and
   // 1.0) answers onSuccessActivateScript: null without error but leaves the
   // script active, so a script could not be removed afterwards.
-  await setActiveSieveScript(core, { onSuccessDeactivateScript: true }, accountId, "Failed to deactivate sieve script");
+  await setActiveSieveScript(t, { onSuccessDeactivateScript: true }, accountId, "Failed to deactivate sieve script");
 }
 
 /** A SieveScript/set made only of the activation request argument `change`. */
-async function setActiveSieveScript(core: JmapCore, change: Record<string, unknown>, accountId: string | undefined, failure: string): Promise<void> {
-  const response = await core.request([
+async function setActiveSieveScript(t: JmapTransport, change: Record<string, unknown>, accountId: string | undefined, failure: string): Promise<void> {
+  const response = await t.request([
     ["SieveScript/set", {
-      accountId: accountId || core.getSieveAccountId(),
+      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
       ...change,
     }, "0"]
   ], [...SIEVE_USING]);
   requireResult(response, "SieveScript/set", failure);
 }
 
-export async function validateSieveScript(core: JmapCore, content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
-  const targetAccountId = accountId || core.getSieveAccountId();
-  const blobId = await uploadSieveBlob(core, content, targetAccountId);
+export async function validateSieveScript(t: JmapTransport, content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  const blobId = await uploadSieveBlob(t, content, targetAccountId);
 
-  const response = await core.request([
+  const response = await t.request([
     ["SieveScript/validate", {
       accountId: targetAccountId,
       blobId,

@@ -89,3 +89,52 @@ export function assertSetSucceeded(response: JmapResponse, fallback: string): vo
     }
   }
 }
+
+/** What a call does when its answer isn't the result asked for. */
+export type ErrorPolicy<T> =
+  /**
+   * Throw an Error with `message`; with `serverReason`, the server's
+   * description (or error type) of a method error comes first.
+   */
+  | { onError: 'throw'; message: string; serverReason?: boolean }
+  /** Read a refusal or a missing answer as `empty`. */
+  | { onError: 'empty'; empty: T };
+
+/** The result of the answer at `index` when it is `method`'s; otherwise what `policy` says. */
+export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0): T {
+  const result = resultOf(answerAt(response, index), method);
+  if (result) return result as T;
+  if (policy.onError === 'empty') return policy.empty;
+  throw new Error(policy.serverReason ? methodErrorMessage(response, policy.message) : policy.message);
+}
+
+/** A /get answer (RFC 8620 section 5.1). */
+export interface GetResult<T> {
+  accountId: string;
+  state: string;
+  list: T[];
+  notFound: string[] | null;
+}
+
+/** A /query answer (RFC 8620 section 5.5). */
+export interface QueryResult {
+  accountId: string;
+  queryState: string;
+  canCalculateChanges: boolean;
+  position: number;
+  ids: string[];
+  total?: number;
+}
+
+/** A /set answer (RFC 8620 section 5.3). */
+export interface SetResult<T = Record<string, unknown>> {
+  accountId: string;
+  oldState?: string | null;
+  newState: string;
+  created: Record<string, T & { id: string }> | null;
+  updated: Record<string, Partial<T> | null> | null;
+  destroyed: string[] | null;
+  notCreated: Record<string, JmapErrorInfo> | null;
+  notUpdated: Record<string, JmapErrorInfo> | null;
+  notDestroyed: Record<string, JmapErrorInfo> | null;
+}

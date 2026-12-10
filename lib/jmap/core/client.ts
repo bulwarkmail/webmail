@@ -8,6 +8,7 @@
  * error reporting, offline answers, and a gate in front of requests.
  */
 import { batched } from './request-limits';
+import type { JmapTransport } from './transport';
 import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamBudget, type PushStreamHolder } from './push-budget';
 import { downloadNameSegment } from './download-name';
 import { answerAt, resultOf } from './calls';
@@ -320,6 +321,29 @@ export class JmapCore {
     this.password = password;
     this.authHeader = basicAuthHeader(username, password);
     this.pushBudget = hooks.pushBudget ?? DEFAULT_PUSH_STREAM_BUDGET;
+    this.transport = {
+      request: (methodCalls, using, options) => this.request(methodCalls, using, options),
+      upload: (accountId, body, contentType) => {
+        const template = this.session?.uploadUrl;
+        if (!template) throw new Error('Upload URL not available');
+        return this.authenticatedFetch(template.replace('{accountId}', encodeURIComponent(accountId)), {
+          method: 'POST',
+          headers: { 'Content-Type': contentType },
+          body,
+        });
+      },
+      download: (accountId, blobId, name, type) => this.authenticatedFetch(this.getBlobDownloadUrl(blobId, name, type, accountId), {}),
+      accountFor: (capability) => this.primaryAccountFor(capability),
+      account: (accountId) => this.accounts[accountId],
+      hasCapability: (capability) => this.hasCapability(capability),
+      limits: () => ({
+        maxCallsInRequest: this.getMaxCallsInRequest(),
+        maxObjectsInGet: this.getMaxObjectsInGet(),
+        maxObjectsInSet: this.getMaxObjectsInSet(),
+        maxSizeUpload: this.getMaxSizeUpload(),
+        maxConcurrentRequests: this.getMaxConcurrentRequests(),
+      }),
+    };
   }
 
   /**
@@ -368,16 +392,6 @@ export class JmapCore {
   }
 
   /** The session resource, for offline mode to keep (it names the accounts and URLs, no credentials). */
-  /** The session's entry for one account. */
-  getAccount(accountId: string): JmapAccount | undefined {
-    return this.accounts[accountId];
-  }
-
-  /** The session's upload URL template, if it names one. */
-  getUploadUrl(): string | undefined {
-    return this.session?.uploadUrl;
-  }
-
   getBlobDownloadUrl(blobId: string, name?: string, type?: string, accountId?: string): string {
     if (!this.downloadUrl) {
       throw new Error('Download URL not available. Please reconnect.');
@@ -525,7 +539,7 @@ export class JmapCore {
   }
 
   /** `fetch` with the session's credentials, deadlines, refusal holds and token renewal. */
-  async authenticatedFetch(
+  protected async authenticatedFetch(
     url: string,
     init?: Parameters<typeof fetch>[1],
     opts?: { timeoutMs?: number; transfer?: boolean },
@@ -1008,7 +1022,7 @@ export class JmapCore {
    * `deviceOnly`: the other way round. What belongs to a draft saved on the
    * device stays with it, even if the server came back in between.
    */
-  async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
+  protected async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
     if (!this.apiUrl) {
       throw new Error('Not connected. Call connect() first.');
     }
@@ -1347,6 +1361,9 @@ export class JmapCore {
   static readonly MAX_SSE_STREAMS = DEFAULT_PUSH_STREAM_BUDGET.maxStreams;
 
   protected readonly pushBudget: PushStreamBudget;
+
+  /** What the domain modules send their calls through (transport.ts). */
+  protected readonly transport: JmapTransport;
 
   /** How this client takes part in the push budget: promoted to a stream when a slot frees up. */
   protected readonly pushHolder: PushStreamHolder = {

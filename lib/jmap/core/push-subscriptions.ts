@@ -3,7 +3,7 @@
  * delivery filter of JMAP Email Push where the server offers it.
  */
 import { answerAt } from './calls';
-import type { JmapCore } from './client';
+import type { JmapTransport } from './transport';
 import { jmapError, jmapSetError, type JmapErrorInfo } from './errors';
 import { CORE_CAPABILITY, type JmapResponse } from './protocol';
 
@@ -54,15 +54,15 @@ function pushMethodResult<T>(response: JmapResponse, method: string): T {
   return (body ?? {}) as T;
 }
 
-export async function listPushSubscriptions(core: JmapCore): Promise<PushSubscription[]> {
-  const emailPush = core.hasCapability(EMAIL_PUSH_CAPABILITY);
+export async function listPushSubscriptions(t: JmapTransport): Promise<PushSubscription[]> {
+  const emailPush = t.hasCapability(EMAIL_PUSH_CAPABILITY);
   // `emailPush` is not in the server's default property set, so ask for it
   // explicitly - but only where the server knows the property at all.
   const args: Record<string, unknown> = { ids: null };
   if (emailPush) {
     args.properties = ['id', 'deviceClientId', 'verificationCode', 'expires', 'types', 'emailPush'];
   }
-  const response = await core.request(
+  const response = await t.request(
     [['PushSubscription/get', args, '0']],
     pushUsing(emailPush),
   );
@@ -71,7 +71,7 @@ export async function listPushSubscriptions(core: JmapCore): Promise<PushSubscri
   return pushMethodResult<{ list?: PushSubscription[] }>(response, 'PushSubscription/get').list ?? [];
 }
 
-export async function createPushSubscription(core: JmapCore, params: {
+export async function createPushSubscription(t: JmapTransport, params: {
   deviceClientId: string;
   url: string;
   types: string[];
@@ -84,10 +84,10 @@ export async function createPushSubscription(core: JmapCore, params: {
     types: params.types,
   };
   if (params.expires) created.expires = params.expires;
-  const withEmailPush = !!params.emailPush && core.hasCapability(EMAIL_PUSH_CAPABILITY);
+  const withEmailPush = !!params.emailPush && t.hasCapability(EMAIL_PUSH_CAPABILITY);
   if (withEmailPush) created.emailPush = params.emailPush;
 
-  const response = await core.request(
+  const response = await t.request(
     [['PushSubscription/set', { create: { new: created } }, '0']],
     pushUsing(withEmailPush),
   );
@@ -110,8 +110,8 @@ export async function createPushSubscription(core: JmapCore, params: {
   return id;
 }
 
-export async function verifyPushSubscription(core: JmapCore, id: string, verificationCode: string): Promise<void> {
-  const response = await core.request(
+export async function verifyPushSubscription(t: JmapTransport, id: string, verificationCode: string): Promise<void> {
+  const response = await t.request(
     [['PushSubscription/set', { update: { [id]: { verificationCode } } }, '0']],
     [CORE_CAPABILITY],
   );
@@ -133,14 +133,14 @@ export async function verifyPushSubscription(core: JmapCore, id: string, verific
 // an emailPush map naming an account the user may not subscribe to), a
 // plain error for anything that says nothing about the subscription.
 export async function updatePushSubscription(
-  core: JmapCore,
+  t: JmapTransport,
   id: string,
   patch: { expires?: string; types?: string[]; emailPush?: Record<string, EmailPushConfig> | null },
 ): Promise<void> {
-  const withEmailPush = patch.emailPush !== undefined && core.hasCapability(EMAIL_PUSH_CAPABILITY);
+  const withEmailPush = patch.emailPush !== undefined && t.hasCapability(EMAIL_PUSH_CAPABILITY);
   const update: Record<string, unknown> = { ...patch };
   if (!withEmailPush) delete update.emailPush;
-  const response = await core.request(
+  const response = await t.request(
     [['PushSubscription/set', { update: { [id]: update } }, '0']],
     pushUsing(withEmailPush),
   );
@@ -161,8 +161,8 @@ export async function updatePushSubscription(
 }
 
 // Best effort: the subscription expires on its own if the server keeps it.
-export async function destroyPushSubscription(core: JmapCore, id: string): Promise<void> {
-  await core.request(
+export async function destroyPushSubscription(t: JmapTransport, id: string): Promise<void> {
+  await t.request(
     [['PushSubscription/set', { destroy: [id] }, '0']],
     [CORE_CAPABILITY],
   );

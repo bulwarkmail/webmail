@@ -5023,40 +5023,40 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   }
 
   getSieveCapabilities(accountId?: string): SieveCapabilities | null {
-    return sieve.getSieveCapabilities(this, accountId);
+    return sieve.getSieveCapabilities(this.transport, accountId);
   }
 
   getSieveScripts(accountId?: string): Promise<SieveScript[]> {
-    return sieve.getSieveScripts(this, accountId);
+    return sieve.getSieveScripts(this.transport, accountId);
   }
 
   getSieveScriptContent(blobId: string, accountId?: string): Promise<string> {
-    return sieve.getSieveScriptContent(this, blobId, accountId);
+    return sieve.getSieveScriptContent(this.transport, blobId, accountId);
   }
 
   createSieveScript(name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
-    return sieve.createSieveScript(this, name, content, activate, accountId);
+    return sieve.createSieveScript(this.transport, name, content, activate, accountId);
   }
 
   updateSieveScript(scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
-    return sieve.updateSieveScript(this, scriptId, content, activate, accountId);
+    return sieve.updateSieveScript(this.transport, scriptId, content, activate, accountId);
   }
 
   deleteSieveScript(scriptId: string, accountId?: string): Promise<void> {
-    return sieve.deleteSieveScript(this, scriptId, accountId);
+    return sieve.deleteSieveScript(this.transport, scriptId, accountId);
   }
 
   activateSieveScript(scriptId: string, accountId?: string): Promise<void> {
-    return sieve.activateSieveScript(this, scriptId, accountId);
+    return sieve.activateSieveScript(this.transport, scriptId, accountId);
   }
 
   deactivateSieveScript(accountId?: string): Promise<void> {
-    return sieve.deactivateSieveScript(this, accountId);
+    return sieve.deactivateSieveScript(this.transport, accountId);
   }
 
   /** A SieveScript/set made only of the activation request argument `change`. */
   validateSieveScript(content: string, accountId?: string): Promise<{ isValid: boolean; errors?: string[] }> {
-    return sieve.validateSieveScript(this, content, accountId);
+    return sieve.validateSieveScript(this.transport, content, accountId);
   }
 
   /**
@@ -9889,23 +9889,23 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
   // Used by the PWA Web Push integration.
 
   listPushSubscriptions(): Promise<PushSubscription[]> {
-    return pushSubscriptions.listPushSubscriptions(this);
+    return pushSubscriptions.listPushSubscriptions(this.transport);
   }
 
   createPushSubscription(params: Parameters<typeof pushSubscriptions.createPushSubscription>[1]): Promise<string> {
-    return pushSubscriptions.createPushSubscription(this, params);
+    return pushSubscriptions.createPushSubscription(this.transport, params);
   }
 
   verifyPushSubscription(id: string, verificationCode: string): Promise<void> {
-    return pushSubscriptions.verifyPushSubscription(this, id, verificationCode);
+    return pushSubscriptions.verifyPushSubscription(this.transport, id, verificationCode);
   }
 
   updatePushSubscription(id: string, patch: Parameters<typeof pushSubscriptions.updatePushSubscription>[2]): Promise<void> {
-    return pushSubscriptions.updatePushSubscription(this, id, patch);
+    return pushSubscriptions.updatePushSubscription(this.transport, id, patch);
   }
 
   destroyPushSubscription(id: string): Promise<void> {
-    return pushSubscriptions.destroyPushSubscription(this, id);
+    return pushSubscriptions.destroyPushSubscription(this.transport, id);
   }
 
   // ── Recover deleted items (Stalwart Enterprise, lib/recovery/archived-items.ts) ──
