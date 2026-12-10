@@ -26,20 +26,6 @@ import { followUnifiedCounts } from "@/stores/email/unified-projection";
 import { bootEmailSnapshot } from "@/stores/email/snapshot";
 import { initialEmailState } from "@/stores/email/initial-state";
 import type { EmailStore } from "@/stores/email/types";
-// Public names of the email store that live in its modules.
-export { buildTagViewAccountClients, buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes, unifiedScopeOptions } from "@/stores/email/account-clients";
-export { ArchiveMailboxNotFoundError, ensureArchiveMailbox, findArchiveMailbox } from "@/stores/email/archive";
-export { TrashMailboxNotFoundError, bulkDeleteIsPermanent, emptyFolderMovesToTrash, findTrashMailbox, shouldConfirmBulkDelete, viewedFolder } from "@/stores/email/deletes";
-export { pendingInitialData, withDraftChanges } from "@/stores/email/folder-list";
-export { captureViewToken } from "@/stores/email/list-requests";
-export { canRemoveFromFolder, captureListedMove, removalFolder } from "@/stores/email/moves";
-export { emailRestorePoint, restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-export { MoveFolderUnavailableError, accountFolders, emailLinkSource, emailWriteSource, isAggregateListView, listRowSource, mailboxesInView, moveFoldersFor, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
-export { annotateScheduledEmail, annotateScheduledEmails } from "@/stores/email/scheduled";
-export { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-export { resolveSelectedEmails } from "@/stores/email/source-batches";
-export type { BatchActionTarget, CrossAccountMoveReceipt, EmailActionSource, EmailBlobContext, EmailRestoreBatch, EmailRestorePoint, EmailWriteSource, ListRow, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
-// End of public names.
 
 export const useEmailStore = create<EmailStore>((set, get) => ({
   ...initialEmailState(),
