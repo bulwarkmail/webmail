@@ -61,11 +61,13 @@ export function AccessibilityQuickPanelHost() {
 
   return (
     <>
+      {/* From 768px the corner is clear of the sign-in card. Below that the
+          page has the button under the card instead (login page footer). */}
       {onLoginPage && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-4 end-4 z-40 inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted"
+          className="fixed bottom-4 end-4 z-40 hidden md:inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted"
           style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
           data-testid="login-accessibility-button"
         >

@@ -27,7 +27,8 @@ import { useConfig } from "@/hooks/use-config";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { apiFetch, getPathPrefix, toRouterPath, withBasePath } from "@/lib/browser-navigation";
 import { cn } from "@/lib/utils";
-import { AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, KeyRound } from "@/components/icons";
+import { Accessibility, AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Copy, KeyRound } from "@/components/icons";
+import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { type OAuthMetadata } from "@/lib/oauth/discovery";
 import { generateCodeVerifier, generateCodeChallenge, generateState } from "@/lib/oauth/pkce";
 import { DEFAULT_OAUTH_SCOPES, withProviderDataScopes } from "@/lib/oauth/scopes";
@@ -93,6 +94,7 @@ function LoginPageContent() {
   const tSidebar = useTranslations("sidebar");
   const tDesktop = useTranslations("desktop_sign_in");
   const tBrowser = useTranslations("desktop_browser_sign_in");
+  const tAccessibilityPanel = useTranslations("accessibility_panel");
   const tDesktopPolicy = useTranslations("desktop_policy");
   const desktopPolicy = useDesktopPolicy();
   // Only the desktop build sets these; a browser never shows them.
@@ -334,6 +336,10 @@ function LoginPageContent() {
   const errorProps = (blamed: boolean) =>
     blamed ? { "aria-invalid": true as const, "aria-describedby": errorId } : {};
   const suggestionsOpen = showSuggestions && filteredSuggestions.length > 0;
+  // The server under a saved account only where it tells two of them apart:
+  // on one server's own page it would be the same line on every row.
+  const pendingServersShown = allowCustomJmapEndpoint || (configuredServers?.length ?? 0) > 1
+    || new Set(accounts.filter((account) => account.awaitingSignIn).map((account) => account.serverUrl)).size > 1;
   const suggestionsRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const justSelectedSuggestion = useRef(false);
@@ -981,7 +987,10 @@ function LoginPageContent() {
     setEmailNeeded(false);
   };
 
-  const handleUsernameFocus = () => {
+  // On a click, not on focus: the field has the focus from the start, and gets
+  // it again whenever the window does, so the list would open over the password
+  // field unasked. Typing and ArrowDown open it too.
+  const handleUsernameClick = () => {
     if (savedUsernames.length > 0 && formData.username === "") {
       setFilteredSuggestions(savedUsernames);
       setShowSuggestions(true);
@@ -1546,6 +1555,17 @@ function LoginPageContent() {
   const hasFooter = !!(loginCompanyName || loginImprintUrl || loginPrivacyPolicyUrl || loginWebsiteUrl) || hasHelpLinks;
   const loginFooter = hasFooter && (
     <>
+      {/* Where the window is too narrow for the button in its corner
+          (accessibility-quick-panel.tsx), which would lie on the form. */}
+      <button
+        type="button"
+        onClick={openAccessibilityPanel}
+        className="md:hidden inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        data-testid="login-accessibility-link"
+      >
+        <Accessibility className="w-4 h-4" aria-hidden="true" />
+        {tAccessibilityPanel("button")}
+      </button>
       {loginCompanyName && (
         <p className="text-center text-xs text-muted-foreground font-medium">
           {loginCompanyName}
@@ -1749,11 +1769,9 @@ function LoginPageContent() {
               "mb-5 p-3 rounded-md border border-destructive/20 bg-destructive/5 flex items-start gap-3",
               shakeError && "animate-shake"
             )}>
-              <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-                <AlertCircle className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p className="text-sm text-destructive leading-relaxed">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-destructive leading-snug">
                   {t(`error.${error}`) || t("error.generic")}
                 </p>
               </div>
@@ -1861,15 +1879,13 @@ function LoginPageContent() {
           {/* Session Expired Banner */}
           {sessionExpired && (
             <div
-              className="mb-5 p-3 rounded-md border border-info/20 bg-info/5 flex items-start gap-3"
+              className="mb-5 p-3 rounded-md border border-info/20 bg-info/5 flex items-start gap-2.5"
               role="status"
               aria-live="polite"
             >
-              <div className="w-10 h-10 rounded-full bg-info/15 text-info flex items-center justify-center flex-shrink-0 shadow-sm">
-                <Info className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0 self-center flex items-center gap-2">
-                <p className="text-sm text-info flex-1 leading-relaxed" data-testid="session-expired-reason">
+              <Info className="w-4 h-4 mt-0.5 shrink-0 text-info" aria-hidden="true" />
+              <div className="flex-1 min-w-0 flex items-start gap-2">
+                <p className="text-sm text-info flex-1 leading-snug" data-testid="session-expired-reason">
                   {sessionEnd?.kind === "idle"
                     ? tSessionLimits("reason_idle", { minutes: sessionEnd.minutes })
                     : sessionEnd?.kind === "max"
@@ -1882,7 +1898,7 @@ function LoginPageContent() {
                 <button
                   type="button"
                   onClick={() => setSessionExpired(false)}
-                  className="p-1 rounded-md text-info hover:bg-info/10 transition-colors flex-shrink-0"
+                  className="-m-1 p-1 rounded-md text-info hover:bg-info/10 transition-colors flex-shrink-0"
                   aria-label={t("dismiss")}
                 >
                   <X className="w-4 h-4" />
@@ -1896,21 +1912,16 @@ function LoginPageContent() {
           {shownError && (
             <div
               className={cn(
-                "mb-5 p-3 rounded-md border flex items-start gap-3",
-                shownError === 'totp_required' ? "border-info/20 bg-info/5" : "border-destructive/20 bg-destructive/5",
+                "mb-5 p-3 rounded-md border flex items-start gap-2.5",
+                shownError === 'totp_required' ? "border-info/20 bg-info/5 text-info" : "border-destructive/20 bg-destructive/5 text-destructive",
                 shakeError && "animate-shake"
               )}
               data-testid="login-error"
               role={shownError === 'totp_required' ? "status" : "alert"}
             >
-              <div className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
-                shownError === 'totp_required' ? "bg-info/15 text-info" : "bg-destructive/15 text-destructive"
-              )}>
-                {shownError === 'totp_required' ? <Info className="w-5 h-5" aria-hidden="true" /> : <AlertCircle className="w-5 h-5" aria-hidden="true" />}
-              </div>
-              <div className="flex-1 min-w-0 self-center">
-                <p id={errorId} className={cn("text-sm leading-relaxed", shownError === 'totp_required' ? "text-info" : "text-destructive")}>
+              {shownError === 'totp_required' ? <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> : <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />}
+              <div className="flex-1 min-w-0">
+                <p id={errorId} className="text-sm leading-snug">
                   {shownError === 'invalid_credentials' && showTotpField && totpCode
                     ? t('error.totp_invalid')
                     : t(`error.${shownError}`) || t("error.generic")}
@@ -1922,13 +1933,11 @@ function LoginPageContent() {
           {desktopHandoffBanner}
 
           {!isMobileHandoff && accounts.some((account) => account.awaitingSignIn) && (
-            <ul data-testid="pending-accounts" aria-label={t("recent_accounts")} className="mb-5 space-y-2">
+            <ul data-testid="pending-accounts" aria-label={t("recent_accounts")} className="mb-5 divide-y divide-border border-y border-border">
               {accounts.filter((account) => account.awaitingSignIn).map((account) => (
-                <li key={account.id} className="rounded-md border border-border p-3 space-y-2">
-                  <p className="text-sm wrap-anywhere" dir="auto">{account.username}</p>
-                  <p className="text-xs text-muted-foreground wrap-anywhere" dir="auto">{account.serverUrl}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" data-testid="pending-account-sign-in" disabled={isLoading || oauthLoading || accountRefusedByDesktopPolicy(account, desktopPolicy)} onClick={() => {
+                <li key={account.id} className="flex items-center gap-1 py-1">
+                  {/* The row is the button: an address and both actions don't fit side by side in the card. */}
+                  <button type="button" data-testid="pending-account-sign-in" className="-ms-2 min-w-0 flex-1 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50" disabled={isLoading || oauthLoading || accountRefusedByDesktopPolicy(account, desktopPolicy)} onClick={() => {
                       setReauthenticateId(account.id);
                       setFormData({ username: account.username, password: "" });
                       setTotpCode("");
@@ -1944,16 +1953,25 @@ function LoginPageContent() {
                           // The address is filled in: the password is what's missing.
                           setTimeout(() => passwordInputRef.current?.focus(), 50);
                         }
+                      } else {
+                        setTimeout(() => passwordInputRef.current?.focus(), 50);
                       }
-                    }}>{tSidebar("sign_in_again")}</Button>
-                    <Button type="button" variant="ghost" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} aria-label={t("remove_account_from_list", { username: account.username })} onClick={() => {
+                    }}>
+                    <span className="block text-sm font-medium wrap-anywhere" dir="auto">{account.username}</span>
+                    {pendingServersShown && (
+                      <span className="block text-xs text-muted-foreground wrap-anywhere" dir="auto" data-testid="pending-account-server">{account.serverUrl}</span>
+                    )}
+                    <span className="block text-xs text-muted-foreground">{tSidebar("sign_in_again")}</span>
+                  </button>
+                  <IconButton className="shrink-0" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} label={t("remove_account_from_list", { username: account.username })} title={t("remove_from_history")} onClick={() => {
                       useAuthStore.getState().removeAccount(account.id);
                       if (reauthenticateId === account.id) {
                         setReauthenticateId(null);
                         setFormData({ username: "", password: "" });
                       }
-                    }}>{t("remove_account_from_list", { username: account.username })}</Button>
-                  </div>
+                    }}>
+                      <X aria-hidden="true" />
+                    </IconButton>
                 </li>
               ))}
             </ul>
@@ -2071,7 +2089,7 @@ function LoginPageContent() {
                       className="rtl:text-right"
                       value={formData.username}
                       onChange={handleUsernameChange}
-                      onFocus={handleUsernameFocus}
+                      onClick={handleUsernameClick}
                       onKeyDown={handleKeyDown}
                       placeholder={loginUsernamePlaceholder || t("username_placeholder")}
                       required={!signInWithToken}
