@@ -161,6 +161,60 @@ function transferError(failures: TransferOutcome['failures'], keepOriginal: bool
 }
 
 /**
+ * The members of `email`'s conversation that move with it: only those in the
+ * folder the message is picked from, as the server reads them now (the
+ * conversation's other messages, a reply in Sent or a draft, stay), with what
+ * Undo puts back for each. Without a known source folder only the picked
+ * message moves.
+ */
+async function threadMembersInSource(client: IJMAPClient, email: Email, emailId: string, mailboxes: Mailbox[], accountId: string | undefined): Promise<{ sourceId: string | null; threadEmailIds: string[]; restorePoints: EmailRestorePoint[] }> {
+  const thread = await client.getThread(email.threadId, accountId);
+  const memberIds = thread?.emailIds?.length ? thread.emailIds : [emailId];
+  const sourceId = moveSourceMailboxId([email], mailboxes);
+  const source = sourceId ? mailboxes.find(mb => mb.id === sourceId) : undefined;
+  const sourceJmapId = source ? (jmapIdOf(source)) : null;
+  if (!sourceJmapId || memberIds.length <= 1) return { sourceId, threadEmailIds: [emailId], restorePoints: [] };
+  const members = await client.getEmailFields(memberIds, ['id', 'mailboxIds', 'keywords'], accountId);
+  const inSource = members.filter(m => (m.mailboxIds as Record<string, boolean> | undefined)?.[sourceJmapId]);
+  return {
+    sourceId,
+    threadEmailIds: [...new Set([emailId, ...inSource.map(m => m.id as string)])],
+    restorePoints: inSource.map(m => ({
+      id: m.id as string,
+      mailboxIds: { ...(m.mailboxIds as Record<string, boolean>) },
+      seen: !!(m.keywords as Record<string, boolean> | undefined)?.[KEYWORD_SEEN],
+    })),
+  };
+}
+
+/** The list without a moved conversation's rows (`removedEmailIds`): out of the selection, the viewer moved on, the conversation folded. */
+function withoutMovedThread(state: EmailStore, removedEmailIds: Set<string>, threadKey: string): Partial<EmailStore> {
+  const removedKeys = new Set(state.emails.filter(e => removedEmailIds.has(e.id)).map(emailKeyFor));
+  const expandedThreadIds = new Set(state.expandedThreadIds);
+  expandedThreadIds.delete(threadKey);
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  threadEmailsCache.delete(threadKey);
+  return {
+    emails: state.emails.filter(e => !removedEmailIds.has(e.id)),
+    selectedEmail: nextSelectedAfterRemoval(state, (e) => removedEmailIds.has(e.id)),
+    selectedEmailKeys: new Set(Array.from(state.selectedEmailKeys).filter(key => !removedKeys.has(key))),
+    expandedThreadIds,
+    threadEmailsCache,
+  };
+}
+
+/** What Undo of a conversation move puts back: the moved members, and the picked message as its row says. */
+function movedThreadRestore(email: Email, client: IJMAPClient, effectiveClient: IJMAPClient, accountId: string | undefined, restorePoints: EmailRestorePoint[]): EmailRestoreBatch {
+  const picked = restoreBatchesFor([email], client)[0]?.points ?? [];
+  const points = [...restorePoints, ...picked.filter(p => !restorePoints.some(r => r.id === p.id))];
+  const messages = Object.fromEntries(points.map(p => [p.id, {
+    key: emailKeyFor({ id: p.id, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId }),
+    subject: p.id === email.id ? email.subject : undefined,
+  }]));
+  return { client: effectiveClient, accountId, points, messages };
+}
+
+/**
  * Moves a selection of an aggregate view. Only messages in the folder's own
  * login and account change folders in place; the others are moved across
  * accounts (moveSourceBatches). What could not be moved stays listed and
@@ -678,26 +732,7 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const destMailbox = mailboxes.find(mb => mb.id === destinationMailboxId);
         const jmapDestId = destMailbox?.originalId || destinationMailboxId;
 
-        const thread = await effectiveClient.getThread(email.threadId, accountId);
-        const memberIds = thread?.emailIds?.length ? thread.emailIds : [emailId];
-        // Only the members in the folder the message is picked from move: the
-        // conversation's other messages (your reply in Sent, a draft) stay.
-        // Without a known source folder only the picked message moves.
-        const sourceId = moveSourceMailboxId([email], mailboxes);
-        const source = sourceId ? mailboxes.find(mb => mb.id === sourceId) : undefined;
-        const sourceJmapId = source ? (jmapIdOf(source)) : null;
-        let threadEmailIds = [emailId];
-        let restorePoints: EmailRestorePoint[] = [];
-        if (sourceJmapId && memberIds.length > 1) {
-          const members = await effectiveClient.getEmailFields(memberIds, ['id', 'mailboxIds', 'keywords'], accountId);
-          const inSource = members.filter(m => (m.mailboxIds as Record<string, boolean> | undefined)?.[sourceJmapId]);
-          threadEmailIds = [...new Set([emailId, ...inSource.map(m => m.id as string)])];
-          restorePoints = inSource.map(m => ({
-            id: m.id as string,
-            mailboxIds: { ...(m.mailboxIds as Record<string, boolean>) },
-            seen: !!(m.keywords as Record<string, boolean> | undefined)?.[KEYWORD_SEEN],
-          }));
-        }
+        const { sourceId, threadEmailIds, restorePoints } = await threadMembersInSource(effectiveClient, email, emailId, mailboxes, accountId);
 
         if (threadEmailIds.length <= 1) {
           return await moveOne();
@@ -709,37 +744,9 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         await effectiveClient.batchMoveEmails(threadEmailIds, jmapDestId, accountId);
 
         const removedEmailIds = new Set(threadEmailIds);
-        setHere((currentState) => {
-          const nextSelectedEmail = nextSelectedAfterRemoval(currentState, (e) => removedEmailIds.has(e.id));
-          const removedKeys = new Set(
-            currentState.emails.filter(e => removedEmailIds.has(e.id)).map(emailKeyFor)
-          );
-          const nextSelectedEmailIds = new Set(
-            Array.from(currentState.selectedEmailKeys).filter(key => !removedKeys.has(key))
-          );
-          const nextExpandedThreadIds = new Set(currentState.expandedThreadIds);
-          nextExpandedThreadIds.delete(threadKeyFor(email));
-          const nextThreadEmailsCache = new Map(currentState.threadEmailsCache);
-          nextThreadEmailsCache.delete(threadKeyFor(email));
-
-          return {
-            emails: currentState.emails.filter(currentEmail => !removedEmailIds.has(currentEmail.id)),
-            selectedEmail: nextSelectedEmail,
-            selectedEmailKeys: nextSelectedEmailIds,
-            expandedThreadIds: nextExpandedThreadIds,
-            threadEmailsCache: nextThreadEmailsCache,
-          };
-        });
+        setHere((currentState) => withoutMovedThread(currentState, removedEmailIds, threadKeyFor(email)));
         emitEmailMove(move, mailboxes);
-        if (onMoved) {
-          const picked = restoreBatchesFor([email], client)[0]?.points ?? [];
-          const points = [...restorePoints, ...picked.filter(p => !restorePoints.some(r => r.id === p.id))];
-          const messages = Object.fromEntries(points.map(p => [p.id, {
-            key: emailKeyFor({ id: p.id, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId }),
-            subject: p.id === email.id ? email.subject : undefined,
-          }]));
-          onMoved([{ client: effectiveClient, accountId, points, messages }]);
-        }
+        if (onMoved) onMoved([movedThreadRestore(email, client, effectiveClient, accountId, restorePoints)]);
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to move email thread"
