@@ -23,6 +23,9 @@ async function signInOptions(): Promise<{ passwordLogin: boolean; sso: boolean }
   }
 }
 
-export default async function AdminLoginPage() {
-  return <AdminLoginForm {...await signInOptions()} />;
+export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ denied?: string | string[] }> }) {
+  // Back from signing in with an account that is no admin here: the layout
+  // sends the browser back with ?denied=1 (app/(main)/admin/_layout-client.tsx).
+  const denied = (await searchParams).denied === '1';
+  return <AdminLoginForm {...await signInOptions()} denied={denied} />;
 }

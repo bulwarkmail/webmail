@@ -17,7 +17,11 @@ interface Props {
   passwordLogin: boolean;
   /** A mail account signed in through the identity provider can open it. */
   sso: boolean;
+  /** The account that just signed in through the provider is no admin here. */
+  denied?: boolean;
 }
+
+const DENIED = 'The account you signed in with has no access to the admin dashboard.';
 
 const buttonClass = 'w-full h-10 rounded-md font-medium text-sm disabled:opacity-50 disabled:pointer-events-none transition-all duration-200';
 const primaryButton = 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm';
@@ -28,11 +32,11 @@ function nextAdminPath(): string {
   return safeAdminNext(new URLSearchParams(window.location.search).get('next')) ?? '/admin';
 }
 
-export function AdminLoginForm({ passwordLogin, sso }: Props) {
+export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
   const router = useRouter();
   const locale = useLocale();
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(denied ? DENIED : '');
   const [loading, setLoading] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const { loginLogoLightUrl, loginLogoDarkUrl } = useConfig();
@@ -43,13 +47,8 @@ export function AdminLoginForm({ passwordLogin, sso }: Props) {
 
   useDocumentTitle('Sign in - Admin', { showAccount: false });
 
-  // Back from signing in with an account that is no admin here: the layout
-  // sends the browser back with ?denied=1 (app/(main)/admin/_layout-client.tsx).
+  // An attempt that never came back (the provider page was left) is over.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('denied') === '1') {
-      setError('The account you signed in with has no access to the admin dashboard.');
-    }
-    // An attempt that never came back (the provider page was left) is over.
     try { sessionStorage.removeItem(ADMIN_SSO_ATTEMPT_KEY); } catch { /* sessionStorage unavailable */ }
   }, []);
 

@@ -88,8 +88,7 @@ describe('admin sign-in page', () => {
   });
 
   it('says so when the account that signed in is no admin', () => {
-    visit('?next=%2Fadmin&denied=1');
-    render(<AdminLoginForm passwordLogin sso />);
+    render(<AdminLoginForm passwordLogin sso denied />);
     expect(screen.getByRole('alert').textContent).toBe('The account you signed in with has no access to the admin dashboard.');
   });
 
