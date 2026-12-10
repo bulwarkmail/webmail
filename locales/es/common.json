@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Abrir",
     "reply_type": "Tipo de respuesta: {kind}",
-    "resize_reply": "Cambiar el tamaño de la respuesta",
     "fields_menu": "Más campos"
   },
   "confirm_dialog": {
@@ -2194,7 +2193,7 @@
       },
       "reply_under_message": {
         "label": "Respuestas debajo del mensaje",
-        "description": "Una respuesta o un reenvío se abre debajo de su mensaje, que sigue siendo legible encima. Si está desactivado, ocupa todo el panel de lectura, como un mensaje nuevo."
+        "description": "Una respuesta o un reenvío se abre debajo de su mensaje, que se pliega en una línea encima. Si está desactivado, ocupa todo el panel de lectura, como un mensaje nuevo."
       },
       "quick_reply": {
         "label": "Respuesta rápida",

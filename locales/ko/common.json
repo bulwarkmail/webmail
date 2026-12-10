@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "열기",
     "reply_type": "답장 유형: {kind}",
-    "resize_reply": "답장 크기 조절",
     "fields_menu": "추가 필드"
   },
   "confirm_dialog": {
@@ -2211,7 +2210,7 @@
       },
       "reply_under_message": {
         "label": "답장을 메시지 아래에 열기",
-        "description": "답장이나 전달이 원래 메시지 아래에 열리고, 메시지는 그 위에서 계속 읽을 수 있습니다. 끄면 새 메시지처럼 읽기 창 전체를 차지합니다."
+        "description": "답장이나 전달이 원래 메시지 아래에 열리고, 메시지는 그 위에 한 줄로 접힙니다. 끄면 새 메시지처럼 읽기 창 전체를 차지합니다."
       },
       "quick_reply": {
         "label": "빠른 답장",

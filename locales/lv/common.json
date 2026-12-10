@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Atvērt",
     "reply_type": "Atbildes veids: {kind}",
-    "resize_reply": "Mainīt atbildes izmēru",
     "fields_menu": "Vairāk lauku"
   },
   "confirm_dialog": {
@@ -2194,7 +2193,7 @@
       },
       "reply_under_message": {
         "label": "Atbildes zem ziņas",
-        "description": "Atbilde vai pārsūtīšana atveras zem savas ziņas, kas virs tās paliek salasāma. Ja izslēgts, tā aizņem visu lasīšanas rūti kā jauna ziņa."
+        "description": "Atbilde vai pārsūtīšana atveras zem savas ziņas, kas virs tās sakļaujas vienā rindā. Ja izslēgts, tā aizņem visu lasīšanas rūti kā jauna ziņa."
       },
       "quick_reply": {
         "label": "Ātrā atbilde",

@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Otvoriť",
     "reply_type": "Typ odpovede: {kind}",
-    "resize_reply": "Zmeniť veľkosť odpovede",
     "fields_menu": "Ďalšie polia"
   },
   "confirm_dialog": {
@@ -2214,7 +2213,7 @@
       },
       "reply_under_message": {
         "label": "Odpovede pod správou",
-        "description": "Odpoveď alebo preposlanie sa otvorí pod svojou správou, ktorá nad ňou zostane čitateľná. Keď je vypnuté, zaberie celý panel čítania ako nová správa."
+        "description": "Odpoveď alebo preposlanie sa otvorí pod svojou správou, ktorá sa nad ňou zbalí do jedného riadka. Keď je vypnuté, zaberie celý panel čítania ako nová správa."
       },
       "quick_reply": {
         "label": "Rýchla odpoveď",

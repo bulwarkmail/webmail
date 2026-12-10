@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Abrir",
     "reply_type": "Tipo de resposta: {kind}",
-    "resize_reply": "Redimensionar resposta",
     "fields_menu": "Mais campos"
   },
   "confirm_dialog": {
@@ -2194,7 +2193,7 @@
       },
       "reply_under_message": {
         "label": "Respostas abaixo da mensagem",
-        "description": "Uma resposta ou um encaminhamento abre abaixo da sua mensagem, que continua legível acima. Quando desativado, ocupa todo o painel de leitura, como uma nova mensagem."
+        "description": "Uma resposta ou um encaminhamento abre abaixo da sua mensagem, que se recolhe numa linha acima. Quando desativado, ocupa todo o painel de leitura, como uma nova mensagem."
       },
       "quick_reply": {
         "label": "Resposta rápida",

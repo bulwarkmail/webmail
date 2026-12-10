@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Ava",
     "reply_type": "Vastuse liik: {kind}",
-    "resize_reply": "Muuda vastuse suurust",
     "fields_menu": "Rohkem välju"
   },
   "confirm_dialog": {
@@ -2214,7 +2213,7 @@
       },
       "reply_under_message": {
         "label": "Vastused kirja all",
-        "description": "Vastus või edasisaatmine avaneb oma kirja all ja kiri jääb selle kohal loetavaks. Väljalülitatuna täidab see uue kirja kombel kogu lugemispaani."
+        "description": "Vastus või edasisaatmine avaneb oma kirja all ja kiri volditakse selle kohal üheks reaks. Väljalülitatuna täidab see uue kirja kombel kogu lugemispaani."
       },
       "quick_reply": {
         "label": "Kiirvastus",

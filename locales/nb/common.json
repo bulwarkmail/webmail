@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Åpne",
     "reply_type": "Svartype: {kind}",
-    "resize_reply": "Endre størrelse på svaret",
     "fields_menu": "Flere felt"
   },
   "confirm_dialog": {
@@ -2214,7 +2213,7 @@
       },
       "reply_under_message": {
         "label": "Svar under meldingen",
-        "description": "Et svar eller en videresending åpnes under meldingen sin, som forblir lesbar over. Når dette er slått av, fyller det hele leseruten, som en ny melding."
+        "description": "Et svar eller en videresending åpnes under meldingen sin, som foldes sammen til én linje over. Når dette er slått av, fyller det hele leseruten, som en ny melding."
       },
       "quick_reply": {
         "label": "Hurtigsvar",

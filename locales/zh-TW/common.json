@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "開啟",
     "reply_type": "回覆類型：{kind}",
-    "resize_reply": "調整回覆大小",
     "fields_menu": "更多欄位"
   },
   "confirm_dialog": {
@@ -2214,7 +2213,7 @@
       },
       "reply_under_message": {
         "label": "在郵件下方開啟回覆",
-        "description": "回覆或轉寄會在原郵件下方開啟，原郵件仍可在上方閱讀。關閉後，它會像新郵件一樣佔據整個閱讀區域。"
+        "description": "回覆或轉寄會在原郵件下方開啟，原郵件在上方摺疊為一行。關閉後，它會像新郵件一樣佔據整個閱讀區域。"
       },
       "quick_reply": {
         "label": "快速回覆",

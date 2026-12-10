@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Ouvrir",
     "reply_type": "Type de réponse : {kind}",
-    "resize_reply": "Redimensionner la réponse",
     "fields_menu": "Plus de champs"
   },
   "confirm_dialog": {
@@ -2194,7 +2193,7 @@
       },
       "reply_under_message": {
         "label": "Réponses sous le message",
-        "description": "Une réponse ou un transfert s'ouvre sous son message, qui reste lisible au-dessus. Si cette option est désactivée, il occupe tout le panneau de lecture, comme un nouveau message."
+        "description": "Une réponse ou un transfert s'ouvre sous son message, qui se replie en une ligne au-dessus. Si cette option est désactivée, il occupe tout le panneau de lecture, comme un nouveau message."
       },
       "quick_reply": {
         "label": "Réponse rapide",

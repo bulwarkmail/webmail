@@ -1410,7 +1410,6 @@
   "compose_dock": {
     "open_draft": "Öppna",
     "reply_type": "Svarstyp: {kind}",
-    "resize_reply": "Ändra storlek på svaret",
     "fields_menu": "Fler fält"
   },
   "confirm_dialog": {
@@ -2229,7 +2228,7 @@
       },
       "reply_under_message": {
         "label": "Svar under meddelandet",
-        "description": "Ett svar eller en vidarebefordran öppnas under sitt meddelande, som förblir läsbart ovanför. När det är avstängt tar det hela läsrutan, som ett nytt meddelande."
+        "description": "Ett svar eller en vidarebefordran öppnas under sitt meddelande, som fälls ihop till en rad ovanför. När det är avstängt tar det hela läsrutan, som ett nytt meddelande."
       },
       "quick_reply": {
         "label": "Snabbsvar",

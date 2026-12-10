@@ -11,7 +11,8 @@ import { productName } from "@/lib/product-name";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
 import dynamic from "next/dynamic";
 import type { ComposerDraftData } from "@/components/email/email-composer";
-import { ReplyDock } from "@/components/mail/reply-dock";
+import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
+import { toUnicodeEmail } from "@/lib/idn";
 import { addEcho, isUndoWindow, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { planArchiveAfterReply, runArchiveAfterReply, type ArchiveAfterReply } from "@/lib/archive-after-reply";
@@ -6194,6 +6195,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   if (dockOnOpen && dockedSession !== composerSessionId) setDockedSession(composerSessionId);
   const dockedReply = dockCandidate && (dockOnOpen || dockedSession === composerSessionId);
   const composerHost = floatingComposer ? 'window' : mvInlineReply ? 'inline' : dockedReply ? 'dock' : 'pane';
+  // The message a docked reply answers, as the line it folds to shows it:
+  // who wrote it, its first words (or its subject), when.
+  const dockSender = (composerSourceEmail?.from ?? inlineComposerReplyTo?.from)?.[0];
+  const dockMessage: DockedMessage = {
+    sender: dockSender ? toUnicodeEmail(dockSender.name || dockSender.email || '') : '',
+    text: composerSourceEmail?.preview?.trim() || composerSourceEmail?.subject || inlineComposerReplyTo?.subject || '',
+    receivedAt: composerSourceEmail?.receivedAt ?? inlineComposerReplyTo?.receivedAt,
+  };
   composerHostRef.current = composerHost;
   // Rows ticked beyond the open message take the reading pane (mail-p2-3):
   // the selection bar and the keys act on the ticked rows, so a reader
@@ -7627,7 +7636,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 </ErrorBoundary>
               </>
             )}
-            {dockedReply && <ReplyDock>{composerNode}</ReplyDock>}
+            {dockedReply && <ReplyDock message={dockMessage}>{composerNode}</ReplyDock>}
             </>
             )}
           </section>

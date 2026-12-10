@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Open",
     "reply_type": "Reply type: {kind}",
-    "resize_reply": "Resize reply",
     "fields_menu": "More fields"
   },
   "confirm_dialog": {
@@ -2214,7 +2213,7 @@
       },
       "reply_under_message": {
         "label": "Replies under the message",
-        "description": "A reply or forward opens under its message, which stays readable above it. When off, it takes the whole reading pane, like a new message."
+        "description": "A reply or forward opens under its message, which folds to one line above it. When off, it takes the whole reading pane, like a new message."
       },
       "quick_reply": {
         "label": "Quick reply",

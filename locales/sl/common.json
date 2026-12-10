@@ -1409,7 +1409,6 @@
   "compose_dock": {
     "open_draft": "Odpri",
     "reply_type": "Vrsta odgovora: {kind}",
-    "resize_reply": "Spremeni velikost odgovora",
     "fields_menu": "Več polj"
   },
   "confirm_dialog": {
@@ -2228,7 +2227,7 @@
       },
       "reply_under_message": {
         "label": "Odgovori pod sporočilom",
-        "description": "Odgovor ali posredovanje se odpre pod sporočilom, ki ostane berljivo nad njim. Ko je izklopljeno, zavzame celotno bralno okno, kot novo sporočilo."
+        "description": "Odgovor ali posredovanje se odpre pod sporočilom, ki se nad njim strne v eno vrstico. Ko je izklopljeno, zavzame celotno bralno okno, kot novo sporočilo."
       },
       "quick_reply": {
         "label": "Hitri odgovor",

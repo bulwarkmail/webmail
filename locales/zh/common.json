@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "打开",
     "reply_type": "回复类型：{kind}",
-    "resize_reply": "调整回复大小",
     "fields_menu": "更多字段"
   },
   "confirm_dialog": {
@@ -2211,7 +2210,7 @@
       },
       "reply_under_message": {
         "label": "在邮件下方打开回复",
-        "description": "回复或转发会在原邮件下方打开，原邮件仍可在上方阅读。关闭后，它会像新邮件一样占据整个阅读区域。"
+        "description": "回复或转发会在原邮件下方打开，原邮件在上方折叠为一行。关闭后，它会像新邮件一样占据整个阅读区域。"
       },
       "quick_reply": {
         "label": "快速回复",

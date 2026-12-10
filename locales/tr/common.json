@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Aç",
     "reply_type": "Yanıt türü: {kind}",
-    "resize_reply": "Yanıtı yeniden boyutlandır",
     "fields_menu": "Diğer alanlar"
   },
   "confirm_dialog": {
@@ -2211,7 +2210,7 @@
       },
       "reply_under_message": {
         "label": "Yanıtlar iletinin altında",
-        "description": "Bir yanıt veya iletme kendi iletisinin altında açılır ve ileti üstte okunabilir kalır. Kapalıyken yeni bir ileti gibi tüm okuma bölmesini kaplar."
+        "description": "Bir yanıt veya iletme kendi iletisinin altında açılır ve ileti üstte tek satıra katlanır. Kapalıyken yeni bir ileti gibi tüm okuma bölmesini kaplar."
       },
       "quick_reply": {
         "label": "Hızlı yanıt",

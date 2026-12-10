@@ -57,7 +57,6 @@ import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolba
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
 import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses, useBarLabelsFit } from "@/components/email/composer-bar-labels";
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
-import { useReplyDock } from "@/components/mail/reply-dock";
 import type { MessagePriority } from "@/lib/message-priority";
 import { registerComposer } from "@/lib/plugin-sandbox/composer-registry";
 import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
@@ -3385,15 +3384,6 @@ export function EmailComposer({
   // A reply under its message starts with its panels folded, and keeps what
   // the user does with them to itself (inline-reply).
   const pluginSidebars = useComposerSidebars(composerRootEl, pluginComposerId, { inline: docked || mvWindow?.variant === 'inline' });
-  // A docked reply with a panel open takes the reading pane, the message
-  // folded to a bar: beside the reply's few lines the panel's list was cut off.
-  const replyDock = useReplyDock();
-  const sidePanelShown = isPanelOpen(pluginSidebars.modes.left) || isPanelOpen(pluginSidebars.modes.right);
-  useEffect(() => {
-    if (!replyDock) return;
-    replyDock.setWantsRoom(docked && sidePanelShown);
-    return () => replyDock.setWantsRoom(false);
-  }, [replyDock, docked, sidePanelShown]);
   const pluginAttachmentSourceOffers = usePluginSlotOffers('composer-attachment-source');
   const hasAboveBodyOffers = usePluginSlotOffers('composer-above-body').length > 0;
   const hasBelowBodyOffers = usePluginSlotOffers('composer-below-body').length > 0;

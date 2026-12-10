@@ -859,18 +859,14 @@ describe('composer-sidebar and composer-sidebar-right', () => {
     stubWidth(1400);
     offerSlots('p1', ['composer-sidebar-right']);
     localStorage.setItem('composerPluginSidebarCollapsed:right', '0');
-    const { container, unmount } = render(<ReplyDock><EmailComposer initialData={DRAFT} onClose={vi.fn()} docked /></ReplyDock>);
+    const { unmount } = render(<ReplyDock message={{ sender: 'Bob', text: 'Hi' }}><EmailComposer initialData={DRAFT} onClose={vi.fn()} docked /></ReplyDock>);
     expect(panel('right').dataset.composerSidebarMode).toBe('folded');
-    const dock = container.querySelector('[data-reply-dock]') as HTMLElement;
-    expect(dock.dataset.dockMode).toBe('share');
 
-    // Opened there, the reply takes the reading pane, and the choice stays with it.
+    // Opened there, the choice stays with that reply.
     fireEvent.click(screen.getByRole('button', { name: 'show_panel' }));
     expect(panel('right').dataset.composerSidebarMode).toBe('docked');
-    expect(dock.dataset.dockMode).toBe('takeover');
     fireEvent.click(screen.getByRole('button', { name: 'hide_panel' }));
     expect(panel('right').dataset.composerSidebarMode).toBe('folded');
-    expect(dock.dataset.dockMode).toBe('share');
     expect(localStorage.getItem('composerPluginSidebarCollapsed:right')).toBe('0');
     unmount();
 

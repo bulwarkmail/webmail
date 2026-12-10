@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Öffnen",
     "reply_type": "Antwortart: {kind}",
-    "resize_reply": "Größe der Antwort ändern",
     "fields_menu": "Weitere Felder"
   },
   "confirm_dialog": {
@@ -2211,7 +2210,7 @@
       },
       "reply_under_message": {
         "label": "Antworten unter der Nachricht",
-        "description": "Eine Antwort oder Weiterleitung öffnet sich unter ihrer Nachricht, die darüber lesbar bleibt. Ausgeschaltet nimmt sie wie eine neue Nachricht den ganzen Lesebereich ein."
+        "description": "Eine Antwort oder Weiterleitung öffnet sich unter ihrer Nachricht, die darüber zu einer Zeile zusammenklappt. Ausgeschaltet nimmt sie wie eine neue Nachricht den ganzen Lesebereich ein."
       },
       "quick_reply": {
         "label": "Schnellantwort",

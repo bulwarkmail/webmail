@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Otwórz",
     "reply_type": "Rodzaj odpowiedzi: {kind}",
-    "resize_reply": "Zmień rozmiar odpowiedzi",
     "fields_menu": "Więcej pól"
   },
   "confirm_dialog": {
@@ -2211,7 +2210,7 @@
       },
       "reply_under_message": {
         "label": "Odpowiedzi pod wiadomością",
-        "description": "Odpowiedź lub przekazanie otwiera się pod swoją wiadomością, która pozostaje czytelna powyżej. Po wyłączeniu zajmuje cały panel czytania, jak nowa wiadomość."
+        "description": "Odpowiedź lub przekazanie otwiera się pod swoją wiadomością, która zwija się powyżej do jednego wiersza. Po wyłączeniu zajmuje cały panel czytania, jak nowa wiadomość."
       },
       "quick_reply": {
         "label": "Szybka odpowiedź",

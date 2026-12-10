@@ -1395,7 +1395,6 @@
   "compose_dock": {
     "open_draft": "Apri",
     "reply_type": "Tipo di risposta: {kind}",
-    "resize_reply": "Ridimensiona la risposta",
     "fields_menu": "Altri campi"
   },
   "confirm_dialog": {
@@ -2194,7 +2193,7 @@
       },
       "reply_under_message": {
         "label": "Risposte sotto il messaggio",
-        "description": "Una risposta o un inoltro si apre sotto il suo messaggio, che resta leggibile sopra. Se disattivato, occupa l'intero pannello di lettura, come un nuovo messaggio."
+        "description": "Una risposta o un inoltro si apre sotto il suo messaggio, che si riduce a una riga sopra. Se disattivato, occupa l'intero pannello di lettura, come un nuovo messaggio."
       },
       "quick_reply": {
         "label": "Risposta rapida",
