@@ -1,4 +1,5 @@
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
+import { downloadBlob } from "@/lib/download-blob";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
 
@@ -209,13 +210,5 @@ function sanitizeFilename(name: string): string {
 
 export function downloadEventICS(event: CalendarEvent): void {
   const ics = eventToICS(event);
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${sanitizeFilename(event.title || "event")}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${sanitizeFilename(event.title || "event")}.ics`);
 }
