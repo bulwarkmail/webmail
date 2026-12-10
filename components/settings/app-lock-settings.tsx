@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { CurrentPinField, NewPinFields, newPinReady } from "@/components/app-lock/pin-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { ChevronDown } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
 import {
   addOsUnlock,
@@ -172,8 +173,12 @@ export function AppLockSettings() {
           />
         </SettingItem>
       )}
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none text-foreground">{tGeneral("app_lock_protects_toggle")}</summary>
+      <details className="group text-xs text-muted-foreground">
+        {/* The same chevron and weight as the other show-more links, not the browser's triangle. */}
+        <summary className="inline-flex cursor-pointer select-none items-center list-none font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="w-3.5 h-3.5 me-1 transition-transform group-open:rotate-180" />
+          {tGeneral("app_lock_protects_toggle")}
+        </summary>
         <p className="mt-1" data-testid="app-lock-protects">{t("protects_desc")}</p>
         {hello.shown && <p className="mt-1" data-testid="app-lock-protects-hello">{tHello("protects")}</p>}
       </details>
