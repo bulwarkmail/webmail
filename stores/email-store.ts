@@ -49,6 +49,7 @@ import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
+import { NO_SELECTION, dropFromSelection, nextSelectedAfterRemoval, setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords, withoutRows } from "@/stores/email/row-patches";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, movedCounts, shiftCounts } from "@/stores/email/counters";
 import {
   READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection,
@@ -83,22 +84,6 @@ type PendingUndoSend = {
   /** Sent's and Scheduled's counts before the send, shown during the Undo window (lib/held-send.ts). */
   countsBefore?: HeldSendCounts;
 };
-
-// Nothing ticked stays the same object: a new empty set re-renders all that reads the selection.
-const NO_SELECTION = (state: { selectedEmailKeys: Set<string> }) => ({
-  selectedEmailKeys: state.selectedEmailKeys.size === 0 ? state.selectedEmailKeys : new Set<string>(),
-  lastSelectedEmailKey: null,
-});
-
-/** Drop the matching emails from a key-based selection. */
-function dropFromSelection(
-  state: { emails: Email[]; selectedEmailKeys: Set<string> },
-  matches: (email: Email) => boolean,
-): Set<string> {
-  const next = new Set(state.selectedEmailKeys);
-  for (const email of state.emails) if (matches(email)) next.delete(emailKeyFor(email));
-  return next;
-}
 
 /**
  * The emails behind a key-based selection, each once. Looks in the list and in
@@ -777,83 +762,6 @@ interface EmailStore {
 
   // Mock data for demo
   loadMockData: () => void;
-}
-
-// Helper: compute the next email to select when removing one from the list
-function getNextSelectedEmailAfterRemoval(state: { emails: Email[]; selectedEmail: Email | null }, removedEmailIds: Set<string>): Email | null {
-  if (!state.selectedEmail || !removedEmailIds.has(state.selectedEmail.id)) {
-    return state.selectedEmail;
-  }
-
-  const idx = state.emails.findIndex(e => e.id === state.selectedEmail?.id);
-  if (idx === -1) return null;
-
-  for (let nextIndex = idx + 1; nextIndex < state.emails.length; nextIndex++) {
-    const candidate = state.emails[nextIndex];
-    if (!removedEmailIds.has(candidate.id)) {
-      return candidate;
-    }
-  }
-
-  for (let prevIndex = idx - 1; prevIndex >= 0; prevIndex--) {
-    const candidate = state.emails[prevIndex];
-    if (!removedEmailIds.has(candidate.id)) {
-      return candidate;
-    }
-  }
-
-  return null;
-}
-
-/**
- * The thread cache with one keyword set on the messages `target` matches,
- * or the same map when none of them is cached.
- */
-function withCachedKeyword(
-  cache: Map<string, Email[]>,
-  target: (email: Email) => boolean,
-  keyword: string,
-  value: boolean,
-): Map<string, Email[]> {
-  let next: Map<string, Email[]> | null = null;
-  for (const [key, members] of cache) {
-    if (!members.some(target)) continue;
-    next ??= new Map(cache);
-    next.set(key, members.map((e) => (target(e) ? { ...e, keywords: { ...e.keywords, [keyword]: value } } : e)));
-  }
-  return next ?? cache;
-}
-
-/**
- * Matches the list row a single-email action is about. Email ids repeat across
- * accounts, so in a merged view (unified inbox, tags) the bare id also matches
- * the other account's namesake: deleting one row moved or hid the other as
- * well (#857). With the row's `emailKeyFor` key only that row matches.
- */
-function singleEmailMatcher(emailId: string, emailKey?: string): (email: Email) => boolean {
-  return emailKey ? (email) => emailKeyFor(email) === emailKey : (email) => email.id === emailId;
-}
-
-/** getNextSelectedEmail for the one row `isRemoved` matches. */
-function getNextSelectedEmailAfterRemovingRow(
-  state: { emails: Email[]; selectedEmail: Email | null },
-  isRemoved: (email: Email) => boolean,
-): Email | null {
-  const selected = state.selectedEmail;
-  if (!selected || !isRemoved(selected)) return selected;
-
-  const selectedKey = emailKeyFor(selected);
-  let idx = state.emails.findIndex(e => emailKeyFor(e) === selectedKey);
-  if (idx === -1) idx = state.emails.findIndex(e => e.id === selected.id);
-  if (idx === -1) return null;
-
-  for (let nextIndex = idx + 1; nextIndex < state.emails.length; nextIndex++) {
-    if (!isRemoved(state.emails[nextIndex])) return state.emails[nextIndex];
-  }
-  for (let prevIndex = idx - 1; prevIndex >= 0; prevIndex--) {
-    if (!isRemoved(state.emails[prevIndex])) return state.emails[prevIndex];
-  }
-  return null;
 }
 
 export function annotateScheduledEmails(
@@ -3376,11 +3284,7 @@ function movedEmailState(
   // destination live in the same account. (#281)
   const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread));
 
-  return {
-    emails: state.emails.filter(e => !isTarget(e)),
-    selectedEmail: getNextSelectedEmailAfterRemovingRow(state, isTarget),
-    ...mailboxPatch,
-  };
+  return { ...withoutRows(state, isTarget), ...mailboxPatch };
 }
 
 /**
@@ -5100,11 +5004,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
               ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => trashMailbox.id, () => arrivesUnread, () => isUnread))
               : {};
 
-            return {
-              emails: state.emails.filter(e => !target(e)),
-              selectedEmail: getNextSelectedEmailAfterRemovingRow(state, target),
-              ...mailboxPatch,
-            };
+            return { ...withoutRows(state, target), ...mailboxPatch };
           });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           return true;
@@ -5127,11 +5027,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           ? applyMailboxCounterUpdate(state, listedRow, movedCounts([listedRow], () => null, undefined, () => isUnread))
           : {};
 
-        return {
-          emails: state.emails.filter(e => !target(e)),
-          selectedEmail: getNextSelectedEmailAfterRemovingRow(state, target),
-          ...mailboxPatch,
-        };
+        return { ...withoutRows(state, target), ...mailboxPatch };
       });
       void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
     } catch (error) {
@@ -5232,12 +5128,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         );
 
         return {
-          emails: state.emails.map(e =>
-            target(e) ? { ...e, keywords: { ...e.keywords, $seen: read } } : e
-          ),
-          selectedEmail: (!!state.selectedEmail && target(state.selectedEmail))
-            ? { ...state.selectedEmail, keywords: { ...state.selectedEmail.keywords, $seen: read } }
-            : state.selectedEmail,
+          ...withRowKeywords(state, target, setKeyword('$seen', read)),
           retainedInViewIds,
           ...mailboxPatch,
           // Same delta, applied to every tag this email carries, so the sidebar
@@ -5247,21 +5138,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           ]),
           processingReadStatus: newProcessingSet,
           // Also update threadEmailsCache so expanded dropdowns reflect the change
-          threadEmailsCache: (() => {
-            let updated = false;
-            const newCache = new Map(state.threadEmailsCache);
-            for (const [tid, cachedEmails] of newCache) {
-              const idx = cachedEmails.findIndex(target);
-              if (idx !== -1) {
-                newCache.set(tid, cachedEmails.map((e, i) =>
-                  i === idx ? { ...e, keywords: { ...e.keywords, $seen: read } } : e
-                ));
-                updated = true;
-                break;
-              }
-            }
-            return updated ? newCache : state.threadEmailsCache;
-          })(),
+          threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, '$seen', read),
         };
       });
       void emailHooks.onEmailReadStateChange.emit({ emailIds: [emailId], read });
@@ -5897,7 +5774,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       const removedEmailIds = new Set(threadEmailIds);
       set((currentState) => {
-        const nextSelectedEmail = getNextSelectedEmailAfterRemoval(currentState, removedEmailIds);
+        const nextSelectedEmail = nextSelectedAfterRemoval(currentState, (e) => removedEmailIds.has(e.id));
         const removedKeys = new Set(
           currentState.emails.filter(e => removedEmailIds.has(e.id)).map(emailKeyFor)
         );
@@ -6351,12 +6228,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       set((state) => {
         const target = context ? context.matcherFor(state) : isTarget;
         return {
-          emails: state.emails.map(e =>
-            target(e) ? { ...e, keywords: { ...e.keywords, $flagged: !isFlagged } } : e
-          ),
-          selectedEmail: (!!state.selectedEmail && target(state.selectedEmail))
-            ? { ...state.selectedEmail, keywords: { ...state.selectedEmail.keywords, $flagged: !isFlagged } }
-            : state.selectedEmail,
+          ...withRowKeywords(state, target, setKeyword('$flagged', !isFlagged)),
           // An unfolded conversation's messages show their own star (#1985).
           threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, '$flagged', !isFlagged),
           // In the starred cross view, un-starring drops the mail out of the
@@ -6541,12 +6413,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         : {};
 
       return {
-        emails: state.emails.map(e =>
-          isTarget(e) ? { ...e, keywords: { ...keywords } } : e
-        ),
-        selectedEmail: (!!state.selectedEmail && isTarget(state.selectedEmail))
-          ? { ...state.selectedEmail, keywords: { ...keywords } }
-          : state.selectedEmail,
+        ...withRowKeywords(state, isTarget, () => ({ ...keywords })),
         ...mailboxPatch,
         tagCounts: applyTagCountReadDelta(state.tagCounts, [{ keywords, delta }]),
       };
@@ -6646,11 +6513,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Patch the rows on screen now: a folder opened meanwhile owns the list.
       const { emails } = get();
-      const updatedEmails = emails.map(email =>
-        changed(email)
-          ? { ...email, keywords: { ...email.keywords, $seen: read } }
-          : email
-      );
+      const updatedEmails = withRowKeywords({ emails, selectedEmail: null }, changed, setKeyword('$seen', read)).emails;
 
       // Update mailbox counters per the email's own account list (#281). The
       // selection's rows include the members of expanded threads.
@@ -6690,13 +6553,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // The members of expanded threads show their new state too.
       const affectedKeys = new Set(affectedEmails.map(sourceRowKey));
-      const threadEmailsCache = new Map(get().threadEmailsCache);
-      for (const [threadKey, members] of threadEmailsCache) {
-        if (!members.some(member => affectedKeys.has(sourceRowKey(member)))) continue;
-        threadEmailsCache.set(threadKey, members.map(member => affectedKeys.has(sourceRowKey(member))
-          ? { ...member, keywords: { ...member.keywords, $seen: read } }
-          : member));
-      }
+      const threadEmailsCache = withCachedKeyword(get().threadEmailsCache, member => affectedKeys.has(sourceRowKey(member)), '$seen', read);
 
       // Keep the current reader's full message, patching only the accepted
       // read state. A targeted write has ids rather than scoped selection keys.
@@ -6791,12 +6648,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       else for (const key of tagKeys) delete next[key];
       return next;
     };
-    set((state) => ({
-      emails: state.emails.map(e => written.has(emailKeyFor(e)) ? { ...e, keywords: retag(e.keywords) } : e),
-      selectedEmail: state.selectedEmail && written.has(emailKeyFor(state.selectedEmail))
-        ? { ...state.selectedEmail, keywords: retag(state.selectedEmail.keywords) }
-        : state.selectedEmail,
-    }));
+    set((state) => withRowKeywords(state, (e) => written.has(emailKeyFor(e)), retag));
     if (written.size > 0) {
       void emailHooks.onEmailKeywordChange.emit({ emailIds: [...new Set(writtenEmails.map(e => e.id))], ...tagChange });
       void get().fetchTagCounts(client);
@@ -6848,10 +6700,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         }
       }
       return {
-        emails: state.emails.map(e => written.has(emailKeyFor(e)) ? { ...e, keywords: restar(e.keywords) } : e),
-        selectedEmail: state.selectedEmail && written.has(emailKeyFor(state.selectedEmail))
-          ? { ...state.selectedEmail, keywords: restar(state.selectedEmail.keywords) }
-          : state.selectedEmail,
+        ...withRowKeywords(state, (e) => written.has(emailKeyFor(e)), restar),
         retainedInViewIds: retained,
       };
     });
@@ -7440,11 +7289,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
         // live in the same account. (#281)
         const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => junkMailbox?.id, () => arrivesUnread));
 
-        return {
-          emails: state.emails.filter(e => !isTarget(e)),
-          selectedEmail: getNextSelectedEmailAfterRemovingRow(state, isTarget),
-          ...mailboxPatch,
-        };
+        return { ...withoutRows(state, isTarget), ...mailboxPatch };
       });
       void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: true });
     } catch (error) {
@@ -7516,10 +7361,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Drop the restored mail from the current junk view and advance the open
       // message to the next one, mirroring markAsSpam. Without this the viewer
       // stays stuck on the mail that just left the folder.
-      set(state => ({
-        emails: state.emails.filter(e => !isTarget(e)),
-        selectedEmail: getNextSelectedEmailAfterRemovingRow(state, isTarget),
-      }));
+      set(state => withoutRows(state, isTarget));
       void emailHooks.onEmailSpamToggle.emit({ emailIds: [emailId], spam: false });
 
       // Refresh the view the user is actually looking at. If they leave it
@@ -8335,9 +8177,6 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     set((state) => {
       const unreadSet = new Set(markedIds);
 
-      const updatedEmails = state.emails.map(e =>
-        unreadSet.has(e.id) ? { ...e, keywords: { ...e.keywords, $seen: true } } : e
-      );
 
       // Update threadEmailsCache
       const newCache = new Map(state.threadEmailsCache);
@@ -8363,12 +8202,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       });
 
       return {
-        emails: updatedEmails,
+        ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword('$seen', true)),
         threadEmailsCache: newCache,
         ...mailboxPatch,
-        selectedEmail: state.selectedEmail && unreadSet.has(state.selectedEmail.id)
-          ? { ...state.selectedEmail, keywords: { ...state.selectedEmail.keywords, $seen: true } }
-          : state.selectedEmail,
       };
     });
     void emailHooks.onEmailReadStateChange.emit({ emailIds: [...unreadIds], read: true });
@@ -8934,14 +8770,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // Update local state: mark all emails currently visible in this mailbox as read,
       // and zero-out the mailbox unread counter.
       set((state) => ({
-        emails: state.emails.map(e =>
-          e.mailboxIds && e.mailboxIds[mailboxId]
-            ? { ...e, keywords: { ...e.keywords, $seen: true } }
-            : e
-        ),
-        selectedEmail: state.selectedEmail && state.selectedEmail.mailboxIds?.[mailboxId]
-          ? { ...state.selectedEmail, keywords: { ...state.selectedEmail.keywords, $seen: true } }
-          : state.selectedEmail,
+        ...withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword('$seen', true)),
         mailboxes: state.mailboxes.map(mb =>
           mb.id === mailboxId
             ? { ...mb, unreadEmails: 0, unreadThreads: 0 }
