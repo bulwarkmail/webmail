@@ -15,15 +15,12 @@
 import type { ReactNode } from "react";
 import {
   ArrowLeft,
-  CalendarEvent,
   ChevronLeft,
   ChevronRight,
   Forward,
   Reply,
   ReplyAll,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   Filter,
   Mail,
   Menu,
@@ -32,8 +29,7 @@ import {
   RefreshCw,
   Search,
   Settings,
-  Square,
-  Users,
+  Square, PanelLeftClose, PanelLeftOpen, Calendar, BookUser,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
@@ -128,9 +124,9 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
         <div className="border-b border-border desk:mv:hidden">
           <div className="flex items-center h-14 gap-1 px-2 desk:max-lg:justify-center">
             <span className="hidden desk:flex items-center justify-center h-8 w-8 flex-shrink-0 text-muted-foreground">
-              <ChevronsLeft className="w-4 h-4 desk:max-lg:hidden" />
+              <PanelLeftClose className="w-4 h-4 desk:max-lg:hidden" />
               {/* A compact desktop folds the sidebar to its icons (sidebarFolded). */}
-              <ChevronsRight className="w-4 h-4 hidden desk:max-lg:block" />
+              <PanelLeftOpen className="w-4 h-4 hidden desk:max-lg:block" />
             </span>
             <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden desk:boot-sidebar-compose:hidden">
               <Circle className="w-9 h-9" />
@@ -605,10 +601,10 @@ function MvSidePanelSkeleton() {
   return (
     <div aria-hidden="true" className="hidden desk:mv:flex boot-no-mv-side:hidden w-14 shrink-0 flex-col items-center gap-2 pt-3">
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-calendar:hidden">
-        <CalendarEvent className="h-5 w-5 text-[#1a73e8]" />
+        <Calendar className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-contacts:hidden">
-        <Users className="h-5 w-5 text-[#1a73e8]" />
+        <BookUser className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <div className="my-1 h-px w-5 bg-border" />
     </div>

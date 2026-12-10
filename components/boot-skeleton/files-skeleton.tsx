@@ -1,7 +1,6 @@
 import {
   ArrowUpDown,
   FolderOpen,
-  HardDrive,
   LayoutGrid,
   LayoutList,
   Menu,
@@ -11,7 +10,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  X,
+  X, Files,
 } from "@/components/icons";
 import { FILE_LIST_COLUMNS } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
@@ -171,7 +170,7 @@ function FilesSidebarSkeleton() {
       <div className="flex-1 overflow-hidden py-1">
         <div className={cn(row, "bg-accent text-accent-foreground")} style={SIDEBAR_ROW}>
           <span className="w-3.5 -ms-1 shrink-0" />
-          <HardDrive className="w-4 h-4 shrink-0" />
+          <Files className="w-4 h-4 shrink-0" />
           <span className="flex items-center h-5">
             <Bar className="h-3" w="4rem" />
           </span>

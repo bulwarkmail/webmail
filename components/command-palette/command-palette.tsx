@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  CalendarEvent,
-  ListTodo,
-  Folder,
-  Users,
   Keyboard,
   LogOut,
   Mail,
@@ -18,7 +14,7 @@ import {
   Sun,
   UserCircle,
   X,
-  iconForName,
+  iconForName, Calendar, ListCheck, BookUser, Files,
 } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -200,16 +196,16 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
     );
     list.push({ id: "go-mail", group: navigation, icon: Mail, label: t("go_to", { name: tSidebar("mail") }), run: go("/") });
     if (supportsCalendar && isFeatureEnabled("calendarEnabled")) {
-      list.push({ id: "go-calendar", group: navigation, icon: CalendarEvent, label: t("go_to", { name: tSidebar("calendar") }), run: go("/calendar") });
+      list.push({ id: "go-calendar", group: navigation, icon: Calendar, label: t("go_to", { name: tSidebar("calendar") }), run: go("/calendar") });
       if (tasksAppShown && isFeatureEnabled("calendarTasksEnabled")) {
-        list.push({ id: "go-tasks", group: navigation, icon: ListTodo, label: t("go_to", { name: tSidebar("tasks") }), run: go("/tasks") });
+        list.push({ id: "go-tasks", group: navigation, icon: ListCheck, label: t("go_to", { name: tSidebar("tasks") }), run: go("/tasks") });
       }
     }
     if ((client?.supportsContacts?.() ?? false) && isFeatureEnabled("contactsEnabled")) {
-      list.push({ id: "go-contacts", group: navigation, icon: Users, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
+      list.push({ id: "go-contacts", group: navigation, icon: BookUser, label: t("go_to", { name: tSidebar("contacts") }), run: go("/contacts") });
     }
     if ((client?.supportsFiles?.() ?? false) && isFeatureEnabled("filesEnabled")) {
-      list.push({ id: "go-files", group: navigation, icon: Folder, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });
+      list.push({ id: "go-files", group: navigation, icon: Files, label: t("go_to", { name: tSidebar("files") }), run: go("/files") });
     }
     // Plugin pages sit next to the built-in apps in the rail and the tab bar.
     for (const page of pluginPages) {

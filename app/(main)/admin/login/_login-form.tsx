@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
-import { AlertCircle, Shield } from '@/components/icons';
+import { AlertCircle, UserShield } from '@/components/icons';
 import { useConfig } from '@/hooks/use-config';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
@@ -113,7 +113,7 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
             </>
           ) : (
             <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
-              <Shield className="w-6 h-6 text-primary" />
+              <UserShield className="w-6 h-6 text-primary" />
             </div>
           )}
           <h1 className="text-xl font-semibold text-foreground">Admin Dashboard</h1>

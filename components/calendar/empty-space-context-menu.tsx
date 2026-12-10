@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import { Plus, CalendarDays, CheckSquare, Clock } from "@/components/icons";
+import { Plus, CalendarDays, Clock, ListCheck } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
 
 interface Position {
@@ -58,7 +58,7 @@ export function EmptySpaceContextMenu({
       )}
       {onNewTask && (
         <ContextMenuItem
-          icon={CheckSquare}
+          icon={ListCheck}
           label={t("events.new_task")}
           onClick={handle(onNewTask)}
         />

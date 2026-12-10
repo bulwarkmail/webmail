@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { ListTodo, Circle, AlertCircle, CheckCircle2 } from "@/components/icons";
+import { Circle, AlertCircle, CheckCircle2, ListCheck } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
@@ -16,8 +16,8 @@ interface TasksSidebarFiltersProps {
   onFilterChange: (filter: TaskViewFilter) => void;
 }
 
-const ENTRIES: { filter: TaskViewFilter; icon: typeof ListTodo }[] = [
-  { filter: "all", icon: ListTodo },
+const ENTRIES: { filter: TaskViewFilter; icon: typeof ListCheck }[] = [
+  { filter: "all", icon: ListCheck },
   { filter: "pending", icon: Circle },
   { filter: "overdue", icon: AlertCircle },
   { filter: "completed", icon: CheckCircle2 },

@@ -8,7 +8,6 @@ import {
   ArrowUpCircle,
   Bell,
   Building2,
-  CalendarDays,
   Certificate,
   HeartRateMonitor,
   LayoutDashboard,
@@ -28,7 +27,7 @@ import {
   Tag,
   SpellCheck,
   Users,
-  type AppIcon,
+  type AppIcon, Calendar,
 } from '@/components/icons';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 
@@ -46,7 +45,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
   'org-labels': Tag,
   'org-proofreading': SpellCheck,
   'org-team-mailboxes': Users,
-  'org-calendars': CalendarDays,
+  'org-calendars': Calendar,
   'org-notices': Bell,
   'org-devices': Smartphone,
   plugins: Puzzle,

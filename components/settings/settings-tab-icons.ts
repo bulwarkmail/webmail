@@ -9,7 +9,6 @@ import {
   Filter,
   FolderOpen,
   FolderSync,
-  HardDrive,
   BookUser,
   Bell,
   Puzzle,
@@ -24,7 +23,7 @@ import {
   Key,
   Monitor,
   Wrench,
-  type AppIcon,
+  type AppIcon, Files,
 } from '@/components/icons';
 import type { SettingsSearchTab } from '@/lib/settings-search';
 
@@ -50,7 +49,7 @@ export const SETTINGS_TAB_ICONS: Record<SettingsSearchTab, AppIcon> = {
   recovery: RotateCcw,
   calendar: Calendar,
   contacts: BookUser,
-  files: HardDrive,
+  files: Files,
   files_sync: FolderSync,
   addons: Puzzle,
   offline: CloudOff,

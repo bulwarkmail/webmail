@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, Shield, X } from '@/components/icons';
+import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, X, UserShield } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { NavigationRail } from '@/components/layout/navigation-rail';
 import { AboutFooter } from '@/components/settings/about-data-settings';
@@ -306,7 +306,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
               </AdminLink>
             )}
             <div className="flex min-w-0 items-center gap-2">
-              {showIndex && <Shield className="h-5 w-5 text-muted-foreground" />}
+              {showIndex && <UserShield className="h-5 w-5 text-muted-foreground" />}
               <h1 className="truncate text-lg font-semibold">{title}</h1>
             </div>
           </div>

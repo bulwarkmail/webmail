@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CalendarEvent,
-  ListTodo,
-  Folder,
   Grid3x3,
-  Users,
   Keyboard,
   Mail,
   Menu,
@@ -14,7 +10,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
-  iconForName,
+  iconForName, Calendar, ListCheck, BookUser, Files,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -189,16 +185,16 @@ export function MvTopBar({
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },
     ...(supportsCalendar && calendarEnabled
-      ? [{ id: "calendar", icon: CalendarEvent, label: t("calendar"), href: "/calendar" }]
+      ? [{ id: "calendar", icon: Calendar, label: t("calendar"), href: "/calendar" }]
       : []),
     ...(supportsCalendar && calendarEnabled && tasksAppShown
-      ? [{ id: "tasks", icon: ListTodo, label: t("tasks"), href: "/tasks" }]
+      ? [{ id: "tasks", icon: ListCheck, label: t("tasks"), href: "/tasks" }]
       : []),
     ...((client?.supportsContacts() ?? false) && contactsEnabled
-      ? [{ id: "contacts", icon: Users, label: t("contacts"), href: "/contacts" }]
+      ? [{ id: "contacts", icon: BookUser, label: t("contacts"), href: "/contacts" }]
       : []),
     ...((client?.supportsFiles() ?? false) && filesEnabled
-      ? [{ id: "files", icon: Folder, label: t("files"), href: "/files" }]
+      ? [{ id: "files", icon: Files, label: t("files"), href: "/files" }]
       : []),
     { id: "settings", icon: Settings, label: t("settings"), href: "/settings" },
   ];

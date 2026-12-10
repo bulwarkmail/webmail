@@ -6,7 +6,7 @@
  * calendar-sidebar-panel.tsx, calendar-toolbar.tsx, task-list-view.tsx).
  */
 import type { ReactNode } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, Circle as CircleIcon, ListTodo, Menu, MoreVertical, Plus } from "@/components/icons";
+import { AlertCircle, CheckCircle2, ChevronDown, Circle as CircleIcon, Menu, MoreVertical, Plus, ListCheck } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type RailLabels } from "./shell";
@@ -27,7 +27,7 @@ export interface TasksSkeletonProps {
   text?: TasksSkeletonText;
 }
 
-const FILTER_ICONS = [ListTodo, CircleIcon, AlertCircle, CheckCircle2];
+const FILTER_ICONS = [ListCheck, CircleIcon, AlertCircle, CheckCircle2];
 
 /** The skeleton's words from translators for the "calendar" and "sidebar" namespaces. */
 export function tasksSkeletonText(t: (key: string) => string, tSidebar: (key: string) => string): TasksSkeletonText {

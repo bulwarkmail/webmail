@@ -4,7 +4,7 @@ import { useMemo, useCallback, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore } from "date-fns";
 import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";
-import { Check, Flag, CalendarDays, ListTodo, Plus, X } from "@/components/icons";
+import { Check, Flag, CalendarDays, Plus, X, ListCheck, Calendar as CalendarIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
@@ -294,7 +294,7 @@ export function TaskListView({
       <div className="flex flex-col flex-1">
         {onQuickCreate && <QuickAddTask onQuickCreate={onQuickCreate} />}
         <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground py-12">
-          <ListTodo className="h-12 w-12 mb-3 opacity-30" />
+          <ListCheck className="h-12 w-12 mb-3 opacity-30" />
           <p className="text-sm">{t("tasks.no_tasks")}</p>
         </div>
       </div>
@@ -360,7 +360,7 @@ export function TaskListView({
                 <span className="flex items-center gap-2 mt-0.5">
                   {dueDateInfo && (
                     <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
-                      <CalendarDays className="h-3 w-3" />
+                      <CalendarIcon className="h-3 w-3" />
                       {dueDateInfo.label}
                     </span>
                   )}

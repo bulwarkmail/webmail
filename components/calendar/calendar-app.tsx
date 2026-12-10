@@ -4,7 +4,7 @@ import { hoverOpens } from "@/lib/open-on-hover";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, ListTodo, CalendarDays, Upload, Globe, RefreshCw, Search } from "@/components/icons";
+import { Plus, CalendarDays, Upload, Globe, RefreshCw, Search, ListCheck } from "@/components/icons";
 import {
   addMonths, subMonths, addWeeks, subWeeks, addDays, subDays,
   differenceInCalendarDays, format, parseISO, startOfWeek,
@@ -2151,11 +2151,11 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   }, tasksSurface ? inFront : true);
 
   useRegisterCommands(appName, tasksSurface ? [
-    { id: "new-task", label: t("events.new_task"), icon: ListTodo, shortcut: "n", run: openCreateTaskModal },
+    { id: "new-task", label: t("events.new_task"), icon: ListCheck, shortcut: "n", run: openCreateTaskModal },
     { id: "refresh", label: tCommon("refresh"), icon: RefreshCw, shortcut: "F5", run: () => { void refreshCalendar(); } },
   ] : [
     { id: "new-event", label: t("events.new_event"), icon: Plus, shortcut: "n", run: () => openCreateModal() },
-    { id: "new-task", label: t("events.new_task"), icon: ListTodo, run: openCreateTaskModal, when: () => enableCalendarTasks },
+    { id: "new-task", label: t("events.new_task"), icon: ListCheck, run: openCreateTaskModal, when: () => enableCalendarTasks },
     { id: "search-events", label: t("search.title"), icon: Search, shortcut: "/", run: openSearch },
     { id: "today", label: t("events.go_to_today"), icon: CalendarDays, shortcut: "t", run: goToToday, when: () => normalizedViewMode !== "tasks" },
     ...paletteViews.map(({ mode, key }) => ({

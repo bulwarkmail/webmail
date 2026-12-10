@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, HardDrive } from "@/components/icons";
+import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Files } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -190,7 +190,7 @@ export function FolderPickerDialog({
           const isOpen = expanded.has(row.id);
           const isSelected = (selected ?? current) === row.id;
           const isCurrent = row.id === current;
-          const Icon = row.id === ROOT ? HardDrive : isOpen && row.hasChildren ? FolderOpen : Folder;
+          const Icon = row.id === ROOT ? Files : isOpen && row.hasChildren ? FolderOpen : Folder;
           return (
             <div
               key={row.id || "root"}

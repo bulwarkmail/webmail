@@ -99,8 +99,6 @@ import {
   Archive,
   Star,
   MoreVertical,
-  ChevronDown,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
   Mail,
@@ -129,7 +127,6 @@ import {
   Sun,
   Moon,
   PlayCircle,
-  PenSquare,
   CalendarClock,
   CalendarX,
   Maximize2,
@@ -4870,7 +4867,7 @@ export function EmailViewer({
               aria-label={t('tooltips.previous')}
               title={t('tooltips.previous')}
             >
-              <ChevronUp className="w-5 h-5" />
+              <ChevronLeft className="w-5 h-5" />
             </Button>
             <Button
               variant="ghost"
@@ -4881,7 +4878,7 @@ export function EmailViewer({
               aria-label={t('tooltips.next')}
               title={t('tooltips.next')}
             >
-              <ChevronDown className="w-5 h-5" />
+              <ChevronRight className="w-5 h-5" />
             </Button>
           </>
         )}

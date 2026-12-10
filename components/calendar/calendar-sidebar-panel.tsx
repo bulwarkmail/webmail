@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, EyeOff, Globe, ListTodo, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Eraser, Palette, RotateCcw, Shuffle } from "@/components/icons";
+import { Check, ChevronDown, ChevronRight, EyeOff, Globe, MoreVertical, Pencil, RefreshCw, Share2, Star, Trash2, Cake, User, Users, Plus, Eraser, Palette, RotateCcw, Shuffle, ListCheck } from "@/components/icons";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
@@ -626,7 +626,7 @@ export function CalendarSidebarPanel({
           className="flex items-center gap-2 w-full px-3 mb-2 min-h-8 pointer-coarse:min-h-11 text-sm text-foreground hover:bg-muted transition-colors"
           style={{ paddingBlock: 'var(--density-sidebar-py, 4px)' }}
         >
-          <ListTodo className="w-4 h-4 text-muted-foreground" />
+          <ListCheck className="w-4 h-4 text-muted-foreground" />
           <span>{t('tasks.label')}</span>
           {/* The open count sits in the count column like every other row;
               the overdue part is a word next to the label, not a second number. */}

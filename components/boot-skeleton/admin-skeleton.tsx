@@ -6,7 +6,7 @@
  * real when the shell passes them (`names`, from the catalog); where no
  * catalog is loaded yet they are placeholders, like the rest.
  */
-import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, Shield } from "@/components/icons";
+import { ArrowLeft, ChevronRight, KeyRound, LogOut, Search, UserShield } from "@/components/icons";
 import { ADMIN_GROUPS, ADMIN_PAGE_ICONS } from "@/components/admin/admin-page-icons";
 import type { AdminNavText } from "@/components/admin/admin-nav-text";
 import { ADMIN_PAGES, type AdminPageDef, type AdminPageId } from "@/lib/admin/admin-nav";
@@ -272,7 +272,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
             <ArrowLeft className="h-5 w-5" />
           </span>
           <div className={cn("flex min-w-0 items-center gap-2", showIndex)}>
-            <Shield className="h-5 w-5 text-muted-foreground" />
+            <UserShield className="h-5 w-5 text-muted-foreground" />
             <span className="truncate text-lg font-semibold">{labels?.admin ?? "Admin"}</span>
           </div>
           <div className={cn("min-w-0 items-center gap-2", page === undefined ? "hidden boot-open:flex" : page === null ? "hidden" : "flex")}>

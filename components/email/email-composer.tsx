@@ -38,7 +38,6 @@ import {
   Minimize2,
   Trash2,
   ExternalLink,
-  LogIn,
   ReplyAll,
   Reply,
   Forward,
@@ -50,7 +49,7 @@ import {
   UserPen,
   ArrowLeftRight,
   UserPlus,
-  Tag,
+  Tag, WindowMinimize,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -5332,7 +5331,7 @@ export function EmailComposer({
       data-testid={popOutToMainLabel ? "composer-back-to-main" : "composer-open-in-window"}
     >
       {/* Into the main window: an arrow going in, not the inward arrows of leaving full screen. */}
-      {popOutToMainLabel ? <LogIn className={iconClassName} /> : <ExternalLink className={iconClassName} />}
+      {popOutToMainLabel ? <WindowMinimize className={iconClassName} /> : <ExternalLink className={iconClassName} />}
     </button>
   );
 

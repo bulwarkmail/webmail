@@ -10,18 +10,13 @@ import type { ReactNode } from "react";
 import {
   Accessibility,
   Bell,
-  CalendarEvent,
-  ListTodo,
-  Folder,
   Grid3x3,
   Keyboard,
   Mail,
   Menu,
   Plus,
   Search,
-  Settings,
-  Shield,
-  Users,
+  Settings, Calendar, ListCheck, BookUser, Files, UserShield,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, SkeletonRegion, type SkeletonSurface } from "./kit";
@@ -55,10 +50,10 @@ const APP_HIDE: Record<"calendar" | "tasks" | "contacts" | "files", string> = {
 
 const APPS = [
   { id: "mail", icon: Mail },
-  { id: "calendar", icon: CalendarEvent },
-  { id: "tasks", icon: ListTodo },
-  { id: "contacts", icon: Users },
-  { id: "files", icon: Folder },
+  { id: "calendar", icon: Calendar },
+  { id: "tasks", icon: ListCheck },
+  { id: "contacts", icon: BookUser },
+  { id: "files", icon: Files },
 ] as const;
 
 /**
@@ -110,7 +105,7 @@ export function RailSkeleton({
         </div>
         <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
           <span className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
-            <Shield className="w-[18px] h-[18px]" />
+            <UserShield className="w-[18px] h-[18px]" />
           </span>
           <span className={footerItem}>
             <Bell className="w-[18px] h-[18px]" />
@@ -156,7 +151,7 @@ export function BottomBarSkeleton({
   // The admin panel's own bar has its entry before Settings.
   const items: { id: RailActive; icon: typeof Mail }[] = [
     ...APPS,
-    ...(active === "admin" ? [{ id: "admin" as const, icon: Shield }] : []),
+    ...(active === "admin" ? [{ id: "admin" as const, icon: UserShield }] : []),
     { id: "settings", icon: Settings },
   ];
   return (
@@ -232,7 +227,7 @@ export function MvTopBarSkeleton({
           <Keyboard className="w-5 h-5" />
         </span>
         <span className={cn(round, "hidden boot-rail-admin:grid")}>
-          <Shield className="w-5 h-5" />
+          <UserShield className="w-5 h-5" />
         </span>
         <span className={round}>
           <Settings className="w-5 h-5" />

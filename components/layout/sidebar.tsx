@@ -16,8 +16,6 @@ import {
   Trash2,
   Archive,
   Ban,
-  ChevronsLeft,
-  ChevronsRight,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -45,7 +43,7 @@ import {
   MailOpen,
   MoreHorizontal,
   MoreVertical,
-  Search,
+  Search, PanelLeftOpen, PanelLeftClose,
 } from "@/components/icons";
 import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE, FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -2946,7 +2944,7 @@ function SidebarImpl({
               title={isCollapsed ? t("expand_tooltip") : t("collapse_tooltip")}
             >
               {/* The arrows point the way the column goes; the app's global RTL mirror turns them in RTL. */}
-              {isCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+              {isCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </Button>
 
             {/* The account switcher heads the folders by default. With

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Plus, HardDrive, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Clock, Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput,
+  Plus, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
+  Clock, Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput, Files,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
 import { IconButton } from "@/components/ui/icon-button";
@@ -339,7 +339,7 @@ export function FilesSidebar({
               aria-current={currentPath === "/" && currentParentId === null ? "page" : undefined}
               className="flex items-center gap-2 flex-1 min-w-0 text-start"
             >
-              <HardDrive className="w-4 h-4 shrink-0" />
+              <Files className="w-4 h-4 shrink-0" />
               <span className="truncate">{t("my_files")}</span>
             </button>
           </div>

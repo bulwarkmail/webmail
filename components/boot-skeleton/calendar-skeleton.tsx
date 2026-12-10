@@ -13,16 +13,14 @@
  */
 import type { ReactNode } from "react";
 import {
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ListTodo,
   Menu,
   MoreVertical,
   Plus,
   Search,
-  UnfoldVertical,
+  UnfoldVertical, Calendar, ListCheck,
 } from "@/components/icons";
 import type { CalendarViewMode } from "@/stores/calendar-store";
 import { cn } from "@/lib/cn";
@@ -263,7 +261,7 @@ function ToolbarSkeleton({ text }: { text?: CalendarSkeletonText }) {
               <Search />
             </PhoneIcon>
             <PhoneIcon outline>
-              <CalendarDays />
+              <Calendar />
             </PhoneIcon>
           </div>
         </div>
@@ -331,7 +329,7 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
             className="hidden boot-cal-tasks-on:flex items-center gap-2 px-3 mb-2 min-h-8 pointer-coarse:min-h-11 text-sm"
             style={{ paddingBlock: "var(--density-sidebar-py, 4px)" }}
           >
-            <ListTodo className="w-4 h-4 text-muted-foreground" />
+            <ListCheck className="w-4 h-4 text-muted-foreground" />
             <Word text={text?.tasks} w="3rem" />
           </div>
           {/* A section header, its add button taking the row to 32px. */}
