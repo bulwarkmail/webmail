@@ -23,7 +23,8 @@ test.use({ actionTimeout: 30_000 });
 const USER = 'dso-ux-settings@example.org';
 const SECOND = 'dso-ux-settings-b@example.org';
 const PASSWORD = process.env.IT_DSO_PASSWORD ?? '';
-if (!PASSWORD) throw new Error('Set IT_DSO_PASSWORD, and check the accounts on the VM first: see the top of this file');
+// Skipped in the suite's own run, which has no test servers.
+test.skip(!PASSWORD, 'Set IT_DSO_PASSWORD, and check the accounts on the VM first: see the top of this file');
 
 async function newPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ baseURL: WEBMAIL_URL, locale: 'en-US', viewport: { width: 1366, height: 768 } });
