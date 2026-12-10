@@ -482,7 +482,7 @@ exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
 <p class="x">Hello <b>there</b></p>
 <img src="https://t.example/pixel.gif" width="1" height="1">
 <img src="https://t.example/logo.png" alt="logo" srcset="https://t.example/logo2.png 2x">
-<img src="blob:test/3/image%2Fpng/n" alt="inline">
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="inline">
 <img alt="svg">
 <a>js</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/a">web</a>
@@ -490,7 +490,7 @@ exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
 <a data-bulwark-href="mailto:a@b.example">mail</a>
 <a data-bulwark-href="tel:+491234">call</a>
 <a data-bulwark-href="/settings">app</a>
-<a data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
+<a data-bulwark-href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">cid link</a>
 <map><area target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/area"></map>
 go
 
@@ -1103,7 +1103,7 @@ exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
 <p class="x">Hello <b>there</b></p>
 <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="1" height="1" data-blocked-src="https://t.example/pixel.gif" alt="" style="display: none;">
 <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" data-blocked-src="https://t.example/logo.png" style="display: none;" data-blocked-srcset="https://t.example/logo2.png 2x">
-<img src="blob:test/3/image%2Fpng/n" alt="inline">
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="inline">
 <img alt="svg">
 <a>js</a>
 <a target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/a">web</a>
@@ -1111,7 +1111,7 @@ exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
 <a data-bulwark-href="mailto:a@b.example">mail</a>
 <a data-bulwark-href="tel:+491234">call</a>
 <a data-bulwark-href="/settings">app</a>
-<a data-bulwark-href="blob:test/4/application%2Foctet-stream/n">cid link</a>
+<a data-bulwark-href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">cid link</a>
 <map><area target="_blank" rel="noopener noreferrer" data-bulwark-href="https://site.example/area"></map>
 go
 

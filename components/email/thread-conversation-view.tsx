@@ -21,7 +21,7 @@ import { attachmentIcon } from "./attachment-chips";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isReportPart, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { collapsePlainTextQuotes, groupNativeReplyQuote, setupQuoteCollapse } from "@/lib/quote-collapse";
 import { measureEmailFrameHeight } from "@/lib/email-frame-height";
 import { forwardFrameKeys } from "@/lib/email-frame-keys";
@@ -81,7 +81,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useAccountStore } from "@/stores/account-store";
 import { isSelfSent, ownReplyAddresses } from "@/lib/reply-recipients";
-import { isFilePreviewable, toInertBlob } from "@/lib/file-preview";
+import { isFilePreviewable } from "@/lib/file-preview";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
@@ -91,6 +91,7 @@ import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions }
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
+import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
 import { useRemoteContentBlockedByOrg, useRemoteContentChecks } from "@/hooks/use-third-party-mode";
@@ -795,14 +796,9 @@ export function ConversationEmailBody({
   const tPhishing = useTranslations('phishing_report');
   // Booking, parcel and order cards; only an expanded message mounts this body.
   const structuredCards = useStructuredMail(phishingMarked ? null : email, source);
-  // Local CID URLs belong to a particular client/owner/message/part list.
-  // Hide the previous set during render, before the new fetch's effect runs.
-  const cidRequest = useMemo(() => ({ blobClient, accountId, emailId: email.id, attachments: email.attachments }),
-    [blobClient, accountId, email.id, email.attachments]);
-  const [cidResult, setCidResult] = useState<{ request: typeof cidRequest; urls: Record<string, string> } | null>(null);
-  const cidBlobUrls = useMemo(() => cidResult?.request === cidRequest ? cidResult.urls : {}, [cidResult, cidRequest]);
-  // A crypto plugin's decrypted body (PGP, S/MIME) replaces the message's own.
   const pluginBody = usePluginRenderedBody(email);
+  // Inline cid: images as blob: URLs, the decrypted parts in place of the message's.
+  const { urls: cidBlobUrls } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
   // reader-above-quote: the body the quote was collapsed in, once it is on screen.
@@ -815,53 +811,6 @@ export function ConversationEmailBody({
     [email, wantsQuoteSlot],
   );
 
-  // Fetch inline CID images with authentication to prevent browser auth dialogs
-  useEffect(() => {
-    if (!blobClient || !cidRequest.attachments) {
-      setCidResult(null);
-      return;
-    }
-
-    const cidAttachments = cidRequest.attachments.filter(att => att.cid && att.blobId);
-    if (cidAttachments.length === 0) {
-      setCidResult(null);
-      return;
-    }
-
-    let cancelled = false;
-    const objectUrls: string[] = [];
-
-    async function fetchCidBlobs() {
-      const urls: Record<string, string> = {};
-      await Promise.all(cidAttachments.map(async (att) => {
-        const cidValue = normalizeCid(att.cid!);
-        try {
-          // Re-type sender-declared script-bearing parts before they become a
-          // blob: URL in our origin (GHSA-xvjh-v9c6-qcvc).
-          const objectUrl = URL.createObjectURL(toInertBlob(await blobClient!.fetchBlob(att.blobId, att.name || 'inline', att.type, accountId)));
-          if (!cancelled) {
-            urls[cidValue] = objectUrl;
-            objectUrls.push(objectUrl);
-          } else {
-            URL.revokeObjectURL(objectUrl);
-          }
-        } catch {
-          // Failed to fetch inline image, will show placeholder
-        }
-      }));
-      if (!cancelled) {
-        setCidResult({ request: cidRequest, urls });
-      }
-    }
-
-    fetchCidBlobs();
-
-    return () => {
-      cancelled = true;
-      objectUrls.forEach(url => URL.revokeObjectURL(url));
-    };
-  }, [cidRequest, blobClient, accountId]);
-
   // Sanitize and prepare email HTML content
   const formattedContent = useMemo(() => {
     if (!email) return { html: "", isHtml: false };
@@ -869,7 +818,7 @@ export function ConversationEmailBody({
     // Plugin-rendered bodies get the reader's sanitizer and remote-content
     // blocking, like any other mail body (#797).
     if (pluginBody.html) {
-      const withCids = rewriteCidReferences(pluginBody.html, { ...cidBlobUrls, ...pluginBody.cidUrls }, TRANSPARENT_BLOCKED_PIXEL);
+      const withCids = rewriteCidReferences(pluginBody.html, cidBlobUrls, TRANSPARENT_BLOCKED_PIXEL);
       const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(groupNativeReplyQuote(withCids), !allowExternal, remoteProxyBase);
       if (blockedExternalContent && !hasBlockedContent) setHasBlockedContent(true);
       return { html, isHtml: true };

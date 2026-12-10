@@ -147,7 +147,7 @@ import type { Attachment as PostalMimeAttachment } from 'postal-mime';
 import { useSettingsStore } from "@/stores/settings-store";
 import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
-import { pluginRenderKey } from "@/hooks/use-plugin-rendered-body";
+import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
@@ -214,7 +214,7 @@ import { RulesPanel, useRulesAvailability } from "./rules-menu";
 import type { QuickRuleTarget } from "@/lib/filters/quick-rule-target";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { emailHooks, renderHooks } from "@/lib/plugin-hooks";
+import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
@@ -2108,24 +2108,10 @@ export function EmailViewer({
   const { variant: headerTagVariant } = useMeasuredTagDisplay(headerTagsRef);
   const currentColor = currentTagIds[0] ?? null;
 
-  // Crypto-plugin rendered body (S/MIME, PGP, …) — populated by the generic
-  // onRenderEmailBody hook. Verification/decryption status UI is provided by the
-  // crypto plugin's own email-banner slot, so the host keeps no S/MIME state.
-  const [pluginRenderedHtml, setPluginRenderedHtml] = useQuietState<string | null>(null);
-  const [pluginRenderedText, setPluginRenderedText] = useQuietState<string | null>(null);
-  const [pluginRenderedAttachments, setPluginRenderedAttachments] = useState<PostalMimeAttachment[]>(NO_POSTAL_ATTACHMENTS);
-  // The plugin can't vouch for its body (mail with no integrity protection): external
-  // content stays off, whatever the settings or a trusted sender allow.
-  const [pluginBlocksExternal, setPluginBlocksExternal] = useQuietState(false);
-  // Bumped when a plugin calls `api.ui.rerenderEmail` (e.g. the S/MIME plugin
-  // after the user unlocks a key from the banner) to force the onRenderEmailBody
-  // hook to run again for the open message so the body re-decrypts.
-  const [pluginRenderNonce, setPluginRenderNonce] = useState(0);
-  useEffect(() => {
-    const bump = () => setPluginRenderNonce((n) => n + 1);
-    window.addEventListener('plugin:rerender-email', bump);
-    return () => window.removeEventListener('plugin:rerender-email', bump);
-  }, []);
+  // Crypto-plugin rendered body (S/MIME, PGP, …): the onRenderEmailBody hook.
+  // Verification/decryption status UI is provided by the crypto plugin's own
+  // email-banner slot, so the host keeps no S/MIME state.
+  const { html: pluginRenderedHtml, text: pluginRenderedText, attachments: pluginRenderedAttachments, blockExternal: pluginBlocksExternal } = usePluginRenderedBody(email);
 
   // TNEF (winmail.dat) support
   const [tnefHtml, setTnefHtml] = useQuietState<string | null>(null);
@@ -2614,10 +2600,6 @@ export function EmailViewer({
     setEmailViewDarkOverride(null);
     setPlainViewOverride(null);
     setReaderViewOpen(false);
-    setPluginRenderedHtml(null);
-    setPluginRenderedText(null);
-    setPluginRenderedAttachments(NO_POSTAL_ATTACHMENTS);
-    setPluginBlocksExternal(false);
     setTnefHtml(null);
     setTnefText(null);
     setTnefAttachments(NO_TNEF_ATTACHMENTS);
@@ -2644,100 +2626,6 @@ export function EmailViewer({
       box.setSelectionRange(box.value.length, box.value.length);
     });
   }, [quickReplyRestoreWaiting, email, setIsQuickReplyFocused]);
-
-  // Crypto-plugin body takeover (S/MIME, PGP, …). A privileged crypto plugin
-  // can fetch the raw message via api.jmap.fetchBlob, decrypt/verify it, and
-  // return a replaced body through the onRenderEmailBody hook. The host stays
-  // crypto-agnostic; the plugin renders its own verification/encryption status
-  // via its email-banner slot. Falls through to normal rendering otherwise.
-  useEffect(() => {
-    if (!email) return;
-    // No plugin renders bodies: nothing to ask, and no async round through the
-    // hook whose only outcome would be resetting state already reset.
-    if (renderHooks.onRenderEmailBody.size === 0) {
-      setPluginRenderedHtml(null);
-      setPluginRenderedText(null);
-      setPluginRenderedAttachments(NO_POSTAL_ATTACHMENTS);
-      setPluginBlocksExternal(false);
-      return;
-    }
-    let cancelled = false;
-
-    const dataUrlToBytes = (dataUrl: string): Uint8Array | null => {
-      try {
-        const comma = dataUrl.indexOf(',');
-        if (comma < 0) return null;
-        const meta = dataUrl.slice(0, comma);
-        const data = dataUrl.slice(comma + 1);
-        if (meta.includes(';base64')) {
-          const bin = atob(data);
-          const u8 = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-          return u8;
-        }
-        return new TextEncoder().encode(decodeURIComponent(data));
-      } catch {
-        return null;
-      }
-    };
-
-    (async () => {
-      try {
-        const rawContentType = email.headers?.['content-type'] || email.headers?.['Content-Type'];
-        const contentType = Array.isArray(rawContentType) ? rawContentType[0] : rawContentType;
-        const initialBody = { html: '', text: '', attachments: [] as unknown[] };
-        const ctx = {
-          id: email.id,
-          contentType,
-          bodyStructure: email.bodyStructure,
-          bodyValues: email.bodyValues,
-          attachments: email.attachments,
-          blobId: email.blobId,
-          from: email.from,
-        };
-        const result = await renderHooks.onRenderEmailBody.transform(initialBody, ctx) as {
-          html?: string;
-          text?: string;
-          attachments?: Array<{ name?: string; type?: string; size?: number; dataUrl?: string; cid?: string }>;
-          handledBy?: string;
-          blockExternalContent?: boolean;
-        };
-        if (cancelled) return;
-        if (!result || !result.handledBy) {
-          setPluginRenderedHtml(null);
-          setPluginRenderedText(null);
-          setPluginRenderedAttachments(NO_POSTAL_ATTACHMENTS);
-          setPluginBlocksExternal(false);
-          return;
-        }
-        setPluginBlocksExternal(result.blockExternalContent === true);
-        setPluginRenderedHtml(typeof result.html === 'string' && result.html ? result.html : null);
-        setPluginRenderedText(typeof result.text === 'string' && result.text ? result.text : null);
-        // Normalise the plugin's attachment shape into the PostalMime-like shape
-        // the viewer's download / inline-image machinery already understands.
-        const atts = Array.isArray(result.attachments) ? result.attachments : [];
-        const decoded = atts.map((a) => ({
-          filename: a.name ?? null,
-          mimeType: a.type || 'application/octet-stream',
-          contentId: a.cid,
-          content: (a.dataUrl ? dataUrlToBytes(a.dataUrl) : null) ?? new Uint8Array(0),
-        } as unknown as PostalMimeAttachment));
-        setPluginRenderedAttachments(decoded);
-      } catch (err) {
-        if (cancelled) return;
-        debug.error('onRenderEmailBody hook failed:', err);
-        setPluginRenderedHtml(null);
-        setPluginRenderedText(null);
-        setPluginRenderedAttachments(NO_POSTAL_ATTACHMENTS);
-        setPluginBlocksExternal(false);
-      }
-    })();
-
-    return () => { cancelled = true; };
-    // Once per message, not per object: a render can be a key operation, and mark-read
-    // replaces the object. pluginRenderKey says what should run this again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pluginRenderKey(email), pluginRenderNonce]);
 
   // TNEF (winmail.dat) detection and processing
   useEffect(() => {
