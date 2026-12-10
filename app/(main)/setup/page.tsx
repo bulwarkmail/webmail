@@ -312,9 +312,9 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
   const t = useTranslations('setup');
   return (
     <div className="mb-6">
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex items-start gap-1.5 text-xs">
         {STEPS.map((step, i) => (
-          <div key={step.id} className="flex-1">
+          <div key={step.id} className="flex-1 min-w-0">
             <div
               className={
                 'h-1 rounded-full transition-colors ' +
@@ -325,9 +325,10 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
                     : 'bg-muted')
               }
             />
+            {/* Seven labels don't fit a phone: there only the current one shows, below. */}
             <div
               className={
-                'mt-1.5 text-center ' +
+                'mt-1.5 text-center truncate hidden sm:block ' +
                 (i === stepIndex
                   ? 'text-foreground font-medium'
                   : 'text-muted-foreground')
@@ -337,6 +338,9 @@ function ProgressBar({ stepIndex }: { stepIndex: number }) {
             </div>
           </div>
         ))}
+      </div>
+      <div className="mt-1.5 text-xs font-medium text-foreground sm:hidden">
+        {t(`steps.${STEPS[stepIndex].id}`)}
       </div>
     </div>
   );
