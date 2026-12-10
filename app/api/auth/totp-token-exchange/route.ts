@@ -26,7 +26,8 @@ import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
-import { internalServerError } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -154,8 +155,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'password_login_disabled' }, { status: 403 });
     }
 
-    const { serverUrl, username, password, totp, slot: bodySlot, server_id: bodyServerId, redirectUri: bodyRedirectUri, rememberMe } =
-      await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { serverUrl, username, password, totp, slot: bodySlot, server_id: bodyServerId, redirectUri: bodyRedirectUri, rememberMe } = json;
 
     if (!serverUrl || !username || !password) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });

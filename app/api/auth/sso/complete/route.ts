@@ -20,6 +20,8 @@ import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
 import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 
 /**
@@ -81,7 +83,9 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const { code, state, slot: bodySlot, iss } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { code, state, slot: bodySlot, iss } = json;
     webAppFlow = isWebAppState(state);
 
     if (!code || !state) {

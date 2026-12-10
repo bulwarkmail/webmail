@@ -20,7 +20,8 @@ import { loginClientAddress } from '@/lib/auth/client-address';
 import { isHandoffCodeChallenge } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { writeSsoPending } from '@/lib/auth/sso-pending';
-import { internalServerError } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'SESSION_SECRET is required for SSO' }, { status: 500 });
     }
 
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
     const {
       redirect_uri,
       locale,
@@ -69,7 +72,7 @@ export async function POST(request: NextRequest) {
       web_app_code_challenge: rawWebAppCodeChallenge,
       login_hint: rawLoginHint,
       select_account: selectAccount,
-    } = await request.json();
+    } = json;
 
     // `reauth` drives the step-up flow for device pairing: it forces a fresh
     // IdP login (prompt=login) and the /reauth/sso/complete handler sets the

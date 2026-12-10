@@ -53,7 +53,8 @@ import {
   writeCustomUpstream,
   type CustomUpstream,
 } from '@/lib/oauth/custom-upstream';
-import { internalServerError } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 function parseSlot(raw: string | null): number | null {
   if (raw === null) return null;
@@ -132,7 +133,9 @@ export async function POST(request: NextRequest) {
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
   try {
-    const { code, code_verifier, redirect_uri, slot: bodySlot, server_id: bodyServerId, remember: bodyRemember, custom_server_url: customServerUrl, client_id: bodyClientId, iss } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { code, code_verifier, redirect_uri, slot: bodySlot, server_id: bodyServerId, remember: bodyRemember, custom_server_url: customServerUrl, client_id: bodyClientId, iss } = json;
     // "Remember me" left unticked: the cookies end with the browser session.
     // Clients from before the choice remembered every sign-in.
     const remember = bodyRemember !== false;

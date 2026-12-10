@@ -14,6 +14,8 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 // Completes the step-up re-authentication for device pairing. The user was
 // sent to the IdP with prompt=login (see /api/auth/sso/start with
@@ -50,7 +52,9 @@ export async function POST(request: NextRequest) {
   if (notJson) return notJson;
   const cookieStore = await cookies();
   try {
-    const { code, state, iss } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { code, state, iss } = json;
     if (!code || !state) {
       return NextResponse.json({ error: 'Missing code or state' }, { status: 400 });
     }

@@ -35,7 +35,8 @@ import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, SESSION_TOO_OLD 
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { endAdminSessionOfSlots, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { internalServerError } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * A remembered session keeps its cookie for 30 days. One signed in with
@@ -205,7 +206,9 @@ export async function POST(request: NextRequest) {
     // Bearer: exactly one of them.
     // `remember: false` asks for a cookie that ends with the browser session;
     // clients that send no flag get the 30-day cookie.
-    const { serverUrl, username, password, token: accessToken, slot: bodySlot, remember } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { serverUrl, username, password, token: accessToken, slot: bodySlot, remember } = json;
     if (!serverUrl || !username || typeof (password || accessToken) !== 'string' || !!password === !!accessToken) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }

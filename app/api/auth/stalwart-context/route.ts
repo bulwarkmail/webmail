@@ -19,7 +19,8 @@ import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/aut
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
-import { internalServerError } from '@/lib/api/responses';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -42,7 +43,9 @@ export async function POST(request: NextRequest) {
   let upstreamUrl = '';
   let upstreamTrusted = false;
   try {
-    const { serverUrl, username, authHeader, slot: bodySlot } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { serverUrl, username, authHeader, slot: bodySlot } = json;
 
     if (!serverUrl || !username || typeof authHeader !== 'string' || !authHeader) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
