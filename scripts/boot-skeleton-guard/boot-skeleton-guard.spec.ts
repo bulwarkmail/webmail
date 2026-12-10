@@ -208,6 +208,34 @@ test("the login page hydrates what the server sent", async ({ browser }) => {
   expect(errors).toEqual([]);
 });
 
+// The frame the sign-in page and its skeleton share (app/login.css) draws one
+// shadow: around the card, or around card and footer on a picture. The panel at
+// the side has none, in the dark theme as in the light one.
+test("the sign-in card has one shadow, and none in the panel at the side", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto("/en/login");
+  await page.getByRole("button", { name: /^sign in$/i }).first().waitFor({ timeout: 60_000 });
+  const shadows = (dark: boolean, attrs: Record<string, string>) => page.evaluate(({ dark, attrs }) => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", dark);
+    for (const name of ["data-login-layout", "data-login-bg"]) {
+      if (name in attrs) root.setAttribute(name, attrs[name]);
+      else root.removeAttribute(name);
+    }
+    const has = (selector: string) => getComputedStyle(document.querySelector(selector)!).boxShadow !== "none";
+    return { card: has(".login-card"), panel: has(".login-panel") };
+  }, { dark, attrs });
+  for (const dark of [false, true]) {
+    const theme = dark ? "dark" : "light";
+    expect(await shadows(dark, {}), `${theme}, plain`).toEqual({ card: true, panel: false });
+    expect(await shadows(dark, { "data-login-bg": "image" }), `${theme}, picture`).toEqual({ card: false, panel: true });
+    expect(await shadows(dark, { "data-login-layout": "split" }), `${theme}, at the side`).toEqual({ card: false, panel: false });
+    expect(await shadows(dark, { "data-login-layout": "split", "data-login-bg": "image" }), `${theme}, at the side of a picture`).toEqual({ card: false, panel: false });
+  }
+  await context.close();
+});
+
 // The sign-in page and the mail view get only the first screen's part of the
 // catalog (i18n/first-screen.ts); the rest comes after the first paint. With the
 // rest held back, nothing they draw may be missing from that part.
