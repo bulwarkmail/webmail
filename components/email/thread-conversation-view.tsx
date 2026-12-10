@@ -5,7 +5,7 @@ import { escapeHtmlText } from "@/lib/html-escape";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { TRANSPARENT_BLOCKED_PIXEL, applyNewTabToAnchor, emailIframeCsp, isOpenableLinkHref, plainTextToSafeHtml, sanitizeEmailBodyForIframe, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
-import { HELD_LINK_CSS, holdFrameLinks, releaseFrameLinks } from "@/lib/email-frame-links";
+import { releaseFrameLinks } from "@/lib/email-frame-links";
 import { gateMessageLink } from "@/lib/link-gate-holder";
 import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
 import { stripBidiControls } from "@/lib/bidi";
@@ -32,7 +32,8 @@ import { pauseAnimatedImages } from "@/lib/animated-images";
 import { applyMailTextSize, mailFitOptions, plainReadingMeasure } from "@/lib/mail-reading";
 import { useMailReading } from "@/hooks/use-mail-reading";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
-import { DARK_PENDING_CLASS, EMAIL_DARK_CANVAS, applyEmailDarkMode, emailDarkModeCss, readSurfaceColor } from "@/lib/email-dark-mode";
+import { EMAIL_DARK_CANVAS, applyEmailDarkMode, emailColorScheme, emailHasNativeDarkMode, readSurfaceColor } from "@/lib/email-dark-mode";
+import { buildEmailFrameDocument } from "@/lib/email-frame-document";
 import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
 import { Avatar } from "@/components/ui/avatar";
@@ -100,7 +101,7 @@ import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { NO_SAVE_MEDIA_CSS, blockMediaSaving } from "@/lib/device-frame";
+import { blockMediaSaving } from "@/lib/device-frame";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
 
@@ -968,49 +969,30 @@ export function ConversationEmailBody({
   const frameTitle = email.subject
     ? t('email_viewer.frame_title', { subject: email.subject })
     : t('email_viewer.frame_title_from', { sender: frameSender?.name || frameSender?.email || t('email_viewer.unknown_sender') });
+  // A mail with its own dark styles gets them in the dark theme (emailColorScheme).
+  const ownDarkStyles = useMemo(() => emailContent.isHtml && emailHasNativeDarkMode(emailContent.html), [emailContent.isHtml, emailContent.html]);
   const emailIframeSrcDoc = useMemo(() => {
     if (!emailContent.isHtml || !emailContent.html) return '';
     // Strict while external content is blocked: the network-level backstop
     // for whatever the DOM walk above cannot see.
     const csp = emailIframeCsp(!allowExternal, appFontSources ? appFontSources.split(' ') : [], remoteProxyBase);
     // Colours are rewritten after load (applyEmailDarkMode in handleIframeLoad).
-    return `<!DOCTYPE html><html${bodyLanguage ? ` lang="${bodyLanguage}"` : ''} data-reading="${reading.frameKey}" class="${isDark ? DARK_PENDING_CLASS : ''}"${isDark ? ` data-surface="${encodeURIComponent(activeThemeId ?? '')}"` : ''}><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="x-dns-prefetch-control" content="off">
-<style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: ${isDark ? 'transparent' : '#ffffff'}; word-wrap: break-word; overflow-wrap: break-word; }
-  /* Only force the cap on images that set no width of their own: an
-     !important 100% also overrides a sender's inline max-width, and an
-     image sized by max-width + max-height + width:100% then grows to
-     the pane width while its max-height still clamps the height - the
-     picture renders stretched. Same reasoning as the table rule below (#790).
-     height stays !important so a fixed inline height cannot squash it. */
-  img:not([style*="max-width"]) { max-width: 100% !important; }
-  img[style*="max-width"] { max-width: 100%; }
-  img { height: auto !important; }
-  a { color: #1a73e8; }
-  /* Only force the cap on tables that set no width of their own: an
-     !important 100% would also override a newsletter's inline
-     max-width:600px and stretch it across the pane. (#790) */
-  table:not([style*="max-width"]) { max-width: 100% !important; }
-  table[style*="max-width"] { max-width: 100%; }
-  table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
-  td, th { overflow-wrap: break-word; }
-  pre { white-space: pre-wrap; word-wrap: break-word; }
-  ${isDark ? emailDarkModeCss() : ''}
-</style><style>${HELD_LINK_CSS}</style>${devices.noPrint ? '<style>@media print{html,body{display:none!important}}</style>' : ''}${devices.noDownloads ? `<style>${NO_SAVE_MEDIA_CSS}</style>` : ''}</head><body dir="auto">${holdFrameLinks(emailContent.html)}${reading.frameCss ? `<style>${reading.frameCss}</style>` : ''}</body></html>`;
-  }, [emailContent.isHtml, emailContent.html, allowExternal, isDark, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
+    return buildEmailFrameDocument({
+      html: emailContent.html,
+      hasStyleTag: false,
+      csp,
+      lang: bodyLanguage,
+      readingKey: reading.frameKey,
+      readingCss: reading.frameCss,
+      recolorDark: isDark,
+      ownDarkStyles,
+      surfaceId: activeThemeId,
+      // The card around the frame gives the body its gutter.
+      spacing: 'edge',
+      noPrint: devices.noPrint,
+      noDownloads: devices.noDownloads,
+    });
+  }, [emailContent.isHtml, emailContent.html, allowExternal, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
   useLayoutEffect(() => { setHtmlBodyEl(null); }, [emailIframeSrcDoc]);
   // One object per body: React writes innerHTML again whenever this object
   // changes, dropping whatever was mounted in the body.
@@ -1056,7 +1038,7 @@ export function ConversationEmailBody({
         pauseAnimatedImages(doc, { play: t('email_viewer.play_animation'), pause: t('email_viewer.pause_animation') });
       }
       if (isDark) {
-        applyEmailDarkMode(doc, { remoteContentAllowed: allowExternal, canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS) });
+        applyEmailDarkMode(doc, { remoteContentAllowed: allowExternal, canvas: readSurfaceColor(iframe, EMAIL_DARK_CANVAS), ownDarkStyles });
       }
       const resize = () => {
         // Fit desktop-width mail to the screen before measuring: the transform
@@ -1118,7 +1100,7 @@ export function ConversationEmailBody({
     } catch {
       // contentDocument may be inaccessible under stricter sandboxes; ignore.
     }
-  }, [t, isDark, allowExternal, email.id, selectionMenu.openRef, reading.textFactor, reading.minFontSize, reading.overrideStyles, reading.fitWidth, reading.comfortableWidth, reading.pauseImages]);
+  }, [t, isDark, ownDarkStyles, allowExternal, email.id, selectionMenu.openRef, reading.textFactor, reading.minFontSize, reading.overrideStyles, reading.fitWidth, reading.comfortableWidth, reading.pauseImages]);
 
   // Set the frame up once its document has parsed, as the reader does:
   // the load event also waits for every picture, and the links stay
@@ -1325,7 +1307,7 @@ export function ConversationEmailBody({
             title={frameTitle}
             className="w-full border-0 block"
             scrolling="no"
-            style={{ minHeight: '60px', colorScheme: 'light' }}
+            style={{ minHeight: '60px', colorScheme: emailColorScheme(isDark, ownDarkStyles) }}
             onLoad={() => handleIframeLoad(true)}
           />
         ) : (

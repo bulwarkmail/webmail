@@ -3,19 +3,38 @@
 exports[`dark theme > conversation: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: transparent; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: transparent; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -32,11 +51,11 @@ exports[`dark theme > conversation: hostile html with cid parts 1`] = `
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
       html.bulwark-dark-pending { background-color: transparent !important; }
@@ -67,26 +86,45 @@ go
 <div style="background-image:url()" data-blocked-style="background-image:url('https://t.example/bg.gif')">bg</div>
 <table data-blocked-background="https://t.example/table.gif"><tbody><tr><td data-blocked-collapsed-style="" style="display: none; height: 0px; padding: 0px; overflow: hidden;"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/cell.gif" alt="" style="display: none;"></td></tr></tbody></table>
 <video data-blocked-poster="https://t.example/poster.gif"></video>
-</body></html>",
+<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
 exports[`dark theme > conversation: word html with its own dark styles 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="bulwark-dark-pending" data-surface="midnight" style="color-scheme: dark;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: transparent; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: transparent; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -103,18 +141,21 @@ exports[`dark theme > conversation: word html with its own dark styles 1`] = `
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
+      body { line-height: 1.15; }
+      p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
+    
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
       html.bulwark-dark-pending { background-color: transparent !important; }
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (min-width: 0px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -280,19 +321,38 @@ exports[`dark theme > reader: word html with its own dark styles 1`] = `
 exports[`remote content allowed > conversation: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -309,11 +369,11 @@ exports[`remote content allowed > conversation: hostile html with cid parts 1`] 
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
@@ -339,7 +399,7 @@ go
 <div style="background-image:url('https://t.example/bg.gif')">bg</div>
 <table background="https://t.example/table.gif"><tbody><tr><td><img src="https://t.example/cell.gif"></td></tr></tbody></table>
 <video poster="https://t.example/poster.gif"></video>
-</body></html>",
+<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -361,19 +421,38 @@ exports[`remote content allowed > conversation: plain text 1`] = `
 exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -390,11 +469,11 @@ exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
@@ -420,7 +499,7 @@ go
 <div style="background-image:url('https://t.example/bg.gif')">bg</div>
 <table background="https://t.example/table.gif"><tbody><tr><td><img src="https://t.example/cell.gif"></td></tr></tbody></table>
 <video poster="https://t.example/poster.gif"></video>
-<img src="blob:test/3/image%2Fpng/n" alt="decrypted inline"></body></html>",
+<img src="blob:test/3/image%2Fpng/n" alt="decrypted inline"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -433,19 +512,38 @@ exports[`remote content allowed > conversation: tnef attachment 1`] = `
 exports[`remote content allowed > conversation: word html with its own dark styles 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data: http: https:; media-src data: blob: http: https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -462,13 +560,16 @@ exports[`remote content allowed > conversation: word html with its own dark styl
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div></body></html>",
+      body { line-height: 1.15; }
+      p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
+    
+  
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -841,19 +942,38 @@ exports[`remote content allowed > reader: word html with its own dark styles 1`]
 exports[`remote content blocked > conversation: hostile html with cid parts 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -870,11 +990,11 @@ exports[`remote content blocked > conversation: hostile html with cid parts 1`] 
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
 <style>body { background: url() } .x { color: red }</style>
@@ -900,7 +1020,7 @@ go
 <div style="background-image:url()" data-blocked-style="background-image:url('https://t.example/bg.gif')">bg</div>
 <table data-blocked-background="https://t.example/table.gif"><tbody><tr><td data-blocked-collapsed-style="" style="display: none; height: 0px; padding: 0px; overflow: hidden;"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/cell.gif" alt="" style="display: none;"></td></tr></tbody></table>
 <video data-blocked-poster="https://t.example/poster.gif"></video>
-</body></html>",
+<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -922,19 +1042,38 @@ exports[`remote content blocked > conversation: plain text 1`] = `
 exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -951,11 +1090,11 @@ exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
+  
   
 </style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
 <style>body { background: url() } .x { color: red }</style>
@@ -981,7 +1120,7 @@ go
 <div style="background-image:url()" data-blocked-style="background-image:url('https://t.example/bg.gif')">bg</div>
 <table data-blocked-background="https://t.example/table.gif"><tbody><tr><td data-blocked-collapsed-style="" style="display: none; height: 0px; padding: 0px; overflow: hidden;"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/cell.gif" alt="" style="display: none;"></td></tr></tbody></table>
 <video data-blocked-poster="https://t.example/poster.gif"></video>
-<img src="blob:test/3/image%2Fpng/n" alt="decrypted inline"></body></html>",
+<img src="blob:test/3/image%2Fpng/n" alt="decrypted inline"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -994,19 +1133,38 @@ exports[`remote content blocked > conversation: tnef attachment 1`] = `
 exports[`remote content blocked > conversation: word html with its own dark styles 1`] = `
 {
   "sandbox": "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
-  "srcdoc": "<!DOCTYPE html><html data-reading="1/0" class=""><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  "srcdoc": "<!DOCTYPE html>
+<html data-reading="1/0" class="" style="color-scheme: light;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
-  /* overflow-y hidden keeps the scrollHeight measurement below honest. overflow-x
-     is auto so intrinsically wide content can pan instead of being clipped outright;
-     on a phone fitEmailBodyWidth() shrinks it to the screen first, so the pan is
-     only left for content too wide to stay legible when scaled. */
-  html { overflow: hidden; }
-  body { overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  /* Force content height: some emails set html/body { height: 100% }, which -
+     combined with overflow:hidden and our scrollHeight-based auto-resize -
+     collapses the measured height and clips everything below the fold. The
+     height reset is repeated in a trailing <style> after the body content
+     (see below): the email's own <style> is injected inside our <body> and so
+     lands later in source order, where - at equal specificity and !important -
+     it would otherwise win the cascade. */
+  /* overflow-y stays hidden so our scrollHeight-based height measurement works,
+     and the trailing <style> repeats it: a mail's own body { overflow-y: scroll }
+     would otherwise put a second scrollbar inside the frame, next to the
+     reader's. overflow-x is auto on the body so an intrinsically wide table (e.g. a
+     20-column data table) can scroll horizontally instead of being crushed to
+     fit - the latter wraps header text to one character per line, which reads
+     as 90deg-rotated vertical headers (issue #409). On a phone that scroll is
+     the wrong answer for ordinary fixed-width mail, so fitEmailBodyWidth()
+     shrinks the whole body to the screen width after load and only content too
+     wide to stay legible when scaled keeps scrolling. */
+  html { overflow: hidden; height: auto !important; }
+  /* Some emails put height:100% on a full-bleed wrapper table/div (not html/body),
+     which - with body's overflow:hidden - clips the content to a sliver, and the
+     scrollHeight-based auto-resize then locks the iframe short (a Box.co.il
+     verification email rendered as a logo-only 150px strip). Neutralise the
+     full-height trick on any element so the body grows to its content. */
+  [style*="height:100%"], [style*="height: 100%"] { height: auto !important; }
+  body { margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; height: auto !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 0.875rem; line-height: 1.6; color: #1a1a1a; background: #ffffff; word-wrap: break-word; overflow-wrap: break-word; }
+  @media (max-width: 640px) { body { padding-left: 0; padding-right: 0; } }
   /* Only force the cap on images that set no width of their own: an
      !important 100% also overrides a sender's inline max-width, and an
      image sized by max-width + max-height + width:100% then grows to
@@ -1023,13 +1181,16 @@ exports[`remote content blocked > conversation: word html with its own dark styl
   table:not([style*="max-width"]) { max-width: 100% !important; }
   table[style*="max-width"] { max-width: 100%; }
   table { table-layout: auto; overflow-wrap: break-word; }
-  /* Same as the message viewer: no padding of our own, which would beat the
-     mail's cellpadding="0" and space out table-built signatures, and
-     break-word so a column keeps its words whole. */
+  /* break-word (not anywhere): break only over-long single words, and keep each
+     word's min-content width so columns are not collapsed to a single char. */
   td, th { overflow-wrap: break-word; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (prefers-color-scheme: dark) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div></body></html>",
+      body { line-height: 1.15; }
+      p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
+    
+  
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
