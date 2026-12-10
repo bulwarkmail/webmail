@@ -86,11 +86,17 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       // headers and the classification label.
       const result = await sendComposerMessage(sendEmail, sendClient, sendData);
       submitted = true;
+      if (result.filingError) {
+        // The mail went out, but filing it to Sent or removing the old draft
+        // was refused: a stale draft row is no failed send to send again (#592).
+        toast.warning(t('email_composer.send_filing_warning'));
+      }
       if (result.rejectedRecipients?.length) {
-        // As in the inline composer: nothing else would say who never gets it.
-        toast.warning(t('email_composer.recipients_partly_refused', {
-          recipients: formatRejectedRecipients(result.rejectedRecipients),
-        }));
+        // As in the inline composer: nothing else would say who never gets it (#1123).
+        toast.warning(t('email_composer.send_some_recipients_rejected'), {
+          message: formatRejectedRecipients(result.rejectedRecipients),
+          duration: 15000,
+        });
       }
       announceSent(result, sendData);
 
