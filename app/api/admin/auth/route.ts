@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { initAdminPassword, verifyAdminPassword, updateLastLogin, isAdminEnabled, getAdminMeta } from '@/lib/admin/password';
-import { setAdminSessionCookie, clearAdminSessionCookie, requireAdminAuth, getClientIP, isSameOriginRequest, getAdminDeviceId, setAdminDeviceCookie } from '@/lib/admin/session';
+import { setAdminSessionCookie, clearAdminSessionCookie, requireAdminAuth, getClientIP, isSameOriginRequest, getAdminDeviceId, setAdminDeviceCookie, currentAdminActor } from '@/lib/admin/session';
 import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
@@ -14,6 +14,7 @@ import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
+import type { AdminSignInRoute } from '@/lib/admin/types';
 
 /**
  * The shared store (#1066) can't be reached: the login limits can't be
@@ -108,14 +109,24 @@ function configuredServerUrl(): string {
     || '';
 }
 
-/** Why the request counts as a Stalwart admin, or null when it doesn't. */
-type StalwartAdminVia = 'superuser' | 'account_list' | null;
+/**
+ * Why the request counts as a Stalwart admin, and the account's name as the
+ * mail server reported it (never the one the sign-in context claims).
+ */
+interface StalwartAdmin {
+  via: AdminSignInRoute;
+  name?: string;
+}
+
+function namedBy(facts: StalwartSessionFacts): string | undefined {
+  return facts.username || facts.accountName || undefined;
+}
 
 async function checkStalwartAdmin(
   request: NextRequest,
   mode: StalwartAdminAccessMode,
   knownCreds?: StalwartCredentials | null,
-): Promise<StalwartAdminVia> {
+): Promise<StalwartAdmin | null> {
   // Operators who keep Stalwart and Bulwark administration separate (#870)
   // turn the check off entirely: no shield, no auto-login, and nothing
   // about the Stalwart account influences the Bulwark admin dashboard.
@@ -173,12 +184,12 @@ async function checkStalwartAdmin(
     if (result.ttlMs !== null) rememberAdminCheck(cacheKey, result.facts, result.ttlMs);
     facts = result.facts;
   }
-  if (facts.superuser && superuserCounts) return 'superuser';
+  if (facts.superuser && superuserCounts) return { via: 'superuser', name: namedBy(facts) };
 
   // For the same reason, only the names the server reported count here.
   if (!isListedAdminAccount(entries, creds.serverUrl, [facts.username, facts.accountName])) return null;
   logger.info('Stalwart admin check (account list)', { username: facts.username, isAdmin: true });
-  return 'account_list';
+  return { via: 'account_list', name: namedBy(facts) };
 }
 
 async function runStalwartAdminCheck(
@@ -274,7 +285,7 @@ async function refusedAttemptLimit(ip: string): Promise<NextResponse | null> {
   const limit = deviceId ? await checkDeviceRateLimit(deviceId) : await checkRateLimit(ip);
   if (limit.allowed) return null;
   if (await claimBlockedAuditLine(deviceId ? `device:${deviceId}` : ip)) {
-    await auditLog('admin.login_blocked', { reason: 'rate_limit' }, ip);
+    await auditLog('admin.login_blocked', { reason: 'rate_limit' }, ip, null);
   }
   return NextResponse.json(
     { error: 'Too many login attempts. Try again later.' },
@@ -306,24 +317,29 @@ export async function POST(request: NextRequest) {
       if (mode !== 'auto') {
         const blocked = await refusedAttemptLimit(ip);
         if (blocked) return blocked;
-        await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip);
+        await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip, null);
         return NextResponse.json({ error: 'Stalwart admin sign-in is disabled; use the admin password' }, { status: 403 });
       }
-      const via = await checkStalwartAdmin(request, mode, creds);
-      if (!via) {
+      const admin = await checkStalwartAdmin(request, mode, creds);
+      if (!admin) {
         // A refused attempt counts like a wrong admin password; a Stalwart
         // admin's own sign-in doesn't, so others can't lock it out.
         const blocked = await refusedAttemptLimit(ip);
         if (blocked) return blocked;
-        await auditLog('admin.login_failed', { method: 'stalwart' }, ip);
+        await auditLog('admin.login_failed', { method: 'stalwart' }, ip, null);
         return NextResponse.json({ error: 'Not a Stalwart admin' }, { status: 403 });
       }
 
       // Bound to the login that opened it: signing that login out of the
       // webmail ends it (#1718).
-      await setAdminSessionCookie(request, { slot: creds.slot });
+      await setAdminSessionCookie(request, { slot: creds.slot, name: admin.name, via: admin.via });
       await setAdminDeviceCookie(request);
-      await auditLog('admin.login', via === 'account_list' ? { method: 'stalwart', via } : { method: 'stalwart' }, ip);
+      await auditLog(
+        'admin.login',
+        admin.via === 'superuser' ? { method: 'stalwart' } : { method: 'stalwart', via: admin.via },
+        ip,
+        admin,
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -344,7 +360,7 @@ export async function POST(request: NextRequest) {
 
     const valid = await verifyAdminPassword(password);
     if (!valid) {
-      await auditLog('admin.login_failed', {}, ip);
+      await auditLog('admin.login_failed', {}, ip, null);
       logger.warn('Admin login failed', { ip });
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
     }
@@ -352,7 +368,7 @@ export async function POST(request: NextRequest) {
     await setAdminSessionCookie(request);
     await setAdminDeviceCookie(request);
     await updateLastLogin();
-    await auditLog('admin.login', {}, ip);
+    await auditLog('admin.login', {}, ip, { via: 'password' });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -403,6 +419,8 @@ export async function GET(request: NextRequest) {
       authenticated: true,
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
+      // The mail account this session was opened by; none for the admin password.
+      ...(result.payload.name ? { signedInAs: result.payload.name } : {}),
       lastLogin: meta?.lastLogin,
       passwordChangedAt: meta?.passwordChangedAt,
     }, {
@@ -423,6 +441,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 });
     }
     const ip = getClientIP(request);
+    // Read before the cookie goes: the sign-out's own line names who it was.
+    const actor = (await currentAdminActor()) ?? null;
     let signedOut: boolean;
     try {
       signedOut = await clearAdminSessionCookie();
@@ -431,7 +451,7 @@ export async function DELETE(request: NextRequest) {
       // The cookie is gone from this browser, but the sign-out couldn't be
       // stored, so a copy of the cookie isn't refused yet. Only reached with
       // a real admin session token.
-      await auditLog('admin.logout', { stored: false }, ip);
+      await auditLog('admin.logout', { stored: false }, ip, actor);
       return NextResponse.json(
         { error: 'Signed out in this browser, but the sign-out could not be saved, so a copy of the session still works until it expires. Try signing out again in a moment.' },
         { status: 503, headers: { 'Retry-After': '10' } },
@@ -439,7 +459,7 @@ export async function DELETE(request: NextRequest) {
     }
     // A line only when an admin session was signed out: a request without
     // one (or with a copy of one that already was) leaves nothing to log.
-    if (signedOut) await auditLog('admin.logout', {}, ip);
+    if (signedOut) await auditLog('admin.logout', {}, ip, actor);
     return NextResponse.json({ ok: true });
   } catch (error) {
     logger.error('Admin logout error', { error: error instanceof Error ? error.message : 'Unknown error' });

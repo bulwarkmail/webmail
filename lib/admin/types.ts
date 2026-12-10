@@ -41,6 +41,26 @@ export interface AdminSessionPayload {
    * session opened with the admin password.
    */
   slot?: number;
+  /**
+   * The mail account that opened it, as its mail server named it. Absent for
+   * a session opened with the admin password.
+   */
+  name?: string;
+  /** What let that account in. Absent for the admin password. */
+  via?: AdminSignInRoute;
+}
+
+/**
+ * What lets a mail account into the dashboard without the admin password:
+ * being a superuser of its mail server, being listed in `adminAccounts`, or
+ * being in one of the identity provider's `adminGroups`.
+ */
+export type AdminSignInRoute = 'superuser' | 'account_list' | 'group';
+
+/** Who an audit entry is by: the session's account, or the shared admin password. */
+export interface AuditActor {
+  name?: string;
+  via: 'password' | AdminSignInRoute;
 }
 
 export interface SettingRestriction {
@@ -305,6 +325,8 @@ export interface AuditEntry {
   action: string;
   detail: Record<string, unknown>;
   ip: string;
+  /** The admin session the action ran in; absent when it ran in none. */
+  actor?: AuditActor;
 }
 
 /** Config keys that map to environment variables */

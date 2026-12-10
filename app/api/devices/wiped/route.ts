@@ -50,7 +50,8 @@ export async function POST(request: NextRequest) {
       platform: device.platform,
       reason,
       unsentDeleted,
-    }, getClientIP(request));
+      // The device reports this, not an admin session.
+    }, getClientIP(request), null);
 
     if (body.drop === true) {
       const dropped = await dropDevice(body.id, body.secret);

@@ -3,7 +3,8 @@ import path from 'node:path';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, type AppendLog, type LogOptions } from '@/lib/shared-store';
 import { ensureStateDir, getStatePath } from './paths';
-import { SENSITIVE_CONFIG_KEYS, type AuditEntry } from './types';
+import { currentAdminActor } from './session';
+import { SENSITIVE_CONFIG_KEYS, type AuditActor, type AuditEntry } from './types';
 
 const REDACTED = '[redacted]';
 
@@ -80,16 +81,37 @@ function auditStore(): AppendLog {
 /**
  * Append an audit entry to the admin audit log. Stored under the state dir
  * so it remains writable when the config dir is mounted read-only.
+ *
+ * `actor` is who the entry is by. Left out, it is the admin session of the
+ * request the entry is written in. A caller passes it when that session is
+ * not in the request's cookies (a sign-in sets it, a sign-out has removed
+ * it), and `null` when the action is nobody's admin session's: a device
+ * confirming a wipe, a refused sign-in.
  */
-export async function auditLog(action: string, detail: Record<string, unknown>, ip: string): Promise<void> {
+export async function auditLog(
+  action: string,
+  detail: Record<string, unknown>,
+  ip: string,
+  actor?: AuditActor | null,
+): Promise<void> {
   const shared = isSharedMode();
   if (!shared) await ensureStateDir();
 
+  let by = actor;
+  if (by === undefined) {
+    // An entry that can't be given a name is written without one.
+    try {
+      by = await currentAdminActor();
+    } catch {
+      by = undefined;
+    }
+  }
   const entry: AuditEntry = {
     ts: new Date().toISOString(),
     action,
     detail: redactAuditDetail(action, detail),
     ip,
+    ...(by ? { actor: by } : {}),
   };
 
   // Also in the server log, so LOG_FORMAT=json shippers see admin actions.

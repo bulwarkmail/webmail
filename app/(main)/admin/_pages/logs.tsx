@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import type { AuditEntry } from '@/lib/admin/types';
-import { formatAuditDetail } from '@/lib/admin/audit-format';
+import { formatAuditActor, formatAuditDetail } from '@/lib/admin/audit-format';
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { cn } from '@/lib/utils';
@@ -118,8 +118,9 @@ export function LogsPage() {
                 <div className="text-xs text-foreground break-words">
                   {formatAuditDetail(entry.detail) || '-'}
                 </div>
-                <div className="text-[0.6875rem] text-muted-foreground font-mono">
-                  {entry.ip}
+                <div className="flex items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">
+                  <span className="truncate">{formatAuditActor(entry.actor)}</span>
+                  <span className="font-mono">{entry.ip}</span>
                 </div>
               </div>
             ))}
@@ -131,6 +132,7 @@ export function LogsPage() {
                 <tr className="border-b border-border">
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">Time</th>
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">Action</th>
+                  <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">Admin</th>
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground">Details</th>
                   <th className="text-start px-4 py-2 text-xs font-medium text-muted-foreground whitespace-nowrap">IP</th>
                 </tr>
@@ -143,6 +145,9 @@ export function LogsPage() {
                     </td>
                     <td className="px-4 py-2">
                       <Badge className="font-mono text-xs">{entry.action}</Badge>
+                    </td>
+                    <td className="max-w-56 truncate px-4 py-2 text-xs text-foreground" title={formatAuditActor(entry.actor)}>
+                      {formatAuditActor(entry.actor) || '-'}
                     </td>
                     <td className="w-full max-w-0 truncate px-4 py-2 text-xs text-foreground" title={formatAuditDetail(entry.detail)}>
                       {formatAuditDetail(entry.detail) || '-'}

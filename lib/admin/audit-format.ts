@@ -1,3 +1,5 @@
+import type { AuditActor } from './types';
+
 const MAX_LENGTH = 100;
 
 function show(value: unknown): string {
@@ -6,6 +8,18 @@ function show(value: unknown): string {
 
 function shorten(text: string): string {
   return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH)}…` : text;
+}
+
+/**
+ * Who an audit entry is by: the mail account that opened the admin session,
+ * or the shared admin password, which names no one. Empty when the entry was
+ * written in no admin session (a refused sign-in, a device's report) or
+ * before entries recorded it.
+ */
+export function formatAuditActor(actor: AuditActor | null | undefined): string {
+  if (!actor) return '';
+  if (actor.name) return actor.name;
+  return actor.via === 'password' ? 'Admin password' : '';
 }
 
 /** One line for an audit entry's detail; empty when it has none. */

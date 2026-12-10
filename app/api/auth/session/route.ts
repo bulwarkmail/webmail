@@ -34,7 +34,7 @@ import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/aut
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, SESSION_TOO_OLD } from '@/lib/auth/session-age';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
-import { endAdminSessionOfSlots, getClientIP } from '@/lib/admin/session';
+import { currentAdminActor, endAdminSessionOfSlots, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 
 /**
@@ -422,8 +422,10 @@ export async function PUT(request: NextRequest) {
  */
 async function endAdminSessionOf(request: NextRequest, slots: number[]): Promise<void> {
   try {
+    // Read before the cookie goes, so the line names whose session ended.
+    const actor = (await currentAdminActor()) ?? null;
     if (await endAdminSessionOfSlots(slots)) {
-      await auditLog('admin.logout', { reason: 'webmail_sign_out' }, getClientIP(request));
+      await auditLog('admin.logout', { reason: 'webmail_sign_out' }, getClientIP(request), actor);
     }
   } catch (error) {
     logger.warn('Could not sign the admin session out with the webmail sign-out', { error: loggableError(error) });

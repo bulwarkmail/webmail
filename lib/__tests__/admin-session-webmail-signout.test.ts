@@ -48,7 +48,7 @@ const adminRequest = () => new Request('http://localhost/api/admin/config', {
 /** Opens an admin session in this browser, from the login in `slot` or with the password. */
 async function openAdmin(slot?: number): Promise<string> {
   const { setAdminSessionCookie } = await import('@/lib/admin/session');
-  await setAdminSessionCookie(adminRequest(), slot === undefined ? {} : { slot });
+  await setAdminSessionCookie(adminRequest(), slot === undefined ? {} : { slot, name: 'admin@example.org', via: 'superuser' });
   return jar.get(COOKIE)!;
 }
 
@@ -77,7 +77,7 @@ describe('webmail sign-out and the admin session (#1718)', () => {
 
     expect(jar.has(COOKIE)).toBe(false);
     expect(await opens(token)).toBe(false);
-    expect(audit).toHaveBeenCalledWith('admin.logout', { reason: 'webmail_sign_out' }, expect.any(String));
+    expect(audit).toHaveBeenCalledWith('admin.logout', { reason: 'webmail_sign_out' }, expect.any(String), expect.objectContaining({ via: 'superuser', name: 'admin@example.org' }));
   });
 
   it('ends it when every account signs out', async () => {

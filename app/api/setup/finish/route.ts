@@ -99,6 +99,8 @@ export async function POST(request: NextRequest) {
       'setup.finish',
       { lockConfig, jmapServerUrl: jmapUrl },
       request.headers.get('x-forwarded-for') ?? 'unknown',
+      // The setup wizard's own token, before any admin session exists.
+      null,
     );
 
     const response = NextResponse.json({ ok: true, lockConfig });

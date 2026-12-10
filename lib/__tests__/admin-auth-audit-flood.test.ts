@@ -115,8 +115,8 @@ describe('refused admin sign-ins and the audit log', () => {
 
   it('still logs a failed password and lets the admin in afterwards', async () => {
     expect(await post({ password: 'guess' }, '203.0.113.9')).toBe(401);
-    expect(auditLog).toHaveBeenCalledWith('admin.login_failed', expect.anything(), '203.0.113.9');
+    expect(auditLog).toHaveBeenCalledWith('admin.login_failed', expect.anything(), '203.0.113.9', null);
     expect(await post({ password: 'right-password' }, '203.0.113.9')).toBe(200);
-    expect(auditLog).toHaveBeenCalledWith('admin.login', expect.anything(), '203.0.113.9');
+    expect(auditLog).toHaveBeenCalledWith('admin.login', expect.anything(), '203.0.113.9', expect.anything());
   });
 });
