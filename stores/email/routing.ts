@@ -317,7 +317,9 @@ export function resolveMailboxMutationContext(
   // Without this the raw `accountId:id` would be sent as a mailbox id AND the
   // owner would be lost, so the mutation - including the role-clearing sweep
   // in setMailboxRole - would be applied to the active personal account.
-  const parsed = mailbox ? undefined : splitScopedId(storeMailboxId);
+  const split = mailbox ? null : splitScopedId(storeMailboxId);
+  // A scoped id names a folder only with an id after the account.
+  const parsed = split?.id ? split : undefined;
 
   const ownerAccountId = mailbox?.accountId ?? parsed?.accountId;
   const accountTarget = resolveMailboxAccountTarget(passedClient, ownerAccountId);
@@ -502,7 +504,7 @@ export function namespacedFolder(m: Mailbox): Mailbox {
   return {
     ...m, id: scopedId(m.accountId!, jmapIdOf(m)),
     originalId: jmapIdOf(m),
-    parentId: m.parentId && !splitScopedId(m.parentId) ? scopedId(m.accountId!, m.parentId) : m.parentId,
+    parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? scopedId(m.accountId!, m.parentId) : m.parentId,
   };
 }
 
