@@ -1885,7 +1885,9 @@ export function EmailViewer({
   // shows (a message, the next one loading, none), so its frame lives on while
   // the user reads on instead of starting over with every message. Its button
   // is always at the end of the toolbar row above it.
-  const sidePanel = <PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />;
+  const sidePanel = hasDetailSidebar && !detailPanel.isMobile
+    ? <PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />
+    : null;
   // `top` is the row above the message row; by default the one holding only
   // the panel button (none without a panel or on a phone).
   // In the same provider as the loaded reader below, so React keeps the row

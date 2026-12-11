@@ -110,58 +110,58 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
   };
 }
 
-/** The panel itself, docked next to the message or over it when the message is too narrow. */
+/**
+ * The panel itself, docked next to the message or over it when the message is
+ * too narrow. Rendered only while a plugin offers one and not on a phone
+ * (`hasPanel`, `isMobile`): the reader draws it on every commit otherwise.
+ */
 export function PluginDetailPanel({ panel, extraProps, label }: {
   panel: ReturnType<typeof usePluginDetailPanel>;
   extraProps: Record<string, unknown>;
   label: string;
 }) {
   const {
-    hasPanel, isMobile, slots: detailSlots, collapsed: sidebarCollapsed, overlay: sidebarOverlay,
+    slots: detailSlots, collapsed: sidebarCollapsed, overlay: sidebarOverlay,
     width: detailSidebarWidth, setWidth: setDetailSidebarWidth, widthRef: detailSidebarWidthRef, viewerWidth,
   } = panel;
   const pluginDetailProps = extraProps;
   return (
-  <>
-    {hasPanel && !isMobile && (
-      <div className="contents" data-reader-side-panel="">
-        {!sidebarCollapsed && (
-          <>
-            {!sidebarOverlay && (
-              <ResizeHandle
-                pane="sidePanel"
-                value={detailSidebarWidth}
-                min={200}
-                max={500}
-                onResizeStart={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
-                onResize={(delta) => {
-                  const newWidth = Math.max(200, Math.min(500, detailSidebarWidthRef.current - delta));
-                  setDetailSidebarWidth(newWidth);
-                }}
-                onResizeEnd={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
-                onDoubleClick={() => setDetailSidebarWidth(280)}
-              />
+    <div className="contents" data-reader-side-panel="">
+      {!sidebarCollapsed && (
+        <>
+          {!sidebarOverlay && (
+            <ResizeHandle
+              pane="sidePanel"
+              value={detailSidebarWidth}
+              min={200}
+              max={500}
+              onResizeStart={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
+              onResize={(delta) => {
+                const newWidth = Math.max(200, Math.min(500, detailSidebarWidthRef.current - delta));
+                setDetailSidebarWidth(newWidth);
+              }}
+              onResizeEnd={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
+              onDoubleClick={() => setDetailSidebarWidth(280)}
+            />
+          )}
+          <div
+            role="complementary"
+            aria-label={panelLabelOf(detailSlots.map((o) => o.pluginId), label)}
+            data-plugin-detail-panel={sidebarOverlay ? 'overlay' : 'docked'}
+            className={cn(
+              "flex flex-col h-full border-s border-border bg-background overflow-hidden",
+              sidebarOverlay && "absolute inset-y-0 end-0 z-30 shadow-xl",
             )}
-            <div
-              role="complementary"
-              aria-label={panelLabelOf(detailSlots.map((o) => o.pluginId), label)}
-              data-plugin-detail-panel={sidebarOverlay ? 'overlay' : 'docked'}
-              className={cn(
-                "flex flex-col h-full border-s border-border bg-background overflow-hidden",
-                sidebarOverlay && "absolute inset-y-0 end-0 z-30 shadow-xl",
-              )}
-              style={sidebarOverlay
-                ? { width: Math.min(detailSidebarWidth, Math.max(200, viewerWidth - 48)) }
-                : { width: detailSidebarWidth, minWidth: detailSidebarWidth }}
-            >
-              <div className="flex-1 min-h-0 overflow-y-auto">
-                <PluginSlot name="email-detail-sidebar" extraProps={pluginDetailProps} />
-              </div>
+            style={sidebarOverlay
+              ? { width: Math.min(detailSidebarWidth, Math.max(200, viewerWidth - 48)) }
+              : { width: detailSidebarWidth, minWidth: detailSidebarWidth }}
+          >
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <PluginSlot name="email-detail-sidebar" extraProps={pluginDetailProps} />
             </div>
-          </>
-        )}
-      </div>
-    )}
-  </>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
