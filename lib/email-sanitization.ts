@@ -178,6 +178,9 @@ export function sanitizeEmailBodyForIframe(
   let blockedExternalContent = false;
   const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    // The frame's policy CSS stays out of the mail's reach. First: it may
+    // rewrite a style (comments out), and the passes below judge the result.
+    restrictPolicyCssOnNode(node);
     // Nothing loads from the webmail's own origin, in any mode; first, so
     // the proxy's own addresses written below stay.
     blockAppOriginResourcesOnNode(node, appOrigin);
@@ -192,8 +195,6 @@ export function sanitizeEmailBodyForIframe(
     } else if (proxyBase) {
       proxyExternalResourcesOnNode(node, proxyBase);
     }
-    // The frame's policy CSS stays out of the mail's reach.
-    restrictPolicyCssOnNode(node);
     // http(s) links open in a new tab; other schemes keep their default.
     applyNewTabToAnchor(node);
     // Re-apply the data:-URI allowlist DOMPurify skips on media tags.
@@ -491,7 +492,10 @@ export function restrictPolicyCssOnNode(node: Element): void {
   const style = node.getAttribute('style');
   if (style) {
     const decoded = style.includes('\\') ? decodeCssEscapes(style) : style;
-    const next = decoded.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
-    if (next !== decoded) node.setAttribute('style', next);
+    // Comments out too (an unclosed one runs to the end): `/**/-webkit-user-drag`
+    // is the property as the browser reads it.
+    const plain = decoded.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
+    const next = plain.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
+    if (next !== plain) node.setAttribute('style', next);
   }
 }

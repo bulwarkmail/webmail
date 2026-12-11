@@ -83,3 +83,30 @@ describe('device-policy CSS in the body frame', () => {
     expect(/<img id="pic"[^>]*>/.exec(html)![0]).not.toMatch(/touch-callout/i);
   });
 });
+
+// A CSS comment hid the property name from the inline-style strip:
+// `/**/-webkit-user-drag:element` is the property as the browser reads it
+// (security re-check, finding 4).
+describe('policy properties hidden in an inline style', () => {
+  it.each([
+    '/**/-webkit-user-drag:element',
+    '-webkit-user-/**/drag:element',
+    '/* x */ -WEBKIT-USER-DRAG : element !important',
+    '-webkit-touch-/*a*/callout:/*b*/default',
+    'color:red;/*;*/-webkit-touch-callout:default',
+    '-webkit-user-\\64 rag:element',
+    '\\2d webkit-touch-callout:default',
+    '-webkit-touch-callout:default/* unclosed',
+  ])('are taken out: %s', (style) => {
+    const { html } = sanitizeEmailBodyForIframe(`<img id="pic" src="cid:p@x" style="${style}">`, false);
+    const pic = /<img id="pic"[^>]*>/.exec(html)![0];
+    expect(pic).not.toMatch(/user-drag|touch-callout/i);
+  });
+
+  it('leaves the other declarations of the style', () => {
+    const { html } = sanitizeEmailBodyForIframe('<p id="t" style="color: red; /**/-webkit-user-drag: element; margin: 0">x</p>', false);
+    const p = /<p id="t"[^>]*>/.exec(html)![0];
+    expect(p).toContain('color: red');
+    expect(p).toContain('margin: 0');
+  });
+});
