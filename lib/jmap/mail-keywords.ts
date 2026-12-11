@@ -14,6 +14,8 @@ import * as mail from "./core/mail";
 import { type JmapMethodCall } from "./core/protocol";
 import { answerAt, methodErrorOf, resultOf } from "./core/calls";
 import { DEFAULT_KEYWORD_SCAN_LIMIT, KEYWORDS_CAPABILITY } from "./email-list";
+import { withCountsGiven } from "./tag-counts";
+
 
 export class KeywordSteps {
   constructor(private readonly c: ClientHost) {}
@@ -87,7 +89,11 @@ export class KeywordSteps {
       }
     }
 
-    if (refused) throw jmapError(`Failed to get tag counts: ${refused.description || refused.type || 'no answer'}`, refused);
+    if (refused) {
+      const error = jmapError(`Failed to get tag counts: ${refused.description || refused.type || 'no answer'}`, refused);
+      // What the server did count, for the caller to keep (countsGivenBefore).
+      throw withCountsGiven(error, result);
+    }
     return result;
   }
   /** Whether the server reports every keyword's total and unread in Keyword/get. */

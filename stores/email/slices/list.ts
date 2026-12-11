@@ -19,6 +19,7 @@ import { openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutR
 import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { applyEmailDeltaNow } from "@/stores/email/delta-sync";
+import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListState, listRowKey, loadUnreadSection, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginEmailListRequest, captureEmailListQuery } from "@/stores/email/list-requests";
 import { mockEmailData } from "@/stores/email/mock-data";
@@ -344,6 +345,12 @@ async function fetchFolderList(client: IJMAPClient, mailboxId: string, progress:
 }
 
 /** What loadMoreEmails knew about the list when it was asked for. */
+/**
+ * The tag counts last shown per login and account ('' for the login's own),
+ * so a count the server refuses keeps its badge instead of dropping it.
+ */
+const lastTagCounts = new WeakMap<IJMAPClient, Map<string, TagCounts>>();
+
 type ListSnapshot = Pick<EmailStore, 'emails' | 'selectedMailbox' | 'searchQuery' | 'selectedKeyword' | 'isUnifiedView' | 'unifiedRole' | 'crossView'>;
 
 /**
@@ -574,22 +581,35 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const tagIds = keywords.map(k => k.id);
         // The badge counts what the tag view lists: messages in the own account
         // AND in the group/shared accounts this login reaches (#1038). Sum the
-        // per-account counts; an account that fails just contributes nothing.
+        // per-account counts. A count an account refused keeps its last value,
+        // and the counts it did give are used.
         // Trash and Junk are left out of both, see fetchTagEmails (#1156).
         const built = buildTagViewAccountClients(client);
         const perAccount = await Promise.allSettled(
           built.map((a) => a.client.getTagCounts(tagIds, a.isShared ? a.accountId : undefined, trashAndJunkIds(a))),
         );
-        const counts: Record<string, { total: number; unread: number }> = {};
-        for (const outcome of perAccount) {
-          if (outcome.status !== 'fulfilled') continue;
-          for (const [id, c] of Object.entries(outcome.value)) {
+        const last = lastTagCounts.get(client) ?? new Map<string, TagCounts>();
+        const kept = new Map<string, TagCounts>();
+        const counts: TagCounts = {};
+        perAccount.forEach((outcome, i) => {
+          const key = built[i].isShared ? built[i].accountId : '';
+          const given = outcome.status === 'fulfilled' ? outcome.value : countsGivenBefore(outcome.reason);
+          const accountCounts: TagCounts = outcome.status === 'fulfilled' ? given : {};
+          if (outcome.status !== 'fulfilled') {
+            for (const id of tagIds) {
+              const value = given[id] ?? last.get(key)?.[id];
+              if (value) accountCounts[id] = value;
+            }
+          }
+          kept.set(key, accountCounts);
+          for (const [id, c] of Object.entries(accountCounts)) {
             const cur = counts[id] ?? { total: 0, unread: 0 };
             counts[id] = { total: cur.total + c.total, unread: cur.unread + c.unread };
           }
-        }
+        });
         // Counted in an account that is no longer on screen.
         if (currentStoreEpoch() !== epoch) return;
+        lastTagCounts.set(client, kept);
         set({ tagCounts: counts });
       } catch (error) {
         console.error('Failed to fetch tag counts:', error);
