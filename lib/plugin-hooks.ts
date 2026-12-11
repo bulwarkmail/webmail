@@ -3,6 +3,7 @@
 import type { CalendarEventFormView, Disposable } from './plugin-types';
 import { rowBadgeHandlersChanged } from './plugin-sandbox/row-badges';
 import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
+import { linkChecksChanged } from './link-check-changes';
 
 // ─── Error Tracker (Circuit Breaker) ─────────────────────────
 
@@ -807,7 +808,7 @@ export const uiHooks = {
   // notifications, unsubscribe links, other plugins' ui.openExternalUrl;
   // lib/plugin-hook-result.ts). Handler receives ExternalLinkContext; return
   // false to cancel the navigation or { href } to send it elsewhere.
-  onBeforeExternalLink: new HookBus(),
+  onBeforeExternalLink: new HookBus(undefined, { onChange: linkChecksChanged }),
   // Observer (debounced) fired when the user changes the active text
   // selection inside an app surface. Receives SelectionContext.
   onTextSelectionChange: new HookBus(),

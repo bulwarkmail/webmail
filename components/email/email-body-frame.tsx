@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { HELD_HREF_ATTR, HELD_LINKS, frameLinkAddress, releaseFrameLinks } from "@/lib/email-frame-links";
+import { HELD_HREF_ATTR, HELD_LINKS, frameLinkAddress, releaseFrameLinks, rerouteFrameLinks } from "@/lib/email-frame-links";
+import { onLinkChecksChange } from "@/lib/link-check-changes";
 import { gateMessageLink } from "@/lib/link-gate-holder";
 import { applyNewTabToAnchor, isOpenableLinkHref } from "@/lib/email-links";
 import { linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
@@ -120,6 +121,9 @@ export function EmailBodyFrame({
   // so each srcDoc replaces the previous one instead of stacking observers.
   const frameSizeObserverRef = useRef<ResizeObserver | null>(null);
   useEffect(() => () => frameSizeObserverRef.current?.disconnect(), []);
+  // The wired document's subscription to link checks coming and going.
+  const linkChecksUnsubscribeRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => linkChecksUnsubscribeRef.current?.(), []);
   useLayoutEffect(() => {
     latestSrcDocRef.current = srcDoc;
     initializedDocRef.current = null;
@@ -386,6 +390,14 @@ export function EmailBodyFrame({
         // Second pass over the rendered iframe DOM (the hook above only sees
         // DOMPurify's output); http(s) → new tab, other schemes left in place.
         doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
+        // A link check that registers later (or goes away) reaches this
+        // frame's links too: "Open in new tab" and a drag meet it as well.
+        linkChecksUnsubscribeRef.current?.();
+        linkChecksUnsubscribeRef.current = onLinkChecksChange(() => {
+          if (iframe.contentDocument !== doc) return;
+          rerouteFrameLinks(doc, gateMessageLink(emailId));
+          doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
+        });
       }
     } catch {
       // Cross-origin restrictions - iframe will still display content

@@ -86,6 +86,19 @@ export function frameLinkAddress(link: Element): string {
 }
 
 /**
+ * Route the links of a wired frame again, after the rules changed (a link
+ * check came or went): every link is held as in the frame's HTML and
+ * released anew.
+ */
+export function rerouteFrameLinks(doc: Document, route: FrameLinkRoute): void {
+  doc.querySelectorAll<HTMLAnchorElement | HTMLAreaElement>(LINKS).forEach((link) => {
+    if (!link.hasAttribute(HELD_HREF_ATTR)) link.setAttribute(HELD_HREF_ATTR, link.getAttribute('href') ?? '');
+    link.removeAttribute('href');
+  });
+  releaseFrameLinks(doc, route);
+}
+
+/**
  * Give the held links in `doc` what `route` lets them carry. 'listener':
  * the frame's listeners run; a link whose href is its own address loses
  * HELD_HREF_ATTR, any other keeps its address there for the click listener
