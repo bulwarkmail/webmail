@@ -398,7 +398,6 @@ export class JmapCore {
     return this.offlineOnly;
   }
 
-  /** The session resource, for offline mode to keep (it names the accounts and URLs, no credentials). */
   getBlobDownloadUrl(blobId: string, name?: string, type?: string, accountId?: string): string {
     if (!this.downloadUrl) {
       throw new Error('Download URL not available. Please reconnect.');
@@ -414,6 +413,7 @@ export class JmapCore {
       .replace('{type}', encodeURIComponent(type || 'application/octet-stream'));
   }
 
+  /** The session resource, for a caller to keep (it names the accounts and URLs, no credentials). */
   getSessionSnapshot(): unknown {
     return this.session;
   }

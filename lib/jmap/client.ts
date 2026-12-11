@@ -159,11 +159,6 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     };
   }
 
-  /**
-   * Stalwart takes a one-time code appended to the password
-   * ("password$code"). When the session is refused, `callback` gives a fresh
-   * code and the request goes out once more with it.
-   */
   getClientKind(): ClientKind {
     return 'server';
   }
@@ -172,6 +167,11 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return true;
   }
 
+  /**
+   * Stalwart takes a one-time code appended to the password
+   * ("password$code"). When the session is refused, `callback` gives a fresh
+   * code and the request goes out once more with it.
+   */
   enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
     this.renewPasswordWith(async () => {
       if (!basePassword) return null;
