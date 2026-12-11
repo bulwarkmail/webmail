@@ -15,7 +15,7 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
-import { jmapError, jmapErrorType, jmapSetError } from "./core/errors";
+import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
@@ -113,9 +113,17 @@ export class CalendarSteps {
     if (ids.length === 0 || !this.c.api.supportsCalendars()) return;
     const accountId = this.c.api.getCalendarsAccountId();
     for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      await this.c.transport.request([
+      const response = await this.c.transport.request([
         ["CalendarEventNotification/set", { accountId, destroy: batch }, "0"],
       ], this.calendarUsing());
+      // A dismissal the server refused comes back on the next load.
+      const [name, result] = answerAt(response) ?? [];
+      if (name !== "CalendarEventNotification/set") {
+        throw jmapError(`Failed to dismiss calendar notifications: ${result?.description || result?.type || 'no response'}`, result);
+      }
+      // One that is gone already is as good as dismissed.
+      const kept = Object.values((result?.notDestroyed ?? {}) as Record<string, JmapErrorInfo>).find((error) => error?.type !== "notFound");
+      if (kept) throw jmapSetError(`Failed to dismiss calendar notifications: ${kept.description || kept.type || 'unknown error'}`, kept);
     }
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────

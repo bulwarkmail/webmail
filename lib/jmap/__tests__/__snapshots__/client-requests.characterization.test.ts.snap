@@ -1583,7 +1583,13 @@ exports[`JMAPClient requests, server mode errnodesc > destroyCalendarEventNotifi
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss calendar notifications: serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -9530,7 +9536,13 @@ exports[`JMAPClient requests, server mode error > destroyCalendarEventNotificati
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss calendar notifications: CalendarEventNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -35954,7 +35966,12 @@ exports[`JMAPClient requests, server mode missing > destroyCalendarEventNotifica
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to dismiss calendar notifications: no response",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -43869,7 +43886,13 @@ exports[`JMAPClient requests, server mode notset > destroyCalendarEventNotificat
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "Failed to dismiss calendar notifications: CalendarEventNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -55250,7 +55273,13 @@ exports[`JMAPClient requests, server mode notsetnodesc > destroyCalendarEventNot
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "Failed to dismiss calendar notifications: forbidden",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -78161,7 +78190,13 @@ exports[`JMAPClient requests, server mode seterror > destroyCalendarEventNotific
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss calendar notifications: CalendarEventNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
