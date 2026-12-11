@@ -10,10 +10,9 @@ import { ShowAllTagsRow, TagItem } from "@/components/layout/sidebar/tags";
  * Mountain View the tags continue the "Labels" list without a header.
  */
 export function SidebarTagsSection({
-  shown, mvFlat, label, settingsTitle, expanded, onToggle, onSettings, isCollapsed, tree, selectedKeyword,
+  mvFlat, label, settingsTitle, expanded, onToggle, onSettings, isCollapsed, tree, selectedKeyword,
   expandedTags, onTagSelect, onToggleTagExpand, tagCounts, colorful, hiddenTagCount, showAllTags, onToggleShowAll,
 }: {
-  shown: boolean;
   /** Mountain View's flat list of labels. */
   mvFlat: boolean;
   label: string;
@@ -33,7 +32,6 @@ export function SidebarTagsSection({
   showAllTags: boolean;
   onToggleShowAll: () => void;
 }) {
-  if (!shown) return null;
   return (
     <div data-tour="keyword-tags">
       {/* Under Mountain View the tags continue the "Labels" list. */}

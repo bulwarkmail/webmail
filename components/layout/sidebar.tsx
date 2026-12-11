@@ -1019,10 +1019,9 @@ function SidebarImpl({
 
   // The Tags section. It follows the shared mailboxes unless the admin policy
   // lists it above them, so a long list of shared mailboxes does not push the
-  // tags out of sight.
-  const renderTags = () => (
+  // tags out of sight. Without tags to show it is left out altogether.
+  const renderTags = () => (showSecondary || mvFlat) && emailKeywords.length > 0 ? (
     <SidebarTagsSection
-      shown={(showSecondary || mvFlat) && emailKeywords.length > 0}
       mvFlat={mvFlat}
       label={t("tags")}
       settingsTitle={t('settings')}
@@ -1041,7 +1040,7 @@ function SidebarImpl({
       showAllTags={showAllTags}
       onToggleShowAll={() => setShowAllTags((prev) => !prev)}
     />
-  );
+  ) : null;
 
   useFolderArrowKeys({ selectedMailbox, isCollapsed, expandedFolders, mailboxTree, handleToggleExpand });
 
