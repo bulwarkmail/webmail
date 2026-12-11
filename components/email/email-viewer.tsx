@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
-import { choiceFormat, stringSetFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
+import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, ContactCard, Mailbox } from "@/lib/jmap/types";
@@ -17,6 +17,7 @@ import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { ReadAloudBar } from "./read-aloud-bar";
 import { EmailBodyFrame } from "./email-body-frame";
+import { PluginDetailPanel, usePluginDetailPanel } from "./plugin-detail-panel";
 import { useInAppBlobPreview } from "./in-app-blob-preview";
 import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachments";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
@@ -53,8 +54,6 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/ho
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
-import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
-import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/plugins/app-side-panel";
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
 import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
 import { quickReplyEnvelope, quickReplyRecipients } from "@/lib/outgoing/quick-reply-envelope";
@@ -188,7 +187,6 @@ import { PluginActions, useMessageActionTarget } from "@/components/plugins/plug
 import { AttachmentPluginFrames, AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
 import { useRulesAvailability } from "./rules-menu";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
-import { ResizeHandle } from "@/components/layout/resize-handle";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -237,8 +235,6 @@ const TOOLBAR_COMPACT_ATTRIBUTE = 'data-toolbar-compact';
 type ToolbarCompact = false | 'secondary' | 'all';
 const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
 const NO_PLUGIN_KEYS: ReadonlySet<string> = new Set();
-/** The plugin detail panel's width, as its handle keeps it. */
-const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'edit_draft', 'forward_as_attachment', 'restore', 'archive', 'delete', 'remove_from_folder',
@@ -441,8 +437,6 @@ function DraggableAttachmentChip({ attachment, client, accountId, enabled, downl
   return <>{children(drag)}</>;
 }
 
-/** Narrowest the message may get next to a plugin panel before the panel collapses. */
-const MIN_READER_WIDTH = 480;
 const NO_BODY_SELECTION = { text: '' };
 
 
@@ -1069,10 +1063,14 @@ export function EmailViewer({
     embeddedHtml: embeddedEmailHtml, embeddedText: embeddedEmailText, embeddedAttachments: embeddedEmailAttachments,
   } = useDecodedEmailBody(email, blobClient, blobAccountId);
 
-  // Plugin detail sidebar state. Collapsed/width persist across opens and
-  // sessions so the panel reopens the way the user last left it.
-  const detailSlots = usePluginSlotOffers('email-detail-sidebar');
-  const hasDetailSidebar = detailSlots.length > 0;
+  // The reader's root: the side panel measures it, and the print copy checks it is on screen.
+  // A callback ref: the root only exists once a message is open (the empty
+  // and loading states render other markup), so the observer has to attach
+  // when the element appears, not when the plugin offer does.
+  const [viewerRootEl, setViewerRootEl] = useState<HTMLDivElement | null>(null);
+  // The plugin side panel next to the message, and its button on the toolbar row.
+  const detailPanel = usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl });
+  const { hasPanel: hasDetailSidebar, toggle: panelToggle } = detailPanel;
   // Whether any plugin offers a "more details" section, so we only render the
   // bottom plugin category wrapper when something will fill it.
   const hasDetailsSlotOffers = usePluginSlotOffers('email-details-section').length > 0;
@@ -1103,12 +1101,11 @@ export function EmailViewer({
   const onBodySelection = useCallback((text: string) => {
     setBodySelection((prev) => (prev.text === text ? prev : (text ? { text } : NO_BODY_SELECTION)));
   }, []);
-  const [detailFocusRequest, setDetailFocusRequest] = useState(0);
   // The messages ticked in the list, for the AI assistant (lib/plugin-sandbox/assistant).
   const listSelection = useListSelection(withListSelection);
   const pluginDetailProps = useMemo(
-    () => ({ email: pluginEmailView, selection: bodySelection, listSelection, focusRequest: detailFocusRequest }),
-    [pluginEmailView, bodySelection, listSelection, detailFocusRequest],
+    () => ({ email: pluginEmailView, selection: bodySelection, listSelection, focusRequest: detailPanel.focusRequest }),
+    [pluginEmailView, bodySelection, listSelection, detailPanel.focusRequest],
   );
   const selectionMenu = useReaderSelectionMenu();
   const emailIdRef = useRef(email?.id);
@@ -1116,72 +1113,6 @@ export function EmailViewer({
   const readerActionContext = useMemo(() => ({ emailId: email?.id }), [email?.id]);
   const readerActionTarget = useMessageActionTarget(email);
   const pluginFooterProps = useMemo(() => ({ emailId: email?.id }), [email?.id]);
-  // The user's choice; until they make one, a panel whose plugin asked to
-  // start folded (a chat opened on demand) is folded, the rest open.
-  const [detailSidebarChoice, setDetailSidebarCollapsed] = usePersistedState<boolean | null>('emailDetailSidebarCollapsed', null, choiceFormat);
-  const detailSidebarCollapsed = detailSidebarChoice ?? detailSlots.some((o) => o.startFolded);
-  const [detailSidebarWidth, setDetailSidebarWidth] = usePersistedState('emailDetailSidebarWidth', 280, DETAIL_SIDEBAR_WIDTH_FORMAT);
-  const detailSidebarWidthRef = useRef(detailSidebarWidth);
-  // The panel takes its width from the message. When that would leave the
-  // message too narrow to read (three panes on a laptop), the panel starts
-  // collapsed; opening it anyway is still the user's call.
-  // A callback ref: the root only exists once a message is open (the empty
-  // and loading states render other markup), so the observer has to attach
-  // when the element appears, not when the plugin offer does.
-  const [viewerRootEl, setViewerRootEl] = useState<HTMLDivElement | null>(null);
-  const [viewerWidth, setViewerWidth] = useState(0);
-  const [detailSidebarForcedOpen, setDetailSidebarForcedOpen] = useState(false);
-  useEffect(() => {
-    if (!hasDetailSidebar || !viewerRootEl || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const width = Math.round(entries[0]?.contentRect.width ?? 0);
-      setViewerWidth(width);
-    });
-    ro.observe(viewerRootEl);
-    return () => ro.disconnect();
-  }, [hasDetailSidebar, viewerRootEl]);
-  const readerTooNarrow = viewerWidth > 0 && viewerWidth - detailSidebarWidth < MIN_READER_WIDTH;
-  const sidebarCollapsed = detailSidebarCollapsed || (readerTooNarrow && !detailSidebarForcedOpen);
-  // Opened by hand while the message is too narrow for it: the panel lies over
-  // the message instead of squeezing it.
-  const sidebarOverlay = !sidebarCollapsed && readerTooNarrow;
-  // Plugins opening their panel (api.ui.openPanel): the same as the user's
-  // click on the toggle, plus a new focusRequest for the slot.
-  const detailPanelRef = useRef({ hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile });
-  detailPanelRef.current = { hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile };
-  // The toolbar's panel button, like a plugin's request: opening focuses the panel.
-  const toggleDetailSidebar = () => {
-    if (sidebarCollapsed) {
-      setDetailSidebarCollapsed(false);
-      if (readerTooNarrow) setDetailSidebarForcedOpen(true);
-      setDetailFocusRequest((n) => n + 1);
-    } else {
-      setDetailSidebarCollapsed(true);
-      setDetailSidebarForcedOpen(false);
-    }
-  };
-  // The one button that shows and hides the plugin side panel, at the end of
-  // the toolbar row in every state of the reader (message, loading, none, scheduled).
-  // The same button as in the other views' side panels (app-side-panel.tsx).
-  const panelToggle = hasDetailSidebar && !isMobile ? (
-    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
-  ) : null;
-  useEffect(() => onPanelRequest((request) => {
-    if (request.slot !== 'email-detail-sidebar') return null;
-    const state = detailPanelRef.current;
-    if (!state.hasDetailSidebar || state.isMobile) return null;
-    const isOpen = !state.sidebarCollapsed;
-    const wantOpen = request.mode === 'open' ? true : request.mode === 'close' ? false : !isOpen;
-    if (wantOpen) {
-      setDetailSidebarCollapsed(false);
-      if (state.readerTooNarrow) setDetailSidebarForcedOpen(true);
-      setDetailFocusRequest((n) => n + 1);
-    } else {
-      setDetailSidebarCollapsed(true);
-      setDetailSidebarForcedOpen(false);
-    }
-    return wantOpen;
-  }), [setDetailSidebarCollapsed]);
 
 
 
@@ -2060,49 +1991,7 @@ export function EmailViewer({
   // shows (a message, the next one loading, none), so its frame lives on while
   // the user reads on instead of starting over with every message. Its button
   // is always at the end of the toolbar row above it.
-  const sidePanel = (
-  <>
-    {hasDetailSidebar && !isMobile && (
-      <div className="contents" data-reader-side-panel="">
-        {!sidebarCollapsed && (
-          <>
-            {!sidebarOverlay && (
-              <ResizeHandle
-                pane="sidePanel"
-                value={detailSidebarWidth}
-                min={200}
-                max={500}
-                onResizeStart={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
-                onResize={(delta) => {
-                  const newWidth = Math.max(200, Math.min(500, detailSidebarWidthRef.current - delta));
-                  setDetailSidebarWidth(newWidth);
-                }}
-                onResizeEnd={() => { detailSidebarWidthRef.current = detailSidebarWidth; }}
-                onDoubleClick={() => setDetailSidebarWidth(280)}
-              />
-            )}
-            <div
-              role="complementary"
-              aria-label={panelLabelOf(detailSlots.map((o) => o.pluginId), t('plugin_panel'))}
-              data-plugin-detail-panel={sidebarOverlay ? 'overlay' : 'docked'}
-              className={cn(
-                "flex flex-col h-full border-s border-border bg-background overflow-hidden",
-                sidebarOverlay && "absolute inset-y-0 end-0 z-30 shadow-xl",
-              )}
-              style={sidebarOverlay
-                ? { width: Math.min(detailSidebarWidth, Math.max(200, viewerWidth - 48)) }
-                : { width: detailSidebarWidth, minWidth: detailSidebarWidth }}
-            >
-              <div className="flex-1 min-h-0 overflow-y-auto">
-                <PluginSlot name="email-detail-sidebar" extraProps={pluginDetailProps} />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    )}
-  </>
-  );
+  const sidePanel = <PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />;
   // `top` is the row above the message row; by default the one holding only
   // the panel button (none without a panel or on a phone).
   // In the same provider as the loaded reader below, so React keeps the row
