@@ -33,6 +33,11 @@ describe('deleteAddressBook', () => {
     await expect(client.deleteAddressBook('book-1')).rejects.toThrow('AddressBook/set refused');
   });
 
+  it('fails when no answer comes back', async () => {
+    server.mode = 'missing';
+    await expect(client.deleteAddressBook('book-1')).rejects.toThrow('Failed to delete address book');
+  });
+
   it('resolves when the book is gone', async () => {
     await expect(client.deleteAddressBook('book-1')).resolves.toBeUndefined();
   });

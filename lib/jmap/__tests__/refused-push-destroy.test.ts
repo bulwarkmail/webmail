@@ -33,6 +33,11 @@ describe('destroyPushSubscription', () => {
     await expect(client.destroyPushSubscription('ps1')).rejects.toThrow('PushSubscription/set refused');
   });
 
+  it('fails when no answer comes back', async () => {
+    server.mode = 'missing';
+    await expect(client.destroyPushSubscription('ps1')).rejects.toThrow();
+  });
+
   it('resolves when the subscription is gone', async () => {
     await expect(client.destroyPushSubscription('ps1')).resolves.toBeUndefined();
   });

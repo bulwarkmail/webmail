@@ -33,6 +33,11 @@ describe('moveEmail', () => {
     await expect(client.moveEmail('e1', 'mb-archive')).rejects.toThrow('Failed to move email: forbidden');
   });
 
+  it('fails when no answer comes back', async () => {
+    server.mode = 'missing';
+    await expect(client.moveEmail('e1', 'mb-archive')).rejects.toThrow('Failed to move email: no response');
+  });
+
   it('resolves when the server moved it', async () => {
     await expect(client.moveEmail('e1', 'mb-archive')).resolves.toBeUndefined();
   });

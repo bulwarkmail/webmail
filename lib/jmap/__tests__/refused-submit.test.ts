@@ -33,6 +33,11 @@ describe('submitEmail', () => {
     await expect(client.submitEmail('e1', 'id-1')).rejects.toThrow('EmailSubmission/set refused');
   });
 
+  it('fails when no answer comes back', async () => {
+    server.mode = 'missing';
+    await expect(client.submitEmail('e1', 'id-1')).rejects.toThrow('Failed to submit email: no response');
+  });
+
   it('resolves when the submission was created', async () => {
     await expect(client.submitEmail('e1', 'id-1')).resolves.toBeUndefined();
   });

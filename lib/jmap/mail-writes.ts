@@ -396,6 +396,8 @@ export class MessageWriteSteps {
     // A refusal of the whole call is as much a failed move as a refused message.
     const refused = methodErrorOf(answerAt(response));
     if (refused) throw jmapError(`Failed to move email: ${refused.description || refused.type || 'unknown error'}`, refused);
+    // No answer at all is no more a move than a refusal.
+    if (!answerAt(response)) throw new Error('Failed to move email: no response');
     const result = answerAt(response)?.[1];
     if (result?.notUpdated?.[emailId]) {
       throw new Error(`Failed to move email: ${result.notUpdated[emailId].type || 'unknown error'}`);

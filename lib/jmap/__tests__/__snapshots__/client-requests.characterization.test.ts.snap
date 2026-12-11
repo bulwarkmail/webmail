@@ -35670,7 +35670,12 @@ exports[`JMAPClient requests, server mode missing > deleteAddressBook 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to delete address book",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -39767,7 +39772,12 @@ exports[`JMAPClient requests, server mode missing > moveEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to move email: no response",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -41543,7 +41553,12 @@ exports[`JMAPClient requests, server mode missing > submitEmail 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to submit email: no response",
+      "name": "Error",
+    },
+  },
 }
 `;
 

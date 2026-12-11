@@ -1184,6 +1184,7 @@ export class SubmissionSteps {
 
     const refused = methodErrorOf(answerAt(response));
     if (refused) throw jmapError(refused.description || refused.type || 'Failed to submit email', refused);
+    if (!answerAt(response)) throw new Error('Failed to submit email: no response');
     const result = answerAt(response)?.[1];
     if (result?.notCreated?.['smime-submit']) {
       const err = result.notCreated['smime-submit'];

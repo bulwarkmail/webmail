@@ -152,8 +152,8 @@ export class AddressBookSteps {
     const result = await contacts.setAddressBooks(this.c.transport, accountId, {
       destroy: [addressBookId],
       ...(options?.removeContents ? { onDestroyRemoveContents: true } : {}),
-    }, { onError: 'throw', message: "Failed to delete address book", serverReason: true, ifUnanswered: null });
-    if (result?.notDestroyed?.[addressBookId]) {
+    }, { onError: 'throw', message: "Failed to delete address book", serverReason: true });
+    if (result.notDestroyed?.[addressBookId]) {
       const err = result.notDestroyed[addressBookId];
       throw new Error(err.description || "Failed to delete address book");
     }
