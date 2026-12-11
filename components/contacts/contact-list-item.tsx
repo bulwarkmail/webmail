@@ -95,6 +95,7 @@ export function ContactListItem({ contact, isSelected, isChecked, hasSelection, 
           shows on hover, so names never move; on touch it comes with a selection. */}
       {(hasSelection || !touch) && (
         <SelectBox
+          inOption
           checked={isChecked}
           visible={hasSelection}
           onToggle={onCheckboxToggle}

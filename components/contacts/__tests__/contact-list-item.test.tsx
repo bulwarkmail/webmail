@@ -75,6 +75,15 @@ describe('ContactListItem', () => {
     expect(box.className).toContain('group-hover:opacity-100');
   });
 
+  // The row is an option of the list, which carries the selection (Space on
+  // the row). A control inside an option fails WCAG 4.1.2 (axe: nested-interactive).
+  it('holds nothing that takes focus: the checkbox is a pointer target, not a button', () => {
+    render(<ContactListItem contact={contact} {...baseProps} hasSelection={true} />);
+    const row = screen.getByRole('option');
+    expect(row.querySelector('button, a[href], input, select, textarea, [tabindex]')).toBeNull();
+    expect(screen.getByRole('checkbox').tagName).toBe('SPAN');
+  });
+
   it('shows the checkbox once something is selected', () => {
     render(<ContactListItem contact={contact} {...baseProps} hasSelection={true} />);
     expect(screen.getByRole('checkbox').className).toContain('opacity-100');
