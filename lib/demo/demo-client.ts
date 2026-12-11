@@ -1152,6 +1152,13 @@ export class DemoJMAPClient implements IJMAPClient {
       .sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
   }
 
+  async queryResponsesTo(messageId: string): Promise<Email[]> {
+    const namesMessage = (ids: string[] | undefined) => (ids ?? []).some((id) => stripMessageIdBrackets(id) === messageId);
+    return this.data.emails
+      .filter((e) => !e.keywords.$draft && (namesMessage(e.inReplyTo) || namesMessage(e.references)))
+      .map((e) => structuredClone(e));
+  }
+
   // ── Compose / Send ────────────────────────────────────────────
 
   async resolveSendAccountId(_fromEmail?: string): Promise<string> {

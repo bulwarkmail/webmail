@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Tangentbordsgenvägar",
     "email_source": "E-postkälla",
     "draft_banner": "Det här meddelandet är ett utkast",
+    "own_response": {
+      "replied_on": "Du svarade på det här meddelandet {date}.",
+      "replied": "Du har svarat på det här meddelandet.",
+      "forwarded_on": "Du vidarebefordrade det här meddelandet {date}.",
+      "forwarded": "Du har vidarebefordrat det här meddelandet."
+    },
     "edit_draft": "Redigera",
     "copy_source": "Kopiera till urklipp",
     "source_loading": "Läser in källan",

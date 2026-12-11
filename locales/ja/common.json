@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "キーボードショートカット",
     "email_source": "メールソース",
     "draft_banner": "このメッセージは下書きです",
+    "own_response": {
+      "replied_on": "{date} にこのメッセージに返信しました。",
+      "replied": "このメッセージに返信しました。",
+      "forwarded_on": "{date} にこのメッセージを転送しました。",
+      "forwarded": "このメッセージを転送しました。"
+    },
     "edit_draft": "編集",
     "copy_source": "クリップボードにコピー",
     "source_loading": "ソースを読み込んでいます",

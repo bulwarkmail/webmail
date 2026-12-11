@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Keyboard shortcuts",
     "email_source": "Email source",
     "draft_banner": "This message is a draft",
+    "own_response": {
+      "replied_on": "You replied to this message on {date}.",
+      "replied": "You replied to this message.",
+      "forwarded_on": "You forwarded this message on {date}.",
+      "forwarded": "You forwarded this message."
+    },
     "edit_draft": "Edit",
     "copy_source": "Copy to clipboard",
     "source_loading": "Loading the source",

@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Kiirklahvid",
     "email_source": "Kirja lähtekood",
     "draft_banner": "See kiri on mustand",
+    "own_response": {
+      "replied_on": "Vastasid sellele kirjale {date}.",
+      "replied": "Vastasid sellele kirjale.",
+      "forwarded_on": "Edastasid selle kirja {date}.",
+      "forwarded": "Edastasid selle kirja."
+    },
     "edit_draft": "Muuda",
     "copy_source": "Kopeeri lõikelauale",
     "source_loading": "Lähteteksti laadimine",

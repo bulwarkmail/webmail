@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Sneltoetsen",
     "email_source": "E-mailbron",
     "draft_banner": "Dit bericht is een concept",
+    "own_response": {
+      "replied_on": "Je hebt dit bericht beantwoord op {date}.",
+      "replied": "Je hebt dit bericht beantwoord.",
+      "forwarded_on": "Je hebt dit bericht doorgestuurd op {date}.",
+      "forwarded": "Je hebt dit bericht doorgestuurd."
+    },
     "edit_draft": "Bewerken",
     "copy_source": "Kopiëren naar klembord",
     "source_loading": "Bron laden",

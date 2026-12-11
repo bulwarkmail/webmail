@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Klávesové zkratky",
     "email_source": "Zdrojový kód zprávy",
     "draft_banner": "Tato zpráva je koncept",
+    "own_response": {
+      "replied_on": "Na tuto zprávu jste odpověděli {date}.",
+      "replied": "Na tuto zprávu jste odpověděli.",
+      "forwarded_on": "Tuto zprávu jste přeposlali {date}.",
+      "forwarded": "Tuto zprávu jste přeposlali."
+    },
     "edit_draft": "Upravit",
     "copy_source": "Kopírovat do schránky",
     "source_loading": "Načítání zdroje",

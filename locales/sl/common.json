@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Bližnjice na tipkovnici",
     "email_source": "Izvorna koda sporočila",
     "draft_banner": "To sporočilo je osnutek",
+    "own_response": {
+      "replied_on": "Na to sporočilo ste odgovorili {date}.",
+      "replied": "Na to sporočilo ste odgovorili.",
+      "forwarded_on": "To sporočilo ste posredovali {date}.",
+      "forwarded": "To sporočilo ste posredovali."
+    },
     "edit_draft": "Uredi",
     "copy_source": "Kopiraj v odložišče",
     "source_loading": "Nalaganje izvorne kode",

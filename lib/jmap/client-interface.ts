@@ -464,6 +464,12 @@ export interface IJMAPClient {
   getThreads(threadIds: string[], accountId?: string): Promise<Thread[]>;
   /** `newest`: only that many of the thread's newest messages are fetched (Thread/get lists them oldest first). */
   getThreadEmails(threadId: string, accountId?: string, options?: { newest?: number }): Promise<Email[]>;
+  /**
+   * Messages, drafts left out, whose In-Reply-To or References header holds
+   * `messageId`: the candidates for the user's reply to or forward of it
+   * (lib/own-responses.ts). Only the properties findOwnResponseDates reads.
+   */
+  queryResponsesTo(messageId: string, accountId?: string): Promise<Email[]>;
 
   // ── Compose / Send ────────────────────────────────────────────
   createDraft(

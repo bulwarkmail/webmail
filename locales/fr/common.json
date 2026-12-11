@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Raccourcis clavier",
     "email_source": "Source de l'email",
     "draft_banner": "Ce message est un brouillon",
+    "own_response": {
+      "replied_on": "Vous avez répondu à ce message le {date}.",
+      "replied": "Vous avez répondu à ce message.",
+      "forwarded_on": "Vous avez transféré ce message le {date}.",
+      "forwarded": "Vous avez transféré ce message."
+    },
     "edit_draft": "Modifier",
     "copy_source": "Copier dans le presse-papiers",
     "source_loading": "Chargement de la source",

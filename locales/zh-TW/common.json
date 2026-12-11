@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "鍵盤快速鍵",
     "email_source": "郵件原始碼",
     "draft_banner": "這是一封草稿郵件",
+    "own_response": {
+      "replied_on": "您已於 {date} 回覆此郵件。",
+      "replied": "您已回覆此郵件。",
+      "forwarded_on": "您已於 {date} 轉寄此郵件。",
+      "forwarded": "您已轉寄此郵件。"
+    },
     "edit_draft": "編輯",
     "copy_source": "複製到剪貼簿",
     "source_loading": "正在載入原始碼",

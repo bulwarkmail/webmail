@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Klavye kısayolları",
     "email_source": "E-posta Kaynağı",
     "draft_banner": "Bu ileti bir taslaktır",
+    "own_response": {
+      "replied_on": "Bu iletiyi {date} tarihinde yanıtladınız.",
+      "replied": "Bu iletiyi yanıtladınız.",
+      "forwarded_on": "Bu iletiyi {date} tarihinde ilettiniz.",
+      "forwarded": "Bu iletiyi ilettiniz."
+    },
     "edit_draft": "Düzenle",
     "copy_source": "Panoya kopyala",
     "source_loading": "Kaynak yükleniyor",

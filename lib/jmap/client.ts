@@ -78,6 +78,13 @@ const TRUNCATED_BODY_REFETCH_MAX_BYTES = 8_000_000;
 // list-sized cap: a newsletter just over 256 kB came back truncated and was
 // fetched a second time. Larger bodies still take the refetch above.
 const OPEN_EMAIL_MAX_BODY_BYTES = 1_000_000;
+/**
+ * The newest messages read as possible answers to one message. References
+ * also brings the later messages of its conversation, from everyone; in a
+ * conversation longer than this an early answer can be left out, and the
+ * reader then says "You replied" without the date.
+ */
+const RESPONSE_CANDIDATES_LIMIT = 50;
 
 // Names of nodes created over WebDAV come back percent-encoded from
 // FileNode/get (see decodeFileNodeName / #869). Normalize at the boundary so
@@ -5551,6 +5558,34 @@ export class JMAPClient implements IJMAPClient {
       console.error('Failed to get thread emails:', error);
       return [];
     }
+  }
+
+  async queryResponsesTo(messageId: string, accountId?: string): Promise<Email[]> {
+    const targetAccountId = accountId || this.accountId;
+    // A header condition matches text in the header (RFC 8621 4.4.1), so
+    // findOwnResponseDates checks the parsed ids again.
+    const response = await this.request([
+      ["Email/query", {
+        accountId: targetAccountId,
+        filter: {
+          operator: "AND",
+          conditions: [
+            { operator: "OR", conditions: [{ header: ["In-Reply-To", messageId] }, { header: ["References", messageId] }] },
+            { notKeyword: "$draft" },
+          ],
+        },
+        sort: [{ property: "receivedAt", isAscending: false }],
+        limit: RESPONSE_CANDIDATES_LIMIT,
+      }, "0"],
+      ["Email/get", {
+        accountId: targetAccountId,
+        "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
+        properties: ["id", "from", "sentAt", "receivedAt", "subject", "inReplyTo", "references", "keywords"],
+      }, "1"],
+    ]);
+    const [name, result] = response.methodResponses?.[1] ?? [];
+    if (name !== "Email/get") throw new Error(`Email/query for the responses to ${messageId} failed: ${JSON.stringify(response.methodResponses?.[0]?.[1])}`);
+    return result.list ?? [];
   }
 
   async getIdentities(): Promise<Identity[]> {

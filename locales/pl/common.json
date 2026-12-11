@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Skróty klawiszowe",
     "email_source": "Źródło wiadomości",
     "draft_banner": "Ta wiadomość jest szkicem",
+    "own_response": {
+      "replied_on": "Odpowiedziano na tę wiadomość {date}.",
+      "replied": "Odpowiedziano na tę wiadomość.",
+      "forwarded_on": "Przekazano tę wiadomość dalej {date}.",
+      "forwarded": "Przekazano tę wiadomość dalej."
+    },
     "edit_draft": "Edytuj",
     "copy_source": "Kopiuj do schowka",
     "source_loading": "Wczytywanie źródła",

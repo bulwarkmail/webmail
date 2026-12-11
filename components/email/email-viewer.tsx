@@ -53,6 +53,7 @@ import { useMessageActionList, type MessageActionEntry, type MessageActionKey, t
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
+import { OwnResponseBanner } from "./own-response-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { openEmailPrintWindow, useCopyToAccount, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
@@ -6090,6 +6091,8 @@ export function EmailViewer({
             </div>
           </div>
         )}
+
+        <OwnResponseBanner email={email} blobSource={blobSource} />
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||

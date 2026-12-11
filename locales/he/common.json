@@ -494,6 +494,12 @@
     "keyboard_shortcuts": "קיצורי מקשים",
     "email_source": "מקור דוא\"ל",
     "draft_banner": "הודעה זו היא טיוטה",
+    "own_response": {
+      "replied_on": "השבת להודעה זו ב-{date}.",
+      "replied": "השבת להודעה זו.",
+      "forwarded_on": "העברת הודעה זו ב-{date}.",
+      "forwarded": "העברת הודעה זו."
+    },
     "edit_draft": "ערוך",
     "copy_source": "העתק ללוח",
     "source_loading": "טוען את המקור",
