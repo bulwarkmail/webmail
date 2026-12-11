@@ -455,17 +455,23 @@ export function generateDates(
   // a daily event from two years back) exhausts the budget before reaching
   // the visible range and silently renders nothing.
   let iterations = 0;
+  const firstDayOfWeek = rule.firstDayOfWeek || 'mo';
 
   while (iterations++ < maxIterations) {
     if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
-    if (until && current > until) break;
+    // Weekly candidates may precede the anchor within its week; the exact
+    // cut-off is applied per candidate below.
+    const untilFloor = rule.frequency === 'weekly' ? startOfRuleWeek(current, firstDayOfWeek) : current;
+    if (until && untilFloor > until) break;
     // Stop once no candidate in this or a later period can fall before
-    // rangeEnd. Monthly/yearly candidates may precede the period anchor
-    // within the same month/year, so floor the anchor before comparing.
+    // rangeEnd. Weekly/monthly/yearly candidates may precede the period anchor
+    // within the same week/month/year, so floor the anchor before comparing.
     if (rule.frequency === 'monthly') {
       if (new Date(current.getFullYear(), current.getMonth(), 1) >= rangeEnd) break;
     } else if (rule.frequency === 'yearly') {
       if (new Date(current.getFullYear(), 0, 1) >= rangeEnd) break;
+    } else if (rule.frequency === 'weekly') {
+      if (startOfRuleWeek(current, firstDayOfWeek) >= rangeEnd) break;
     } else if (current >= rangeEnd) {
       break;
     }
@@ -685,21 +691,28 @@ function expandWeekly(
   eventStart: Date,
 ): Date[] {
   const dates: Date[] = [];
-  const baseDay = periodStart.getDay();
+  const firstDayOfWeek = rule.firstDayOfWeek || 'mo';
+  const wkst = DAY_INDEX[firstDayOfWeek] ?? 1;
+  const weekStart = startOfRuleWeek(periodStart, firstDayOfWeek);
 
   const byDay = rule.byDay?.length ? rule.byDay : [{ day: INDEX_TO_DAY[eventStart.getDay()] }];
 
   for (const { day } of byDay) {
     const targetDay = DAY_INDEX[day];
     if (targetDay === undefined) continue;
-    let diff = targetDay - baseDay;
-    if (diff < 0) diff += 7;
-    const d = addDays(periodStart, diff);
+    const d = addDays(weekStart, (targetDay - wkst + 7) % 7);
     d.setHours(eventStart.getHours(), eventStart.getMinutes(), eventStart.getSeconds(), 0);
     dates.push(d);
   }
 
   return dates.sort((a, b) => a.getTime() - b.getTime());
+}
+
+// Local midnight starting the week containing `date`, per firstDayOfWeek (WKST).
+function startOfRuleWeek(date: Date, firstDayOfWeek: string): Date {
+  const wkst = DAY_INDEX[firstDayOfWeek] ?? 1;
+  const offset = (date.getDay() - wkst + 7) % 7;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - offset);
 }
 
 // ---------------------------------------------------------------------------

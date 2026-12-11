@@ -140,6 +140,68 @@ describe('expandRecurringEvents', () => {
         '2025-01-20T09:00:00',
       ]);
     });
+
+    // Weeks begin on firstDayOfWeek (default Monday), not on the start's weekday.
+    const everyOtherMoWe = rule({
+      '@type': 'RecurrenceRule',
+      frequency: 'weekly',
+      interval: 2,
+      byDay: [{ day: 'mo' }, { day: 'we' }],
+    });
+
+    it('puts a byDay before the start weekday in the same week (interval=2)', () => {
+      // Jan 8 is Wednesday; Jan 6 (its Monday) precedes the start; week of Jan 13 is skipped
+      const event = makeEvent({ start: '2025-01-08T09:00:00', recurrenceRules: [everyOtherMoWe] });
+      const result = expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00');
+      expect(starts(result)).toEqual([
+        '2025-01-08T09:00:00',
+        '2025-01-20T09:00:00',
+        '2025-01-22T09:00:00',
+      ]);
+    });
+
+    it.each([
+      ['mo', ['1997-08-05T09:00:00', '1997-08-10T09:00:00', '1997-08-19T09:00:00', '1997-08-24T09:00:00']],
+      ['su', ['1997-08-05T09:00:00', '1997-08-17T09:00:00', '1997-08-19T09:00:00', '1997-08-31T09:00:00']],
+    ])('honours firstDayOfWeek=%s (RFC 5545 WKST example)', (firstDayOfWeek, expected) => {
+      const event = makeEvent({
+        start: '1997-08-05T09:00:00',
+        recurrenceRules: [rule({
+          '@type': 'RecurrenceRule',
+          frequency: 'weekly',
+          interval: 2,
+          count: 4,
+          byDay: [{ day: 'tu' }, { day: 'su' }],
+          firstDayOfWeek: firstDayOfWeek as CalendarRecurrenceRule['firstDayOfWeek'],
+        })],
+      });
+      const result = expand(event, '1997-08-01T00:00:00', '1997-10-01T00:00:00');
+      expect(starts(result)).toEqual(expected);
+    });
+
+    it('finds a byDay earlier in the week when the range ends before the start weekday', () => {
+      // Range is Monday Jan 20 only; the period's Wednesday lies past rangeEnd
+      const event = makeEvent({ start: '2025-01-08T09:00:00', recurrenceRules: [everyOtherMoWe] });
+      const result = expand(event, '2025-01-20T00:00:00', '2025-01-21T00:00:00');
+      expect(starts(result)).toEqual(['2025-01-20T09:00:00']);
+      expect(seriesOccursAt('2025-01-08T09:00:00', [everyOtherMoWe], '2025-01-20T09:00:00')).toBe(true);
+      expect(seriesOccursAt('2025-01-08T09:00:00', [everyOtherMoWe], '2025-01-13T09:00:00')).toBe(false);
+    });
+
+    it('keeps a byDay earlier in the week than the start up to until', () => {
+      // Next anchor (Wed Jan 15 09:00) is past until, but its Monday Jan 13 is not
+      const event = makeEvent({
+        start: '2025-01-08T09:00:00',
+        recurrenceRules: [rule({
+          '@type': 'RecurrenceRule',
+          frequency: 'weekly',
+          byDay: [{ day: 'mo' }, { day: 'we' }],
+          until: '2025-01-15T08:59:59',
+        })],
+      });
+      const result = expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00');
+      expect(starts(result)).toEqual(['2025-01-08T09:00:00', '2025-01-13T09:00:00']);
+    });
   });
 
   // -----------------------------------------------------------------------
