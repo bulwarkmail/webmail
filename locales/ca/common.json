@@ -3317,6 +3317,10 @@
       "recipients_placeholder": "correu@exemple.com",
       "identity": "Envia com a",
       "default_identity": "Identitat predeterminada",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Preferit",
       "cancel": "Cancel·la",
       "create": "Crea",
@@ -3331,7 +3335,8 @@
       "import": "Importa",
       "validation": {
         "empty": "El nom de la plantilla és obligatori",
-        "too_long": "El nom de la plantilla ha de tenir com a màxim 200 caràcters"
+        "too_long": "El nom de la plantilla ha de tenir com a màxim 200 caràcters",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

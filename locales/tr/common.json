@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Gönderen Olarak",
       "default_identity": "Varsayılan kimlik",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favori",
       "cancel": "İptal",
       "create": "Oluştur",
@@ -3324,7 +3328,8 @@
       "import": "İçe Aktar",
       "validation": {
         "empty": "Şablon adı gerekli",
-        "too_long": "Şablon adı en fazla 200 karakter olmalıdır"
+        "too_long": "Şablon adı en fazla 200 karakter olmalıdır",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Надіслати як",
       "default_identity": "Ідентифікація за замовчуванням",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "улюблений",
       "cancel": "Скасувати",
       "create": "Створити",
@@ -3324,7 +3328,8 @@
       "import": "Імпорт",
       "validation": {
         "empty": "Потрібно вказати назву шаблону",
-        "too_long": "Назва шаблону має містити не більше 200 символів"
+        "too_long": "Назва шаблону має містити не більше 200 символів",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

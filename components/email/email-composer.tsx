@@ -3011,11 +3011,16 @@ export function EmailComposer({
 
     if (template.identityId) {
       setSelectedIdentityId(template.identityId);
+    } else if (template.sender?.email) {
+      // A shared template names an address, not an identity id: resolve it
+      // against this member's own identities.
+      const senderId = findComposeIdentityId(identities, template.sender.email);
+      if (senderId) setSelectedIdentityId(senderId);
     }
 
     setShowTemplatePicker(false);
     notifyTemplateApplied(template);
-  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload]);
+  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, identities]);
 
   useEffect(() => {
     const handleTemplateKey = (e: KeyboardEvent) => {

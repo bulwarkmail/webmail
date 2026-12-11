@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Invia come",
       "default_identity": "Identità predefinita",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Preferito",
       "cancel": "Annulla",
       "create": "Crea",
@@ -3324,7 +3328,8 @@
       "import": "Importa",
       "validation": {
         "empty": "Il nome del modello è obbligatorio",
-        "too_long": "Il nome del modello non deve superare i 200 caratteri"
+        "too_long": "Il nome del modello non deve superare i 200 caratteri",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

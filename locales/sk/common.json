@@ -3317,6 +3317,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odoslať ako",
       "default_identity": "Predvolená identita",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Obľúbené",
       "cancel": "Zrušiť",
       "create": "Vytvoriť",
@@ -3331,7 +3335,8 @@
       "import": "Importovať",
       "validation": {
         "empty": "Názov šablóny je povinný",
-        "too_long": "Názov šablóny môže mať maximálne 200 znakov"
+        "too_long": "Názov šablóny môže mať maximálne 200 znakov",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

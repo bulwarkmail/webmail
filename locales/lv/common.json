@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "lietotajs@example.com",
       "identity": "Sūtīt kā",
       "default_identity": "Noklusējuma identitāte",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Izlase",
       "cancel": "Atcelt",
       "create": "Izveidot",
@@ -3324,7 +3328,8 @@
       "import": "Importēt",
       "validation": {
         "empty": "Veidnes nosaukums ir obligāts",
-        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes"
+        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

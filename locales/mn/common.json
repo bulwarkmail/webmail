@@ -3317,6 +3317,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send as",
       "default_identity": "Өгөгдмөл таниулбар",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Дуртай",
       "cancel": "Цуцлах",
       "create": "Үүсгэх",
@@ -3331,7 +3335,8 @@
       "import": "Импорт",
       "validation": {
         "empty": "Загварын нэр шаардлагатай",
-        "too_long": "Загварын нэр 200 ба түүнээс бага тэмдэгт байх ёстой"
+        "too_long": "Загварын нэр 200 ба түүнээс бага тэмдэгт байх ёстой",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

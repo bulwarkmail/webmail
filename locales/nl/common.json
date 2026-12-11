@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Verzenden als",
       "default_identity": "Standaard identiteit",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favoriet",
       "cancel": "Annuleren",
       "create": "Aanmaken",
@@ -3324,7 +3328,8 @@
       "import": "Importeren",
       "validation": {
         "empty": "Sjabloonnaam is verplicht",
-        "too_long": "Sjabloonnaam mag maximaal 200 tekens zijn"
+        "too_long": "Sjabloonnaam mag maximaal 200 tekens zijn",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

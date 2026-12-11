@@ -19,6 +19,7 @@ export function orgLibraryTemplates(policy: Pick<SettingsPolicy, 'organisation'>
     ...template,
     defaultRecipients: undefined,
     identityId: undefined,
+    sender: undefined,
     isFavorite: false,
     createdAt: '',
     updatedAt: '',

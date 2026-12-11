@@ -3310,6 +3310,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "보내는 사람",
       "default_identity": "기본 보내는 사람",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "즐겨찾기",
       "cancel": "취소",
       "create": "만들기",
@@ -3324,7 +3328,8 @@
       "import": "가져오기",
       "validation": {
         "empty": "템플릿 이름이 필요해요",
-        "too_long": "템플릿 이름은 200자 이하여야 해요"
+        "too_long": "템플릿 이름은 200자 이하여야 해요",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

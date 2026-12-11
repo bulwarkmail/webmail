@@ -3329,6 +3329,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Gửi dưới dạng",
       "default_identity": "Danh tính mặc định",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Yêu thích",
       "cancel": "Hủy",
       "create": "Tạo",
@@ -3343,7 +3347,8 @@
       "import": "Nhập",
       "validation": {
         "empty": "Tên mẫu là bắt buộc",
-        "too_long": "Tên mẫu phải có 200 ký tự trở xuống"
+        "too_long": "Tên mẫu phải có 200 ký tự trở xuống",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
