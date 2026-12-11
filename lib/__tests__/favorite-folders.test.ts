@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_FAVORITE_FOLDERS,
+  MAX_FAVORITE_NAME_LENGTH,
   favoriteFolderIds,
+  favoriteFolderName,
+  renameFavoriteFolder,
+  sanitizeFavoriteFolderNames,
   sanitizeFavoriteFolders,
   swapFavoriteFolders,
   toggleFavoriteFolder,
@@ -41,5 +45,49 @@ describe('favourite folders', () => {
       'b@h': 'x',
       'c@h': [],
     })).toEqual({ 'a@h': ['x', 'y'] });
+  });
+});
+
+describe('favourite folder names', () => {
+  const login = 'user@mail.example';
+
+  it('shows the folder name until the favourite gets its own', () => {
+    expect(favoriteFolderName({}, login, 'inbox-1')).toBeUndefined();
+    expect(favoriteFolderName(undefined, login, 'inbox-1')).toBeUndefined();
+    expect(favoriteFolderName({ [login]: { 'inbox-1': 'Info' } }, null, 'inbox-1')).toBeUndefined();
+    expect(favoriteFolderName({ [login]: { 'inbox-1': 'Info' } }, login, 'inbox-1')).toBe('Info');
+  });
+
+  it('renames, trims and cuts long names', () => {
+    const named = renameFavoriteFolder({}, login, 'inbox-1', '  Info  ');
+    expect(named).toEqual({ [login]: { 'inbox-1': 'Info' } });
+    const long = renameFavoriteFolder({}, login, 'inbox-1', 'x'.repeat(200));
+    expect(long[login]['inbox-1']).toHaveLength(MAX_FAVORITE_NAME_LENGTH);
+  });
+
+  it('an empty name gives the folder name back and drops empty logins', () => {
+    const named = renameFavoriteFolder({}, login, 'inbox-1', 'Info');
+    expect(renameFavoriteFolder(named, login, 'inbox-1', '   ')).toEqual({});
+    const two = renameFavoriteFolder(named, login, 'sent-1', 'Out');
+    expect(renameFavoriteFolder(two, login, 'inbox-1', '')).toEqual({ [login]: { 'sent-1': 'Out' } });
+  });
+
+  it('keeps other logins apart and does not change the map it was given', () => {
+    const named = { [login]: { 'inbox-1': 'Info' } };
+    const other = renameFavoriteFolder(named, 'other@mail.example', 'inbox-1', 'Work');
+    expect(other).toEqual({ [login]: { 'inbox-1': 'Info' }, 'other@mail.example': { 'inbox-1': 'Work' } });
+    expect(named).toEqual({ [login]: { 'inbox-1': 'Info' } });
+  });
+
+  it('sanitizes what came from sync, an import or storage', () => {
+    expect(sanitizeFavoriteFolderNames(null)).toEqual({});
+    expect(sanitizeFavoriteFolderNames([])).toEqual({});
+    expect(sanitizeFavoriteFolderNames({
+      [login]: { 'inbox-1': ' Info ', 'empty': '  ', 'num': 5, '': 'x' },
+      broken: ['inbox-1'],
+      ['x'.repeat(400)]: { a: 'b' },
+    })).toEqual({ [login]: { 'inbox-1': 'Info' } });
+    const many = Object.fromEntries(Array.from({ length: MAX_FAVORITE_FOLDERS + 10 }, (_, i) => [`id-${i}`, `n${i}`]));
+    expect(Object.keys(sanitizeFavoriteFolderNames({ [login]: many })[login])).toHaveLength(MAX_FAVORITE_FOLDERS);
   });
 });

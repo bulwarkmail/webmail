@@ -68,7 +68,9 @@ import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
-import { favoriteFolderIds, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
+import { favoriteFolderIds, favoriteFolderName, renameFavoriteFolder, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
+import { usePromptDialog } from "@/hooks/use-prompt-dialog";
+import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { MAILBOX_DRAG_MIME } from "@/components/pro/pro-shell-drop";
 import { useTagDrop } from "@/hooks/use-tag-drop";
 import { sidebarFolded, useUIStore } from "@/stores/ui-store";
@@ -1958,6 +1960,8 @@ function SidebarImpl({
   }), [crossAccountActive, restoringAccounts, accounts, unifiedScope]);
   const t = useTranslations('sidebar');
   const tP2 = useTranslations('mail_p2_folders');
+  const tMenu = useTranslations('mailbox_context_menu');
+  const { dialogProps: favoritePromptProps, prompt: promptFavoriteName } = usePromptDialog();
 
   // A pick in the tree "All folders" opened folds it away again. The names
   // a hover shows stay until the pointer leaves: folding them under the
@@ -2085,6 +2089,7 @@ function SidebarImpl({
   // Favourite folders of the active login, own and shared, at any depth
   // (#1965). One whose folder is gone stays stored but isn't listed.
   const favoriteFolders = useSettingsStore(s => s.favoriteFolders);
+  const favoriteFolderNames = useSettingsStore(s => s.favoriteFolderNames);
   const nodesById = useMemo(() => {
     const byId = new Map<string, MailboxNode>();
     const walk = (nodes: MailboxNode[]) => nodes.forEach((n) => { byId.set(n.id, n); walk(n.children); });
@@ -2778,8 +2783,13 @@ function SidebarImpl({
   const favoriteActions = activeAccountId ? {
     has: (mailboxId: string) => favoriteFolderIds(favoriteFolders, activeAccountId).includes(mailboxId),
     toggle: (mailboxId: string) => {
-      const { favoriteFolders: current, updateSetting } = useSettingsStore.getState();
+      const { favoriteFolders: current, favoriteFolderNames: names, updateSetting } = useSettingsStore.getState();
+      const wasFavorite = favoriteFolderIds(current, activeAccountId).includes(mailboxId);
       updateSetting('favoriteFolders', toggleFavoriteFolder(current, activeAccountId, mailboxId));
+      // A favourite taken out forgets its own name: added again, it starts with the folder's.
+      if (wasFavorite && favoriteFolderName(names, activeAccountId, mailboxId)) {
+        updateSetting('favoriteFolderNames', renameFavoriteFolder(names, activeAccountId, mailboxId, ''));
+      }
     },
     canMove: (mailboxId: string, direction: 'up' | 'down') => !!favoriteNeighbour(mailboxId, direction),
     move: (mailboxId: string, direction: 'up' | 'down') => {
@@ -2788,16 +2798,39 @@ function SidebarImpl({
       const { favoriteFolders: current, updateSetting } = useSettingsStore.getState();
       updateSetting('favoriteFolders', swapFavoriteFolders(current, activeAccountId, mailboxId, other));
     },
+    rename: async (mailboxId: string) => {
+      const node = favoriteNodes.find((n) => n.id === mailboxId);
+      if (!node) return;
+      const folderName = folderLabel(node);
+      const name = await promptFavoriteName({
+        title: tMenu('rename_favorite'),
+        message: tMenu('prompt_rename_favorite'),
+        placeholder: folderName,
+        defaultValue: favoriteFolderName(favoriteFolderNames, activeAccountId, mailboxId) ?? folderName,
+        confirmText: tMenu('rename_confirm'),
+      });
+      if (name === null) return;
+      const { favoriteFolderNames: current, updateSetting } = useSettingsStore.getState();
+      // Its own name again, or nothing: the favourite shows the folder's name.
+      updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, mailboxId, name.trim() === folderName ? '' : name));
+    },
+    hasOwnName: (mailboxId: string) => !!favoriteFolderName(favoriteFolderNames, activeAccountId, mailboxId),
+    resetName: (mailboxId: string) => {
+      const { favoriteFolderNames: current, updateSetting } = useSettingsStore.getState();
+      updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, mailboxId, ''));
+    },
   } : undefined;
   const handleFavoriteContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
     const mailbox = mailboxes.find(mb => mb.id === node.id);
     if (!mailbox) return;
     openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite: true });
   };
-  const favoriteLabel = (node: MailboxNode) => {
+  /** The folder's own label for its shortcut: its name, and the account for a shared one. */
+  function folderLabel(node: MailboxNode) {
     const name = localizeMailboxName(node.role, node.name, (k) => t(`mailboxes.${k}`));
     return node.isShared && node.accountName ? `${name} · ${node.accountName}` : name;
-  };
+  }
+  const favoriteLabel = (node: MailboxNode) => favoriteFolderName(favoriteFolderNames, activeAccountId, node.id) ?? folderLabel(node);
 
   const [sharedDragId, setSharedDragId] = useState<string | null>(null);
   const [sharedDragOverId, setSharedDragOverId] = useState<string | null>(null);
@@ -3383,6 +3416,7 @@ function SidebarImpl({
         notifications={notificationActions}
         favorites={favoriteActions}
       />
+      <PromptDialog {...favoritePromptProps} />
     </div>
   );
 }

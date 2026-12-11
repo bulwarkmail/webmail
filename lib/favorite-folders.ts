@@ -53,3 +53,62 @@ export function sanitizeFavoriteFolders(value: unknown): FavoriteFolders {
   }
   return out;
 }
+
+/**
+ * Own names for favourites: a shorter label for the shortcut, say "Info" for
+ * "Inbox · info@example.com". Kept per login and folder id, next to the list;
+ * the folder itself keeps its name everywhere else.
+ */
+export type FavoriteFolderNames = Record<string, Record<string, string>>;
+
+/** A label for a sidebar row, not a folder name: cut, not refused. */
+export const MAX_FAVORITE_NAME_LENGTH = 80;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** The favourite's own name, or undefined when it shows the folder's. */
+export function favoriteFolderName(
+  map: FavoriteFolderNames | undefined,
+  loginId: string | null | undefined,
+  mailboxId: string,
+): string | undefined {
+  if (!loginId || !map) return undefined;
+  const name = map[loginId]?.[mailboxId];
+  return typeof name === 'string' && name.length > 0 ? name : undefined;
+}
+
+/** Gives the favourite its own name; an empty name gives it back the folder's. */
+export function renameFavoriteFolder(
+  map: FavoriteFolderNames,
+  loginId: string,
+  mailboxId: string,
+  name: string,
+): FavoriteFolderNames {
+  const clean = name.trim().slice(0, MAX_FAVORITE_NAME_LENGTH);
+  const names = { ...(map[loginId] ?? {}) };
+  if (clean) names[mailboxId] = clean;
+  else delete names[mailboxId];
+  const next = { ...map };
+  if (Object.keys(names).length > 0) next[loginId] = names;
+  else delete next[loginId];
+  return next;
+}
+
+/** What came from sync, an import or storage, as a map of short names. */
+export function sanitizeFavoriteFolderNames(value: unknown): FavoriteFolderNames {
+  const out: FavoriteFolderNames = {};
+  if (!isPlainObject(value)) return out;
+  for (const [loginId, names] of Object.entries(value)) {
+    if (loginId === '__proto__' || loginId.length > 320 || !isPlainObject(names)) continue;
+    const clean: Record<string, string> = {};
+    for (const [mailboxId, name] of Object.entries(names).slice(0, MAX_FAVORITE_FOLDERS)) {
+      if (mailboxId === '__proto__' || mailboxId.length === 0 || mailboxId.length > 256 || typeof name !== 'string') continue;
+      const label = name.trim().slice(0, MAX_FAVORITE_NAME_LENGTH);
+      if (label) clean[mailboxId] = label;
+    }
+    if (Object.keys(clean).length > 0) out[loginId] = clean;
+  }
+  return out;
+}
