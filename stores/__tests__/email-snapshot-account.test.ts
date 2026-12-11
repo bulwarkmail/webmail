@@ -169,6 +169,7 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
     useSettingsStore.setState({ emailsPerPage: 2 });
     const client = {
       getAccountId: () => 'acc',
+      hasClientFeature: (feature: string) => feature === 'emailChanges',
       getEmailChanges: vi.fn(async () => ({ oldState: 's1', newState: 's1', hasMoreChanges: false, created: [], updated: [], destroyed: [], updatedProperties: null })),
       getEmails: vi.fn(async () => ({ emails: rows, hasMore: true, total: 10853, state: 's1' })),
       getThreadEmailCounts: vi.fn(async () => ({})),

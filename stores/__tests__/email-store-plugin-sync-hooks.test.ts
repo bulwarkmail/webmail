@@ -47,6 +47,7 @@ beforeEach(() => {
   clearAllHooks();
   client = {
     getAccountId: () => 'me',
+    hasClientFeature: (feature: string) => feature === 'emailChanges',
     getEmailChanges: vi.fn().mockResolvedValue({
       oldState: 's0', newState: 's1', hasMoreChanges: false,
       created: ['arrived', 'draft', 'sent'], updated: ['movedIn'], destroyed: [], updatedProperties: null,

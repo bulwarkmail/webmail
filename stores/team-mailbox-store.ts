@@ -320,7 +320,7 @@ export async function applyChanges(key: string): Promise<void> {
   const current = team(key);
   if (!runtime || !current) return;
   const { client } = runtime;
-  if (!client.getEmailChanges || !client.getTeamNotes) return;
+  if (!client.hasClientFeature('emailChanges') || !client.getTeamNotes) return;
   const { accountId } = current.ref;
   if (!runtime.baseline) return reloadIndexQuietly(key);
   const created: string[] = [];

@@ -47,7 +47,7 @@ function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<Em
   const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
   if (folderListFilter(mailbox, s)) return null;
   const effectiveClient = resolveActionClient(client);
-  if (!effectiveClient.getEmailChanges) return null;
+  if (!effectiveClient.hasClientFeature('emailChanges')) return null;
   return { sync, mailboxes, mailbox, effectiveClient };
 }
 
@@ -98,7 +98,7 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   if (newState !== null && sync.state === newState) return true;
 
   const accountArg = mailbox?.isShared ? mailbox.accountId : undefined;
-  const delta = await effectiveClient.getEmailChanges!(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
+  const delta = await effectiveClient.getEmailChanges(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
   if (!isCurrentView()) return true;
   if (!delta || delta.hasMoreChanges) return false;
 
@@ -184,7 +184,7 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
     const since = newMailBaselines.get(accountId) ?? seedState;
     // Nobody listens: keep the baseline current so a plugin that starts
     // listening later is not handed old mail.
-    if (emailHooks.onNewEmailReceived.size === 0 || !client.getEmailChanges || !since) {
+    if (emailHooks.onNewEmailReceived.size === 0 || !client.hasClientFeature('emailChanges') || !since) {
       newMailBaselines.set(accountId, pushedState);
       return;
     }

@@ -302,7 +302,7 @@ describe('the summary', () => {
   describe('with a login', () => {
     const row = { id: 'e1', threadId: 't1', subject: 'Lunch?', from: [{ name: 'Alice', email: 'a@example.org' }] };
     const getEmails = vi.fn(async () => ({ emails: [row], hasMore: false, total: 1 }));
-    const fake = { getAccountId: () => 'acc', getEmails, queryCalendarEvents: vi.fn(async () => []) };
+    const fake = { getAccountId: () => 'acc', hasClientFeature: () => false, getEmails, queryCalendarEvents: vi.fn(async () => []) };
 
     beforeEach(async () => {
       getEmails.mockClear();

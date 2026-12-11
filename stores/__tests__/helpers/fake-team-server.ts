@@ -159,6 +159,7 @@ export class FakeTeamServer {
         server.calls.push('destroyTeamNote');
         server.removeNote(id);
       },
+      hasClientFeature: (feature: string) => feature === 'emailChanges',
       getEmailChanges: async (since: string) => {
         const from = Number(since.slice(1));
         const entries = server.journal.slice(from);
