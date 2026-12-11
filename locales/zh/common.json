@@ -62,10 +62,10 @@
     "demo_tagline": "体验功能完整的邮件客户端，无需账号。",
     "demo_no_signup": "无需注册，直接使用示例数据体验",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "打开 Bulwark 移动应用？",
+      "description": "这个登录页面是由本设备上的一个应用打开的。{username} 的登录将交给注册了 Bulwark 链接的应用。只有从 Bulwark 移动应用发起时才继续。",
+      "confirm": "交给应用",
+      "cancel": "留在网页邮箱"
     },
     "web_app": {
       "entry_title": "输入浏览器中显示的代码",
@@ -235,9 +235,9 @@
     "unified_all_unread": "全部未读",
     "unified_all_starred": "全部加星标",
     "unified_all_mail": "全部邮件",
-    "remove_account": "Remove account",
+    "remove_account": "移除账户",
     "remove_account_title": "移除账户？",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "要从此设备移除 {account} 吗？之后可以再添加回来。",
     "labels": "标签",
     "create_label": "新建标签",
     "mv_tasks": "任务",
@@ -546,7 +546,7 @@
     "forward": "转发",
     "delete": "删除",
     "archive": "归档",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "找不到归档文件夹，无法归档邮件",
     "star": "加星标",
     "unstar": "取消星标",
     "mark_unread": "标记为未读",
@@ -1094,8 +1094,8 @@
     "send": "发送",
     "cancel": "取消",
     "attach": "附件",
-    "attach_photos": "Photos & Videos",
-    "attach_files": "Files",
+    "attach_photos": "照片和视频",
+    "attach_files": "文件",
     "attach_from_files": "从文件添加附件",
     "files_picker": {
       "attach": "{count, plural, =0 {添加附件} other {添加 # 个文件}}",
@@ -1800,8 +1800,8 @@
         "label": "统一邮箱",
         "description": "显示当前账户及其共享文件夹的合并文件夹（收件箱、已发送等）。只有在有内容可合并时才会显示此部分：开启跨所有账户合并且连接了多个账户、在下方包含群组收件箱，或开启全部邮件、未读或加星标。这三项是单独的选项，需由管理员开启后才会出现。",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "跨所有账户",
+          "description": "把所有已连接账户的邮件合并到统一邮箱，而不只限于当前账户。"
         },
         "include_group": {
           "label": "包含群组收件箱",
@@ -1813,8 +1813,8 @@
       "all_mail": {
         "folders_label": "Folders in All Mail",
         "folders_description": "Choose which folders are merged into the All Mail view.",
-        "account_hint": "Applies to {account}.",
-        "no_folders": "No folders available."
+        "account_hint": "适用于 {account}。",
+        "no_folders": "没有可用的文件夹。"
       },
       "colorful_sidebar_icons": {
         "label": "彩色侧边栏图标",
@@ -1822,7 +1822,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "用第一个标签的颜色给每行邮件上色。关闭后行保持原样，标签圆点和标签块仍显示颜色。"
       },
       "show_folder_total_count": {
         "label": "显示邮件总数",
@@ -1945,16 +1945,16 @@
         "relax": "放松"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
+          "title": "所有账户",
+          "description": "一次为多个账户打开或关闭推送。一个浏览器订阅即可服务所有账户。",
+          "select_all": "选择所有已连接的账户",
+          "state_on": "通知已开启",
+          "state_off": "通知已关闭",
+          "enable_selected": "为所选账户开启",
+          "disable_selected": "为所选账户关闭",
+          "result_enabled": "已为 {count} 个账户开启通知。",
+          "result_partial": "已为 {enabled} 个账户开启；{failed} 个无法开启。",
+          "result_disabled": "已为 {count} 个账户关闭通知。"
         },
       "sound_selection": {
         "title": "声音",
@@ -1969,8 +1969,8 @@
         "enabled_desc": "新邮件到达时显示通知",
         "sound": "新邮件提示音",
         "sound_desc": "新邮件到达时播放音频提醒",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "仅收件箱",
+        "inbox_only_desc": "只在邮件进入收件箱时通知；被过滤器放进其他文件夹的邮件不通知"
       },
       "calendar": {
         "title": "日历通知",
@@ -1997,7 +1997,7 @@
         "status_busy": "工作中…",
         "status_inactive": "在此设备上未启用",
         "status_unsupported": "此浏览器不支持 Web Push",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Bulwark Lite 不支持网页推送，需要 Bulwark 服务器。",
         "status_demo": "演示版不提供后台通知。",
         "title": "{appName} 关闭时的通知",
         "devices_title": "已注册的设备",
@@ -2046,12 +2046,12 @@
         "preview_older": "更早："
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
-        "auto": "Automatic",
+        "label": "日期格式地区",
+        "description": "数字日期的排列顺序（日、月、年）",
+        "auto": "自动",
         "iso": "ISO 8601",
-        "dmy": "Day/Month/Year",
-        "mdy": "Month/Day/Year"
+        "dmy": "日/月/年",
+        "mdy": "月/日/年"
       },
       "time_format": {
         "label": "时间格式",
@@ -2066,10 +2066,10 @@
         "monday": "周一"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
-        "preview_now": "Now:"
+        "label": "时区",
+        "description": "按这个时区显示邮件和日历时间，而不是浏览器报告的时区",
+        "auto": "自动（{zone}）",
+        "preview_now": "现在："
       }
     },
     "email_behavior": {
@@ -2243,7 +2243,7 @@
       "sub_address_delimiter": {
         "label": "子地址分隔符",
         "description": "用于分隔用户名和子地址标签的字符。请选择与您的邮件服务器一致的分隔符（例如 user{delimiter}tag@domain.com）。",
-        "option": "{delimiter}  (user{delimiter}tag@domain.com)",
+        "option": "{delimiter}（user{delimiter}tag@domain.com）",
         "custom": "自定义…",
         "custom_input_label": "自定义分隔字符"
       },
@@ -2337,7 +2337,7 @@
         "keywords_label": "触发关键词",
         "keywords_description": "在消息中发现时触发提醒的词语或短语",
         "add_placeholder": "添加关键词...",
-        "add": "Add",
+        "add": "添加",
         "remove": "删除"
       },
       "empty_subject_warning": {
@@ -2472,42 +2472,42 @@
         "add": "添加账户"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
-        "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "title": "账户列表备份",
+        "description": "把此浏览器里的账户列表保存到服务器上，用只有您知道的密码加密，可以在其他设备上恢复。不保存邮箱密码：恢复后的账户需要您逐个登录。",
+        "description_passwords": "把此浏览器里的账户列表保存到服务器上，用只有您知道的密码加密，可以在其他设备上恢复。可以包含邮箱密码，这样恢复后的账户会自动登录。",
+        "status_none": "{account} 没有保存的列表。",
+        "status_saved": "{account} 已保存了一份列表。",
+        "save": "保存列表",
+        "restore": "恢复列表",
+        "delete": "删除已保存的列表",
+        "cancel": "取消",
+        "delete_confirm": "要从服务器删除已保存的账户列表吗？",
         "delete_message": "其他设备将无法再从中恢复账户。",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
-        "prompt_done": "Done",
+        "password": "备份密码",
+        "password_hint": "至少 10 个字符。密码无法找回：忘记后请用新密码重新保存列表。",
+        "restore_hint": "保存列表时设置的密码。",
+        "confirm": "确认密码",
+        "include_passwords": "包含邮箱密码",
+        "include_passwords_hint": "在这里用密码登录的账户恢复后会自动登录。知道备份密码的人能进入列表里的每个邮箱。",
+        "saved": "列表已保存（{count, plural, other {# 个账户}}）。",
+        "restored": "新增账户：{added}。已有并已更新的账户：{updated}。请从账户列表逐个打开新账户登录。",
+        "restored_signed_in": "新增账户：{added}。已有并已更新的账户：{updated}。",
+        "skipped": "{count, plural, other {# 个账户}}未添加：已达到账户数量上限。",
+        "saved_passwords": "已为 {count, plural, other {# 个账户}}包含密码。",
+        "signed_in": "已用保存的密码登录 {count, plural, other {# 个账户}}。",
+        "sign_in_failed": "{count, plural, other {# 个保存的密码}}被拒绝：请从账户列表登录这些账户。",
+        "deleted": "已删除保存的列表。",
+        "prompt_title": "恢复您的其他账户？",
+        "prompt_description": "{account} 保存了一份账户列表。输入备份密码把它们添加到此浏览器，或稍后在设置里操作。",
+        "prompt_not_now": "以后再说",
+        "prompt_done": "完成",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "两次输入的密码不一致。",
+          "password_length": "至少使用 10 个字符。",
+          "unlock_failed": "密码错误，或者这份列表属于另一个账户。",
+          "owner_signin_required": "请重新登录此账户后再试。",
+          "https_required": "需要安全的（HTTPS）连接。",
+          "storage_failed": "服务器无法读取或保存列表，请稍后再试。"
         }
       },
       "shared_accounts": {
@@ -2828,8 +2828,8 @@
       "role_trash": "已删除",
       "role_junk": "垃圾邮件",
       "role_archive": "归档",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
+      "role_scheduled": "定时发送",
+      "role_snoozed": "已延后",
       "role_none": "无",
       "create_folder": "创建文件夹",
       "create_subfolder": "新建子文件夹",
@@ -2935,9 +2935,9 @@
         "button": "查看快捷方式"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "刷新缓存数据",
         "description": "从服务器重新加载联系人、日历和文件夹。你将保持登录。",
-        "button": "Refresh",
+        "button": "刷新",
         "confirm_title": "刷新缓存数据?"
       },
       "reset_settings": {
@@ -4659,18 +4659,18 @@
       "calendar_uri": "日历 URL",
       "scheduling_uri": "调度 URL",
       "freebusy_uri": "空闲/忙碌 URL",
-      "section_contact": "Contact details",
-      "section_work": "Work",
-      "section_personal": "Personal",
-      "email_default_label": "Email",
-      "phone_default_label": "Phone",
-      "address_default_label": "Address",
-      "online_service_default_label": "Online",
-      "organization_label": "Organization",
-      "title_label": "Title",
-      "role_label": "Role",
-      "language_label": "Language",
-      "related_default_label": "Related",
+      "section_contact": "联系方式",
+      "section_work": "工作",
+      "section_personal": "个人",
+      "email_default_label": "邮箱",
+      "phone_default_label": "电话",
+      "address_default_label": "地址",
+      "online_service_default_label": "在线",
+      "organization_label": "单位",
+      "title_label": "职位",
+      "role_label": "角色",
+      "language_label": "语言",
+      "related_default_label": "相关",
       "related_unknown": "未知联系人",
       "related_remove": "从相关联系人中移除",
       "more_actions": "更多操作",
@@ -4680,13 +4680,13 @@
     "activity": {
       "recent_emails": "Recent Emails",
       "upcoming_events": "Upcoming Events",
-      "no_emails": "No recent emails",
-      "no_events": "No upcoming events",
-      "no_subject": "(No subject)",
-      "no_title": "(No title)",
+      "no_emails": "最近没有邮件",
+      "no_events": "没有即将到来的日程",
+      "no_subject": "（无主题）",
+      "no_title": "（无标题）",
       "load_failed": "Failed to load",
-      "unknown_sender": "Unknown sender",
-      "all_day": "All day"
+      "unknown_sender": "未知发件人",
+      "all_day": "全天"
     },
     "form": {
       "create_title": "新联系人",
@@ -4820,10 +4820,10 @@
       "no_members": "该群组中没有成员",
       "member_count": "{count, plural, =0 {无成员} one {1 位成员} other {# 位成员}}",
       "send_email": "发送邮件",
-      "send_email_to": "To",
-      "send_email_cc": "Cc",
-      "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "send_email_to": "收件人",
+      "send_email_cc": "抄送",
+      "send_email_bcc": "密送",
+      "no_member_emails": "这个群组里没有带邮箱地址的成员。"
     },
     "import": {
       "title": "导入联系人",
@@ -5886,10 +5886,10 @@
     "duplicate": "创建副本",
     "duplicate_success": "复制成功",
     "duplicate_error": "复制失败",
-    "share": "Share",
-    "shared": "Shared",
-    "shared_with_me": "Shared with me",
-    "shared_by": "Shared by {name}",
+    "share": "共享",
+    "shared": "已共享",
+    "shared_with_me": "与我共享",
+    "shared_by": "{name} 共享的",
     "shared_files_from": "来自 {name} 的文件",
     "create_file_success": "文件已创建",
     "create_file_error": "创建文件失败",
@@ -7393,7 +7393,7 @@
     "account_error": "无法搜索 {account}",
     "recent_searches": "最近搜索",
     "recurring": "重复",
-    "no_subject": "(no subject)",
+    "no_subject": "（无主题）",
     "empty_hint": "在所有账户中搜索邮件、联系人、日程和文件。可尝试 from:、subject:、has:attachment、after:2026-01-01。",
     "flat_by_date": "按日期平铺",
     "grouped": "分组",
