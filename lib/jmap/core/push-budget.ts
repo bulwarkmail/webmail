@@ -1,5 +1,5 @@
 /**
- * Per-tab push stream budget (#702). Every logged-in account is its own client
+ * Per-tab push stream budget. Every logged-in account is its own client
  * and each one holds its push stream open as a long-lived fetch - one pinned
  * socket per account. Browsers allow only 6 HTTP/1.1 connections per host,
  * so from the sixth login on there is no socket left for an ordinary JMAP

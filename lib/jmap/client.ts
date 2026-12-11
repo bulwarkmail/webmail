@@ -85,6 +85,8 @@ function bulwarkHooks(): JmapCoreHooks {
     log: (level, message, ...details) => level === 'debug' ? debug.warn('jmap', message, ...details) : console[level](message, ...details),
     blobType: withDesktopBlobType,
     isDeviceBlob: isLocalBlobId,
+    // The largest contact photo Stalwart 1.0 takes by default (maxMediaSize).
+    largestBlobBytes: 2 * 1024 * 1024,
     page: BROWSER_PAGE,
     // The toast host (components/providers) shows the wait.
     onRateLimitBlocked: (retryAfterMs) => {

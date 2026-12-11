@@ -87,7 +87,7 @@ export class RateLimitError extends Error {
  * the API itself (Stalwart does that for an account deleted while signed in, a
  * credential that was removed, or an address it blocks). Every further request
  * would get the same answer, and a burst of them can get the address banned by
- * a firewall in front of the server (#1539), so the client sends no more. A
+ * a firewall in front of the server, so the client sends no more. A
  * `forbidden` method error inside a 200 answer is something else: one call the
  * login may not make.
  */
@@ -101,8 +101,8 @@ export class AccountUnavailableError extends Error {
 /**
  * Not sent: the server refused this login's credentials a moment ago, after a
  * fresh try at the session. Each refused request counts towards the server's
- * ban on failed logins, and a ban locks out everyone behind the same address
- * (#1966), so the client waits before it asks again.
+ * ban on failed logins, and a ban locks out everyone behind the same address,
+ * so the client waits before it asks again.
  */
 export class CredentialsRefusedError extends Error {
   constructor() {
@@ -120,8 +120,8 @@ export class CredentialsRefusedError extends Error {
  * aggressively, a home-screen web app), and on resume WebKit reuses pooled
  * connections the network has already torn down. The request bytes leave, the
  * server may even act on them, but the response never comes back. Without a
- * deadline the caller's promise stays pending forever, so the composer's Send
- * button stays disabled and "Save draft" never closes the composer (#702).
+ * deadline the caller's promise stays pending forever, and whatever waits on
+ * it (a send, a save) never finishes.
  */
 export class RequestTimeoutError extends Error {
   constructor(timeoutMs: number) {

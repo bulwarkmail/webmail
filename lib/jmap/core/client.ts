@@ -8,7 +8,7 @@
  * error reporting, offline answers, and a gate in front of requests.
  */
 import { batched, batchedBySize } from './request-limits';
-import { BLOB_BATCH_BYTES, BLOB_CAPABILITY, BLOB_LARGE_BYTES, type BlobBatch } from './blobs';
+import { BLOB_BATCH_BYTES, BLOB_CAPABILITY, type BlobBatch } from './blobs';
 import { markUploadRefused, uploadRefusedError } from './upload-errors';
 import type { JmapTransport } from './transport';
 import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamBudget, type PushStreamHolder } from './push-budget';
@@ -54,6 +54,11 @@ export interface JmapCoreHooks {
   blobType?: (blob: Blob, serverUrl: string, type: string | undefined) => Blob;
   /** A blob that only exists on this device (attached offline), never downloaded. */
   isDeviceBlob?: (blobId: string) => boolean;
+  /**
+   * The largest blob getBlobsAsBase64 expects, to tell whether many blobs
+   * need their sizes asked first. Without it any blob may fill a batch.
+   */
+  largestBlobBytes?: number;
   /** The page the client runs in: push catches up when it becomes visible or the network returns. */
   page?: PageLifecycle;
   /** A request was not sent because the server asked to wait (at most every RATE_LIMIT_NOTICE_THROTTLE_MS). */
@@ -185,7 +190,7 @@ function hasSubmissionMethod(methodCalls: JmapMethodCall[]): boolean {
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 export class JmapCore {
-  protected static readonly RATE_LIMIT_TOAST_THROTTLE_MS = 10_000;
+  protected static readonly RATE_LIMIT_NOTICE_THROTTLE_MS = 10_000;
 
   /**
    * How long a request may go without producing response headers. Generous
@@ -213,8 +218,8 @@ export class JmapCore {
 
   /**
    * How long nothing is sent after the first refusal. At least
-   * CREDENTIALS_REFUSED_CONFIRM_MS (lib/devices/wipe-state.ts), so the one
-   * request after it can confirm the refusal and sign out.
+   * the time a caller waits to confirm a refusal, so the one request after
+   * it can confirm the refusal.
    */
   static readonly REFUSED_HOLD_MS = 60_000;
 
@@ -266,11 +271,11 @@ export class JmapCore {
 
   // Set by disconnect() so async callbacks that were already in flight
   // (keep-alive ping, SSE error handlers) cannot revive timers or
-  // reconnect after an intentional sign-out (#588).
+  // reconnect after an intentional sign-out.
   protected intentionallyDisconnected = false;
 
   // Consecutive keep-alive failures; failed pings skip upcoming ticks
-  // (30s -> 1m -> 2m -> ~5m) instead of hammering a down server (#588).
+  // (30s -> 1m -> 2m -> ~5m) instead of hammering a down server.
   protected pingFailureCount = 0;
 
   protected pingSkipRemaining = 0;
@@ -314,7 +319,7 @@ export class JmapCore {
   protected lastRateLimitNoticeAt: number = 0;
 
   /**
-   * Started without the server (#523): the session comes from the copy kept
+   * Started without the server: the session comes from the copy kept
    * with the offline data, every request is answered from this device, and
    * nothing goes to the network. Replaced by a real client once the server
    * can be reached again (a reload signs in as usual).
@@ -440,7 +445,7 @@ export class JmapCore {
    * Renews an access token that has run out before a request goes out with it.
    * Waking up, the app sends a burst of requests at once (push catch-up, sync,
    * avatars); each one refused is a 401 in the server's logs, and enough of
-   * them in a second gets the address banned by fail2ban or CrowdSec (#1720).
+   * them in a second gets the address banned by fail2ban or CrowdSec.
    * Concurrent callers share the one renewal (refreshAccessToken).
    */
   protected async renewExpiredToken(): Promise<void> {
@@ -658,7 +663,7 @@ export class JmapCore {
     // A redirected answer may have lost the Authorization header on the way
     // (Safari, see fetchSessionResponse): it says nothing about the
     // credentials, either way. Counted as accepted, it reset every refusal
-    // in WebKit, which then never signed out (#1966).
+    // in WebKit, which then never signed out.
     if (response.redirected) return response;
     if (response.status !== 401) {
       this.authAcceptedAt = Date.now();
@@ -712,9 +717,9 @@ export class JmapCore {
    * After a refusal nothing goes out for a minute, and requests fail here
    * instead (CredentialsRefusedError). Without the hold, every poll and every
    * reopened push stream was refused again, together with two session requests
-   * each, and Stalwart banned the address after 30 of them in under a minute
-   * (#1966). One request after the hold confirms the refusal, which signs out
-   * (stores/auth-store.ts), or finds the login accepted again. A window that
+   * each, and Stalwart banned the address after 30 of them in under a minute.
+   * One request after the hold confirms the refusal, for the caller to sign
+   * out on, or finds the login accepted again. A window that
    * doesn't sign out asks again after twice as long each time.
    */
   protected holdRefusedLogin(now: number): void {
@@ -758,7 +763,7 @@ export class JmapCore {
     const response = await this.authenticatedFetch(discoveryUrl, { method: 'GET' });
     // A proxy in front of the session URL answers the header-less redirected
     // request with 401 instead of Stalwart's silent 200 - the credentials are
-    // fine, Safari just dropped them. Retry the final URL directly. (#892)
+    // fine, Safari just dropped them. Retry the final URL directly.
     if (response.redirected && response.status === 401) return this.resendSessionRequest(response.url);
     if (!response.ok || !response.redirected) return response;
 
@@ -773,7 +778,7 @@ export class JmapCore {
   /**
    * The session request again, straight to the URL the redirect ended at. It
    * is a sign-in like any other: when the server answers it with 429 (Stalwart
-   * banning the address), nothing goes out until the wait is over (#1966).
+   * banning the address), nothing goes out until the wait is over.
    */
   protected async resendSessionRequest(url: string): Promise<Response> {
     const response = await fetch(url, this.withCredentials({
@@ -1035,7 +1040,7 @@ export class JmapCore {
     }
     // Error reports keep the method names of the last calls, nothing else.
     this.hooks.recordCall?.(methodCalls.map(([name]) => name));
-    // Offline mode (#523, lib/offline/): answered from this device when the
+    // Offline mode: answered from the device when the
     // browser is offline or the network fails. Without offline mode no hooks
     // are set and this is the plain network request.
     const offline = this.hooks.offline?.() ?? null;
@@ -1125,7 +1130,7 @@ export class JmapCore {
         // (folders, tag counts, thread counts, the list) - multiplied by open
         // tabs - so the ceiling is reached in ordinary use. The refusal comes
         // before any method runs, so back off briefly and replay instead of
-        // failing a refresh outright (which used to blank the folder tree, #780).
+        // failing a refresh outright (which used to blank the folder tree).
         if (attempt < CONCURRENT_REQUEST_RETRY_DELAYS_MS.length && isConcurrentRequestRefusal(response.status, responseText)) {
           const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
           await new Promise(r => setTimeout(r, base + Math.random() * base));
@@ -1241,7 +1246,7 @@ export class JmapCore {
 
   /**
    * Stalwart keeps vacationresponse in the session-wide capabilities but drops
-   * it from the account's own when the user lacks the permission (#1488).
+   * it from the account's own when the user lacks the permission.
    */
   supportsVacationResponse(): boolean {
     return this.accountSupports(this.accountId, "urn:ietf:params:jmap:vacationresponse");
@@ -1253,7 +1258,7 @@ export class JmapCore {
    * advertise a capability while an account has the matching permissions
    * revoked. Some shared accounts list no capabilities at all, so an explicitly
    * shared account (isPersonal === false) with an empty list falls back to the
-   * server-wide capability - accountCapabilities is a subset of it (#1239).
+   * server-wide capability - accountCapabilities is a subset of it.
    */
   accountSupports(accountId: string, capability: string): boolean {
     const account = this.accounts[accountId];
@@ -1328,7 +1333,7 @@ export class JmapCore {
     // A server can advertise urn:ietf:params:jmap:filenode while a specific
     // account has its jmap-file-node-* permissions revoked, in which case the
     // capability is absent from that account's accountCapabilities and every
-    // FileNode action fails with an authorization error (#563).
+    // FileNode action fails with an authorization error.
     return this.accountSupports(accountId || this.accountId, "urn:ietf:params:jmap:filenode");
   }
 
@@ -1358,13 +1363,13 @@ export class JmapCore {
   // Guards a state-change poll from stacking: the 3s interval, the secondary
   // poll, and the visibility/online handlers all call checkForStateChanges, so
   // under socket pressure they would otherwise pile identical POSTs onto an
-  // already-saturated pool and amplify the queueing (#781).
+  // already-saturated pool and amplify the queueing.
   protected stateCheckInFlight: Record<string, string> | null = null;
 
   /** Unsubscribes the page lifecycle listeners (setupBrowserEventListeners). */
   protected stopPageListeners: Array<() => void> = [];
 
-  // Per-tab push stream budget (#702, push-budget.ts).
+  // Per-tab push stream budget (push-budget.ts).
   static readonly MAX_SSE_STREAMS = DEFAULT_PUSH_STREAM_BUDGET.maxStreams;
 
   protected readonly pushBudget: PushStreamBudget;
@@ -1424,7 +1429,7 @@ export class JmapCore {
 
   // How long the stream's response may take. Firefox hands it over only with
   // the first data, the ping after 30s, so the 30s of an ordinary request
-  // cut it off just before (#2003).
+  // cut it off just before.
   protected static readonly SSE_CONNECT_TIMEOUT = JmapCore.SSE_PING_TIMEOUT;
 
   // A stream that failed to open is tried again after 3s, 6s, 12s ... up to this.
@@ -1468,7 +1473,7 @@ export class JmapCore {
   /**
    * The slow (20s) state poll over every account this login can see. Used
    * alongside SSE for shared accounts, and on its own for logins that did not
-   * get one of the tab's SSE slots (#702) - it covers the primary account too.
+   * get one of the tab's SSE slots - it covers the primary account too.
    */
   protected startSlowPoll(): void {
     if (this.secondaryPollInterval) return;
@@ -1487,7 +1492,7 @@ export class JmapCore {
       return;
     }
 
-    // Budget check (#702): with no slot left in this tab, keep this login on
+    // Budget check: with no slot left in this tab, keep this login on
     // the slow poll and queue it for promotion once a holder releases. It
     // must not pin a sixth socket and starve every other request.
     if (!this.pushBudget.acquire(this.pushHolder)) {
@@ -1501,7 +1506,7 @@ export class JmapCore {
       .replace('{closeafter}', 'no')
       .replace('{ping}', '30');
 
-    // Already-active guard (#781): never stack a second SSE stream on a live
+    // Already-active guard: never stack a second SSE stream on a live
     // one. readSSEStream only unwinds on abort or stream-end, so a previous
     // connect left open would hold its HTTP/1.1 socket indefinitely; with
     // several accounts each pinning a socket, routine JMAP POSTs then queue and
@@ -1690,7 +1695,7 @@ export class JmapCore {
       return;
     }
     // Idempotent: a repeat setup (or an SSE->poll fallback that races another)
-    // must not leak a second 3s interval alongside the first (#781).
+    // must not leak a second 3s interval alongside the first.
     if (this.pollingInterval) return;
     this.fetchCurrentStates();
     this.pollingInterval = setInterval(() => {
@@ -1758,7 +1763,7 @@ export class JmapCore {
    * on Stalwart's default of 16) push it past `maxCallsInRequest`, and the
    * server refuses the whole request: change detection then stopped without
    * a sound. The calls go out in batches the server accepts, one after the
-   * other to keep the socket budget (#702). A batch that fails is skipped.
+   * other to keep the socket budget. A batch that fails is skipped.
    */
   protected async fetchPolledStateResponses(): Promise<JmapMethodResponse[]> {
     const { using, methodCalls } = this.buildStatePollingRequest();
@@ -1806,7 +1811,7 @@ export class JmapCore {
       return;
     }
     const pollingStates = this.pollingStates;
-    // Coalesce overlapping polls within the same push lifecycle (#781).
+    // Coalesce overlapping polls within the same push lifecycle.
     // A closed lifecycle's check must not block its replacement's catch-up.
     if (this.stateCheckInFlight === pollingStates) {
       return;
@@ -2018,7 +2023,7 @@ export class JmapCore {
     if (!this.hooks.onRateLimitBlocked) return;
 
     const now = Date.now();
-    if ((now - this.lastRateLimitNoticeAt) < JmapCore.RATE_LIMIT_TOAST_THROTTLE_MS) {
+    if ((now - this.lastRateLimitNoticeAt) < JmapCore.RATE_LIMIT_NOTICE_THROTTLE_MS) {
       return;
     }
 
@@ -2068,7 +2073,7 @@ export class JmapCore {
   /**
    * XMLHttpRequest has no credentials mode, so in Lite on Stalwart an upload
    * with an expired access token still lets the browser act on the Basic
-   * challenge and show its login dialog (#1396). When nothing has confirmed
+   * challenge and show its login dialog. When nothing has confirmed
    * the token lately (the machine slept, say), check it with a fetch first:
    * that one omits credentials, and an expired token is refreshed there.
    */
@@ -2196,7 +2201,7 @@ export class JmapCore {
     const targetAccountId = opts.accountId || this.accountId;
     const finalUploadUrl = uploadUrl.replace('{accountId}', encodeURIComponent(targetAccountId));
 
-    // Offline (#523): the file stays on this device under a stand-in id and
+    // Offline: the file stays on this device under a stand-in id and
     // is uploaded when the message it belongs to is sent from the outbox.
     const offline = this.hooks.offline?.() ?? null;
     if (this.offlineOnly || offline?.skipNetwork(this)) {
@@ -2238,7 +2243,7 @@ export class JmapCore {
         responseText = await response.text();
       }
     } catch (error) {
-      // The server is gone though the browser says it's online (#523): the
+      // The server is gone though the browser says it's online: the
       // file waits on this device as when offline. Asking whether it is
       // gone tells an outage from a refusal (a too-large file, a quota).
       if (offline && !opts.noHold && !opts.signal?.aborted && await offline.serverGone(this)) {
@@ -2290,7 +2295,7 @@ export class JmapCore {
   }
 
   /**
-   * A blob download, or the copy kept on this device (#523) when the
+   * A blob download, or the copy kept on this device when the
    * browser is offline or the network fails.
    */
   private async offlineAwareDownload(url: string, blobId: string, accountId: string | undefined): Promise<Response | Blob> {
@@ -2377,7 +2382,7 @@ export class JmapCore {
 
     let chunks: string[][] = ids.length > 0 ? [ids] : [];
     // `sized`: the caller already kept the batch within BLOB_BATCH_BYTES (the mail export knows each message's size).
-    if (!options?.sized && ids.length * BLOB_LARGE_BYTES > BLOB_BATCH_BYTES) {
+    if (!options?.sized && ids.length * (this.hooks.largestBlobBytes ?? BLOB_BATCH_BYTES) > BLOB_BATCH_BYTES) {
       const sizes = new Map<string, number | undefined>();
       try {
         for (const chunk of batched(ids, this.getMaxObjectsInGet())) {

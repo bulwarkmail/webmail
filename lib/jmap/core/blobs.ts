@@ -7,8 +7,6 @@ export const BLOB_CAPABILITY = 'urn:ietf:params:jmap:blob';
  * back as base64 inside the JSON, a third larger.
  */
 export const BLOB_BATCH_BYTES = 4 * 1024 * 1024;
-/** The largest contact photo Stalwart 1.0 takes by default (maxMediaSize). */
-export const BLOB_LARGE_BYTES = 2 * 1024 * 1024;
 
 /** What `getBlobsAsBase64` brought back. */
 export interface BlobBatch {

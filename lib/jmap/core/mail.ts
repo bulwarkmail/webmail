@@ -314,7 +314,7 @@ export function sendEmailSet(t: JmapTransport, args: Record<string, unknown>, op
 /**
  * Reject an Email/set response that reports a method-level error or per-id
  * `notUpdated`/`notDestroyed` failures. `request()` only throws on HTTP
- * errors, so without this the store removes rows the server refused. (#956)
+ * errors, so without this the store removes rows the server refused.
  * The error names the ids left unchanged (jmapErrorFailedIds): the refused
  * ones, or every one of `ids` when the whole call was refused.
  */

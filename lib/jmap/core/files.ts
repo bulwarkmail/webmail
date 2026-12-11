@@ -16,7 +16,7 @@ export interface JmapFileNode {
   // Last content/metadata change, server-maintained. The property is named
   // `modified` in draft-ietf-jmap-filenode and in Stalwart - there is no
   // `updated` on a FileNode. Asking for the wrong name silently yields
-  // undefined, which made the UI show the creation date forever (#700).
+  // undefined, which made the UI show the creation date forever.
   modified: string;
   // JMAP Sharing (RFC 9670). Populated only when the server advertises the
   // filenode capability and the properties are explicitly requested. A node is

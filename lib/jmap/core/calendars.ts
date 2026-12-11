@@ -52,7 +52,7 @@ export interface JmapCalendarRecurrenceRule {
   interval: number;
   // Optional and normally omitted: these RFC 7529 (RSCALE/SKIP) fields only
   // apply to non-Gregorian scales / invalid-date handling. Emitting a default
-  // SKIP=OMIT breaks some CalDAV clients (DAVx5) - see lib/recurrence-rule.ts (#805).
+  // SKIP=OMIT breaks some CalDAV clients (DAVx5).
   rscale?: string;
   skip?: 'omit' | 'backward' | 'forward';
   firstDayOfWeek: 'mo' | 'tu' | 'we' | 'th' | 'fr' | 'sa' | 'su';
@@ -203,10 +203,10 @@ export interface JmapCalendar {
 
 export interface JmapCalendarEvent {
   id: string;
-  // Set by the server on every JmapCalendarEvent/get result. For an occurrence
-  // handed out by JmapCalendarEvent/query?expandRecurrences=true (a "synthetic"
+  // Set by the server on every CalendarEvent/get result. For an occurrence
+  // handed out by CalendarEvent/query?expandRecurrences=true (a "synthetic"
   // id) this is the id of the stored base event; for a base event it equals
-  // `id`. See lib/recurrence-instances.ts.
+  // `id`.
   baseEventId?: string | null;
   calendarIds: Record<string, boolean>;
   isDraft: boolean;

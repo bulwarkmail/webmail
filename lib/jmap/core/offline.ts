@@ -1,5 +1,5 @@
 /**
- * Offline mode's contract with the client (#523): the client asks these hooks
+ * Offline mode's contract with the client: the client asks these hooks
  * whether to skip the network, gives them what the server answered, and asks
  * them for an answer when the network is gone. Without hooks the client
  * behaves as a plain network client.
@@ -92,7 +92,7 @@ export class OfflineUnavailableError extends Error {
 
 /**
  * A send failed before its submission request reached the network: nothing
- * left, so the offline outbox may keep it and try again (#523). Any other
+ * left, so the offline outbox may keep it and try again. Any other
  * failure of a send may have come after the server took the message.
  */
 export class SendNotStartedError extends Error {
