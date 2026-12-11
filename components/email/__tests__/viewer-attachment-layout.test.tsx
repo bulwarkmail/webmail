@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { ATTACHMENT_DRAG_MIME, parseAttachmentDragPayload } from '@/lib/attachment-drag-payload';
 
 // Attachments always sit right under the message header and its security
 // warnings (forged sender, reported phishing, the plugins' S/MIME and PGP
@@ -134,6 +135,33 @@ describe('the reader (reading pane, pop-outs, Pro tabs)', () => {
     expect(follows(sections[0], screen.getAllByText('show_details')[0])).toBe(true);
     // No jump link, no second copy after the body.
     expect(screen.queryByTestId('attachments-jump')).toBeNull();
+  });
+
+  it('carries a blob token when an attachment is dragged to another window', async () => {
+    render(<EmailViewer
+      email={mail()}
+      mailboxes={mailboxes}
+      selectedMailbox="inbox"
+      blobSource={{ client, accountId: 'account-1', clientAccountId: 'login-a' }}
+    />);
+    const tile = (await screen.findByText('Invoice-2026-089')).closest('[data-testid="attachment"]')!;
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      setData: (type: string, value: string) => data.set(type, value),
+      effectAllowed: 'none',
+    };
+
+    fireEvent.dragStart(tile, { dataTransfer });
+
+    expect(dataTransfer.effectAllowed).toBe('copyMove');
+    expect(parseAttachmentDragPayload(data.get(ATTACHMENT_DRAG_MIME))).toMatchObject({
+      blobId: 'blob-pdf',
+      name: 'Invoice-2026-089.pdf',
+      type: 'application/pdf',
+      size: 51200,
+      sourceAccountId: 'login-a',
+      sourceJmapAccountId: 'account-1',
+    });
   });
 
   it('shows security warnings before the attachments, and other notices after them', async () => {
