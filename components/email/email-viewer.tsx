@@ -52,12 +52,10 @@ import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
-import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
-import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
-import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
-import { quickReplyEnvelope, quickReplyRecipients } from "@/lib/outgoing/quick-reply-envelope";
-import { cn, formatDate, formatDateTime, generateUUID } from "@/lib/utils";
+import { QuickReplyBox } from "./quick-reply-box";
+import { useQuickReply } from "@/hooks/use-quick-reply";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -70,9 +68,6 @@ import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView } from "@/lib/plugin-projection";
-import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
-import { deliveryAddresses } from "@/lib/reply-identity";
-import { toUnicodeEmail } from "@/lib/idn";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
@@ -135,8 +130,6 @@ import { useEffectiveAttachments, type EffectiveAttachment } from "@/hooks/use-e
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
-import { registerComposeFlush } from "@/lib/compose-flush-registry";
-import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
@@ -504,7 +497,6 @@ export function EmailViewer({
   const archiveActionEnabled = useArchiveActionEnabled();
   const tWindows = useTranslations('pwaWindows');
   const tComposer = useTranslations('email_composer');
-  const tWords = useTranslations('compose_words');
   const tList = useTranslations('email_list');
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
@@ -837,108 +829,12 @@ export function EmailViewer({
   const showFullHeaders = details.open && details.emailId === shownEmailId;
   const setShowFullHeaders = (open: boolean) => setDetails({ emailId: shownEmailId, open });
   const [allowExternalContent, setAllowExternalContent] = useState(false);
-  const [quickReplyText, setQuickReplyText] = useState("");
-  const quickReplyRef = useRef<HTMLTextAreaElement>(null);
-  const [isQuickReplyFocused, setIsQuickReplyFocused] = useQuietState(false);
-  const quickReplyBoxRef = useRef<HTMLDivElement>(null);
-  // Focused, the box grows by its buttons: bring them up, they'd sit below the fold.
-  useEffect(() => {
-    if (isQuickReplyFocused) quickReplyBoxRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [isQuickReplyFocused]);
-  const [isSendingQuickReply, setIsSendingQuickReply] = useState(false);
-  // "Reply to Ben Carter…": who the quick reply goes to, by name.
-  const quickReplyNames = email
-    ? quickReplyRecipients(email, identities).map((r) => r.name || r.email).join(', ')
-    : '';
-  const quickReplyPlaceholder = quickReplyNames
-    ? tWords('quick_reply_to', { names: quickReplyNames })
-    : t('quick_reply_placeholder');
-  // The quick reply's message and account, for the plugin pick below and
-  // the plugin actions' id.
-  const quickReplyKey = email ? JSON.stringify([email.id, activeAccountId, email.sourceClientAccountId, email.sourceAccountId]) : '';
-  // The identity a plugin picked for this quick reply (onSelectReplyIdentity),
-  // asked once the user starts on it, once per message and account.
-  const [quickReplyPluginIdentity, setQuickReplyPluginIdentity] = useState<{ key: string; id: string | null } | null>(null);
-  const quickReplyPluginIdentityId = quickReplyPluginIdentity?.key === quickReplyKey ? quickReplyPluginIdentity.id : null;
-  const quickReplyStarted = quickReplyEnabled && (isQuickReplyFocused || quickReplyText.length > 0);
-  const quickReplyAskedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!quickReplyStarted || !email || quickReplyAskedRef.current === quickReplyKey) return;
-    if (!hasReplyIdentityPlugins()) return;
-    quickReplyAskedRef.current = quickReplyKey;
-    const key = quickReplyKey;
-    const deliveredTo = deliveryAddresses(email.headers);
-    void askReplyIdentity({
-      mode: 'quick-reply',
-      source: { ...email, deliveredTo },
-      identities,
-      identityId: quickReplyEnvelope(email, identities).sendingIdentity?.id ?? null,
-    }).then((id) => setQuickReplyPluginIdentity({ key, id })).catch(() => {});
-  }, [quickReplyStarted, quickReplyKey, email, identities]);
-  /** The recipients and identity the quick reply would be sent with. */
-  const quickMetadata = (): ComposerMetadata => {
-    if (!email) return { subject: '', to: [], attachments: [] };
-    const envelope = quickReplyEnvelope(email, identities, quickReplyPluginIdentityId);
-    return {
-      subject: email.subject ?? '', to: envelope.recipients, attachments: [],
-      identityId: envelope.sendingIdentity?.id,
-      accountKey: JSON.stringify([activeAccountId, email.sourceClientAccountId, email.sourceAccountId]),
-      pending: isSendingQuickReply,
-    };
-  };
-  // The id plugins know the quick reply by: its actions' clicks and its send
-  // checks (OutgoingEmail.composerId) carry the same one. A new one per
-  // message and account, as the actions' key below.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new id per message and account
-  const quickReplyComposerId = useMemo(() => generateUUID(), [quickReplyKey]);
-  // The quick reply's Send button shows once it is focused or has text.
-  useComposingSurface(quickReplyStarted);
-  // The address the quick reply goes out from, shown under the box when
-  // there is more than one to choose from.
-  const quickReplyFrom = email && identities.length > 1
-    ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId).sendingIdentity
-    : undefined;
-  // An automatic sign-out keeps typed quick-reply text as a draft; text on
-  // its way out as a reply needs none. A reply still waiting on the
-  // "Send outside your organisation?" question hasn't gone out: the question
-  // is answered with Back and the text kept as a draft.
-  const quickReplyDraftRef = useRef({ text: quickReplyText, sending: isSendingQuickReply, save: onSaveQuickReplyDraft, identityId: quickReplyPluginIdentityId });
-  quickReplyDraftRef.current = { text: quickReplyText, sending: isSendingQuickReply, save: onSaveQuickReplyDraft, identityId: quickReplyPluginIdentityId };
-  const hasQuickReplyDraft = quickReplyText.trim().length > 0 && !!onSaveQuickReplyDraft;
-  useEffect(() => {
-    if (!hasQuickReplyDraft) return;
-    return registerComposeFlush(async () => {
-      const { text, sending, save, identityId } = quickReplyDraftRef.current;
-      if (!text.trim() || !save) return;
-      if (sending) {
-        const confirm = useExternalRecipientConfirmStore.getState();
-        if (!confirm.pending) return;
-        confirm.cancelAll();
-      }
-      await (identityId ? save(text, { identityId }) : save(text));
-    });
-  }, [hasQuickReplyDraft]);
-  const handleSendQuickReply = async () => {
-    if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
-    setIsSendingQuickReply(true);
-    try {
-      const sent = await onQuickReply(quickReplyText, {
-        composerId: quickReplyComposerId,
-        ...(quickReplyPluginIdentityId ? { identityId: quickReplyPluginIdentityId } : {}),
-      });
-      // Back on a pre-send question keeps what the user typed.
-      if (sent !== false) {
-        setQuickReplyText("");
-        setIsQuickReplyFocused(false);
-      }
-    } catch (error) {
-      console.error("Failed to send quick reply:", error);
-      // The text stays in the box, so say why it did not go out.
-      toast.error(sendFailureMessage(error, tComposer));
-    } finally {
-      setIsSendingQuickReply(false);
-    }
-  };
+  // The quick reply under the message: its text, the identity it goes out
+  // from, sending, and its draft when the user is signed out.
+  const quickReply = useQuickReply({ email, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft });
+  const {
+    setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, inputRef: quickReplyRef, boxRef: quickReplyBoxRef,
+  } = quickReply;
   const [showSourceModal, setShowSourceModal] = useQuietState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
   // "Save to Files" for an attachment: where the Files app is on and the
@@ -1448,7 +1344,7 @@ export function EmailViewer({
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
     });
-  }, [quickReplyRestoreWaiting, email, setIsQuickReplyFocused]);
+  }, [quickReplyRestoreWaiting, email, setIsQuickReplyFocused, setQuickReplyText, quickReplyRef]);
 
   const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
 
@@ -3723,107 +3619,18 @@ export function EmailViewer({
           )}
 
           {/* Quick Reply Section - hidden for drafts and while loading a new email */}
-          {showQuickReply && (<div ref={quickReplyBoxRef} data-quick-reply-box="" data-reply-started={quickReplyStarted ? "" : undefined} data-toast-avoid="bottom" className="bg-background border-t border-border px-6 mt-auto max-sm:scroll-mb-16" style={{ paddingBlock: 'var(--density-header-py)' }}>
-            {/* Team mailboxes: the note line right above the reply box. */}
-            {!isDraft && !isScheduled && <TeamNoteArea messages={teamMessages} docked />}
-            <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
-              <div className="flex-shrink-0">
-                <Avatar
-                  name={activeAccount?.displayName || currentUserName || "You"}
-                  email={activeAccount?.email || activeAccount?.username || currentUserEmail || ""}
-                  size="lg"
-                  className="shadow-sm w-10 h-10"
-                  disableFavicon
-                  fallbackColor={activeAccount?.avatarColor}
-                />
-              </div>
-              <div className="flex-1 min-w-0 space-y-3">
-                  <textarea
-                    ref={quickReplyRef}
-                    value={quickReplyText}
-                    onChange={(e) => setQuickReplyText(e.target.value)}
-                    onFocus={() => setIsQuickReplyFocused(true)}
-                    onKeyDown={(e) => {
-                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                        e.preventDefault();
-                        void handleSendQuickReply();
-                      }
-                    }}
-                    placeholder={quickReplyPlaceholder}
-                    className={cn(
-                      "w-full px-3 py-2 text-sm border border-border bg-background text-foreground rounded-lg",
-                      "hover:border-accent focus:border-primary focus:outline-hidden transition-all",
-                      "resize-none"
-                    )}
-                    rows={isQuickReplyFocused || quickReplyText ? 3 : 2}
-                    disabled={isSendingQuickReply}
-                  />
-
-                  {/* Action buttons - show when focused or has text */}
-                  {(isQuickReplyFocused || quickReplyText) && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                      {quickReplyFrom?.email && (
-                        <span data-testid="quick-reply-from" dir="auto" className="me-auto min-w-0 truncate text-xs text-muted-foreground">
-                          {tComposer('from')}: <span dir="ltr">{quickReplyFrom.name ? `${quickReplyFrom.name} <${toUnicodeEmail(quickReplyFrom.email)}>` : toUnicodeEmail(quickReplyFrom.email)}</span>
-                        </span>
-                      )}
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setQuickReplyText("");
-                            setIsQuickReplyFocused(false);
-                          }}
-                          disabled={isSendingQuickReply}
-                        >
-                          {tCommon('cancel')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            onReply?.(quickReplyText);
-                            setQuickReplyText("");
-                            setIsQuickReplyFocused(false);
-                          }}
-                          disabled={isSendingQuickReply}
-                          className="text-muted-foreground"
-                          data-testid="quick-reply-full-editor"
-                        >
-                          <Maximize2 className="w-4 h-4 me-1" />
-                          {tWords('open_full_editor')}
-                        </Button>
-                        <QuickReplyPluginActions
-                          key={quickReplyKey}
-                          composerId={quickReplyComposerId}
-                          inputRef={quickReplyRef}
-                          readMetadata={quickMetadata}
-                          onChange={setQuickReplyText}
-                        />
-                        <Button
-                          size="sm"
-                          onClick={handleSendQuickReply}
-                          disabled={!quickReplyText.trim() || isSendingQuickReply}
-                        >
-                          {isSendingQuickReply ? (
-                            <>
-                              <Loader2 className="w-4 h-4 me-1 animate-spin" />
-                              {t('sending')}
-                            </>
-                          ) : (
-                            <>
-                              <Send className="w-4 h-4 me-1" />
-                              {t('send')}
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-              </div>
-            </div>
-          </div>)}
+          {showQuickReply && (
+            <QuickReplyBox
+              quickReply={quickReply}
+              account={{
+                name: activeAccount?.displayName || currentUserName || "You",
+                email: activeAccount?.email || activeAccount?.username || currentUserEmail || "",
+                color: activeAccount?.avatarColor,
+              }}
+              onOpenFullEditor={(text) => onReply?.(text)}
+              above={!isDraft && !isScheduled ? <TeamNoteArea messages={teamMessages} docked /> : null}
+            />
+          )}
         </div>
       </div>
       </div>
