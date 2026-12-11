@@ -169,6 +169,7 @@ it('retains refreshed fields and the original read deadline on rejection, then p
   fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
   await act(async () => removal.reject(new Error('move refused')));
   stillOpen(); globalAbsent(); expect(screen.getByText('Refreshed subject')).toBeInTheDocument();
+  expect(useToastStore.getState().toasts.filter(t => t.type === 'error').map(t => t.title)).toEqual(['move_failed']);
   expect(screen.getByText('Fresh preview')).toBeInTheDocument(); expect(undoHistory()).toHaveLength(0);
   expect(moved).not.toHaveBeenCalled(); await advance(1999); expect(client.markAsRead).not.toHaveBeenCalled();
   await advance(1); expect(client.markAsRead).toHaveBeenCalledExactlyOnceWith('e1', true, undefined);
