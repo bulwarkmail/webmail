@@ -16,6 +16,7 @@ import { downloadNameSegment } from './download-name';
 import { answerAt, methodErrorOf, resultOf } from './calls';
 import { AccountUnavailableError, CredentialsRefusedError, jmapError, RateLimitError, RequestTimeoutError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError, type JmapInterceptor } from './interceptor';
+import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, DEFAULT_SERVER_QUIRKS, isConcurrentRequestRefusal, isLoginRefusal, type ServerQuirks } from './server-quirks';
 import {
   CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, SUBMISSION_CAPABILITY,
   CORE_CAPABILITY, MAIL_CAPABILITY, usingCapabilities,
@@ -45,6 +46,8 @@ export interface JmapCoreHooks {
   reportFailure?: (failure: { status: number } | { method: string; type: string }) => void;
   /** Rewrites, answers or keeps requests and blobs (an offline mode); see JmapInterceptor. */
   interceptor?: () => JmapInterceptor | null;
+  /** Server quirks to turn off (see ServerQuirks); every one is on by default. */
+  quirks?: Partial<ServerQuirks>;
   /** Runs before every request to the server and may hold it back; must call `send`. */
   gate?: <T>(methodCalls: JmapMethodCall[], send: () => Promise<T>) => Promise<T>;
   /** Where the core reports what went wrong in the background (keep-alive, unreadable answers). */
@@ -124,18 +127,6 @@ function reportMethodErrors(methodCalls: JmapMethodCall[], response: JmapRespons
   }
 }
 
-/**
- * A 403 that refuses this login for good: Stalwart's problem document for a
- * deleted account or a removed credential. Its IP block answers with the bare
- * reason phrase as the detail and lifts again, and a gateway's JSON 403 isn't
- * a problem document, so neither stops the client.
- */
-async function isLoginRefusal(response: Response): Promise<boolean> {
-  if (!(response.headers.get('content-type') ?? '').toLowerCase().includes('problem+json')) return false;
-  const body = await response.clone().json().catch(() => null) as { status?: unknown; detail?: unknown } | null;
-  return body?.status === 403 && typeof body.detail === 'string' && body.detail !== 'Forbidden';
-}
-
 const READ_ONLY_METHOD = /\/(?:get|query|changes|queryChanges|parse)$|^Core\/echo$/;
 
 /**
@@ -161,25 +152,6 @@ export function isReplaySafeRequest(init?: Parameters<typeof fetch>[1]): boolean
 
 const SUBMISSION_USING = [CORE_CAPABILITY, MAIL_CAPABILITY, SUBMISSION_CAPABILITY] as const;
 
-/**
- * RFC 8620 §3.6.1 limit error naming the server's parallel-request ceiling.
- * Stalwart refuses the surplus of a burst with 400 jmap:error:limit /
- * maxConcurrentRequests BEFORE any method runs, so the request is safe to
- * replay - even a /set.
- */
-export function isConcurrentRequestRefusal(status: number, body: string): boolean {
-  if (status !== 400) return false;
-  try {
-    const parsed = JSON.parse(body) as { type?: unknown; limit?: unknown } | null;
-    return parsed?.type === 'urn:ietf:params:jmap:error:limit' && parsed?.limit === 'maxConcurrentRequests';
-  } catch {
-    return false;
-  }
-}
-
-/** Base back-off per attempt when the server refuses a request for being one too many in parallel. */
-const CONCURRENT_REQUEST_RETRY_DELAYS_MS = [200, 400, 800];
-
 function hasSubmissionMethod(methodCalls: JmapMethodCall[]): boolean {
   return methodCalls.some(([method]) => method.startsWith('Identity/') || method.startsWith('EmailSubmission/'));
 }
@@ -187,6 +159,11 @@ function hasSubmissionMethod(methodCalls: JmapMethodCall[]): boolean {
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 export class JmapCore {
+  /** The server quirks this client works around. */
+  protected get quirks(): ServerQuirks {
+    return { ...DEFAULT_SERVER_QUIRKS, ...this.hooks.quirks };
+  }
+
   protected static readonly RATE_LIMIT_NOTICE_THROTTLE_MS = 10_000;
 
   /**
@@ -597,7 +574,7 @@ export class JmapCore {
 
     // Only the session and the API URL: an upload or a download may be refused
     // for one account or blob the login can't reach.
-    if (response.status === 403 && (url === this.apiUrl || url === this.discoveryUrl()) && await isLoginRefusal(response)) {
+    if (response.status === 403 && this.quirks.loginRefusalDocument && (url === this.apiUrl || url === this.discoveryUrl()) && await isLoginRefusal(response)) {
       this.refuseAccess();
       return response;
     }
@@ -761,6 +738,7 @@ export class JmapCore {
     // A proxy in front of the session URL answers the header-less redirected
     // request with 401 instead of Stalwart's silent 200 - the credentials are
     // fine, Safari just dropped them. Retry the final URL directly.
+    if (!this.quirks.retryRedirectedSession) return response;
     if (response.redirected && response.status === 401) return this.resendSessionRequest(response.url);
     if (!response.ok || !response.redirected) return response;
 
@@ -1112,7 +1090,7 @@ export class JmapCore {
         // tabs - so the ceiling is reached in ordinary use. The refusal comes
         // before any method runs, so back off briefly and replay instead of
         // failing a refresh outright (which used to blank the folder tree).
-        if (attempt < CONCURRENT_REQUEST_RETRY_DELAYS_MS.length && isConcurrentRequestRefusal(response.status, responseText)) {
+        if (this.quirks.replayConcurrencyRefusals && attempt < CONCURRENT_REQUEST_RETRY_DELAYS_MS.length && isConcurrentRequestRefusal(response.status, responseText)) {
           const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
           await new Promise(r => setTimeout(r, base + Math.random() * base));
           continue;
