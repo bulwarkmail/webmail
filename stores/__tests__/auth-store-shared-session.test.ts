@@ -52,8 +52,7 @@ vi.mock('@/lib/jmap/client', () => {
     getAccountId() { return 'acct'; }
     isOfflineOnly() { return false; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

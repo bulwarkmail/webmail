@@ -6,12 +6,6 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // slot can tell plugins (the username alone no longer shows it).
 
 vi.mock('@/lib/jmap/client', () => {
-  class RequestTimeoutError extends Error {
-    constructor(timeoutMs: number) {
-      super(`Request timed out after ${timeoutMs}ms`);
-      this.name = 'RequestTimeoutError';
-    }
-  }
   class JMAPClient {
     constructor(public serverUrl: string, public username: string, public password: string) {}
     static withBearer() { throw new Error('not used'); }
@@ -31,8 +25,7 @@ vi.mock('@/lib/jmap/client', () => {
     disconnect() {}
     getAccountId() { return 'acct'; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
