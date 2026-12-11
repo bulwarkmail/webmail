@@ -10,7 +10,7 @@
  * over, and the answer got lost) leaves a ghost behind when it's replaced.
  */
 
-import { isStandInId, newStandInId } from '@/lib/jmap/core/stand-in-ids';
+import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
 import type { MethodContext, RecordOverlay, StoreContext } from '../area';
 import { listObjects } from '../engine/core-schema';
 import { deleteEmail, storeBody, upsertEmail, type EmailObject } from '../mail/records';

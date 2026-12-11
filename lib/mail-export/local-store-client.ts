@@ -11,7 +11,7 @@
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { isStandInId, newStandInId } from '@/lib/jmap/core/stand-in-ids';
+import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { StoreBackend } from '@/lib/store/client/api';
 import type { MethodCall } from '@/lib/store/engine/transport';

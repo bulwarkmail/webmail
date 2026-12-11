@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
-import { type OfflineHooks } from '@/lib/jmap/core/offline';
+import { type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import { partialAccounts } from '@/lib/jmap/partial-accounts';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { DEFAULT_SCOPE } from '../area';

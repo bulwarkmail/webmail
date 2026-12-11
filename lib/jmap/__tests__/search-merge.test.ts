@@ -8,7 +8,7 @@ import { openMemoryStore } from '@/lib/store/__tests__/helpers/node-adapter';
 import { JMAPClient } from '../client';
 import type { SearchEmailsResult } from '../client-interface';
 import { setOfflineHooks } from '../offline-hooks';
-import { type OfflineHooks } from '../core/offline';
+import { type OfflineHooks } from '../offline-hooks';
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from '../search-merge';
 import type { Email } from '../types';
 

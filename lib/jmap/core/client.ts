@@ -15,8 +15,7 @@ import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamBudget, type PushStreamHolde
 import { downloadNameSegment } from './download-name';
 import { answerAt, methodErrorOf, resultOf } from './calls';
 import { AccountUnavailableError, CredentialsRefusedError, jmapError, RateLimitError, RequestTimeoutError } from './errors';
-import { isNetworkFailure, OfflineUnavailableError, type OfflineHooks } from './offline';
-import { standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
+import { isNetworkFailure, OfflineUnavailableError, type JmapInterceptor } from './interceptor';
 import {
   CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY, SUBMISSION_CAPABILITY,
   CORE_CAPABILITY, MAIL_CAPABILITY, usingCapabilities,
@@ -44,16 +43,14 @@ export interface JmapCoreHooks {
   recordCall?: (methods: string[]) => void;
   /** A failed request (its HTTP status) or a refused call (method name and error type). */
   reportFailure?: (failure: { status: number } | { method: string; type: string }) => void;
-  /** Offline mode: answers from the device when the server can't be reached. */
-  offline?: () => OfflineHooks | null;
+  /** Rewrites, answers or keeps requests and blobs (an offline mode); see JmapInterceptor. */
+  interceptor?: () => JmapInterceptor | null;
   /** Runs before every request to the server and may hold it back; must call `send`. */
   gate?: <T>(methodCalls: JmapMethodCall[], send: () => Promise<T>) => Promise<T>;
   /** Where the core reports what went wrong in the background (keep-alive, unreadable answers). */
   log?: (level: 'error' | 'warn' | 'debug', message: string, ...details: unknown[]) => void;
   /** Retypes a downloaded blob, given the type asked for (a proxy may hand back a generic one). */
   blobType?: (blob: Blob, serverUrl: string, type: string | undefined) => Blob;
-  /** A blob that only exists on this device (attached offline), never downloaded. */
-  isDeviceBlob?: (blobId: string) => boolean;
   /**
    * The largest blob getBlobsAsBase64 expects, to tell whether many blobs
    * need their sizes asked first. Without it any blob may fill a batch.
@@ -1040,28 +1037,15 @@ export class JmapCore {
     }
     // Error reports keep the method names of the last calls, nothing else.
     this.hooks.recordCall?.(methodCalls.map(([name]) => name));
-    // Offline mode: answered from the device when the
-    // browser is offline or the network fails. Without offline mode no hooks
-    // are set and this is the plain network request.
-    const offline = this.hooks.offline?.() ?? null;
-    // A stand-in id from an event or a draft created offline, still held by an
-    // open dialog or a list: the server knows it by its real id, or not yet at
-    // all. The store files what reached the server under the real id too.
-    const standIns = offline?.resolveStandIns ? standInsIn(methodCalls) : [];
-    let realIds: Record<string, string> | null = null;
-    let onDeviceOnly = false;
-    if (standIns.length > 0) {
-      const resolved = await offline!.resolveStandIns!(this, standIns);
-      const known = Object.entries(resolved).filter((entry): entry is [string, string] => !!entry[1]);
-      if (known.length > 0) {
-        realIds = Object.fromEntries(known);
-        methodCalls = withRealIds(methodCalls, realIds);
-      }
-      onDeviceOnly = standIns.some((id) => !resolved[id]);
-    }
-    const asAsked = (response: JmapResponse) => (realIds ? withStandInsBack(response, realIds) : response);
-    if (this.offlineOnly || opts?.deviceOnly || onDeviceOnly || offline?.skipNetwork(this)) {
-      const local = offline && !opts?.networkOnly ? await offline.answer(this, methodCalls) : null;
+    // The interceptor (JmapCoreHooks.interceptor) may rewrite the calls,
+    // answer without the network, and keep what the server answered.
+    // Without one this is the plain network request.
+    const interceptor = this.hooks.interceptor?.() ?? null;
+    const plan = interceptor?.prepare ? await interceptor.prepare(this, methodCalls) : { calls: methodCalls };
+    methodCalls = plan.calls;
+    const asAsked = (response: JmapResponse) => (plan.restore ? plan.restore(response) : response);
+    if (this.offlineOnly || opts?.deviceOnly || plan.localOnly || interceptor?.bypassNetwork(this)) {
+      const local = interceptor && !opts?.networkOnly ? await interceptor.answer(this, methodCalls, { networkFailed: false }) : null;
       if (local) {
         this.lastAnswerFromDevice = true;
         return asAsked(local as JmapResponse);
@@ -1074,8 +1058,8 @@ export class JmapCore {
     } catch (error) {
       // Only when the server is really gone: a refusal without CORS
       // headers looks the same to the browser and must stay an error.
-      if (offline && isNetworkFailure(error) && await offline.serverGone(this, error)) {
-        const local = opts?.networkOnly ? null : await offline.answer(this, methodCalls, { networkTried: true });
+      if (interceptor && isNetworkFailure(error) && await interceptor.unreachable(this, error)) {
+        const local = opts?.networkOnly ? null : await interceptor.answer(this, methodCalls, { networkFailed: true });
         if (local) {
           this.lastAnswerFromDevice = true;
           return asAsked(local as JmapResponse);
@@ -1084,10 +1068,7 @@ export class JmapCore {
       throw error;
     }
     this.lastAnswerFromDevice = false;
-    if (offline) {
-      offline.noteNetwork(this, true);
-      if (!opts?.skipOfflineRecord) offline.record(this, methodCalls, answer);
-    }
+    interceptor?.answered(this, methodCalls, answer, { keep: !opts?.skipOfflineRecord });
     return asAsked(answer);
   }
 
@@ -1652,7 +1633,7 @@ export class JmapCore {
         // SSE and catch-up can report the same state in either order.
         if (Object.keys(changed).length > 0) {
           const update = { ...change, changed };
-          this.hooks.offline?.()?.stateChange?.(this, update);
+          this.hooks.interceptor?.()?.stateChange?.(this, update);
           this.stateChangeCallback?.(update);
         }
       } catch {
@@ -1847,7 +1828,7 @@ export class JmapCore {
       }
 
       if (Object.keys(changedByAccount).length > 0) {
-        this.hooks.offline?.()?.stateChange?.(this, { changed: changedByAccount });
+        this.hooks.interceptor?.()?.stateChange?.(this, { changed: changedByAccount });
         this.stateChangeCallback?.({ '@type': 'StateChange', changed: changedByAccount });
       }
     } catch {
@@ -2201,11 +2182,11 @@ export class JmapCore {
     const targetAccountId = opts.accountId || this.accountId;
     const finalUploadUrl = uploadUrl.replace('{accountId}', encodeURIComponent(targetAccountId));
 
-    // Offline: the file stays on this device under a stand-in id and
-    // is uploaded when the message it belongs to is sent from the outbox.
-    const offline = this.hooks.offline?.() ?? null;
-    if (this.offlineOnly || offline?.skipNetwork(this)) {
-      const held = offline && !opts.noHold ? await offline.holdUpload(this, file, targetAccountId) : null;
+    // Without the network the interceptor may keep the file and hand back a
+    // blob to use until it is uploaded.
+    const interceptor = this.hooks.interceptor?.() ?? null;
+    if (this.offlineOnly || interceptor?.bypassNetwork(this)) {
+      const held = interceptor?.holdUpload && !opts.noHold ? await interceptor.holdUpload(this, file, targetAccountId) : null;
       if (held) return held;
       throw new OfflineUnavailableError();
     }
@@ -2246,8 +2227,8 @@ export class JmapCore {
       // The server is gone though the browser says it's online: the
       // file waits on this device as when offline. Asking whether it is
       // gone tells an outage from a refusal (a too-large file, a quota).
-      if (offline && !opts.noHold && !opts.signal?.aborted && await offline.serverGone(this)) {
-        const held = await offline.holdUpload(this, file, targetAccountId);
+      if (interceptor?.holdUpload && !opts.noHold && !opts.signal?.aborted && await interceptor.unreachable(this)) {
+        const held = await interceptor.holdUpload(this, file, targetAccountId);
         if (held) return held;
       }
       throw error;
@@ -2290,7 +2271,7 @@ export class JmapCore {
     }
     const downloaded = await response.blob();
     const blob = this.hooks.blobType?.(downloaded, this.serverUrl, type) ?? downloaded;
-    this.hooks.offline?.()?.recordBlob(this, blobId, accountId || this.accountId, blob);
+    this.hooks.interceptor?.()?.blobFetched?.(this, blobId, accountId || this.accountId, blob);
     return blob;
   }
 
@@ -2299,19 +2280,19 @@ export class JmapCore {
    * browser is offline or the network fails.
    */
   private async offlineAwareDownload(url: string, blobId: string, accountId: string | undefined): Promise<Response | Blob> {
-    const offline = this.hooks.offline?.() ?? null;
+    const interceptor = this.hooks.interceptor?.() ?? null;
     const account = accountId || this.accountId;
     // A file attached offline only exists on this device, whatever the network does.
-    if (this.offlineOnly || this.hooks.isDeviceBlob?.(blobId) || offline?.skipNetwork(this)) {
-      const local = offline ? await offline.blob(this, blobId, account) : null;
+    if (this.offlineOnly || interceptor?.localBlob?.(blobId) || interceptor?.bypassNetwork(this)) {
+      const local = interceptor?.blob ? await interceptor.blob(this, blobId, account) : null;
       if (local) return local;
       throw new OfflineUnavailableError();
     }
     try {
       return await this.authenticatedFetch(url, {}, { timeoutMs: JmapCore.TRANSFER_TIMEOUT_MS });
     } catch (error) {
-      if (offline && isNetworkFailure(error) && await offline.serverGone(this)) {
-        const local = await offline.blob(this, blobId, account);
+      if (interceptor?.blob && isNetworkFailure(error) && await interceptor.unreachable(this)) {
+        const local = await interceptor.blob(this, blobId, account);
         if (local) return local;
       }
       throw error;

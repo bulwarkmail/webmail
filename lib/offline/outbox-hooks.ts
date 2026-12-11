@@ -5,7 +5,7 @@
  */
 
 import type { SendEmailResult } from '@/lib/jmap/types';
-import type { OfflineClientRef } from '@/lib/jmap/core/offline';
+import type { OfflineClientRef } from '@/lib/jmap/offline-hooks';
 
 export interface RawSendOptions {
   identityId: string;

@@ -4,7 +4,6 @@ import { onConnectionsReset } from '@/lib/desktop/connections-reset';
 import { desktopJmapBase, desktopJmapOrigin, isDesktopProxiedServer, withDesktopBlobType } from '@/lib/desktop/jmap-route';
 import { type BulwarkMetadataChange } from "./bulwark-metadata";
 import { downloadAllowed, saveBlobAs, type DownloadKind } from "@/lib/download-guard";
-import { isLocalBlobId } from '@/lib/store/outbox/items';
 import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
 import type { PushSubscription } from "./core/push-subscriptions";
 import type { SieveScript, SieveCapabilities } from "./core/sieve";
@@ -41,7 +40,7 @@ import { answerAt, requireResult, resultOf } from "./core/calls";
 import { type FileNameRules } from "@/lib/file-name-rules";
 import { type SortLevel } from "@/lib/message-list-order";
 import type { AccountInfo } from "./types";
-import { getOfflineHooks } from "./offline-hooks";
+import { offlineInterceptor } from "./offline-hooks";
 import { toInertBlob } from "@/lib/file-preview";
 import { IS_LITE_STALWART } from "@/lib/lite";
 import { toStorageQuota, type StorageQuota } from "@/lib/quota";
@@ -80,11 +79,10 @@ function bulwarkHooks(): JmapCoreHooks {
     onConnectionsReset,
     recordCall: recordJmapCall,
     reportFailure: reportJmapFailure,
-    offline: getOfflineHooks,
+    interceptor: offlineInterceptor,
     gate: (methodCalls, send) => firstTouchGate.run(methodCalls, send),
     log: (level, message, ...details) => level === 'debug' ? debug.warn('jmap', message, ...details) : console[level](message, ...details),
     blobType: withDesktopBlobType,
-    isDeviceBlob: isLocalBlobId,
     // The largest contact photo Stalwart 1.0 takes by default (maxMediaSize).
     largestBlobBytes: 2 * 1024 * 1024,
     page: BROWSER_PAGE,

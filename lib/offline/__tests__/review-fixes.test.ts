@@ -30,7 +30,7 @@ import {
 } from '../offline-mode';
 import { flushQueue, forgetOrphanCheck, LOOKUP_WAIT_MS, ORPHAN_FILE_AGE_MS, settleStaleSends, SENDING_STALE_MS } from '../flush';
 import { installMayPass } from '@/lib/store/adapters/wasm';
-import { isServerOutage, SendNotStartedError } from '@/lib/jmap/core/offline';
+import { isServerOutage, SendNotStartedError } from '@/lib/jmap/offline-hooks';
 import { claimForSending, holdFile, LOCAL_BLOB_PREFIX, queueSend, readQueue, updateOutboxEntry } from '../queue';
 import { forgetLegacyMove, strandedLegacyMessages } from '../migrate-legacy';
 import { consumeLost } from '../lost';
