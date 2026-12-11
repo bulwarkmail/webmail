@@ -1,3 +1,5 @@
+import { browserUrlInput } from './browser-url';
+
 /**
  * Which links in a message body may open, and how: web links in a new tab,
  * nothing that resolves inside the webmail's own origin. DOMPurify-free, so
@@ -7,14 +9,13 @@
 /**
  * True for external web links (http/https or protocol-relative `//host`) that
  * should open in a new tab — unlike `mailto:`/`tel:`/`#fragments`, which navigate
- * in place or hand off to the OS handler. Strips C0 controls first so obfuscated
- * schemes (`"h\ttps://x"`) don't slip through.
+ * in place or hand off to the OS handler. Reads the scheme as the browser does
+ * (lib/browser-url.ts): `"h\ttps://x"` is a web link, `"h ttps://x"` a relative path.
  */
 export function isHttpLinkHref(href: string | null | undefined): boolean {
   if (!href) return false;
-  // eslint-disable-next-line no-control-regex
-  const normalized = href.replace(/[\u0000-\u0020]+/g, '');
-  return /^(?:https?:\/\/|\/\/)/i.test(normalized);
+  // As the browser reads it: `h ttps://x` has no scheme, it is a relative path.
+  return /^(?:https?:\/\/|\/\/)/i.test(browserUrlInput(href));
 }
 
 /**
@@ -27,9 +28,7 @@ export function isHttpLinkHref(href: string | null | undefined): boolean {
 export function isOpenableLinkHref(href: string | null | undefined): boolean {
   if (!href) return false;
   if (isHttpLinkHref(href)) return true;
-  // eslint-disable-next-line no-control-regex
-  const normalized = href.replace(/[\u0000-\u0020]+/g, '');
-  return /^(?:ftps?|tel|sms|callto|xmpp):/i.test(normalized);
+  return /^(?:ftps?|tel|sms|callto|xmpp):/i.test(browserUrlInput(href));
 }
 
 /**

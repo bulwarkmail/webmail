@@ -1,5 +1,6 @@
 import type { Email } from "@/lib/jmap/types";
 import { sanitizeEmailHtml } from "@/lib/email-sanitization";
+import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { emailListDate } from "@/lib/email-date";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { formatDateTime, formatFileSize } from "@/lib/utils";
@@ -45,7 +46,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : sanitizeEmailHtml(source.html),
+    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : withoutAppOriginResources(sanitizeEmailHtml(source.html)),
     plain,
     invitation: source.invitation ?? null,
   };

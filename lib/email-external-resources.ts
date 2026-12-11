@@ -1,5 +1,6 @@
 import { proxiedResourceUrl } from './remote-content-proxy';
 import { parseHtmlSafely } from './email-text';
+import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser } from './browser-url';
 
 /**
  * External resources in a message body: recognising them (in attributes, CSS
@@ -454,15 +455,14 @@ function currentAppOrigin(): string | null {
  */
 export function isAppOriginResourceUrl(value: string | null | undefined, origin: string | null = currentAppOrigin()): boolean {
   if (!value || !origin) return false;
-  // Mirror the URL parser, as isExternalResourceUrl does.
-  // eslint-disable-next-line no-control-regex
-  const normalized = value.replace(/[\u0000- ]+/g, '').replace(/\\/g, '/');
-  if (!normalized || normalized.startsWith('#') || /^(?:data|blob|cid|about):/i.test(normalized)) return false;
-  try {
-    return new URL(normalized, `${origin}/`).origin === origin;
-  } catch {
-    return false;
-  }
+  // Read as the browser reads it (lib/browser-url.ts): `h ttps://../api`
+  // and `c id:/../api` are relative paths on the app's origin.
+  const input = browserUrlInput(value);
+  if (!input || input.startsWith('#')) return false;
+  const url = resolveLikeBrowser(input, `${origin}/`);
+  // What doesn't parse can't be told apart: taken out.
+  if (!url) return true;
+  return isAppHostUrl(url, origin);
 }
 
 /** CSS with every url() and image-set() string that would load from the app's origin emptied. */
@@ -509,10 +509,12 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
   }
   if (tag === 'IMG' || tag === 'SOURCE') {
     const srcset = node.getAttribute('srcset');
-    if (srcset && !/data:/i.test(srcset)) {
-      const kept = srcset.split(',').map((c) => c.trim()).filter((c) => c && !appUrl(c.split(/\s+/)[0]));
+    if (srcset) {
+      // Each candidate on its own, as the browser picks one (a data: URL keeps its commas).
+      const candidates = parseSrcset(srcset);
+      const kept = candidates.filter((c) => !appUrl(c.url));
       if (kept.length === 0) node.removeAttribute('srcset');
-      else node.setAttribute('srcset', kept.join(', '));
+      else if (kept.length !== candidates.length) node.setAttribute('srcset', formatSrcset(kept));
     }
   }
   if (tag === 'SOURCE' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'TRACK') {
@@ -531,6 +533,18 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
     const next = stripAppOriginCssUrls(css, origin);
     if (next !== css) node.textContent = styleElementText(next);
   }
+}
+
+/**
+ * Sanitized HTML that goes into the app's own document (the print copy) with
+ * every resource on the app's origin taken out (blockAppOriginResourcesOnNode).
+ * There the frame's CSP doesn't apply, and the app's allows its own origin.
+ */
+export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin()): string {
+  if (!origin || !html) return html;
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
+  doc.body.querySelectorAll('*').forEach((el) => blockAppOriginResourcesOnNode(el, origin));
+  return doc.body.innerHTML;
 }
 
 /**
