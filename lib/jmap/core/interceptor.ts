@@ -33,8 +33,11 @@ export interface UploadedBlob {
 }
 
 export interface JmapInterceptor {
-  /** Before a request: rewrite its calls, or say only a local answer will do. */
-  prepare?(client: InterceptedClient, calls: JmapMethodCall[]): Promise<RequestPlan>;
+  /**
+   * Before a request: rewrite its calls, or say only a local answer will do.
+   * A plan returned at once sends the request without waiting a turn.
+   */
+  prepare?(client: InterceptedClient, calls: JmapMethodCall[]): RequestPlan | Promise<RequestPlan>;
   /** Go without the network now (the device is offline). */
   bypassNetwork(client: InterceptedClient): boolean;
   /**
@@ -46,7 +49,7 @@ export interface JmapInterceptor {
    * After a request failed on the network: whether the server is out of reach
    * (then a local answer is asked for), or only refused that request.
    */
-  unreachable(client: InterceptedClient, error?: unknown): Promise<boolean>;
+  unreachable(client: InterceptedClient, error?: unknown): boolean | Promise<boolean>;
   /** The server answered; `keep` is false for a page of a longer listing. */
   answered(client: InterceptedClient, calls: JmapMethodCall[], response: JmapResponse, info: { keep: boolean }): void;
   /** The server pushed new states. */

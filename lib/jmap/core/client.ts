@@ -1019,7 +1019,8 @@ export class JmapCore {
     // answer without the network, and keep what the server answered.
     // Without one this is the plain network request.
     const interceptor = this.hooks.interceptor?.() ?? null;
-    const plan = interceptor?.prepare ? await interceptor.prepare(this, methodCalls) : { calls: methodCalls };
+    const prepared = interceptor?.prepare?.(this, methodCalls) ?? { calls: methodCalls };
+    const plan = prepared instanceof Promise ? await prepared : prepared;
     methodCalls = plan.calls;
     const asAsked = (response: JmapResponse) => (plan.restore ? plan.restore(response) : response);
     if (this.offlineOnly || opts?.deviceOnly || plan.localOnly || interceptor?.bypassNetwork(this)) {
@@ -1036,7 +1037,9 @@ export class JmapCore {
     } catch (error) {
       // Only when the server is really gone: a refusal without CORS
       // headers looks the same to the browser and must stay an error.
-      if (interceptor && isNetworkFailure(error) && await interceptor.unreachable(this, error)) {
+      // A plain answer costs no turn before the error goes on.
+      const gone = interceptor && isNetworkFailure(error) ? interceptor.unreachable(this, error) : false;
+      if (interceptor && (gone instanceof Promise ? await gone : gone)) {
         const local = opts?.networkOnly ? null : await interceptor.answer(this, methodCalls, { networkFailed: true });
         if (local) {
           this.lastAnswerFromDevice = true;
@@ -2205,7 +2208,8 @@ export class JmapCore {
       // The server is gone though the browser says it's online: the
       // file waits on this device as when offline. Asking whether it is
       // gone tells an outage from a refusal (a too-large file, a quota).
-      if (interceptor?.holdUpload && !opts.noHold && !opts.signal?.aborted && await interceptor.unreachable(this)) {
+      const gone = interceptor?.holdUpload && !opts.noHold && !opts.signal?.aborted ? interceptor.unreachable(this) : false;
+      if (interceptor?.holdUpload && (gone instanceof Promise ? await gone : gone)) {
         const held = await interceptor.holdUpload(this, file, targetAccountId);
         if (held) return held;
       }
@@ -2269,7 +2273,8 @@ export class JmapCore {
     try {
       return await this.authenticatedFetch(url, {}, { timeoutMs: JmapCore.TRANSFER_TIMEOUT_MS });
     } catch (error) {
-      if (interceptor?.blob && isNetworkFailure(error) && await interceptor.unreachable(this)) {
+      const gone = interceptor?.blob && isNetworkFailure(error) ? interceptor.unreachable(this) : false;
+      if (interceptor?.blob && (gone instanceof Promise ? await gone : gone)) {
         const local = await interceptor.blob(this, blobId, account);
         if (local) return local;
       }

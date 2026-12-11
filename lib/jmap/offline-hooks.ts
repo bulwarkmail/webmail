@@ -106,18 +106,20 @@ export function offlineInterceptor(): JmapInterceptor {
     // A stand-in id from an event or a draft created offline, still held by an
     // open dialog or a list: the server knows it by its real id, or not yet at
     // all. The store files what reached the server under the real id too.
-    prepare: async (client, calls) => {
+    prepare: (client, calls) => {
       const hooks = getOfflineHooks();
       const standIns = hooks?.resolveStandIns ? standInsIn(calls) : [];
+      // Nothing to look up: the request goes out at once, as without offline mode.
       if (standIns.length === 0) return { calls };
-      const resolved = await hooks!.resolveStandIns!(client, standIns);
-      const known = Object.entries(resolved).filter((entry): entry is [string, string] => !!entry[1]);
-      const realIds = known.length > 0 ? Object.fromEntries(known) : null;
-      return {
-        calls: realIds ? withRealIds(calls, realIds) : calls,
-        localOnly: standIns.some((id) => !resolved[id]),
-        restore: realIds ? (response: JmapResponse) => withStandInsBack(response, realIds) : undefined,
-      };
+      return hooks!.resolveStandIns!(client, standIns).then((resolved) => {
+        const known = Object.entries(resolved).filter((entry): entry is [string, string] => !!entry[1]);
+        const realIds = known.length > 0 ? Object.fromEntries(known) : null;
+        return {
+          calls: realIds ? withRealIds(calls, realIds) : calls,
+          localOnly: standIns.some((id) => !resolved[id]),
+          restore: realIds ? (response: JmapResponse) => withStandInsBack(response, realIds) : undefined,
+        };
+      });
     },
     bypassNetwork: (client) => getOfflineHooks()?.skipNetwork(client) ?? false,
     answer: async (client, calls: JmapMethodCall[], info) => {
@@ -125,7 +127,7 @@ export function offlineInterceptor(): JmapInterceptor {
       if (!hooks) return null;
       return info.networkFailed ? hooks.answer(client, calls, { networkTried: true }) : hooks.answer(client, calls);
     },
-    unreachable: async (client, error) => {
+    unreachable: (client, error) => {
       const hooks = getOfflineHooks();
       return hooks ? hooks.serverGone(client, error) : false;
     },
