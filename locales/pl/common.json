@@ -2367,6 +2367,10 @@
         "label": "Podpowiadaj odbiorców z udostępnionych skrzynek",
         "description": "Gdy wysyłasz z adresu udostępnionej skrzynki, podpowiadane są też osoby, do których ta skrzynka pisała. Po zalogowaniu odczytywane są ostatnie wiadomości z folderu Wysłane każdej udostępnionej skrzynki."
       },
+      "collect_recipient_addresses": {
+        "label": "Zbieraj adresy, do których piszesz",
+        "description": "Osoby, do których wysyłasz pocztę, a których nie ma w żadnej z Twoich książek adresowych, są zapisywane w książce adresowej „Collected Addresses” na serwerze i podpowiadane podczas pisania. Po wyłączeniu nic nowego nie jest zbierane; to, co już tam jest, możesz usunąć w Kontaktach."
+      },
       "hide_inline_image_attachments": {
         "label": "Ukryj obrazy osadzone z listy załączników",
         "description": "Obrazy osadzone w treści wiadomości nie są wyświetlane jako osobne załączniki"

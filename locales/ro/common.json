@@ -2370,6 +2370,10 @@
         "label": "Propune destinatari din căsuțele partajate",
         "description": "Când trimiți de pe adresa unei căsuțe partajate, sunt propuse și persoanele cărora le-a scris acea căsuță. La conectare se citesc mesajele recente din dosarul Trimise al fiecărei căsuțe partajate."
       },
+      "collect_recipient_addresses": {
+        "label": "Colectează adresele cărora le scrieți",
+        "description": "Persoanele cărora le trimiteți e-mail și care nu se află în niciuna dintre agendele dvs. sunt păstrate în agenda „Collected Addresses” de pe server și sugerate când scrieți. Dezactivat, nu se mai colectează nimic nou; ce există deja puteți șterge din Contacte."
+      },
       "hide_inline_image_attachments": {
         "label": "Ascundeți imaginile încorporate din atașamente",
         "description": "Imaginile încorporate în corpul mesajului nu sunt listate ca atașamente separate"

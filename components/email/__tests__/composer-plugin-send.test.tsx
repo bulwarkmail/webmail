@@ -121,6 +121,7 @@ vi.mock('@/stores/contact-store', () => {
     contacts: [],
     getAutocomplete: async () => [],
     addToTrustedSendersBook: async () => {},
+    collectSentRecipients: async () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;

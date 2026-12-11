@@ -45,6 +45,7 @@ export function ComposingSettings() {
     recipientMentionsEnabled,
     mentionAddsRecipientTo,
     sharedSentRecipientSuggestions,
+    collectRecipientAddresses,
     sendDelaySeconds,
     signaturePosition,
     signatureNewMailEnabled,
@@ -98,6 +99,15 @@ export function ComposingSettings() {
             onChange={(checked) => updateSetting('sharedSentRecipientSuggestions', checked)}
           />
         </SettingItem>
+
+        {!isSettingHidden('collectRecipientAddresses') && (
+        <SettingItem label={t('collect_recipient_addresses.label')} description={t('collect_recipient_addresses.description')} locked={isSettingLocked('collectRecipientAddresses')}>
+          <ToggleSwitch
+            checked={collectRecipientAddresses}
+            onChange={(checked) => updateSetting('collectRecipientAddresses', checked)}
+          />
+        </SettingItem>
+        )}
 
         <SettingItem advanced label={t('rtl_editing.label')} description={t('rtl_editing.description')}>
           <ToggleSwitch

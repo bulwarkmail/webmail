@@ -54,7 +54,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'sidebarApps', 'keepAppsLoaded', 'emailDownloadTemplate', 'attachmentDownloadTemplate',
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'birthdayCalendarColor',
   'toastDuration', 'quickReplyEnabled', 'calendarTintedEvents', 'recipientMentionsEnabled', 'mentionAddsRecipientTo',
-  'sharedSentRecipientSuggestions', 'readingWidth',
+  'sharedSentRecipientSuggestions', 'collectRecipientAddresses', 'readingWidth',
 ];
 
 /**

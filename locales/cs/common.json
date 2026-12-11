@@ -2367,6 +2367,10 @@
         "label": "Navrhovat příjemce ze sdílených schránek",
         "description": "Když odesíláte z adresy sdílené schránky, nabídnou se i lidé, kterým tato schránka psala. Po přihlášení se načtou nedávné zprávy ze složky Odeslané každé sdílené schránky."
       },
+      "collect_recipient_addresses": {
+        "label": "Shromažďovat adresy, kterým píšete",
+        "description": "Lidé, kterým posíláte poštu a kteří nejsou v žádném z vašich adresářů, se ukládají do adresáře „Collected Addresses“ na serveru a nabízejí se při psaní. Po vypnutí se nic nového neshromažďuje; to, co v něm je, můžete smazat v Kontaktech."
+      },
       "hide_inline_image_attachments": {
         "label": "Skrýt vložené obrázky ze seznamu příloh",
         "description": "Obrázky vložené přímo do textu zprávy se nezobrazí jako samostatné přílohy"

@@ -2367,6 +2367,10 @@
         "label": "Ieteikt adresātus no koplietotajām pastkastēm",
         "description": "Sūtot no koplietotas pastkastes adreses, tiek piedāvāti arī cilvēki, kuriem šī pastkaste ir rakstījusi. Pierakstoties tiek nolasītas jaunākās vēstules katras koplietotās pastkastes mapē Nosūtītie."
       },
+      "collect_recipient_addresses": {
+        "label": "Vākt adreses, uz kurām rakstāt",
+        "description": "Cilvēki, kuriem sūtāt pastu un kuri nav nevienā no jūsu adrešu grāmatām, tiek saglabāti servera adrešu grāmatā “Collected Addresses” un piedāvāti, kad rakstāt. Ja to izslēdzat, nekas jauns netiek vākts; esošo varat dzēst sadaļā Kontakti."
+      },
       "hide_inline_image_attachments": {
         "label": "Slēpt iegultos attēlus no pielikumu saraksta",
         "description": "Ziņojuma pamattekstā iegultie attēli netiek rādīti kā atsevišķi pielikumi"

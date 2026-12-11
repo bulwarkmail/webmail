@@ -2367,6 +2367,10 @@
         "label": "Sugerir destinatários das caixas compartilhadas",
         "description": "Quando você envia do endereço de uma caixa compartilhada, as pessoas para quem essa caixa escreveu também são sugeridas. Ao entrar, as mensagens recentes da pasta Enviados de cada caixa compartilhada são lidas."
       },
+      "collect_recipient_addresses": {
+        "label": "Recolher os endereços para os quais escreve",
+        "description": "As pessoas a quem envia mensagens e que não estão em nenhum dos seus livros de endereços são guardadas no livro de endereços \"Collected Addresses\" no servidor e sugeridas quando escreve. Desativado, nada de novo é recolhido; pode eliminar o que lá está em Contactos."
+      },
       "hide_inline_image_attachments": {
         "label": "Ocultar imagens incorporadas dos anexos",
         "description": "As imagens incorporadas no corpo da mensagem não são listadas como anexos separados"

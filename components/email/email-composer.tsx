@@ -2182,6 +2182,7 @@ export function EmailComposer({
   const hasContacts = useContactStore((s) => (s.contacts?.length ?? 0) > 0);
   const tSend = useTranslations('compose_send');
   const addToTrustedSendersBook = useContactStore((s) => s.addToTrustedSendersBook);
+  const collectSentRecipients = useContactStore((s) => s.collectSentRecipients);
   const addTrustedSender = useSettingsStore((s) => s.addTrustedSender);
   const trustedSendersAddressBook = useSettingsStore((s) => s.trustedSendersAddressBook);
   // "Save as template" keeps it with the account the message is written from.
@@ -4511,10 +4512,11 @@ export function EmailComposer({
     }
 
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
+    const typedBccAddresses = expandRecipients(withInput(bcc, bccInput));
     // RFC 8621 Identity.bcc: addresses to Bcc on every message sent with the
     // identity. The server does not add them; only the send carries them, so
     // a saved draft does not pick up a copy each time it is reopened.
-    const bccAddresses = expandRecipients([...withInput(bcc, bccInput), ...(currentIdentity?.bcc ?? [])]);
+    const bccAddresses = expandRecipients([...typedBccAddresses, ...(currentIdentity?.bcc ?? [])]);
 
     if (!canSend) {
       const errors: { to?: boolean; body?: boolean } = {};
@@ -5083,6 +5085,14 @@ export function EmailComposer({
             }
           }
         }
+      }
+
+      // Into the book of the login the message went out through. Not the
+      // identity's automatic Bcc: the user did not write to it.
+      if (composerClient) {
+        collectSentRecipients(composerClient, [...toAddresses, ...ccAddresses, ...typedBccAddresses]).catch(err => {
+          debug.error('Failed to collect the recipients of a sent message:', err);
+        });
       }
 
       composerEdits.finish();

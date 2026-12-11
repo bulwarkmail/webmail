@@ -2370,6 +2370,10 @@
         "label": "Foreslå mottakere fra delte postbokser",
         "description": "Når du sender fra adressen til en delt postboks, foreslås også personene postboksen har skrevet til. Når du logger på, leses de nyeste meldingene i Sendt-mappen i hver delte postboks."
       },
+      "collect_recipient_addresses": {
+        "label": "Samle adresser du skriver til",
+        "description": "Personer du sender e-post til, og som ikke står i noen av adressebøkene dine, lagres i adresseboken «Collected Addresses» på serveren og foreslås når du skriver. Slår du det av, samles ikke noe nytt; det som ligger der, kan du slette under Kontakter."
+      },
       "hide_inline_image_attachments": {
         "label": "Skjul innebygde bilder i vedleggslisten",
         "description": "Bilder som er innebygd i meldingsteksten, er ikke oppført som separate vedlegg"

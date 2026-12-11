@@ -2382,6 +2382,10 @@
         "label": "Gợi ý người nhận từ hộp thư được chia sẻ",
         "description": "Khi bạn gửi từ địa chỉ của một hộp thư được chia sẻ, những người mà hộp thư đó đã viết thư cho cũng được gợi ý. Khi đăng nhập, các thư gần đây trong thư mục Đã gửi của từng hộp thư được chia sẻ sẽ được đọc."
       },
+      "collect_recipient_addresses": {
+        "label": "Thu thập địa chỉ bạn gửi thư tới",
+        "description": "Những người bạn gửi thư mà không có trong sổ địa chỉ nào của bạn sẽ được lưu trong sổ địa chỉ \"Collected Addresses\" trên máy chủ và được gợi ý khi bạn soạn thư. Khi tắt, không thu thập thêm địa chỉ mới; bạn có thể xóa những gì đã có trong Danh bạ."
+      },
       "hide_inline_image_attachments": {
         "label": "Ẩn ảnh trong dòng khỏi danh sách tệp đính kèm",
         "description": "Ảnh được nhúng trong nội dung thư sẽ không được liệt kê thành tệp đính kèm riêng"

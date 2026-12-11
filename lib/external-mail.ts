@@ -18,7 +18,7 @@ import { DEFAULT_ORGANISATION_POLICY, normalizeDomainList, type OrganisationPoli
 import { toAsciiDomain, toAsciiEmail } from '@/lib/idn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-store';
+import { TRUSTED_SENDERS_BOOK_NAME, isCollectedAddressesBook, isOnlyInBooks, useContactStore } from '@/stores/contact-store';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
 import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
@@ -213,15 +213,18 @@ export async function externalMailContextFor(
  * The addresses of the loaded contacts, as addressKey makes them. A card
  * that sits only in the "Trusted Senders" book is left out: that book is
  * the list of senders whose images load, not people the user writes to.
+ * So is one only in the "Collected Addresses" book: nobody chose to keep
+ * those, and trusting them would warn about a new address only once.
  */
 export function contactAddresses(): Set<string> {
   const { contacts, addressBooks, trustedSendersBookId } = useContactStore.getState();
-  const trustedBooks = new Set(addressBooks.filter((book) => book.name === TRUSTED_SENDERS_BOOK_NAME).map((book) => book.id));
-  if (trustedSendersBookId) trustedBooks.add(trustedSendersBookId);
+  const appBooks = new Set(addressBooks
+    .filter((book) => book.name === TRUSTED_SENDERS_BOOK_NAME || isCollectedAddressesBook(book))
+    .map((book) => book.id));
+  if (trustedSendersBookId) appBooks.add(trustedSendersBookId);
   const out = new Set<string>();
   for (const contact of contacts) {
-    const books = Object.keys(contact.addressBookIds ?? {}).filter((id) => contact.addressBookIds?.[id]);
-    if (books.length > 0 && books.every((id) => trustedBooks.has(id))) continue;
+    if (isOnlyInBooks(contact, appBooks)) continue;
     for (const entry of Object.values(contact.emails ?? {})) {
       const address = entry?.address?.trim();
       if (address) out.add(addressKey(address));

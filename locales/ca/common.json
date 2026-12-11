@@ -2370,6 +2370,10 @@
         "label": "Suggerir destinataris de les bústies compartides",
         "description": "Quan envies des de l'adreça d'una bústia compartida, també s'ofereixen les persones a qui ha escrit aquesta bústia. En iniciar la sessió es llegeixen els missatges recents de la carpeta Enviats de cada bústia compartida."
       },
+      "collect_recipient_addresses": {
+        "label": "Recull les adreces a què escriviu",
+        "description": "Les persones a qui envieu correu i que no són a cap de les vostres llibretes d'adreces es desen a la llibreta \"Collected Addresses\" del servidor i se suggereixen quan redacteu. Si ho desactiveu, no se'n recull cap més; podeu suprimir el que hi ha a Contactes."
+      },
       "hide_inline_image_attachments": {
         "label": "Amaga les imatges incrustades dels fitxers adjunts",
         "description": "Les imatges incrustades al cos del missatge no es llisten com a fitxers adjunts separats"

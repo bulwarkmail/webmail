@@ -2370,6 +2370,10 @@
         "label": "Suggest recipients from shared mailboxes",
         "description": "When you send from a shared mailbox's address, also suggest people that mailbox has written to. Reads recent messages in each shared mailbox's Sent folder when you sign in."
       },
+      "collect_recipient_addresses": {
+        "label": "Collect addresses you write to",
+        "description": "People you send mail to who are in none of your address books are kept in a \"Collected Addresses\" address book on the server and suggested when you compose. Turning this off collects nothing new; you can delete what is there in Contacts."
+      },
       "hide_inline_image_attachments": {
         "label": "Hide inline images from attachments",
         "description": "Images embedded in the message body are not listed as separate attachments"
