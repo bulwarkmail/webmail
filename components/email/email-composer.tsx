@@ -11,6 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
 import {
   X,
@@ -590,17 +591,13 @@ const MAX_PLUGIN_INSERT_LENGTH = 100_000;
 const PLUGIN_SELECTION_DELAY_MS = 150;
 const EMPTY_SELECTION = { text: '', empty: true } as const;
 
-// The formatting toolbar, opened once, stays open on this device.
+// The formatting toolbar, opened once, stays open on this device: "1"
+// while it is, nothing stored once it is closed again.
 const FORMATTING_BAR_KEY = 'composer-formatting-bar';
-function readFormattingBarOpen(): boolean {
-  try { return localStorage.getItem(FORMATTING_BAR_KEY) === '1'; } catch { return false; }
-}
-function rememberFormattingBarOpen(open: boolean): void {
-  try {
-    if (open) localStorage.setItem(FORMATTING_BAR_KEY, '1');
-    else localStorage.removeItem(FORMATTING_BAR_KEY);
-  } catch { /* private mode: for this composer only */ }
-}
+const formattingBarFormat: StoredFormat<boolean> = {
+  parse: (raw) => raw === '1',
+  serialize: (open) => (open ? '1' : null),
+};
 
 export function EmailComposer({
   onSend,
@@ -1112,11 +1109,7 @@ export function EmailComposer({
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   // The formatting toolbar is folded away behind Formatting, with a small bar
   // over selected text instead; opened, it stays open on this device.
-  const [showFormatting, setShowFormatting] = useState(readFormattingBarOpen);
-  const setFormattingBar = (open: boolean) => {
-    setShowFormatting(open);
-    rememberFormattingBarOpen(open);
-  };
+  const [showFormatting, setFormattingBar] = usePersistedState(FORMATTING_BAR_KEY, false, formattingBarFormat);
   // Inside Mountain View's compose window the composer draws Gmail's chrome:
   // the window's title bar, and a bottom bar led by Send with the formatting
   // bar folded away behind "Aa" until asked for.
