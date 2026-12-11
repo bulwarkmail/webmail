@@ -1971,6 +1971,11 @@ export function EmailComposer({
     requestDsn,
     requireTls,
     ...(fileInMailboxId ? { fileInMailboxId } : {}),
+    // A re-opened reply draft has no original to work the thread out from:
+    // its In-Reply-To and References travel with it.
+    ...(mode === 'compose' && replyThreadingHeaders?.inReplyTo?.length
+      ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references }
+      : {}),
   });
 
   useEffect(() => {

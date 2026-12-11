@@ -559,6 +559,38 @@ describe('handing the composer over to another host', () => {
     render(<EmailComposer mode="reply" replyTo={ORIGINAL} initialData={handedOver} onSend={onSend} sessionKey="s-1" />);
     expect(await sent(onSend)).toMatchSnapshot('sent by the next host');
   });
+
+  it('keeps a re-opened reply draft in its thread across the hand-over', async () => {
+    const onSaveState = vi.fn();
+    const draft: ComposerDraftData = {
+      to: 'zoe@example.org',
+      cc: '',
+      bcc: '',
+      subject: 'Re: Quarterly',
+      body: '<p>Draft body</p>',
+      showCc: false,
+      showBcc: false,
+      selectedIdentityId: 'id-me',
+      subAddressTag: '',
+      mode: 'compose',
+      draftId: 'draft-1',
+      inReplyTo: ['<orig@example.org>'],
+      references: ['<root@example.org>', '<orig@example.org>'],
+    };
+    const first = render(<EmailComposer initialData={draft} onSaveState={onSaveState} sessionKey="s-2" />);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Re: Quarterly, edited' } });
+    first.unmount();
+    expect(onSaveState).toHaveBeenCalledTimes(1);
+    const handedOver = onSaveState.mock.calls[0][0] as ComposerDraftData;
+    expect(handedOver.inReplyTo).toEqual(['<orig@example.org>']);
+    expect(handedOver.references).toEqual(['<root@example.org>', '<orig@example.org>']);
+
+    const createDraft = draftClient();
+    render(<EmailComposer initialData={handedOver} sessionKey="s-2" />);
+    const saved = await savedDraft(createDraft);
+    expect(saved.inReplyTo).toEqual(['<orig@example.org>']);
+    expect(saved.references).toEqual(['<root@example.org>', '<orig@example.org>']);
+  });
 });
 
 // ─── Which signature ─────────────────────────────────────────────────────────
