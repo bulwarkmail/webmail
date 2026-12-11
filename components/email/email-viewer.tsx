@@ -54,10 +54,10 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/ho
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
+import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
-import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { emailListDate } from "@/lib/email-date";
 import { TagBadge } from "./tag-badge";
@@ -91,7 +91,6 @@ import {
   Printer,
   ExternalLink,
   FileText,
-  Image,
   Tag,
   X,
   ShieldCheck,
@@ -113,7 +112,7 @@ import {
   BookOpen,
   ArrowLeft,
   Pencil,
-  Inbox, FilePen, UserCheck, Hand, AlertTriangle,
+  Inbox, FilePen, Hand, AlertTriangle,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
@@ -517,7 +516,6 @@ export function EmailViewer({
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
   // Also true while the policy is still loading: trust can't unblock yet.
   const remoteHeldBack = useRemoteContentHeldBack(email?.sourceClientAccountId);
-  const tThirdParty = useTranslations('third_party');
   const messageSpacing = useSettingsStore((state) => state.messageSpacing);
   const plainTextFont = useSettingsStore((state) => state.plainTextFont);
   const mailAttachmentAction = useSettingsStore((state) => state.mailAttachmentAction);
@@ -3293,57 +3291,18 @@ export function EmailViewer({
 
         {/* Scheduled Banner */}
         {isScheduled && (
-          <div className="border-b border-border bg-primary/10">
-            <div className="px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
-              <div className="flex items-center gap-2 text-primary">
-                <CalendarClock className="w-4 h-4" />
-                <span className="text-sm font-medium">
-                  {t('scheduled_banner', { date: email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : '' })}
-                </span>
-              </div>
-              {/* The toolbar has these from sm up; on the phone it has no room. */}
-              <div className="flex flex-wrap items-center gap-2 sm:hidden">
-                {canCancelScheduled && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setRescheduleOpen(true);
-                      }}
-                      className="gap-1.5"
-                    >
-                      <CalendarClock className="w-3.5 h-3.5" />
-                      {t('reschedule_send')}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={onCancelScheduledForEdit} className="gap-1.5">
-                      <Pencil className="w-3.5 h-3.5" />
-                      {email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}
-                    </Button>
-                    {onCancelScheduledSend && !email.isSmimeScheduled && (
-                      <Button size="sm" variant="outline" onClick={onCancelScheduledSend} className="gap-1.5">
-                        <CalendarX className="w-3.5 h-3.5" />
-                        {t('cancel_scheduled_send')}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+          <ScheduledBanner
+            email={email}
+            timeFormat={timeFormat}
+            canCancel={canCancelScheduled}
+            onReschedule={() => setRescheduleOpen(true)}
+            onCancelForEdit={onCancelScheduledForEdit}
+            onCancelSend={onCancelScheduledSend}
+          />
         )}
 
         {/* Draft Banner: a scheduled message has its own. */}
-        {isDraft && !isScheduled && (
-          <div className="border-b border-border bg-warning/10">
-            <div className="px-6 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-warning">
-                <FilePen className="w-4 h-4" />
-                <span className="text-sm font-medium">{t('draft_banner')}</span>
-              </div>
-            </div>
-          </div>
-        )}
+        {isDraft && !isScheduled && <DraftBanner />}
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||
@@ -3358,56 +3317,21 @@ export function EmailViewer({
                     policy finished loading after the first paint). */}
                 {/* A plugin's own banner says why it keeps external content off, and there's nothing to load. */}
                 {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
-                  <div className="flex items-start gap-3 py-1" data-testid="external-content-notice">
-                    <div className="w-10 h-10 rounded-full bg-info/15 text-info flex items-center justify-center flex-shrink-0 shadow-sm">
-                      <Image className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <div>
-                        <div className="text-[0.6875rem] font-semibold text-muted-foreground">
-                          External Content
-                        </div>
-                        <div className="text-sm font-medium text-foreground break-words">
-                          {remoteBlockedByOrg ? tThirdParty('remote_content_blocked') : t('external_content_warning')}
-                        </div>
-                      </div>
-                      {!remoteBlockedByOrg && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {externalContentPolicy === 'ask' && (
-                          <button
-                            onClick={() => setAllowExternalContent(true)}
-                            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
-                          >
-                            <Image className="w-3.5 h-3.5" />
-                            {t('load_external_content')}
-                          </button>
-                        )}
-                        {/* Trusting a forged address would load remote content
-                            for the next forgery too. */}
-                        {/* No sender's trust covers an attached message's body (decodedBlockExternal). */}
-                        {email.from?.[0]?.email && !senderVerification && !decodedBodyShown && (
-                          <button
-                            onClick={() => {
-                              const senderEmail = email.from?.[0]?.email;
-                              if (senderEmail) {
-                                if (trustedSendersAddressBook && client) {
-                                  addToTrustedSendersBook(client, senderEmail).catch(console.error);
-                                } else {
-                                  addTrustedSender(senderEmail);
-                                }
-                                setAllowExternalContent(true);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
-                          >
-                            <UserCheck className="w-3.5 h-3.5" />
-                            {t('trust_sender')}
-                          </button>
-                        )}
-                      </div>
-                      )}
-                    </div>
-                  </div>
+                  <RemoteContentNotice
+                    blockedByOrg={remoteBlockedByOrg}
+                    onLoad={externalContentPolicy === 'ask' ? () => setAllowExternalContent(true) : undefined}
+                    onTrustSender={email.from?.[0]?.email && !senderVerification && !decodedBodyShown ? () => {
+                      const senderEmail = email.from?.[0]?.email;
+                      if (senderEmail) {
+                        if (trustedSendersAddressBook && client) {
+                          addToTrustedSendersBook(client, senderEmail).catch(console.error);
+                        } else {
+                          addTrustedSender(senderEmail);
+                        }
+                        setAllowExternalContent(true);
+                      }
+                    } : undefined}
+                  />
                 )}
 
 
