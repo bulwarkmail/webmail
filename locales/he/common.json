@@ -4841,6 +4841,7 @@
       "week_hint": "שבוע (w)",
       "day_hint": "יום (ד)",
       "agenda_hint": "סדר יום (א)",
+      "team": "צוות",
       "tasks": "משימות",
       "tasks_hint": "משימות (ק)"
     },
@@ -6299,6 +6300,22 @@
     "unknown_note": "Bulwark רואה זמנים תפוסים רק ביומנים ששותפו איתך. אצל האנשים האלה הוא לא יכול להבדיל בין פנוי ללא משותף.",
     "directory_off": "Bulwark לא יכול לחפש אנשים בשרת הזה. מנהל המערכת יכול להפעיל שאילתות ספרייה ב-Stalwart.",
     "not_looked_up": "לא ניתן היה לחפש את הכתובת"
+  },
+  "team_availability": {
+    "period": "תקופה",
+    "people": "{count, plural, one {אדם אחד} other {# אנשים}}",
+    "add_people": "הוספת אנשים או קבוצת אנשי קשר",
+    "empty_title": "הוספת הצוות",
+    "empty": "רואים במבט אחד מי נעדר בכל יום ומתי כמה אנשים נעדרים בבת אחת.",
+    "person": "אדם",
+    "free": "פנוי",
+    "partly": "עסוק בחלק מהיום",
+    "partly_tentative": "טנטטיבי בחלק מהיום",
+    "away": "נעדר",
+    "away_tentative": "אולי נעדר",
+    "tentative": "טנטטיבי",
+    "away_count": "נעדרים",
+    "away_rule": "נעדר פירושו עסוק מ־{start} עד {end}, שעות היום של לוח השנה שלך."
   },
   "scheduling_assistant": {
     "title": "זמינות",

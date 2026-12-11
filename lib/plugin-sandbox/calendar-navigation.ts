@@ -17,8 +17,11 @@ import { canNavigateInApp, navigateInApp } from './page-navigation';
 
 const METHOD = 'ui.openCalendar';
 
-/** The views a plugin may open, each with the permissions of which one is enough. */
-const VIEW_PERMISSIONS: Readonly<Record<CalendarViewMode, readonly Permission[]>> = {
+/**
+ * The views a plugin may open, each with the permissions of which one is
+ * enough. Not the Team view: it looks up other people's free/busy.
+ */
+const VIEW_PERMISSIONS: Readonly<Record<Exclude<CalendarViewMode, 'team'>, readonly Permission[]>> = {
   month: ['ui:calendar-action', 'calendar:read'],
   week: ['ui:calendar-action', 'calendar:read'],
   day: ['ui:calendar-action', 'calendar:read'],
@@ -40,7 +43,7 @@ export function requestCalendarView(plugin: InstalledPlugin, input: unknown): bo
   if (typeof view !== 'string' || !Object.prototype.hasOwnProperty.call(VIEW_PERMISSIONS, view)) {
     throw new Error(`${METHOD}: view must be one of ${Object.keys(VIEW_PERMISSIONS).join(', ')}`);
   }
-  const mode = view as CalendarViewMode;
+  const mode = view as keyof typeof VIEW_PERMISSIONS;
   const perms = VIEW_PERMISSIONS[mode];
   if (!perms.some((perm) => pluginHasPermission(plugin, perm))) {
     throw new Error(`Plugin "${plugin.id}" lacks permission "${perms.join('" or "')}"`);

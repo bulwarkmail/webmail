@@ -4996,6 +4996,7 @@
       "week_hint": "Vecka (v)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Uppgifter",
       "tasks_hint": "Uppgifter (k)"
     },
@@ -5844,6 +5845,22 @@
     "unknown_note": "Bulwark ser bara upptagna tider i kalendrar som delats med dig. För de här personerna kan det inte avgöra om de är lediga eller inte delar.",
     "directory_off": "Bulwark kan inte slå upp personer på den här servern. Din administratör kan aktivera katalogsökningar i Stalwart.",
     "not_looked_up": "Det gick inte att slå upp den här adressen"
+  },
+  "team_availability": {
+    "period": "Period",
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "add_people": "Lägg till personer eller en kontaktgrupp",
+    "empty_title": "Lägg till ditt team",
+    "empty": "Se direkt vem som är borta vilken dag och när flera är borta samtidigt.",
+    "person": "Person",
+    "free": "Tillgänglig",
+    "partly": "Delvis upptagen",
+    "partly_tentative": "Delvis preliminär",
+    "away": "Borta",
+    "away_tentative": "Kanske borta",
+    "tentative": "Preliminär",
+    "away_count": "Borta",
+    "away_rule": "Borta betyder upptagen från {start} till {end}, dagtimmarna i din kalender."
   },
   "scheduling_assistant": {
     "title": "Tillgänglighet",

@@ -4980,6 +4980,7 @@
       "week_hint": "Nedēļa (w)",
       "day_hint": "Diena (d)",
       "agenda_hint": "Darba kārtība (a)",
+      "team": "Komanda",
       "tasks": "Uzdevumi",
       "tasks_hint": "Uzdevumi (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark redz aizņemtos laikus tikai kalendāros, kas kopīgoti ar jums. Šiem cilvēkiem tas nevar atšķirt brīvu laiku no nekopīgota kalendāra.",
     "directory_off": "Bulwark šajā serverī nevar meklēt cilvēkus. Administrators var ieslēgt direktorija vaicājumus Stalwart.",
     "not_looked_up": "Šo adresi neizdevās atrast"
+  },
+  "team_availability": {
+    "period": "Periods",
+    "people": "{count, plural, zero {# personas} one {# persona} other {# personas}}",
+    "add_people": "Pievienojiet personas vai kontaktu grupu",
+    "empty_title": "Pievienojiet savu komandu",
+    "empty": "Vienā skatienā redziet, kurš kurā dienā nav uz vietas un kad prombūtnē ir vairāki vienlaikus.",
+    "person": "Persona",
+    "free": "Pieejams",
+    "partly": "Daļēji aizņemts",
+    "partly_tentative": "Daļēji provizoriski",
+    "away": "Prombūtnē",
+    "away_tentative": "Varbūt prombūtnē",
+    "tentative": "Provizoriski",
+    "away_count": "Prombūtnē",
+    "away_rule": "Prombūtnē nozīmē aizņemts no {start} līdz {end}, jūsu kalendāra dienas stundās."
   },
   "scheduling_assistant": {
     "title": "Pieejamība",

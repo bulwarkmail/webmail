@@ -4981,6 +4981,7 @@
       "week_hint": "週 (w)",
       "day_hint": "日 (d)",
       "agenda_hint": "予定一覧 (a)",
+      "team": "チーム",
       "tasks": "タスク",
       "tasks_hint": "タスク (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark が予定ありの時間を確認できるのは、共有されたカレンダーだけです。これらの人については、空いているのか共有されていないのか区別できません。",
     "directory_off": "Bulwark はこのサーバーで人を検索できません。管理者は Stalwart でディレクトリ照会をオンにできます。",
     "not_looked_up": "このアドレスを検索できません"
+  },
+  "team_availability": {
+    "period": "期間",
+    "people": "{count, plural, other {#人}}",
+    "add_people": "メンバーまたは連絡先グループを追加",
+    "empty_title": "チームを追加",
+    "empty": "誰がどの日に不在か、複数の人が同時に不在になるのはいつかをひと目で確認できます。",
+    "person": "メンバー",
+    "free": "空き",
+    "partly": "一部予定あり",
+    "partly_tentative": "一部仮",
+    "away": "不在",
+    "away_tentative": "不在の可能性",
+    "tentative": "仮",
+    "away_count": "不在",
+    "away_rule": "不在とは、カレンダーの一日の時間帯 {start}〜{end} がすべて予定ありの状態です。"
   },
   "scheduling_assistant": {
     "title": "空き状況",

@@ -22,10 +22,17 @@ import {
   Search,
   UnfoldVertical, CalendarDot, ListCheck,
 } from "@/components/icons";
-import type { CalendarViewMode } from "@/stores/calendar-store";
+import { CALENDAR_VIEWS } from "@/lib/boot-skeleton/surfaces";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type RailLabels } from "./shell";
+
+/**
+ * The views drawn before the app runs (the boot script's CALENDAR_VIEWS). The
+ * Team view isn't one: it draws its own rows while it loads, and before the
+ * app runs a page on it shows the month.
+ */
+type SkeletonView = (typeof CALENDAR_VIEWS)[number];
 
 export interface CalendarSkeletonProps {
   /** common.loading */
@@ -48,7 +55,7 @@ export interface CalendarSkeletonText {
   /** calendar.search.title: the search field's placeholder. */
   search?: string;
   /** calendar.views.<view>: the view menu button. */
-  views?: Record<CalendarViewMode, string>;
+  views?: Record<SkeletonView, string>;
   /** calendar.tasks.label: the sidebar's tasks entry. */
   tasks?: string;
   /** calendar.tasks.filter_all, _pending, _completed, _overdue */
@@ -56,8 +63,6 @@ export interface CalendarSkeletonText {
   /** calendar.tasks.quick_add_placeholder */
   quickAdd?: string;
 }
-
-const MODES: CalendarViewMode[] = ["month", "week", "day", "agenda", "tasks"];
 
 /** The skeleton's words from a translator for the "calendar" namespace. */
 export function calendarSkeletonText(t: (key: string) => string): CalendarSkeletonText {
@@ -79,7 +84,7 @@ export function calendarSkeletonText(t: (key: string) => string): CalendarSkelet
 }
 
 /** Shown for the view on <html>. */
-const VIEW_SHOWN: Record<CalendarViewMode, string> = {
+const VIEW_SHOWN: Record<SkeletonView, string> = {
   month: "hidden boot-cal-month:flex",
   week: "hidden boot-cal-week:flex",
   day: "hidden boot-cal-day:flex",
@@ -88,7 +93,7 @@ const VIEW_SHOWN: Record<CalendarViewMode, string> = {
 };
 
 /** The view menu button's label for the view on <html>. */
-const VIEW_LABEL: Record<CalendarViewMode, string> = {
+const VIEW_LABEL: Record<SkeletonView, string> = {
   month: "hidden boot-cal-month:inline",
   week: "hidden boot-cal-week:inline",
   day: "hidden boot-cal-day:inline",
@@ -202,7 +207,7 @@ function ToolbarSkeleton({ text }: { text?: CalendarSkeletonText }) {
           <MoreVertical />
         </ToolbarIcon>
         <OutlineButton className="ms-1">
-          {views ? MODES.map((v) => <span key={v} className={VIEW_LABEL[v]}>{views[v]}</span>) : <Bar className="h-2.5" w="2.25rem" />}
+          {views ? CALENDAR_VIEWS.map((v) => <span key={v} className={VIEW_LABEL[v]}>{views[v]}</span>) : <Bar className="h-2.5" w="2.25rem" />}
           <ChevronDown className="w-3 h-3" />
         </OutlineButton>
       </div>
@@ -551,7 +556,7 @@ interface ViewProps {
   text?: CalendarSkeletonText;
 }
 
-const VIEWS: Record<CalendarViewMode, (props: ViewProps) => ReactNode> = {
+const VIEWS: Record<SkeletonView, (props: ViewProps) => ReactNode> = {
   month: MonthSkeleton,
   week: WeekSkeleton,
   day: DaySkeleton,
@@ -570,7 +575,7 @@ export function CalendarViewSkeleton({
   label,
   text,
 }: {
-  view?: CalendarViewMode;
+  view?: SkeletonView;
   label?: string;
   text?: CalendarSkeletonText;
 }) {
@@ -579,7 +584,7 @@ export function CalendarViewSkeleton({
       {label ? <span role="status" className="sr-only">{label}</span> : null}
       {view
         ? VIEWS[view]({ className: "flex", text })
-        : (Object.keys(VIEWS) as CalendarViewMode[]).map((v) => {
+        : (Object.keys(VIEWS) as SkeletonView[]).map((v) => {
             const View = VIEWS[v];
             return <View key={v} className={VIEW_SHOWN[v]} text={text} />;
           })}

@@ -331,7 +331,7 @@ export function parseMailPath(
 // Calendar
 // ---------------------------------------------------------------------------
 
-const CALENDAR_VIEWS: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'tasks'];
+const CALENDAR_VIEWS: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team', 'tasks'];
 
 export type CalendarDeepLink =
   | { kind: 'event'; id: string; accountId?: string; login?: string }

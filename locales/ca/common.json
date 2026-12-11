@@ -4981,6 +4981,7 @@
       "week_hint": "Setmana (w)",
       "day_hint": "Dia (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Equip",
       "tasks": "Tasques",
       "tasks_hint": "Tasques (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark només veu les hores ocupades dels calendaris compartits amb vós. Per a aquestes persones no pot distingir lliure de no compartit.",
     "directory_off": "Bulwark no pot cercar persones en aquest servidor. L’administrador pot activar les consultes de directori a Stalwart.",
     "not_looked_up": "No s’ha pogut cercar aquesta adreça"
+  },
+  "team_availability": {
+    "period": "Període",
+    "people": "{count, plural, one {# persona} other {# persones}}",
+    "add_people": "Afegiu persones o un grup de contactes",
+    "empty_title": "Afegiu el vostre equip",
+    "empty": "Vegeu d’un cop d’ull qui és fora cada dia i quan en falten diverses alhora.",
+    "person": "Persona",
+    "free": "Disponible",
+    "partly": "Ocupat en part",
+    "partly_tentative": "Provisional en part",
+    "away": "Absent",
+    "away_tentative": "Potser absent",
+    "tentative": "Provisional",
+    "away_count": "Absents",
+    "away_rule": "Absent vol dir ocupat de {start} a {end}, les hores del dia del vostre calendari."
   },
   "scheduling_assistant": {
     "title": "Disponibilitat",

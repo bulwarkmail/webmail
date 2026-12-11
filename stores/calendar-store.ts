@@ -54,6 +54,7 @@ import { noteRefreshed, oneTabChecks, refreshedInAnyTab } from '@/lib/ical-subsc
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { isCalendarEventArray, isFetchRange, isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
+import { isTeamRange, readTeams, type TeamMember, type TeamRange } from '@/lib/team-availability';
 
 /**
  * When the Pro shell aggregates calendars/events from every connected
@@ -701,9 +702,9 @@ function withoutDuplicateCalendarEvents(events: CalendarEvent[]): CalendarEvent[
 // doesn't put plain ids back.
 let calendarsLoadSeq = 0;
 
-export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda' | 'tasks';
+export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda' | 'team' | 'tasks';
 
-const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'tasks'];
+const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team', 'tasks'];
 
 export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
   return typeof value === 'string' && CALENDAR_VIEW_MODES.includes(value as CalendarViewMode);
@@ -1087,6 +1088,17 @@ interface CalendarStore {
   hiddenTaskListIds: string[];
   toggleTaskListVisibility: (calendarId: string) => void;
   /**
+   * The people on the Team view (#1878), per account (the auth store's
+   * activeAccountId), kept on this device like the view.
+   */
+  teamMembers: Record<string, TeamMember[]>;
+  /** Adds someone to the account's Team view; an address already on it is left alone. */
+  addTeamMember: (account: string, member: TeamMember) => void;
+  removeTeamMember: (account: string, email: string) => void;
+  /** The Team view's period, for every account like the view. */
+  teamRange: TeamRange;
+  setTeamRange: (range: TeamRange) => void;
+  /**
    * The calendar a new event last went into, per local account ('' with one
    * account): new events, quick create and imports preselect it (pim-p2-4).
    */
@@ -1172,6 +1184,8 @@ export const useCalendarStore = create<CalendarStore>()(
     (set, get) => ({
       ...initialState,
       viewMode: 'month' as CalendarViewMode,
+      teamMembers: {} as Record<string, TeamMember[]>,
+      teamRange: 'week' as TeamRange,
 
       setSupported: (supported) => set({ supportsCalendar: supported }),
 
@@ -2184,6 +2198,21 @@ export const useCalendarStore = create<CalendarStore>()(
         }));
       },
 
+      addTeamMember: (account, member) => {
+        const email = member.email.trim().toLowerCase();
+        const team = get().teamMembers[account] ?? [];
+        if (team.some((m) => m.email === email)) return;
+        set((state) => ({ teamMembers: { ...state.teamMembers, [account]: [...team, { name: member.name.trim(), email }] } }));
+      },
+
+      removeTeamMember: (account, email) => {
+        const removed = email.trim().toLowerCase();
+        const team = get().teamMembers[account] ?? [];
+        set((state) => ({ teamMembers: { ...state.teamMembers, [account]: team.filter((m) => m.email !== removed) } }));
+      },
+
+      setTeamRange: (range) => set({ teamRange: range }),
+
       rememberEventCalendar: (calendar) => {
         const key = calendar.localAccountId ?? '';
         if (get().lastEventCalendarIds[key] === calendar.id) return;
@@ -2608,6 +2637,8 @@ export const useCalendarStore = create<CalendarStore>()(
           taskCalendarKinds: mergedState.taskCalendarKinds && typeof mergedState.taskCalendarKinds === 'object' && !Array.isArray(mergedState.taskCalendarKinds)
             ? mergedState.taskCalendarKinds
             : {},
+          teamMembers: readTeams(mergedState.teamMembers),
+          teamRange: isTeamRange(mergedState.teamRange) ? mergedState.teamRange : 'week',
         };
       },
       partialize: (state) => ({
@@ -2617,6 +2648,8 @@ export const useCalendarStore = create<CalendarStore>()(
         hiddenTaskListIds: state.hiddenTaskListIds,
         lastEventCalendarIds: state.lastEventCalendarIds,
         taskCalendarKinds: state.taskCalendarKinds,
+        teamMembers: state.teamMembers,
+        teamRange: state.teamRange,
         viewMode: state.viewMode,
         icalSubscriptions: state.icalSubscriptions,
         deletedSubscriptionIds: state.deletedSubscriptionIds,

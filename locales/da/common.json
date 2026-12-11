@@ -4981,6 +4981,7 @@
       "week_hint": "Uge (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Opgaver",
       "tasks_hint": "Opgaver (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark ser kun optagede tider i kalendere, der er delt med dig. For disse personer kan den ikke skelne ledig fra ikke delt.",
     "directory_off": "Bulwark kan ikke slå personer op på denne server. Din administrator kan slå katalogforespørgsler til i Stalwart.",
     "not_looked_up": "Adressen kunne ikke slås op"
+  },
+  "team_availability": {
+    "period": "Periode",
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "add_people": "Tilføj personer eller en kontaktgruppe",
+    "empty_title": "Tilføj dit team",
+    "empty": "Se med det samme, hvem der er væk hvilken dag, og hvornår flere er væk på én gang.",
+    "person": "Person",
+    "free": "Ledig",
+    "partly": "Delvist optaget",
+    "partly_tentative": "Delvist foreløbig",
+    "away": "Væk",
+    "away_tentative": "Måske væk",
+    "tentative": "Foreløbig",
+    "away_count": "Væk",
+    "away_rule": "Væk betyder optaget fra {start} til {end}, din kalenders dagtimer."
   },
   "scheduling_assistant": {
     "title": "Tilgængelighed",

@@ -11,6 +11,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { startOfWeek } from "date-fns";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import type { CalendarViewMode } from "@/stores/calendar-store";
+import type { TeamRange } from "@/lib/team-availability";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { displayNow } from "@/lib/timezone";
 
@@ -35,6 +36,10 @@ interface CalendarToolbarProps {
   isMobile?: boolean;
   onNavigateBack?: () => void;
   enableCalendarTasks?: boolean;
+  /** The Team view is in the menu: the server answers free/busy. */
+  showTeamView?: boolean;
+  /** The Team view's period, for its title. */
+  teamRange?: TeamRange;
   /** Show a burger button at the start that shows or hides the sidebar. */
   onMenuClick?: () => void;
   /** Whether the sidebar is currently shown (for the burger's aria-expanded). */
@@ -65,7 +70,7 @@ interface CalendarToolbarProps {
 }
 
 // Shortcut keys handled by the calendar app (see its keydown handler).
-const VIEW_SHORTCUTS: Record<CalendarViewMode, string> = {
+const VIEW_SHORTCUTS: Partial<Record<CalendarViewMode, string>> = {
   day: "D",
   week: "W",
   month: "M",
@@ -90,6 +95,8 @@ export function CalendarToolbar({
   isMobile,
   onNavigateBack,
   enableCalendarTasks,
+  showTeamView,
+  teamRange = "week",
   onMenuClick,
   sidebarOpen,
   menuTogglesSidebar,
@@ -115,9 +122,14 @@ export function CalendarToolbar({
     formatDayShort,
   } = useCalendarLocale();
   // Desktop view menu, in the order Google Calendar lists them.
-  const menuViews: CalendarViewMode[] = enableCalendarTasks
-    ? ["day", "week", "month", "agenda", "tasks"]
-    : ["day", "week", "month", "agenda"];
+  const menuViews: CalendarViewMode[] = [
+    "day",
+    "week",
+    "month",
+    "agenda",
+    ...(showTeamView ? ["team" as const] : []),
+    ...(enableCalendarTasks ? ["tasks" as const] : []),
+  ];
   const {
     contextMenu: viewMenu,
     openContextMenuFrom: openViewMenuFrom,
@@ -147,6 +159,11 @@ export function CalendarToolbar({
           : formatFullDate(titleDate);
       case "agenda":
         return formatMonthYear(titleDate);
+      case "team":
+        if (teamRange === "month") return formatMonthYear(selectedDate);
+        return isMobile
+          ? formatWeekRangeShort(startOfWeek(selectedDate, { weekStartsOn }))
+          : formatWeekRange(startOfWeek(selectedDate, { weekStartsOn }));
       case "tasks":
         return t("views.tasks");
     }
@@ -244,7 +261,7 @@ export function CalendarToolbar({
               <FittingTitle
                 full={getDateLabel()}
                 // A month the row has no room for reads "Dec 2026".
-                short={!title && (viewMode === "month" || viewMode === "agenda") ? formatMonthYearShort(titleDate) : null}
+                short={!title && (viewMode === "month" || viewMode === "agenda" || (viewMode === "team" && teamRange === "month")) ? formatMonthYearShort(titleDate) : null}
                 tooltip={viewMode === "day" ? formatFullDate(titleDate) : getDateLabel()}
                 menu={showViewSwitcher ? {
                   open: viewMenu.isOpen,
