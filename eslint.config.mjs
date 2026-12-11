@@ -118,20 +118,24 @@ export default [
           message: "lib/jmap/core imports nothing from the app, dynamically either: take what it needs as a hook.",
         },
         {
+          // A path the linter can't read could be anything.
+          selector: "ImportExpression[source.type!='Literal']",
+          message: "lib/jmap/core imports only modules named by a literal path.",
+        },
+        {
+          selector: "CallExpression[callee.name='require']",
+          message: "lib/jmap/core loads modules with import, not require.",
+        },
+        {
           selector: "TSImportType",
           message: "lib/jmap/core names no types of other modules: import them from lib/jmap/core.",
         },
       ],
+      // globalThis and self are banned whole: an alias or a cast of either
+      // reaches every global, so naming the forbidden ones isn't enough.
       "no-restricted-globals": ["error",
-        ...["window", "document", "localStorage", "sessionStorage", "process", "console"].map((name) => ({
+        ...["window", "document", "localStorage", "sessionStorage", "process", "console", "globalThis", "self"].map((name) => ({
           name,
-          message: "lib/jmap/core runs outside the browser and the app: take what it needs as a hook (JmapCoreHooks).",
-        })),
-      ],
-      "no-restricted-properties": ["error",
-        ...["window", "document", "localStorage", "sessionStorage", "process", "console"].map((property) => ({
-          object: "globalThis",
-          property,
           message: "lib/jmap/core runs outside the browser and the app: take what it needs as a hook (JmapCoreHooks).",
         })),
       ],
