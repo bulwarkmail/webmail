@@ -1727,3 +1727,13 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
     return this.archived.restoreArchivedItems(ids, accountId);
   }
 }
+
+/**
+ * The host this client's domain modules read it through. A test builds a
+ * module over it (new FileSteps(clientHostOf(client))) to stub one of the
+ * module's own steps: a spy on the client catches only the calls that go
+ * from one domain to another.
+ */
+export function clientHostOf(client: JMAPClient): ClientHost {
+  return client['host'];
+}

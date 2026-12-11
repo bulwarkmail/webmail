@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
+import { JMAPClient, clientHostOf } from '../jmap/client';
+import { SubmissionSteps } from '../jmap/submission';
 
 // #1377: a composer that lost its identities (a short outage) sends no From
 // address, and an OAuth login has no username to fall back on. The message
@@ -88,9 +89,9 @@ describe('sendEmail names the account the sent message lies in', () => {
     mockServer([{ id: 'identity-1', email: 'me@example.com' }]);
     expect(await send(client)).toMatchObject({ emailId: 'email-9', emailAccountId: 'account-1' });
 
-    // sendEmail's own step, in the submission module behind the client.
-    const steps = (client as unknown as { submission: Pick<JMAPClient, 'resolveSendAccountId'> }).submission;
+    // sendEmail's own step: stubbed on a submission module over this client.
+    const steps = new SubmissionSteps(clientHostOf(client));
     vi.spyOn(steps, 'resolveSendAccountId').mockResolvedValue('group-1');
-    expect(await send(client)).toMatchObject({ emailId: 'email-9', emailAccountId: 'group-1' });
+    expect(await steps.sendEmail(['friend@example.org'], 'Hi', 'Hello')).toMatchObject({ emailId: 'email-9', emailAccountId: 'group-1' });
   });
 });

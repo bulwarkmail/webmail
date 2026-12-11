@@ -8,6 +8,11 @@ import type { JmapAccount, JmapSession } from './core/protocol';
 import type { JmapTransport } from './core/transport';
 import type { Email } from './types';
 
+/**
+ * Calls inside one module go to the module itself, not through the client:
+ * a spy on the client catches only calls from one domain to another. To stub
+ * a module's own step, build the module over clientHostOf(client).
+ */
 export interface ClientHost {
   readonly transport: JmapTransport;
   readonly serverUrl: string;

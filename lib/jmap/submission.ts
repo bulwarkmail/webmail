@@ -819,7 +819,7 @@ export class SubmissionSteps {
    * Turn a "hold time exceeds maximum" rejection into ScheduleTooLateError
    * and remember the limit, so the picker offers only times that work.
    */
-  private throwIfHoldTooLong(error: { description?: string } | undefined): void {
+  throwIfHoldTooLong(error: { description?: string } | undefined): void {
     const limit = parseHoldLimit(error?.description);
     if (limit === null) return;
     this.learnedMaxDelayedSend = limit;
