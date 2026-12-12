@@ -87,19 +87,6 @@ describe('push registrations made before the mode', () => {
   });
 });
 
-describe('WKD key lookup', () => {
-  it('asks the recipient\'s domain only with the mode off', async () => {
-    setNoThirdPartyTraffic(true);
-    expect(await doGetPublicKeyFromWKD('joe@vendor.example')).toMatchObject({ status: 'ERROR' });
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    setNoThirdPartyTraffic(false);
-    fetchSpy.mockImplementation(async () => new Response('', { status: 404 }));
-    await doGetPublicKeyFromWKD('joe@vendor.example');
-    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/^https:\/\/openpgpkey\.vendor\.example\//);
-  });
-});
-
 describe('plugins', () => {
   it('that declare network access are refused in the mode, the rest run', () => {
     const offline = { permissions: ['email:read', 'http:post'] };

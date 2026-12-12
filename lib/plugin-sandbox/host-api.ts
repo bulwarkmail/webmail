@@ -595,6 +595,9 @@ const PLUGIN_POST_DENIED_ROUTES = new Set([
   'calendar-agenda',
   'dev-jmap',
   'fetch-ical',
+  // Server-side WKD key lookup: fetches from the recipient's domain on the
+  // user's behalf, so a plugin must not drive it directly.
+  'wkd-lookup',
   'plugin-approval-status',
   // Another plugin's connected accounts and admin keys: the proxy injects
   // the credential named in the query string, whichever plugin asks.
@@ -1364,7 +1367,7 @@ export async function doGetPublicKeyFromWKD(email: string): Promise<WkdResult> {
   }
   const hash = await getWkdHash(localPart);
 
-  const urls = [
+  const urls = [// these URL are note passed to server, the server will reconstrcut them itself
     // Advanced method (draft-koch-openpgp-webkey-service 3.1): the domain is part of the path.
     `https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}/hu/${hash}?l=${encodeURIComponent(localPart)}`,
     // Direct method.
@@ -1374,19 +1377,20 @@ export async function doGetPublicKeyFromWKD(email: string): Promise<WkdResult> {
     `https://openpgpkey.${domain}/.well-known/openpgpkey/hu/${hash}?l=${encodeURIComponent(localPart)}`
   ];
 
-  for (const url of urls) {
+  for (const [variant] of urls.entries()) {
     try {
       // 5-second request timeout controller
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'omit',
-        headers: { 'Accept': 'application/pgp-keys' },
-        cache: 'no-cache',
-        signal: controller.signal
-      });
+      // Some key servers like Protonmail don't send CORS headers, so the full build has the server
+      // fetch the key.
+      const response =  await apiFetch('/api/wkd-lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ domain, hash, localPart, variant }),
+            signal: controller.signal
+          });
 
       clearTimeout(timeoutId);
 

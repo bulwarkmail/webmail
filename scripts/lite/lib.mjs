@@ -156,6 +156,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/wopi/template",
   // Calendar: ICS URL import/subscriptions + CalDAV discovery are hidden in Lite.
   "/api/fetch-ical",
+  "/api/wkd-lookup",
   "/api/caldav/discover",
   "/api/webdav",
   // Sender favicons and BIMI logos - disabled in Lite (initials fallback).
