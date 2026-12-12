@@ -40,6 +40,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/ready/route.ts#last', class: 'cache', why: 'the last store ping, 1 s, so probes can\'t flood the store' },
   { site: 'lib/tracing/config.ts#globalThis:ACTIVE', class: 'per-process', why: 'whether this process registered the OpenTelemetry SDK at startup' },
   { site: 'lib/error-reporting/debug-ids.ts#cache', class: 'per-process', why: 'debug ids of the bundle files this process loaded, read from globalThis' },
+  { site: 'lib/admin/audit.ts#requestIds', class: 'per-process', why: 'Weak keys tie fallback correlation IDs to one live request. Audit records persist in the audit store.' },
   { site: 'lib/admin/directory-keys.ts#keyringCache', class: 'cache', why: 'extension directory keys, 10 min; the anti-rollback record is in the store' },
   { site: 'lib/admin/paths.ts#cachedReadOnly', class: 'per-process', why: 'parsed ADMIN_CONFIG_READONLY env' },
   { site: 'lib/admin/provider-groups.ts#cache', class: 'cache', why: 'the groups an identity provider reports for a credential, 60 s per entry, capped at 1000' },
