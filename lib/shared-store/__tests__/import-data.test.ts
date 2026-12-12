@@ -50,6 +50,8 @@ beforeEach(() => {
   for (const dir of ['settings/account-archives', 'plugin-secrets', 'telemetry', 'version-check', 'license']) {
     mkdirSync(path.join(data, dir), { recursive: true });
   }
+  mkdirSync(path.join(data, 'admin-state', 'meeting-polls'), { recursive: true });
+  writeFileSync(path.join(data, 'admin-state', 'meeting-polls', hash('a') + '.json'), '[]');
   mkdirSync(path.join(data, 'admin-state', 'devices', hash('f')), { recursive: true });
   writeFileSync(path.join(data, 'admin-state', 'devices', hash('f'), `${'0'.repeat(32)}.json`), '{"user":"a"}');
   writeFileSync(path.join(data, 'settings', `${hash('a')}.enc`), Buffer.from([1, 2, 3, 4]));
@@ -85,10 +87,10 @@ describe('importing part data', () => {
     const before = snapshot(data);
 
     expect(await runAll()).toEqual({
-      settings: 2, 'plugin-secrets': 1, 'account-archives': 1, telemetry: 3, 'version-check': 1, devices: 1, license: 1,
+      settings: 2, 'plugin-secrets': 1, 'account-archives': 1, telemetry: 3, 'version-check': 1, devices: 1, 'meeting-polls': 1, license: 1,
     });
     expect(await runAll()).toEqual({
-      settings: 0, 'plugin-secrets': 0, 'account-archives': 0, telemetry: 0, 'version-check': 0, devices: 0, license: 0,
+      settings: 0, 'plugin-secrets': 0, 'account-archives': 0, telemetry: 0, 'version-check': 0, devices: 0, 'meeting-polls': 0, license: 0,
     });
     expect(snapshot(data)).toEqual(before);
 

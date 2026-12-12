@@ -37,6 +37,7 @@ const configValidators = {
   oauthScopes: isString,
   oauthResource: isString,
   rememberMeEnabled: isBoolean,
+  meetingPollsEnabled: (v): v is boolean | undefined => v === undefined || isBoolean(v),
   settingsSyncEnabled: isBoolean,
   stalwartFeaturesEnabled: isBoolean,
   stalwartJmapPassthroughEnabled: isBoolean,

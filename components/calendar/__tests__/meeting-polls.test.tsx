@@ -1,0 +1,71 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import PollPage from "@/app/(main)/poll/page";
+import { MeetingPolls, pollEvent } from "../meeting-polls";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { MeetingPoll } from "@/lib/calendar/meeting-polls";
+
+const poll: MeetingPoll = {
+  title:"Budget discussion", zone:"Europe/Berlin", minutes:45,
+  starts:[Date.parse("2035-03-25T00:45:00Z"), Date.parse("2035-03-25T14:00:00Z")],
+  deadline:Date.parse("2035-03-22T00:00:00Z"), id:"123", status:"open",
+  guests:[{email:"pat@example.org", key:"private", votes:["yes","prefer"]}],
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null,"","/");
+});
+
+it("submits a complete ballot using the private fragment from a mounted voting page", async () => {
+  history.replaceState(null,"","/webmail/poll#org.123.private");
+  const ballot = {title:poll.title, starts:poll.starts, deadline:poll.deadline, minutes:45, open:true, votes:[]};
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json(ballot)).mockResolvedValueOnce(Response.json(ballot));
+  vi.stubGlobal("fetch",fetcher);
+  render(<PollPage />);
+  expect(await screen.findByText(poll.title)).toBeVisible();
+  fireEvent.click(screen.getAllByLabelText("Preferred")[0]);
+  fireEvent.click(screen.getAllByLabelText("Available")[1]);
+  fireEvent.click(screen.getByText("Save vote"));
+  expect(await screen.findByText(/Vote saved/)).toBeVisible();
+  expect(fetcher.mock.calls[1][0]).toBe("/webmail/api/meeting-polls");
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({owner:"org",id:"123",key:"private",action:"vote",votes:["prefer","yes"]});
+  expect(fetcher.mock.calls[1][1].credentials).toBe("omit");
+});
+
+it("uses working-hour suggestions after the deadline and discloses unchecked guests", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({owner:"org", polls:[]}));
+  vi.stubGlobal("fetch", fetcher);
+  const client = {
+    getUsername: () => "me@example.org", getAccountId: () => "me",
+    supportsAvailability: () => true, mayGetAvailability: async () => true,
+    listPrincipals: async () => ({ principals: [], status:"ok" }), getPrincipals: async () => [],
+    getPrincipalsAvailability: async () => ({me:{periods:[]}}),
+  } as unknown as IJMAPClient;
+  render(<MeetingPolls slot={1} client={client} onClose={vi.fn()} schedule={vi.fn()} />);
+  fireEvent.click(await screen.findByText("New poll"));
+  const deadline = new Date(Date.now() + 86400000 * 3).toISOString().slice(0,10) + "T12:00";
+  fireEvent.change(screen.getByLabelText("Time zone"),{target:{value:"UTC"}});
+  fireEvent.change(screen.getByLabelText("Voting deadline"),{target:{value:deadline}});
+  fireEvent.change(screen.getByLabelText(/Guest email/),{target:{value:"pat@example.org"}});
+  fireEvent.click(screen.getByText("Suggest times after deadline"));
+  expect(await screen.findByText(/Availability unknown for pat/)).toBeVisible();
+  fireEvent.click(screen.getAllByRole("button",{name:/^\d{4}-/})[0]);
+  const start = (screen.getByLabelText("Option 1") as HTMLInputElement).value;
+  expect(Date.parse(start+"Z")).toBeGreaterThan(Date.parse(deadline+"Z"));
+});
+
+it("opens a closed poll as an event with the chosen time and attendees", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({owner:"org",polls:[{...poll,status:"closed"}]}));
+  vi.stubGlobal("fetch", fetcher);
+  const schedule = vi.fn();
+  render(<MeetingPolls slot={2} onClose={vi.fn()} schedule={schedule} />);
+  fireEvent.click(await screen.findByText(/Budget discussion/));
+  expect(fetcher.mock.calls[0][1].headers["X-JMAP-Cookie-Slot"]).toBe("2");
+  fireEvent.click(screen.getAllByText("Create event")[0]);
+  expect(schedule).toHaveBeenCalledWith(pollEvent(poll,poll.starts[0]));
+  const draft = schedule.mock.calls[0][0];
+  expect(draft).toMatchObject({start:"2035-03-25T01:45:00",duration:"PT45M",utcEnd:"2035-03-25T01:30:00.000Z",
+    participants:{guest0:{calendarAddress:"mailto:pat@example.org"}}});
+  expect(JSON.stringify(draft)).not.toContain("private");
+});

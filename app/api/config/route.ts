@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
       oauthScopes: getOauthScopes(),
       oauthResource: getOauthResource(),
       rememberMeEnabled: hasSessionSecret(),
+      meetingPollsEnabled: process.env.MEETING_POLLS_ENABLED === 'true',
       settingsSyncEnabled: configManager.get<boolean>('settingsSyncEnabled', false) && hasSessionSecret(),
       stalwartFeaturesEnabled,
       stalwartJmapPassthroughEnabled,

@@ -7,6 +7,7 @@ import { VAULT_COLLECTION } from '@/lib/plugin-secrets/vault';
 import { ARCHIVE_COLLECTION } from '@/lib/account-archive-storage';
 import { TELEMETRY_COLLECTION } from '@/lib/telemetry/state';
 import { VERSION_CHECK_COLLECTION } from '@/lib/version-check/state';
+import { POLLS_COLLECTION } from '@/lib/calendar/meeting-polls';
 import { DEVICES_COLLECTION } from '@/lib/devices/registry';
 import { LICENSE_COLLECTION } from '@/lib/license/state';
 
@@ -41,6 +42,7 @@ export const steps: ImportStep[] = [
   // state.json, logins.json and the instance id .telemetry-id
   copyCollection('telemetry', TELEMETRY_COLLECTION),
   copyCollection('version-check', VERSION_CHECK_COLLECTION),
+  copyCollection('meeting-polls', POLLS_COLLECTION),
   copyCollection('devices', DEVICES_COLLECTION),
   // The licence, the installation id and the sync state.
   copyCollection('license', LICENSE_COLLECTION),

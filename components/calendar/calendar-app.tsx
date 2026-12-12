@@ -25,6 +25,7 @@ import { CalendarSkeleton, CalendarSkeletonBody, CalendarViewSkeleton, calendarS
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import { MeetingPolls } from "@/components/calendar/meeting-polls";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
 import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
@@ -127,6 +128,7 @@ import {
   type ScrollWindowState, type ScrollWindowViewProps,
 } from "@/lib/calendar-scroll-window";
 import { useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
+import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { IS_LITE } from "@/lib/lite";
 import { findMeetingLink } from "@/lib/event-links";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -259,7 +261,9 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   useDocumentTitle(appName);
   useDesktopWindowName(appName, { withAccount: true });
   const skeletonLabels = useSkeletonLabels();
-  const { demoMode } = useConfig();
+  const { demoMode, meetingPollsEnabled } = useConfig();
+  const [pollsOpen, setPollsOpen] = useState(false);
+  const pollSlot = useAccountStore(s => s.accounts.find(a => a.id === s.activeAccountId)?.cookieSlot);
   // Subscriptions fetch the feed through /api/fetch-ical, which the demo has no
   // mail server for and the Lite static build does not have at all.
   const canSubscribe = !demoMode && !IS_LITE;
@@ -2681,6 +2685,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       onViewModeChange={(mode) => { setMobileReturnToMonth(false); leaveSearch(); setViewMode(mode); }}
       onCreateEvent={openCreateForView}
       createLabel={createLabel}
+      onPolls={meetingPollsEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setPollsOpen(true) : undefined}
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
       onRefresh={() => { void refreshCalendar(); }}
@@ -2831,6 +2836,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
+      {pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
+        client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
       {refreshIndicator}
       {mvShell && (
         <MvTopBar

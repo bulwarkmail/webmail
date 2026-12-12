@@ -131,6 +131,17 @@ describe('proxy: nothing changes for anyone the redirect is not for', () => {
   });
 });
 
+describe('proxy: public poll links', () => {
+  it('keeps guest ballots outside the locale tree', async () => {
+    intlMode = 'redirect';
+    for (const path of ['/poll', '/poll/']) {
+      const response = await load('https://mail.example.com' + path);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    }
+  });
+});
+
 describe('proxy: the open-link page', () => {
   // Where a message link lands when the browser skips the reader frame's
   // click listener. next-intl would send it to /en/open-link, which 404s.

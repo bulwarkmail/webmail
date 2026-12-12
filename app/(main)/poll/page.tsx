@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Choice, MeetingPoll } from "@/lib/calendar/meeting-polls";
+import { Button } from "@/components/ui/button";
+
+type Ballot = Pick<MeetingPoll, "title" | "starts" | "deadline" | "minutes" | "zone"> & { open: boolean; votes: Choice[] };
+
+async function submit(votes?: Choice[]): Promise<Ballot> {
+  const [owner, id, key] = window.location.hash.slice(1).split(".");
+  if (!owner || !id || !key) throw new Error();
+  const url = window.location.pathname.replace(/\/poll\/?$/, "/api/meeting-polls");
+  const response = await fetch(url, {
+    method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ owner, id, key, action: votes ? "vote" : "view", votes }),
+  });
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+export default function PollPage() {
+  const [poll, setPoll] = useState<Ballot>();
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [message, setMessage] = useState("Loading poll…");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const reload = () => window.location.reload();
+    window.addEventListener("hashchange", reload);
+    submit().then(data => {
+      if (!active) return;
+      setPoll(data);
+      setChoices(data.votes);
+      setMessage(data.open ? "" : "Voting has closed.");
+    }).catch(() => { if (active) setMessage("Poll unavailable. Check your invitation or try again later."); });
+    return () => { active = false; window.removeEventListener("hashchange", reload); };
+  }, []);
+  const format = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
+  return <main className="mx-auto max-w-xl p-5 space-y-4 overflow-y-auto h-dvh text-foreground bg-background">
+    <h1 className="text-xl font-semibold break-words">{poll?.title ?? "Meeting poll"}</h1>
+    {poll && <>
+      <p>{poll.minutes} minutes. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+      <p>Voting deadline {format(poll.deadline)}</p>
+      <form className="space-y-4" onSubmit={async e => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+          setPoll(await submit(choices));
+          setMessage("Vote saved. You can change it until voting closes.");
+        } catch { setMessage("Vote could not be saved. Check whether the poll is still open."); }
+        finally { setSaving(false); }
+      }}>
+        {poll.starts.map((start, i) => <fieldset key={start} disabled={!poll.open || saving}>
+          <legend className="font-medium">{format(start)}</legend>
+          <div className="flex flex-wrap gap-4">
+            {(["yes", "prefer", "no"] as const).map(value => <label key={value} className="flex gap-2 py-2">
+              <input type="radio" name={String(start)} required checked={choices[i] === value}
+                onChange={() => { const next = [...choices]; next[i] = value; setChoices(next); setMessage(""); }} />
+              {{ yes: "Available", prefer: "Preferred", no: "Unavailable" }[value]}
+            </label>)}
+          </div>
+        </fieldset>)}
+        {poll.open && <Button type="submit" disabled={saving}>Save vote</Button>}
+      </form>
+    </>}
+    <p role="status">{message}</p>
+  </main>;
+}

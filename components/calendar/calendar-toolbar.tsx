@@ -26,6 +26,7 @@ interface CalendarToolbarProps {
   onCreateEvent: () => void;
   /** The create button's name: what it makes in the current view. */
   createLabel?: string;
+  onPolls?: () => void;
   onImport?: () => void;
   onSubscribe?: () => void;
   /** Reload calendars, events and subscriptions. */
@@ -83,6 +84,7 @@ export function CalendarToolbar({
   onViewModeChange,
   onCreateEvent,
   createLabel,
+  onPolls,
   onImport,
   onSubscribe,
   onRefresh,
@@ -162,7 +164,7 @@ export function CalendarToolbar({
     closeContextMenu: closeMoreMenu,
     menuRef: moreMenuRef,
   } = useContextMenu<true>();
-  const hasMoreMenu = !!(onImport || onSubscribe || onRefresh || onPrint);
+  const hasMoreMenu = !!(onPolls || onImport || onSubscribe || onRefresh || onPrint);
   const pick = (fn: () => void) => () => { closeMoreMenu(); fn(); };
   const moreButton = hasMoreMenu ? (
     <>
@@ -176,6 +178,7 @@ export function CalendarToolbar({
         <MoreVertical />
       </ToolbarButton>
       <ContextMenu ref={moreMenuRef} isOpen={moreMenu.isOpen} position={moreMenu.position} onClose={closeMoreMenu}>
+        {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={pick(onPolls)} />}
         {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={pick(onImport)} />}
         {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={pick(onSubscribe)} />}
         {onRefresh && (onImport || onSubscribe) && <ContextMenuSeparator />}
@@ -187,6 +190,7 @@ export function CalendarToolbar({
   // The same entries in the phone header's ⋮.
   const phoneMenuItems = hasMoreMenu ? (close: () => void) => (
     <>
+      {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={() => { close(); onPolls(); }} />}
       {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={() => { close(); onImport(); }} />}
       {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={() => { close(); onSubscribe(); }} />}
       {onRefresh && <ContextMenuItem icon={RefreshCw} label={tCommon("refresh")} onClick={() => { close(); onRefresh(); }} />}
