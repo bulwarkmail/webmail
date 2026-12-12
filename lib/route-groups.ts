@@ -14,7 +14,7 @@ export const API_GROUPS: readonly string[] = [
   'connector', 'dev-jmap', 'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'metrics', 'notification-badge',
   'offline', 'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey',
   'plugins', 'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system',
-  'translate', 'version', 'webdav', 'wopi',
+  'translate', 'version', 'webdav', 'wkd-lookup', 'wopi',
 ];
 
 /** The page areas under app/(main)/[locale], plus the pages outside it. */
