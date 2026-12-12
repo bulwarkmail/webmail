@@ -6,7 +6,8 @@
  */
 
 // The client: session, auth, requests, push and blobs, with the app's hooks.
-export { JmapCore, type JmapCoreHooks, type PageLifecycle } from './client';
+export { JmapCore } from './client';
+export type { JmapCoreHooks, PageLifecycle } from './session';
 export type { JmapTransport, RequestOptions, SessionLimits } from './transport';
 export { type InterceptedClient, type JmapInterceptor, type RequestPlan, type UploadedBlob, isNetworkFailure, OfflineUnavailableError } from './interceptor';
 export { DEFAULT_SERVER_QUIRKS, type ServerQuirks } from './server-quirks';

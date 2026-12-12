@@ -4,7 +4,8 @@ import { downloadNameSegment } from './download-name';
 import { answerAt, methodErrorOf, resultOf } from './calls';
 import { jmapError, RateLimitError, RequestTimeoutError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
-import type { JmapCore, JmapCoreHooks } from './client';
+import type { JmapCore } from './client';
+import type { JmapCoreHooks } from './session';
 import type { JmapTransport } from './transport';
 import type { JmapSession } from './protocol';
 
