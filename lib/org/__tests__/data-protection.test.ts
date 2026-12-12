@@ -17,6 +17,8 @@ it.each([
   ['payment-card', 'DE89 3704 0044 0532 0130 00', false],
   ['payment-card', 'DE89 3704 0044 0532 0130 00 4111 1111 1111 1111', true],
   ['payment-card', 'Invoice 41 11 11 11 11 11 11 11', false],
+  ['payment-card', '3056 930902 5904', true],
+  ['payment-card', '4000 0000 0000 0000 006', true],
   ['payment-card', '3782 822463 10005', true],
   ['payment-card', 'Order 1234 4111 1111 1111 1111', true],
   ['payment-card', '0000000000000000', false],

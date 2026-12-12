@@ -59,7 +59,7 @@ export function parseRules(raw: unknown): ProtectionRule[] | undefined {
 function hasPaymentCard(text: string) {
   // Look ahead at group boundaries so an adjacent order number cannot
   // consume the card. Do not concatenate arbitrary invoice columns.
-  const cards = /(?<![A-Za-z0-9])(?=(\d{13,19}|\d{4}[ -]\d{6}[ -]\d{5}|\d{4}(?:[ -]\d{4}){3})(?!\d))/g;
+  const cards = /(?<![A-Za-z0-9])(?=(\d{13,19}|\d{4}[ -]\d{6}[ -]\d{4,5}|\d{4}(?:[ -]\d{4}){3}(?:[ -]\d{3})?)(?!\d))/g;
   const ibans = ibanRanges(text);
   let iban: IteratorResult<[number, number]> | undefined;
   for (const match of text.matchAll(cards)) {
