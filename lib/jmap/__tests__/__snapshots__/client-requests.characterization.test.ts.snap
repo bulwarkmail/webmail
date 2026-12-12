@@ -5230,7 +5230,11 @@ exports[`JMAPClient requests, server mode errnodesc > markAllAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: serverFail",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -5342,7 +5346,11 @@ exports[`JMAPClient requests, server mode errnodesc > markMailboxAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: serverFail",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -5476,7 +5484,11 @@ exports[`JMAPClient requests, server mode errnodesc > moveMailboxContents 1`] = 
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: serverFail",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -13189,7 +13201,11 @@ exports[`JMAPClient requests, server mode error > markAllAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: Email/query refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -13301,7 +13317,11 @@ exports[`JMAPClient requests, server mode error > markMailboxAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: Email/query refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -13435,7 +13455,11 @@ exports[`JMAPClient requests, server mode error > moveMailboxContents 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/query failed: Email/query refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -23169,7 +23193,11 @@ exports[`JMAPClient requests, server mode firstok > markAllAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/get failed: Email/get refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -39601,7 +39629,10 @@ exports[`JMAPClient requests, server mode missing > markAllAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "message": "Email/query failed: no response",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -39707,7 +39738,10 @@ exports[`JMAPClient requests, server mode missing > markMailboxAsRead 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "message": "Email/query failed: no response",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -39772,9 +39806,9 @@ exports[`JMAPClient requests, server mode missing > migrateKeyword 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "migrated": 0,
-      "refused": 0,
+    "error": {
+      "message": "Failed to list emails with the keyword",
+      "name": "Error",
     },
   },
 }
@@ -39839,7 +39873,10 @@ exports[`JMAPClient requests, server mode missing > moveMailboxContents 1`] = `
     },
   ],
   "result": {
-    "value": 0,
+    "error": {
+      "message": "Email/query failed: no response",
+      "name": "Error",
+    },
   },
 }
 `;

@@ -356,7 +356,7 @@ export class KeywordSteps {
       ]);
 
       const [queryMethod, queryResult] = answerAt(response) ?? [];
-      if (queryMethod === "error") {
+      if (queryMethod !== "Email/query") {
         // Reading a refusal as "no messages carry the tag" would report a
         // clean migration of mail that still has the old keyword.
         throw new Error(queryResult?.description || "Failed to list emails with the keyword");

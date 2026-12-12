@@ -12,7 +12,7 @@ import { jmapError, type JmapErrorInfo } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { type JmapMethodCall, type JmapResponse } from "./core/protocol";
-import { answerAt, answerFor, assertSetSucceeded, methodErrorOf, resultOf } from "./core/calls";
+import { answerAt, answerFor, assertSetSucceeded, expectResult, methodErrorOf, resultOf, type QueryResult, type GetResult } from "./core/calls";
 
 export class MessageWriteSteps {
   constructor(private readonly c: ClientHost) {}
@@ -529,7 +529,8 @@ export class MessageWriteSteps {
             limit: batchSize,
           }, "0"],
         ]);
-        const ids: string[] = answerAt(queryResponse)?.[1]?.ids || [];
+        const query = expectResult<QueryResult>(queryResponse, 'Email/query', { onError: 'fail', what: 'Email/query' });
+        const ids = query.ids || [];
         if (ids.length === 0) break;
 
         const setResponse = await mail.sendEmailSet(this.c.transport, {
@@ -594,7 +595,8 @@ export class MessageWriteSteps {
         }, "0"],
       ]);
 
-      const ids: string[] = answerAt(queryResponse)?.[1]?.ids || [];
+      const query = expectResult<QueryResult>(queryResponse, 'Email/query', { onError: 'fail', what: 'Email/query' });
+      const ids = query.ids || [];
       if (ids.length === 0) break;
 
       const updates = Object.fromEntries(
@@ -635,16 +637,17 @@ export class MessageWriteSteps {
         }, "1"],
       ]);
 
-      const queryResult = answerAt(response)?.[1];
-      const getResult = answerAt(response, 1)?.[1];
-      const ids: string[] = queryResult?.ids || [];
-      const emails: Array<{ id: string; mailboxIds?: Record<string, boolean> }> = getResult?.list || [];
-
+      const query = expectResult<QueryResult>(response, 'Email/query', { onError: 'fail', what: 'Email/query' });
+      const ids = query.ids || [];
       if (ids.length === 0) break;
 
+      // With exclusions we need each message's mailbox membership. A
+      // refused lookup cannot tell us that every message was excluded.
       const targetIds = excludeSet.size === 0
         ? ids
-        : emails
+        : (expectResult<GetResult<{ id: string; mailboxIds?: Record<string, boolean> }>>(
+            response, 'Email/get', { onError: 'fail', what: 'Email/get' }, 1,
+          ).list || [])
             .filter(e => {
               const mbIds = e.mailboxIds ? Object.keys(e.mailboxIds) : [];
               return mbIds.some(id => !excludeSet.has(id));
