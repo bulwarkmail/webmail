@@ -25,9 +25,22 @@ export interface AdminStateData {
   sessionGeneration?: number;
   /** Tokens signed out by a logout, by id, with the exp they would have run until. */
   revokedSessions?: Record<string, number>;
+  adminSessions?: Record<string, AdminSessionRecord>;
+}
+
+export interface AdminSessionRecord {
+  delegationVersion?: string;
+  name?: string;
+  via: AdminSignInRoute | 'password' | 'unknown';
+  client: string;
+  started: number;
+  active: number;
+  expires: number;
 }
 
 export interface AdminSessionPayload {
+  caseIdentity?: { issuer: string; account: string };
+  delegation?: import('./delegation').Delegation;
   role: 'admin';
   iat: number;
   exp: number;
@@ -59,6 +72,7 @@ export type AdminSignInRoute = 'superuser' | 'account_list' | 'group';
 
 /** Who an audit entry is by: the session's account, or the shared admin password. */
 export interface AuditActor {
+  delegated?: boolean;
   name?: string;
   via: 'password' | AdminSignInRoute;
 }
@@ -320,9 +334,15 @@ export const DEFAULT_POLICY: SettingsPolicy = {
   directoryHiddenLocalparts: [],
 };
 
+export const AUDIT_OUTCOMES = ['success', 'failure', 'denied', 'unknown'] as const;
+export type AuditOutcome = typeof AUDIT_OUTCOMES[number];
+
 export interface AuditEntry {
   ts: string;
   action: string;
+  outcome: AuditOutcome;
+  /** Shared with the server log and the request trace. Absent on older entries. */
+  correlationId?: string;
   detail: Record<string, unknown>;
   ip: string;
   /** The admin session the action ran in; absent when it ran in none. */

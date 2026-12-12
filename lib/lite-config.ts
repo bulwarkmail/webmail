@@ -20,6 +20,8 @@ export const LITE_FORCED_FLAGS = {
   oauthOnly: false,
   oauthPasswordFallbackEnabled: false,
   autoSsoEnabled: false,
+  bookingPagesEnabled: false,
+  meetingPollsEnabled: false,
   settingsSyncEnabled: false,
   stalwartFeaturesEnabled: false,
   stalwartJmapPassthroughEnabled: false,

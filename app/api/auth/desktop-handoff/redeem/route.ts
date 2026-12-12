@@ -23,6 +23,7 @@ import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 
 // The desktop app's side of "Sign in with your browser", on an instance. The app's own
 // page posts the code its loopback listener received, with the PKCE verifier behind the
@@ -76,6 +77,17 @@ export async function POST(request: NextRequest) {
     if (!jmapServerAllowed(allowedServers, parked.server_url) || (parked.custom && body?.custom_servers_allowed !== true)) {
       await revokeParkedTokens(parked);
       return answer('blocked_by_policy', 403, { code: 'blocked_by_policy' });
+    }
+
+    // Tokens sign the app in with the cookies below: a server that is only an
+    // extra account needs a sign-in to another server in the app (#1687). A
+    // password goes down the app's own sign-in, which checks the same.
+    if (parked.flow === 'desktop-tokens') {
+      const extraAccount = await checkExtraAccountSignIn(parked.server_url, '');
+      if (!extraAccount.ok) {
+        await revokeParkedTokens(parked);
+        return extraAccount.response;
+      }
     }
 
     await refund();

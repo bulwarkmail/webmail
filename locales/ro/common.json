@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Estimați numărul de conturi afectate",
+    "description": "Introduceți câte un cont pe fiecare rând, urmat de adresele grupurilor din care face parte. Separați adresele prin spații sau virgule. Puteți introduce cel mult 5.000 de rânduri și 512 KiB de text. Bulwark verifică doar acest eșantion în browser. Eșantionul se șterge când închideți secțiunea.",
+    "sample": "Adresele conturilor și ale grupurilor",
+    "estimate": "Estimează impactul",
+    "clear": "Șterge eșantionul",
+    "cancel": "Anulează",
+    "failed": "Nu s-a putut calcula impactul. Verificați eșantionul și încercați din nou.",
+    "limit": "Folosiți cel mult 5.000 de rânduri și 512 KiB de text.",
+    "duplicate": "Contul de pe rândul {line} apare de mai multe ori. Treceți toate grupurile sale pe un singur rând.",
+    "invalid": "Verificați adresele de pe rândul {line}. Fiecare rând trebuie să conțină adresa unui cont și poate avea cel mult 4.096 de caractere.",
+    "empty": "Introduceți cel puțin un cont.",
+    "result": "Setările aplicate s-ar schimba pentru {affected} din totalul de {total} conturi din acest eșantion."
+  },
+  "guest_schedule": {
+    "loading": "Se încarcă…",
+    "duration": "Durată: {minutes} min. Orele sunt afișate în fusul orar {zone}.",
+    "poll": "Sondaj pentru stabilirea orei întâlnirii",
+    "closed": "Votarea s-a încheiat.",
+    "unavailable": "Sondajul nu este disponibil. Verificați invitația sau încercați din nou mai târziu.",
+    "deadline": "Termen de votare: {date}",
+    "saved": "Votul a fost salvat. Îl puteți modifica până la încheierea votării.",
+    "failed": "Votul nu a putut fi salvat. Verificați dacă sondajul mai este deschis.",
+    "yes": "Pot participa",
+    "prefer": "Prefer această oră",
+    "no": "Nu pot participa",
+    "save": "Salvează votul",
+    "booking": "Cerere de programare",
+    "inactive": "Această cerere nu mai este activă. Folosiți linkul inițial sau contactați organizatorul.",
+    "limit": "S-a atins limita de cereri. Încercați din nou mai târziu.",
+    "conflict": "Ora sau cererea s-a schimbat. Reîncărcați pagina pentru a vedea opțiunile actuale.",
+    "invalid": "Verificați adresa de e-mail și ora.",
+    "paused": "Pagina sau cererea nu este disponibilă. Păstrați acest link și rugați organizatorul să reîncarce paginile de programări.",
+    "withdrawn": "Cererea a fost retrasă.",
+    "offline": "Nu s-a putut încărca cererea. Verificați linkul și încercați din nou.",
+    "approved": "Aprobată de organizator",
+    "pending": "În așteptarea aprobării",
+    "receipt": "Salvați adresa acestei pagini private pentru a verifica starea cererii. Oricine are linkul poate gestiona o cerere în așteptarea aprobării.",
+    "wait": "Așteptați invitația din calendar. Pentru a modifica sau anula programarea, răspundeți la invitație.",
+    "another": "Alege altă oră",
+    "choose": "Alegeți ora dorită pentru programare",
+    "email": "Adresa de e-mail pentru invitație",
+    "approval": "Organizatorul trebuie să aprobe cererea înainte de a trimite invitația.",
+    "change": "Modifică cererea",
+    "request": "Solicită o programare",
+    "empty": "Nu sunt disponibile alte ore.",
+    "confirm": "Confirmă retragerea",
+    "withdraw": "Retrage cererea",
+    "refresh": "Reîncarcă"
+  },
   "meta_description": "Webmail auto-găzduit pentru e-mail, calendar, contacte și fișiere, construit pe JMAP",
   "login": {
     "title": "Webmail",
@@ -1067,6 +1117,7 @@
     "pick_required": "Alegeți o clasificare",
     "required_hint": "Organizația dvs. cere o clasificare.",
     "required_toast": "Alegeți o clasificare înainte de trimitere.",
+    "encryption_required": "Această etichetă necesită criptare. Activează criptarea S/MIME sau OpenPGP la redactarea mesajului.",
     "quick_reply_needs_label": "Acest răspuns are nevoie de o clasificare. Alegeți una aici, apoi trimiteți.",
     "forward_needs_label": "Este necesară o clasificare. Redirecționați mesajul din fereastra de redactare.",
     "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic."
@@ -5374,6 +5425,11 @@
       "add_title": "Adaugă titlu",
       "more_options": "Mai multe opțiuni"
     },
+    "resources": {
+      "title": "Săli și resurse",
+      "capacity": "Capacitate",
+      "note": "Trimite o invitație. Rezervarea se confirmă când resursa acceptă."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Următorul",
     "nav_open_menu": "Deschide meniul",
@@ -8700,6 +8756,15 @@
     "help": "Superutilizatorii acestui server se conectează la panoul de administrare fără parola de administrator, la fel ca cei ai serverului JMAP principal. Activați această opțiune doar pentru un server pe care îl administrați dumneavoastră."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Acces delegat",
+      "title": "Sesiuni de administrare",
+      "scope": "Se închid doar sesiunile selectate din panoul Bulwark. Sesiunile de e-mail și ale furnizorului de identitate rămân deschise.",
+      "retry": "Actualizați lista pentru a verifica sesiunile deschise.",
+      "ended": "Sesiuni închise",
+      "current": "Această sesiune",
+      "active": "Ultima activitate"
+    },
     "nav": {
       "groups": {
         "organisation": "Utilizatori",
@@ -8785,7 +8850,8 @@
           "push-relays": "Relee push",
           "recipient-directory": "Director de destinatari",
           "sidebar-apps": "Aplicații implicite în bara laterală",
-          "restrictions": "Setări blocate"
+          "restrictions": "Setări blocate",
+          "simulation": "Simularea politicii"
         },
         "organisation": {
           "scopes": "Domenii și grupuri",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendarele companiei",
+          "resources": "Săli și resurse",
           "free-busy": "Partajarea disponibilității",
           "out-of-office": "Absență"
         },

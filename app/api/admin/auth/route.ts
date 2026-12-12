@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { initAdminPassword, verifyAdminPassword, isAdminEnabled, getAdminMeta } from '@/lib/admin/password';
 import { signInAdmin } from '@/lib/admin/sign-in';
 import { setAdminSessionCookie, clearAdminSessionCookie, requireAdminAuth, getClientIP, isSameOriginRequest, getAdminDeviceId, setAdminDeviceCookie, currentAdminActor } from '@/lib/admin/session';
-import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine } from '@/lib/admin/rate-limit';
+import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine, claimScheduleAuditLine } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
@@ -17,6 +17,7 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
 import { matchAdminGroup, readAdminGroups, readAdminGroupsClaim } from '@/lib/admin/admin-groups';
 import { providerGroups } from '@/lib/admin/provider-groups';
+import { enabled as delegationEnabled, getDelegation, readAccess, type Delegation } from '@/lib/admin/delegation';
 import { isAdminPasswordLoginOn, isAdminSsoOffered } from '@/lib/admin/sign-in-options';
 import type { AdminSignInRoute } from '@/lib/admin/types';
 import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
@@ -108,6 +109,8 @@ function rememberAdminCheck(key: string, value: StalwartSessionFacts, ttlMs: num
  * mail server reported it (never the one the sign-in context claims).
  */
 interface StalwartAdmin {
+  caseIdentity?: { issuer: string; account: string };
+  delegation?: Delegation;
   via: AdminSignInRoute;
   name?: string;
   /** The admin group that let the account in, when one did. */
@@ -118,10 +121,29 @@ function namedBy(facts: StalwartSessionFacts): string | undefined {
   return facts.username || facts.accountName || undefined;
 }
 
+type ScheduleCheck = {
+  decision?: {
+    issuer: string;
+    account: string;
+    via: Delegation['via'];
+    counts: { denied: number; wouldDeny: number };
+  };
+};
+
+async function recordSchedule({ decision }: ScheduleCheck, ip: string, outcome: 'success' | 'denied') {
+  if (!decision) return;
+  const { issuer, account, via, counts } = decision;
+  const category = outcome === 'denied' ? 'denied' : counts.denied ? 'partial' : 'report';
+  if (await claimScheduleAuditLine(issuer, account, ip, category)) {
+    await auditLog('admin.access_window', counts, ip, { name: account, via, delegated: true }, { outcome });
+  }
+}
+
 async function checkStalwartAdmin(
   request: NextRequest,
   mode: StalwartAdminAccessMode,
   knownCreds?: StalwartCredentials | null,
+  schedule?: ScheduleCheck,
 ): Promise<StalwartAdmin | null> {
   // Operators who keep Stalwart and Bulwark administration separate (#870)
   // turn the check off entirely: no shield, no auto-login, and nothing
@@ -182,22 +204,38 @@ async function checkStalwartAdmin(
     if (result.ttlMs !== null) rememberAdminCheck(cacheKey, result.facts, result.ttlMs);
     facts = result.facts;
   }
-  if (facts.superuser && superuserCounts) return { via: 'superuser', name: namedBy(facts) };
+  const identity = process.env.ADMIN_DISCOVERY_CASES === 'true' && facts.username && facts.username.length <= 256
+    ? { caseIdentity: { issuer: server, account: facts.username } } : {};
+  if (facts.superuser && superuserCounts) return { ...identity, via: 'superuser', name: namedBy(facts) };
 
   // For the same reason, only the names the server reported count here.
   if (isListedAdminAccount(entries, creds.serverUrl, [facts.username, facts.accountName])) {
     logger.info('Stalwart admin check (account list)', { username: facts.username, isAdmin: true });
-    return { via: 'account_list', name: namedBy(facts) };
+    return { ...identity, via: 'account_list', name: namedBy(facts) };
   }
 
   // The provider is asked only about a credential the mail server accepted
   // and named: one it refused carries no names, and its token goes nowhere.
-  if (groups.length === 0 || !namedBy(facts)) return null;
-  const reported = await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')));
+  if (!namedBy(facts)) return null;
+  const delegated = mode === 'auto' && superuserCounts && delegationEnabled() && facts.username ? await readAccess() : null;
+  const now = Math.floor(Date.now() / 1000);
+  const groupGrants = delegated?.policy.assignments.some(a =>
+    a.kind === 'idp' && a.issuer === server && (!a.expires || a.expires > now));
+  const reported = groups.length || groupGrants
+    ? await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')))
+    : null;
   const group = reported ? matchAdminGroup(groups, reported) : undefined;
+  if (!group && delegated && facts.username) {
+    const delegation = await getDelegation({
+      issuer: server, account: facts.username, groups: [], providerGroups: reported ?? [],
+    }, now, delegated, schedule ? async (counts, via) => {
+      schedule.decision = { issuer: server, account: facts.username!, via, counts };
+    } : undefined);
+    if (delegation) return { via: delegation.via, name: facts.username, delegation };
+  }
   if (!group) return null;
   logger.info('Stalwart admin check (group)', { username: facts.username, isAdmin: true });
-  return { via: 'group', name: namedBy(facts), group };
+  return { ...identity, via: 'group', name: namedBy(facts), group };
 }
 
 async function runStalwartAdminCheck(
@@ -329,7 +367,14 @@ export async function POST(request: NextRequest) {
         await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip, null);
         return NextResponse.json({ error: 'Stalwart admin sign-in is disabled; use the admin password' }, { status: 403 });
       }
-      const admin = await checkStalwartAdmin(request, mode, creds);
+      const schedule: ScheduleCheck = {};
+      const admin = await checkStalwartAdmin(request, mode, creds, schedule);
+      if (!admin && schedule.decision) {
+        await recordSchedule(schedule, ip, 'denied');
+      }
+      if (!admin && schedule.decision?.counts.denied) {
+        return NextResponse.json({ error: 'Outside delegated access hours' }, { status: 403 });
+      }
       if (!admin) {
         // A refused attempt counts like a wrong admin password; a Stalwart
         // admin's own sign-in doesn't, so others can't lock it out.
@@ -341,19 +386,25 @@ export async function POST(request: NextRequest) {
 
       // Bound to the login that opened it: signing that login out of the
       // webmail ends it (#1718).
-      await setAdminSessionCookie(request, { slot: creds.slot, name: admin.name, via: admin.via });
+      await setAdminSessionCookie(request, {
+        slot: creds.slot, name: admin.name, via: admin.via,
+        ...(admin.caseIdentity && { caseIdentity: admin.caseIdentity }),
+        ...(admin.delegation && { delegation: admin.delegation }),
+      });
       await setAdminDeviceCookie(request);
+      await recordSchedule(schedule, ip, 'success');
       await auditLog(
         'admin.login',
         {
           method: 'stalwart',
           ...(admin.via === 'superuser' ? {} : { via: admin.via }),
           ...(admin.group ? { group: admin.group } : {}),
+          ...(admin.delegation && { delegated: true }),
         },
         ip,
-        { via: admin.via, ...(admin.name ? { name: admin.name } : {}) },
+        { via: admin.via, ...(admin.delegation && { delegated: true }), ...(admin.name ? { name: admin.name } : {}) },
       );
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions, expires: admin.delegation.expires, serverTime: Math.floor(Date.now() / 1000) }) });
     }
 
     // Password-based admin authentication
@@ -424,7 +475,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const result = await requireAdminAuth(request);
+    const result = await requireAdminAuth(request, 'identity');
     if ('error' in result) {
       return NextResponse.json({
         enabled: adminEnabled,
@@ -442,6 +493,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: adminEnabled,
       authenticated: true,
+      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions, expires: result.payload.exp, serverTime: Math.floor(Date.now() / 1000) }),
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
       passwordLogin,

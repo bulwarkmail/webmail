@@ -152,7 +152,7 @@ import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, p
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { classifyOutgoing, isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
-import { beginLabelTakeover, endLabelTakeover } from "@/lib/outgoing/classification-raw";
+import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from "@/lib/outgoing/classification-raw";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { beginComposeTakeover, endComposeTakeover } from "@/lib/outgoing/compose-takeover";
 import { cleanOutgoingKeywords } from "@/lib/outgoing/outgoing-keywords";
@@ -161,6 +161,8 @@ import { externalRecipientsFor, inspectAttachments, sniffFile } from "@/lib/outg
 import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
+import { ComposerMailTips } from "./composer-mailtips";
+import { checkProtection } from "@/lib/outgoing/data-protection";
 import { pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
@@ -4169,9 +4171,6 @@ export function EmailComposer({
       // draft, and never fall back to sending it unsigned (#1207). It signs
       // or encrypts the message with the `last` finalisers' additions.
       const sealed = lastStage(finalHtmlBody, finalBody);
-      // The plugins' checks are answered: the Undo time starts here. Taken
-      // again below for the standard send, after the plugins' changes.
-      let effectiveDelayedUntil = sendDelayTime();
       // The label as it stands now, from the policy of the sending account.
       const labelPolicy = labelsPolicyFor({ email: currentIdentity?.email, accountId: composingAccountId });
       const sendLabel = resolveLabel(labelPolicy, classificationRef.current.choice, labelOriginal);
@@ -4179,6 +4178,19 @@ export function EmailComposer({
       // subject, and its raw send gets the label's headers, matched by the
       // token it can pass back (lib/outgoing/classification-raw.ts).
       const takeoverLabelled = classifyOutgoing(labelPolicy, sendLabel, { subject });
+      const acknowledged = new Set<string>();
+      const checkLocalPolicy = (addresses: typeof recipientsAtCheck, title: string, text: string) => checkProtection({
+        accountId: composingAccountId, senderEmail: currentIdentity?.email, label: sendLabel?.id,
+        recipients: [...addresses.to, ...addresses.cc, ...addresses.bcc],
+        subject: title, text, files: [...sentAttachments, ...inlineAttachments],
+      }, {
+        block: message => toast.error(message),
+        inform: message => toast.info(message),
+        confirm: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
+      }, acknowledged);
+      if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
+      // Start the undo window after the final confirmation.
+      let effectiveDelayedUntil = sendDelayTime();
       const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
       const composeSendRequest = {
         labelToken: labelToken ?? undefined,
@@ -4211,11 +4223,25 @@ export function EmailComposer({
         requestDsn: sendDsn || undefined,
         requireTls: requireTls || undefined,
       });
+      let encryptedSubmission = false;
+      let rejected = false;
       try {
         pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
+        if (sendLabel?.requireEncryption) {
+          encryptedSubmission = encryptedSubmissionCompleted(labelToken);
+          rejected = rejectedEncryption(labelToken);
+        }
       } finally {
         endLabelTakeover(labelToken);
         endComposeTakeover(composeTakeover);
+      }
+      if (sendLabel?.requireEncryption) {
+        if (!encryptedSubmission && (rejected || !['failed', 'aborted'].includes(pluginOutcome))) {
+          toast.error(tClassification('encryption_required'));
+          return;
+        }
+        // An accepted submission must not be sent a second time.
+        if (encryptedSubmission) pluginOutcome = 'handled';
       }
       if (pluginOutcome === 'aborted') {
         // The plugin shows its own error, or the user cancelled its prompt.
@@ -4287,6 +4313,9 @@ export function EmailComposer({
         }
         // Below whatever the plugins added (a footer), the `last` finalisers.
         const sealedOutgoing = lastStage(outgoing.htmlBody, outgoing.textBody);
+        if (recipientsChanged(recipientsAtCheck, outgoing) || outgoing.subject !== subject || sealedOutgoing.text !== sealed.text) {
+          if (!await checkLocalPolicy(outgoing, outgoing.subject, sealedOutgoing.text)) return;
+        }
         // The label after the plugins had their say, so none can drop it.
         const labelled = classifyOutgoing(labelPolicy, sendLabel, { subject: outgoing.subject, headers: outgoing.headers });
 
@@ -6001,6 +6030,11 @@ export function EmailComposer({
               />
             )}
           </div>
+          {classification.label?.requireEncryption && (
+            <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{tClassification('encryption_required')}</p>
+          )}
+          <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
+            to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 

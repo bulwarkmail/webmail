@@ -16,6 +16,7 @@ import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 // Completes the step-up re-authentication for device pairing. The user was
 // sent to the IdP with prompt=login (see /api/auth/sso/start with
@@ -102,6 +103,11 @@ export async function POST(request: NextRequest) {
     const context = await readCurrentStalwartAuthContext(cookieStore, slot);
     if (!context) {
       return NextResponse.json({ error: 'not_signed_in' }, { status: 401 });
+    }
+    // The step-up's tokens are the paired phone's, which never gets a server
+    // that is only an extra account (lib/auth/extra-account.ts).
+    if (await phoneSignInRefused({ serverId: pendingServerId, serverUrl: context.serverUrl })) {
+      return primarySignInRequired();
     }
 
     // A successful exchange proves the user just authenticated at the IdP (the

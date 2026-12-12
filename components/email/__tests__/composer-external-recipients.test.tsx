@@ -141,8 +141,9 @@ vi.mock('@/stores/template-store', () => {
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
+const showError = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: () => {}, success: () => {} },
+  toast: { info: () => {}, error: showError, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({
@@ -298,6 +299,31 @@ describe('composer: confirm before sending outside the organisation', () => {
     });
     expect(list.textContent).toContain('dave@org-two.test');
     expect(list.textContent).not.toContain('archive@archive-service.example');
+  });
+
+  it('identifies external domains before sending and refreshes when the policy changes', async () => {
+    const onSend = vi.fn();
+    const { findByTestId, queryByTestId } = renderComposer(onSend);
+    const notice = await findByTestId('composer-mailtips');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).toHaveTextContent('org-two.test');
+    expect(notice).not.toHaveTextContent('example.com');
+    setExternalMail({ recipientWarning: false });
+    await waitFor(() => expect(queryByTestId('composer-mailtips')).toBeNull());
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('blocks a matching external send even when ordinary recipient warnings are disabled', async () => {
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, organisation: {
+      ...DEFAULT_ORGANISATION_POLICY,
+      dataProtection: { rules: [{ id: 'outside', action: 'block', message: 'Remove the project name.',
+        detector: 'phrase', phrase: 'hello', externalOnly: true, exceptDomains: [] }] },
+    } } });
+    const onSend = vi.fn();
+    renderComposer(onSend);
+    clickSend();
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Remove the project name.'));
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('sends without asking while the warning is off', async () => {

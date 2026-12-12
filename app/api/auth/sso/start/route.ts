@@ -22,6 +22,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { writeSsoPending } from '@/lib/auth/sso-pending';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
@@ -159,7 +160,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid redirect_uri' }, { status: 400 });
     }
 
-    const { clientId, discoveryUrl, resource, serverId: configuredServerId } = getRequiredConfig(serverId);
+    const { clientId, discoveryUrl, resource, serverId: configuredServerId, serverUrl } = getRequiredConfig(serverId);
+    // The phone app never gets a server that is only an extra account, so
+    // its sign-in and the step-up that pairs one aren't sent to the provider
+    // (lib/auth/extra-account.ts).
+    const forPhone = isReauth || (mobileRedirectUri !== null && !!mobileHandoffTarget(mobileRedirectUri));
+    if (forPhone && (await phoneSignInRefused({ serverId: configuredServerId, serverUrl }))) {
+      return primarySignInRequired();
+    }
     const pendingServerId = webAppChallenge ? configuredServerId : serverId;
     // Only metadata whose issuer passes the sign-in rule (signInIssuerRule):
     // /complete checks the callback's `iss` against it.

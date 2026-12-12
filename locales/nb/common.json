@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Anslå antall berørte kontoer",
+    "description": "Skriv én konto per linje etterfulgt av adressene til kontoens grupper. Skill adressene med mellomrom eller komma. Du kan bruke opptil 5 000 linjer og 512 KiB tekst. Bulwark sjekker bare dette utvalget i nettleseren din. Utvalget slettes når du lukker denne delen.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Anslå virkningen",
+    "clear": "Tøm utvalget",
+    "cancel": "Avbryt",
+    "failed": "Kunne ikke beregne virkningen. Sjekk utvalget og prøv igjen.",
+    "limit": "Bruk høyst 5 000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} er oppført flere ganger. Samle gruppene på én linje.",
+    "invalid": "Sjekk adressene på linje {line}. Hver linje må inneholde en kontoadresse og kan ha opptil 4 096 tegn.",
+    "empty": "Oppgi minst én konto.",
+    "result": "De gjeldende innstillingene ville blitt endret for {affected} av {total} kontoer i utvalget."
+  },
+  "guest_schedule": {
+    "loading": "Laster inn…",
+    "duration": "{minutes} min. Tidspunktene vises i tidssonen {zone}.",
+    "poll": "Avstemning om møtetidspunkt",
+    "closed": "Avstemningen er avsluttet.",
+    "unavailable": "Avstemningen er ikke tilgjengelig. Sjekk invitasjonen eller prøv igjen senere.",
+    "deadline": "Stemmefrist: {date}",
+    "saved": "Stemmen er lagret. Du kan endre den til avstemningen avsluttes.",
+    "failed": "Kunne ikke lagre stemmen. Sjekk om avstemningen fortsatt er åpen.",
+    "yes": "Kan delta",
+    "prefer": "Foretrekker dette tidspunktet",
+    "no": "Kan ikke delta",
+    "save": "Lagre stemme",
+    "booking": "Forespørsel om avtale",
+    "inactive": "Denne forespørselen er ikke lenger aktiv. Bruk den opprinnelige lenken eller kontakt arrangøren.",
+    "limit": "Grensen for antall forespørsler er nådd. Prøv igjen senere.",
+    "conflict": "Tidspunktet eller forespørselen er endret. Oppdater siden for å se de nyeste alternativene.",
+    "invalid": "Sjekk e-postadressen din og tidspunktet.",
+    "paused": "Siden eller forespørselen er ikke tilgjengelig. Ta vare på lenken og be arrangøren om å oppdatere bestillingssidene sine.",
+    "withdrawn": "Forespørselen er trukket tilbake.",
+    "offline": "Kunne ikke laste inn forespørselen. Sjekk lenken og prøv igjen.",
+    "approved": "Godkjent av arrangøren",
+    "pending": "Venter på godkjenning",
+    "receipt": "Lagre adressen til denne private siden for å følge med på forespørselen din. Alle med lenken kan administrere en forespørsel som venter på godkjenning.",
+    "wait": "Vent på kalenderinvitasjonen. Svar på invitasjonen for å endre eller avlyse avtalen.",
+    "another": "Velg et annet tidspunkt",
+    "choose": "Velg tidspunktet du vil be om",
+    "email": "E-postadresse for invitasjonen",
+    "approval": "Arrangøren må godkjenne forespørselen før du får en invitasjon.",
+    "change": "Endre forespørsel",
+    "request": "Be om en avtale",
+    "empty": "Ingen andre tider er ledige.",
+    "confirm": "Bekreft tilbaketrekking",
+    "withdraw": "Trekk forespørselen tilbake",
+    "refresh": "Oppdater"
+  },
   "meta_description": "Selvhostet nettpost for e-post, kalender, kontakter og filer, bygget på JMAP",
   "login": {
     "title": "Nettpost",
@@ -1067,6 +1117,7 @@
     "pick_required": "Velg en klassifisering",
     "required_hint": "Organisasjonen din krever en klassifisering.",
     "required_toast": "Velg en klassifisering før du sender.",
+    "encryption_required": "Denne etiketten krever kryptering. Slå på S/MIME eller OpenPGP i skrivevinduet.",
     "quick_reply_needs_label": "Dette svaret trenger en klassifisering. Velg en her, og send deretter.",
     "forward_needs_label": "En klassifisering er påkrevd. Videresend meldingen fra meldingsvinduet.",
     "received_hint": "Satt av avsenderens e-postprogram. Hvem som helst kan sette en klassifisering, så den beviser ingenting."
@@ -5374,6 +5425,11 @@
       "add_title": "Legg til tittel",
       "more_options": "Flere alternativer"
     },
+    "resources": {
+      "title": "Rom og ressurser",
+      "capacity": "Kapasitet",
+      "note": "Send invitasjonen. Reservasjonen bekreftes når ressursen godtar den."
+    },
     "nav_prev": "Forrige",
     "nav_next": "Neste",
     "nav_open_menu": "Åpne menyen",
@@ -8700,6 +8756,15 @@
     "help": "Superbrukere på denne serveren logger på administrasjonspanelet uten administratorpassordet, slik som de på hoved-JMAP-serveren. Slå det bare på for en server du drifter selv."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegert tilgang",
+      "title": "Administratorøkter",
+      "scope": "Bare de valgte øktene i Bulwarks kontrollpanel avsluttes. Øktene på e-postserveren og hos identitetsleverandøren forblir åpne.",
+      "retry": "Oppdater for å se åpne økter.",
+      "ended": "Logget ut",
+      "current": "Denne økten",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukere",
@@ -8785,7 +8850,8 @@
           "push-relays": "Push-reléer",
           "recipient-directory": "Mottakerkatalog",
           "sidebar-apps": "Standardapper i sidepanelet",
-          "restrictions": "Låste innstillinger"
+          "restrictions": "Låste innstillinger",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domener og grupper",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Rom og ressurser",
           "free-busy": "Deling av ledig/opptatt",
           "out-of-office": "Fravær"
         },

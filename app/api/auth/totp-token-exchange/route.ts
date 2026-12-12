@@ -28,6 +28,7 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -54,6 +55,7 @@ async function attemptLogin(
   clientIp: string,
   rememberMe: boolean,
   typedServer: boolean,
+  extraHeaders: Record<string, string>,
 ): Promise<NextResponse> {
   const base = upstreamUrl.replace(/\/+$/, '');
 
@@ -93,6 +95,7 @@ async function attemptLogin(
     // Stalwart 1.0 knows no client by the default name.
     registerUnknownClient: !configuredClientId,
     scope: configuredClientId ? getPasswordLoginScope() : undefined,
+    extraHeaders,
   });
   // Only a rejected password spends the budget. `totp_required` means the
   // password was right and the code is still missing, which every TOTP login
@@ -214,6 +217,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'jmap_server_not_configured' }, { status: 500 });
     }
 
+    // Only as an extra account: needs a sign-in to another server here, and
+    // the password check carries the login grant (#1687).
+    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, { withGrant: true });
+    if (!extraAccount.ok) return extraAccount.response;
+
     // The redirect URI must be identical in the login and token-exchange steps,
     // and (when require_client_registration is on) registered for the client.
     // Prefer the browser-supplied callback URL the OAuth client already uses;
@@ -236,6 +244,7 @@ export async function POST(request: NextRequest) {
       // Clients from before the flag remembered every sign-in.
       rememberMe !== false,
       typedServer,
+      extraAccount.headers,
     );
   } catch (error) {
     // The sign-in limit can't be counted without the shared store: refused.

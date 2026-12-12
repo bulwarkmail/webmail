@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Hinda mõjutatud kontode arvu",
+    "description": "Sisesta igale reale üks konto ja selle järele konto rühmade aadressid. Eralda aadressid tühikute või komadega. Lubatud on kuni 5000 rida ja 512 KiB teksti. Bulwark kontrollib sinu brauseris ainult seda valimit. Jaotise sulgemisel valim kustutatakse.",
+    "sample": "Kontode ja rühmade aadressid",
+    "estimate": "Hinda mõju",
+    "clear": "Tühjenda valim",
+    "cancel": "Tühista",
+    "failed": "Mõju ei õnnestunud arvutada. Kontrolli valimit ja proovi uuesti.",
+    "limit": "Kasuta kuni 5000 rida ja 512 KiB teksti.",
+    "duplicate": "Real {line} olev konto kordub. Koonda selle rühmad ühele reale.",
+    "invalid": "Kontrolli aadresse real {line}. Igal real peab olema konto aadress ja kuni 4096 tähemärki.",
+    "empty": "Sisesta vähemalt üks konto.",
+    "result": "Valimi {total} kontost muutuksid kehtivad sätted {affected} kontol."
+  },
+  "guest_schedule": {
+    "loading": "Laadimine…",
+    "duration": "{minutes} min. Aegu kuvatakse ajavööndis {zone}.",
+    "poll": "Koosoleku aja küsitlus",
+    "closed": "Hääletamine on lõppenud.",
+    "unavailable": "Küsitlus pole saadaval. Kontrolli kutset või proovi hiljem uuesti.",
+    "deadline": "Hääletamise tähtaeg: {date}",
+    "saved": "Hääl on salvestatud. Saad seda muuta kuni hääletamise lõpuni.",
+    "failed": "Häält ei õnnestunud salvestada. Kontrolli, kas küsitlus on veel avatud.",
+    "yes": "Sobib",
+    "prefer": "Eelistan",
+    "no": "Ei sobi",
+    "save": "Salvesta hääl",
+    "booking": "Kohtumise taotlus",
+    "inactive": "See taotlus pole enam aktiivne. Kasuta algset linki või võta ühendust korraldajaga.",
+    "limit": "Taotluste piirarv on täis. Proovi hiljem uuesti.",
+    "conflict": "Aeg või taotlus on muutunud. Uusimate valikute nägemiseks värskenda lehte.",
+    "invalid": "Kontrolli oma e-posti aadressi ja kellaaega.",
+    "paused": "Leht või taotlus pole saadaval. Hoia link alles ja palu korraldajal broneerimislehti värskendada.",
+    "withdrawn": "Taotlus on tagasi võetud.",
+    "offline": "Taotlust ei õnnestunud laadida. Kontrolli linki ja proovi uuesti.",
+    "approved": "Korraldaja on taotluse kinnitanud",
+    "pending": "Ootab kinnitamist",
+    "receipt": "Salvesta selle privaatse lehe aadress, et saaksid oma taotlust vaadata. Igaüks, kellel on link, saab ootel taotlust hallata.",
+    "wait": "Oota kalendrikutset. Kohtumise muutmiseks või tühistamiseks vasta kutsele.",
+    "another": "Vali muu aeg",
+    "choose": "Vali aeg, mida soovid taotleda",
+    "email": "E-posti aadress kutse saatmiseks",
+    "approval": "Korraldaja peab enne kutse saatmist sinu taotluse kinnitama.",
+    "change": "Muuda taotlust",
+    "request": "Taotle kohtumist",
+    "empty": "Muid vabu aegu pole.",
+    "confirm": "Kinnita tagasivõtmine",
+    "withdraw": "Võta taotlus tagasi",
+    "refresh": "Värskenda"
+  },
   "meta_description": "Isehostitav veebipost e-kirjade, kalendri, kontaktide ja failide jaoks, põhineb JMAP-il",
   "login": {
     "title": "Veebipost",
@@ -1067,6 +1117,7 @@
     "pick_required": "Vali klassifikatsioon",
     "required_hint": "Sinu organisatsioon nõuab klassifikatsiooni.",
     "required_toast": "Vali enne saatmist klassifikatsioon.",
+    "encryption_required": "See silt nõuab krüptimist. Lülita kirja koostamisel sisse S/MIME või OpenPGP.",
     "quick_reply_needs_label": "See vastus vajab klassifikatsiooni. Vali see siin ja saada siis.",
     "forward_needs_label": "Klassifikatsioon on nõutud. Saada kiri edasi kirjakoostajast.",
     "received_hint": "Selle määras saatja meiliprogramm. Klassifikatsiooni võib määrata igaüks, seega ei tõesta see midagi."
@@ -5374,6 +5425,11 @@
       "add_title": "Lisa pealkiri",
       "more_options": "Rohkem valikuid"
     },
+    "resources": {
+      "title": "Ruumid ja ressursid",
+      "capacity": "Mahutavus",
+      "note": "Saada kutse. Broneering kinnitatakse kutse vastuvõtmisel."
+    },
     "nav_prev": "Eelmine",
     "nav_next": "Järgmine",
     "nav_open_menu": "Ava menüü",
@@ -8700,6 +8756,15 @@
     "help": "Selle serveri superkasutajad logivad halduspaneeli sisse ilma administraatori paroolita, nagu peamise JMAP-serveri superkasutajad. Lülita see sisse ainult serveri puhul, mida haldad ise."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegeeritud juurdepääs",
+      "title": "Administraatori seansid",
+      "scope": "Lõpetatakse ainult valitud Bulwarki halduspaneeli seansid. Meiliserveri ja identiteedipakkuja seansid jäävad avatuks.",
+      "retry": "Avatud seansside vaatamiseks värskenda loendit.",
+      "ended": "Välja logitud",
+      "current": "See seanss",
+      "active": "Viimati aktiivne"
+    },
     "nav": {
       "groups": {
         "organisation": "Kasutajad",
@@ -8785,7 +8850,8 @@
           "push-relays": "Push-releed",
           "recipient-directory": "Adressaatide kataloog",
           "sidebar-apps": "Külgriba vaikerakendused",
-          "restrictions": "Lukustatud seaded"
+          "restrictions": "Lukustatud seaded",
+          "simulation": "Poliitika simulatsioon"
         },
         "organisation": {
           "scopes": "Domeenid ja grupid",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Ettevõtte kalendrid",
+          "resources": "Ruumid ja ressursid",
           "free-busy": "Vaba/hõivatud jagamine",
           "out-of-office": "Eemalolek"
         },

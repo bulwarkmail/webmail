@@ -120,6 +120,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
       { id: 'recipient-directory', keywords: 'directory accounts own domains hidden noreply suggestions sharing delegation free busy' },
       { id: 'sidebar-apps', keywords: 'apps rail intranet inline tab icon' },
       { id: 'restrictions', keywords: 'restrict hide lock font size density layout delete action reply mode session timeout notifications debug' },
+      { id: 'simulation', keywords: 'simulate simulator dry run preview test user domain group effective source precedence conflict override lock compare unsaved changes' },
     ],
   },
   {
@@ -203,6 +204,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
     keywords: 'calendar ics feed subscription holidays company free busy availability out of office vacation',
     sections: [
       { id: 'company-calendars', keywords: 'ics feed url subscription holidays read-only colour' },
+      { id: 'resources', keywords: 'meeting rooms desks resources equipment capacity reservations vehicles booking accessibility' },
       { id: 'free-busy', keywords: 'free busy availability group share find a time' },
       { id: 'out-of-office', keywords: 'vacation away busy block calendar lock' },
     ],

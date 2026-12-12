@@ -27,6 +27,7 @@ import { displayNow, fromDisplayDate, fromWallClock, getEffectiveTimeZone, parse
 import { TimeZonePicker } from "@/components/settings/time-zone-picker";
 import { addToWall, compareWall, displayToZoneWall, eventFormTimeZone, eventZonedTimes, timeZoneCity, wallFields, zonedTimesText, zoneFieldsToDisplay, zoneWallDurationMs, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { createRecurrenceRule, sameRecurrenceRules } from "@/lib/recurrence-rule";
+import { ResourceFinder } from "./resource-finder";
 import { ParticipantInput, type ParticipantInputHandle, type ParticipantStatus } from "./participant-input";
 import { useAttendeeAvailability } from "./participant-availability";
 import { SchedulingTimeline, useSchedulingAvailable } from "./scheduling-assistant";
@@ -665,7 +666,9 @@ export function EventModal({
         const key = p.email.trim().toLowerCase();
         if (!key || mine.has(key)) return acc;
         mine.add(key);
-        acc.push({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}) });
+        const kind = seed.participants?.[p.id]?.kind;
+        acc.push({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}),
+          ...(kind === 'location' || kind === 'resource' ? { kind } : {}) });
         return acc;
       }, []);
     }
@@ -686,7 +689,9 @@ export function EventModal({
         const key = p.email.trim().toLowerCase();
         if (!key || excluded.has(key)) return acc;
         excluded.add(key);
-        acc.push({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}) });
+        const kind = seed.participants?.[p.id]?.kind;
+        acc.push({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}),
+          ...(kind === 'location' || kind === 'resource' ? { kind } : {}) });
         return acc;
       }, []);
   });
@@ -1030,7 +1035,7 @@ export function EventModal({
   const handleToggleOptional = useCallback((email: string) => {
     setAttendees(prev => prev.map((a) => {
       if (a.email.toLowerCase() !== email.toLowerCase()) return a;
-      if (a.optional) return { name: a.name, email: a.email };
+      if (a.optional) return { name: a.name, email: a.email, ...(a.kind && { kind: a.kind }) };
       return { ...a, optional: true };
     }));
   }, []);
@@ -1875,6 +1880,8 @@ export function EventModal({
               disabled={!userIsOrganizer}
               statusOf={participantStatus}
             />
+            {userIsOrganizer && <ResourceFinder attendees={attendees} onAdd={handleAddAttendee}
+              start={availabilityWindow.start} end={availabilityWindow.end} />}
             {availability.kind === "unavailable" && (
               // Stalwart 1.0 with directory queries off (its default), or a role
               // without the permission: the gap is explained, not left blank.

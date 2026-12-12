@@ -362,7 +362,7 @@ function participantsByAddress(
  */
 export function buildParticipantMap(
   organizer: { name: string; email: string; sentBy?: string },
-  attendees: { name: string; email: string; optional?: boolean }[],
+  attendees: { name: string; email: string; optional?: boolean; kind?: 'resource' | 'location' }[],
   existing?: CalendarEvent['participants'] | null,
   options: { askAgain?: boolean; userEmails?: string[] } = {},
 ): Record<string, Partial<CalendarParticipant>> {
@@ -421,7 +421,7 @@ export function buildParticipantMap(
       participationStatus: (options.askAgain && !own.has(key) ? undefined : known.get(key)?.status) ?? 'needs-action',
       scheduleAgent: 'server',
       expectReply: true,
-      kind: 'individual',
+      kind: a.kind ?? existing?.[known.get(key)?.id ?? '']?.kind ?? 'individual',
     };
   });
 
@@ -533,7 +533,7 @@ export interface ParticipantSaveContext {
  */
 export function participantFieldsToSave(
   event: CalendarEvent | null | undefined,
-  attendees: { name: string; email: string; optional?: boolean }[],
+  attendees: { name: string; email: string; optional?: boolean; kind?: 'resource' | 'location' }[],
   context: ParticipantSaveContext,
 ): Partial<Pick<CalendarEvent, 'participants' | 'organizerCalendarAddress' | 'replyTo'>> {
   const { userEmail, resolveName } = context;

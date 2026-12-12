@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Estimate affected accounts",
+    "description": "Use one line per account, followed by its group addresses. Separate addresses with spaces or commas. Up to 5,000 lines and 512 KiB of text. Bulwark checks only this sample in your browser. Closing this section clears it.",
+    "sample": "Account and group addresses",
+    "estimate": "Estimate impact",
+    "clear": "Clear sample",
+    "cancel": "Cancel",
+    "failed": "Could not calculate the impact. Check the sample and try again.",
+    "limit": "Use at most 5,000 lines and 512 KiB of text.",
+    "duplicate": "Duplicate account on line {line}. Combine its groups on one line.",
+    "invalid": "Check the addresses on line {line}. Each line needs an account address and can contain up to 4,096 characters.",
+    "empty": "Enter at least one account.",
+    "result": "Effective settings would change for {affected} of {total} accounts in this sample."
+  },
+  "guest_schedule": {
+    "loading": "Loading…",
+    "duration": "{minutes} minutes. Times shown in {zone}.",
+    "poll": "Meeting poll",
+    "closed": "Voting has closed.",
+    "unavailable": "Poll unavailable. Check your invitation or try again later.",
+    "deadline": "Voting deadline {date}",
+    "saved": "Vote saved. You can change it until voting closes.",
+    "failed": "Vote could not be saved. Check whether the poll is still open.",
+    "yes": "Available",
+    "prefer": "Preferred",
+    "no": "Unavailable",
+    "save": "Save vote",
+    "booking": "Appointment request",
+    "inactive": "This request is no longer active. Use the original link or contact the organizer.",
+    "limit": "Request limit reached. Try again later.",
+    "conflict": "This time or request has changed. Refresh to see the latest options.",
+    "invalid": "Check your email address and time.",
+    "paused": "Page or request unavailable. Keep this link and ask the organizer to refresh their booking pages.",
+    "withdrawn": "Request withdrawn.",
+    "offline": "Unable to load your request. Check the link and try again.",
+    "approved": "Approved by the organizer",
+    "pending": "Awaiting approval",
+    "receipt": "Save this private page address to check your request. Anyone with the link can manage a pending request.",
+    "wait": "Wait for the calendar invitation. Reply to the invitation to change or cancel.",
+    "another": "Choose another time",
+    "choose": "Choose a time to request",
+    "email": "Email for your invitation",
+    "approval": "The organizer must approve your request before sending an invitation.",
+    "change": "Change request",
+    "request": "Request appointment",
+    "empty": "No other times are available.",
+    "confirm": "Confirm withdrawal",
+    "withdraw": "Withdraw request",
+    "refresh": "Refresh"
+  },
   "meta_description": "Self-hosted webmail for mail, calendar, contacts and files, built on JMAP",
   "login": {
     "title": "Webmail",
@@ -1067,6 +1117,7 @@
     "pick_required": "Pick a label",
     "required_hint": "Your organisation requires a label.",
     "required_toast": "Pick a classification label before sending.",
+    "encryption_required": "This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.",
     "quick_reply_needs_label": "This reply needs a classification label. Pick one here, then send.",
     "forward_needs_label": "A classification label is required. Forward the message from the composer.",
     "received_hint": "Set by the sender's mail program. Anyone can set a label, so it proves nothing."
@@ -5374,6 +5425,11 @@
       "add_title": "Add title",
       "more_options": "More options"
     },
+    "resources": {
+      "title": "Rooms and resources",
+      "capacity": "Capacity",
+      "note": "Send an invitation. Wait for the resource to accept before treating it as booked."
+    },
     "nav_prev": "Previous",
     "nav_next": "Next",
     "nav_open_menu": "Open menu",
@@ -8700,6 +8756,15 @@
     "help": "Superusers of this server sign in to the admin dashboard without the admin password, like those of the main JMAP server. Turn this on only for a server you run yourself."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegated access",
+      "title": "Administrator sessions",
+      "scope": "Signing out ends only the selected Bulwark dashboard sessions. Mail and identity provider sessions stay open.",
+      "retry": "Refresh to check which sessions are still open.",
+      "ended": "Signed out",
+      "current": "This session",
+      "active": "Last active"
+    },
     "nav": {
       "groups": {
         "organisation": "Users",
@@ -8785,7 +8850,8 @@
           "push-relays": "Push relays",
           "recipient-directory": "Recipient directory",
           "sidebar-apps": "Default sidebar apps",
-          "restrictions": "Locked settings"
+          "restrictions": "Locked settings",
+          "simulation": "Policy simulation"
         },
         "organisation": {
           "scopes": "Domains and groups",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Company calendars",
+          "resources": "Rooms and resources",
           "free-busy": "Free/busy sharing",
           "out-of-office": "Out-of-office"
         },

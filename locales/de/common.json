@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Betroffene Konten schätzen",
+    "description": "Geben Sie pro Zeile eine Kontoadresse und danach die Gruppenadressen ein. Trennen Sie Adressen mit Leerzeichen oder Kommas. Bis zu 5.000 Zeilen und 512 KiB Text. Bulwark prüft nur diese Stichprobe im Browser. Beim Schließen wird die Eingabe gelöscht.",
+    "sample": "Konto- und Gruppenadressen",
+    "estimate": "Auswirkungen schätzen",
+    "clear": "Eingabe löschen",
+    "cancel": "Abbrechen",
+    "failed": "Die Auswirkungen konnten nicht berechnet werden. Prüfen Sie die Eingabe und versuchen Sie es erneut.",
+    "limit": "Geben Sie höchstens 5.000 Zeilen und 512 KiB Text ein.",
+    "duplicate": "Doppeltes Konto in Zeile {line}. Fassen Sie die Gruppen in einer Zeile zusammen.",
+    "invalid": "Prüfen Sie die Adressen in Zeile {line}. Jede Zeile benötigt eine Kontoadresse und darf bis zu 4.096 Zeichen enthalten.",
+    "empty": "Geben Sie mindestens ein Konto ein.",
+    "result": "Bei {affected} von {total} Konten in dieser Stichprobe würden sich die wirksamen Einstellungen ändern."
+  },
+  "guest_schedule": {
+    "loading": "Wird geladen…",
+    "duration": "{minutes} Minuten. Zeitzone {zone}.",
+    "poll": "Terminumfrage",
+    "closed": "Die Abstimmung ist beendet.",
+    "unavailable": "Umfrage nicht verfügbar. Prüfen Sie die Einladung oder versuchen Sie es später erneut.",
+    "deadline": "Abstimmung bis {date}",
+    "saved": "Stimme gespeichert. Sie können Ihre Auswahl bis zum Ende der Abstimmung ändern.",
+    "failed": "Die Stimme konnte nicht gespeichert werden. Prüfen Sie, ob die Umfrage noch läuft.",
+    "yes": "Verfügbar",
+    "prefer": "Bevorzugt",
+    "no": "Nicht verfügbar",
+    "save": "Stimme speichern",
+    "booking": "Terminanfrage",
+    "inactive": "Diese Anfrage ist nicht mehr aktiv. Verwenden Sie den ursprünglichen Link oder wenden Sie sich an die einladende Person.",
+    "limit": "Zu viele Anfragen. Versuchen Sie es später erneut.",
+    "conflict": "Der Termin oder die Anfrage hat sich geändert. Aktualisieren Sie die Seite, um die aktuellen Zeiten zu sehen.",
+    "invalid": "Prüfen Sie Ihre E-Mail-Adresse und die Uhrzeit.",
+    "paused": "Seite oder Anfrage nicht verfügbar. Bewahren Sie diesen Link auf und bitten Sie die einladende Person, ihre Buchungsseiten zu aktualisieren.",
+    "withdrawn": "Anfrage zurückgezogen.",
+    "offline": "Anfrage konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.",
+    "approved": "Termin genehmigt",
+    "pending": "Genehmigung ausstehend",
+    "receipt": "Speichern Sie diesen privaten Link, um Ihre Anfrage zu prüfen. Wer den Link hat, kann eine offene Anfrage verwalten.",
+    "wait": "Warten Sie auf die Kalendereinladung. Antworten Sie darauf, um den Termin zu ändern oder abzusagen.",
+    "another": "Anderen Termin wählen",
+    "choose": "Termin auswählen",
+    "email": "E-Mail-Adresse für die Einladung",
+    "approval": "Vor dem Versand einer Einladung muss die einladende Person Ihre Anfrage genehmigen.",
+    "change": "Anfrage ändern",
+    "request": "Termin anfragen",
+    "empty": "Keine weiteren Termine verfügbar.",
+    "confirm": "Zurückziehen bestätigen",
+    "withdraw": "Anfrage zurückziehen",
+    "refresh": "Aktualisieren"
+  },
   "meta_description": "Selbst gehostete Webmail für E-Mail, Kalender, Kontakte und Dateien, basierend auf JMAP",
   "login": {
     "title": "Webmail",
@@ -1067,6 +1117,7 @@
     "pick_required": "Einstufung wählen",
     "required_hint": "Ihre Organisation verlangt eine Einstufung.",
     "required_toast": "Wählen Sie vor dem Senden eine Einstufung.",
+    "encryption_required": "Diese Einstufung erfordert Verschlüsselung. Aktiviere beim Verfassen S/MIME oder OpenPGP.",
     "quick_reply_needs_label": "Diese Antwort braucht eine Einstufung. Wählen Sie sie hier aus und senden Sie dann.",
     "forward_needs_label": "Eine Einstufung ist vorgeschrieben. Leiten Sie die Nachricht im Editor weiter.",
     "received_hint": "Vom E-Mail-Programm des Absenders gesetzt. Jeder kann eine Einstufung setzen, sie beweist also nichts."
@@ -5348,6 +5399,11 @@
       "add_title": "Titel hinzufügen",
       "more_options": "Weitere Optionen"
     },
+    "resources": {
+      "title": "Räume und Ressourcen",
+      "capacity": "Kapazität",
+      "note": "Sende die Einladung. Die Buchung ist erst bestätigt, wenn die Ressource zusagt."
+    },
     "nav_prev": "Zurück",
     "nav_next": "Weiter",
     "import": {
@@ -8700,6 +8756,15 @@
     "help": "Superuser dieses Servers melden sich ohne das Admin-Passwort im Admin-Dashboard an, wie die des Haupt-JMAP-Servers. Schalten Sie dies nur für einen Server ein, den Sie selbst betreiben."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegierter Zugriff",
+      "title": "Administratorsitzungen",
+      "scope": "Nur die ausgewählten Sitzungen im Bulwark-Dashboard werden beendet. Die Anmeldung beim Mailserver und beim Identitätsanbieter bleibt bestehen.",
+      "retry": "Aktualisieren Sie die Liste, um offene Sitzungen zu prüfen.",
+      "ended": "Abgemeldet",
+      "current": "Diese Sitzung",
+      "active": "Zuletzt aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Benutzer",
@@ -8785,7 +8850,8 @@
           "push-relays": "Push-Relays",
           "recipient-directory": "Empfängerverzeichnis",
           "sidebar-apps": "Standard-Apps in der Seitenleiste",
-          "restrictions": "Gesperrte Einstellungen"
+          "restrictions": "Gesperrte Einstellungen",
+          "simulation": "Richtliniensimulation"
         },
         "organisation": {
           "scopes": "Domains und Gruppen",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmenkalender",
+          "resources": "Räume und Ressourcen",
           "free-busy": "Frei/Gebucht-Freigabe",
           "out-of-office": "Abwesenheit"
         },

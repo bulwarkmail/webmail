@@ -23,6 +23,7 @@ import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-to
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
+import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
@@ -704,11 +705,16 @@ export function useOutgoingMail({
     // default. A required label with neither: the full composer, with the
     // typed text, to pick one. Nothing is asked or sent before that.
     await whenPolicySettled();
-    const quickLabel = automaticLabel({ email: headerFromEmail }, {
+    const quickLabel = automaticLabel({ email: headerFromEmail, accountId: activeAccountId }, {
       headers: selectedEmail.headers,
       from: selectedEmail.from,
       accountId: selectedEmail.sourceClientAccountId,
     });
+    if (quickLabel.label?.requireEncryption) {
+      toast.info(t('classification.encryption_required'));
+      await handleReply(body);
+      return true;
+    }
     if (quickLabel.missing) {
       toast.info(t('classification.quick_reply_needs_label'));
       await handleReply(body);
@@ -808,6 +814,16 @@ export function useOutgoingMail({
 
     // The label goes on last, as in the composer.
     const labelled = classifyOutgoing(quickLabel.policy, quickLabel.label, { subject: replySubject });
+    if (!await checkProtection({
+      accountId: activeAccountId, senderEmail: headerFromEmail, label: quickLabel.label?.id, recipients,
+      subject: replySubject, text: finalBody, files: [],
+    }, {
+      block: message => toast.error(message),
+      inform: message => toast.info(message),
+      confirm: message => confirmDialog({
+        title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
+      }),
+    })) return false;
 
     // Send reply with just the body text
     const result = await sendEmail(
