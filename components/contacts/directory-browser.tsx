@@ -4,10 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Search, RefreshCw, Loader2, Lock, AlertCircle, ChevronLeft, ChevronRight, Menu, UsersGroup, MapPin, Box, Printer, Building } from "@/components/icons";
 import { SelectBox } from "@/components/ui/select-box";
+import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import {
+  buildDepartmentTree,
+  departmentPathOf,
+  inDepartment,
+  matchesDirectorySearch,
+  profileKey,
+  type DirectoryProfile,
+} from "@/lib/contacts/employee-directory";
+import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useContactStore, type DirectoryEntry } from "@/stores/contact-store";
 import { DirectoryListPrint } from "./contact-print-views";
 
@@ -18,13 +28,18 @@ export function directoryKey(entry: DirectoryEntry): string {
   return entry.email.toLowerCase();
 }
 
-export function filterDirectory(entries: DirectoryEntry[], query: string, locale?: string): DirectoryEntry[] {
-  const q = query.trim().toLowerCase();
-  const matched = q
-    ? entries.filter((e) =>
-      e.name.toLowerCase().includes(q) ||
-      e.email.toLowerCase().includes(q) ||
-      (e.description?.toLowerCase().includes(q) ?? false))
+/**
+ * The entries a search leaves, by name. With profiles, a search also finds
+ * people by title, department and expertise (lib/contacts/employee-directory).
+ */
+export function filterDirectory(
+  entries: DirectoryEntry[],
+  query: string,
+  locale?: string,
+  profiles?: ReadonlyMap<string, DirectoryProfile>,
+): DirectoryEntry[] {
+  const matched = query.trim()
+    ? entries.filter((e) => matchesDirectorySearch(e, profiles?.get(profileKey(e.email)), query))
     : entries;
   const collator = new Intl.Collator(locale, { sensitivity: "base" });
   return [...matched].sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.email, b.email));
@@ -68,6 +83,12 @@ interface DirectoryBrowserProps {
   entries?: DirectoryEntry[];
   /** With `entries`: the list's name and what an empty list or search says. */
   labels?: { list: string; emptyTitle: string; emptyHint?: string; noMatch: string };
+  /**
+   * The department shown (a departmentKey, "" for all), when the caller keeps
+   * it: the open entry's department links set it. Kept here otherwise.
+   */
+  department?: string;
+  onDepartmentChange?: (department: string) => void;
 }
 
 /**
@@ -88,6 +109,8 @@ export function DirectoryBrowser({
   className,
   entries: ownEntries,
   labels,
+  department,
+  onDepartmentChange,
 }: DirectoryBrowserProps) {
   const t = useTranslations("contacts.directory");
   const tContacts = useTranslations("contacts");
@@ -98,8 +121,15 @@ export function DirectoryBrowser({
   const entries = ownEntries ?? directoryEntries;
   const status = ownEntries ? "ready" : directoryStatus;
   const fetchDirectory = useContactStore((s) => s.fetchDirectory);
+  // Profiles belong to the server's directory, not to a list handed in.
+  const profiles = useDirectoryProfiles(ownEntries ? null : directoryEntries);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [ownDepartment, setOwnDepartment] = useState("");
+  const departmentValue = department ?? ownDepartment;
+  // A page belongs to the department it was turned in: another one starts at the top.
+  const [pageState, setPageState] = useState({ page: 0, department: departmentValue });
+  const page = pageState.department === departmentValue ? pageState.page : 0;
+  const setPage = (next: number) => setPageState({ page: next, department: departmentValue });
   const [typeFilter, setTypeFilter] = useState<DirectoryTypeFilter>("all");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -118,10 +148,32 @@ export function DirectoryBrowser({
     [entries],
   );
   const activeType = offersTypes ? typeFilter : "all";
-  const filtered = useMemo(
-    () => filterDirectory(filterDirectoryByType(entries, activeType), query, locale),
-    [entries, activeType, query, locale],
-  );
+
+  // Departments to browse, from the profiles' organization units.
+  const departments = useMemo(() => buildDepartmentTree(profiles.values(), locale), [profiles, locale]);
+  const currentDepartment = departments.find((d) => d.key === departmentValue);
+  const activeDepartment = currentDepartment ? departmentPathOf(currentDepartment.key) : null;
+  const setDepartment = (next: string) => {
+    if (onDepartmentChange) onDepartmentChange(next);
+    else setOwnDepartment(next);
+  };
+  const departmentOptions = useMemo<SearchableOption[]>(() => [
+    { value: "", label: t("filter_all") },
+    ...departments.map((d) => ({
+      value: d.key,
+      label: d.name,
+      // The units above it: two teams of one name stay apart.
+      hint: d.path.length > 1 ? d.path.slice(0, -1).join(" / ") : undefined,
+    })),
+  ], [departments, t]);
+
+  const filtered = useMemo(() => {
+    const byType = filterDirectoryByType(entries, activeType);
+    const inScope = activeDepartment
+      ? byType.filter((e) => inDepartment(profiles.get(profileKey(e.email)), activeDepartment))
+      : byType;
+    return filterDirectory(inScope, query, locale, profiles);
+  }, [entries, activeType, activeDepartment, profiles, query, locale]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / DIRECTORY_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const pageEntries = filtered.slice(currentPage * DIRECTORY_PAGE_SIZE, (currentPage + 1) * DIRECTORY_PAGE_SIZE);
@@ -189,8 +241,8 @@ export function DirectoryBrowser({
           <ToolbarSearch
             ref={searchRef}
             className="flex-1"
-            placeholder={t("search_placeholder")}
-            aria-label={t("search_placeholder")}
+            placeholder={profiles.size > 0 ? tContacts("search_placeholder") : t("search_placeholder")}
+            aria-label={profiles.size > 0 ? tContacts("search_placeholder") : t("search_placeholder")}
             autoComplete="off"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setPage(0); }}
@@ -212,28 +264,44 @@ export function DirectoryBrowser({
             </ToolbarButton>
           )}
         </div>
-        {offersTypes && (
-          <div role="radiogroup" aria-label={t("filter_label")} className="mx-3 mb-2 inline-flex gap-0.5 rounded-md border border-input p-0.5">
-            {([
-              ["all", t("filter_all")],
-              ["people", t("filter_people")],
-              ["groups", t("filter_groups")],
-            ] as const).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={activeType === value}
-                onClick={() => { setTypeFilter(value); setPage(0); }}
-                className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors",
-                  activeType === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {value === "groups" && <UsersGroup className="w-3.5 h-3.5" />}
-                {label}
-              </button>
-            ))}
+        {(offersTypes || departments.length > 0) && (
+          <div className="mx-3 mb-2 flex items-center gap-2">
+          {offersTypes && (
+            <div role="radiogroup" aria-label={t("filter_label")} className="inline-flex shrink-0 gap-0.5 rounded-md border border-input p-0.5">
+              {([
+                ["all", t("filter_all")],
+                ["people", t("filter_people")],
+                ["groups", t("filter_groups")],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={activeType === value}
+                  onClick={() => { setTypeFilter(value); setPage(0); }}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors",
+                    activeType === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {value === "groups" && <UsersGroup className="w-3.5 h-3.5" />}
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {departments.length > 0 && (
+            <SearchableSelect
+              className="flex-1 min-w-0"
+              buttonClassName="h-8 py-0 text-xs bg-background border-input"
+              value={currentDepartment ? currentDepartment.key : ""}
+              options={departmentOptions}
+              onSelect={setDepartment}
+              ariaLabel={[tContacts("form.department"), currentDepartment?.name ?? t("filter_all")].join(" / ")}
+              searchLabel={tCommon("search")}
+              noMatchLabel={tContacts("empty_search")}
+            />
+          )}
           </div>
         )}
         {entries.length > 0 && status === "error" && (
@@ -250,7 +318,9 @@ export function DirectoryBrowser({
         {placeholder ?? pageEntries.map((entry) => {
           const key = directoryKey(entry);
           const checked = selected.has(key);
-          const showEmail = entry.name !== entry.email;
+          // A person's job title says more in a list than the address the name came from.
+          const jobTitle = profiles.get(profileKey(entry.email))?.titles[0];
+          const secondLine = jobTitle ?? (entry.name !== entry.email ? entry.email : null);
           return (
             <div
               key={key}
@@ -278,7 +348,7 @@ export function DirectoryBrowser({
                     </span>
                   )}
                 </div>
-                {showEmail && <div className="text-xs text-muted-foreground truncate">{entry.email}</div>}
+                {secondLine && <div className="text-xs text-muted-foreground truncate">{secondLine}</div>}
               </div>
             </div>
           );

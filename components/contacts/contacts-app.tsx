@@ -25,6 +25,8 @@ import { collectOrganizationNames } from "@/lib/contacts/organization-names";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
 import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
+import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
+import { profileKey } from "@/lib/contacts/employee-directory";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { exportContacts, useContactExportBusy } from "@/components/contacts/contact-export";
 import { ContactSelectionView, contactAsPerson, selectionRecipients } from "@/components/contacts/contact-selection-view";
@@ -207,6 +209,9 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   }, [hasDirectorySelection]);
   const [openDirectoryKey, setOpenDirectoryKey] = useState<string | null>(null);
   const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
+  const [department, setDepartment] = useState("");
+  const selectedPrincipal = directoryPrincipals.find(e => directoryKey(e) === openDirectoryKey);
+  const profiles = useDirectoryProfiles(selectedPrincipal ? directoryPrincipals : null);
   const directoryStatus = useContactStore((s) => s.directoryStatus);
   const showContactsDirectory = useSettingsStore((s) => s.showContactsDirectory);
   // Hidden when the user turned it off, and when the server refuses to list
@@ -1178,7 +1183,15 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
       }
       return (
         <DirectoryEntryDetail
-          entry={directoryPrincipals.find((e) => directoryKey(e) === openDirectoryKey) ?? null}
+          entry={selectedPrincipal ?? null}
+          profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
+            ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
+          onBrowseDepartment={key => {
+            setDepartment(key);
+            setDirectorySelection(new Set());
+            setOpenDirectoryKey(null);
+            setView("list");
+          }}
           onPrint={printOff ? undefined : (entry) => { void requestPrint({ kind: "directory-entry", entry }); }}
           onCompose={(entry) => handleComposeDirectory([entry])}
           onAddToContacts={guard(handleAddDirectoryEntryToContacts)}
@@ -1572,6 +1585,8 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 {activeCategory === "directory" ? (
                   <>
                     <DirectoryBrowser
+                      department={department}
+                      onDepartmentChange={setDepartment}
                       client={client}
                       selected={directorySelection}
                       onSelectedChange={setDirectorySelection}
