@@ -25,8 +25,19 @@ it("shows the German poll status when the invitation is unavailable", async () =
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   history.replaceState(null,"","/");
+});
+
+it("never loads organizer data from a static Lite client", () => {
+  vi.stubEnv("NEXT_PUBLIC_BULWARK_LITE", "1");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  render(<NextIntlClientProvider locale="en" messages={en}>
+    <MeetingPolls slot={1} client={null} onClose={vi.fn()} schedule={vi.fn()} />
+  </NextIntlClientProvider>);
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("submits a complete ballot using the private fragment from a mounted voting page", async () => {

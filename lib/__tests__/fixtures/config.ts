@@ -13,6 +13,8 @@ export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
     oauthScopes: '',
     oauthResource: '',
     rememberMeEnabled: false,
+    bookingPagesEnabled: false,
+    meetingPollsEnabled: false,
     settingsSyncEnabled: false,
     stalwartFeaturesEnabled: true,
     stalwartJmapPassthroughEnabled: true,

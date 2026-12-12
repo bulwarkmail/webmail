@@ -20,8 +20,19 @@ it("shows the German book status when the invitation is unavailable", async () =
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   history.replaceState(null,"","/");
+});
+
+it("never loads organizer data from a static Lite client", () => {
+  vi.stubEnv("NEXT_PUBLIC_BULWARK_LITE", "1");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  render(<NextIntlClientProvider locale="en" messages={en}>
+    <BookingPages slot={1} client={null} onClose={vi.fn()} schedule={vi.fn()} />
+  </NextIntlClientProvider>);
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("keeps the guest receipt in the private link and lets the guest withdraw",async () => {

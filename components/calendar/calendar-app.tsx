@@ -25,8 +25,7 @@ import { CalendarSkeleton, CalendarSkeletonBody, CalendarViewSkeleton, calendarS
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
-import { BookingPages } from "@/components/calendar/booking-pages";
-import { MeetingPolls } from "@/components/calendar/meeting-polls";
+import dynamic from "next/dynamic";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
 import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
@@ -153,6 +152,13 @@ import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { requestPrint, usePrintStore } from "@/stores/print-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { isRecurringTask, executeTaskScopeAction, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
+
+// Keep the build flag at the import boundary. Hiding the menu alone still
+// ships server-only request handlers in the static calendar chunk.
+const BookingPages = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
+  dynamic(() => import("@/components/calendar/booking-pages").then(module => module.BookingPages));
+const MeetingPolls = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
+  dynamic(() => import("@/components/calendar/meeting-polls").then(module => module.MeetingPolls));
 
 // `fromEditor`: asked on the way out of the event or task editor, which stays
 // open until a scope is picked, so Cancel goes back to it with the changes.
@@ -2839,9 +2845,9 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
-      {!IS_LITE && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
+      {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
         client={client} slot={pollSlot} onClose={() => setBookingOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
-      {!IS_LITE && !IS_DESKTOP_BUILD && pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
+      {MeetingPolls && !IS_DESKTOP_BUILD && pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
         client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
       {refreshIndicator}
       {mvShell && (

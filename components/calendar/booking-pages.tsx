@@ -27,6 +27,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
   const [message,setMessage] = useState("");
   const [confirm,setConfirm] = useState("");
   const run = useCallback(async (action:string, fields:object = {}) => {
+    if (process.env.NEXT_PUBLIC_BULWARK_LITE === "1") return;
     setBusy(true);
     setMessage("");
     setConfirm("");

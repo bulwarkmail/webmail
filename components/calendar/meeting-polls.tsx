@@ -78,6 +78,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState("");
   const run = useCallback(async (body: Record<string,unknown>) => {
+    if (process.env.NEXT_PUBLIC_BULWARK_LITE === "1") return;
     setBusy(true);
     setMessage("");
     try {
