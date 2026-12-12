@@ -846,11 +846,11 @@ export class DemoJMAPClient implements IJMAPClient {
     if (email) delete email.keywords[keyword];
   }
 
-  async batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null>): Promise<void> {
+  async batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null> | ((id: string) => Record<string, boolean | null>)): Promise<void> {
     for (const id of emailIds) {
       const email = this.data.emails.find(e => e.id === id);
       if (!email) continue;
-      for (const [pointer, value] of Object.entries(patch)) {
+      for (const [pointer, value] of Object.entries(typeof patch === 'function' ? patch(id) : patch)) {
         const keyword = pointer.startsWith('keywords/') ? pointer.slice('keywords/'.length) : pointer;
         if (value === null || value === false) delete email.keywords[keyword];
         else email.keywords[keyword] = true;

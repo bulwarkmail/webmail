@@ -4162,17 +4162,17 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /**
-   * Apply the same keyword PatchObject fragment to many messages in one
-   * Email/set. `patch` keys are `keywords/<name>` pointers with true (add)
-   * or null (remove) values - the category-tab move primitive.
+   * Apply keyword PatchObject fragments in Email/set. `patch` can be shared
+   * by the batch or chosen per message. Keys are `keywords/<name>` pointers
+   * with true (add) or null (remove) values.
    */
-  async batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null>, accountId?: string): Promise<void> {
-    if (emailIds.length === 0 || Object.keys(patch).length === 0) return;
+  async batchUpdateKeywords(emailIds: string[], patch: Record<string, boolean | null> | ((id: string) => Record<string, boolean | null>), accountId?: string): Promise<void> {
+    if (emailIds.length === 0 || (typeof patch !== 'function' && Object.keys(patch).length === 0)) return;
     const batches = batched(emailIds, this.getMaxObjectsInSet());
     const responses: JMAPResponse[] = [];
     let requestError: unknown;
     for (const batch of batches) {
-      const update = Object.fromEntries(batch.map(id => [id, { ...patch }]));
+      const update = Object.fromEntries(batch.map(id => [id, typeof patch === 'function' ? patch(id) : { ...patch }]));
       try {
         responses.push(await this.request([
           ["Email/set", { accountId: accountId || this.accountId, update }, "0"],

@@ -636,8 +636,9 @@ interface EmailStore {
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts; `source` patches only a row that is that message.
+   * `previousEmail` supplies unread counter data for a message outside the list.
    */
-  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource) => void;
+  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource, previousEmail?: Email) => void;
 
   // Batch operations
   /** Acts on the selection, or on `target`'s messages when given. */
@@ -6568,6 +6569,11 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     // for a source that names an account only. The list is asked only when
     // the caller knows nothing but the id: a listed row with that id may be
     // another account's message.
+    const state = get();
+    const rows = state.selectedEmail ? [...state.emails, state.selectedEmail] : state.emails;
+    if (alsoRead && !source && new Set(rows.filter(e => e.id === emailId).map(emailKeyFor)).size > 1) {
+      throw new Error('Message account is ambiguous');
+    }
     let target: { client: IJMAPClient; accountId: string | undefined };
     if (source?.clientAccountId) {
       const own = loginClient(source.clientAccountId);
@@ -6582,35 +6588,78 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       return;
     }
     const epoch = currentStoreEpoch();
-    await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, [keywordPointer('$seen')]: true }, accountId);
-    // The listed row and the unread counters follow, as when the message is
-    // marked read. Only a row that is surely this message: by its login when
-    // the source names one, else the one id in the list. The write is done;
-    // a login gone meanwhile leaves the row to the next refresh.
-    if (currentStoreEpoch() === epoch) try {
-      const state = get();
-      let row: Email | undefined;
-      let rowKey: string | undefined;
-      let rowSource: EmailActionSource | undefined;
-      if (source?.clientAccountId) {
-        rowSource = { clientAccountId: source.clientAccountId, accountId: source.accountId };
-        const context = resolveSourceActionContext(rowSource, emailId);
-        row = context.row ?? (state.selectedEmail && context.isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
-      } else {
-        const rows = [...state.emails, ...(state.selectedEmail ? [state.selectedEmail] : [])].filter((e) => e.id === emailId);
-        if (new Set(rows.map(emailKeyFor)).size === 1) {
-          row = rows[0];
-          rowKey = emailKeyFor(row);
+    const auth = useAuthStore.getState();
+    const login = source?.clientAccountId ?? (actionClient === auth.client ? auth.activeAccountId : undefined)
+      ?? [...auth.getAllConnectedClients()].find(([, connected]) => connected === actionClient)?.[0];
+    const ownAccount = actionClient.getAccountId?.() ?? accountId;
+    const owner = accountId ?? ownAccount;
+    const rowSource = login ? { clientAccountId: login, accountId: owner } : undefined;
+    let answered: Email | undefined;
+    let earlierUnread: Email[] = [];
+    try {
+      answered = login ? rows.find(sourceRowMatcher(state, emailId, login, owner)) : undefined;
+      answered ??= (await actionClient.getSomeEmails([emailId], owner))[0];
+      if (answered?.threadId) {
+        const thread = await actionClient.getThread(answered.threadId, owner);
+        if (thread?.emailIds.includes(emailId) && thread.emailIds.length > 1) {
+          const cachedFolders = login && owner && ownAccount ? accountFolders(state, login, owner, ownAccount) : [];
+          const folders = cachedFolders.some(m => m.role === 'trash') && cachedFolders.some(m => m.role === 'junk')
+            ? cachedFolders : await actionClient.getMailboxes(owner, { includeHidden: true });
+          const excludedIds = new Set(folders.filter(m => m.role === 'trash' || m.role === 'junk')
+            .flatMap(m => [m.originalId ?? m.id, `${owner}:${m.originalId ?? m.id}`]));
+          const receivedAt = Date.parse(answered.receivedAt);
+          const members = await actionClient.getSomeEmails(thread.emailIds.filter(id => id !== emailId), owner);
+          earlierUnread = members.filter(e => e.threadId === thread.id && !e.keywords?.$seen
+            && Date.parse(e.receivedAt) <= receivedAt && !Object.keys(e.mailboxIds).some(id => excludedIds.has(id)));
         }
       }
-      if (row) {
-        get().setEmailKeywordsLocal(emailId, { ...row.keywords, [keyword]: true, $seen: true }, rowKey, rowSource);
-        if (!row.keywords?.$seen) refillAfterKeywordChange(get, client, ['$seen']);
+    } catch (error) {
+      console.warn('Could not look up the replied message conversation:', error);
+    }
+    const ids = [emailId, ...earlierUnread.map(e => e.id)];
+    const seenPatch = { [keywordPointer('$seen')]: true };
+    const answeredPatch = { ...seenPatch, [keywordPointer(keyword)]: true };
+    let refused = new Set<string>();
+    let writeError: unknown;
+    try {
+      await actionClient.batchUpdateKeywords(ids, ids.length === 1 ? answeredPatch
+        : id => id === emailId ? answeredPatch : seenPatch, owner);
+    } catch (error) {
+      const failedIds = jmapErrorFailedIds(error);
+      if (!failedIds) throw error;
+      refused = new Set(failedIds);
+      writeError = error;
+    }
+
+    if (rowSource && currentStoreEpoch() === epoch) try {
+      let changedReadState = false;
+      for (const email of [...(answered ? [answered] : []), ...earlierUnread]) {
+        if (refused.has(email.id)) continue;
+        const current = get();
+        const isTarget = sourceRowMatcher(current, email.id, rowSource.clientAccountId, owner);
+        const row = current.emails.find(isTarget)
+          ?? (current.selectedEmail && isTarget(current.selectedEmail) ? current.selectedEmail : undefined)
+          ?? email;
+        const keywords = { ...row.keywords, $seen: true, ...(email.id === emailId ? { [keyword]: true } : {}) };
+        get().setEmailKeywordsLocal(email.id, keywords, undefined, rowSource, row);
+        changedReadState ||= !row.keywords?.$seen;
       }
+      set((current) => {
+        const sourceOf = listRowSource(current);
+        const readIds = new Set(ids.filter(id => !refused.has(id)));
+        const isRead = (email: Email) => {
+          const place = sourceOf(email);
+          return readIds.has(email.id) && place.login === login && place.account === owner;
+        };
+        const cache = withCachedKeyword(current.threadEmailsCache, isRead, '$seen', true);
+        return { threadEmailsCache: withCachedKeyword(cache, e => e.id === emailId && isRead(e), keyword, true) };
+      });
+      if (changedReadState) refillAfterKeywordChange(get, client, ['$seen']);
     } catch (error) {
       console.warn('Replied message not updated in the list:', error);
     }
-    void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+    if (!refused.has(emailId)) void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+    if (writeError) throw writeError;
   },
 
   setEmailKeywords: async (client, emailId, keywords, emailKey): Promise<boolean> => {
@@ -6680,17 +6729,17 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     return true;
   },
 
-  setEmailKeywordsLocal: (emailId, keywords, emailKey, source) => {
+  setEmailKeywordsLocal: (emailId, keywords, emailKey, source, previousEmail) => {
     set((state) => {
       const isTarget = source
         ? sourceRowMatcher(state, emailId, source.clientAccountId, source.accountId
           ?? loginClient(source.clientAccountId)?.getAccountId())
         : singleEmailMatcher(emailId, emailKey);
       // A message read outside the list changes only a row that is that message.
-      if (source && !state.emails.some(isTarget) && !(state.selectedEmail && isTarget(state.selectedEmail))) return {};
+      if (source && !previousEmail && !state.emails.some(isTarget) && !(state.selectedEmail && isTarget(state.selectedEmail))) return {};
       // Only this message can supply the old read state and folder membership.
       const previous = state.emails.find(isTarget)
-        ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
+        ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : previousEmail);
       const wasRead = previous?.keywords?.$seen ?? false;
       const isRead = keywords.$seen ?? false;
       const delta = !previous || wasRead === isRead ? 0 : (isRead ? -1 : 1);
@@ -6701,7 +6750,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
             ...previous,
             sourceClientAccountId: previous.sourceClientAccountId ?? source?.clientAccountId
               ?? state.viewingAccountId ?? undefined,
-          }, (mailbox) => emailInMailbox(previous, mailbox)
+          }, (mailbox) => (!source?.accountId || (mailbox.accountId
+              ?? loginClient(source.clientAccountId)?.getAccountId?.()) === source.accountId)
+            && emailInMailbox(previous, mailbox)
             ? {
                 ...mailbox,
                 unreadEmails: Math.max(0, mailbox.unreadEmails + delta),
