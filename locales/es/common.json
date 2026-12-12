@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Atajos de teclado",
     "email_source": "Código Fuente del Correo",
     "draft_banner": "Este mensaje es un borrador",
+    "own_response": {
+      "replied_on": "Respondiste a este mensaje el {date}.",
+      "replied": "Respondiste a este mensaje.",
+      "forwarded_on": "Reenviaste este mensaje el {date}.",
+      "forwarded": "Reenviaste este mensaje."
+    },
     "edit_draft": "Editar",
     "copy_source": "Copiar al portapapeles",
     "source_loading": "Cargando el código fuente",

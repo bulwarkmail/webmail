@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Scorciatoie da tastiera",
     "email_source": "Sorgente del messaggio",
     "draft_banner": "Questo messaggio è una bozza",
+    "own_response": {
+      "replied_on": "Hai risposto a questo messaggio il {date}.",
+      "replied": "Hai risposto a questo messaggio.",
+      "forwarded_on": "Hai inoltrato questo messaggio il {date}.",
+      "forwarded": "Hai inoltrato questo messaggio."
+    },
     "edit_draft": "Modifica",
     "copy_source": "Copia negli appunti",
     "source_loading": "Caricamento del sorgente",

@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Dreceres de teclat",
     "email_source": "Codi font del correu",
     "draft_banner": "Aquest missatge és un esborrany",
+    "own_response": {
+      "replied_on": "Heu respost aquest missatge el {date}.",
+      "replied": "Heu respost aquest missatge.",
+      "forwarded_on": "Heu reenviat aquest missatge el {date}.",
+      "forwarded": "Heu reenviat aquest missatge."
+    },
     "edit_draft": "Edita",
     "copy_source": "Copia al porta-retalls",
     "source_loading": "S'està carregant el codi font",

@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Billentyűparancsok",
     "email_source": "E-mail forrás",
     "draft_banner": "Ez az üzenet egy piszkozat",
+    "own_response": {
+      "replied_on": "Válaszolt erre az üzenetre: {date}.",
+      "replied": "Válaszolt erre az üzenetre.",
+      "forwarded_on": "Továbbította ezt az üzenetet: {date}.",
+      "forwarded": "Továbbította ezt az üzenetet."
+    },
     "edit_draft": "Szerkesztés",
     "copy_source": "Másolás a vágólapra",
     "source_loading": "Forrás betöltése",

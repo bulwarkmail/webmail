@@ -1887,6 +1887,12 @@
     "keyboard_shortcuts": "แป้นพิมพ์ลัด",
     "email_source": "ต้นฉบับอีเมล",
     "draft_banner": "ข้อความนี้เป็นร่างจดหมาย",
+    "own_response": {
+      "replied_on": "คุณตอบกลับข้อความนี้เมื่อ {date}",
+      "replied": "คุณตอบกลับข้อความนี้แล้ว",
+      "forwarded_on": "คุณส่งต่อข้อความนี้เมื่อ {date}",
+      "forwarded": "คุณส่งต่อข้อความนี้แล้ว"
+    },
     "edit_draft": "แก้ไข",
     "copy_source": "คัดลอกลงคลิปบอร์ด",
     "source_loading": "กำลังโหลดต้นฉบับ",

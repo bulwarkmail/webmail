@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Atalhos do teclado",
     "email_source": "Código-fonte do e-mail",
     "draft_banner": "Esta mensagem é um rascunho",
+    "own_response": {
+      "replied_on": "Você respondeu a esta mensagem em {date}.",
+      "replied": "Você respondeu a esta mensagem.",
+      "forwarded_on": "Você encaminhou esta mensagem em {date}.",
+      "forwarded": "Você encaminhou esta mensagem."
+    },
     "edit_draft": "Editar",
     "copy_source": "Copiar para a área de transferência",
     "source_loading": "Carregando o código-fonte",

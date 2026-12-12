@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "اختصارات لوحة المفاتيح",
     "email_source": "مصدر الرسالة",
     "draft_banner": "هذه الرسالة مسودة",
+    "own_response": {
+      "replied_on": "لقد رددت على هذه الرسالة في {date}.",
+      "replied": "لقد رددت على هذه الرسالة.",
+      "forwarded_on": "لقد أعدت توجيه هذه الرسالة في {date}.",
+      "forwarded": "لقد أعدت توجيه هذه الرسالة."
+    },
     "edit_draft": "تعديل",
     "copy_source": "نسخ إلى الحافظة",
     "source_loading": "جارٍ تحميل المصدر",

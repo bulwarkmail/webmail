@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Īsinājumtaustiņi",
     "email_source": "Vēstules avota kods",
     "draft_banner": "Šī vēstule ir melnraksts",
+    "own_response": {
+      "replied_on": "Jūs atbildējāt uz šo vēstuli {date}.",
+      "replied": "Jūs atbildējāt uz šo vēstuli.",
+      "forwarded_on": "Jūs pārsūtījāt šo vēstuli {date}.",
+      "forwarded": "Jūs pārsūtījāt šo vēstuli."
+    },
     "edit_draft": "Rediģēt",
     "copy_source": "Kopēt starpliktuvē",
     "source_loading": "Ielādē avotu",

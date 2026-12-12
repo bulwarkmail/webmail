@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "단축키",
     "email_source": "메일 원본",
     "draft_banner": "작성 중인 임시보관 메일이에요",
+    "own_response": {
+      "replied_on": "{date}에 이 메일에 답장했어요.",
+      "replied": "이 메일에 답장했어요.",
+      "forwarded_on": "{date}에 이 메일을 전달했어요.",
+      "forwarded": "이 메일을 전달했어요."
+    },
     "edit_draft": "수정",
     "copy_source": "클립보드에 복사",
     "source_loading": "원본을 불러오는 중",

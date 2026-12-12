@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Phím tắt",
     "email_source": "Nguồn email",
     "draft_banner": "Thư này là một bản nháp",
+    "own_response": {
+      "replied_on": "Bạn đã trả lời thư này vào {date}.",
+      "replied": "Bạn đã trả lời thư này.",
+      "forwarded_on": "Bạn đã chuyển tiếp thư này vào {date}.",
+      "forwarded": "Bạn đã chuyển tiếp thư này."
+    },
     "edit_draft": "Chỉnh sửa",
     "copy_source": "Sao chép vào bảng nhớ tạm",
     "source_loading": "Đang tải nguồn",

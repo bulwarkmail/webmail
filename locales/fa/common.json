@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "میانبرهای صفحه کلید",
     "email_source": "منبع ایمیل",
     "draft_banner": "این پیام یک پیش‌نویس است",
+    "own_response": {
+      "replied_on": "شما در {date} به این پیام پاسخ دادید.",
+      "replied": "شما به این پیام پاسخ دادید.",
+      "forwarded_on": "شما این پیام را در {date} هدایت کردید.",
+      "forwarded": "شما این پیام را هدایت کردید."
+    },
     "edit_draft": "ویرایش",
     "copy_source": "کپی در کلیپ‌بورد",
     "source_loading": "در حال بارگذاری منبع",

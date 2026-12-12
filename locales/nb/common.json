@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Tastatursnarveier",
     "email_source": "Meldingskilde",
     "draft_banner": "Denne meldingen er et utkast",
+    "own_response": {
+      "replied_on": "Du svarte på denne meldingen {date}.",
+      "replied": "Du har svart på denne meldingen.",
+      "forwarded_on": "Du videresendte denne meldingen {date}.",
+      "forwarded": "Du har videresendt denne meldingen."
+    },
     "edit_draft": "Rediger",
     "copy_source": "Kopier til utklippstavlen",
     "source_loading": "Laster inn kilden",

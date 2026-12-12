@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Comenzi rapide de la tastatură",
     "email_source": "Sursa e-mailului",
     "draft_banner": "Acest mesaj este o schiță",
+    "own_response": {
+      "replied_on": "Ați răspuns la acest mesaj pe {date}.",
+      "replied": "Ați răspuns la acest mesaj.",
+      "forwarded_on": "Ați redirecționat acest mesaj pe {date}.",
+      "forwarded": "Ați redirecționat acest mesaj."
+    },
     "edit_draft": "Editare",
     "copy_source": "Copiați în clipboard",
     "source_loading": "Se încarcă sursa",

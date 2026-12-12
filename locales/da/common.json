@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Tastaturgenveje",
     "email_source": "E-mail-kilde",
     "draft_banner": "Denne besked er en kladde",
+    "own_response": {
+      "replied_on": "Du besvarede denne besked {date}.",
+      "replied": "Du har besvaret denne besked.",
+      "forwarded_on": "Du videresendte denne besked {date}.",
+      "forwarded": "Du har videresendt denne besked."
+    },
     "edit_draft": "Redigér",
     "copy_source": "Kopier til udklipsholder",
     "source_loading": "Indlæser kilden",

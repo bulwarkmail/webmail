@@ -566,6 +566,12 @@
     "keyboard_shortcuts": "Tastaturkürzel",
     "email_source": "E-Mail-Quelltext",
     "draft_banner": "Diese Nachricht ist ein Entwurf",
+    "own_response": {
+      "replied_on": "Sie haben am {date} auf diese Nachricht geantwortet.",
+      "replied": "Sie haben auf diese Nachricht geantwortet.",
+      "forwarded_on": "Sie haben diese Nachricht am {date} weitergeleitet.",
+      "forwarded": "Sie haben diese Nachricht weitergeleitet."
+    },
     "edit_draft": "Bearbeiten",
     "copy_source": "In Zwischenablage kopieren",
     "source_loading": "Quelltext wird geladen",
