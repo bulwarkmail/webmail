@@ -94,7 +94,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@sentry/cli": "3.8.2",
     "@tailwindcss/postcss": "^4.3.3",
