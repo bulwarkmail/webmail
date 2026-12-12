@@ -26,7 +26,7 @@ const noteClass = 'text-xs text-muted-foreground';
 const AREA_TITLES: Record<SimulationArea, string> = {
   features: 'Features',
   restrictions: 'Locks and limits',
-  defaults: 'Defaults',
+  defaults: 'Effective defaults',
   organisation: 'Organisation settings',
   defaultSidebarApps: 'Default sidebar apps',
 };
