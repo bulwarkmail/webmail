@@ -160,6 +160,7 @@ import { externalRecipientsFor, inspectAttachments, sniffFile } from "@/lib/outg
 import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
+import { ComposerMailTips } from "./composer-mailtips";
 import { findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, resolveReplyFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
@@ -6786,6 +6787,8 @@ export function EmailComposer({
               />
             )}
           </div>
+          <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
+            to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 

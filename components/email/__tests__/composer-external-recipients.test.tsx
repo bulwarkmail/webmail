@@ -298,6 +298,18 @@ describe('composer: confirm before sending outside the organisation', () => {
     expect(list.textContent).not.toContain('archive@archive-service.example');
   });
 
+  it('identifies external domains before sending and refreshes when the policy changes', async () => {
+    const onSend = vi.fn();
+    const { findByTestId, queryByTestId } = renderComposer(onSend);
+    const notice = await findByTestId('composer-mailtips');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).toHaveTextContent('org-two.test');
+    expect(notice).not.toHaveTextContent('example.com');
+    setExternalMail({ recipientWarning: false });
+    await waitFor(() => expect(queryByTestId('composer-mailtips')).toBeNull());
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('sends without asking while the warning is off', async () => {
     setExternalMail({ recipientWarning: false, senderLabel: true });
     const onSend = vi.fn();
