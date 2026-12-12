@@ -3262,6 +3262,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "שלח בשם",
       "default_identity": "זהות ברירת מחדל",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "מועדף",
       "cancel": "לְבַטֵל",
       "create": "צור",
@@ -3276,7 +3280,8 @@
       "import": "ייבוא",
       "validation": {
         "empty": "נדרש שם תבנית",
-        "too_long": "שם התבנית חייב להכיל 200 תווים או פחות"
+        "too_long": "שם התבנית חייב להכיל 200 תווים או פחות",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

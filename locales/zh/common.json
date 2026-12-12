@@ -3361,6 +3361,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "发送为",
       "default_identity": "默认身份",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "收藏",
       "cancel": "取消",
       "create": "创建",
@@ -3375,7 +3379,8 @@
       "import": "导入",
       "validation": {
         "empty": "模板名称为必填项",
-        "too_long": "模板名称不得超过 200 个字符"
+        "too_long": "模板名称不得超过 200 个字符",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

@@ -3361,6 +3361,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Envoyer en tant que",
       "default_identity": "Identité par défaut",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favori",
       "cancel": "Annuler",
       "create": "Créer",
@@ -3375,7 +3379,8 @@
       "import": "Importer",
       "validation": {
         "empty": "Le nom du modèle est requis",
-        "too_long": "Le nom du modèle ne doit pas dépasser 200 caractères"
+        "too_long": "Le nom du modèle ne doit pas dépasser 200 caractères",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

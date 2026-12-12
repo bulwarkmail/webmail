@@ -6828,6 +6828,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "ส่งในนาม",
       "default_identity": "ข้อมูลประจำตัวเริ่มต้น",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "รายการโปรด",
       "cancel": "ยกเลิก",
       "create": "สร้าง",
@@ -6842,7 +6846,8 @@
       "import": "นำเข้า",
       "validation": {
         "empty": "จำเป็นต้องระบุชื่อเทมเพลต",
-        "too_long": "ชื่อเทมเพลตต้องมีความยาวไม่เกิน 200 อักขระ"
+        "too_long": "ชื่อเทมเพลตต้องมีความยาวไม่เกิน 200 อักขระ",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

@@ -3364,6 +3364,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Küldés mint",
       "default_identity": "Alapértelmezett azonosság",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Kedvenc",
       "cancel": "Mégse",
       "create": "Létrehozás",
@@ -3378,7 +3382,8 @@
       "import": "Importálás",
       "validation": {
         "empty": "A sablon neve kötelező",
-        "too_long": "A sablon neve legfeljebb 200 karakter lehet"
+        "too_long": "A sablon neve legfeljebb 200 karakter lehet",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

@@ -3368,6 +3368,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send as",
       "default_identity": "Default identity",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorite",
       "cancel": "Cancel",
       "create": "Create",
@@ -3382,7 +3386,8 @@
       "import": "Import",
       "validation": {
         "empty": "Template name is required",
-        "too_long": "Template name must be 200 characters or less"
+        "too_long": "Template name must be 200 characters or less",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

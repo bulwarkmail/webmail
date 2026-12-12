@@ -3368,6 +3368,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "寄件身分",
       "default_identity": "預設寄件身分",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "我的最愛",
       "cancel": "取消",
       "create": "建立",
@@ -3382,7 +3386,8 @@
       "import": "匯入",
       "validation": {
         "empty": "範本名稱為必填欄位",
-        "too_long": "範本名稱不得超過 200 個字元"
+        "too_long": "範本名稱不得超過 200 個字元",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

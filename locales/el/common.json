@@ -3380,6 +3380,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Αποστολή ως",
       "default_identity": "Προεπιλεγμένη ταυτότητα",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Αγαπημένο",
       "cancel": "Ακύρωση",
       "create": "Δημιουργία",
@@ -3394,7 +3398,8 @@
       "import": "Εισαγωγή",
       "validation": {
         "empty": "Απαιτείται όνομα προτύπου",
-        "too_long": "Το όνομα του προτύπου πρέπει να είναι 200 χαρακτήρες ή λιγότεροι"
+        "too_long": "Το όνομα του προτύπου πρέπει να είναι 200 χαρακτήρες ή λιγότεροι",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

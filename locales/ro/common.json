@@ -3368,6 +3368,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Trimite ca",
       "default_identity": "Identitate implicită",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorite",
       "cancel": "Anulează",
       "create": "Creați",
@@ -3382,7 +3386,8 @@
       "import": "Import",
       "validation": {
         "empty": "Numele șablonului este obligatoriu",
-        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere"
+        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

@@ -3361,6 +3361,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Senden als",
       "default_identity": "Standard-Identität",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorit",
       "cancel": "Abbrechen",
       "create": "Erstellen",
@@ -3375,7 +3379,8 @@
       "import": "Importieren",
       "validation": {
         "empty": "Vorlagenname ist erforderlich",
-        "too_long": "Vorlagenname darf maximal 200 Zeichen haben"
+        "too_long": "Vorlagenname darf maximal 200 Zeichen haben",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

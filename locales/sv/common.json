@@ -3383,6 +3383,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Skicka som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorit",
       "cancel": "Avbryt",
       "create": "Skapa",
@@ -3397,7 +3401,8 @@
       "import": "Importera",
       "validation": {
         "empty": "Mallnamn krävs",
-        "too_long": "Mallnamnet får vara högst 200 tecken"
+        "too_long": "Mallnamnet får vara högst 200 tecken",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

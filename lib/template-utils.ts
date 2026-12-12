@@ -1,7 +1,8 @@
 import { escapeHtml, sanitizeEmailHtml } from './email-sanitization';
-import type { EmailTemplate } from './template-types';
+import type { EmailTemplate, TemplateSender } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
 import { generateUUID } from './utils';
+import { isValidEmail } from './validation';
 
 // {{name}} or {{name:default}}. In a subject or a plain body the default is
 // text and may hold "<" and ">" ({{contact:Jane <jane@x.com>}}). In an HTML
@@ -12,6 +13,16 @@ const HTML_PLACEHOLDER_REGEX = /\{\{(\w+)(?::([^{}<>\n]*))?\}\}/g;
 const MAX_TEMPLATE_NAME_LENGTH = 200;
 
 const placeholderRegex = (html?: boolean) => (html ? HTML_PLACEHOLDER_REGEX : TEXT_PLACEHOLDER_REGEX);
+
+/** A shared template's sender, if it names a real address and a known mode. */
+export function parseTemplateSender(value: unknown): TemplateSender | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  if (raw.mode !== 'mailbox' && raw.mode !== 'static') return undefined;
+  if (typeof raw.email !== 'string') return undefined;
+  const email = raw.email.trim();
+  return isValidEmail(email) ? { mode: raw.mode, email } : undefined;
+}
 
 export function extractPlaceholders(text: string, options: { html?: boolean } = {}): string[] {
   const matches = new Set<string>();
@@ -308,6 +319,7 @@ export function parseSyncedTemplates(value: unknown): EmailTemplate[] | null {
           }
         : undefined,
       identityId: typeof t.identityId === 'string' ? t.identityId : undefined,
+      sender: parseTemplateSender(t.sender),
       isFavorite: Boolean(t.isFavorite),
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : now,
       updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : now,
@@ -386,6 +398,7 @@ export function importTemplates(json: string): ImportResult {
           }
         : undefined,
       identityId: typeof t.identityId === 'string' ? t.identityId : undefined,
+      sender: parseTemplateSender(t.sender),
       isFavorite: Boolean(t.isFavorite),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
