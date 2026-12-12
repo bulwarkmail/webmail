@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auditLog } from '@/lib/admin/audit';
 import { csvCell } from '@/lib/admin/audit-export';
 import { delegatedPermissions, enabled, readAccess } from '@/lib/admin/delegation';
+import { describeWindow } from '@/lib/admin/access-window';
 import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
@@ -35,14 +36,15 @@ export async function GET(request: Request) {
     const rows = (format ? assignments : assignments.slice(offset, offset + 50)).map(a => ({
       principal: a.principal, kind: a.kind, issuer: a.issuer,
       role: roleName(policy, a.role),
+      schedule: a.window ? describeWindow(a.window) : null,
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, a.role).includes(p)),
       expires: a.expires ?? null, expired: a.expires !== undefined && a.expires <= now,
     }));
     const report = { generated: now, total: assignments.length, rows };
     const body = format === 'csv'
-      ? ['principal,kind,issuer,role,permissions,expires,expired,generated', ...rows.map(row =>
+      ? ['principal,kind,issuer,role,permissions,expires,expired,generated,schedule', ...rows.map(row =>
         [row.principal, row.kind, row.issuer, row.role, row.permissions.join(' '),
-          String(row.expires ?? ''), String(row.expired), String(now)].map(csvCell).join(','))].join('\r\n') + '\r\n'
+          String(row.expires ?? ''), String(row.expired), String(now), row.schedule ?? ''].map(csvCell).join(','))].join('\r\n') + '\r\n'
       : JSON.stringify(report);
     await auditLog(action, { state, format: format ?? 'page', count: rows.length }, getClientIP(request),
       undefined, { requirePersistence: true });

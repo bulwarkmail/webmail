@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // /api/admin/auth with `adminGroups`: members of a group at the identity
@@ -145,6 +148,8 @@ describe('admin auth route - admin groups', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   it('signs a member of an admin group in without the password, under their own name', async () => {
@@ -156,6 +161,44 @@ describe('admin auth route - admin groups', () => {
     const admin = { via: 'group', name: 'alice@example.com' };
     expect(setAdminSessionCookie.mock.calls[0][1]).toMatchObject({ slot: 0, ...admin });
     expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart', via: 'group', group: 'mail-admins' }, '127.0.0.1', admin);
+  });
+
+  it('only binds a verified case identity for full administrators when enabled', async () => {
+    vi.stubEnv('ADMIN_DISCOVERY_CASES', 'false');
+    creds.username = 'unverified';
+    await callPost({ stalwartAuth: true });
+    expect(setAdminSessionCookie.mock.calls[0][1].caseIdentity).toBeUndefined();
+    vi.stubEnv('ADMIN_DISCOVERY_CASES', 'true');
+    await callPost({ stalwartAuth: true });
+    expect(setAdminSessionCookie.mock.calls[1][1].caseIdentity).toEqual({ issuer: MAIL, account: 'alice@example.com' });
+  });
+
+  it('reports scheduled group decisions on sign-in only and never gives delegates case access', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'admin-window-'));
+    try {
+      vi.stubEnv('ADMIN_CONFIG_DIR', dir);
+      vi.stubEnv('ADMIN_DELEGATION', 'true');
+      vi.stubEnv('ADMIN_DISCOVERY_CASES', 'true');
+      vi.useFakeTimers({toFake:['Date']});
+      vi.setSystemTime(new Date('2026-11-02T18:00:00Z'));
+      state.config.adminGroups = [];
+      const save = (mode:string) => writeFile(path.join(dir,'delegation.json'), JSON.stringify({
+        roles: [], assignments: [{id:'ops', kind:'idp', issuer:MAIL, principal:'staff', scope:{}, role:'auditor',
+          window:{mode,days:[1],start:540,end:1020}}],
+      }));
+      await save('report');
+      expect((await callGet()).body.stalwartAdmin).toBe(true);
+      expect(auditLog).not.toHaveBeenCalled();
+      expect((await callPost({stalwartAuth:true})).status).toBe(200);
+      expect(setAdminSessionCookie.mock.calls[0][1].caseIdentity).toBeUndefined();
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:0,wouldDeny:1},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'success'});
+      await save('enforce');
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(setAdminSessionCookie).toHaveBeenCalledTimes(1);
+      expect(auditLog).toHaveBeenLastCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'denied'});
+    } finally { await rm(dir,{recursive:true,force:true}); }
   });
 
   it('asks the provider with the credential the mail server accepted', async () => {

@@ -1,7 +1,8 @@
+import { evaluateWindow, validWindow } from './access-window';
 import type { AuditActor } from './types';
 import type { Assignment } from './permissions';
 import { adminConfigDocs } from './admin-store';
-import { builtinRoles, delegatedRoleNames, effectiveGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
+import { builtinRoles, delegatedRoleNames, matchingGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
 import { normalizeUrl } from './jmap-servers';
 
 export const ACCESS_FILE = 'delegation.json';
@@ -33,10 +34,22 @@ export async function readAccess() {
   return { policy: { roles, assignments }, reviews, version: doc?.version ?? null };
 }
 
-export async function getDelegation(identity: AdminIdentity, now: number, snapshot?: Awaited<ReturnType<typeof readAccess>>): Promise<Delegation | undefined> {
+export async function getDelegation(identity: AdminIdentity, now: number, snapshot?: Awaited<ReturnType<typeof readAccess>>,
+  report?: (summary: { denied: number; wouldDeny: number }, via: Delegation['via']) => Promise<void>): Promise<Delegation | undefined> {
   const { policy, version } = snapshot ?? await readAccess();
   if (!version) return;
-  const grants = effectiveGrants(policy, identity, now);
+  let denied = 0;
+  let wouldDeny = 0;
+  let deadline = Infinity;
+  const matched = matchingGrants(policy, identity, now);
+  const grants = matched.filter(grant => {
+    const decision = evaluateWindow(grant.window, now);
+    if (!decision.allowed) denied++;
+    else if (decision.outside) wouldDeny++;
+    if (decision.until !== undefined) deadline = Math.min(deadline, decision.until);
+    return decision.allowed;
+  });
+  if (report && (denied || wouldDeny)) await report({ denied, wouldDeny }, matched.some(a => a.kind === 'idp') ? 'group' : 'account_list');
   const permissions = delegatedPermissions.filter(permission =>
     (!permission.startsWith('sessions.') || process.env.ADMIN_SESSION_INVENTORY === 'true') &&
     allowed(policy, grants, permission, {}));
@@ -45,7 +58,7 @@ export async function getDelegation(identity: AdminIdentity, now: number, snapsh
   // its own deadline, even when another assignment has no end date.
   const ttl = Number.parseInt(process.env.ADMIN_SESSION_TTL ?? '', 10);
   const limit = ttl > 0 ? Math.min(ttl, 300) : 300;
-  const expires = grants.reduce((end, grant) => Math.min(end, grant.expires ?? end), now + limit);
+  const expires = grants.reduce((end, grant) => Math.min(end, grant.expires ?? end), Math.min(now + limit, deadline));
   return { version, permissions, expires, via: grants.some(a => a.kind === 'idp') ? 'group' : 'account_list' };
 }
 
@@ -88,6 +101,7 @@ export function validateAccess(input: unknown, servers: string[]): AccessPolicy 
     if (!item || typeof item.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(item.id) || ids.has(item.id) ||
         typeof item.issuer !== 'string' || !servers.some(server => server === item.issuer || normalizeUrl(server) === item.issuer) ||
         typeof item.principal !== 'string' || !item.principal.trim() || item.principal.length > 256 ||
+        (item.window !== undefined && !validWindow(item.window)) ||
         !['account', 'idp'].includes(item.kind) || !names.has(item.role) ||
         !item.scope || typeof item.scope !== 'object' || Array.isArray(item.scope) || Object.keys(item.scope).length ||
         (item.expires !== undefined && (!Number.isSafeInteger(item.expires) || item.expires <= 0))) return null;
@@ -95,7 +109,7 @@ export function validateAccess(input: unknown, servers: string[]): AccessPolicy 
   }
   return {
     roles: roles.map(({ id, name, permissions }) => ({ id, name: name.trim(), permissions })),
-    assignments: assignments.map(({ id, issuer, principal, kind, role, expires }) =>
-      ({ id, issuer: normalizeUrl(issuer), principal: principal.trim(), kind, role, expires, scope: {} })),
+    assignments: assignments.map(({ id, issuer, principal, kind, role, expires, window }) =>
+      ({ id, issuer: normalizeUrl(issuer), principal: principal.trim(), kind, role, expires, ...(window && { window }), scope: {} })),
   };
 }

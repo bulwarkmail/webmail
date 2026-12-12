@@ -1,5 +1,7 @@
 'use client';
 
+import { describeWindow } from '@/lib/admin/access-window';
+
 import { useState } from 'react';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,7 @@ export function DelegationReviewPanel({ policy, version, history, readOnly, refr
         {filtered.slice(page * 20, page * 20 + 20).map(a => (
           <label key={a.id} className="flex flex-wrap items-center justify-between gap-2 break-all">
             <span>{a.principal} · {a.kind === 'idp' ? 'Provider group' : 'Account'} · {a.issuer} · {role(a.role)}
+              {a.window && ' / ' + describeWindow(a.window)}
               {a.expires && ' · ' + new Date(a.expires * 1000).toLocaleString()}</span>
             <select className={inputClass} value={Object.hasOwn(choices, a.id) ? choices[a.id] : ''}
               onChange={event => setChoices({ ...choices, [a.id]: event.target.value })}>
@@ -80,7 +83,7 @@ export function DelegationReviewPanel({ policy, version, history, readOnly, refr
           <summary className="cursor-pointer">{new Date(review.reviewedAt * 1000).toLocaleString()} · {review.reviewer.name ?? review.reviewer.via} · {review.decisions.length} decisions</summary>
           <p>{review.reason}</p>
           <ul>{review.decisions.map(d => <li key={d.assignment.id}>
-            {d.decision} · {d.assignment.principal} · {d.assignment.issuer} · {d.roleName} · {d.permissions.map(p => labels[p]).join(', ')}
+            {d.decision} · {d.assignment.principal}{d.assignment.window && ' / ' + describeWindow(d.assignment.window)} · {d.assignment.issuer} · {d.roleName} · {d.permissions.map(p => labels[p]).join(', ')}
           </li>)}</ul>
         </details>
       ))}
@@ -90,7 +93,7 @@ export function DelegationReviewPanel({ policy, version, history, readOnly, refr
         details={preview && <div className="max-h-60 overflow-y-auto break-words text-sm" tabIndex={0}>
           <p>{preview.batch.reason}</p>
           <ul className="divide-y">{preview.decisions.map(d => <li key={d.assignment.id} className="py-2">
-            <strong>{d.decision === 'revoke' ? 'Revoke' : 'Retain'}</strong> · {d.assignment.principal} · {d.assignment.kind} · {d.assignment.issuer}
+            <strong>{d.decision === 'revoke' ? 'Revoke' : 'Retain'}</strong> · {d.assignment.principal}{d.assignment.window && ' / ' + describeWindow(d.assignment.window)} · {d.assignment.kind} · {d.assignment.issuer}
             <p>{d.roleName} · {d.permissions.map(p => labels[p]).join(', ')}</p>
           </li>)}</ul>
         </div>}

@@ -12,7 +12,7 @@ interface Report {
   total: number;
   rows: Array<{
     principal: string; issuer: string; kind: string; role: string;
-    permissions: Permission[]; expires: number | null; expired: boolean;
+    permissions: Permission[]; schedule?: string | null; expires: number | null; expired: boolean;
   }>;
 }
 
@@ -83,6 +83,7 @@ function ReportBody({ canExport }: { canExport: boolean }) {
           {report.rows.map((row, i) => <li key={i} className="space-y-1 break-words py-2">
             <strong>{row.principal}</strong> · {row.kind === 'idp' ? 'Provider group' : 'Account'} · {row.issuer}
             <p>{row.role} · {row.permissions.map(p => labels[p] ?? p).join(', ')}</p>
+            {row.schedule && <p>{row.schedule}</p>}
             <p>{row.expires ? (row.expired ? 'Expired ' : 'Expires ') + new Date(row.expires * 1000).toLocaleString() : 'No deadline'}</p>
           </li>)}
         </ul>

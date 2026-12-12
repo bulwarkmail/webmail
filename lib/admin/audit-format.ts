@@ -40,6 +40,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.oauth_setup': 'OAuth set up with Stalwart',
   'case.list': 'Case directory viewed',
   'case.view': 'Case record viewed',
+  'admin.access_window': 'Delegated sign-in outside scheduled hours',
   'case.change_requested': 'Case record change requested',
   'retention.draft_requested': 'Retention preview save requested',
   'case.change': 'Case record changed',

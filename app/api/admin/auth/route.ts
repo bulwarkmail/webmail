@@ -139,6 +139,7 @@ async function checkStalwartAdmin(
   request: NextRequest,
   mode: StalwartAdminAccessMode,
   knownCreds?: StalwartCredentials | null,
+  schedule?: { denied: number },
 ): Promise<StalwartAdmin | null> {
   // Operators who keep Stalwart and Bulwark administration separate (#870)
   // turn the check off entirely: no shield, no auto-login, and nothing
@@ -223,7 +224,15 @@ async function checkStalwartAdmin(
   if (!group && delegated && facts.username) {
     const delegation = await getDelegation({
       issuer: server, account: facts.username, groups: [], providerGroups: reported ?? [],
-    }, now, delegated);
+    }, now, delegated, knownCreds ? async (counts, via) => {
+      const ip = getClientIP(request);
+      if (schedule) schedule.denied = counts.denied;
+      const key = counts.denied ? 'access-window:denied:' : 'access-window:report:';
+      if (await claimBlockedAuditLine(key + ip, 'hours')) {
+        await auditLog('admin.access_window', counts, ip, { name: facts.username, via, delegated: true },
+          { outcome: counts.denied ? 'denied' : 'success' });
+      }
+    } : undefined);
     if (delegation) return { via: delegation.via, name: facts.username, delegation };
   }
   if (!group) return null;
@@ -359,7 +368,11 @@ export async function POST(request: NextRequest) {
         await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip, null);
         return NextResponse.json({ error: 'Stalwart admin sign-in is disabled; use the admin password' }, { status: 403 });
       }
-      const admin = await checkStalwartAdmin(request, mode, creds);
+      const schedule = { denied: 0 };
+      const admin = await checkStalwartAdmin(request, mode, creds, schedule);
+      if (!admin && schedule.denied) {
+        return NextResponse.json({ error: 'Outside delegated access hours' }, { status: 403 });
+      }
       if (!admin) {
         // A refused attempt counts like a wrong admin password; a Stalwart
         // admin's own sign-in doesn't, so others can't lock it out.

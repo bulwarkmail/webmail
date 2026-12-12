@@ -54,6 +54,38 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+it('allows a full UTC day and ends the session at midnight', async () => {
+  const fullDay = { ...grant, window: {mode:'enforce', days:[6], start:0, end:1440} };
+  expect((await save(null,[fullDay])).status).toBe(200);
+  const end = Date.parse('2026-11-01T00:00:00Z') / 1000;
+  expect((await getDelegation(identity,end-1))?.expires).toBe(end);
+  expect(await getDelegation(identity,end)).toBeUndefined();
+});
+
+it('enforces UTC windows through expiry and reports only matching assignments', async () => {
+  const hours = { mode: 'enforce', days: [1], start: 22 * 60, end: 2 * 60 };
+  const timed = { ...grant, window: hours };
+  const malformed = { ...timed, window: { ...hours, days: [] } };
+  expect((await save(null, [malformed])).status).toBe(400);
+  const saved = await save(null, [timed]);
+  expect(saved.status).toBe(200);
+  const {version} = await saved.json();
+  const decision = vi.fn();
+  const end = Date.parse('2026-11-03T02:00:00Z') / 1000;
+  const start = end - 4 * 3600;
+  expect(await getDelegation(identity, start - 1, undefined, decision)).toBeUndefined();
+  expect(decision).toHaveBeenCalledWith({denied:1,wouldDeny:0},'group');
+  expect((await getDelegation(identity, start))?.expires).toBe(start + 300);
+  expect((await getDelegation(identity, end - 20))?.expires).toBe(end);
+  expect(await getDelegation(identity, end)).toBeUndefined();
+  const reporting = { ...timed, window: { ...hours, mode: 'report' } };
+  expect((await save(version, [reporting])).status).toBe(200);
+  expect((await getDelegation(identity, end, undefined, decision))?.permissions).toEqual(['audit.view']);
+  expect(decision).toHaveBeenLastCalledWith({denied:0,wouldDeny:1},'group');
+  const exported = await report(new Request('https://webmail.example.org/api/admin/v1/reports/delegation?format=csv'));
+  expect(await exported.text()).toContain('Report only / Mon 22:00 to 02:00 UTC');
+});
+
 it('keeps assignment lists out of both historical and new audit entries', () => {
   const detail = redactAuditDetail('admin.delegation', { before: { assignments: [grant] }, after: { assignments: [] } });
   expect(detail).toEqual({ previousCounts: { roles: 0, assignments: 1 }, currentCounts: { roles: 0, assignments: 0 } });

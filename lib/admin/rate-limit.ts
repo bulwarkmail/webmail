@@ -66,10 +66,10 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
  * `device:<id>`) gets an audit line: true for its first refusal in the
  * window while fewer than BLOCKED_LOG_MAX were written in all.
  */
-export async function claimBlockedAuditLine(client: string): Promise<boolean> {
+export async function claimBlockedAuditLine(client: string, category: 'blocked' | 'hours' = 'blocked'): Promise<boolean> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:blocked-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
-    { key: 'admin-login:blocked-logged:all', max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
+    { key: `admin-login:${category}-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `admin-login:${category}-logged:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;
 }

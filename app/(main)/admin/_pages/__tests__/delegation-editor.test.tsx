@@ -28,6 +28,27 @@ it('shows the installation boundary and only changes a named assignment after co
   expect(await screen.findByRole('button', { name: 'Remove' })).toBeEnabled();
 });
 
+it('simulates a delegated schedule before confirming the assignment', async () => {
+  const server = 'https://mail.example.org';
+  const fetcher = vi.fn(async () => Response.json({
+    enabled: true, servers: [server], version: 'v1', inventory: true, policy: { roles: [], assignments: [] },
+  }));
+  vi.stubGlobal('fetch', fetcher);
+  render(<DelegationEditor automatic />);
+  fireEvent.change(await screen.findByLabelText('Access hours'),{target:{value:'enforce'}});
+  fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-01T10:00'}});
+  expect(screen.getByText(/assignment would be denied/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-02T10:00'}});
+  expect(screen.getByText(/Inside the scheduled hours/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Expires (local time, optional)'), {target:{value:'2026-10-15T10:00'}});
+  expect(screen.getByText(/already have expired/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Expires (local time, optional)'), {target:{value:''}});
+  fireEvent.change(screen.getByLabelText('Account or group'), { target: { value: 'audit@example.org' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Assign role' }));
+  expect(await screen.findByText(/Mon, Tue, Wed, Thu, Fri 09:00 to 17:00 UTC/)).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 it('shows assignment impact, prevents deleting an assigned role and confirms permission changes', async () => {
   const calls: RequestInit[] = [];
   const issuer = 'https://mail.example.org';

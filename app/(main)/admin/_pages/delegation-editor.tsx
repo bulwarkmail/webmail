@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { DelegationReview } from '@/lib/admin/delegation';
+import { AccessHours } from './access-hours';
+import { describeWindow, validWindow, type AccessWindow } from '@/lib/admin/access-window';
 import { DelegationReviewPanel } from './delegation-review';
 import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
@@ -33,6 +35,8 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState<{ policy: AccessPolicy; message: string }>();
   const [saving, setSaving] = useState(false);
+  const [expiry, setExpiry] = useState('');
+  const [hours, setHours] = useState<AccessWindow>();
   const [roleId, setRoleId] = useState('auditor');
   const [editing, setEditing] = useState('');
   const [permissions, setPermissions] = useState<Permission[]>(['audit.view']);
@@ -61,6 +65,8 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       if (!response.ok) throw new Error(result.error || 'Could not save delegated access.');
       setAccess({ ...access, version: result.version, policy: result.policy });
       setError('');
+      setExpiry('');
+      setHours(undefined);
       setRoleId('auditor');
       setEditing('');
       setPermissions(['audit.view']);
@@ -104,6 +110,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
             <div className="min-w-0 break-all">
               {staleIds.has(item.id) && <span className="text-destructive">Server unavailable · </span>}
               <strong>{item.principal}</strong> ({item.kind === 'idp' ? 'Provider group' : 'Account'}) / {item.issuer}
+              {item.window && <p>{describeWindow(item.window)}</p>}
               <div>{roles.find(r => r.id === item.role)?.name} {item.expires && new Date(item.expires * 1000).toLocaleString()}</div>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setPending({
@@ -125,14 +132,16 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
               setError('Enter an account or group and leave expiry empty or choose a future date.');
               return;
             }
-            const grant = { id: generateUUID(), role: role.id, issuer, principal, kind, expires, scope: {} };
+            if (hours && !validWindow(hours)) return;
+            const grant = { window: hours, id: generateUUID(), role: role.id, issuer, principal, kind, expires, scope: {} };
             setPending({ policy: { ...policy, assignments: [...policy.assignments, grant] },
-              message: 'Grant ' + principal + ' on ' + issuer + ' access across this installation? ' + describe(role.permissions) });
+              message: 'Grant ' + principal + ' on ' + issuer + ' access across this installation? ' + describe(role.permissions) + (hours ? ' / ' + describeWindow(hours) : '') });
           }}>
             <label>Sign-in server<select className={inputClass} name="issuer">{access.servers.map(server => <option key={server}>{server}</option>)}</select></label>
             <label>Assign to<select name="kind" className={inputClass}><option value="account">Mail account</option><option value="idp">Identity provider group</option></select></label>
             <label>Account or group<input className={inputClass} name="principal" required maxLength={256} /></label>
-            <label>Expires (local time, optional)<input className={inputClass} type="datetime-local" name="expires" /></label>
+            <label>Expires (local time, optional)<input className={inputClass} type="datetime-local" name="expires" value={expiry} onChange={e => setExpiry(e.target.value)} /></label>
+            <AccessHours expiry={expiry} value={hours} change={setHours} />
             <label>Role<select className={inputClass} value={role.id} onChange={event => setRoleId(event.target.value)}>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
             <div className="self-end"><Button type="submit" size="sm" disabled={!access.inventory && role.permissions.some(p => p.startsWith('sessions.'))}>Assign role</Button></div>
             <p className="sm:col-span-2">{describe(role.permissions)}</p>
