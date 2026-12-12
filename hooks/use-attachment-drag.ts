@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useRef, DragEvent } from "react";
 import { canDragNativeFiles, copyFilesToClipboard, startNativeFileDrag } from "@/lib/desktop/file-drag";
+import { ATTACHMENT_DRAG_MIME } from "@/lib/attachment-drag-payload";
 
 // Chromium ships the `DownloadURL` DataTransfer entry, which the OS reads on
-// drop to materialize a real file. Firefox and Safari ignore it, so we only
-// enable drag-out where it actually works.
+// drop to materialize a real file. Firefox and Safari ignore it. A blob-backed
+// attachment also carries a token for another Bulwark window; Chromium does
+// not give the receiving page a `File` made in dragstart (crbug 40853586),
+// but it does carry custom drag data.
 //
-// Every message row asks, on every render; the answer is kept per user agent.
+// Every attachment tile asks, on every render; the answer is kept per user agent.
 let dragOutSupport: { ua: string; supported: boolean } | null = null;
 
 export function isDragOutSupported(): boolean {
@@ -33,6 +36,11 @@ function detectDragOutSupport(): boolean {
 export interface AttachmentDragSource {
   name: string;
   type: string;
+  size?: number;
+  /** The server-side blob, for a drop in another Bulwark window. */
+  blobId?: string;
+  sourceAccountId?: string;
+  sourceJmapAccountId?: string;
   getBlobUrl: () => Promise<string | null>;
   /** The bytes themselves, for the desktop app's native drag. */
   getBlob?: () => Promise<Blob | null>;
@@ -63,6 +71,9 @@ export function useAttachmentDrag(
   const inFlightRef = useRef<Promise<string | null> | null>(null);
   const blobRef = useRef<Blob | null>(null);
   const nativeDrag = canDragNativeFiles() && !!source.getBlob;
+  // A token works in every browser; `DownloadURL` only where the OS reads it.
+  const downloadUrlSupported = nativeDrag || isDragOutSupported();
+  const canStartDrag = enabled && (downloadUrlSupported || !!source.blobId);
 
   useEffect(() => {
     return () => {
@@ -76,7 +87,8 @@ export function useAttachmentDrag(
   }, []);
 
   const prefetch = useCallback(() => {
-    if (!enabled) return;
+    // A token-only drag needs no blob in this window.
+    if (!enabled || !downloadUrlSupported) return;
     if (nativeDrag) {
       if (blobRef.current || inFlightRef.current) return;
       inFlightRef.current = source.getBlob!()
@@ -107,13 +119,31 @@ export function useAttachmentDrag(
       .finally(() => {
         inFlightRef.current = null;
       });
-  }, [enabled, source, nativeDrag]);
+  }, [enabled, downloadUrlSupported, source, nativeDrag]);
 
   const handleDragStart = useCallback(
     (e: DragEvent<HTMLDivElement>) => {
       const url = urlRef.current;
       const name = source.name || "download";
       const type = source.type || "application/octet-stream";
+
+      // A drop in another Bulwark window reads this token and attaches the
+      // blob there. The bytes never enter the drag; Chromium does not pass a
+      // `File` from dragstart to the receiving page.
+      const token = source.blobId
+        ? JSON.stringify({
+            blobId: source.blobId,
+            name,
+            type,
+            size: source.size ?? 0,
+            ...(source.sourceAccountId ? { sourceAccountId: source.sourceAccountId } : {}),
+            ...(source.sourceJmapAccountId ? { sourceJmapAccountId: source.sourceJmapAccountId } : {}),
+          })
+        : null;
+      if (token) {
+        e.dataTransfer.setData(ATTACHMENT_DRAG_MIME, token);
+        e.dataTransfer.effectAllowed = "copyMove";
+      }
 
       // In the desktop app the OS's own drag, with the real file on disk first. The bytes
       // aren't here yet: fetch them for the next try, as below.
@@ -126,10 +156,10 @@ export function useAttachmentDrag(
 
       if (!url) {
         // Blob isn't materialized yet. Kick off the fetch so the next attempt
-        // works, but cancel this drag so the user doesn't get a silent failure
-        // where the OS receives no file.
+        // works. A token-only drag already has what the other window needs;
+        // cancel only when the OS would receive no file.
         prefetch();
-        e.preventDefault();
+        if (!token) e.preventDefault();
         return;
       }
 
@@ -140,7 +170,7 @@ export function useAttachmentDrag(
       e.dataTransfer.setData("DownloadURL", `${type}:${name}:${url}`);
       e.dataTransfer.effectAllowed = "copyMove";
     },
-    [source.name, source.type, prefetch, nativeDrag],
+    [source.name, source.type, source.size, source.blobId, source.sourceAccountId, source.sourceJmapAccountId, prefetch, nativeDrag],
   );
 
   const handleDragEnd = useCallback(() => {
@@ -159,7 +189,7 @@ export function useAttachmentDrag(
     return blob ? copyFilesToClipboard([{ name: source.name || "download", blob }]) : false;
   }, [source]);
 
-  if (!enabled) return NOOP_HANDLERS;
+  if (!canStartDrag) return NOOP_HANDLERS;
 
   return {
     draggable: true,

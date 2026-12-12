@@ -210,7 +210,7 @@ import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick, linkCheckActive, linkText, resolveExternalLink } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick, isPlainLinkClick, openCheckedLink } from "@/lib/sidebar-app-links";
 import type { AttachmentInfo, AttachmentPreview } from "@/lib/plugin-types";
-import { useAttachmentDrag, isDragOutSupported, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
+import { useAttachmentDrag, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -748,6 +748,10 @@ interface DraggableAttachmentChipProps {
   client: IJMAPClient | null;
   /** Owner accountId for the blob when it lives in a delegated/shared account. */
   accountId?: string;
+  /** Login that reaches the blob, for a drop in another Bulwark window. */
+  sourceAccountId?: string;
+  /** JMAP account that owns the blob, for the same drop. */
+  sourceJmapAccountId?: string;
   enabled: boolean;
   downloadName?: string;
   children: (dragProps: {
@@ -759,10 +763,17 @@ interface DraggableAttachmentChipProps {
   }) => React.ReactNode;
 }
 
-function DraggableAttachmentChip({ attachment, client, accountId, enabled, downloadName, children }: DraggableAttachmentChipProps) {
+function DraggableAttachmentChip({ attachment, client, accountId, sourceAccountId, sourceJmapAccountId, enabled, downloadName, children }: DraggableAttachmentChipProps) {
+  const canCarryBlob = !!attachment.blobId && !attachment.decryptedAttachment && !attachment.tnefData;
   const source = useMemo<AttachmentDragSource>(() => ({
     name: downloadName || attachment.name || 'download',
     type: attachment.type || 'application/octet-stream',
+    ...(canCarryBlob ? {
+      blobId: attachment.blobId,
+      size: attachment.size,
+      ...(sourceAccountId ? { sourceAccountId } : {}),
+      ...(sourceJmapAccountId ? { sourceJmapAccountId } : {}),
+    } : {}),
     // A decrypted attachment doesn't go through the app's temporary folder or the clipboard: it
     // stays with the browser's drag, which only writes it where the user drops it.
     ...(attachment.decryptedAttachment ? {} : {
@@ -797,7 +808,7 @@ function DraggableAttachmentChip({ attachment, client, accountId, enabled, downl
       }
       return null;
     },
-  }), [attachment, client, accountId, downloadName]);
+  }), [attachment, client, accountId, sourceAccountId, sourceJmapAccountId, canCarryBlob, downloadName]);
   const drag = useAttachmentDrag(source, enabled);
   return <>{children(drag)}</>;
 }
@@ -1647,7 +1658,7 @@ export function EmailViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showVerificationCodes, email?.id, email?.subject, email?.bodyValues],
   );
-  const dragOutActive = useMemo(() => isDragOutSupported(), []);
+
   const attachmentDownloadTemplate = useSettingsStore((state) => state.attachmentDownloadTemplate) || DEFAULT_ATTACHMENT_TEMPLATE;
   const filenameSpaceReplacement = useSettingsStore((state) => state.filenameSpaceReplacement);
   const filenameLowercase = useSettingsStore((state) => state.filenameLowercase);
@@ -3641,7 +3652,7 @@ export function EmailViewer({
     onRename: downloadsOff ? undefined : setRenameTarget,
     pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
-      <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} enabled={dragOutActive && !downloadsOff} downloadName={resolveAttachmentName(attachment)}>
+      <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>
         {(dragProps) => (<>
           {tile(dragProps)}
           <AttachmentPluginFrames emailId={email?.id} attachment={attachment} />

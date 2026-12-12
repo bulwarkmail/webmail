@@ -109,6 +109,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useThemeStore } from "@/stores/theme-store";
 import { ComposerPanelButton, ComposerPanelHead, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { dragKindFromTypes } from "@/components/pro/pro-shell-drop";
+import { attachmentDragPayloadFromDataTransfer, hasAttachmentDrag } from "@/lib/attachment-drag-payload";
 import { useIsPaneScoped } from "@/hooks/use-pane-context";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
@@ -3269,7 +3270,7 @@ export function EmailComposer({
     if (isShellDrag(e)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.dataTransfer.types.includes('Files')) {
+    if (e.dataTransfer.types.includes('Files') || hasAttachmentDrag(Array.from(e.dataTransfer.types))) {
       setIsDraggingOver(true);
       resetDragTimeout();
     }
@@ -3288,16 +3289,6 @@ export function EmailComposer({
     e.stopPropagation();
     resetDragTimeout();
   }, [isShellDrag, resetDragTimeout]);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    if (isShellDrag(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    clearDragState();
-    if (e.dataTransfer.files?.length) {
-      addFiles(Array.from(e.dataTransfer.files));
-    }
-  }, [addFiles, clearDragState, isShellDrag]);
 
   const removeAttachment = (index: number) => {
     const att = attachments[index];
@@ -3332,12 +3323,15 @@ export function EmailComposer({
   // supported shape, just never previously reachable from a plugin).
   // `sourceAccountId` (host only, api.files.attach): the login whose Files
   // hold the blob, so a draft sent from another login copies it over first.
-  const handlePluginAttachmentAdd = useCallback(async (raw: PluginAttachmentUpload, sourceAccountId?: string): Promise<boolean> => {
-    // The values come from a plugin: check them, and run the same intercept
-    // and size limit every other way of attaching a file goes through.
+  // `sourceJmapAccountId` comes with a drop from another Bulwark window,
+  // where the blob may belong to a shared account of that login.
+  const handlePluginAttachmentAdd = useCallback(async (raw: PluginAttachmentUpload, sourceAccountId?: string, sourceJmapAccountId?: string): Promise<boolean> => {
+    // The values come from a plugin or another Bulwark window: check them,
+    // and run the same intercept and size limit every other way of attaching
+    // a file goes through.
     const upload = normalizePluginAttachment(raw);
     if (!upload) {
-      debug.warn('email', 'Refused a malformed attachment from a plugin', raw);
+      debug.warn('email', 'Refused a malformed attachment', raw);
       return false;
     }
     const ok = await emailHooks.onBeforeAttachmentUpload.intercept({
@@ -3350,9 +3344,32 @@ export function EmailComposer({
       toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
       return false;
     }
-    setAttachments(prev => [...prev, sourceAccountId ? { ...upload, sourceAccountId } : upload]);
+    setAttachments(prev => [...prev, {
+      ...upload,
+      ...(sourceAccountId ? { sourceAccountId } : {}),
+      ...(sourceJmapAccountId ? { sourceJmapAccountId } : {}),
+    }]);
     return true;
   }, [composerClient, t]);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    if (isShellDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearDragState();
+    const attachment = attachmentDragPayloadFromDataTransfer(e.dataTransfer);
+    if (attachment) {
+      void handlePluginAttachmentAdd(
+        { blobId: attachment.blobId, name: attachment.name, type: attachment.type, size: attachment.size },
+        attachment.sourceAccountId,
+        attachment.sourceJmapAccountId,
+      );
+      return;
+    }
+    if (e.dataTransfer.files?.length) {
+      addFiles(Array.from(e.dataTransfer.files));
+    }
+  }, [addFiles, clearDragState, handlePluginAttachmentAdd, isShellDrag]);
   // Stable props, so a re-render of the composer doesn't post them to the
   // plugin's iframe again.
   const pluginToolbarOffers = usePluginSlotOffers('composer-toolbar');
