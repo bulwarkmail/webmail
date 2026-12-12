@@ -18,7 +18,7 @@ Everything here is self-contained and separate from the app's root
 Provisioned mailboxes (domain `example.org`, shared password `test-pass-123`):
 `alice`, `bob`, `carol`. Admin: `admin` / `bootstrap-secret`.
 
-### Three things worth knowing
+### Four things worth knowing
 
 - **The webmail runs in Next.js dev mode.** The browser talks JMAP *directly*
   to Stalwart at `http://localhost:8025` (cross-origin, plain HTTP). The app's
@@ -32,6 +32,10 @@ Provisioned mailboxes (domain `example.org`, shared password `test-pass-123`):
   `Principal/query`, which Stalwart 1.0 refuses (`forbidden`) unless the
   Sharing setting `allowDirectoryQueries` is on. The bootstrap turns it on
   (0.16 has the same setting).
+- **Request limits.** Stalwart allows 1000 authenticated and 100 anonymous
+  HTTP requests a minute by default. A spec that signs in many times in a row
+  trips that, and the app then pauses every request for up to a minute. The
+  bootstrap raises both to 100000 (`Http` in `stalwart/plan-accounts.ndjson.tpl`).
 
 The Stalwart release under test is the `STALWART_IMAGE` build argument
 (default `stalwartlabs/stalwart:v0.16`), e.g.
