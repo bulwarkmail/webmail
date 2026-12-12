@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegierter Zugriff",
       "title": "Administratorsitzungen",
       "scope": "Nur die ausgewählten Sitzungen im Bulwark-Dashboard werden beendet. Die Anmeldung beim Mailserver und beim Identitätsanbieter bleibt bestehen.",
       "retry": "Aktualisieren Sie die Liste, um offene Sitzungen zu prüfen.",

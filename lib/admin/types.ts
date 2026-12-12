@@ -71,6 +71,7 @@ export type AdminSignInRoute = 'superuser' | 'account_list' | 'group';
 
 /** Who an audit entry is by: the session's account, or the shared admin password. */
 export interface AuditActor {
+  delegated?: boolean;
   name?: string;
   via: 'password' | AdminSignInRoute;
 }

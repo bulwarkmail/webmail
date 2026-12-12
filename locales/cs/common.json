@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegovaný přístup",
       "title": "Relace správců",
       "scope": "Ukončí se pouze vybrané relace panelu Bulwark. Relace pošty a poskytovatele identity zůstanou otevřené.",
       "retry": "Obnovte seznam otevřených relací.",

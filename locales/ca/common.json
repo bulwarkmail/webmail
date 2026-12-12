@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Accés delegat",
       "title": "Sessions d’administració",
       "scope": "Només es tancaran les sessions seleccionades del tauler de Bulwark. Les sessions del correu i del proveïdor d’identitat continuaran obertes.",
       "retry": "Actualitza per comprovar les sessions obertes.",

@@ -43,6 +43,15 @@ export function redactConfigValueForAudit(key: string, value: unknown, depth = 0
 
 /** Apply the same rules on write and before searching or returning older records. */
 export function redactAuditDetail(_action: string, detail: Record<string, unknown>): Record<string, unknown> {
+  // Older delegation events contained entire access policies. Audit viewers
+  // need the change counts, not a second copy of the assignment report.
+  if (_action === 'admin.delegation' && ('before' in detail || 'after' in detail)) {
+    const counts = (value: unknown) => {
+      const policy = value as { roles?: unknown[]; assignments?: unknown[] } | null;
+      return { roles: policy?.roles?.length ?? 0, assignments: policy?.assignments?.length ?? 0 };
+    };
+    return { previousCounts: counts(detail.before), currentCounts: counts(detail.after) };
+  }
   return redactValue(detail, 0) as Record<string, unknown>;
 }
 
@@ -179,7 +188,7 @@ function parseEntry(line: string): AuditEntry | null {
   };
   if (validId(row.correlationId)) entry.correlationId = row.correlationId;
   if (row.actor && ['password', 'account_list', 'group', 'superuser'].includes(row.actor.via)) {
-    entry.actor = { via: row.actor.via };
+    entry.actor = { via: row.actor.via, ...(row.actor.delegated === true && { delegated: true }) };
     if (typeof row.actor.name === 'string') entry.actor.name = row.actor.name;
   }
   return entry;

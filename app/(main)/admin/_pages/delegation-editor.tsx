@@ -5,11 +5,13 @@ import type { DelegationReview } from '@/lib/admin/delegation';
 import { DelegationReviewPanel } from './delegation-review';
 import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
+import { normalizeUrl } from '@/lib/admin/jmap-servers';
+import { generateUUID } from '@/lib/utils';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
-import type { AccessPolicy, Permission } from '@/lib/admin/permissions';
+import { builtinRoles, delegatedRoleNames, type AccessPolicy, type Permission } from '@/lib/admin/permissions';
 
 interface Access {
   enabled: boolean;
@@ -22,11 +24,9 @@ interface Access {
 }
 
 const endpoint = '/api/admin/v1/delegation';
-const presets = [
-  { id: 'auditor', name: 'Read-only auditor', permissions: ['audit.view'] },
-  { id: 'helpdesk', name: 'Helpdesk administrator', permissions: ['sessions.view', 'sessions.delete'] },
-  { id: 'security', name: 'Security administrator', permissions: ['audit.view', 'sessions.view', 'sessions.delete'] },
-] as const;
+const presets = (Object.keys(delegatedRoleNames) as Array<keyof typeof delegatedRoleNames>).map(id => ({
+  id, name: delegatedRoleNames[id], permissions: builtinRoles[id].filter(p => Object.hasOwn(labels, p)),
+}));
 
 export function DelegationEditor({ automatic }: { automatic: boolean }) {
   const [access, setAccess] = useState<Access>();
@@ -70,10 +70,13 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   }
 
   if (access && !access.enabled) return null;
-  if (error) return <div role="alert">{error} <Button type="button" onClick={() => setRevision(n => n + 1)}>Reload</Button></div>;
+  if (!access && error) return <div role="alert">{error} <Button type="button" onClick={() => setRevision(n => n + 1)}>Reload</Button></div>;
   if (!access) return null;
   const { policy } = access;
   const roles = [...presets, ...policy.roles];
+  const trusted = new Set(access.servers.map(normalizeUrl));
+  const stale = policy.assignments.filter(a => !trusted.has(normalizeUrl(a.issuer)));
+  const staleIds = new Set(stale.map(a => a.id));
   const role = roles.find(r => r.id === roleId) ?? presets[0];
   const customRole = policy.roles.find(r => r.id === editing);
   const uses = policy.assignments.filter(a => a.role === editing).length;
@@ -81,6 +84,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   return (
     <section className="space-y-3 py-4 text-sm" aria-label="Delegated administration">
       <h3 className="font-semibold">Delegated administration</h3>
+      {error && <div role="alert">{error} <Button type="button" onClick={() => setRevision(n => n + 1)}>Reload</Button></div>}
       <p className="text-muted-foreground">These roles cover this entire Bulwark installation. The server identifies who signs in. Existing full administrator rights take precedence. Changes save separately and end all delegated sessions.</p>
       {!automatic && <p>Enable automatic administrator sign-in to use these assignments.</p>}
       {!access.inventory && <p>Session permissions require ADMIN_SESSION_INVENTORY=true on every replica.</p>}
@@ -88,9 +92,17 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       <DelegationReviewPanel key={'review-' + access.version} policy={policy} version={access.version}
         history={access.reviews ?? []} readOnly={access.readOnly || saving} refresh={() => setRevision(n => n + 1)} />
       <fieldset disabled={access.readOnly || saving} className="min-w-0 space-y-3">
+        {stale.length > 0 && <div role="alert" className="space-y-2">
+          <p>Some sign-in servers no longer allow administration. Restore those servers or remove the marked assignments before saving changes.</p>
+          <Button type="button" variant="outline" onClick={() => setPending({
+            policy: { ...policy, assignments: policy.assignments.filter(a => !staleIds.has(a.id)) },
+            message: 'Remove all ' + stale.length + ' assignments from unavailable sign-in servers?',
+          })}>Remove marked assignments ({stale.length})</Button>
+        </div>}
         {policy.assignments.map(item => (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
             <div className="min-w-0 break-all">
+              {staleIds.has(item.id) && <span className="text-destructive">Server unavailable · </span>}
               <strong>{item.principal}</strong> ({item.kind === 'idp' ? 'Provider group' : 'Account'}) / {item.issuer}
               <div>{roles.find(r => r.id === item.role)?.name} {item.expires && new Date(item.expires * 1000).toLocaleString()}</div>
             </div>
@@ -113,7 +125,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
               setError('Enter an account or group and leave expiry empty or choose a future date.');
               return;
             }
-            const grant = { id: crypto.randomUUID(), role: role.id, issuer, principal, kind, expires, scope: {} };
+            const grant = { id: generateUUID(), role: role.id, issuer, principal, kind, expires, scope: {} };
             setPending({ policy: { ...policy, assignments: [...policy.assignments, grant] },
               message: 'Grant ' + principal + ' on ' + issuer + ' access across this installation? ' + describe(role.permissions) });
           }}>
@@ -154,7 +166,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
                 message: 'Update ' + customRole.name + ' for ' + uses + ' assignment(s)? New permissions for ' + name + ': ' + describe(permissions) });
               return;
             }
-            const custom = { id: 'r-' + crypto.randomUUID(), name, permissions };
+            const custom = { id: 'r-' + generateUUID(), name, permissions };
             setPending({ policy: { ...policy, roles: [...policy.roles, custom] }, message: 'Create ' + name + '? ' + describe(permissions) });
           }}>
             <label>Role name<input key={editing} defaultValue={customRole?.name ?? ''} className={inputClass} required name="name" maxLength={100} /></label>

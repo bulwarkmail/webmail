@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Acces delegat",
       "title": "Sesiuni de administrare",
       "scope": "Se închid doar sesiunile selectate din panoul Bulwark. Sesiunile de e-mail și ale furnizorului de identitate rămân deschise.",
       "retry": "Actualizați lista pentru a verifica sesiunile deschise.",

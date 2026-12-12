@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Dostęp delegowany",
       "title": "Sesje administratorów",
       "scope": "Zakończone zostaną tylko wybrane sesje panelu Bulwark. Sesje poczty i dostawcy tożsamości pozostaną otwarte.",
       "retry": "Odśwież listę, aby sprawdzić otwarte sesje.",

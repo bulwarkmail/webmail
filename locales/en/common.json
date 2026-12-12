@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegated access",
       "title": "Administrator sessions",
       "scope": "Signing out ends only the selected Bulwark dashboard sessions. Mail and identity provider sessions stay open.",
       "retry": "Refresh to check which sessions are still open.",

@@ -4,7 +4,7 @@ import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { ACCESS_FILE, delegatedPermissions, enabled, readAccess, type DelegationReview } from '@/lib/admin/delegation';
-import { rolePermissions } from '@/lib/admin/permissions';
+import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { assertWritable } from '@/lib/admin/paths';
 import { adminActor, getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     if (version !== input.version) return conflict();
     const decisions = policy.assignments.filter(a => requested.has(a.id)).map(assignment => ({
       assignment, decision: requested.get(assignment.id)!,
-      roleName: policy.roles.find(r => r.id === assignment.role)?.name ?? assignment.role,
+      roleName: roleName(policy, assignment.role),
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, assignment.role).includes(p)),
     }));
     if (decisions.length !== requested.size) return failure('Unknown assignment', 400);

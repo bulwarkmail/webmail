@@ -46,6 +46,9 @@ describe('administrative privileges', () => {
     const valid = { roles: [], assignments: [{ ...grant, scope: {} }] };
     expect(validateAccess(valid, [issuer])).toMatchObject(valid);
     expect(validateAccess(valid, [])).toBeNull();
+    const custom = { id: 'ops', name: 'Team', permissions: ['audit.view'] };
+    expect(validateAccess({ ...valid, roles: [custom, { ...custom, id: 'alt', name: ' TEAM ' }] }, [issuer])).toBeNull();
+    expect(validateAccess({ ...valid, roles: [{ ...custom, name: 'Read-only auditor' }] }, [issuer])).toBeNull();
     expect(validateAccess({ ...valid, assignments: [grant] }, [issuer])).toBeNull();
     for (const [id, permission] of [['super', 'audit.view'], ['x', 'audit.export'], ['x', 'roles.create']]) {
       expect(validateAccess({ ...valid, roles: [{ id, name: 'X', permissions: [permission] }] }, [issuer])).toBeNull();

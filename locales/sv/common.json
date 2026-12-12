@@ -8717,6 +8717,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegerad åtkomst",
       "title": "Administratörssessioner",
       "scope": "Endast valda sessioner i Bulwarks kontrollpanel avslutas. Sessioner på e-postservern och hos identitetsleverantören förblir öppna.",
       "retry": "Uppdatera för att se öppna sessioner.",

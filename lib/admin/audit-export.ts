@@ -18,7 +18,8 @@ export function csvCell(value: string): string {
 
 function csvRow(entry: AuditEntry): string {
   return [
-    entry.ts, entry.action, entry.outcome, entry.actor?.name ?? '', entry.actor?.via ?? '',
+    entry.ts, entry.action, entry.outcome, entry.actor?.name ?? '',
+    entry.actor?.delegated ? 'delegated-' + entry.actor.via : entry.actor?.via ?? '',
     entry.ip, entry.correlationId ?? '', JSON.stringify(entry.detail),
   ].map(csvCell).join(',') + '\r\n';
 }

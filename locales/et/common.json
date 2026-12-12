@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegeeritud juurdepääs",
       "title": "Administraatori seansid",
       "scope": "Lõpetatakse ainult valitud Bulwarki halduspaneeli seansid. Meiliserveri ja identiteedipakkuja seansid jäävad avatuks.",
       "retry": "Avatud seansside vaatamiseks värskenda loendit.",

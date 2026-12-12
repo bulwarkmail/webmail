@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegovaný prístup",
       "title": "Relácie správcov",
       "scope": "Ukončia sa iba vybrané relácie panela Bulwark. Relácie pošty a poskytovateľa identity zostanú otvorené.",
       "retry": "Obnovte zoznam otvorených relácií.",

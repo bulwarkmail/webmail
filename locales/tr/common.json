@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Yetkilendirilmiş erişim",
       "title": "Yönetici oturumları",
       "scope": "Yalnızca seçilen Bulwark paneli oturumları kapatılır. Posta ve kimlik sağlayıcısı oturumları açık kalır.",
       "retry": "Açık oturumları görmek için listeyi yenileyin.",

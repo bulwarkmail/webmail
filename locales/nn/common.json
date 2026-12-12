@@ -8710,6 +8710,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegert tilgang",
       "title": "Administratorøkter",
       "scope": "Berre dei valde øktene i kontrollpanelet til Bulwark vert avslutta. Øktene på e-posttenaren og hos identitetsleverandøren held fram.",
       "retry": "Oppdater for å sjå opne økter.",

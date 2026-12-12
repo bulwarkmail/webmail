@@ -1,7 +1,7 @@
 import type { AuditActor } from './types';
 import type { Assignment } from './permissions';
 import { adminConfigDocs } from './admin-store';
-import { builtinRoles, effectiveGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
+import { builtinRoles, delegatedRoleNames, effectiveGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
 import { normalizeUrl } from './jmap-servers';
 
 export const ACCESS_FILE = 'delegation.json';
@@ -33,8 +33,8 @@ export async function readAccess() {
   return { policy: { roles, assignments }, reviews, version: doc?.version ?? null };
 }
 
-export async function getDelegation(identity: AdminIdentity, now: number): Promise<Delegation | undefined> {
-  const { policy, version } = await readAccess();
+export async function getDelegation(identity: AdminIdentity, now: number, snapshot?: Awaited<ReturnType<typeof readAccess>>): Promise<Delegation | undefined> {
+  const { policy, version } = snapshot ?? await readAccess();
   if (!version) return;
   const grants = effectiveGrants(policy, identity, now);
   const permissions = delegatedPermissions.filter(permission =>
@@ -43,7 +43,9 @@ export async function getDelegation(identity: AdminIdentity, now: number): Promi
   if (!permissions.some(permission => permission.endsWith('.view'))) return;
   // Refresh group membership at the next sign-in. Never retain a grant beyond
   // its own deadline, even when another assignment has no end date.
-  const expires = grants.reduce((end, grant) => Math.min(end, grant.expires ?? end), now + 300);
+  const ttl = Number.parseInt(process.env.ADMIN_SESSION_TTL ?? '', 10);
+  const limit = ttl > 0 ? Math.min(ttl, 300) : 300;
+  const expires = grants.reduce((end, grant) => Math.min(end, grant.expires ?? end), now + limit);
   return { version, permissions, expires, via: grants.some(a => a.kind === 'idp') ? 'group' : 'account_list' };
 }
 
@@ -56,17 +58,19 @@ export function validateAccess(input: unknown, servers: string[]): AccessPolicy 
   if (!input || typeof input !== 'object') return null;
   const { roles, assignments } = input as AccessPolicy;
   if (!Array.isArray(roles) || roles.length > 100 || !Array.isArray(assignments) || assignments.length > 1000) return null;
-  const names = new Set(['auditor', 'security', 'helpdesk']);
+  const names = new Set(Object.keys(delegatedRoleNames));
+  const titles = new Set(Object.values(delegatedRoleNames).map(title => title.toLowerCase()));
   const permissions: readonly Permission[] = delegatedPermissions;
   for (const role of roles) {
     if (!role || typeof role.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(role.id) ||
-        Object.hasOwn(builtinRoles, role.id) || names.has(role.id) || typeof role.name !== 'string' || !role.name.trim() || role.name.length > 100 ||
+        Object.hasOwn(builtinRoles, role.id) || names.has(role.id) || typeof role.name !== 'string' || !role.name.trim() || role.name.length > 100 || titles.has(role.name.trim().toLowerCase()) ||
         !Array.isArray(role.permissions) || !role.permissions.length || role.permissions.length > permissions.length ||
         role.permissions.some(p => !permissions.includes(p)) ||
         (role.permissions.includes('sessions.delete') && !role.permissions.includes('sessions.view')) ||
         (role.permissions.includes('roles.export') && !role.permissions.includes('roles.view')) ||
         (role.permissions.includes('audit.export') && !role.permissions.includes('audit.view'))) return null;
     names.add(role.id);
+    titles.add(role.name.trim().toLowerCase());
   }
   const ids = new Set<string>();
   for (const item of assignments) {

@@ -70,7 +70,7 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
 
   if (page && !page.enabled) return null;
   const label = (row: SessionView) => [
-    row.name, row.via === 'password' ? t('admin.shell.state_password') :
+    row.name, row.delegated && t('admin.sessions.delegated'), row.via === 'password' ? t('admin.shell.state_password') :
       row.via === 'group' ? t('sharing.group') : row.via === 'account_list' ? t('settings.account.title') :
         row.via === 'superuser' ? 'Stalwart' : t('common.unknown'),
     row.client, new Date(row.started * 1000).toLocaleString(), '#' + row.id.slice(0, 8),
@@ -85,7 +85,7 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
       </div>
       {page?.sessions.map(row => (
         <label key={row.id} className="flex items-start gap-3 border-b py-3 text-sm [overflow-wrap:anywhere]">
-          {canRevoke && <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || row.current}
+          {canRevoke && <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || row.current || row.protected}
             onChange={event => setSelection(event.target.checked ? [...selection, row.id] : selection.filter(id => id !== row.id))} />}
           <span>
             {label(row)} {row.current && <strong>({t('admin.sessions.current')})</strong>}

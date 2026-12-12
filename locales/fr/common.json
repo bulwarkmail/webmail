@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Accès délégué",
       "title": "Sessions d’administration",
       "scope": "Seules les sessions sélectionnées du tableau de bord Bulwark seront fermées. Les sessions de messagerie et du fournisseur d’identité restent ouvertes.",
       "retry": "Actualisez la liste pour vérifier les sessions ouvertes.",

@@ -16,6 +16,12 @@ it('lists only effective rights and hides unrelated controls', () => {
   expect(screen.queryByText('Session controls')).toBeNull();
 });
 
+it('hides panels and offers a fresh sign-in at the delegation deadline', async () => {
+  render(<DelegatedConsole expires={1} permissions={['audit.view']} onLogout={vi.fn()} />);
+  expect(await screen.findByText('sidebar.sign_in_again')).toBeVisible();
+  expect(screen.queryByText('Read only')).toBeNull();
+});
+
 it('loads the assignment report on demand without offering export to a viewer', async () => {
   const fetcher = vi.fn(async () => Response.json({
     generated: 101, total: 1, rows: [{

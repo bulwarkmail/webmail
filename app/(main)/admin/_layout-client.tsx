@@ -53,6 +53,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [expires, setExpires] = useState<number>();
   const [permissions, setPermissions] = useState<string[]>();
   const [authError, setAuthError] = useState<string | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
@@ -64,7 +65,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (pathname === '/admin/login') return;
+    if (pathname === '/admin/login') {
+      setAuthenticated(null);
+      setPermissions(undefined);
+      setExpires(undefined);
+      setAuthError(null);
+      return;
+    }
     // One check per visit, not one per page: the pages switch without a
     // route change, and the session does not change with them.
     if (authenticated === true) return;
@@ -78,7 +85,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
         let adminSlot: number | null = null;
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[] } = {};
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
           adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
@@ -102,6 +109,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
         if (data.authenticated) {
           setPermissions(data.permissions);
+          setExpires(data.expires);
           takeSsoAttempt();
           setAuthenticated(true);
           return;
@@ -115,6 +123,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           if (cancelled) return;
           if (login.ok) {
             setPermissions(login.permissions);
+            setExpires(login.expires);
             takeSsoAttempt();
             setAuthenticated(true);
             return;
@@ -167,7 +176,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }
 
   if (authenticated && permissions) {
-    return <><AdminToasts /><DelegatedConsole permissions={permissions} onLogout={handleLogout} /></>;
+    return <><AdminToasts /><DelegatedConsole permissions={permissions} expires={expires} onLogout={handleLogout} /></>;
   }
 
   return (

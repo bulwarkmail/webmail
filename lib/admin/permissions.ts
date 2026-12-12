@@ -28,6 +28,18 @@ export const builtinRoles = {
   auditor: permissions(['monitoring', 'audit', 'reports', 'compliance'], ['view']),
 } satisfies Record<string, Permission[]>;
 
+export const delegatedRoleNames = {
+  auditor: 'Read-only auditor',
+  helpdesk: 'Helpdesk administrator',
+  security: 'Security administrator',
+};
+
+export function roleName(policy: AccessPolicy, id: string): string {
+  return Object.hasOwn(delegatedRoleNames, id)
+    ? delegatedRoleNames[id as keyof typeof delegatedRoleNames]
+    : policy.roles.find(role => role.id === id)?.name ?? id;
+}
+
 export interface Role {
   id: string;
   name: string;

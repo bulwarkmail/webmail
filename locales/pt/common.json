@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Acesso delegado",
       "title": "Sessões de administração",
       "scope": "Apenas as sessões selecionadas do painel Bulwark serão encerradas. As sessões de e-mail e do provedor de identidade continuarão abertas.",
       "retry": "Atualize a lista para verificar as sessões abertas.",

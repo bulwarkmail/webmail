@@ -8714,6 +8714,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Quyền truy cập được ủy quyền",
       "title": "Phiên quản trị",
       "scope": "Chỉ kết thúc các phiên đã chọn trên bảng quản trị Bulwark. Các phiên thư và nhà cung cấp danh tính vẫn mở.",
       "retry": "Làm mới để kiểm tra các phiên đang mở.",

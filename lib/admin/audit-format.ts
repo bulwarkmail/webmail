@@ -18,6 +18,7 @@ function shorten(text: string): string {
  */
 export function formatAuditActor(actor: AuditActor | null | undefined): string {
   if (!actor) return '';
+  if (actor.delegated) return actor.name ? actor.name + ' (delegated)' : 'Delegated administrator';
   if (actor.name) return actor.name;
   return actor.via === 'password' ? 'Admin password' : '';
 }

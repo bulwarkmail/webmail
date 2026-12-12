@@ -209,8 +209,10 @@ async function checkStalwartAdmin(
   // The provider is asked only about a credential the mail server accepted
   // and named: one it refused carries no names, and its token goes nowhere.
   if (!namedBy(facts)) return null;
-  const delegated = superuserCounts && delegationEnabled() && !!facts.username;
-  const groupGrants = delegated && (await readAccess()).policy.assignments.some(a => a.kind === 'idp' && a.issuer === server);
+  const delegated = mode === 'auto' && superuserCounts && delegationEnabled() && facts.username ? await readAccess() : null;
+  const now = Math.floor(Date.now() / 1000);
+  const groupGrants = delegated?.policy.assignments.some(a =>
+    a.kind === 'idp' && a.issuer === server && (!a.expires || a.expires > now));
   const reported = groups.length || groupGrants
     ? await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')))
     : null;
@@ -218,7 +220,7 @@ async function checkStalwartAdmin(
   if (!group && delegated && facts.username) {
     const delegation = await getDelegation({
       issuer: server, account: facts.username, groups: [], providerGroups: reported ?? [],
-    }, Math.floor(Date.now() / 1000));
+    }, now, delegated);
     if (delegation) return { via: delegation.via, name: facts.username, delegation };
   }
   if (!group) return null;
@@ -380,9 +382,9 @@ export async function POST(request: NextRequest) {
           ...(admin.delegation && { delegated: true }),
         },
         ip,
-        { via: admin.via, ...(admin.name ? { name: admin.name } : {}) },
+        { via: admin.via, ...(admin.delegation && { delegated: true }), ...(admin.name ? { name: admin.name } : {}) },
       );
-      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions }) });
+      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions, expires: admin.delegation.expires }) });
     }
 
     // Password-based admin authentication
@@ -472,7 +474,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: adminEnabled,
       authenticated: true,
-      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions }),
+      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions, expires: result.payload.exp }),
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
       passwordLogin,

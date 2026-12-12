@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET, POST } from '../sessions/route';
+import { adminConfigDocs } from '@/lib/admin/admin-store';
+import { ACCESS_FILE, readAccess } from '@/lib/admin/delegation';
 import { readAuditLog } from '@/lib/admin/audit';
 import { recordSession } from '@/lib/admin/session-inventory';
 import { isAdminSessionRevoked, resetAdminCacheForTests } from '@/lib/admin/password';
@@ -52,6 +54,30 @@ it('reports a shared-store outage instead of returning an empty list', async () 
   store.down = true;
   expect((await GET(new Request(url))).status).toBe(503);
   expect((await post(['a'.repeat(64)])).status).toBe(503);
+});
+
+it.each(['local', 'shared'])('protects full administrators from delegated revocation in %s mode', async mode => {
+  vi.stubEnv('ADMIN_CONFIG_DIR', dir);
+  vi.stubEnv('ADMIN_DELEGATION', 'true');
+  if (mode === 'shared') setStoreForTests(separateFakeStore(dir));
+  await adminConfigDocs().put(ACCESS_FILE, JSON.stringify({ roles: [], assignments: [] }));
+  const { version } = await readAccess();
+  const delegation = { version: version!, expires: current.exp, permissions: ['sessions.view' as const, 'sessions.delete' as const], via: 'group' as const };
+  const helper = { ...current, via: 'group' as const, slot: 1, delegation };
+  const peer = { ...helper, sid: 'peer', name: 'Dee' };
+  const owner = { ...other, via: 'superuser' as const, slot: 2, name: 'Jo' };
+  auth.mockResolvedValue({ payload: helper });
+  for (const payload of [helper, peer, owner, { ...other, sid: 'password-session' }]) await recordSession(payload, '');
+  const data = await (await GET(new Request(url))).json();
+  expect(data.sessions.filter((r: { protected?: boolean }) => r.protected)).toHaveLength(2);
+  const target = data.sessions.find((r: { name?: string }) => r.name === 'Dee');
+  expect(target.delegated).toBe(true);
+  expect(await (await post(data.sessions.map((r: { id: string }) => r.id))).json()).toEqual({ revoked: [target.id] });
+  expect(await isAdminSessionRevoked(owner.sid)).toBe(false);
+  expect(await isAdminSessionRevoked('password-session')).toBe(false);
+  expect(await isAdminSessionRevoked(peer.sid)).toBe(true);
+  const { entries } = await readAuditLog();
+  expect(entries[0].detail.targets).toMatchObject([{ name: 'Dee', via: 'group', delegated: true }]);
 });
 
 it('revokes only other sessions, recording public references in a single audit entry', async () => {

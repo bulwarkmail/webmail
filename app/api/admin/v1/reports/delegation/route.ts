@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auditLog } from '@/lib/admin/audit';
 import { csvCell } from '@/lib/admin/audit-export';
 import { delegatedPermissions, enabled, readAccess } from '@/lib/admin/delegation';
-import { rolePermissions } from '@/lib/admin/permissions';
+import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     });
     const rows = (format ? assignments : assignments.slice(offset, offset + 50)).map(a => ({
       principal: a.principal, kind: a.kind, issuer: a.issuer,
-      role: policy.roles.find(r => r.id === a.role)?.name ?? a.role,
+      role: roleName(policy, a.role),
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, a.role).includes(p)),
       expires: a.expires ?? null, expired: a.expires !== undefined && a.expires <= now,
     }));

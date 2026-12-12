@@ -118,7 +118,7 @@ export function createAdminSession(generation = 0, opener: AdminSessionOpener = 
  * opened before sessions carried a name says nothing.
  */
 export function adminActor(payload: AdminSessionPayload): AuditActor | undefined {
-  if (payload.via) return { via: payload.via, ...(payload.name ? { name: payload.name } : {}) };
+  if (payload.via) return { via: payload.via, ...(payload.delegation && { delegated: true }), ...(payload.name ? { name: payload.name } : {}) };
   return payload.slot === undefined ? { via: 'password' } : undefined;
 }
 
@@ -162,7 +162,7 @@ function decodeSession(token: string, includeDelegates: boolean): AdminSessionPa
     if (typeof payload.sid !== 'string' || typeof payload.gen !== 'number') return null;
 
     const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
+    if (payload.exp <= now) return null;
 
     return payload;
   } catch {

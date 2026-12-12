@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegert tilgang",
       "title": "Administratorøkter",
       "scope": "Bare de valgte øktene i Bulwarks kontrollpanel avsluttes. Øktene på e-postserveren og hos identitetsleverandøren forblir åpne.",
       "retry": "Oppdater for å se åpne økter.",

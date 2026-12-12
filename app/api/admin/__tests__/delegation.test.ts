@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, PUT } from '../v1/delegation/route';
 import { GET as audit } from '../v1/audit/route';
+import { redactAuditDetail } from '@/lib/admin/audit';
 import { POST as review } from '../v1/access-reviews/route';
 import { GET as report } from '../v1/reports/delegation/route';
 import { GET as access } from '../v1/access/route';
@@ -51,6 +52,12 @@ afterEach(async () => {
   resetAdminCacheForTests();
   vi.unstubAllEnvs();
   await rm(dir, { recursive: true, force: true });
+});
+
+it('keeps assignment lists out of both historical and new audit entries', () => {
+  const detail = redactAuditDetail('admin.delegation', { before: { assignments: [grant] }, after: { assignments: [] } });
+  expect(detail).toEqual({ previousCounts: { roles: 0, assignments: 1 }, currentCounts: { roles: 0, assignments: 0 } });
+  expect(JSON.stringify(detail)).not.toContain('Operations');
 });
 
 it.each(['local', 'shared'])('limits delegated sessions across permission changes in %s mode', async mode => {

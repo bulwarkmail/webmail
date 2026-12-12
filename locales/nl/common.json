@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Gedelegeerde toegang",
       "title": "Beheersessies",
       "scope": "Alleen de geselecteerde sessies van het Bulwark-dashboard worden beëindigd. Sessies bij de mailserver en identiteitsprovider blijven open.",
       "retry": "Vernieuw de lijst om open sessies te controleren.",

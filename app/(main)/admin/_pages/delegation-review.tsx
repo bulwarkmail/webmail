@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
 import type { DelegationReview } from '@/lib/admin/delegation';
-import type { AccessPolicy } from '@/lib/admin/permissions';
+import { roleName, type AccessPolicy } from '@/lib/admin/permissions';
 import { labels } from './delegated-permissions';
 
 const endpoint = '/api/admin/v1/access-reviews';
@@ -23,7 +23,7 @@ export function DelegationReviewPanel({ policy, version, history, readOnly, refr
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const selected = Object.entries(choices).filter(([, value]) => value).map(([id, decision]) => ({ id, decision }));
-  const role = (id: string) => policy.roles.find(r => r.id === id)?.name ?? id;
+  const role = (id: string) => roleName(policy, id);
   const filtered = policy.assignments.filter(a => [a.principal, a.issuer, role(a.role)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
 
   async function submit(batch: Batch, confirm?: string) {

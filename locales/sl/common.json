@@ -8716,6 +8716,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegiran dostop",
       "title": "Skrbniške seje",
       "scope": "Končajo se le izbrane seje nadzorne plošče Bulwark. Seje pošte in ponudnika identitete ostanejo odprte.",
       "retry": "Osvežite seznam odprtih sej.",

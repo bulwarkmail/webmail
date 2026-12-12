@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { auditLog } from '@/lib/admin/audit';
 import { configManager } from '@/lib/admin/config-manager';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
-import { endSessions, listSessions } from '@/lib/admin/session-inventory';
+import { revokeSelectedSessions, SessionChanged, listSessions } from '@/lib/admin/session-inventory';
 import { isAdminPasswordLoginOn } from '@/lib/admin/sign-in-options';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 
 const headers = { 'Cache-Control': 'no-store' };
 
 function unavailable(error: unknown) {
+  if (error instanceof SessionChanged) return NextResponse.json({ error: error.message }, { status: 409, headers });
   return storeUnavailableResponse(error) ??
     NextResponse.json({ error: 'Could not access session records' }, { status: 500, headers });
 }
@@ -41,8 +42,9 @@ export async function POST(request: Request) {
         !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) {
       return NextResponse.json({ error: 'Select between 1 and 50 distinct sessions' }, { status: 400, headers });
     }
-    const revoked = await endSessions(auth.payload, ids);
-    if (revoked.length) await auditLog('admin.sessions_revoked', { references: revoked }, getClientIP(request));
+    const targets = await revokeSelectedSessions(auth.payload, ids);
+    const revoked = targets.map(row => row.id);
+    if (revoked.length) await auditLog('admin.sessions_revoked', { references: revoked, targets }, getClientIP(request));
     return NextResponse.json({ revoked }, { headers });
   } catch (error) {
     return unavailable(error);

@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Deleģēta piekļuve",
       "title": "Administratoru sesijas",
       "scope": "Tiks slēgtas tikai atlasītās Bulwark vadības paneļa sesijas. Pasta un identitātes nodrošinātāja sesijas paliks atvērtas.",
       "retry": "Atsvaidziniet sarakstu, lai pārbaudītu atvērtās sesijas.",

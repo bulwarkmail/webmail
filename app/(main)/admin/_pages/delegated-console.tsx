@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
@@ -7,8 +8,14 @@ import { Button } from '@/components/ui/button';
 import { AdminSessions } from './admin-sessions';
 import { LogsPage } from './logs';
 
-export function DelegatedConsole({ permissions, onLogout }: { permissions: string[]; onLogout: () => void }) {
+export function DelegatedConsole({ permissions, expires, onLogout }: { permissions: string[]; expires?: number; onLogout: () => void }) {
   const t = useTranslations();
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!expires) return;
+    const timeout = setTimeout(() => setExpired(true), Math.max(0, expires * 1000 - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [expires]);
   return (
     <main className="h-dvh overflow-y-auto bg-background text-foreground">
       <div className="mx-auto max-w-5xl space-y-6 p-4 desk:p-8">
@@ -16,6 +23,8 @@ export function DelegatedConsole({ permissions, onLogout }: { permissions: strin
           <h1 className="text-xl font-semibold">Bulwark</h1>
           <Button variant="outline" onClick={onLogout}>{t('admin.shell.sign_out')}</Button>
         </header>
+        {expires && <p role="status">{t('smime.expires')} {new Date(expires * 1000).toLocaleString()}</p>}
+        {expired ? <Button onClick={() => window.location.reload()}>{t('sidebar.sign_in_again')}</Button> : <>
         <details className="rounded-md border border-border p-3 text-sm">
           <summary className="cursor-pointer font-medium">Your permissions across this installation</summary>
           <ul className="mt-2 list-inside list-disc">
@@ -27,6 +36,7 @@ export function DelegatedConsole({ permissions, onLogout }: { permissions: strin
         {permissions.includes('roles.view') && <DelegationReport canExport={permissions.includes('roles.export')} />}
         {permissions.includes('sessions.view') && <AdminSessions canRevoke={permissions.includes('sessions.delete')} />}
         {permissions.includes('audit.view') && <LogsPage canExport={permissions.includes('audit.export')} />}
+        </>}
       </div>
     </main>
   );

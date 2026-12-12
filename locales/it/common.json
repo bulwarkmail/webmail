@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Accesso delegato",
       "title": "Sessioni di amministrazione",
       "scope": "Verranno chiuse solo le sessioni selezionate del pannello di Bulwark. Le sessioni di posta e del provider di identità resteranno aperte.",
       "retry": "Aggiorna per verificare le sessioni aperte.",

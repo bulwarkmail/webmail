@@ -8702,6 +8702,7 @@
   },
   "admin": {
     "sessions": {
+      "delegated": "Delegált hozzáférés",
       "title": "Rendszergazdai munkamenetek",
       "scope": "Csak a Bulwark vezérlőpult kijelölt munkamenetei zárulnak le. A levelezés és az identitásszolgáltató munkamenetei nyitva maradnak.",
       "retry": "Frissítse a nyitott munkamenetek listáját.",
