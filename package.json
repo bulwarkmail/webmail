@@ -81,7 +81,7 @@
     "jszip": "^3.10.2",
     "next": "^16.4.6",
     "next-intl": "^4.13.3",
-    "otpauth": "^9.5.2",
+    "otpauth": "^9.6.0",
     "pdfjs-dist": "^6.5.438",
     "postal-mime": "^4.2.1",
     "pst-extractor": "1.12.0",
