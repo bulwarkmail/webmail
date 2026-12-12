@@ -2385,6 +2385,10 @@
         "label": "Föreslå mottagare från delade brevlådor",
         "description": "När du skickar från en delad brevlådas adress föreslås även de personer som brevlådan har skrivit till. När du loggar in läses de senaste meddelandena i mappen Skickat i varje delad brevlåda."
       },
+      "collect_recipient_addresses": {
+        "label": "Samla adresser du skriver till",
+        "description": "Personer du skickar e-post till som inte finns i någon av dina adressböcker sparas i adressboken ”Collected Addresses” på servern och föreslås när du skriver. Om du stänger av det samlas inget nytt; det som redan finns kan du ta bort under Kontakter."
+      },
       "hide_inline_image_attachments": {
         "label": "Dölj infogade bilder från bilagor",
         "description": "Bilder som är inbäddade i meddelandetexten listas inte som separata bilagor"

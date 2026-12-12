@@ -2367,6 +2367,10 @@
         "label": "Suggérer des destinataires des boîtes partagées",
         "description": "Quand vous envoyez depuis l'adresse d'une boîte partagée, les personnes auxquelles cette boîte a écrit sont aussi proposées. À la connexion, les messages récents du dossier Envoyés de chaque boîte partagée sont lus."
       },
+      "collect_recipient_addresses": {
+        "label": "Collecter les adresses auxquelles vous écrivez",
+        "description": "Les personnes à qui vous envoyez un message et qui ne figurent dans aucun de vos carnets d'adresses sont conservées dans le carnet « Collected Addresses » sur le serveur et proposées quand vous rédigez. Désactivé, rien de nouveau n'est collecté ; vous pouvez supprimer ce qu'il contient dans Contacts."
+      },
       "hide_inline_image_attachments": {
         "label": "Masquer les images intégrées des pièces jointes",
         "description": "Les images intégrées au corps du message ne sont pas listées comme pièces jointes séparées"

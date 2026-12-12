@@ -352,6 +352,9 @@
       "shared_sent_recipients": {
         "description": "Wenn Sie von der Adresse eines geteilten Postfachs senden, bekommen Sie auch Vorschläge für Personen, an die dieses Postfach Mails geschickt hat. Um sie zu finden, schaut die App bei der Anmeldung in die neuesten Mails im Ordner Gesendet jedes geteilten Postfachs."
       },
+      "collect_recipient_addresses": {
+        "description": "Wenn Sie jemandem schreiben, der nicht in Ihren Kontakten steht, merkt sich die App die Adresse im Adressbuch „Collected Addresses“. Beim nächsten Schreiben wird sie Ihnen vorgeschlagen. Schalten Sie das aus, kommen keine neuen Adressen dazu. Die vorhandenen können Sie unter Kontakte löschen."
+      },
       "hide_inline_image_attachments": {
         "label": "Bilder im Text nicht als Anhang zeigen",
         "description": "Bilder, die zum Text der E-Mail gehören, stehen nicht noch einmal in der Liste der Anhänge"

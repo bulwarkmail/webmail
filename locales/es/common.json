@@ -2367,6 +2367,10 @@
         "label": "Sugerir destinatarios de los buzones compartidos",
         "description": "Cuando envías desde la dirección de un buzón compartido, también se sugieren las personas a las que ha escrito ese buzón. Al iniciar sesión se leen los mensajes recientes de la carpeta Enviados de cada buzón compartido."
       },
+      "collect_recipient_addresses": {
+        "label": "Recopilar las direcciones a las que escribe",
+        "description": "Las personas a las que envía correo y que no están en ninguna de sus libretas de direcciones se guardan en la libreta \"Collected Addresses\" del servidor y se sugieren al redactar. Si lo desactiva, no se recopila nada nuevo; puede eliminar lo que ya contiene en Contactos."
+      },
       "hide_inline_image_attachments": {
         "label": "Ocultar imágenes incrustadas de los adjuntos",
         "description": "Las imágenes incrustadas en el cuerpo del mensaje no se listan como adjuntos separados"

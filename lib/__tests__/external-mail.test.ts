@@ -244,4 +244,20 @@ describe('the active account', () => {
     });
     expect([...contactAddresses()].sort()).toEqual(['carol@partner.example', 'dave@org-two.test']);
   });
+
+  it('leaves out cards that are only in the Collected Addresses book', () => {
+    useContactStore.setState({
+      addressBooks: [
+        { id: 'book-main', name: 'Contacts' },
+        { id: 'book-collected', name: 'Collected Addresses' },
+      ] as never,
+      trustedSendersBookId: null,
+      contacts: [
+        // Written to once and collected: the warning still asks about it.
+        { id: 'c1', addressBookIds: { 'book-collected': true }, emails: { e: { address: 'typo@partner.example' } } },
+        { id: 'c2', addressBookIds: { 'book-main': true }, emails: { e: { address: 'carol@partner.example' } } },
+      ] as unknown as ContactCard[],
+    });
+    expect([...contactAddresses()]).toEqual(['carol@partner.example']);
+  });
 });

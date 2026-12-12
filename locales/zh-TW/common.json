@@ -2370,6 +2370,10 @@
         "label": "建議共用信箱的收件者",
         "description": "從共用信箱的地址寄信時，也會建議該信箱曾寫信給的人。登入時會讀取每個共用信箱「寄件備份」資料夾中的最近郵件。"
       },
+      "collect_recipient_addresses": {
+        "label": "收集你寄信過的地址",
+        "description": "你寄信給的、不在任何通訊錄中的人，會儲存在伺服器上的通訊錄「Collected Addresses」中，並在你撰寫郵件時作為建議顯示。關閉後不再收集新地址；已有的地址可以在聯絡人中刪除。"
+      },
       "hide_inline_image_attachments": {
         "label": "在附件清單中隱藏內嵌圖片",
         "description": "嵌入到郵件內文中的圖片不會作為單獨的附件顯示"

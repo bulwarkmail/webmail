@@ -2384,6 +2384,10 @@
         "label": "Predlagaj prejemnike iz deljenih poštnih predalov",
         "description": "Ko pošiljate z naslova deljenega poštnega predala, predlagaj tudi osebe, ki jim je ta predal pisal. Ob prijavi prebere nedavna sporočila v mapi Poslano vsakega deljenega predala."
       },
+      "collect_recipient_addresses": {
+        "label": "Zbiraj naslove, na katere pišete",
+        "description": "Osebe, ki jim pošiljate pošto in niso v nobenem od vaših imenikov, se shranijo v imenik »Collected Addresses« na strežniku in se predlagajo med pisanjem. Ko je izklopljeno, se nič novega ne zbira; obstoječe lahko izbrišete v Stikih."
+      },
       "hide_inline_image_attachments": {
         "label": "Skrij vstavljene slike med priponkami",
         "description": "Slike, vdelane v besedilo sporočila, niso navedene kot ločene priponke"

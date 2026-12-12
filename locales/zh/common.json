@@ -2367,6 +2367,10 @@
         "label": "推荐共享邮箱的收件人",
         "description": "从共享邮箱的地址发送时，也会推荐该邮箱曾写信给的人。登录时会读取每个共享邮箱“已发送”文件夹中的最近邮件。"
       },
+      "collect_recipient_addresses": {
+        "label": "收集你写信过的地址",
+        "description": "你发信给的、不在任何通讯录中的人，会保存在服务器上的通讯录“Collected Addresses”中，并在你撰写邮件时作为建议显示。关闭后不再收集新地址；已有的地址可以在联系人中删除。"
+      },
       "hide_inline_image_attachments": {
         "label": "在附件列表中隐藏内嵌图片",
         "description": "嵌入到邮件正文中的图片不会作为单独的附件显示"

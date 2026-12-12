@@ -2370,6 +2370,10 @@
         "label": "Címzettek javaslata a megosztott postafiókokból",
         "description": "Ha egy megosztott postafiók címéről küldesz, azok is megjelennek, akiknek ez a postafiók írt. Bejelentkezéskor beolvassuk minden megosztott postafiók Elküldött mappájának legutóbbi üzeneteit."
       },
+      "collect_recipient_addresses": {
+        "label": "Azon címek gyűjtése, amelyekre ír",
+        "description": "Azok, akiknek levelet küld, és egyik címjegyzékében sem szerepelnek, a kiszolgáló „Collected Addresses” címjegyzékébe kerülnek, és íráskor javaslatként jelennek meg. Kikapcsolva nem gyűlik új cím; a meglévőket a Névjegyekben törölheti."
+      },
       "hide_inline_image_attachments": {
         "label": "Beágyazott képek elrejtése a csatolmányok közül",
         "description": "Az üzenet törzsébe ágyazott képek nem jelennek meg külön csatolmányként"

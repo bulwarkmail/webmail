@@ -2370,6 +2370,10 @@
         "label": "Navrhovať príjemcov zo zdieľaných schránok",
         "description": "Keď odosielate z adresy zdieľanej schránky, ponúknu sa aj ľudia, ktorým táto schránka písala. Po prihlásení sa načítajú nedávne správy z priečinka Odoslané každej zdieľanej schránky."
       },
+      "collect_recipient_addresses": {
+        "label": "Zhromažďovať adresy, ktorým píšete",
+        "description": "Ľudia, ktorým posielate poštu a ktorí nie sú v žiadnom z vašich adresárov, sa ukladajú do adresára „Collected Addresses“ na serveri a ponúkajú sa pri písaní. Po vypnutí sa nič nové nezhromažďuje; to, čo v ňom je, môžete odstrániť v Kontaktoch."
+      },
       "hide_inline_image_attachments": {
         "label": "Skryť vložené obrázky zo zoznamu príloh",
         "description": "Obrázky vložené priamo do textu správy sa nezobrazia ako samostatné prílohy"

@@ -438,6 +438,8 @@ export const SETTINGS_SCHEMA: Readonly<Record<string, SettingSchemaEntry>> = Obj
 export const DENIED_SETTINGS: readonly string[] = [
   // Privacy: loads remote content, or says who may.
   'externalContentPolicy', 'trustedSenders', 'trustedSendersAddressBook',
+  // Privacy: keeps the people the user writes to in an address book.
+  'collectRecipientAddresses',
   // Free text that ends up in file names or in every sent mail.
   'emailDownloadTemplate', 'attachmentDownloadTemplate', 'bundleDownloadTemplate', 'signatureDetails',
   // Never read by the app (defaultReplyMode, hideAccountSwitcher: the sidebar's

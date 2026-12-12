@@ -2367,6 +2367,10 @@
         "label": "Paylaşılan posta kutularından alıcı öner",
         "description": "Paylaşılan bir posta kutusunun adresinden gönderdiğinizde, o posta kutusunun yazdığı kişiler de önerilir. Oturum açtığınızda her paylaşılan posta kutusunun Gönderilenler klasöründeki son iletiler okunur."
       },
+      "collect_recipient_addresses": {
+        "label": "Yazdığınız adresleri topla",
+        "description": "E-posta gönderdiğiniz ve adres defterlerinizin hiçbirinde olmayan kişiler sunucudaki \"Collected Addresses\" adres defterinde saklanır ve yazarken önerilir. Kapatıldığında yeni bir şey toplanmaz; mevcut olanları Kişiler bölümünden silebilirsiniz."
+      },
       "hide_inline_image_attachments": {
         "label": "Satır içi görüntüleri eklerden gizle",
         "description": "İleti gövdesine gömülü görseller ayrı ek olarak listelenmez"
