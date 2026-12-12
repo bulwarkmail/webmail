@@ -54,7 +54,7 @@ export async function PUT(request: Request) {
     const before = await readAccess();
     const conflict = () => error('Access changed. Reload before saving.', 409);
     if (before.version !== input.version) return conflict();
-    const written = await adminConfigDocs().put(ACCESS_FILE, JSON.stringify(policy), { ifVersion: input.version });
+    const written = await adminConfigDocs().put(ACCESS_FILE, JSON.stringify(before.reviews.length ? { ...policy, reviews: before.reviews } : policy), { ifVersion: input.version });
     if (!written.ok) return conflict();
     await auditLog('admin.delegation', { before: before.policy, after: policy }, getClientIP(request));
     return NextResponse.json({ policy, version: written.version, saved: true }, { headers });

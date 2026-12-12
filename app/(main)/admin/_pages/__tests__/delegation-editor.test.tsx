@@ -56,3 +56,33 @@ it('shows assignment impact, prevents deleting an assigned role and confirms per
     ...access.policy, roles: [{ id: 'ops', name: 'Operations', permissions: ['audit.view', 'audit.export'] }],
   });
 });
+
+it('requires a reason, a server preview and explicit confirmation before applying removals', async () => {
+  const grant = { id: 'ops', role: 'auditor', principal: 'Operations', issuer: 'https://work.test', kind: 'idp', scope: {} };
+  const decisions = [{ id: 'ops', decision: 'revoke' }];
+  const calls: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return Response.json({
+      enabled: true, servers: [], version: 'v1', inventory: true,
+      policy: { roles: [], assignments: [grant] },
+    });
+    const body = JSON.parse(String(init.body));
+    calls.push(body);
+    return Response.json(body.confirm ? { saved: true } : {
+      saved: false, id: 'preview', decisions: [{
+        assignment: grant, decision: 'revoke', roleName: 'auditor', permissions: ['audit.view'],
+      }],
+    });
+  }));
+  render(<DelegationEditor automatic />);
+  fireEvent.click(await screen.findByText('Review delegated access'));
+  fireEvent.change(screen.getByRole('combobox', { name: /Operations/ }), { target: { value: 'revoke' } });
+  const button = screen.getByRole('button', { name: /Preview decisions/ });
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Reason for these decisions'), { target: { value: 'Team changed' } });
+  fireEvent.click(button);
+  const apply = await screen.findByRole('button', { name: 'Apply decisions' });
+  expect(calls).toEqual([{ version: 'v1', reason: 'Team changed', decisions }]);
+  fireEvent.click(apply);
+  await waitFor(() => expect(calls[1]).toEqual({ version: 'v1', reason: 'Team changed', decisions, confirm: 'preview' }));
+});

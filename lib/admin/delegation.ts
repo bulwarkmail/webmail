@@ -1,3 +1,5 @@
+import type { AuditActor } from './types';
+import type { Assignment } from './permissions';
 import { adminConfigDocs } from './admin-store';
 import { builtinRoles, effectiveGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
 import { normalizeUrl } from './jmap-servers';
@@ -16,10 +18,19 @@ export function enabled() {
   return process.env.ADMIN_DELEGATION === 'true';
 }
 
+export interface DelegationReview {
+  id: string;
+  reviewedAt: number;
+  reviewer: AuditActor;
+  reason: string;
+  decisions: Array<{ assignment: Assignment; roleName: string; permissions: Permission[]; decision: 'retain' | 'revoke' }>;
+}
+
 export async function readAccess() {
   const doc = await adminConfigDocs().get(ACCESS_FILE);
-  const policy: AccessPolicy = doc ? JSON.parse(doc.data.toString()) : { roles: [], assignments: [] };
-  return { policy, version: doc?.version ?? null };
+  const { roles, assignments, reviews = [] }: AccessPolicy & { reviews?: DelegationReview[] } =
+    doc ? JSON.parse(doc.data.toString()) : { roles: [], assignments: [] };
+  return { policy: { roles, assignments }, reviews, version: doc?.version ?? null };
 }
 
 export async function getDelegation(identity: AdminIdentity, now: number): Promise<Delegation | undefined> {

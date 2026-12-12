@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, PUT } from '../v1/delegation/route';
 import { GET as audit } from '../v1/audit/route';
+import { POST as review } from '../v1/access-reviews/route';
 import { GET as report } from '../v1/reports/delegation/route';
 import { GET as access } from '../v1/access/route';
 import { GET as sessions } from '../v1/sessions/route';
@@ -119,4 +120,39 @@ it('separates viewing and exporting grants, filters deadlines, escapes CSV and p
   expect(file.headers.get('cache-control')).toBe('no-store');
   expect(await file.text()).toContain("'=example");
   expect((await (await request('?format=json&state=current')).json()).rows).toHaveLength(59);
+});
+
+it.each(['local', 'shared'])('applies a confirmed review atomically and preserves its history in %s mode', async mode => {
+  if (mode === 'shared') setStoreForTests(separateFakeStore(dir));
+  const owner = token;
+  const second = { ...grant, id: 'keep', principal: 'Others' };
+  const { version } = await (await save(null, [grant, second])).json();
+  const body = { version, reason: 'Quarterly review', decisions: [
+    { id: 'ops', decision: 'revoke' }, { id: 'keep', decision: 'retain' },
+  ] };
+  const post = (values: object) => review(new Request(url.replace('delegation', 'access-reviews'), {
+    method: 'POST', body: JSON.stringify({ ...body, ...values }),
+  }));
+  const delegation = await getDelegation(identity, Math.floor(Date.now() / 1000));
+  token = createAdminSession(0, { name: 'Jo', slot: 1, via: 'group', delegation });
+  expect((await post({})).status).toBe(403);
+  token = owner;
+  expect((await post({ reason: '  ' })).status).toBe(400);
+  const preview = await (await post({})).json();
+  expect(preview.saved).toBe(false);
+  expect(preview.decisions).toHaveLength(2);
+  const confirm = preview.id;
+  expect((await post({ confirm, reason: 'Different decision' })).status).toBe(409);
+  expect(await getDelegation(identity, Math.floor(Date.now() / 1000))).toBeDefined();
+  const other = await (await post({ reason: 'Other review' })).json();
+  expect((await (await post({ confirm })).json()).saved).toBe(true);
+  expect((await post({ confirm: other.id, reason: 'Other review' })).status).toBe(409);
+  expect((await post({ confirm })).status).toBe(200);
+  expect(await getDelegation(identity, Math.floor(Date.now() / 1000))).toBeUndefined();
+  const state = await (await GET(new Request(url))).json();
+  expect(state.policy.assignments).toEqual([second]);
+  expect(state.reviews).toHaveLength(1);
+  expect(state.reviews[0]).toMatchObject({ reviewer: { via: 'password' }, reason: body.reason });
+  expect((await save(state.version, [])).status).toBe(200);
+  expect((await (await GET(new Request(url))).json()).reviews).toEqual(state.reviews);
 });

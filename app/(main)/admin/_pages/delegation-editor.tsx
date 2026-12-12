@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { DelegationReview } from '@/lib/admin/delegation';
+import { DelegationReviewPanel } from './delegation-review';
 import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -16,6 +18,7 @@ interface Access {
   servers: string[];
   readOnly: boolean;
   inventory: boolean;
+  reviews?: DelegationReview[];
 }
 
 const endpoint = '/api/admin/v1/delegation';
@@ -82,6 +85,8 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       {!automatic && <p>Enable automatic administrator sign-in to use these assignments.</p>}
       {!access.inventory && <p>Session permissions require ADMIN_SESSION_INVENTORY=true on every replica.</p>}
       <DelegationReport key={access.version} canExport />
+      <DelegationReviewPanel key={'review-' + access.version} policy={policy} version={access.version}
+        history={access.reviews ?? []} readOnly={access.readOnly || saving} refresh={() => setRevision(n => n + 1)} />
       <fieldset disabled={access.readOnly || saving} className="min-w-0 space-y-3">
         {policy.assignments.map(item => (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
