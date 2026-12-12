@@ -111,6 +111,7 @@ Thank you for your donations:
 - **Mail**: Toasts stay where they are unless the quick reply box is in use, the same notice twice in a row shows once, and a toast you click keeps its countdown (#1976, #1977, thanks @l4kr)
 - **Mail**: The storage ring shows on servers that list only the quota types asked for, such as Stalwart 1.2.3 (#1999, thanks @ghozty)
 - **Mail**: Push keeps working in Firefox, and a stream that fails to open is tried again instead of leaving the app polling (#2003, thanks @chutescarabee7)
+- **Mail**: A message opened from a link or a notification keeps the folder that was open when its own folder can't be loaded. Before, the list of the folder that was open showed under the other folder's name
 - **Compose**: Send now keeps the delivery notification you asked for (#1987, thanks @EvgeniiMaslov)
 - **Compose**: A Windows path in the link dialog says it can't be a link instead of inserting a link without an address (#1989, thanks @chutescarabee7)
 - **Compose**: A table pasted from Excel keeps its row height (#2008, thanks @chutescarabee7)
