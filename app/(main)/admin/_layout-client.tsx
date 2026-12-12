@@ -15,6 +15,9 @@ import { ToastContainer } from '@/components/ui/toast';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
 import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { useToastStore } from '@/stores/toast-store';
+import dynamic from 'next/dynamic';
+
+const DelegatedConsole = dynamic(() => import('./_pages/delegated-console').then(m => m.DelegatedConsole));
 
 /** The app's toasts, which the admin reports its results in (R9). */
 function AdminToasts() {
@@ -50,6 +53,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [permissions, setPermissions] = useState<string[]>();
   const [authError, setAuthError] = useState<string | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
   const [configReadOnly, setConfigReadOnly] = useState(false);
@@ -74,7 +78,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
         let adminSlot: number | null = null;
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean } = {};
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[] } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
           adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
@@ -97,6 +101,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         }
 
         if (data.authenticated) {
+          setPermissions(data.permissions);
           takeSsoAttempt();
           setAuthenticated(true);
           return;
@@ -109,6 +114,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           const login = await signInAsStalwartAdmin(adminSlot);
           if (cancelled) return;
           if (login.ok) {
+            setPermissions(login.permissions);
             takeSsoAttempt();
             setAuthenticated(true);
             return;
@@ -158,6 +164,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   // Don't gate the login page
   if (pathname === '/admin/login') {
     return <>{children}<AdminToasts /></>;
+  }
+
+  if (authenticated && permissions) {
+    return <><AdminToasts /><DelegatedConsole permissions={permissions} onLogout={handleLogout} /></>;
   }
 
   return (

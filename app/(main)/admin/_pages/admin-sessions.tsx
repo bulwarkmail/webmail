@@ -14,7 +14,7 @@ interface Page {
   total: number;
 }
 
-export function AdminSessions() {
+export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}) {
   const t = useTranslations();
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -85,8 +85,8 @@ export function AdminSessions() {
       </div>
       {page?.sessions.map(row => (
         <label key={row.id} className="flex items-start gap-3 border-b py-3 text-sm [overflow-wrap:anywhere]">
-          <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || row.current}
-            onChange={event => setSelection(event.target.checked ? [...selection, row.id] : selection.filter(id => id !== row.id))} />
+          {canRevoke && <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || row.current}
+            onChange={event => setSelection(event.target.checked ? [...selection, row.id] : selection.filter(id => id !== row.id))} />}
           <span>
             {label(row)} {row.current && <strong>({t('admin.sessions.current')})</strong>}
             <span className="block text-muted-foreground">
@@ -97,9 +97,9 @@ export function AdminSessions() {
         </label>
       ))}
       <div className="flex flex-wrap gap-2 pt-3">
-        <Button size="sm" disabled={busy || !selection.length} onClick={() => setConfirm(true)}>
+        {canRevoke && <Button size="sm" disabled={busy || !selection.length} onClick={() => setConfirm(true)}>
           {t('admin.shell.sign_out')} ({selection.length})
-        </Button>
+        </Button>}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset)}>{t('common.refresh')}</Button>
         {offset > 0 && <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset - 50)}>{t('calendar.nav_prev')}</Button>}
         {page && offset + 50 < page.total && <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset + 50)}>{t('calendar.nav_next')}</Button>}

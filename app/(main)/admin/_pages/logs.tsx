@@ -47,7 +47,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
   );
 }
 
-export function LogsPage() {
+export function LogsPage({ canExport = true }: { canExport?: boolean } = {}) {
   const nav = useAdminNavText();
   const setMessage = useAdminFeedback();
   const [filters, setFilters] = useState(emptyFilters);
@@ -174,7 +174,7 @@ export function LogsPage() {
             Clear filters
           </Button>
         )}
-        {(['csv', 'json'] as const).map(format => (
+        {canExport && (['csv', 'json'] as const).map(format => (
           <Button key={format} type="button" variant="outline" size="sm" onClick={() => download(format)}
             disabled={loading || invalidDates || exporting || !total}>
             Export {format.toUpperCase()}

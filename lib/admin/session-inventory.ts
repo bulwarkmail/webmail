@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { loadState, updateState } from './password';
+import { enabled, readAccess } from './delegation';
 import type { AdminSessionPayload, AdminSessionRecord, AdminStateData } from './types';
 
-export type SessionView = AdminSessionRecord & { id: string; current: boolean };
+export type SessionView = Omit<AdminSessionRecord, 'delegationVersion'> & { id: string; current: boolean };
 
 function publicId(sid: string) {
   return createHash('sha256').update('admin-inventory:').update(sid).digest('hex');
@@ -30,6 +31,7 @@ export async function recordSession(payload: AdminSessionPayload, ua: string) {
     if ((state.sessionGeneration ?? 0) !== payload.gen || state.revokedSessions?.[payload.sid] || payload.exp < now) return state;
     const rows = Object.fromEntries(live(state, now));
     rows[payload.sid] = {
+      delegationVersion: payload.delegation?.version,
       name: payload.name,
       via: payload.via ?? (payload.slot === undefined ? 'password' : 'unknown'),
       client: clientHint(ua),
@@ -44,9 +46,12 @@ export async function recordSession(payload: AdminSessionPayload, ua: string) {
 export async function listSessions(current: AdminSessionPayload, passwordEnabled: boolean): Promise<SessionView[]> {
   const state = await loadState();
   if (!state || current.gen !== (state.sessionGeneration ?? 0)) return [];
+  const version = enabled() ? (await readAccess()).version : null;
   return live(state, Math.floor(Date.now() / 1000))
     .filter(([, row]) => passwordEnabled || row.via !== 'password')
-    .map(([sid, row]) => ({ ...row, id: publicId(sid), current: sid === current.sid }))
+    .filter(([, row]) => !row.delegationVersion || row.delegationVersion === version)
+    .map(([sid, { name, client, via, started, active, expires }]) =>
+      ({ name, client, via, started, active, expires, id: publicId(sid), current: sid === current.sid }))
     .sort((a, b) => b.active - a.active || a.id.localeCompare(b.id));
 }
 

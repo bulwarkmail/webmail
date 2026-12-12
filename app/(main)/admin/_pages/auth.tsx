@@ -16,6 +16,7 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
+import { DelegationEditor } from './delegation-editor';
 import { ConfigTextItem, ConfigToggleItem, ConfigSelectItem, inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/utils';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
@@ -456,6 +457,7 @@ export function AuthPage() {
             onRevert={() => handleRevert('adminGroups')}
           />
           <ConfigTextItem label="Group claim" description="The claim of the provider's userinfo answer that lists a user's groups. A dot reaches into a nested claim, such as realm_access.roles for Keycloak's realm roles." configKey="adminGroupsClaim" value={currentValue('adminGroupsClaim') as string} source={config.adminGroupsClaim?.source} onChange={handleChange} onRevert={handleRevert} placeholder="groups" advanced />
+          <DelegationEditor automatic={currentValue('stalwartAdminAccess') === 'auto'} />
           <SettingItem label="Last admin sign-in">
             <span className="text-sm text-foreground">
               {lastLogin === undefined ? '-' : lastLogin ? new Date(lastLogin).toLocaleString() : 'Never'}

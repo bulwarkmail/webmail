@@ -61,7 +61,7 @@ async function download(request: NextRequest, filters: AuditFilters, format: 'js
 /** GET /api/admin/audit — a page of entries, or all matches as a bounded download. */
 export async function GET(request: NextRequest) {
   try {
-    const result = await requireAdminAuth(request);
+    const result = await requireAdminAuth(request, request.nextUrl.searchParams.has('format') ? 'audit.export' : 'audit.view');
     if ('error' in result) return result.error;
 
     const params = request.nextUrl.searchParams;

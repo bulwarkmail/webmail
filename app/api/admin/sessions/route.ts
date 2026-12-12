@@ -15,7 +15,7 @@ function unavailable(error: unknown) {
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAdminAuth(request);
+    const auth = await requireAdminAuth(request, 'sessions.view');
     if ('error' in auth) return auth.error;
     if (process.env.ADMIN_SESSION_INVENTORY !== 'true') return NextResponse.json({ enabled: false }, { headers });
     await configManager.ensureLoaded();
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAdminAuth(request);
+    const auth = await requireAdminAuth(request, 'sessions.delete');
     if ('error' in auth) return auth.error;
     if (process.env.ADMIN_SESSION_INVENTORY !== 'true') return new NextResponse(null, { status: 404 });
     const body = await request.json().catch(() => null);

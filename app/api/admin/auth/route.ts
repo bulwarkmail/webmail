@@ -17,6 +17,7 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { configuredServerUrls, isListedAdminAccount, readAdminAccounts } from '@/lib/admin/admin-accounts';
 import { matchAdminGroup, readAdminGroups, readAdminGroupsClaim } from '@/lib/admin/admin-groups';
 import { providerGroups } from '@/lib/admin/provider-groups';
+import { enabled as delegationEnabled, getDelegation, readAccess, type Delegation } from '@/lib/admin/delegation';
 import { isAdminPasswordLoginOn, isAdminSsoOffered } from '@/lib/admin/sign-in-options';
 import type { AdminSignInRoute } from '@/lib/admin/types';
 
@@ -122,6 +123,7 @@ function configuredServerUrl(): string {
  * mail server reported it (never the one the sign-in context claims).
  */
 interface StalwartAdmin {
+  delegation?: Delegation;
   via: AdminSignInRoute;
   name?: string;
   /** The admin group that let the account in, when one did. */
@@ -206,9 +208,19 @@ async function checkStalwartAdmin(
 
   // The provider is asked only about a credential the mail server accepted
   // and named: one it refused carries no names, and its token goes nowhere.
-  if (groups.length === 0 || !namedBy(facts)) return null;
-  const reported = await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')));
+  if (!namedBy(facts)) return null;
+  const delegated = superuserCounts && delegationEnabled() && !!facts.username;
+  const groupGrants = delegated && (await readAccess()).policy.assignments.some(a => a.kind === 'idp' && a.issuer === server);
+  const reported = groups.length || groupGrants
+    ? await providerGroups(creds, readAdminGroupsClaim(configManager.get<unknown>('adminGroupsClaim', '')))
+    : null;
   const group = reported ? matchAdminGroup(groups, reported) : undefined;
+  if (!group && delegated && facts.username) {
+    const delegation = await getDelegation({
+      issuer: server, account: facts.username, groups: [], providerGroups: reported ?? [],
+    }, Math.floor(Date.now() / 1000));
+    if (delegation) return { via: delegation.via, name: facts.username, delegation };
+  }
   if (!group) return null;
   logger.info('Stalwart admin check (group)', { username: facts.username, isAdmin: true });
   return { via: 'group', name: namedBy(facts), group };
@@ -354,7 +366,10 @@ export async function POST(request: NextRequest) {
 
       // Bound to the login that opened it: signing that login out of the
       // webmail ends it (#1718).
-      await setAdminSessionCookie(request, { slot: creds.slot, name: admin.name, via: admin.via });
+      await setAdminSessionCookie(request, {
+        slot: creds.slot, name: admin.name, via: admin.via,
+        ...(admin.delegation && { delegation: admin.delegation }),
+      });
       await setAdminDeviceCookie(request);
       await auditLog(
         'admin.login',
@@ -362,11 +377,12 @@ export async function POST(request: NextRequest) {
           method: 'stalwart',
           ...(admin.via === 'superuser' ? {} : { via: admin.via }),
           ...(admin.group ? { group: admin.group } : {}),
+          ...(admin.delegation && { delegated: true }),
         },
         ip,
         { via: admin.via, ...(admin.name ? { name: admin.name } : {}) },
       );
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions }) });
     }
 
     // Password-based admin authentication
@@ -438,7 +454,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const result = await requireAdminAuth(request);
+    const result = await requireAdminAuth(request, 'identity');
     if ('error' in result) {
       return NextResponse.json({
         enabled: adminEnabled,
@@ -456,6 +472,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: adminEnabled,
       authenticated: true,
+      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions }),
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
       passwordLogin,

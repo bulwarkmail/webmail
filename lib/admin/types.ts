@@ -29,6 +29,7 @@ export interface AdminStateData {
 }
 
 export interface AdminSessionRecord {
+  delegationVersion?: string;
   name?: string;
   via: AdminSignInRoute | 'password' | 'unknown';
   client: string;
@@ -38,6 +39,7 @@ export interface AdminSessionRecord {
 }
 
 export interface AdminSessionPayload {
+  delegation?: import('./delegation').Delegation;
   role: 'admin';
   iat: number;
   exp: number;

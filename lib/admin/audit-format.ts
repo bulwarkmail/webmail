@@ -31,6 +31,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login': 'Signed in',
   'admin.logout': 'Signed out',
   'admin.sessions_revoked': 'Administrator sessions ended',
+  'admin.delegation': 'Delegated administrator access changed',
   'admin.login_failed': 'Sign-in failed',
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',
@@ -92,6 +93,7 @@ export function formatAuditDetail(detail: Record<string, unknown> | null | undef
   }
   // A sign-in through a mail account: what let the account in.
   if (detail.method === 'stalwart') {
+    if (detail.delegated) return detail.via === 'group' ? 'Delegated group' : 'Delegated account';
     if (detail.via === 'group') return shorten(`Admin group ${show(detail.group)}`);
     return detail.via === 'account_list' ? 'Admin account' : 'Stalwart admin';
   }

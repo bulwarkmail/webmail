@@ -40,7 +40,7 @@ describe('admin audit investigation', () => {
   it('authenticates before parsing or exporting', async () => {
     auth.mockResolvedValueOnce({ error: NextResponse.json({}, { status: 403 }) });
     expect((await get('format=json&from=invalid')).status).toBe(403);
-    expect(auth).toHaveBeenLastCalledWith(expect.any(NextRequest));
+    expect(auth).toHaveBeenLastCalledWith(expect.any(NextRequest), 'audit.export');
     expect((await readAuditLog()).total).toBe(1);
   });
 

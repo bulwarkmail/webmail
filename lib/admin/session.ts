@@ -12,6 +12,7 @@ import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } 
 import { configManager } from './config-manager';
 import { isAdminPasswordLoginOn } from './sign-in-options';
 import { recordSession } from './session-inventory';
+import { activeDelegation, type Delegation, type DelegatedPermission } from './delegation';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -26,6 +27,8 @@ const MIN_SECRET_LENGTH = 32;
  * settings file holding {"role":"admin",...} would open the dashboard.
  */
 const ADMIN_SESSION_AAD = Buffer.from('bulwark-admin-session', 'utf8');
+// Replicas running older versions must never read a limited session as unrestricted.
+const DELEGATED_AAD = Buffer.from('bulwark-delegated-session-v1', 'utf8');
 
 function getKey(): Buffer {
   const secret = getSessionSecret();
@@ -78,6 +81,7 @@ function openToken(token: string, aad: Buffer): unknown {
 
 /** The mail login that opens an admin session without the admin password. */
 export interface AdminSessionOpener {
+  delegation?: Delegation;
   /** Its cookie slot. */
   slot?: number;
   /** The account, as its mail server named it. */
@@ -98,14 +102,15 @@ export function createAdminSession(generation = 0, opener: AdminSessionOpener = 
   const payload: AdminSessionPayload = {
     role: 'admin',
     iat: now,
-    exp: now + getSessionTTL(),
+    exp: Math.min(now + getSessionTTL(), opener.delegation?.expires ?? Infinity),
+    ...(opener.delegation ? { delegation: opener.delegation } : {}),
     sid: randomBytes(16).toString('base64url'),
     gen: generation,
     ...(opener.slot === undefined ? {} : { slot: opener.slot }),
     ...(name ? { name } : {}),
     ...(opener.via ? { via: opener.via } : {}),
   };
-  return sealToken(payload, ADMIN_SESSION_AAD);
+  return sealToken(payload, opener.delegation ? DELEGATED_AAD : ADMIN_SESSION_AAD);
 }
 
 /**
@@ -125,7 +130,7 @@ export function adminActor(payload: AdminSessionPayload): AuditActor | undefined
 export async function currentAdminActor(): Promise<AuditActor | undefined> {
   try {
     const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
-    const payload = token ? verifyAdminSession(token) : null;
+    const payload = token ? decodeSession(token, true) : null;
     return payload ? adminActor(payload) : undefined;
   } catch {
     return undefined;
@@ -136,8 +141,20 @@ export async function currentAdminActor(): Promise<AuditActor | undefined> {
  * Verify and decode an admin session token. Returns null if invalid or expired.
  */
 export function verifyAdminSession(token: string): AdminSessionPayload | null {
+  return decodeSession(token, false);
+}
+
+function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
   try {
-    const payload = openToken(token, ADMIN_SESSION_AAD) as AdminSessionPayload;
+    let payload: AdminSessionPayload;
+    try {
+      payload = openToken(token, ADMIN_SESSION_AAD) as AdminSessionPayload;
+      if (payload?.delegation) return null;
+    } catch {
+      if (!includeDelegates) return null;
+      payload = openToken(token, DELEGATED_AAD) as AdminSessionPayload;
+      if (!payload?.delegation || payload.slot === undefined) return null;
+    }
 
     if (!payload || payload.role !== 'admin') return null;
     // Every token this version issues has both; ADMIN_SESSION_AAD already
@@ -161,9 +178,10 @@ export function verifyAdminSession(token: string): AdminSessionPayload | null {
  * store throws StoreUnavailableError. A session the admin password opened
  * also ends when that password is turned off (`adminPasswordLogin`).
  */
-export async function verifyCurrentAdminSession(token: string): Promise<AdminSessionPayload | null> {
-  const payload = verifyAdminSession(token);
+export async function verifyCurrentAdminSession(token: string, includeDelegates = false): Promise<AdminSessionPayload | null> {
+  const payload = decodeSession(token, includeDelegates);
   if (!payload) return null;
+  if (payload.delegation && !(await activeDelegation(payload.delegation))) return null;
   // Together, so a shared store is read once.
   const [generation, revoked] = await Promise.all([getAdminSessionGeneration(), isAdminSessionRevoked(payload.sid)]);
   if (payload.gen !== generation) return null;
@@ -189,7 +207,7 @@ export { isSameOriginRequest };
  * Also rejects cross-origin state-changing requests with 403 to prevent CSRF
  * against cookie-authenticated admin actions.
  */
-export async function requireAdminAuth(request: Request): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
+export async function requireAdminAuth(request: Request, permission?: DelegatedPermission | 'identity'): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
   if (!isSameOriginRequest(request)) {
     return { error: NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 }) };
   }
@@ -203,7 +221,10 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
 
   let payload: AdminSessionPayload | null;
   try {
-    payload = await verifyCurrentAdminSession(token);
+    payload = await verifyCurrentAdminSession(token, true);
+    if (payload?.delegation && permission !== 'identity' && (!permission || !payload.delegation.permissions.includes(permission))) {
+      return { error: NextResponse.json({ error: 'Permission denied' }, { status: 403 }) };
+    }
     if (payload && process.env.ADMIN_SESSION_INVENTORY === 'true') {
       await recordSession(payload, request.headers.get('user-agent') ?? '');
     }
@@ -241,7 +262,7 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
 export async function setAdminSessionCookie(request?: Request, opener: AdminSessionOpener = {}): Promise<void> {
   const token = createAdminSession(await getAdminSessionGeneration(), opener);
   if (process.env.ADMIN_SESSION_INVENTORY === 'true') {
-    const payload = verifyAdminSession(token);
+    const payload = decodeSession(token, true);
     if (!payload) throw new Error('Unable to register administrator session');
     await recordSession(payload, request?.headers.get('user-agent') ?? '');
   }
@@ -337,12 +358,12 @@ export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<
 async function endAdminSession(applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
-  const payload = verifyAdminSession(token);
+  const payload = decodeSession(token, true);
   if (payload && !applies(payload)) return false;
   cookieStore.delete(ADMIN_SESSION_COOKIE);
   if (!payload) return false;
   try {
-    if (!(await verifyCurrentAdminSession(token))) return false;
+    if (!(await verifyCurrentAdminSession(token, true))) return false;
   } catch (error) {
     // Can't tell whether it was signed out before: sign it out (again) below.
     if (!isStoreUnavailable(error)) throw error;

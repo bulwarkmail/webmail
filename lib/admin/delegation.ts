@@ -1,0 +1,74 @@
+import { adminConfigDocs } from './admin-store';
+import { builtinRoles, effectiveGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
+import { normalizeUrl } from './jmap-servers';
+
+export const ACCESS_FILE = 'delegation.json';
+export const delegatedPermissions = ['audit.view', 'audit.export', 'sessions.view', 'sessions.delete'] as const;
+export type DelegatedPermission = typeof delegatedPermissions[number];
+export interface Delegation {
+  version: string;
+  permissions: DelegatedPermission[];
+  expires: number;
+  via: 'group' | 'account_list';
+}
+
+export function enabled() {
+  return process.env.ADMIN_DELEGATION === 'true';
+}
+
+export async function readAccess() {
+  const doc = await adminConfigDocs().get(ACCESS_FILE);
+  const policy: AccessPolicy = doc ? JSON.parse(doc.data.toString()) : { roles: [], assignments: [] };
+  return { policy, version: doc?.version ?? null };
+}
+
+export async function getDelegation(identity: AdminIdentity, now: number): Promise<Delegation | undefined> {
+  const { policy, version } = await readAccess();
+  if (!version) return;
+  const grants = effectiveGrants(policy, identity, now);
+  const permissions = delegatedPermissions.filter(permission =>
+    (!permission.startsWith('sessions.') || process.env.ADMIN_SESSION_INVENTORY === 'true') &&
+    allowed(policy, grants, permission, {}));
+  if (!permissions.some(permission => permission.endsWith('.view'))) return;
+  // Refresh group membership at the next sign-in. Never retain a grant beyond
+  // its own deadline, even when another assignment has no end date.
+  const expires = grants.reduce((end, grant) => Math.min(end, grant.expires ?? end), now + 300);
+  return { version, permissions, expires, via: grants.some(a => a.kind === 'idp') ? 'group' : 'account_list' };
+}
+
+export async function activeDelegation(grant: Delegation) {
+  if (!enabled() || grant.expires <= Math.floor(Date.now() / 1000)) return false;
+  return grant.version === (await readAccess()).version;
+}
+
+export function validateAccess(input: unknown, servers: string[]): AccessPolicy | null {
+  if (!input || typeof input !== 'object') return null;
+  const { roles, assignments } = input as AccessPolicy;
+  if (!Array.isArray(roles) || roles.length > 100 || !Array.isArray(assignments) || assignments.length > 1000) return null;
+  const names = new Set(['auditor', 'security', 'helpdesk']);
+  const permissions: readonly Permission[] = delegatedPermissions;
+  for (const role of roles) {
+    if (!role || typeof role.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(role.id) ||
+        Object.hasOwn(builtinRoles, role.id) || names.has(role.id) || typeof role.name !== 'string' || !role.name.trim() || role.name.length > 100 ||
+        !Array.isArray(role.permissions) || !role.permissions.length || role.permissions.length > permissions.length ||
+        role.permissions.some(p => !permissions.includes(p)) ||
+        (role.permissions.includes('sessions.delete') && !role.permissions.includes('sessions.view')) ||
+        (role.permissions.includes('audit.export') && !role.permissions.includes('audit.view'))) return null;
+    names.add(role.id);
+  }
+  const ids = new Set<string>();
+  for (const item of assignments) {
+    if (!item || typeof item.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(item.id) || ids.has(item.id) ||
+        typeof item.issuer !== 'string' || !servers.some(server => server === item.issuer || normalizeUrl(server) === item.issuer) ||
+        typeof item.principal !== 'string' || !item.principal.trim() || item.principal.length > 256 ||
+        !['account', 'idp'].includes(item.kind) || !names.has(item.role) ||
+        !item.scope || typeof item.scope !== 'object' || Array.isArray(item.scope) || Object.keys(item.scope).length ||
+        (item.expires !== undefined && (!Number.isSafeInteger(item.expires) || item.expires <= 0))) return null;
+    ids.add(item.id);
+  }
+  return {
+    roles: roles.map(({ id, name, permissions }) => ({ id, name: name.trim(), permissions })),
+    assignments: assignments.map(({ id, issuer, principal, kind, role, expires }) =>
+      ({ id, issuer: normalizeUrl(issuer), principal: principal.trim(), kind, role, expires, scope: {} })),
+  };
+}
