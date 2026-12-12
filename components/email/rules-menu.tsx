@@ -127,8 +127,7 @@ function filterTree(nodes: MailboxNode[], targetIds: Set<string>): MailboxNode[]
   }, []);
 }
 
-// The Rules menu shows Junk with a plain folder icon, unlike the folder list.
-const mailboxIcon = (role?: string) => (role === "junk" ? Folder : standardRoleIcon(role) ?? Folder);
+const mailboxIcon = (role?: string) => standardRoleIcon(role) ?? Folder;
 
 function truncate(value: string, max = 36): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
