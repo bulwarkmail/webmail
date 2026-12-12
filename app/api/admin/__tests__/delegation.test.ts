@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, PUT } from '../v1/delegation/route';
 import { GET as audit } from '../v1/audit/route';
+import { GET as access } from '../v1/access/route';
 import { GET as sessions } from '../v1/sessions/route';
 import { createAdminSession, requireAdminAuth, verifyCurrentAdminSession } from '@/lib/admin/session';
 import { getDelegation } from '@/lib/admin/delegation';
@@ -53,6 +54,8 @@ afterEach(async () => {
 it.each(['local', 'shared'])('limits delegated sessions across permission changes in %s mode', async mode => {
   if (mode === 'shared') setStoreForTests(separateFakeStore(dir));
   const owner = token;
+  const inspect = () => access(new Request('https://webmail.example.org/api/admin/v1/access'));
+  expect(await (await inspect()).json()).toMatchObject({ fullAccess: true, permissions: ['*'] });
   const now = Math.floor(Date.now() / 1000);
   expect((await save(null, [grant], '?dryRun=1')).status).toBe(400);
   expect((await save(null, [grant], '?dryrun=true')).status).toBe(400);
@@ -67,6 +70,11 @@ it.each(['local', 'shared'])('limits delegated sessions across permission change
   expect(delegation?.permissions).toEqual(['audit.view']);
   token = createAdminSession(0, { name: 'Jo', slot: 1, via: 'group', delegation });
   const reader = token;
+  const current = await inspect();
+  expect(current.headers.get('cache-control')).toBe('no-store');
+  expect(await current.json()).toEqual({
+    fullAccess: false, permissions: ['audit.view'], scope: 'installation', expires: delegation!.expires,
+  });
   expect(await verifyCurrentAdminSession(token)).toBeNull();
   expect((await GET(new Request(url))).status).toBe(403);
   expect((await save(version, [])).status).toBe(403);
@@ -76,6 +84,7 @@ it.each(['local', 'shared'])('limits delegated sessions across permission change
   token = owner;
   expect((await save(version, [])).status).toBe(200);
   token = reader;
+  expect((await inspect()).status).toBe(401);
   expect(await requireAdminAuth(new Request(url), 'audit.view')).toHaveProperty('error.status', 401);
   token = owner;
   expect((await GET(new Request(url))).status).toBe(200);

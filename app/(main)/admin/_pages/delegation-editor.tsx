@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { labels } from './delegated-permissions';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -17,10 +18,6 @@ interface Access {
 }
 
 const endpoint = '/api/admin/v1/delegation';
-const labels: Partial<Record<Permission, string>> = {
-  'audit.view': 'View audit log', 'audit.export': 'Export audit log',
-  'sessions.view': 'View administrator sessions', 'sessions.delete': 'End administrator sessions',
-};
 const presets = [
   { id: 'auditor', name: 'Read-only auditor', permissions: ['audit.view'] },
   { id: 'helpdesk', name: 'Helpdesk administrator', permissions: ['sessions.view', 'sessions.delete'] },

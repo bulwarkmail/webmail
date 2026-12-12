@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { labels } from './delegated-permissions';
 import { Button } from '@/components/ui/button';
 import { AdminSessions } from './admin-sessions';
 import { LogsPage } from './logs';
@@ -14,6 +15,14 @@ export function DelegatedConsole({ permissions, onLogout }: { permissions: strin
           <h1 className="text-xl font-semibold">Bulwark</h1>
           <Button variant="outline" onClick={onLogout}>{t('admin.shell.sign_out')}</Button>
         </header>
+        <details className="rounded-md border border-border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Your permissions across this installation</summary>
+          <ul className="mt-2 list-inside list-disc">
+            {Object.entries(labels).filter(([key]) => permissions.includes(key)).map(([key, name]) => (
+              <li key={key}>{name}</li>
+            ))}
+          </ul>
+        </details>
         {permissions.includes('sessions.view') && <AdminSessions canRevoke={permissions.includes('sessions.delete')} />}
         {permissions.includes('audit.view') && <LogsPage canExport={permissions.includes('audit.export')} />}
       </div>
