@@ -75,6 +75,7 @@ async function handle(request: Request, write: boolean) {
     const item = current ? updateCase(current.item, account, input, time, randomUUID())
       : createCase(randomUUID(), input.title, account, issuer, time);
     if (!item) return failure('Invalid case operation. Check ownership, case status, custodians and dates.', 400);
+    await auditLog('case.change_requested', { caseId: item.id, operation: input.action }, ip, undefined, { requirePersistence: true });
     const written = await docs.put(prefix + item.id + '.json', JSON.stringify(item), { ifVersion: current?.version ?? null });
     if (!written.ok) return conflict();
     await auditLog('case.change', { caseId: item.id, operation: input.action }, ip);

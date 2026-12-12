@@ -33,6 +33,7 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
     if (method === 'save') {
       assertWritable('save retention preview');
       if (input.version !== null && typeof input.version !== 'string') return failure('Missing draft version');
+      await auditLog('retention.draft_requested', { count: rules.length }, getClientIP(request), undefined, { requirePersistence: true });
       const written = await docs.put(file, JSON.stringify(rules), { ifVersion: input.version });
       if (!written.ok) return failure('Draft changed. Reload before saving.', 409);
       await auditLog('retention.draft', { count: rules.length }, getClientIP(request));

@@ -43,6 +43,26 @@ it('requires a verified account and fails closed on unavailable storage', async 
   expect(await (await get()).json()).toEqual({ enabled: false });
 });
 
+it('transfers control to an existing member and ends the previous owner?s access', async () => {
+  const { item, version } = await (await post({ action: 'create', title: 'Transfer' })).json();
+  expect((await post({ action: 'transfer', version, value: 'Unknown' }, item.id)).status).toBe(400);
+  const added = await (await post({ action: 'member', version, value: 'Sam' }, item.id)).json();
+  expect((await post({ action: 'transfer', version: added.version, value: 'Sam' }, item.id)).status).toBe(200);
+  expect((await get(item.id)).status).toBe(404);
+  signIn('Sam');
+  expect((await (await get(item.id)).json()).item).toMatchObject({ owner: 'Sam', members: [] });
+});
+
+it('does not save a case if the audit log cannot record the request', async () => {
+  const store = separateFakeStore(dir);
+  const log = store.log.bind(store);
+  store.log = (name, options) => ({ ...log(name, options), append: async () => { throw new Error('offline'); } });
+  setStoreForTests(store);
+  expect((await post({ action: 'create', title: 'Private' })).status).toBeGreaterThanOrEqual(500);
+  store.log = log;
+  expect((await (await get()).json()).rows).toEqual([]);
+});
+
 it.each(['local', 'shared'])('isolates membership and records draft-only requests in %s mode', async mode => {
   if (mode === 'shared') setStoreForTests(separateFakeStore(dir));
   const created = await (await post({ action: 'create', title: 'Private inquiry' })).json();
@@ -67,6 +87,9 @@ it.each(['local', 'shared'])('isolates membership and records draft-only request
   signIn('Sam');
   expect((await get(id)).status).toBe(200);
   expect((await post({ version, action: 'close' }, id)).status).toBe(400);
+  for (const action of ['member', 'custodian', 'removeMember', 'transfer', 'request', 'withdraw']) {
+    expect((await post({ action, value: 'Sam', version }, id)).status).toBe(400);
+  }
   await change('note', 'Private note');
   signIn('Jo');
   expect((await post({ version: created.version, action: 'close' }, id)).status).toBe(409);
@@ -77,8 +100,8 @@ it.each(['local', 'shared'])('isolates membership and records draft-only request
   expect((await post({ version, action: 'activate' }, id)).status).toBe(400);
   expect((await post({ version, action: 'close' }, id)).status).toBe(400);
   await change('withdraw', draft.requests[0].id);
-  await change('removeMember', 'Sam');
   await change('close', '');
+  await change('removeMember', 'Sam');
   expect((await post({ version, action: 'note', value: 'extra' }, id)).status).toBe(400);
   signIn('Sam');
   expect((await get(id)).status).toBe(404);

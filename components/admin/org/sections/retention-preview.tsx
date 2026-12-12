@@ -7,10 +7,10 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { actions, parseRetentionRules, scopes, type previewRetention, type RetentionRule } from '@/lib/admin/retention-preview';
 
 const endpoint = '/api/admin/v1/retention';
-const names = { retain: 'Retain until', indefinite: 'Retain indefinitely', exclude: 'Exclude from deletion',
+const names = { retain: 'Retain until', indefinite: 'Retain indefinitely', exclude: 'Exclude from processing',
   review: 'Disposition review after', archive: 'Archive after', delete: 'Delete after' };
 const results = { retain: 'Keep until the retention period ends', indefinite: 'Keep indefinitely',
-  exclude: 'Exclude from deletion', review: 'Request disposition review', archive: 'Archive candidate',
+  exclude: 'Exclude from processing', review: 'Request disposition review', archive: 'Archive candidate',
   delete: 'Deletion candidate', held: 'Preserve under the supplied hold', unverified: 'Hold status unknown. Do not process.',
   none: 'No action due' };
 interface Draft {
@@ -75,7 +75,7 @@ export function RetentionPreview() {
   return (
     <details className="space-y-3 rounded-md border border-border p-3 text-sm">
       <summary className="cursor-pointer font-semibold">Retention preview</summary>
-      <p>These installation-wide drafts save separately. Bulwark evaluates supplied metadata only. It cannot verify legal holds, preserve items, archive or delete mail.</p>
+      <p>These installation-wide drafts save separately. Bulwark evaluates supplied metadata only. It cannot verify legal holds, preserve items, archive or delete mail. When both apply, archive takes precedence over deletion.</p>
       {alert}
       <fieldset disabled={busy || draft.readOnly} className="min-w-0 space-y-3">
         {!rules.length && <p>Add a rule to preview an item.</p>}
@@ -136,7 +136,7 @@ export function RetentionPreview() {
       {result && <div role="status" className="break-words">
         <strong>{results[result.outcome]}</strong>
         {result.rule && <p>Rule: {result.rule}</p>}
-        {result.conflict && <p>Conflicting actions: {result.applicable.join(', ')}</p>}
+        {result.conflict && <p>Conflicting rules: {result.applicable.join(', ')}</p>}
       </div>}
     </details>
   );

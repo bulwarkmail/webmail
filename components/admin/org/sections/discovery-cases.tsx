@@ -20,7 +20,7 @@ const endpoint = '/api/admin/v1/cases';
 const operationNames: Record<string, string> = {
   create: 'Opened case', note: 'Added note', member: 'Added member', custodian: 'Added custodian',
   removeMember: 'Removed member', removeCustodian: 'Removed custodian', request: 'Drafted request',
-  withdraw: 'Withdrew draft', close: 'Closed case',
+  transfer: 'Transferred ownership', withdraw: 'Withdrew draft', close: 'Closed case',
 };
 
 export function DiscoveryCases() {
@@ -60,6 +60,10 @@ export function DiscoveryCases() {
       if (!response.ok) {
         if (response.status === 403 || response.status === 404) setCurrent(undefined);
         throw new Error(data.error);
+      }
+      if (data.item.owner !== listing?.identity.account && !data.item.members.includes(listing?.identity.account)) {
+        reset();
+        return;
       }
       setCurrent(data);
       setScope('user');
@@ -113,7 +117,9 @@ export function DiscoveryCases() {
             {kind === 'member' && <p>Members need a full administrator sign-in on this server. They can read this case and add notes.</p>}
             {(kind === 'member' ? item.members : item.custodians).map(value => <div key={value} className="flex flex-wrap justify-between gap-2">
               {value}
-              {editable && owner && <Button type="button" size="sm" variant="outline"
+              {kind === 'member' && editable && owner && <Button type="button" size="sm" variant="outline"
+                onClick={() => setConfirmation({ action: 'transfer', value })}>Transfer ownership</Button>}
+              {!listing.readOnly && (editable || kind === 'member') && owner && <Button type="button" size="sm" variant="outline"
                 onClick={() => setConfirmation({ action: kind === 'member' ? 'removeMember' : 'removeCustodian', value })}>Remove {kind}</Button>}
             </div>)}
             {editable && owner && add(kind)}
@@ -152,8 +158,11 @@ export function DiscoveryCases() {
         </div>}
       </fieldset>
       <ConfirmDialog isOpen={!!confirmation} title={confirmation?.action === 'close' ? 'Close case?' :
+        confirmation?.action === 'transfer' ? 'Transfer ownership and leave this case?' :
         confirmation?.action === 'withdraw' ? 'Withdraw request draft?' : 'Remove from case?'}
-        message={confirmation?.action === 'close' ? 'Closing this case permanently makes its record read-only. Continue?' :
+        message={confirmation?.action === 'close' ? 'After closure you can only remove members. Continue?' :
+          confirmation?.action === 'transfer' ? 'You will lose access. The new owner will be ' + confirmation.value :
+          confirmation?.action === 'withdraw' ? 'Withdraw this draft for ' + (item?.requests.find(r => r.id === confirmation.value)?.target || 'all custodians') + '? External holds are unaffected.' :
           'Confirm this change to the case record. It does not change any server-side hold. ' + (confirmation?.value ?? '')}
         onClose={() => setConfirmation(undefined)} onConfirm={() => { if (confirmation) void load(item?.id, confirmation); }} />
     </details>

@@ -39,13 +39,14 @@ export function visibleCase(c: DiscoveryCase, actor: string, issuer: string) {
 
 /** Mutate a private copy only after the caller has checked the case boundary. */
 export function updateCase(c: DiscoveryCase, actor: string, change: Record<string, unknown>, time: string, requestId: string): DiscoveryCase | null {
-  if (c.closed || c.history.length >= 1000 || (actor !== c.owner && !c.members.includes(actor))) return null;
+  const removing = change.action === 'removeMember';
+  if ((c.closed && !removing) || c.history.length >= (removing ? 1100 : 1000) || (actor !== c.owner && !c.members.includes(actor))) return null;
   const { action, value } = change;
   if (action !== 'note' && actor !== c.owner) return null;
   // Reserve space to withdraw every outstanding request and close the record.
   const pending = c.requests.filter(r => r.state === 'draft').length;
-  if (action !== 'withdraw' && action !== 'close' &&
-      c.history.length + pending + (action === 'request' ? 3 : 2) > 1000) return null;
+  if (!removing && action !== 'withdraw' && action !== 'close' &&
+      c.history.length + pending + c.members.length + (action === 'request' || action === 'member' ? 3 : 2) > 1000) return null;
   const next = structuredClone(c);
   let detail = '';
   switch (action) {
@@ -69,6 +70,12 @@ export function updateCase(c: DiscoveryCase, actor: string, change: Record<strin
       detail = value;
       break;
     }
+    case 'transfer':
+      if (!valid(value, 256) || !next.members.includes(value)) return null;
+      next.members = next.members.filter(name => name !== value);
+      next.owner = value;
+      detail = value;
+      break;
     case 'note':
       if (!valid(value, 1000)) return null;
       detail = value.trim();

@@ -45,6 +45,13 @@ it('prioritizes holds and retention, detects conflicts and never infers clearanc
   expect(parseRetentionRules([...rules, rules[0]])).toBeNull();
 });
 
+it('prefers archive over deletion regardless of draft order', () => {
+  const policies = parseRetentionRules([rules[0], { ...rules[0], name: 'Move', action: 'archive' }])!;
+  for (const ordered of [policies, [...policies].reverse()]) {
+    expect(previewRetention(ordered, sample)).toMatchObject({ outcome: 'archive', conflict: true });
+  }
+});
+
 it('denies access before loading settings and rejects attempts to execute a draft', async () => {
   auth.mockResolvedValueOnce({ error: new Response(null, { status: 403 }) });
   expect((await GET(new Request(url))).status).toBe(403);

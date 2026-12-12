@@ -72,7 +72,8 @@ export function previewRetention(rules: RetentionRule[], item: RetentionSample) 
   const protection = applicable.find(r => r.action === 'indefinite') ??
     applicable.find(r => r.action === 'exclude') ??
     applicable.filter(r => r.action === 'retain').sort((a, b) => b.days - a.days)[0];
-  const winner = protection ?? applicable.find(r => r.action === 'review') ?? applicable[0];
+  const winner = protection ?? applicable.find(r => r.action === 'review') ??
+    applicable.find(r => r.action === 'archive') ?? applicable[0];
   const outcome: RetentionRule['action'] | 'held' | 'unverified' | 'none' = item.hold === 'active' ? 'held' :
     item.hold === 'unknown' && (winner?.action === 'delete' || winner?.action === 'archive')
       ? 'unverified' : winner?.action ?? 'none';
