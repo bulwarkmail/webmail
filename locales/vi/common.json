@@ -4993,6 +4993,7 @@
       "week_hint": "Tuần (w)",
       "day_hint": "Ngày (d)",
       "agenda_hint": "Lịch trình (a)",
+      "team": "Nhóm",
       "tasks": "Công việc",
       "tasks_hint": "Công việc (k)"
     },
@@ -5841,6 +5842,22 @@
     "unknown_note": "Bulwark chỉ thấy giờ bận trong các lịch được chia sẻ với bạn. Với những người này, nó không phân biệt được rảnh hay chưa chia sẻ.",
     "directory_off": "Bulwark không thể tra cứu người trên máy chủ này. Quản trị viên có thể bật truy vấn thư mục trong Stalwart.",
     "not_looked_up": "Không tra cứu được địa chỉ này"
+  },
+  "team_availability": {
+    "period": "Khoảng thời gian",
+    "people": "{count, plural, other {# người}}",
+    "add_people": "Thêm người hoặc nhóm liên hệ",
+    "empty_title": "Thêm nhóm của bạn",
+    "empty": "Xem nhanh ai vắng mặt vào ngày nào và khi nào nhiều người vắng cùng lúc.",
+    "person": "Người",
+    "free": "Có sẵn",
+    "partly": "Bận một phần",
+    "partly_tentative": "Tạm thời một phần",
+    "away": "Vắng mặt",
+    "away_tentative": "Có thể vắng mặt",
+    "tentative": "Tạm thời",
+    "away_count": "Số người vắng",
+    "away_rule": "Vắng mặt nghĩa là bận từ {start} đến {end}, khung giờ trong ngày của lịch bạn."
   },
   "scheduling_assistant": {
     "title": "Lịch rảnh",

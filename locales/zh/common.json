@@ -4981,6 +4981,7 @@
       "week_hint": "周 (w)",
       "day_hint": "天 (d)",
       "agenda_hint": "议程 (a)",
+      "team": "团队",
       "tasks": "任务",
       "tasks_hint": "任务 (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark 只能看到与你共享的日历中的忙碌时间。对这些人，它无法区分有空和未共享。",
     "directory_off": "Bulwark 无法在此服务器上查找用户。管理员可以在 Stalwart 中开启目录查询。",
     "not_looked_up": "无法查找此地址"
+  },
+  "team_availability": {
+    "period": "时间段",
+    "people": "{count, plural, other {# 人}}",
+    "add_people": "添加人员或联系人群组",
+    "empty_title": "添加你的团队",
+    "empty": "一眼看出谁在哪天不在，以及哪些天有多人同时不在。",
+    "person": "人员",
+    "free": "空闲",
+    "partly": "部分忙碌",
+    "partly_tentative": "部分暂定",
+    "away": "不在",
+    "away_tentative": "可能不在",
+    "tentative": "暂定",
+    "away_count": "不在人数",
+    "away_rule": "不在指你日历的每日时段 {start} 至 {end} 全部忙碌。"
   },
   "scheduling_assistant": {
     "title": "空闲情况",

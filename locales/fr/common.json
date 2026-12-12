@@ -4981,6 +4981,7 @@
       "week_hint": "Semaine (w)",
       "day_hint": "Jour (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Équipe",
       "tasks": "Tâches",
       "tasks_hint": "Tâches (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark ne voit les disponibilités que dans les calendriers partagés avec vous. Pour ces personnes, il ne peut pas distinguer « libre » de « non partagé ».",
     "directory_off": "Bulwark ne peut pas rechercher de personnes sur ce serveur. Votre administrateur peut activer les requêtes d’annuaire dans Stalwart.",
     "not_looked_up": "Adresse introuvable"
+  },
+  "team_availability": {
+    "period": "Période",
+    "people": "{count, plural, one {# personne} other {# personnes}}",
+    "add_people": "Ajouter des personnes ou un groupe de contacts",
+    "empty_title": "Ajoutez votre équipe",
+    "empty": "Voyez d’un coup d’œil qui est absent chaque jour et quand plusieurs personnes le sont en même temps.",
+    "person": "Personne",
+    "free": "Disponible",
+    "partly": "Occupé en partie",
+    "partly_tentative": "Provisoire en partie",
+    "away": "Absent",
+    "away_tentative": "Peut-être absent",
+    "tentative": "Provisoire",
+    "away_count": "Absents",
+    "away_rule": "Absent signifie occupé de {start} à {end}, les heures de journée de votre calendrier."
   },
   "scheduling_assistant": {
     "title": "Disponibilité",

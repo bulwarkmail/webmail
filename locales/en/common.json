@@ -4981,6 +4981,7 @@
       "week_hint": "Week (w)",
       "day_hint": "Day (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Tasks",
       "tasks_hint": "Tasks (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark only sees busy times in calendars shared with you. For these people it can’t tell free from not shared.",
     "directory_off": "Bulwark can’t look up people on this server. Your administrator can turn on directory queries in Stalwart.",
     "not_looked_up": "Couldn’t look up this address"
+  },
+  "team_availability": {
+    "period": "Period",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "add_people": "Add people or a contact group",
+    "empty_title": "Add your team",
+    "empty": "See at a glance who is away on which day, and when several people are away at once.",
+    "person": "Person",
+    "free": "Available",
+    "partly": "Partly busy",
+    "partly_tentative": "Partly tentative",
+    "away": "Away",
+    "away_tentative": "Maybe away",
+    "tentative": "Tentative",
+    "away_count": "People away",
+    "away_rule": "Away means busy from {start} to {end}, the day hours of your calendar."
   },
   "scheduling_assistant": {
     "title": "Availability",

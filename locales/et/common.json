@@ -4981,6 +4981,7 @@
       "week_hint": "Nädal (w)",
       "day_hint": "Päev (d)",
       "agenda_hint": "Päevakava (a)",
+      "team": "Meeskond",
       "tasks": "Ülesanded",
       "tasks_hint": "Ülesanded (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark näeb hõivatud aegu ainult sinuga jagatud kalendrites. Nende inimeste puhul ei saa ta eristada vaba ajast jagamata kalendrit.",
     "directory_off": "Bulwark ei saa selles serveris inimesi otsida. Administraator saab Stalwartis kataloogipäringud sisse lülitada.",
     "not_looked_up": "Seda aadressi ei leitud"
+  },
+  "team_availability": {
+    "period": "Periood",
+    "people": "{count, plural, one {# inimene} other {# inimest}}",
+    "add_people": "Lisage inimesi või kontaktirühm",
+    "empty_title": "Lisage oma meeskond",
+    "empty": "Näete ühe pilguga, kes on millisel päeval eemal ja millal on mitu inimest korraga ära.",
+    "person": "Inimene",
+    "free": "Saadaval",
+    "partly": "Osaliselt hõivatud",
+    "partly_tentative": "Osaliselt esialgne",
+    "away": "Eemal",
+    "away_tentative": "Võib-olla eemal",
+    "tentative": "Esialgne",
+    "away_count": "Eemal",
+    "away_rule": "Eemal tähendab hõivatud {start} kuni {end}, teie kalendri päevatundidel."
   },
   "scheduling_assistant": {
     "title": "Saadavus",

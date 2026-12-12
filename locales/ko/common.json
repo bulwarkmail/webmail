@@ -4981,6 +4981,7 @@
       "week_hint": "주간 (w)",
       "day_hint": "일간 (d)",
       "agenda_hint": "일정 목록 (a)",
+      "team": "팀",
       "tasks": "할 일",
       "tasks_hint": "할 일 (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark는 나와 공유된 캘린더의 바쁜 시간만 볼 수 있습니다. 이 사람들은 비어 있는지 공유하지 않은 것인지 구분할 수 없습니다.",
     "directory_off": "Bulwark가 이 서버에서 사람을 찾을 수 없습니다. 관리자가 Stalwart에서 디렉터리 조회를 켤 수 있습니다.",
     "not_looked_up": "이 주소를 찾을 수 없음"
+  },
+  "team_availability": {
+    "period": "기간",
+    "people": "{count, plural, other {#명}}",
+    "add_people": "사람 또는 연락처 그룹 추가",
+    "empty_title": "팀 추가",
+    "empty": "누가 어느 날 부재인지, 여러 사람이 동시에 부재인 날이 언제인지 한눈에 확인합니다.",
+    "person": "사람",
+    "free": "가능",
+    "partly": "일부 바쁨",
+    "partly_tentative": "일부 미정",
+    "away": "부재",
+    "away_tentative": "부재 가능",
+    "tentative": "미정",
+    "away_count": "부재 인원",
+    "away_rule": "부재는 캘린더의 하루 시간인 {start}부터 {end}까지 모두 바쁜 상태입니다."
   },
   "scheduling_assistant": {
     "title": "참석 가능 여부",

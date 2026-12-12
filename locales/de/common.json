@@ -4981,6 +4981,7 @@
       "week_hint": "Woche (w)",
       "day_hint": "Tag (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Aufgaben",
       "tasks_hint": "Aufgaben (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark sieht belegte Zeiten nur in Kalendern, die für Sie freigegeben sind. Bei diesen Personen kann es „frei“ nicht von „nicht freigegeben“ unterscheiden.",
     "directory_off": "Bulwark kann auf diesem Server keine Personen nachschlagen. Ihre Administration kann Verzeichnisabfragen in Stalwart einschalten.",
     "not_looked_up": "Adresse nicht gefunden"
+  },
+  "team_availability": {
+    "period": "Zeitraum",
+    "people": "{count, plural, one {# Person} other {# Personen}}",
+    "add_people": "Personen oder eine Kontaktgruppe hinzufügen",
+    "empty_title": "Team hinzufügen",
+    "empty": "Sehen Sie auf einen Blick, wer an welchem Tag abwesend ist und wann mehrere gleichzeitig fehlen.",
+    "person": "Person",
+    "free": "Verfügbar",
+    "partly": "Teilweise beschäftigt",
+    "partly_tentative": "Teilweise vorläufig",
+    "away": "Abwesend",
+    "away_tentative": "Vielleicht abwesend",
+    "tentative": "Vorläufig",
+    "away_count": "Abwesend",
+    "away_rule": "Abwesend heißt beschäftigt von {start} bis {end}, den Tagesstunden Ihres Kalenders."
   },
   "scheduling_assistant": {
     "title": "Verfügbarkeit",

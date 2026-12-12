@@ -4981,6 +4981,7 @@
       "week_hint": "Uke (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Oppgaver",
       "tasks_hint": "Oppgaver (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark ser bare opptatte tider i kalendere som er delt med deg. For disse personene kan den ikke skille ledig fra ikke delt.",
     "directory_off": "Bulwark kan ikke slå opp personer på denne serveren. Administratoren kan slå på katalogspørringer i Stalwart.",
     "not_looked_up": "Adressen kunne ikke slås opp"
+  },
+  "team_availability": {
+    "period": "Periode",
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "add_people": "Legg til personer eller en kontaktgruppe",
+    "empty_title": "Legg til teamet ditt",
+    "empty": "Se med ett blikk hvem som er borte hvilken dag, og når flere er borte samtidig.",
+    "person": "Person",
+    "free": "Ledig",
+    "partly": "Delvis opptatt",
+    "partly_tentative": "Delvis foreløpig",
+    "away": "Borte",
+    "away_tentative": "Kanskje borte",
+    "tentative": "Foreløpig",
+    "away_count": "Borte",
+    "away_rule": "Borte betyr opptatt fra {start} til {end}, dagtimene i kalenderen din."
   },
   "scheduling_assistant": {
     "title": "Tilgjengelighet",

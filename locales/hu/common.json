@@ -4981,6 +4981,7 @@
       "week_hint": "Hét (w)",
       "day_hint": "Nap (d)",
       "agenda_hint": "Napirend (a)",
+      "team": "Csapat",
       "tasks": "Feladatok",
       "tasks_hint": "Feladatok (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "A Bulwark csak az Önnel megosztott naptárakban látja a foglalt időket. Ezeknél a személyeknél nem tudja megkülönböztetni a szabadot a nem megosztottól.",
     "directory_off": "A Bulwark ezen a szerveren nem tud személyeket keresni. A rendszergazda a Stalwartban bekapcsolhatja a címtár-lekérdezéseket.",
     "not_looked_up": "A cím nem kereshető"
+  },
+  "team_availability": {
+    "period": "Időszak",
+    "people": "{count, plural, one {# személy} other {# személy}}",
+    "add_people": "Személyek vagy névjegycsoport hozzáadása",
+    "empty_title": "Adja hozzá a csapatát",
+    "empty": "Egy pillantással látja, ki melyik nap van távol, és mikor hiányoznak egyszerre többen.",
+    "person": "Személy",
+    "free": "Szabad",
+    "partly": "Részben foglalt",
+    "partly_tentative": "Részben feltételes",
+    "away": "Távol",
+    "away_tentative": "Talán távol",
+    "tentative": "Feltételes",
+    "away_count": "Távol",
+    "away_rule": "Távol azt jelenti: foglalt {start} és {end} között, a naptára napi óráiban."
   },
   "scheduling_assistant": {
     "title": "Elérhetőség",

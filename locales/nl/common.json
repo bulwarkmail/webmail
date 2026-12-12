@@ -4981,6 +4981,7 @@
       "week_hint": "Week (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Team",
       "tasks": "Taken",
       "tasks_hint": "Taken (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark ziet bezette tijden alleen in agenda’s die met je zijn gedeeld. Bij deze mensen kan het vrij niet onderscheiden van niet gedeeld.",
     "directory_off": "Bulwark kan op deze server geen mensen opzoeken. Je beheerder kan directoryquery’s aanzetten in Stalwart.",
     "not_looked_up": "Dit adres kon niet worden opgezocht"
+  },
+  "team_availability": {
+    "period": "Periode",
+    "people": "{count, plural, one {# persoon} other {# personen}}",
+    "add_people": "Voeg personen of een contactgroep toe",
+    "empty_title": "Voeg je team toe",
+    "empty": "Zie in één oogopslag wie op welke dag afwezig is en wanneer meerdere mensen tegelijk weg zijn.",
+    "person": "Persoon",
+    "free": "Beschikbaar",
+    "partly": "Deels bezet",
+    "partly_tentative": "Deels voorlopig",
+    "away": "Afwezig",
+    "away_tentative": "Misschien afwezig",
+    "tentative": "Voorlopig",
+    "away_count": "Afwezig",
+    "away_rule": "Afwezig betekent bezet van {start} tot {end}, de daguren van je agenda."
   },
   "scheduling_assistant": {
     "title": "Beschikbaarheid",

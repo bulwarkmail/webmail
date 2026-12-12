@@ -4981,6 +4981,7 @@
       "week_hint": "Týždeň (w)",
       "day_hint": "Deň (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Tím",
       "tasks": "Úlohy",
       "tasks_hint": "Úlohy (k)"
     },
@@ -5829,6 +5830,22 @@
     "unknown_note": "Bulwark vidí obsadené časy len v kalendároch, ktoré s vami niekto zdieľa. Pri týchto ľuďoch nerozlíši voľno od nezdieľaného kalendára.",
     "directory_off": "Bulwark na tomto serveri nemôže vyhľadávať ľudí. Správca môže v Stalwarte zapnúť dopyty do adresára.",
     "not_looked_up": "Adresu sa nepodarilo vyhľadať"
+  },
+  "team_availability": {
+    "period": "Obdobie",
+    "people": "{count, plural, one {# osoba} few {# osoby} many {# osoby} other {# osôb}}",
+    "add_people": "Pridajte osoby alebo skupinu kontaktov",
+    "empty_title": "Pridajte svoj tím",
+    "empty": "Na prvý pohľad uvidíte, kto je ktorý deň preč a kedy chýba viac ľudí naraz.",
+    "person": "Osoba",
+    "free": "Voľný",
+    "partly": "Čiastočne zaneprázdnený",
+    "partly_tentative": "Čiastočne predbežne",
+    "away": "Neprítomný",
+    "away_tentative": "Možno neprítomný",
+    "tentative": "Predbežne",
+    "away_count": "Neprítomní",
+    "away_rule": "Neprítomný znamená zaneprázdnený od {start} do {end}, v denných hodinách vášho kalendára."
   },
   "scheduling_assistant": {
     "title": "Dostupnosť",

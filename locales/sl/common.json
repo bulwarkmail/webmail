@@ -4995,6 +4995,7 @@
       "week_hint": "Teden (w)",
       "day_hint": "Dan (d)",
       "agenda_hint": "Dnevni red (a)",
+      "team": "Ekipa",
       "tasks": "Opravila",
       "tasks_hint": "Opravila (k)"
     },
@@ -5843,6 +5844,22 @@
     "unknown_note": "Bulwark vidi zasedene termine samo v koledarjih, ki so deljeni z vami. Pri teh osebah ne more ločiti prostega od nedeljenega.",
     "directory_off": "Bulwark na tem strežniku ne more iskati oseb. Skrbnik lahko v Stalwartu vklopi poizvedbe po imeniku.",
     "not_looked_up": "Tega naslova ni bilo mogoče poiskati"
+  },
+  "team_availability": {
+    "period": "Obdobje",
+    "people": "{count, plural, one {# oseba} two {# osebi} few {# osebe} other {# oseb}}",
+    "add_people": "Dodajte osebe ali skupino stikov",
+    "empty_title": "Dodajte svojo ekipo",
+    "empty": "Na prvi pogled vidite, kdo je kateri dan odsoten in kdaj manjka več ljudi hkrati.",
+    "person": "Oseba",
+    "free": "Na voljo",
+    "partly": "Delno zaseden",
+    "partly_tentative": "Delno pogojno",
+    "away": "Odsoten",
+    "away_tentative": "Morda odsoten",
+    "tentative": "Pogojno",
+    "away_count": "Odsotni",
+    "away_rule": "Odsoten pomeni zaseden od {start} do {end}, v dnevnih urah vašega koledarja."
   },
   "scheduling_assistant": {
     "title": "Razpoložljivost",

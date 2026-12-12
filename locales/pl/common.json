@@ -4981,6 +4981,7 @@
       "week_hint": "Tydzień (w)",
       "day_hint": "Dzień (d)",
       "agenda_hint": "Agenda (a)",
+      "team": "Zespół",
       "tasks": "Zadania",
       "tasks_hint": "Zadania (k)"
     },
@@ -6487,6 +6488,22 @@
     "unknown_note": "Bulwark widzi zajęte terminy tylko w kalendarzach udostępnionych Tobie. U tych osób nie odróżni wolnego czasu od braku udostępnienia.",
     "directory_off": "Bulwark nie może wyszukiwać osób na tym serwerze. Administrator może włączyć zapytania do katalogu w Stalwart.",
     "not_looked_up": "Nie udało się wyszukać adresu"
+  },
+  "team_availability": {
+    "period": "Okres",
+    "people": "{count, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}",
+    "add_people": "Dodaj osoby lub grupę kontaktów",
+    "empty_title": "Dodaj swój zespół",
+    "empty": "Zobacz od razu, kto którego dnia jest nieobecny i kiedy brakuje kilku osób naraz.",
+    "person": "Osoba",
+    "free": "Dostępny",
+    "partly": "Częściowo zajęty",
+    "partly_tentative": "Częściowo wstępnie",
+    "away": "Nieobecny",
+    "away_tentative": "Może nieobecny",
+    "tentative": "Wstępnie",
+    "away_count": "Nieobecni",
+    "away_rule": "Nieobecny oznacza zajęty od {start} do {end}, w godzinach dnia Twojego kalendarza."
   },
   "scheduling_assistant": {
     "title": "Dostępność",

@@ -30,6 +30,7 @@ import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
 import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
 import { CalendarDayView } from "@/components/calendar/calendar-day-view";
 import { CalendarAgendaView } from "@/components/calendar/calendar-agenda-view";
+import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
 import { TaskListView, filterTasksForList, defaultTaskList } from "@/components/calendar/task-list-view";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
@@ -319,9 +320,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const tasksPolicyEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarTasksEnabled'));
   const tasksAppOn = enableCalendarTasks && showTasksApp && tasksPolicyEnabled;
   const storedViewMode = isCalendarViewMode(viewMode) ? viewMode : "month";
+  // The Team view needs free/busy from the server (#1878).
+  const teamViewAvailable = !!client?.supportsAvailability?.() && !!client.getPrincipalsAvailability;
+  const teamRange = useCalendarStore((s) => s.teamRange);
   const normalizedViewMode: CalendarViewMode = tasksSurface
     ? "tasks"
-    : tasksAppOn && storedViewMode === "tasks" ? "month" : storedViewMode;
+    : (tasksAppOn && storedViewMode === "tasks") || (!teamViewAvailable && storedViewMode === "team") ? "month" : storedViewMode;
   // A view picked here: the calendar's views stay in the calendar, the task
   // list opens in the Tasks app while that has its own icon.
   const setViewMode = useCallback((mode: CalendarViewMode) => {
@@ -640,7 +644,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     () => ({ weekStartsOn, monthGridDays: (date) => monthGridDaysRef.current(date) }),
     [weekStartsOn],
   );
-  const scrollMode: ScrollViewMode | null = normalizedViewMode === "tasks" ? null : normalizedViewMode;
+  // Tasks and the Team view show no events.
+  const scrollMode: ScrollViewMode | null = normalizedViewMode === "tasks" || normalizedViewMode === "team" ? null : normalizedViewMode;
   const [focus, setFocus] = useState<CalendarFocus>(() => ({ date: selectedDate, nonce: 0 }));
   const [visibleDate, setVisibleDate] = useState<Date | null>(null);
   const [scrollWindowState, setScrollWindowState] = useState<ScrollWindowState>(
@@ -787,10 +792,11 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       case "day": next = subDays(base, 1); break;
       // A phone's agenda pages by the week of its strip.
       case "agenda": next = isMobile ? subWeeks(base, 1) : subMonths(base, 1); break;
+      case "team": next = teamRange === "month" ? subMonths(base, 1) : subWeeks(base, 1); break;
       case "tasks": return;
     }
     jumpTo(next);
-  }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile]);
+  }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile, teamRange]);
 
   const navigateNext = useCallback(() => {
     const base = visibleDate ?? selectedDate;
@@ -800,10 +806,11 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       case "week": next = addWeeks(base, 1); break;
       case "day": next = addDays(base, 1); break;
       case "agenda": next = isMobile ? addWeeks(base, 1) : addMonths(base, 1); break;
+      case "team": next = teamRange === "month" ? addMonths(base, 1) : addWeeks(base, 1); break;
       case "tasks": return;
     }
     jumpTo(next);
-  }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile]);
+  }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile, teamRange]);
 
   const goToToday = useCallback(() => {
     jumpTo(displayNow());
@@ -817,8 +824,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
 
   const handleTouchEnd = useCallback((e: ReactTouchEvent) => {
     if (!touchStartRef.current || !isMobile) return;
-    // Week and day views scroll sideways themselves, skip swipe navigation
-    if (normalizedViewMode === 'week' || normalizedViewMode === 'day') { touchStartRef.current = null; return; }
+    // Week, day and Team views scroll sideways themselves, skip swipe navigation
+    if (normalizedViewMode === 'week' || normalizedViewMode === 'day' || normalizedViewMode === 'team') { touchStartRef.current = null; return; }
     const touch = e.changedTouches[0];
     const dx = touch.clientX - touchStartRef.current.x;
     const dy = touch.clientY - touchStartRef.current.y;
@@ -2432,7 +2439,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const renderView = () => {
     // The calendars are loading: the view's grid in the skeleton's shapes,
     // where the real one is about to be drawn.
-    if (isLoading && calendars.length === 0) {
+    if (isLoading && calendars.length === 0 && normalizedViewMode !== "team") {
       if (tasksSurface) return <TasksListSkeleton label={t("status.loading_calendars")} text={tasksText} />;
       return <CalendarViewSkeleton view={normalizedViewMode} label={t("status.loading_calendars")} text={skeletonText} />;
     }
@@ -2561,6 +2568,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
               onPickDay={jumpTo}
             />
           );
+        case "team":
+          return <CalendarTeamView selectedDate={selectedDate} />;
         case "tasks": {
           const taskList = (
             <TaskListView
@@ -2646,7 +2655,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     : !printTarget && detailPinned && detailEvent
       ? { kind: "event", event: detailEvent }
       : { kind: "view" };
-  const printCopy = printing ? (
+  // The Team view has no print layout: the browser prints the page as it is.
+  const printCopy = printing && normalizedViewMode !== "team" ? (
     <CalendarPrint
       content={printContent}
       viewMode={normalizedViewMode}
@@ -2673,7 +2683,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const calendarToolbar = (
     <CalendarToolbar
       selectedDate={selectedDate}
-      visibleDate={visibleDate}
+      visibleDate={normalizedViewMode === "team" ? null : visibleDate}
       viewMode={normalizedViewMode}
       onPrev={() => { leaveSearch(); navigatePrev(); }}
       onNext={() => { leaveSearch(); navigateNext(); }}
@@ -2684,11 +2694,13 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
       onRefresh={() => { void refreshCalendar(); }}
-      onPrint={printOff ? undefined : () => { void requestPrint({ kind: "calendar-view" }); }}
+      onPrint={printOff || normalizedViewMode === "team" ? undefined : () => { void requestPrint({ kind: "calendar-view" }); }}
       isMobile={isMobile}
       onNavigateBack={isMobile && mobileReturnToMonth && normalizedViewMode === "day" ? navigateBackToMonth : undefined}
       // With Tasks as its own app the calendar offers its four views.
       enableCalendarTasks={enableCalendarTasks && !tasksAppOn}
+      showTeamView={teamViewAvailable}
+      teamRange={teamRange}
       title={tasksSurface ? appName : undefined}
       showViewSwitcher={!tasksSurface}
       actions={tasksSurface && !isMobile ? <PluginActions surface="task-list-actions" context={taskPluginContext} /> : undefined}
