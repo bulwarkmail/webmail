@@ -2023,6 +2023,7 @@
         "error_not_granted": "Les notifications n'ont pas été autorisées, les notifications push restent donc désactivées.",
         "error_verification_timeout": "Le serveur de messagerie n'a pas confirmé cet appareil à temps, les notifications push restent donc désactivées. Réessayez dans une minute.",
         "error_relay": "Le relais de notifications est injoignable pour le moment, les notifications push restent donc désactivées. Réessayez plus tard.",
+        "error_push_service": "Ce navigateur n'a pas pu joindre son service de notifications push, les notifications push restent donc désactivées. Dans Brave, activez \"Use Google services for push messaging\" dans Confidentialité et sécurité, puis redémarrez le navigateur. Sinon, vérifiez qu'un VPN, un pare-feu ou un bloqueur de contenu ne le bloque pas, ou utilisez un autre navigateur.",
         "error_teardown": "Les notifications push sont désactivées dans ce navigateur, mais le serveur de messagerie ou le relais n'a pas pu être joint. Des notifications peuvent encore arriver pendant quelques jours. Pour les arrêter plus tôt, activez les paramètres avancés une fois de nouveau en ligne et révoquez cet appareil sous Appareils enregistrés."
       }
     },

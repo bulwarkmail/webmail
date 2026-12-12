@@ -700,6 +700,13 @@ describe('what enabling and disabling say when they fail', () => {
     expect(webPushErrorKey(new Error('boom'))).toBeNull();
   });
 
+  it('tells the user when the browser cannot reach its own push service', () => {
+    expect(webPushErrorKey(new DOMException('Registration failed - push service error', 'AbortError'))).toBe('error_push_service');
+    expect(webPushErrorKey(new DOMException('Registration failed - push service not available', 'AbortError'))).toBe('error_push_service');
+    expect(webPushErrorKey(new DOMException('Error retrieving push subscription', 'AbortError'))).toBeNull();
+    expect(webPushErrorKey(new Error('Registration failed - push service error'))).toBeNull();
+  });
+
   it('says so when turning off could not reach the server, and still ends up off here', async () => {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     localStorage.setItem(SUB_KEY, 'push-mine');

@@ -2023,6 +2023,7 @@
         "error_not_granted": "Benachrichtigungen wurden nicht erlaubt, Push bleibt deshalb aus.",
         "error_verification_timeout": "Der Mailserver hat dieses Gerät nicht rechtzeitig bestätigt, Push bleibt deshalb aus. Versuchen Sie es in einer Minute erneut.",
         "error_relay": "Das Push-Relay ist gerade nicht erreichbar, Push bleibt deshalb aus. Versuchen Sie es später erneut.",
+        "error_push_service": "Dieser Browser konnte seinen Push-Dienst nicht erreichen, Push bleibt deshalb aus. Schalten Sie in Brave unter „Datenschutz und Sicherheit“ \"Use Google services for push messaging\" ein und starten Sie den Browser neu. Prüfen Sie sonst, ob ein VPN, eine Firewall oder ein Inhaltsblocker ihn blockiert, oder verwenden Sie einen anderen Browser.",
         "error_teardown": "Push ist in diesem Browser aus, aber der Mailserver oder das Relay waren nicht erreichbar. Benachrichtigungen können noch einige Tage ankommen. Um sie früher zu beenden, schalten Sie die erweiterten Einstellungen ein, sobald Sie wieder online sind, und widerrufen Sie dieses Gerät unter „Registrierte Geräte“."
       }
     },

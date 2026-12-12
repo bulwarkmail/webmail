@@ -2023,6 +2023,7 @@
         "error_not_granted": "Bildirimlere izin verilmedi, bu yüzden anlık bildirim kapalı kalıyor.",
         "error_verification_timeout": "Posta sunucusu bu cihazı zamanında onaylamadı, bu yüzden anlık bildirim kapalı kalıyor. Bir dakika sonra yeniden deneyin.",
         "error_relay": "Anlık bildirim aktarıcısına şu anda ulaşılamıyor, bu yüzden anlık bildirim kapalı kalıyor. Daha sonra yeniden deneyin.",
+        "error_push_service": "Bu tarayıcı kendi anlık bildirim hizmetine ulaşamadı, bu yüzden anlık bildirimler kapalı kalıyor. Brave'de Gizlilik ve güvenlik altında \"Use Google services for push messaging\" seçeneğini açın, ardından tarayıcıyı yeniden başlatın. Aksi halde bir VPN'in, güvenlik duvarının veya içerik engelleyicinin bunu engellemediğini kontrol edin ya da başka bir tarayıcı kullanın.",
         "error_teardown": "Anlık bildirim bu tarayıcıda kapatıldı, ancak posta sunucusuna veya aktarıcıya ulaşılamadı. Bildirimler birkaç gün daha gelebilir. Daha erken durdurmak için yeniden çevrimiçi olduğunuzda gelişmiş ayarları açın ve bu cihazı Kayıtlı cihazlar bölümünden iptal edin."
       }
     },

@@ -2023,6 +2023,7 @@
         "error_not_granted": "As notificações não foram permitidas, então as notificações push continuam desativadas.",
         "error_verification_timeout": "O servidor de e-mail não confirmou este dispositivo a tempo, então as notificações push continuam desativadas. Tente novamente em um minuto.",
         "error_relay": "Não é possível acessar o relay push no momento, então as notificações push continuam desativadas. Tente novamente mais tarde.",
+        "error_push_service": "Este navegador não conseguiu contactar o seu serviço de notificações push, por isso o push continua desativado. No Brave, ative \"Use Google services for push messaging\" em Privacidade e segurança e reinicie o navegador. Caso contrário, verifique se uma VPN, firewall ou bloqueador de conteúdo não o está a bloquear, ou use outro navegador.",
         "error_teardown": "As notificações push estão desativadas neste navegador, mas não foi possível acessar o servidor de e-mail ou o relay. As notificações podem continuar chegando por alguns dias. Para interrompê-las antes, ative as configurações avançadas quando estiver online novamente e revogue este dispositivo em Dispositivos registrados."
       }
     },

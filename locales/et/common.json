@@ -1990,6 +1990,7 @@
         "error_not_granted": "Teavitusi ei lubatud, seega jääb tõuketeavitus välja.",
         "error_verification_timeout": "E-posti server ei kinnitanud seda seadet õigel ajal, seega jääb tõuketeavitus välja. Proovi minuti pärast uuesti.",
         "error_relay": "Tõuketeavituste releed ei saa praegu kätte, seega jääb tõuketeavitus välja. Proovi hiljem uuesti.",
+        "error_push_service": "See brauser ei jõudnud oma tõuketeenuseni, seega jäävad tõuketeavitused välja. Lülitage Brave'is jaotises Privaatsus ja turvalisus sisse \"Use Google services for push messaging\" ning taaskäivitage brauser. Muul juhul kontrollige, et VPN, tulemüür ega sisublokeerija seda ei blokeeri, või kasutage teist brauserit.",
         "error_teardown": "Tõuketeavitus on selles brauseris väljas, kuid e-posti serverit või releed ei saadud kätte. Teavitusi võib veel mõne päeva tulla. Et need varem lõpetada, lülita võrku naastes sisse täpsemad seaded ja tühista see seade jaotises Registreeritud seadmed."
       },
       "push_all": {

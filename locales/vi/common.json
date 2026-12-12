@@ -2002,6 +2002,7 @@
         "error_not_granted": "Thông báo không được cho phép nên push vẫn tắt.",
         "error_verification_timeout": "Máy chủ thư không xác nhận thiết bị này kịp thời nên push vẫn tắt. Hãy thử lại sau một phút.",
         "error_relay": "Hiện không thể kết nối với relay push nên push vẫn tắt. Hãy thử lại sau.",
+        "error_push_service": "Trình duyệt này không kết nối được với dịch vụ đẩy của nó, vì vậy thông báo đẩy vẫn tắt. Trong Brave, hãy bật \"Use Google services for push messaging\" trong Quyền riêng tư và bảo mật rồi khởi động lại trình duyệt. Nếu không, hãy kiểm tra xem VPN, tường lửa hoặc trình chặn nội dung có đang chặn nó không, hoặc dùng trình duyệt khác.",
         "error_teardown": "Push đã tắt trong trình duyệt này nhưng không thể kết nối với máy chủ thư hoặc relay. Thông báo có thể tiếp tục đến trong vài ngày. Để dừng sớm hơn, khi có mạng trở lại hãy bật cài đặt nâng cao và thu hồi thiết bị này trong Thiết bị đã đăng ký."
       },
       "push_all": {
