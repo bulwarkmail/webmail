@@ -10,7 +10,7 @@ import { EventCard, eventFillClass, eventFillStyle } from "./event-card";
 import { CalendarTaskChip } from "./task-chip";
 import { QuickEventInput } from "./quick-event-input";
 import { AllHoursToggle, HiddenEventsIndicator } from "./display-hours-controls";
-import { formatSnapTime, getEventDayBounds, getPrimaryCalendarId, isTimedEventFullDayOnDate, layoutOverlappingEvents, pendingTimedMinutes, PENDING_LAYOUT_ID } from "@/lib/calendar-utils";
+import { formatSnapTime, getEventDayBounds, getPrimaryCalendarId, isTimedEventFullDayOnDate, layoutOverlappingEvents, pendingTimedMinutes, PENDING_LAYOUT_ID, timedEventHorizontalStyle } from "@/lib/calendar-utils";
 import { clipToDisplayHours, partitionByDisplayHours } from "@/lib/calendar-display-range";
 import { displayNow, isDisplayToday } from "@/lib/timezone";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
@@ -600,15 +600,13 @@ export function CalendarDayView({
                       const top = isResizing ? resizeVisual!.topPx : baseTop;
                       const height = isResizing ? resizeVisual!.heightPx : baseHeight;
                       const calId = getPrimaryCalendarId(ev);
-                      const leftPct = (column / totalColumns) * 100;
-                      const widthPct = (1 / totalColumns) * 100;
 
                       return (
                         <div
                           key={ev.id}
                           className="absolute z-10 group/event"
                           data-calendar-event
-                          style={{ top, height, insetInlineStart: `${leftPct}%`, width: `${widthPct}%`, paddingInline: 2 }}
+                          style={{ top, height, ...timedEventHorizontalStyle(column, totalColumns, colWidth), paddingInline: 2 }}
                         >
                           <EventCard
                             event={ev}
@@ -750,8 +748,7 @@ export function CalendarDayView({
                             style={{
                               top: ((clip.startMinutes - hours.startMinutes) / 60) * hourHeight,
                               height: Math.max(24, ((clip.endMinutes - clip.startMinutes) / 60) * hourHeight),
-                              insetInlineStart: `${(column / totalColumns) * 100}%`,
-                              width: `${(1 / totalColumns) * 100}%`,
+                              ...timedEventHorizontalStyle(column, totalColumns, colWidth),
                               paddingInline: 2,
                             }}
                           >
