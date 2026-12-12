@@ -165,7 +165,9 @@ describe('composer: classification label', () => {
     hooks.takeOver.mockResolvedValue(outcome);
     const onSend = renderComposer();
     await send();
-    await waitFor(() => expect(hooks.toastError).toHaveBeenCalledWith('encryption_required'));
+    await waitFor(() => expect(hooks.takeOver).toHaveBeenCalled());
+    if (outcome === 'aborted') expect(hooks.toastError).not.toHaveBeenCalled();
+    else expect(hooks.toastError).toHaveBeenCalledWith(outcome === 'failed' ? 'send_plugin_failed' : 'encryption_required');
     expect(onSend).not.toHaveBeenCalled();
   });
 

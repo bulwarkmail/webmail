@@ -33,6 +33,7 @@ interface Takeover {
   unlabelled?: boolean;
   extraHeader?: string;
   submitted?: boolean;
+  rejected?: boolean;
 }
 
 const takeovers = new Map<string, Takeover>();
@@ -68,6 +69,10 @@ export function beginLabelTakeover(
     lines: label ? labelHeaderLines(label, policy.extraHeader) : [],
   });
   return token;
+}
+
+export function rejectedEncryption(token: string | null): boolean {
+  return !!token && takeovers.get(token)?.rejected === true;
 }
 
 export function encryptedSubmissionCompleted(token: string | null): boolean {
@@ -115,7 +120,7 @@ export function headerEnd(bytes: Uint8Array): { end: number; eol: string } | nul
 
 /**
  * The raw message a plugin hands to sendRaw or submitRaw, with the label
- * the organisation's policy (of the active account, which sends it) asks
+ * the sending policy (the active account outside a takeover) asks
  * for. The same bytes while labels are off. Throws RawSendLabelError when
  * the send has to be refused.
  */
@@ -132,6 +137,7 @@ export function labelRawSend(bytes: Uint8Array, identityId: string, token?: stri
   const { lines } = delivery;
   if (delivery.requireEncryption) {
     if (!hasEncryptedEnvelope(head, bytes.subarray(block.end + block.eol.length * 2))) {
+      delivery.rejected = true;
       throw new RawSendLabelError('This classification requires S/MIME or OpenPGP encryption. Enable encryption in the composer.');
     }
     onValidated?.(() => { delivery.submitted = true; });

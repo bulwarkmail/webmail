@@ -3,7 +3,7 @@ import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { usePolicyStore } from '@/stores/policy-store';
-import { encryptedSubmissionCompleted, beginLabelTakeover, endLabelTakeover, labelRawSend, resetLabelTakeovers } from '../classification-raw';
+import { rejectedEncryption, encryptedSubmissionCompleted, beginLabelTakeover, endLabelTakeover, labelRawSend, resetLabelTakeovers } from '../classification-raw';
 
 // Labels on raw sends (api.jmap.sendRaw / submitRaw), the way S/MIME and PGP
 // plugins send after a takeover: the takeover's label goes into the outer
@@ -39,6 +39,7 @@ describe('a raw send during a takeover', () => {
     for (const type of ['text/plain', 'application/pkcs7-mime; smime-type=signed-data', 'application/pkcs7-mime; smime-type=enveloped-data']) {
       expect(() => labelRawSend(raw('Content-Type: ' + type), 'id-1')).toThrow(/encryption/);
     }
+    expect(rejectedEncryption(token)).toBe(true);
     const prefix = Buffer.from('3082010006092a864886f70d010703a0' + '00'.repeat(244), 'hex').toString('base64');
     const mime = new TextEncoder().encode('Content-Type: application/pkcs7-mime;\r\n smime-type=enveloped-data\r\nContent-Transfer-Encoding: base64\r\n\r\n' + prefix);
     let complete = () => {};

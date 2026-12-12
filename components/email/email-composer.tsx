@@ -151,7 +151,7 @@ import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignat
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { classifyOutgoing, isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
-import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted } from "@/lib/outgoing/classification-raw";
+import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from "@/lib/outgoing/classification-raw";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { beginComposeTakeover, endComposeTakeover } from "@/lib/outgoing/compose-takeover";
 import { cleanOutgoingKeywords } from "@/lib/outgoing/outgoing-keywords";
@@ -4926,20 +4926,24 @@ export function EmailComposer({
         requireTls: requireTls || undefined,
       });
       let encryptedSubmission = false;
+      let rejected = false;
       try {
         pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
-        if (sendLabel?.requireEncryption) encryptedSubmission = encryptedSubmissionCompleted(labelToken);
+        if (sendLabel?.requireEncryption) {
+          encryptedSubmission = encryptedSubmissionCompleted(labelToken);
+          rejected = rejectedEncryption(labelToken);
+        }
       } finally {
         endLabelTakeover(labelToken);
         endComposeTakeover(composeTakeover);
       }
       if (sendLabel?.requireEncryption) {
-        if (!encryptedSubmission) {
+        if (!encryptedSubmission && (rejected || !['failed', 'aborted'].includes(pluginOutcome))) {
           toast.error(tClassification('encryption_required'));
           return;
         }
         // An accepted submission must not be sent a second time.
-        pluginOutcome = 'handled';
+        if (encryptedSubmission) pluginOutcome = 'handled';
       }
       if (pluginOutcome === 'aborted') {
         // The plugin shows its own error, or the user cancelled its prompt.

@@ -57,45 +57,48 @@ export function parseRules(raw: unknown): ProtectionRule[] | undefined {
 }
 
 function hasPaymentCard(text: string) {
-  // Start at each digit group and check every complete 13–19 digit candidate.
-  // An order number next to a card must not consume the card's first group.
-  for (const match of text.matchAll(/(?<![0-9])[0-9]/g)) {
-    let digits = '';
-    for (let i = match.index; i < text.length && digits.length < 19; i++) {
-      if (text[i] === ' ' || text[i] === '-') {
-        if (!/[0-9]/.test(text[i + 1] ?? '')) break;
-        continue;
-      }
-      if (!/[0-9]/.test(text[i])) break;
-      digits += text[i];
-      if (digits.length < 13 || /[0-9]/.test(text[i + 1] ?? '') || /^(.)\1+$/.test(digits)) continue;
-      let sum = 0;
-      for (let j = 0; j < digits.length; j++) {
-        const n = Number(digits[j]) * ((digits.length - j) % 2 === 0 ? 2 : 1);
-        sum += n > 9 ? n - 9 : n;
-      }
-      if (sum % 10 === 0) return true;
+  // Look ahead at group boundaries so an adjacent order number cannot
+  // consume the card. Do not concatenate arbitrary invoice columns.
+  const cards = /(?<![A-Za-z0-9])(?=(\d{13,19}|\d{4}[ -]\d{6}[ -]\d{5}|\d{4}(?:[ -]\d{4}){3})(?!\d))/g;
+  const ibans = ibanRanges(text);
+  let iban: IteratorResult<[number, number]> | undefined;
+  for (const match of text.matchAll(cards)) {
+    const digits = match[1].replace(/\D/g, '');
+    if (/^(.)\1+$/.test(digits)) continue;
+    // A formatted IBAN may also contain four numeric groups of four.
+    iban ??= ibans.next();
+    while (!iban.done && iban.value[1] <= match.index) iban = ibans.next();
+    if (!iban.done && iban.value[0] <= match.index && match.index + match[1].length <= iban.value[1]) continue;
+    let sum = 0;
+    for (let j = 0; j < digits.length; j++) {
+      const n = Number(digits[j]) * ((digits.length - j) % 2 === 0 ? 2 : 1);
+      sum += n > 9 ? n - 9 : n;
     }
+    if (sum % 10 === 0) return true;
   }
   return false;
 }
 
-function hasIban(text: string) {
+function* ibanRanges(text: string): Generator<[number, number]> {
   for (const match of text.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/gi)) {
     // A following word can be part of the match. Check each group boundary.
     let candidate = '';
+    let end = match.index - 1;
     for (const part of match[0].toUpperCase().split(' ')) {
       candidate += part;
+      end += part.length + 1;
       if (candidate.length < 15) continue;
       let remainder = 0;
       for (const ch of candidate.slice(4) + candidate.slice(0, 4)) {
         const n = Number.parseInt(ch, 36);
         remainder = (remainder * (n >= 10 ? 100 : 10) + n) % 97;
       }
-      if (remainder === 1) return true;
+      if (remainder === 1) {
+        yield [match.index, end];
+        break;
+      }
     }
   }
-  return false;
 }
 
 export interface ProtectionInput {
@@ -116,7 +119,7 @@ export function evaluateProtection(rules: ProtectionRule[], input: ProtectionInp
     switch (rule.detector) {
       case 'any': return true;
       case 'payment-card': return card ??= hasPaymentCard(input.text);
-      case 'iban': return iban ??= hasIban(input.text);
+      case 'iban': return iban ??= !ibanRanges(input.text).next().done;
       case 'phrase': return !!rule.phrase && (folded ??= input.text.toLowerCase()).includes(rule.phrase.toLowerCase());
       case 'attachment': return input.files.some(file => file.size >= (rule.minimumBytes ?? 0) &&
         (!rule.extension || file.name.toLowerCase().endsWith('.' + rule.extension)));
