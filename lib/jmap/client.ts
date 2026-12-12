@@ -4000,7 +4000,7 @@ export class JMAPClient implements IJMAPClient {
   }
 
   private async parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
-    const { parseSpamScore, parseSpamLLM } = await import('@/lib/email-headers');
+    const { parseSpamScore, parseSpamLLM, parseSpamAI } = await import('@/lib/email-headers');
 
     let headersRecord: Record<string, string | string[]>;
     if (Array.isArray(email.headers)) {
@@ -4055,6 +4055,16 @@ export class JMAPClient implements IJMAPClient {
       const llmResult = parseSpamLLM(value as string);
       if (llmResult) {
         email.spamLLM = llmResult;
+      }
+    }
+
+    // Stalwart writes the AI verdict to X-Spam-AI since it replaced X-Spam-LLM.
+    const aiHeader = headersRecord['X-Spam-AI'];
+    if (aiHeader && !email.spamLLM) {
+      const value = Array.isArray(aiHeader) ? aiHeader[0] : aiHeader;
+      const aiResult = parseSpamAI(value as string);
+      if (aiResult) {
+        email.spamLLM = aiResult;
       }
     }
   }

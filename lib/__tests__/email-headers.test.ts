@@ -6,6 +6,8 @@ import {
   formatBytes,
   getSecurityStatus,
   parseSpamLLM,
+  parseSpamAI,
+  spamVerdictTone,
   extractListHeaders,
   isAuthenticationSpoofed,
   getSenderVerification,
@@ -287,6 +289,40 @@ describe('parseSpamLLM', () => {
   it('returns null for unrecognized format', () => {
     expect(parseSpamLLM('some random header')).toBeNull();
     expect(parseSpamLLM('')).toBeNull();
+  });
+});
+
+describe('parseSpamAI', () => {
+  it('reads the category of a folded header as the verdict', () => {
+    expect(parseSpamAI(' transactional; p=0.90; confidence=0.88; model=claude-haiku-4-5;\r\n\t tier=1')).toEqual({
+      verdict: 'Transactional',
+      explanation: '',
+    });
+  });
+
+  it('takes the reason as the explanation', () => {
+    expect(parseSpamAI('unsolicited_sales; p=0.71; confidence=0.25; model=m; tier=2; uncertain; tier1=legitimate/0.55; reason="Cold pitch,\r\n\t no prior contact"')).toEqual({
+      verdict: 'Unsolicited sales',
+      explanation: 'Cold pitch, no prior contact',
+    });
+  });
+
+  it('gives no verdict for a failed lookup or an unknown format', () => {
+    expect(parseSpamAI('error; tier=1; error="Request timed out"')).toBeNull();
+    expect(parseSpamAI('LEGITIMATE (a sentence)')).toBeNull();
+    expect(parseSpamAI('')).toBeNull();
+  });
+});
+
+describe('spamVerdictTone', () => {
+  it('colours both header formats', () => {
+    expect(spamVerdictTone('LEGITIMATE')).toBe('ok');
+    expect(spamVerdictTone('Newsletter')).toBe('ok');
+    expect(spamVerdictTone('SPAM')).toBe('spam');
+    expect(spamVerdictTone('Bulk spam')).toBe('spam');
+    expect(spamVerdictTone('Phishing')).toBe('spam');
+    expect(spamVerdictTone('SUSPICIOUS')).toBe('warning');
+    expect(spamVerdictTone('Unsolicited sales')).toBe('warning');
   });
 });
 
