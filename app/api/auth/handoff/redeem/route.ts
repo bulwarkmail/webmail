@@ -11,6 +11,7 @@ import type { BudgetRefund } from '@/lib/auth/verify-budget';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 // The mobile app's side of the browser sign-in hand-off. It POSTs the code
 // from its callback link with the PKCE verifier behind the challenge it sent
@@ -21,7 +22,9 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 // The code and verifier are the only credentials, so this route is
 // unauthenticated (the app has no webmail cookies). Every failure is a 400
 // and spends the code: invalid_code (never issued or already used),
-// expired_code, invalid_verifier; invalid_request for a malformed body.
+// expired_code, invalid_verifier; invalid_request for a malformed body. A
+// sign-in to a server that is only an extra account, parked before the
+// routes that park it refused one, is a 403 primary_sign_in_required.
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -57,6 +60,11 @@ export async function POST(request: NextRequest) {
     // The desktop app's sign-in has its own redeem, which writes cookies from these fields.
     if (result.bundle.flow === 'desktop-password' || result.bundle.flow === 'desktop-tokens') {
       return NextResponse.json({ error: 'invalid_code' }, { status: 400, headers: NO_STORE });
+    }
+
+    if (await phoneSignInRefused({ serverUrl: result.bundle.server_url })) {
+      logger.warn('Mobile hand-off redeem refused', { reason: 'extra_account_only' });
+      return primarySignInRequired();
     }
 
     await refund();

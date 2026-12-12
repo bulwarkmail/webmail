@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { openPhoneRefreshToken, sealPhoneRefreshToken, type SealedRefresh } from '@/lib/auth/pair-bundle';
-import { DEFAULT_CLIENT_ID, getClientSecret, getTokenEndpoint } from '@/lib/oauth/token-exchange';
+import { DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenEndpoint } from '@/lib/oauth/token-exchange';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
+import { phoneSignInRefused } from '@/lib/auth/extra-account';
 
 // Token endpoint for paired phones whose grant the phone cannot renew itself:
 // the client is confidential (its secret stays on this server), or the
@@ -16,6 +17,11 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 // Only refresh tokens this webmail sealed for a phone are accepted (see
 // lib/auth/pair-bundle.ts), so the route cannot be used to renew arbitrary
 // tokens with our client secret. No cookies are involved.
+//
+// A token for a server that is only an extra account isn't renewed: the
+// phone never gets one (lib/auth/extra-account.ts). The answer is the
+// invalid_grant of a dead grant, so the app signs that account out instead
+// of retrying.
 
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
@@ -38,6 +44,23 @@ async function stillTrusted(sealed: SealedRefresh): Promise<boolean> {
   return base !== sealed.tokenEndpoint && await isTrustedJmapServerUrl(base);
 }
 
+/**
+ * Whether the sealed token is for a server that is only an extra account:
+ * its server entry, the server of a structured-login endpoint (password
+ * grants), or for an OAuth grant without an entry the global server it
+ * signed in at.
+ */
+async function forExtraAccountOnly(sealed: SealedRefresh): Promise<boolean> {
+  const base = sealed.tokenEndpoint.replace(/\/auth\/token$/, '');
+  if (await phoneSignInRefused({ serverId: sealed.serverId, serverUrl: base !== sealed.tokenEndpoint ? base : null })) return true;
+  if (sealed.serverId) return false;
+  try {
+    return await phoneSignInRefused({ serverUrl: getRequiredConfig(null, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl });
+  } catch {
+    return false;
+  }
+}
+
 function oauthError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: NO_STORE });
 }
@@ -57,6 +80,11 @@ export async function POST(request: NextRequest) {
   }
   const sealed = openPhoneRefreshToken(params.get('refresh_token') ?? '');
   if (!sealed) {
+    return oauthError('invalid_grant', 400);
+  }
+
+  if (await forExtraAccountOnly(sealed)) {
+    logger.warn('Pair token proxy: refused a server kept for extra accounts');
     return oauthError('invalid_grant', 400);
   }
 

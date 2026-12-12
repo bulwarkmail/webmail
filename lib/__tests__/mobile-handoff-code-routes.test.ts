@@ -13,6 +13,10 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
 }));
 
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback: unknown) => fallback },
+}));
+
 import { HANDOFF_CONFIRM_TTL_MS, HANDOFF_TTL_MS, resetHandoffStoreForTests, stashHandoff } from '@/lib/auth/handoff-store';
 import { POST as createPOST } from '@/app/api/auth/handoff/create/route';
 import { POST as confirmPOST } from '@/app/api/auth/handoff/confirm/route';

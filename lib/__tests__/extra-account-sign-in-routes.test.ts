@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server';
 // takes: a password with a second factor, a provider's code, an SSO
 // callback, the web app's and the desktop app's hand-offs, and the sign-in
 // context. A context that only renews the slot's own sign-in needs none.
+// The phone never gets such a server (extra-account-phone-routes.test.ts).
 
 vi.mock('@/lib/auth/session-secret', () => ({
   getSessionSecret: () => 's'.repeat(64),
@@ -231,11 +232,11 @@ describe('POST /api/auth/sso/complete', () => {
     expect(jar.get(refreshTokenCookieName(1))).toBe('rt-new');
   });
 
-  it('hands a phone its sign-in without asking this browser', async () => {
-    pending('extern', { mobile_redirect_uri: 'bulwark://auth/callback', mobile_state: 'm' });
+  it('hands a phone a sign-in to the main server without asking this browser', async () => {
+    pending('main', { mobile_redirect_uri: 'bulwarkmobile://auth/callback', mobile_state: 'm' });
     const res = await complete();
     expect(res.status).toBe(200);
-    expect(res.body.server_url).toBe(PROXY);
+    expect(res.body.server_url).toBe(MAIN);
     expect(signInCookies()).toEqual([]);
   });
 });

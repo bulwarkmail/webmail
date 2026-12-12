@@ -5,6 +5,7 @@ import { isHandoffCodeChallenge, reserveHandoffCreate, stashHandoff } from '@/li
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 // Password sign-in hand-off to the mobile app, browser side. The login page
 // was opened by the app with a `mobile_code_challenge`; after the user signed
@@ -42,6 +43,12 @@ export async function POST(request: NextRequest) {
       || !boundedString(body?.password, 4096)
     ) {
       return NextResponse.json({ error: 'invalid_request' }, { status: 400, headers: NO_STORE });
+    }
+
+    // The phone never gets a server that is only an extra account
+    // (lib/auth/extra-account.ts).
+    if (await phoneSignInRefused({ serverUrl: body.server_url })) {
+      return primarySignInRequired();
     }
 
     if (!(await reserveHandoffCreate(loginClientAddress(request)))) {

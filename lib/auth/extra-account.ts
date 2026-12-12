@@ -7,8 +7,16 @@
  * (session, verify, totp-token-exchange), the provider routes (token, sso
  * complete) and the hand-offs that write this browser's cookies (web app,
  * desktop app). The sign-in context route lets an existing sign-in of the
- * slot renew without one. A phone's hand-off isn't a sign-in of this browser
- * and isn't checked here.
+ * slot renew without one.
+ *
+ * The phone app never gets such a server, with or without a primary sign-in
+ * here: the app has no extra accounts and would hold it alone, and this
+ * server can't see what else the phone is signed in to (phoneSignInRefused).
+ * Refused are the provider sign-in for the phone (sso start and complete),
+ * the password hand-off (handoff create and redeem), pairing and its step-up
+ * (pair create and redeem, sso start and reauth complete) and the renewals
+ * of a paired phone through the token proxy (pair token), which answers
+ * `invalid_grant` so the app signs the account out.
  *
  * With `LOGIN_GRANT_SECRET` set, the credential check Bulwark's server makes
  * for such a sign-in also carries a login grant in `X-Bulwark-Login-Grant`:
@@ -120,6 +128,22 @@ async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], sl
   return !!stamp && stamp.serverId === entry.id;
 }
 
+/** The refusal every route gives for a sign-in this server needs a primary sign-in for. */
+export function primarySignInRequired(): NextResponse {
+  return NextResponse.json({ error: 'primary_sign_in_required' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+}
+
+/**
+ * Whether a sign-in for the phone app to this server is refused: the server
+ * entry, named by id or by URL, is only an extra account.
+ */
+export async function phoneSignInRefused(target: { serverId?: string | null; serverUrl?: string | null }): Promise<boolean> {
+  await configManager.ensureLoaded();
+  const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  if (target.serverId && servers.find((s) => s.id === target.serverId)?.extraAccountOnly) return true;
+  return !!target.serverUrl && !!extraAccountOnlyServer(target.serverUrl, servers);
+}
+
 export type ExtraAccountCheck =
   | { ok: true; headers: Record<string, string> }
   | { ok: false; response: NextResponse };
@@ -146,10 +170,7 @@ export async function checkExtraAccountSignIn(
   }
   const primary = await primarySignIn(servers);
   if (!primary) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: 'primary_sign_in_required' }, { status: 403, headers: { 'Cache-Control': 'no-store' } }),
-    };
+    return { ok: false, response: primarySignInRequired() };
   }
   const secret = (configManager.get<string>('loginGrantSecret', '') || '').trim();
   if (!options.withGrant || !secret) return { ok: true, headers: {} };

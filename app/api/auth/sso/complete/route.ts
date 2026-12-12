@@ -20,7 +20,7 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
-import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { checkExtraAccountSignIn, phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 const SSO_PENDING_COOKIE = 'sso_pending';
 const SSO_PENDING_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
@@ -178,13 +178,18 @@ export async function POST(request: NextRequest) {
     // A sign-in of this browser to a server that is only an extra account
     // needs a sign-in to another server here (#1687). The hand-offs sign in
     // another client: the web app's and the desktop app's redeem check
-    // their own cookies, and a phone has none here.
+    // their own cookies, and the phone never gets such a server.
     if (!webApp && !isMobileFlow) {
       const extraAccount = await checkExtraAccountSignIn(getRequiredConfig(pendingServerId).serverUrl, '');
       if (!extraAccount.ok) {
         await forgetPending();
         return extraAccount.response;
       }
+    }
+    if (isMobileFlow && !desktopHandoffTarget(mobileRedirectUri)
+      && (await phoneSignInRefused({ serverId: pendingServerId, serverUrl: getRequiredConfig(pendingServerId).serverUrl }))) {
+      await forgetPending();
+      return primarySignInRequired();
     }
 
     // Exchange code for tokens

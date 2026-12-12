@@ -13,6 +13,10 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
 }));
 
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback: unknown) => fallback },
+}));
+
 import {
   CODE_TTL_MS,
   createPairingCode,
