@@ -787,6 +787,40 @@ export function parseSpamLLM(header: string): { verdict: string; explanation: st
 }
 
 /**
+ * Parse X-Spam-AI, the AI verdict header of current Stalwart releases, into the
+ * same verdict and explanation as X-Spam-LLM. Format:
+ * "phishing; p=0.93; confidence=0.88; model=qwen3-8b; tier=1", optionally with
+ * reason="..." at the end. The verdict is the category ("Unsolicited sales");
+ * the explanation is the reason, or empty. A failed lookup
+ * ('error; tier=1; error="..."') gives no verdict.
+ */
+export function parseSpamAI(header: string): { verdict: string; explanation: string } | null {
+  const parts = header.replace(/\r?\n/g, '').split(';').map((part) => part.trim());
+  const category = (parts[0] ?? '').toLowerCase();
+  if (!/^[\w.:/@+-]+$/.test(category) || category === 'error') return null;
+  const reason = parts.find((part) => /^reason=/i.test(part));
+  const words = category.replace(/_/g, ' ');
+  return {
+    verdict: words.charAt(0).toUpperCase() + words.slice(1),
+    explanation: reason ? reason.slice(7).replace(/^"|"$/g, '').replace(/\s+/g, ' ').trim() : '',
+  };
+}
+
+const AI_VERDICTS_OK = new Set(['LEGITIMATE', 'TRANSACTIONAL', 'NEWSLETTER']);
+const AI_VERDICTS_SPAM = new Set(['SPAM', 'PHISHING', 'MALWARE', 'BULK SPAM']);
+
+/**
+ * How to colour an AI verdict: X-Spam-LLM's LEGITIMATE / SPAM / SUSPICIOUS,
+ * and the default categories of X-Spam-AI. Anything else is a warning.
+ */
+export function spamVerdictTone(verdict: string): 'ok' | 'spam' | 'warning' {
+  const key = verdict.toUpperCase();
+  if (AI_VERDICTS_OK.has(key)) return 'ok';
+  if (AI_VERDICTS_SPAM.has(key)) return 'spam';
+  return 'warning';
+}
+
+/**
  * Extract list headers (List-Unsubscribe, List-Id, etc.)
  */
 interface ListHeaders {

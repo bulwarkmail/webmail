@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ContactCard, Email } from "@/lib/jmap/types";
 import type { EmailReadView } from "@/lib/plugin-types";
 import { cn, formatDateTime, formatFileSize } from "@/lib/utils";
-import { getSecurityStatus, getSenderVerification, isImportedMessage, type extractListHeaders } from "@/lib/email-headers";
+import { getSecurityStatus, getSenderVerification, isImportedMessage, spamVerdictTone, type extractListHeaders } from "@/lib/email-headers";
 import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
@@ -383,6 +383,7 @@ export function MessageDetailsPanel({
   const hasIdentifiers = !!(email.messageId || email.inReplyTo?.length || email.references?.length || email.threadId);
   const hasListInfo = !!(listHeaders?.listId || listHeaders?.listUnsubscribe || listHeaders?.listHelp || listHeaders?.listPost);
   const hasAuthSection = !!(auth?.spf || auth?.dkim || auth?.dmarc || auth?.iprev || email.spamScore !== undefined || email.spamLLM);
+  const spamLLMTone = email.spamLLM ? spamVerdictTone(email.spamLLM.verdict) : undefined;
 
   // Lets a plugin add rows under an existing category. The plugin's
   // own `shouldShow({ email, category })` decides which category it
@@ -535,19 +536,21 @@ export function MessageDetailsPanel({
             </ul>
             {email.spamLLM && (
               <div className="mt-2 flex items-start gap-2 text-sm" data-plugin-list-avoid="">
-                {email.spamLLM.verdict === 'LEGITIMATE' ? <ShieldCheck className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
-                 email.spamLLM.verdict === 'SPAM' ? <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-700 dark:text-red-400" /> :
+                {spamLLMTone === 'ok' ? <ShieldCheck className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700 dark:text-green-400" /> :
+                 spamLLMTone === 'spam' ? <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-700 dark:text-red-400" /> :
                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-700 dark:text-amber-400" />}
                 <div className="min-w-0">
                   <span className={cn(
                     "font-medium",
-                    email.spamLLM.verdict === 'LEGITIMATE' ? "text-green-700 dark:text-green-400" :
-                    email.spamLLM.verdict === 'SPAM' ? "text-red-700 dark:text-red-400" :
+                    spamLLMTone === 'ok' ? "text-green-700 dark:text-green-400" :
+                    spamLLMTone === 'spam' ? "text-red-700 dark:text-red-400" :
                     "text-amber-700 dark:text-amber-400",
                   )}>
                     {email.spamLLM.verdict}
                   </span>
-                  <span className="text-muted-foreground"> · {email.spamLLM.explanation}</span>
+                  {email.spamLLM.explanation && (
+                    <span className="text-muted-foreground"> · {email.spamLLM.explanation}</span>
+                  )}
                 </div>
               </div>
             )}
