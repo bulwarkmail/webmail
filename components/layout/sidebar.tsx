@@ -520,6 +520,9 @@ function SidebarRow({
       onTouchCancel={hasMenu ? longPress.onTouchCancel : undefined}
       data-testid="folder-row"
       data-mv-nav-row=""
+      // How deep the row sits in its tree (0 at the top), for themes: the indent
+      // itself is an inline padding, which a stylesheet cannot read.
+      data-depth={depth}
       data-folder-role={testRole ?? undefined}
       data-folder-name={testName ?? undefined}
       data-mailbox-id={testMailboxId ?? undefined}
