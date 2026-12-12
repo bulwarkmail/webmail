@@ -161,6 +161,7 @@ import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
 import { ComposerMailTips } from "./composer-mailtips";
+import { checkProtection } from "@/lib/outgoing/data-protection";
 import { findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, resolveReplyFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
@@ -4882,6 +4883,16 @@ export function EmailComposer({
       // subject, and its raw send gets the label's headers, matched by the
       // token it can pass back (lib/outgoing/classification-raw.ts).
       const takeoverLabelled = classifyOutgoing(labelPolicy, sendLabel, { subject });
+      const checkLocalPolicy = (addresses: typeof recipientsAtCheck, title: string, text: string) => checkProtection({
+        accountId: composingAccountId, senderEmail: currentIdentity?.email, label: sendLabel?.id,
+        recipients: [...addresses.to, ...addresses.cc, ...addresses.bcc],
+        subject: title, text, files: [...sentAttachments, ...inlineAttachments],
+      }, {
+        block: message => toast.error(message),
+        inform: message => toast.info(message),
+        confirm: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
+      });
+      if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
       const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
       const composeSendRequest = {
         labelToken: labelToken ?? undefined,
@@ -4990,6 +5001,9 @@ export function EmailComposer({
         }
         // Below whatever the plugins added (a footer), the `last` finalisers.
         const sealedOutgoing = lastStage(outgoing.htmlBody, outgoing.textBody);
+        if (recipientsChanged(recipientsAtCheck, outgoing) || outgoing.subject !== subject || sealedOutgoing.text !== sealed.text) {
+          if (!await checkLocalPolicy(outgoing, outgoing.subject, sealedOutgoing.text)) return;
+        }
         // The label after the plugins had their say, so none can drop it.
         const labelled = classifyOutgoing(labelPolicy, sendLabel, { subject: outgoing.subject, headers: outgoing.headers });
 

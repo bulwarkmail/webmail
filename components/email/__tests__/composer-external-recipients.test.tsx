@@ -141,8 +141,9 @@ vi.mock('@/stores/template-store', () => {
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
+const showError = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: () => {}, success: () => {} },
+  toast: { info: () => {}, error: showError, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({
@@ -307,6 +308,19 @@ describe('composer: confirm before sending outside the organisation', () => {
     expect(notice).not.toHaveTextContent('example.com');
     setExternalMail({ recipientWarning: false });
     await waitFor(() => expect(queryByTestId('composer-mailtips')).toBeNull());
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('blocks a matching external send even when ordinary recipient warnings are disabled', async () => {
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, organisation: {
+      ...DEFAULT_ORGANISATION_POLICY,
+      dataProtection: { rules: [{ id: 'outside', action: 'block', message: 'Remove the project name.',
+        detector: 'phrase', phrase: 'hello', externalOnly: true, exceptDomains: [] }] },
+    } } });
+    const onSend = vi.fn();
+    renderComposer(onSend);
+    clickSend();
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Remove the project name.'));
     expect(onSend).not.toHaveBeenCalled();
   });
 

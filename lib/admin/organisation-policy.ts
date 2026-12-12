@@ -12,6 +12,7 @@
 
 import type { EmailTemplate } from '@/lib/template-types';
 import { toAsciiDomain } from '@/lib/idn';
+import { parseRules, type ProtectionRule } from '@/lib/org/data-protection';
 
 /**
  * Details a user fills in once for the organisation signature.
@@ -83,6 +84,7 @@ export type PhishingReportFormat = (typeof PHISHING_REPORT_FORMATS)[number];
 export const MIN_FEED_REFRESH_MINUTES = 60;
 
 export interface OrganisationPolicy {
+  dataProtection: { rules: ProtectionRule[] };
   externalMail: {
     /** "External" chip on mail from senders outside the organisation domains. */
     senderLabel: boolean;
@@ -212,6 +214,7 @@ export interface OrganisationPolicy {
 }
 
 export const DEFAULT_ORGANISATION_POLICY: OrganisationPolicy = {
+  dataProtection: { rules: [] },
   externalMail: { senderLabel: false, recipientWarning: false, domains: [], trustContacts: true },
   signature: { html: '', text: '', fields: [] },
   disclaimer: { html: '', text: '' },
@@ -498,6 +501,8 @@ export function sanitizeOrganisationPartial(raw: unknown): DeepPartial<Organisat
   };
 
   const ext = section('externalMail');
+  const protection = section('dataProtection');
+  if (protection) assign('dataProtection', { rules: parseRules(protection.rules) });
   if (ext) assign('externalMail', {
     senderLabel: bool(ext.senderLabel),
     recipientWarning: bool(ext.recipientWarning),

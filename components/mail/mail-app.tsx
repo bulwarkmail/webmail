@@ -183,6 +183,7 @@ import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailb
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
+import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
 import { isPhishingMarked } from "@/lib/phishing-links";
@@ -5715,6 +5716,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
     // The label goes on last, as in the composer.
     const labelled = classifyOutgoing(quickLabel.policy, quickLabel.label, { subject: replySubject });
+    if (!await checkProtection({
+      senderEmail: headerFromEmail, label: quickLabel.label?.id, recipients,
+      subject: replySubject, text: finalBody, files: [],
+    }, {
+      block: message => toast.error(message),
+      inform: message => toast.info(message),
+      confirm: message => confirmDialog({
+        title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
+      }),
+    })) return false;
 
     // Send reply with just the body text
     const result = await sendEmail(

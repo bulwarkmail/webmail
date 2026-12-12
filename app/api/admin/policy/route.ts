@@ -12,6 +12,7 @@ import { scopesVisibleTo } from '@/lib/admin/policy-scopes';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { SnapshotTooLarge } from '@/lib/admin/policy-history';
+import { validProtectionLists } from '@/lib/org/data-protection';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 
@@ -176,6 +177,9 @@ export async function PUT(request: NextRequest) {
     }
 
     // Basic validation
+    if (!validProtectionLists(policy)) {
+      return NextResponse.json({ error: 'Invalid data protection rules' }, { status: 400 });
+    }
     if (policy.restrictions && typeof policy.restrictions !== 'object') {
       return NextResponse.json({ error: 'restrictions must be an object' }, { status: 400 });
     }
