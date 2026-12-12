@@ -24,6 +24,8 @@ const getTokenEndpoint = vi.fn();
 const buildOAuthParams = vi.fn();
 const getMetadata = vi.fn();
 const getRequiredConfig = vi.fn();
+// The sign-in routes read the server a code is for (lib/auth/extra-account.ts).
+getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
 const exchangeCodeForTokens = vi.fn();
 const defaultClientOptions = vi.fn(async (_serverId?: unknown) => ({ fallbackClientId: 'bulwark-webmail' }));
 vi.mock('@/lib/oauth/token-exchange', () => ({
@@ -39,6 +41,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
 let configValues: Record<string, unknown> = {};
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
+    ensureLoaded: async () => {},
     get: (key: string, fallback?: unknown) => (key in configValues ? configValues[key] : fallback),
   },
 }));
