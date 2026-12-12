@@ -53,3 +53,20 @@ it('is absent by default', () => {
   expect(container).toBeEmptyDOMElement();
   expect(lookup).not.toHaveBeenCalled();
 });
+
+it('finds available rooms beyond a busy first page', async () => {
+  const list = sanitizeResources([
+    ...Array.from({ length: 8 }, (_, index) => ({
+      ...rooms[1], id: 'busy-' + index, email: 'busy' + index + '@work.test',
+    })),
+    rooms[0],
+  ])!;
+  usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, resources: { list } } } });
+  render(<ResourceFinder {...props} />);
+  fireEvent.click(screen.getByText('resources.title'));
+  const box = await screen.findByRole('checkbox');
+  expect(screen.queryByText('Large')).toBeNull();
+  fireEvent.click(box);
+  expect(screen.getByText('Large')).toBeVisible();
+  expect(screen.queryByText('1–8 / 9')).toBeNull();
+});
