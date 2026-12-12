@@ -138,6 +138,19 @@ export async function switchAccount(page: Page, email: string): Promise<void> {
 }
 
 /**
+ * Pick "All accounts" in the account menu. It is offered once the unified
+ * mailbox spans accounts and more than one is signed in, and lists the merged
+ * folders (unified-inbox, ..., the cross views such as __cross_all__) in place
+ * of the active account's own. Picking an account in the menu goes back to
+ * its folders ({@link switchAccount}).
+ */
+export async function openAllAccounts(page: Page): Promise<void> {
+  await accountSwitcher(page).click();
+  await page.locator('[data-testid="all-accounts"]').click();
+  await page.locator('[data-testid="all-accounts-folders"]').waitFor({ state: 'visible', timeout: 30000 });
+}
+
+/**
  * Nudge the app to reconcile mailbox state immediately.
  *
  * The JMAP client refetches on `visibilitychange` (tab focus) via
