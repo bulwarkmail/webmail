@@ -146,6 +146,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
           <Button variant="outline" disabled={busy} onClick={() => run({action:"list"})}>Refresh</Button>
         </div>
         {data && data.polls.length >= 25 && <p>Delete a closed or cancelled poll to create another. Your limit is 25 polls.</p>}
+        {data && <p>Refresh your polls at least every 30 days to keep voting open. Changes to calendar access rules can also pause guest links until you refresh.</p>}
         {data?.polls.length === 0 && <p>No polls yet. Ask guests which times work for them.</p>}
         {data?.polls.map(poll => {
           const open = poll.status === "open" && poll.deadline > Date.now();

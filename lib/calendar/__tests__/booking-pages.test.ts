@@ -45,7 +45,7 @@ it.each(['local','shared'])('serializes competing requests across pages and rese
   const id = winner.value.id;
   resetLocalStoreForTests();
   expect(await call('view',{},keys[1-win])).toEqual({title:input.title,zone:'UTC',location:'Room 4',minutes:30,starts:[later]});
-  await expect(call('view',{id},keys[1-win])).rejects.toMatchObject({status:404});
+  await expect(call('view',{id},keys[1-win])).rejects.toMatchObject({status:410});
   await call('move',{start:later,id},key);
   await expect(call('approve',{page:key,id,start})).rejects.toMatchObject({status:409});
   await call('approve',{page:key,id,start:later});

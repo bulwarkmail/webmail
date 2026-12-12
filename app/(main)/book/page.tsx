@@ -27,7 +27,7 @@ export default function BookingPage() {
       if (!owner || !key) throw new Error();
       const response = await fetch(url, { method:"POST", credentials:"omit",
         headers:{"Content-Type":"application/json"}, body:JSON.stringify({owner,key,id,action,...fields}) });
-      if (response.status === 404 && id && action === "view") {
+      if (response.status === 410 && id && action === "view") {
         history.replaceState(null,"","#" + owner + "." + key);
         await request("view");
         setMessage("This request is no longer active. Use the original link or contact the organizer.");
@@ -35,7 +35,7 @@ export default function BookingPage() {
       }
       if (!response.ok) {
         setMessage(response.status === 429 ? "Request limit reached. Try again later." : response.status === 409 ? "This time or request has changed. Refresh to see the latest options." :
-          response.status === 400 ? "Check your email address and time." : "Page or request unavailable. Check your link.");
+          response.status === 400 ? "Check your email address and time." : "Page or request unavailable. Keep this link and ask the organizer to refresh their booking pages.");
         if (action === "view") setOffer(undefined);
         return;
       }

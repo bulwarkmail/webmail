@@ -39,9 +39,9 @@ export async function schedulingRequest(request: NextRequest, enabled: boolean, 
     ])).digest('hex');
     if ('key' in body || 'owner' in body) {
       if (typeof body.key !== 'string' || typeof body.owner !== 'string' || !/^[a-f0-9]{48}$/.test(body.key)) return fail(404);
-      if (namespace === 'booking-pages' && body.action === 'request') {
+      if (namespace === 'booking-pages' && (body.action === 'request' || body.action === 'move')) {
         const requests = await getStore().counters.reserve([
-          { key: 'booking-new:' + getClientIP(request), max: 5, windowMs: 3600000 },
+          { key: 'booking-' + body.action + ':' + getClientIP(request), max: body.action === 'request' ? 5 : 10, windowMs: 3600000 },
         ]);
         if (!requests.ok) return fail(429);
       }

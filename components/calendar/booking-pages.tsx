@@ -122,6 +122,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
           {data && data.pages.length < 10 && <Button onClick={() => setCreating(true)}>New booking page</Button>}
           <Button variant="outline" onClick={() => run("list")}>Refresh</Button>
         </div>
+        {data && <p>Refresh your pages at least every 30 days to keep accepting requests. Changes to calendar access rules can also pause guest links until you refresh.</p>}
         {data?.pages.length === 0 && <p>No pages yet. Publish specific times for guests to request.</p>}
         {data?.pages.length === 10 && <p>Delete a paused page to create another. Your limit is ten pages.</p>}
         {data?.pages.map(page => <details className="space-y-3 border-t py-2" key={page.key}>

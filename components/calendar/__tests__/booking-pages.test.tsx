@@ -34,6 +34,16 @@ it("keeps the guest receipt in the private link and lets the guest withdraw",asy
   expect(window.location.hash).toBe("#owner.page");
 });
 
+it("retains a private request link when calendar policy temporarily pauses the page",async () => {
+  history.replaceState(null,"","/book#owner.page.receipt");
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({error:"paused"},{status:404}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<GuestPage />);
+  expect(await screen.findByText(/Keep this link/)).toBeVisible();
+  expect(window.location.hash).toBe("#owner.page.receipt");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 it("blocks approval on a known calendar conflict including the buffer",async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({owner:"org",pages:[page]}));
   vi.stubGlobal("fetch",fetcher);

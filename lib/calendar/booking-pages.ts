@@ -94,7 +94,8 @@ export async function operateBooking(owner: string, input: Input, guestKey: stri
       pages = parse(current.data);
     }
     const page = find(pages);
-    const row = id === undefined ? undefined : lookup(page);
+    const row = id === undefined ? undefined : page.requests.find(r => r.id === id);
+    if (id !== undefined && !row) throw new SchedulingError(410);
     const paused = page.paused || !(page.verified > cutoff);
     if (paused && !row) throw new SchedulingError(404);
     const { title, location, minutes, zone } = page;
