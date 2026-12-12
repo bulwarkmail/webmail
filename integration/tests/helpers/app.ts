@@ -38,12 +38,25 @@ export async function neutralizeDevOverlay(page: Page): Promise<void> {
 /**
  * Seed the persisted settings store before the app boots. Merges over the
  * store defaults on rehydrate. Must be called before {@link login} so the init
- * script is registered before the first navigation.
+ * script is registered before the first navigation. Several calls on one page
+ * add up: init scripts run in the order they were added, and each one writes
+ * everything seeded so far.
  */
+const seededSettings = new WeakMap<Page, Record<string, unknown>>();
 export async function seedSettings(page: Page, settings: Record<string, unknown>): Promise<void> {
+  const all = { ...seededSettings.get(page), ...settings };
+  seededSettings.set(page, all);
   await page.addInitScript((s) => {
     localStorage.setItem('settings-storage', JSON.stringify({ state: s, version: 7 }));
-  }, settings);
+  }, all);
+}
+
+/**
+ * Turn on Settings > Appearance > "Show total message count", which is off by
+ * default: folder rows then carry the total next to the unread count.
+ */
+export async function showFolderTotals(page: Page): Promise<void> {
+  await seedSettings(page, { showFolderTotalCount: true });
 }
 
 /**

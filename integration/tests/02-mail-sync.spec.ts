@@ -4,6 +4,7 @@ import { sendMail } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
+  showFolderTotals,
   folderRow,
   folderCounts,
   expectFolderUnread,
@@ -30,6 +31,11 @@ const subj = (label: string) => `IT ${label} ${Date.now()}-${seq++}`;
 
 test.describe('Single-account sync', () => {
   let jmap: JmapClient;
+
+  // The totals these tests read are off by default.
+  test.beforeEach(async ({ page }) => {
+    await showFolderTotals(page);
+  });
 
   test.beforeEach(async () => {
     jmap = await JmapClient.connect(alice.email, alice.password);
