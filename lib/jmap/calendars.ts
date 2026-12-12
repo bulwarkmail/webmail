@@ -4,6 +4,7 @@
  * recurrence expansion, the synthetic-id and time-zone probes, and the
  * CalDAV fallback for creating a calendar with a component set.
  */
+import { confirmDismissal } from "./core/notifications";
 import { generateUUID } from '@/lib/utils';
 import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
@@ -116,14 +117,7 @@ export class CalendarSteps {
       const response = await this.c.transport.request([
         ["CalendarEventNotification/set", { accountId, destroy: batch }, "0"],
       ], this.calendarUsing());
-      // A dismissal the server refused comes back on the next load.
-      const [name, result] = answerAt(response) ?? [];
-      if (name !== "CalendarEventNotification/set") {
-        throw jmapError(`Failed to dismiss calendar notifications: ${result?.description || result?.type || 'no response'}`, result);
-      }
-      // One that is gone already is as good as dismissed.
-      const kept = Object.values((result?.notDestroyed ?? {}) as Record<string, JmapErrorInfo>).find((error) => error?.type !== "notFound");
-      if (kept) throw jmapSetError(`Failed to dismiss calendar notifications: ${kept.description || kept.type || 'unknown error'}`, kept);
+      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications");
     }
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────

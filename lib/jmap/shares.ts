@@ -3,6 +3,7 @@
  * calendar or address book is shared with, the share targets the sharing
  * dialog lists, and applying a batch of share changes across types.
  */
+import { confirmDismissal } from "./core/notifications";
 import type { MailboxRights, ShareNotification, AddressBookRights, CalendarRights, FileNodeRights } from "./types";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
@@ -52,9 +53,10 @@ export class ShareSteps {
   async destroyShareNotifications(ids: string[]): Promise<void> {
     if (ids.length === 0 || !this.supportsShareNotifications()) return;
     for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      await this.c.transport.request([
+      const response = await this.c.transport.request([
         ["ShareNotification/set", { accountId: this.c.accountId, destroy: batch }, "0"],
       ], usingCapabilities(PRINCIPALS_CAPABILITY));
+      confirmDismissal(response, "ShareNotification", "Failed to dismiss share notifications");
     }
   }
   /**

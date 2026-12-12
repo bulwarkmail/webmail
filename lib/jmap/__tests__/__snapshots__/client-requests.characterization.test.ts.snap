@@ -1710,7 +1710,13 @@ exports[`JMAPClient requests, server mode errnodesc > destroyShareNotifications 
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss share notifications: serverFail",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -9663,7 +9669,13 @@ exports[`JMAPClient requests, server mode error > destroyShareNotifications 1`] 
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss share notifications: ShareNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -36090,7 +36102,12 @@ exports[`JMAPClient requests, server mode missing > destroyShareNotifications 1`
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to dismiss share notifications: no response",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -44013,7 +44030,13 @@ exports[`JMAPClient requests, server mode notset > destroyShareNotifications 1`]
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "Failed to dismiss share notifications: ShareNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -55400,7 +55423,13 @@ exports[`JMAPClient requests, server mode notsetnodesc > destroyShareNotificatio
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "forbidden",
+      "message": "Failed to dismiss share notifications: forbidden",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -78317,7 +78346,13 @@ exports[`JMAPClient requests, server mode seterror > destroyShareNotifications 1
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Failed to dismiss share notifications: ShareNotification/set refused",
+      "name": "Error",
+    },
+  },
 }
 `;
 
