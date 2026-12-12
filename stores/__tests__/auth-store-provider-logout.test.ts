@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
 import * as iframeBridge from '@/lib/iframe-bridge';
+import { registerComposeFlush, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
 import {
   useAuthStore,
   consumeSignedOut,
@@ -382,21 +383,132 @@ describe('signing out of several accounts', () => {
     expect(replaceSpy).toHaveBeenCalledWith('/en/login');
   });
 
-  it('leaves every provider session alone for a sign-out the session limits made', async () => {
+  it('leaves every provider session alone for an idle sign-out and keeps the sign-in page', async () => {
+    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
     signIn([alice, bob, carol], 'carol');
     const { calls } = mockFetch({
       'DELETE /api/auth/session?all=true': () => ok(),
       'DELETE /api/auth/token?all=true': () => ok(),
     });
 
-    await useAuthStore.getState().logoutAll({ endProviderSession: false, keepLocalData: true });
+    await useAuthStore.getState().logoutAll({ endProviderSession: false, keepLocalData: true, sessionLimit: true, reason: 'idle' });
 
     expect(calls).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
     expect(replaceSpy).toHaveBeenCalledWith('/en/login');
     expect(useAccountStore.getState().accounts).toHaveLength(3);
     expect(useAccountStore.getState().accounts.every((entry) => entry.awaitingSignIn && !entry.isConnected)).toBe(true);
-    // The login page shows the form rather than signing straight back in.
     expect(consumeSignedOut()).toBe(true);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'idle' });
+  });
+
+  it('allows auto-SSO and reports max-hours reason and draftsUnsaved to the embedding parent on max session-limit sign-out', async () => {
+    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
+    signIn([alice], 'alice');
+    mockFetch({
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
+    });
+
+    await useAuthStore.getState().logoutAll({
+      endProviderSession: false,
+      keepLocalData: true,
+      sessionLimit: true,
+      reason: 'max',
+      draftsUnsaved: true,
+    });
+
+    expect(consumeSignedOut()).toBe(false);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'max', draftsUnsaved: true });
+  });
+
+  it('marks signed out and reports user reason on non-session-limit logoutAll and single-account logout', async () => {
+    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
+    signIn([alice], 'alice');
+    mockFetch({
+      'DELETE /api/auth/session?all=true': () => ok(),
+      'DELETE /api/auth/token?all=true': () => ok(),
+    });
+
+    await useAuthStore.getState().logoutAll({ endProviderSession: false });
+
+    expect(consumeSignedOut()).toBe(true);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'user' });
+
+    notifySpy.mockClear();
+    signIn([alice], 'alice');
+    mockFetch({
+      'DELETE /api/auth/session?slot=0': () => ok(),
+      'DELETE /api/auth/token?slot=0&end_session=true': () => ok(),
+    });
+
+    await useAuthStore.getState().logout();
+
+    expect(consumeSignedOut()).toBe(true);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'user' });
+  });
+
+  it('reports max reason when token renewal is refused for session max age, and omits user reason on generic expiry', async () => {
+    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
+    signIn([account()]);
+    mockFetch({
+      'PUT /api/auth/token?slot=0&force=true': () => ({
+        ok: false,
+        status: 401,
+        clone() { return this; },
+        json: async () => ({ error: 'session_expired', maxHours: 8 }),
+      }),
+      'DELETE /api/auth/session?slot=0': () => ok(),
+      'DELETE /api/auth/token?slot=0': () => ok(),
+    });
+
+    await useAuthStore.getState().refreshAccessToken();
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
+
+    expect(consumeSignedOut()).toBe(false);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'max' });
+
+    notifySpy.mockClear();
+    replaceSpy.mockClear();
+    resetComposeFlushRegistry();
+    registerComposeFlush(async () => { throw new Error('draft save failed'); });
+    signIn([account()]);
+    mockFetch({
+      'PUT /api/auth/token?slot=0&force=true': () => ({
+        ok: false,
+        status: 401,
+        clone() { return this; },
+        json: async () => ({ error: 'session_expired', maxHours: 8 }),
+      }),
+      'DELETE /api/auth/session?slot=0': () => ok(),
+      'DELETE /api/auth/token?slot=0': () => ok(),
+    });
+
+    await useAuthStore.getState().refreshAccessToken();
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
+    resetComposeFlushRegistry();
+
+    expect(consumeSignedOut()).toBe(false);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', { reason: 'max', draftsUnsaved: true });
+
+    notifySpy.mockClear();
+    replaceSpy.mockClear();
+    signIn([account()]);
+    mockFetch({
+      'PUT /api/auth/token?slot=0&force=true': () => ({
+        ok: false,
+        status: 401,
+        clone() { return this; },
+        json: async () => ({ error: 'invalid_grant' }),
+      }),
+      'DELETE /api/auth/session?slot=0': () => ok(),
+      'DELETE /api/auth/token?slot=0': () => ok(),
+    });
+
+    await useAuthStore.getState().refreshAccessToken();
+    await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
+
+    expect(consumeSignedOut()).toBe(false);
+    expect(notifySpy).toHaveBeenCalledWith('sso:logout', {});
   });
 });
 

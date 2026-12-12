@@ -185,6 +185,8 @@ interface AuthState {
   reconnectOfflineClients: () => Promise<boolean>;
 }
 
+export type LogoutReason = 'idle' | 'max' | 'user';
+
 export interface LogoutOptions {
   /**
    * Also end the identity provider's session when the account signed in
@@ -201,6 +203,8 @@ export interface LogoutOptions {
   keepLocalData?: boolean;
   /** It's the organisation's idle or session limit that ended it: with `keepLocalData`, what lib/offline/device-wipe.ts is told. */
   sessionLimit?: boolean;
+  reason?: LogoutReason;
+  draftsUnsaved?: boolean;
 }
 
 const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
@@ -1271,7 +1275,7 @@ export const SESSION_EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsave
  * at once instead of waiting on this refresh. Bounded, so a hung save never
  * keeps an expired session open.
  */
-async function saveDraftsBeforeExpiry(slot: number): Promise<void> {
+async function saveDraftsBeforeExpiry(slot: number): Promise<boolean> {
   closingSlots.add(slot);
   try {
     const result = await flushComposers(EXPIRY_DRAFT_FLUSH_MS);
@@ -1281,10 +1285,21 @@ async function saveDraftsBeforeExpiry(slot: number): Promise<void> {
       } catch {
         /* noop */
       }
+      return true;
     }
   } catch {
     /* the sign-out goes on */
   }
+  return false;
+}
+
+function logoutParentPayload(options: LogoutOptions | undefined, defaultToUser: boolean): Record<string, unknown> {
+  const reason: LogoutReason | undefined =
+    options?.reason === 'idle' || options?.reason === 'max' || options?.reason === 'user'
+      ? options.reason
+      : defaultToUser ? 'user' : undefined;
+  if (!reason) return {};
+  return options?.draftsUnsaved === true ? { reason, draftsUnsaved: true } : { reason };
 }
 
 function markSessionExpired(): void {
@@ -2884,7 +2899,7 @@ export const useAuthStore = create<AuthState>()(
                   void requireAccountSignIn(accountId).catch((error) => debug.error('Account cleanup failed:', error));
                   return null;
                 }
-                await saveDraftsBeforeExpiry(slot);
+                const draftsUnsaved = await saveDraftsBeforeExpiry(slot);
                 if (forced && accountId) noteRefusedLogin(accountId, true, forced);
                 if (accountId && accountId !== get().activeAccountId) {
                   void requireAccountSignIn(accountId).catch((error) => debug.error('Account cleanup failed:', error));
@@ -2892,7 +2907,11 @@ export const useAuthStore = create<AuthState>()(
                 }
                 notifyParent('sso:session-expired');
                 markSessionExpired();
-                get().logout({ endProviderSession: false, keepLocalData: true });
+                get().logout({
+                  endProviderSession: false,
+                  keepLocalData: true,
+                  ...(forced === 'session' ? { reason: 'max', ...(draftsUnsaved ? { draftsUnsaved: true } : {}) } : {}),
+                });
                 return null;
               }
               // A Bulwark-side failure (500/502) that keeps repeating will not
@@ -3124,7 +3143,7 @@ export const useAuthStore = create<AuthState>()(
 
         performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
 
-        notifyParent('sso:logout');
+        notifyParent('sso:logout', logoutParentPayload(options, userInitiated));
 
         finishSignOut(endSessionUrl, userInitiated);
       },
@@ -3164,10 +3183,11 @@ export const useAuthStore = create<AuthState>()(
 
       logoutAll: async (options) => {
         const userInitiated = options?.endProviderSession !== false;
+        const isSessionLimit = options?.sessionLimit === true;
         if (userInitiated && !(await passSignOutGates('all'))) return;
         const keepLocalData = options?.keepLocalData === true;
         // Before anything goes, while the accounts are still there to be named.
-        if (options?.sessionLimit) {
+        if (isSessionLimit) {
           for (const account of useAccountStore.getState().accounts) noteRefusedLogin(account.id, true, 'session');
         }
         await beforeLogoutHooks('all', { keepLocalStore: keepLocalData, userInitiated });
@@ -3221,9 +3241,9 @@ export const useAuthStore = create<AuthState>()(
           accountId: 'all'
         });
 
-        notifyParent('sso:logout');
+        notifyParent('sso:logout', logoutParentPayload(options, !isSessionLimit));
 
-        finishSignOut(endSessionUrl, true);
+        finishSignOut(endSessionUrl, !(isSessionLimit && options?.reason === 'max'));
       },
 
       switchAccount: async (accountId: string) => {
