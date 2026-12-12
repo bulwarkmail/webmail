@@ -16,7 +16,7 @@ import { useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import { cn } from "@/lib/utils";
-import type { AnniversaryDate, ContactCard } from "@/lib/jmap/types";
+import type { AnniversaryDate, ContactAddress, ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
@@ -68,6 +68,11 @@ function countActiveFilters(f: ListFilters): number {
 function matchTri(actual: boolean, filter: TriState): boolean {
   if (filter === null) return true;
   return actual === filter;
+}
+
+function addressMatches(a: ContactAddress, lower: string): boolean {
+  const parts = [a.full, a.fullAddress, a.locality, a.region, a.country, a.postcode, a.street, ...(a.components ?? []).map((c) => c.value)];
+  return parts.some((p) => p?.toLowerCase().includes(lower));
 }
 
 function getAnniversaryMonth(date: AnniversaryDate): number | null {
@@ -242,23 +247,7 @@ export function ContactList({
       }
 
       if (locLower) {
-        const match = addresses.some((a) => {
-          const parts: string[] = [];
-          if (a.full) parts.push(a.full);
-          if (a.fullAddress) parts.push(a.fullAddress);
-          if (a.locality) parts.push(a.locality);
-          if (a.region) parts.push(a.region);
-          if (a.country) parts.push(a.country);
-          if (a.postcode) parts.push(a.postcode);
-          if (a.street) parts.push(a.street);
-          if (a.components) {
-            for (const comp of a.components) {
-              if (comp.value) parts.push(comp.value);
-            }
-          }
-          return parts.some((p) => p.toLowerCase().includes(locLower));
-        });
-        if (!match) return false;
+        if (!addresses.some((a) => addressMatches(a, locLower))) return false;
       }
 
       if (domainLower) {
@@ -281,6 +270,9 @@ export function ContactList({
       if (emails.some((e) => e.address?.toLowerCase().includes(lower))) return true;
       if (phones.some((p) => p.number?.toLowerCase().includes(lower))) return true;
       if (orgs.some((o) => o.name?.toLowerCase().includes(lower))) return true;
+      if (orgs.some((o) => o.units?.some((u) => u.name?.toLowerCase().includes(lower)))) return true;
+      if (titles.some((ti) => ti.name?.toLowerCase().includes(lower))) return true;
+      if (addresses.some((a) => addressMatches(a, lower))) return true;
       return false;
     });
   }, [contacts, searchQuery, filters]);
