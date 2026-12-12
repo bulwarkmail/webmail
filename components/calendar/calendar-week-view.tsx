@@ -19,6 +19,7 @@ import { displayNow, isDisplayToday } from "@/lib/timezone";
 import type { CalendarEvent, Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useDisplayHours, type RevealTime } from "@/hooks/use-display-hours";
+import { isInMonthRange, useMonthRangeSelect } from "@/hooks/use-month-range-select";
 import { useTimeGridFocus } from "@/hooks/use-time-grid-focus";
 import { useTimeGridInteractions, slotMinuteAt, type MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import { useScrollWindow, useHiddenScrollKeeper, getScrollStart, setScrollStart, scrollToStart } from "@/hooks/use-scroll-window";
@@ -45,6 +46,8 @@ interface CalendarWeekViewProps extends ScrollWindowViewProps {
   onCreateAtTime: (date: Date, endDate?: Date) => void;
   /** A click on a day in the all-day row: a new all-day event there. */
   onCreateAllDay?: (date: Date) => void;
+  /** The first and last selected days, both inclusive. */
+  onCreateRange?: (start: Date, end: Date) => void;
   firstDayOfWeek?: number;
   timeFormat?: "12h" | "24h";
   isMobile?: boolean;
@@ -105,6 +108,7 @@ export function CalendarWeekView({
   onReplyEvent,
   onCreateAtTime,
   onCreateAllDay,
+  onCreateRange,
   firstDayOfWeek = 1,
   timeFormat = "24h",
   isMobile,
@@ -347,9 +351,15 @@ export function CalendarWeekView({
     return max;
   }, [days, dayEventRows, tasksByDay, visibleStartIndex, visibleColumns]);
 
-  const hasAllDay = useMemo(() => {
-    return maxContentRows > 0;
-  }, [maxContentRows]);
+  const hasAllDay = maxContentRows > 0 || !!onCreateAllDay || !!onCreateRange;
+  const allDaySelection = useMonthRangeSelect({
+    scrollRef: rootRef,
+    enabled: !!onCreateRange,
+    onCreateRange: (start, end) => onCreateRange?.(start, end),
+    onContextMenuDay: onContextMenuEmpty ? (e, day) => onContextMenuEmpty(e, day, undefined, true) : undefined,
+  });
+  const allDayHighlight = allDaySelection.selection ?? (pendingPreview?.allDay ? pendingPreview : null);
+  const [focusedAllDayKey, setFocusedAllDayKey] = useState<string | null>(null);
 
   const DEFAULT_ALL_DAY_MAX_ROWS = 3;
   const [isAllDayExpanded, setIsAllDayExpanded] = useState(false);
@@ -479,6 +489,27 @@ export function CalendarWeekView({
     onCreate: onCreateAtTime,
     isInView,
   });
+
+  const allDayTabStop = focusedAllDayKey && isInView(focusedAllDayKey) ? focusedAllDayKey : tabStopDayKey;
+  const handleAllDayKeyDown = (e: React.KeyboardEvent<HTMLElement>, day: Date, index: number) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Escape" && allDaySelection.clearKeyboard()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!allDaySelection.commitKeyboard()) onCreateAllDay?.(day);
+    }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const next = days[index + ((e.key === "ArrowRight") !== rtl ? 1 : -1)];
+    if (!e.shiftKey) allDaySelection.clearKeyboard();
+    if (!next) return;
+    if (e.shiftKey) allDaySelection.extendTo(day, next);
+    rootRef.current?.querySelector<HTMLElement>(`[data-all-day="${dayKey(next)}"]`)?.focus();
+  };
 
   const formatHour = (h: number): string => {
     if (timeFormat === "12h") {
@@ -610,13 +641,19 @@ export function CalendarWeekView({
           </div>
           <div
             data-testid="all-day-grid"
-            className="relative grid border-s border-border overflow-hidden"
+            data-all-day-row
+            {...allDaySelection.pointerHandlers}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) allDaySelection.clearKeyboard();
+            }}
+            className="relative grid border-s border-border overflow-hidden select-none"
             style={{ ...columnsStyle, height: allDayHeight }}
           >
             {days.map((day, dayIndex) => {
               const key = format(day, "yyyy-MM-dd");
               const dayTasks = tasksByDay.get(key) || [];
               const baseRow = dayEventRows[dayIndex];
+              const picked = isInMonthRange(day, allDayHighlight);
               const showPreview = pendingPreview?.allDay && isSameDay(pendingPreview.start, day);
               const previewColor = showPreview
                 ? paint(calendars.find((c) => c.id === pendingPreview!.calendarId)?.color || "#3b82f6")
@@ -625,8 +662,20 @@ export function CalendarWeekView({
                 <div
                   key={key}
                   role="gridcell"
-                  className={cn("relative bg-background min-h-[28px] border-e border-border last:border-e-0", onCreateAllDay && "cursor-pointer hover:bg-muted/30")}
-                  onClick={onCreateAllDay ? () => onCreateAllDay(day) : undefined}
+                  data-all-day={key}
+                  aria-label={slotDateLabel(day)}
+                  aria-selected={onCreateRange ? picked : undefined}
+                  tabIndex={onCreateAllDay || onCreateRange ? (key === allDayTabStop ? 0 : -1) : undefined}
+                  onFocus={(e) => { if (e.target === e.currentTarget) setFocusedAllDayKey(key); }}
+                  onKeyDown={(e) => handleAllDayKeyDown(e, day, dayIndex)}
+                  className={cn(
+                    "relative min-h-[28px] border-e border-border last:border-e-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                    onCreateAllDay && "cursor-pointer hover:bg-muted/30",
+                    picked ? "bg-primary/15 hover:bg-primary/15" : "bg-background",
+                  )}
+                  onClick={onCreateAllDay ? () => {
+                    if (!allDaySelection.wasDragging.current) onCreateAllDay(day);
+                  } : undefined}
                   onContextMenu={onContextMenuEmpty ? (e) => onContextMenuEmpty(e, day, undefined, true) : undefined}
                 >
                   {/* Events starting on this day, drawn across the days they span. */}
