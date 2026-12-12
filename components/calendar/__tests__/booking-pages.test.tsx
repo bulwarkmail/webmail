@@ -1,3 +1,6 @@
+import { NextIntlClientProvider } from "next-intl";
+import en from "@/locales/en/common.json";
+import de from "@/locales/de/common.json";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import GuestPage from "@/app/(main)/book/page";
@@ -7,6 +10,15 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 const start = Date.now()+86400000;
 const page = {key:"page", title:"Consultation", minutes:30, buffer:5, starts:[start], zone:"UTC",
   location:"Room 4", paused:false, requests:[{id:"id",start,email:"pat@example.org",status:"pending"}]};
+vi.unmock("next-intl");
+
+it("shows the German book status when the invitation is unavailable", async () => {
+  history.replaceState(null, "", "/book#org.link.private");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, {status: 404})));
+  render(<NextIntlClientProvider locale="de" messages={de}><GuestPage /></NextIntlClientProvider>);
+  expect(await screen.findByText(de.guest_schedule.paused)).toBeVisible();
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   history.replaceState(null,"","/");
@@ -20,7 +32,7 @@ it("keeps the guest receipt in the private link and lets the guest withdraw",asy
     .mockResolvedValueOnce(Response.json({...offer,status:"pending",start}))
     .mockResolvedValueOnce(Response.json({ok:true})).mockResolvedValueOnce(Response.json(offer));
   vi.stubGlobal("fetch",fetcher);
-  render(<GuestPage />);
+  render(<NextIntlClientProvider locale="en" messages={en}><GuestPage /></NextIntlClientProvider>);
   fireEvent.click(await screen.findByRole("radio"));
   fireEvent.change(screen.getByLabelText("Email for your invitation"),{target:{value:"pat@example.org"}});
   fireEvent.click(screen.getByText("Request appointment"));
@@ -38,7 +50,7 @@ it("retains a private request link when calendar policy temporarily pauses the p
   history.replaceState(null,"","/book#owner.page.receipt");
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({error:"paused"},{status:404}));
   vi.stubGlobal("fetch",fetcher);
-  render(<GuestPage />);
+  render(<NextIntlClientProvider locale="en" messages={en}><GuestPage /></NextIntlClientProvider>);
   expect(await screen.findByText(/Keep this link/)).toBeVisible();
   expect(window.location.hash).toBe("#owner.page.receipt");
   expect(fetcher).toHaveBeenCalledTimes(1);
@@ -50,7 +62,7 @@ it("blocks approval on a known calendar conflict including the buffer",async () 
   const client = {supportsAvailability:()=>true,getUsername:()=>"org@example.org",listPrincipals:async()=>({principals:[],status:"ok"}),getPrincipals:async()=>[],getAccountId:()=>"me",getPrincipalsAvailability:async()=>({
     me:{periods:[{utcStart:new Date(start-60000).toISOString(),utcEnd:new Date(start).toISOString()}]},
   })} as unknown as IJMAPClient;
-  render(<BookingPages slot={1} client={client} onClose={vi.fn()} schedule={vi.fn()}/>);
+  render(<NextIntlClientProvider locale="en" messages={en}><BookingPages slot={1} client={client} onClose={vi.fn()} schedule={vi.fn()}/></NextIntlClientProvider>);
   fireEvent.click(await screen.findByText(/Consultation/));
   fireEvent.click(screen.getByText("Check and approve"));
   expect(await screen.findByText(/calendar is busy/)).toBeVisible();
@@ -64,7 +76,7 @@ it("requires explicit approval and opens a separate invitation draft",async () =
     .mockResolvedValueOnce(Response.json({owner:"org",pages:[approved]}));
   vi.stubGlobal("fetch",fetcher);
   const schedule = vi.fn();
-  render(<BookingPages slot={2} client={null} onClose={vi.fn()} schedule={schedule}/>);
+  render(<NextIntlClientProvider locale="en" messages={en}><BookingPages slot={2} client={null} onClose={vi.fn()} schedule={schedule}/></NextIntlClientProvider>);
   fireEvent.click(await screen.findByText(/Consultation/));
   fireEvent.click(screen.getByText("Check and approve"));
   expect(await screen.findByText(/Check your calendar manually/)).toBeVisible();

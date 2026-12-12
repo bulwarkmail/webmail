@@ -1,3 +1,6 @@
+import { NextIntlClientProvider } from "next-intl";
+import en from "@/locales/en/common.json";
+import de from "@/locales/de/common.json";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import PollPage from "@/app/(main)/poll/page";
@@ -12,6 +15,15 @@ const poll: MeetingPoll = {
   guests:[{email:"pat@example.org", key:"private", votes:["yes","prefer"]}],
 };
 
+vi.unmock("next-intl");
+
+it("shows the German poll status when the invitation is unavailable", async () => {
+  history.replaceState(null, "", "/poll#org.link.private");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, {status: 409})));
+  render(<NextIntlClientProvider locale="de" messages={de}><PollPage /></NextIntlClientProvider>);
+  expect(await screen.findByText(de.guest_schedule.closed)).toBeVisible();
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   history.replaceState(null,"","/");
@@ -22,7 +34,7 @@ it("submits a complete ballot using the private fragment from a mounted voting p
   const ballot = {title:poll.title, starts:poll.starts, deadline:poll.deadline, minutes:45, open:true, votes:[]};
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json(ballot)).mockResolvedValueOnce(Response.json(ballot));
   vi.stubGlobal("fetch",fetcher);
-  render(<PollPage />);
+  render(<NextIntlClientProvider locale="en" messages={en}><PollPage /></NextIntlClientProvider>);
   expect(await screen.findByText(poll.title)).toBeVisible();
   fireEvent.click(screen.getAllByLabelText("Preferred")[0]);
   fireEvent.click(screen.getAllByLabelText("Available")[1]);
@@ -31,6 +43,18 @@ it("submits a complete ballot using the private fragment from a mounted voting p
   expect(fetcher.mock.calls[1][0]).toBe("/webmail/api/meeting-polls");
   expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({owner:"org",id:"123",key:"private",action:"vote",votes:["prefer","yes"]});
   expect(fetcher.mock.calls[1][1].credentials).toBe("omit");
+});
+
+it("removes the ballot when voting closes before submission", async () => {
+  history.replaceState(null, "", "/poll#org.123.private");
+  const ballot = { ...poll, open: true, votes: ["yes", "prefer"] };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json(ballot))
+    .mockResolvedValueOnce(new Response(null, {status: 409})));
+  render(<NextIntlClientProvider locale="en" messages={en}><PollPage /></NextIntlClientProvider>);
+  fireEvent.click(await screen.findByText("Save vote"));
+  expect(await screen.findByText(en.guest_schedule.closed)).toBeVisible();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByText("Save vote")).toBeNull();
 });
 
 it("uses working-hour suggestions after the deadline and discloses unchecked guests", async () => {
@@ -42,7 +66,7 @@ it("uses working-hour suggestions after the deadline and discloses unchecked gue
     listPrincipals: async () => ({ principals: [], status:"ok" }), getPrincipals: async () => [],
     getPrincipalsAvailability: async () => ({me:{periods:[]}}),
   } as unknown as IJMAPClient;
-  render(<MeetingPolls slot={1} client={client} onClose={vi.fn()} schedule={vi.fn()} />);
+  render(<NextIntlClientProvider locale="en" messages={en}><MeetingPolls slot={1} client={client} onClose={vi.fn()} schedule={vi.fn()} /></NextIntlClientProvider>);
   fireEvent.click(await screen.findByText("New poll"));
   const deadline = new Date(Date.now() + 86400000 * 3).toISOString().slice(0,10) + "T12:00";
   fireEvent.change(screen.getByLabelText("Time zone"),{target:{value:"UTC"}});
@@ -59,7 +83,7 @@ it("opens a closed poll as an event with the chosen time and attendees", async (
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({owner:"org",polls:[{...poll,status:"closed"}]}));
   vi.stubGlobal("fetch", fetcher);
   const schedule = vi.fn();
-  render(<MeetingPolls slot={2} onClose={vi.fn()} schedule={schedule} />);
+  render(<NextIntlClientProvider locale="en" messages={en}><MeetingPolls slot={2} onClose={vi.fn()} schedule={schedule} /></NextIntlClientProvider>);
   fireEvent.click(await screen.findByText(/Budget discussion/));
   expect(fetcher.mock.calls[0][1].headers["X-JMAP-Cookie-Slot"]).toBe("2");
   fireEvent.click(screen.getAllByText("Create event")[0]);
