@@ -38,6 +38,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',
   'admin.oauth_setup': 'OAuth set up with Stalwart',
+  'retention.draft': 'Retention preview rules saved',
+  'retention.preview': 'Retention metadata preview',
   'roles.review': 'Delegated access review completed',
   'roles.report': 'Delegated access report viewed',
   'roles.export': 'Delegated access report exported',
