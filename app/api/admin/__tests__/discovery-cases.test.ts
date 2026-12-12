@@ -43,7 +43,7 @@ it('requires a verified account and fails closed on unavailable storage', async 
   expect(await (await get()).json()).toEqual({ enabled: false });
 });
 
-it('transfers control to an existing member and ends the previous owner?s access', async () => {
+it('transfers control to an existing member and removes access for the previous owner', async () => {
   const { item, version } = await (await post({ action: 'create', title: 'Transfer' })).json();
   expect((await post({ action: 'transfer', version, value: 'Unknown' }, item.id)).status).toBe(400);
   const added = await (await post({ action: 'member', version, value: 'Sam' }, item.id)).json();

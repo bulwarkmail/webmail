@@ -61,6 +61,15 @@ it('denies access before loading settings and rejects attempts to execute a draf
   expect((await PUT(request({ rules, version: null }))).status).toBe(404);
 });
 
+it('refuses to save a draft when the audit request cannot be stored', async () => {
+  const store = separateFakeStore(dir);
+  const log = store.log.bind(store);
+  store.log = (name, options) => ({ ...log(name, options), append: async () => { throw new Error('offline'); } });
+  setStoreForTests(store);
+  expect((await PUT(request({ version: null, rules }))).status).toBeGreaterThanOrEqual(500);
+  expect(await (await GET(new Request(url))).json()).toMatchObject({ version: null, rules: [] });
+});
+
 it.each(['local', 'shared'])('saves versioned drafts and audits only aggregate counts in %s mode', async mode => {
   if (mode === 'shared') setStoreForTests(separateFakeStore(dir));
   const saved = await PUT(request({ version: null, rules }));
