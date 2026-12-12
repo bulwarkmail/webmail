@@ -20,6 +20,8 @@ export const BUILT_IN_HOSTNAMES: readonly string[] = [
   'icons.duckduckgo.com',
   'api.mymemory.translated.net',
   'www.google.com',
+  'www.openstreetmap.org',
+  'cartes.app',
   'randomuser.me',
   'img.freepik.com',
   'redirector.gvt1.com',
@@ -49,7 +51,7 @@ export function senderFaviconsAllowed(): boolean {
   return !noThirdPartyTraffic();
 }
 
-/** The Google Maps link on an event's address. */
+/** The maps link on an event's address (Google Maps, OpenStreetMap or cartes.app). */
 export function mapsLinksAllowed(): boolean {
   return !noThirdPartyTraffic();
 }

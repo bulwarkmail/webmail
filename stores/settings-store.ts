@@ -16,6 +16,7 @@ import { generateAccountId } from '@/lib/account-utils';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import { sanitizeVisibilityChoices, type CalendarVisibilityChoices } from '@/lib/calendar-visibility';
 import { DEFAULT_EVENT_LENGTH, isEventLength, type EventLength } from '@/lib/calendar-event-length';
+import { isMapsProvider, type MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
 import { DEFAULT_FILES_SETTINGS, normalizeFilesSettings, type FilesSettings } from '@/lib/files-settings';
 import { orderForMailbox, sanitizeSortLevels, type MessageListOrderScope, type SortLevel } from '@/lib/message-list-order';
@@ -964,6 +965,8 @@ interface SettingsState extends AccessibilitySettings {
   /** Scroll continuously through months/weeks/days (#759) instead of one period at a time. */
   calendarFreeScroll: boolean;
   calendarHoverPreview: CalendarHoverPreview;
+  /** The map service an event's address opens in (#1972). */
+  mapsProvider: MapsProvider;
   /** How long a new event lasts, in minutes (lib/calendar-event-length, #1318). */
   defaultEventLength: EventLength;
   /** Draw only calendarDayStartHour..calendarDayEndHour in the day and week views (#1164). */
@@ -1386,6 +1389,7 @@ const DEFAULT_SETTINGS = {
   showWeekNumbers: false,
   calendarFreeScroll: true,
   calendarHoverPreview: 'delay-500ms' as CalendarHoverPreview,
+  mapsProvider: 'google' as MapsProvider,
   defaultEventLength: DEFAULT_EVENT_LENGTH as EventLength,
   calendarLimitHours: true,
   calendarDayStartHour: 8,
@@ -1680,6 +1684,7 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'density' && !isDensity(value)) return false;
   if (key === 'calendarMonthTimedEvents' && !MONTH_TIMED_EVENT_STYLES.includes(value as MonthTimedEventStyle)) return false;
   if (key === 'defaultEventLength' && !isEventLength(value)) return false;
+  if (key === 'mapsProvider' && !isMapsProvider(value)) return false;
   if (!isAllowedAccessibilityValue(key, value)) return false;
   if (restriction && typeof restriction === 'object') {
     if (Array.isArray(restriction.allowedValues) && !restriction.allowedValues.includes(value)) return false;
@@ -2053,6 +2058,7 @@ export const useSettingsStore = create<SettingsState>()(
           showWeekNumbers: state.showWeekNumbers,
           calendarFreeScroll: state.calendarFreeScroll,
           calendarHoverPreview: state.calendarHoverPreview,
+          mapsProvider: state.mapsProvider,
           defaultEventLength: state.defaultEventLength,
           calendarLimitHours: state.calendarLimitHours,
           calendarDayStartHour: state.calendarDayStartHour,
@@ -2319,6 +2325,9 @@ export const useSettingsStore = create<SettingsState>()(
                 return;
               }
               if (key === 'defaultEventLength' && !isEventLength(settings[key])) {
+                return;
+              }
+              if (key === 'mapsProvider' && !isMapsProvider(settings[key])) {
                 return;
               }
               if (key === 'density' && !isDensity(settings[key])) {

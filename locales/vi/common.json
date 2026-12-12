@@ -5341,6 +5341,8 @@
       "hover_preview_delay_1s": "Độ trễ 1 giây",
       "hover_preview_delay_2s": "Độ trễ 2 giây",
       "hover_preview_off": "Đã tắt",
+      "maps_provider": "Dịch vụ bản đồ cho địa chỉ",
+      "maps_provider_desc": "Mở địa chỉ của sự kiện. Dịch vụ bạn chọn sẽ nhận địa chỉ.",
       "organizer_identity": "Gửi lời mời lịch với tư cách",
       "organizer_identity_desc": "Địa chỉ lịch được sử dụng làm người tổ chức khi bạn mời mọi người tham gia sự kiện.",
       "organizer_identity_failed": "Không thể thay đổi địa chỉ của người tổ chức",

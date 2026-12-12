@@ -104,6 +104,8 @@ const probes: Record<string, () => Promise<boolean>> = {
     return fetchedHosts().includes('api.mymemory.translated.net');
   },
   maps: async () => mapsLinksAllowed(),
+  'maps-openstreetmap': async () => mapsLinksAllowed(),
+  'maps-cartes': async () => mapsLinksAllowed(),
   wkd: async () => wkdAllowed(),
   'dev-avatars': async () => sampleAvatarsAllowed(),
 };

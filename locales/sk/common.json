@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "Oneskorenie 1 sekunda",
       "hover_preview_delay_2s": "Oneskorenie 2 sekundy",
       "hover_preview_off": "Vypnuté",
+      "maps_provider": "Mapová služba pre adresy",
+      "maps_provider_desc": "Otvára adresu udalosti. Vybraná služba adresu dostane.",
       "organizer_identity": "Organizovať pozvánky ako",
       "organizer_identity_desc": "Adresa kalendára použitá ako organizátor, keď pozývate ľudí na udalosti.",
       "organizer_identity_failed": "Nepodarilo sa zmeniť adresu organizátora",

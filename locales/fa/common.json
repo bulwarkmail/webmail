@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "تأخیر ۱ ثانیه",
       "hover_preview_delay_2s": "تأخیر ۲ ثانیه",
       "hover_preview_off": "غیرفعال",
+      "maps_provider": "سرویس نقشه برای نشانی‌ها",
+      "maps_provider_desc": "نشانی رویداد را باز می‌کند. سرویسی که انتخاب می‌کنید نشانی را دریافت می‌کند.",
       "organizer_identity": "سازمان‌دهی دعوت‌ها به‌عنوان",
       "organizer_identity_desc": "آدرس تقویمی که هنگام دعوت افراد به رویدادها به‌عنوان برگزارکننده استفاده می‌شود.",
       "organizer_identity_failed": "تغییر آدرس برگزارکننده ناموفق بود",

@@ -7,6 +7,7 @@
  */
 
 import type { AdminPageId } from './admin-nav';
+import { MAPS_PROVIDERS } from '@/lib/event-links';
 
 export interface RestrictionKeyDef {
   key: string;
@@ -112,6 +113,16 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
     type: 'boolean',
     page: 'policy',
     defaultValue: true,
+  },
+  {
+    key: 'mapsProvider',
+    label: 'Maps for event addresses',
+    description: 'The map service that opens when users tap the address of a calendar event. The service gets the address. With no third-party traffic on, addresses are plain text and users see no choice.',
+    category: 'Calendar',
+    type: 'enum',
+    allowedValues: [...MAPS_PROVIDERS],
+    page: 'policy',
+    defaultValue: 'google',
   },
   { key: 'debugMode', label: 'Debug Mode', category: 'Advanced', type: 'boolean', page: 'policy', defaultValue: false },
   {

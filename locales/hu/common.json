@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "1 másodperc késleltetés",
       "hover_preview_delay_2s": "2 másodperc késleltetés",
       "hover_preview_off": "Letiltva",
+      "maps_provider": "Térképszolgáltatás a címekhez",
+      "maps_provider_desc": "Megnyitja az esemény címét. A kiválasztott szolgáltatás megkapja a címet.",
       "organizer_identity": "Meghívók szervezése mint",
       "organizer_identity_desc": "A szervezőként használt naptárcím, amikor embereket hívsz meg eseményekre.",
       "organizer_identity_failed": "Nem sikerült módosítani a szervező címét",

@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "1 sekunds forsinkelse",
       "hover_preview_delay_2s": "2 sekunders forsinkelse",
       "hover_preview_off": "Deaktiveret",
+      "maps_provider": "Korttjeneste til adresser",
+      "maps_provider_desc": "Åbner adressen på en begivenhed. Den tjeneste, du vælger, modtager adressen.",
       "organizer_identity": "Organisér invitationer som",
       "organizer_identity_desc": "Kalenderadressen, der bruges som arrangør, når du inviterer folk til begivenheder.",
       "organizer_identity_failed": "Kunne ikke ændre arrangøradressen",

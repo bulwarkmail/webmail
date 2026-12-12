@@ -378,6 +378,7 @@ export function EventModal({
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   // How long a new event lasts (#1318).
   const defaultEventLength = useSettingsStore((s) => s.defaultEventLength);
+  const mapsProvider = useSettingsStore((s) => s.mapsProvider);
   const timeDisplayFmt = timeFormat === "12h" ? "h:mm a" : "HH:mm";
   // Inside a Pro pane the "mobile" layout must cover the pane, not the
   // viewport - a `fixed inset-0` editor from a split pane would take over
@@ -1435,7 +1436,7 @@ export function EventModal({
     const meeting = findMeetingLink(event);
     const virtualLoc = meeting?.uri ?? null;
     const locationHref = locationName
-      ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query); })()
+      ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query, mapsProvider); })()
       : null;
     const viewParticipants = getParticipantList(event, { resolveName: resolveContactName });
     const recurrenceLabel = getRecurrenceLabel(event, t, locale);

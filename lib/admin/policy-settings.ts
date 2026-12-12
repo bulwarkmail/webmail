@@ -11,6 +11,7 @@
 
 import { DEFAULT_FEATURE_GATES, type AdminSidebarApp, type FeatureGates, type SettingRestriction, type SettingsPolicy } from './types';
 import { RESTRICTION_KEYS } from './restriction-keys';
+import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 import {
   ACCESSIBILITY_DEFAULTS,
   FONT_SIZES,
@@ -225,6 +226,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
     { value: 'all', label: 'All folders except Spam and Trash' },
     { value: 'folder', label: 'The open folder' },
   ],
+  mapsProvider: MAPS_PROVIDERS.map((value) => ({ value, label: MAPS_PROVIDER_NAMES[value] })),
 };
 
 const accessibilityKeys = new Set(ACCESSIBILITY_POLICY_SETTINGS.map((s) => s.key));

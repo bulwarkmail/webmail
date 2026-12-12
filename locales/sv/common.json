@@ -5344,6 +5344,8 @@
       "hover_preview_delay_1s": "1 sekunds fördröjning",
       "hover_preview_delay_2s": "2 sekunders fördröjning",
       "hover_preview_off": "Inaktiverad",
+      "maps_provider": "Karttjänst för adresser",
+      "maps_provider_desc": "Öppnar adressen till en händelse. Tjänsten du väljer får adressen.",
       "organizer_identity": "Ordna inbjudningar som",
       "organizer_identity_desc": "Kalenderadressen som används som organisatör när du bjuder in personer till händelser.",
       "organizer_identity_failed": "Det gick inte att ändra organisatörens adress",

@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "1-sekundiline viivitus",
       "hover_preview_delay_2s": "2-sekundiline viivitus",
       "hover_preview_off": "Keelatud",
+      "maps_provider": "Kaarditeenus aadresside jaoks",
+      "maps_provider_desc": "Avab sündmuse aadressi. Valitud teenus saab aadressi.",
       "organizer_identity": "Korralda kutseid kui",
       "organizer_identity_desc": "Kalendriaadress, mida kasutatakse korraldajana, kui kutsud inimesi sündmustele.",
       "organizer_identity_failed": "Korraldaja aadressi muutmine ebaõnnestus",

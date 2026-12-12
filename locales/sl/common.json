@@ -5343,6 +5343,8 @@
       "hover_preview_delay_1s": "Zakasnitev 1 sekunde",
       "hover_preview_delay_2s": "Zakasnitev 2 sekund",
       "hover_preview_off": "Izklopljeno",
+      "maps_provider": "Storitev zemljevidov za naslove",
+      "maps_provider_desc": "Odpre naslov dogodka. Izbrana storitev prejme naslov.",
       "organizer_identity": "Vabila organiziraj kot",
       "organizer_identity_desc": "Naslov koledarja, ki se uporabi kot organizator, ko osebe povabite na dogodke.",
       "organizer_identity_failed": "Spreminjanje naslova organizatorja ni uspelo",

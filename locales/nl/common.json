@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "1 seconde vertraging",
       "hover_preview_delay_2s": "2 seconden vertraging",
       "hover_preview_off": "Uitgeschakeld",
+      "maps_provider": "Kaartdienst voor adressen",
+      "maps_provider_desc": "Opent het adres van een afspraak. De gekozen dienst ontvangt het adres.",
       "organizer_identity": "Uitnodigingen organiseren als",
       "organizer_identity_desc": "Het agenda-adres dat als organisator wordt gebruikt wanneer je mensen uitnodigt voor afspraken.",
       "organizer_identity_failed": "Kon het organisatoradres niet wijzigen",

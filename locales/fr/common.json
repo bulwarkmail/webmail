@@ -5329,6 +5329,8 @@
       "hover_preview_delay_1s": "Délai de 1 seconde",
       "hover_preview_delay_2s": "Délai de 2 secondes",
       "hover_preview_off": "Désactivé",
+      "maps_provider": "Service de cartes pour les adresses",
+      "maps_provider_desc": "Ouvre l'adresse d'un événement. Le service choisi reçoit l'adresse.",
       "organizer_identity": "Organiser les invitations en tant que",
       "organizer_identity_desc": "L'adresse d'agenda utilisée comme organisateur lorsque vous invitez des personnes à des événements.",
       "organizer_identity_failed": "Impossible de modifier l'adresse de l'organisateur",
