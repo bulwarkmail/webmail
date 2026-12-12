@@ -1,5 +1,137 @@
 # Changelog
 
+## 1.23.0 (unreleased)
+
+1.23.0 reworks the everyday screens. The composer puts Send on top and its tools under the subject, with formatting behind one button and a small bar over selected text. The account menu offers "All accounts", Compose heads the app rail, a reply takes the reading pane, and the command palette leads with what you do most. Filter rules read as sentences, contacts and files are selected with one checkbox per row, the event editor opens on a short form, and phones get a calendar with a week strip over one list. Admins can sign in to the dashboard with SSO or through a group at the identity provider and turn the shared admin password off, the setup wizard has three steps, and the new Licence page takes a support licence. Onyx is a new theme, Undo toasts gather into one deck, and Bulwark is now available in Slovenian.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Security
+
+<!-- security fixes for GHSA-r95c-92m9-gxcj and GHSA-qxv2-q3jg-79ww go here -->
+- **Login page**: Bulwark no longer tells visitors who aren't signed in which version it runs. The login page has no version line or update notice, the update status answers a signed-out visitor with nothing, the connector probe (`/api/connector/capabilities`, Lite's `connector.json`) leaves the version out, and the admin sidebar shows it only after sign-in. `LOGIN_SHOW_VERSION` and the "Show version" setting in Admin > Server are gone; a value still set is ignored
+
+### Changes
+
+- **Compose**: Compose heads the navigation rail on every page, and the tab bar on a phone, except under Mountain View, which keeps its own. The round button over the message list stays only in Pro panes and on a Mountain View phone, and the "Compose button" setting in Settings > Appearance is gone
+- **Compose**: The composer has Discard and Send in its top row and Attach, Templates, Options and Tags in a row under the subject, named where the words fit. The formatting toolbar folds away behind "Formatting"; with a mouse, a small bar over selected text offers bold, italic, underline, the lists and a link. Opened once, the toolbar stays open on that device, and Alt+F10 opens it from the text. On a phone the toolbar keeps to one row and the To row is one line high while its addresses fit
+- **Mail**: With "Replies under the message" on, a reply or forward takes the reading pane under the toolbar and subject, and the message folds to one line with who wrote it, its first words and when. That line opens the message again and folds the reply to a bar at the foot of the pane. Before, the two shared the pane behind a divider
+- **Mail**: On a phone the messages of a conversation show as rows instead of cards, the reply buttons stay on one row, and search is one row instead of a title over a second search bar
+- **Command palette**: Ctrl+K lists the actions first (in Mail, Compose and Search lead), then the apps, then the folders. Each folder shows the folder or account it sits in and can be found by either
+- **Settings**: "Addresses and signatures" in Settings > Account lists the addresses you send from, and each is edited in one place: its name, signature, "Use for new mail", reply-to address, "Always Bcc", whether it is the default, and delete. The "Edit addresses…" dialog and the signature editors in Settings > Composing are gone
+- **Filters**: Each rule reads as one sentence with its own switch, such as "From lufthansa.com or bahn.de → Move to folder Travel". A new rule starts from what should happen ("Move mail into a folder", "Tag mail about a topic", "Forward mail to another address" and more) and then asks which mail, with rarely used settings under "More options". Rules made in another app are marked as such, and filters kept as a script show read-only with "Show script". The "Expanded view" setting and the rule templates are gone
+- **Calendar**: The event editor opens on a short form with example text in its fields. Show as, status, visibility, colour and files sit under "More options", which opens by itself for an event that uses one of them. "Find a time" under the people opens everyone's free time there, in place of Suggest times and "Availability…"
+- **Calendar**: On a phone the calendar opens on a week strip over one continuous list of days, with a line for now. The views are in the menu under the title, the header is one row, a swipe pages through the weeks, and each phone keeps the view last picked on it
+- **Contacts**: Contacts are selected with one checkbox per row, or a long press on a phone. The detail pane then shows who is selected, with Send email and every other action for all of them. A new contact opens on name, email and phone, with the other fields one click away and "Save to" beside Save
+- **Files**: Upload sits in the Files header with New beside it, and the details pane shows what is selected and what can be done with it in words, instead of a row of icons in the header. Empty trash shows only while the trash holds something
+- **Folders**: For new users the folder list shows only unread counts; "Show total message count" in Settings > Appearance adds the totals
+- **Sign-in**: Saved accounts on the sign-in page show as rows, and its warnings are plain text instead of yellow
+- **Interface**: Lists, settings, the admin console and the setup wizard use plain rows and lines where they had boxes, cards and pills, and say things once: an empty folder, no search results, the message details. Each app, folder and action has one icon wherever it shows; contacts are two people and a contact group three
+- **Admin**: The overview page is gone. The admin sidebar shows each page's state, such as "Up to date", plugins waiting for approval or the days left on a licence, and /admin and old links to the overview open the page that needs attention, which says why under its title. The storage line moved to Monitoring
+- **Setup**: The setup wizard has three steps: Mail server, Sign-in and Admin password. The session secret, settings sync, usage stats, logging, branding and the config lock sit under "More settings" on the last step, with their defaults spelled out. The connection test says why it failed and what to fix, the single sign-on step lists the redirect URIs to register with a Copy button, a token that doesn't match says to copy it again, and finishing signs the admin in
+- **Docker**: The image has a `/app/data/license` folder, and the repository's `docker-compose.yml` mounts it as the volume `bulwark-license`. If your compose file mounts the data folders one by one and you install a licence, add a volume for this one too, or the licence is gone when the container is recreated
+
+### Features
+
+- **Mail**: With the unified mailbox spanning accounts and more than one account signed in, "All accounts" heads the account menu. It lists the folders of every account as one in the sidebar, in place of the account's own, and picking an account goes back to its folders
+- **Mail**: Undo toasts gather into one deck. Hover it, tap it on a phone, or reach it with Alt+Shift+N and Shift+Tab, and it fans out so any of the last 10 actions can be undone on its own; Ctrl+Z still undoes the newest first (#1865, thanks @l4kr)
+- **Mail**: "Always collapse quoted text" in Settings > Reading hides quoted text behind ••• also when a reply or signature follows it
+- **Mail**: "Show the whole conversation" in Settings > Reading, turned off, opens only the message you click, without the rest of its conversation
+- **Mail**: Message headers show the name saved in your contacts for an address that comes without one (#2016, thanks @ibayue)
+- **Mail**: On a phone the sender header has the name with a short date, the address under it, To and CC with two recipients and a count of the rest, and the unsubscribe offer as a quiet line. The details open from the chevron (#2017, thanks @ibayue)
+- **Mountain View**: "Print all" beside the subject prints the whole conversation, folded messages included (#2029, thanks @pcatapan)
+- **Compose**: "Signature" in the composer's tools puts your signature into a message that has none, for example with automatic signatures off or after you deleted it
+- **Navigation rail**: Entries that don't fit the rail's height go into a More entry at its end, with their counts. More shows a dot while one of them has something new (#1932, thanks @HOLOEYE-JZ)
+- **Tasks**: Editing or deleting a repeating task asks whether it applies to "This task only", "This and following tasks" or "All tasks", as events do (#1978, thanks @sanitz)
+- **Tasks**: The task editor lists a task's links, and a task a plugin made from a message opens that message
+- **Contacts**: Recent emails on a contact's card include mail in the shared mailboxes your unified mailbox includes, marked with their account (#1996, thanks @andreigae)
+- **Themes**: Onyx is a new built-in theme in neutral black and graphite, with unread mail raised above read mail
+- **Admin**: "Sign in with SSO" on the admin sign-in page signs in through the identity provider with a mail account that may open the dashboard. "Admin password sign-in" in Admin > Authentication, or `ADMIN_PASSWORD_LOGIN=false`, turns the shared admin password off and ends the sessions it opened. It can be turned off only from a session a mail account opened, and `ADMIN_PASSWORD_LOGIN=true` in the environment always brings it back
+- **Admin**: Members of the groups listed under "Admin groups" in Admin > Authentication, or in `ADMIN_GROUPS`, open the dashboard as Stalwart admins do. The groups come from the provider's `groups` claim (another one with `ADMIN_GROUPS_CLAIM`), whose scope has to be in `OAUTH_EXTRA_SCOPES`. The page shows which groups the provider reports for your own account
+- **Admin**: The audit log names the mail account that opened each admin session and what let it in, and writes actions and their details in words
+- **Admin**: The Licence page installs a support licence from a licence file or an activation code and shows who it is for, until when, and how many active users this server counts. With a licence installed, the server checks in with the licence server once a day to pick up a renewed licence and report the active users and the version; `BULWARK_LICENSE_SYNC=off` stops that, and `LICENSE_DATA_DIR` sets where the licence is kept (`./data/license` by default). Every feature works without a licence
+- **Admin**: "Fonts" in Admin > Branding lists font files on your site that themes can name by family, also with `THEME_FONTS` (#1277, thanks @chodid and @RobinSchuerer)
+- **Admin**: The organisation signature can ask users for a title before and after their name, and `{full_name}` puts both around the name (#1982, thanks @rsmehlik)
+- **Admin**: The admin console's navigation and frame are in the admin's language (#1957, thanks @HenockMkb and @RobinSchuerer)
+- **Embedding**: Bulwark in a frame tells the parent page which page it shows and the inbox's unread count, with the `navigation` and `unread` messages (#2035, thanks @hawk-am)
+- **Translations**: Slovenian (#2039, thanks @thehijacker)
+- **Plugins**: Plugins can search mail with totals, read state, tags and a count mode (`api.email.query`), read the message list on screen (`api.email.getListView`), take back a task they deleted (`tasks.undoDelete`), open a task from any page, and check for an open admin session and open their own admin page (`api.admin.hasSession`, `api.admin.openConfigPage`)
+
+### Fixes
+
+- **Sign-in**: Safari signs out too after the mail server refuses the password, and the app waits before asking again when the mail server answers 429 (#1966, thanks @ghozty)
+- **Sign-in**: With only SSO on the login page, "Sign in again" on an account that signed in with a password opens the password form with its name filled in and the cursor in the password field, where password sign-in is still allowed (#2019, thanks @ibayue)
+- **Mobile app**: Paired iPhones keep showing the sender and preview in notifications after their access token renews (#2002, thanks @l4kr)
+- **Server**: The login page loads when the telemetry folder isn't writable, for example on a volume owned by another user
+- **Mail**: The message list shows readable text for HTML mail previews, also in folded messages of a conversation (#1991, thanks @bvdcode)
+- **Mail**: Ctrl/Cmd+A selects all messages only from the message list; in the reading pane and in fields it selects text (#1993, thanks @felixzieger and @kolinabir)
+- **Mail**: The message list loads the next page when deleting or moving messages one at a time leaves it empty (#2036, thanks @dealerweb)
+- **Mail**: The Move list closes when the pointer rests on another menu entry while its filter is empty (#2024, thanks @dealerweb)
+- **Mail**: Unstarring a conversation row takes the star off every message in it (#1985, thanks @chutescarabee7)
+- **Mail**: The r shortcut opens an existing reply draft, as the Reply button does (#2022, thanks @jowitte)
+- **Mail**: A folded quote in the reader hides its "On … wrote:" line too (#2030, thanks @pcatapan)
+- **Mail**: Toasts stay where they are unless the quick reply box is in use, the same notice twice in a row shows once, and a toast you click keeps its countdown (#1976, #1977, thanks @l4kr)
+- **Mail**: The storage ring shows on servers that list only the quota types asked for, such as Stalwart 1.2.3 (#1999, thanks @ghozty)
+- **Mail**: Push keeps working in Firefox, and a stream that fails to open is tried again instead of leaving the app polling (#2003, thanks @chutescarabee7)
+- **Compose**: Send now keeps the delivery notification you asked for (#1987, thanks @EvgeniiMaslov)
+- **Compose**: A Windows path in the link dialog says it can't be a link instead of inserting a link without an address (#1989, thanks @chutescarabee7)
+- **Compose**: A table pasted from Excel keeps its row height (#2008, thanks @chutescarabee7)
+- **Compose**: A resized image keeps its size when its draft or signature is opened again, and inserting an image or link into a signature no longer saves the address before the image is in it (#2033, #2034, thanks @loxK)
+- **Compose**: A click on the signature puts the cursor at the end of your text, so the next key no longer replaces the signature
+- **Signatures**: A signature can be as long as the mail server allows, instead of 2047 bytes. When the server refuses one, the field says so (#2032, thanks @mttfire21)
+- **Mountain View**: Quick actions sit in the middle of the row at every density, and compact rows show a verification code before the subject (#2018, #2031, thanks @mmomjian)
+- **Mountain View**: A conversation opened again shows its newest message instead of a placeholder (#2010, thanks @chutescarabee7)
+- **Search on top**: The sidebar can be resized (#2007, thanks @andreigae)
+- **Pro**: The Pro interface no longer reloads every calendar while push is down (#2004, thanks @chutescarabee7)
+- **Calendar**: The event editor follows the date format and first day of the week from the settings (#1824, thanks @madsmh and @Sqhao-O)
+- **Calendar**: An event saved in a shared calendar keeps that calendar's colour, and saving an all-day event leaves the week view's hours where they were (#1970, thanks @chutescarabee7)
+- **Calendar**: Exported events keep their attendees' roles and a valid link (#1986, thanks @chutescarabee7)
+- **Calendar**: With third-party traffic turned off by the admin, an address in the full event view no longer links to Google Maps
+- **Calendar**: The week view shows the whole week in a 1280 px window, and month view names the month next to its first day
+- **Tasks**: Timed tasks keep their time zone, so they no longer move by an hour on iPhones that sync over ActiveSync (#1974, thanks @piepmax)
+- **Contacts**: A contact group shows and mails members stored as addresses only, and lists every member when its cards carry an account or login prefix, as in the Pro interface and the desktop app (#1971, thanks @chutescarabee7; bulwarkmail/desktop#11, thanks @drpalmer68)
+- **Settings**: With Calendar or Contacts turned off by the admin, Settings > Notifications no longer shows calendar notifications and the reader no longer offers the contact card (#1984, thanks @Kubilzade)
+- **Themes**: The theme you pick stays with your account, so the next person to sign in on the browser gets their own, and a theme's dark-mode rules apply from the first paint after a reload
+- **Settings sync**: The reading width syncs with the mobile app
+- **Plugins**: Plugins hear that a message opened when the next one opens after a move, archive or delete (#1975, thanks @marcfischer)
+
 ## 1.22.2 (2026-12-02)
 
 1.22.2 lets you pin folders as favourites, save searches from advanced search and save a message as a template. SSO now works from a web app on the iPhone Home Screen, and a tab left open after a password change no longer gets its address banned by the mail server. Accounts get colours that don't clash, the bell's entries open what they are about, and sidebar apps show when they are signed out. Lite shows the operator's sidebar apps and syncs settings with the mobile app.
