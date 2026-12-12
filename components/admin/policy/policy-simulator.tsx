@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { PolicyImpact } from './policy-impact';
 import { inputClass } from '@/components/admin/config-items';
 import { scopeMatchSummary } from '@/components/admin/org/org-page';
 import type { AdminSidebarApp, SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
@@ -175,7 +176,6 @@ const LIMITS = [
   'A group counts only when its account is in the user\'s session. Groups without a mailbox and departments aren\'t visible to Bulwark.',
   'Plugins, account list backup and remote pictures through this server are checked by the server and apply to everyone; a domain or group can\'t change them.',
   'The webmail applies the policy when it loads, at the latest 15 minutes after saving. Other clients that read it, such as the mobile app, apply what they support.',
-  'Bulwark keeps no list of users, so it can\'t count how many a change reaches. The domains and groups under "Your changes reach" show who it is.',
   'Saving can still drop entries the server won\'t store, such as apps without a valid URL.',
 ];
 
@@ -233,6 +233,7 @@ export function PolicySimulator({ current, proposed, featureLabels = {} }: {
       </div>
 
       {dirty && <ReachList reach={result.reach} featureLabels={featureLabels} />}
+      {dirty && <PolicyImpact current={current} proposed={proposed} />}
 
       {dirty && (
         <label className="flex w-fit cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">

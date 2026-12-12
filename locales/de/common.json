@@ -1,4 +1,18 @@
 {
+  "policy_impact": {
+    "title": "Betroffene Konten schätzen",
+    "description": "Geben Sie pro Zeile eine Kontoadresse und danach die Gruppenadressen ein. Trennen Sie Adressen mit Leerzeichen oder Kommas. Bis zu 5.000 Zeilen und 512 KiB Text. Bulwark prüft nur diese Stichprobe im Browser. Beim Schließen wird die Eingabe gelöscht.",
+    "sample": "Konto- und Gruppenadressen",
+    "estimate": "Auswirkungen schätzen",
+    "clear": "Eingabe löschen",
+    "cancel": "Abbrechen",
+    "failed": "Die Auswirkungen konnten nicht berechnet werden. Prüfen Sie die Eingabe und versuchen Sie es erneut.",
+    "limit": "Geben Sie höchstens 5.000 Zeilen und 512 KiB Text ein.",
+    "duplicate": "Doppeltes Konto in Zeile {line}. Fassen Sie die Gruppen in einer Zeile zusammen.",
+    "invalid": "Prüfen Sie die Adressen in Zeile {line}. Jede Zeile benötigt eine Kontoadresse und darf bis zu 4.096 Zeichen enthalten.",
+    "empty": "Geben Sie mindestens ein Konto ein.",
+    "result": "Bei {affected} von {total} Konten in dieser Stichprobe würden sich die wirksamen Einstellungen ändern."
+  },
   "guest_schedule": {
     "loading": "Wird geladen…",
     "duration": "{minutes} Minuten. Zeitzone {zone}.",

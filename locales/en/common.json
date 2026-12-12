@@ -1,4 +1,18 @@
 {
+  "policy_impact": {
+    "title": "Estimate affected accounts",
+    "description": "Use one line per account, followed by its group addresses. Separate addresses with spaces or commas. Up to 5,000 lines and 512 KiB of text. Bulwark checks only this sample in your browser. Closing this section clears it.",
+    "sample": "Account and group addresses",
+    "estimate": "Estimate impact",
+    "clear": "Clear sample",
+    "cancel": "Cancel",
+    "failed": "Could not calculate the impact. Check the sample and try again.",
+    "limit": "Use at most 5,000 lines and 512 KiB of text.",
+    "duplicate": "Duplicate account on line {line}. Combine its groups on one line.",
+    "invalid": "Check the addresses on line {line}. Each line needs an account address and can contain up to 4,096 characters.",
+    "empty": "Enter at least one account.",
+    "result": "Effective settings would change for {affected} of {total} accounts in this sample."
+  },
   "guest_schedule": {
     "loading": "Loading…",
     "duration": "{minutes} minutes. Times shown in {zone}.",
