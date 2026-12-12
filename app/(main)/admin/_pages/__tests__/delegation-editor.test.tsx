@@ -36,6 +36,14 @@ it('simulates a delegated schedule before confirming the assignment', async () =
   vi.stubGlobal('fetch', fetcher);
   render(<DelegationEditor automatic />);
   fireEvent.change(await screen.findByLabelText('Access hours'),{target:{value:'enforce'}});
+  const end = screen.getByLabelText('End UTC');
+  fireEvent.change(end, {target:{value:'21:30'}});
+  const midnight = screen.getByLabelText(/End at midnight/);
+  fireEvent.click(midnight);
+  expect(end).toBeDisabled();
+  fireEvent.click(midnight);
+  expect(end).toHaveValue('21:30');
+  fireEvent.change(end, {target:{value:'17:00'}});
   fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-01T10:00'}});
   expect(screen.getByText(/assignment would be denied/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-02T10:00'}});

@@ -58,7 +58,8 @@ vi.mock('@/lib/admin/session', () => ({
   currentAdminActor: async () => undefined,
 }));
 
-vi.mock('@/lib/admin/rate-limit', () => ({
+vi.mock('@/lib/admin/rate-limit', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/admin/rate-limit')>(),
   checkRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
   checkDeviceRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
   claimBlockedAuditLine: async () => true,
@@ -89,7 +90,7 @@ vi.mock('@/lib/oauth/userinfo', () => ({
 }));
 
 // What the mail server says about the credential.
-const mail = { status: 200 };
+const mail = { status: 200, username: 'alice@example.com' };
 const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
   if (url.endsWith('/.well-known/jmap')) {
     return {
@@ -97,7 +98,7 @@ const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
       status: mail.status,
       headers: { get: () => null },
       json: async () => ({
-        username: 'alice@example.com',
+        username: mail.username,
         primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm1', 'urn:stalwart:jmap': 'm1' },
         accounts: { m1: { name: 'alice@example.com' } },
       }),
@@ -140,6 +141,7 @@ describe('admin auth route - admin groups', () => {
     Object.assign(creds, { serverUrl: MAIL, username: 'alice@example.com', trusted: true, authHeader: 'Bearer alice' });
     provider.claims = { sub: 'u1', groups: ['staff', 'mail-admins'] };
     mail.status = 200;
+    mail.username = 'alice@example.com';
     vi.stubGlobal('fetch', fetchMock);
     // A fresh module per test, so the check caches start empty.
     vi.resetModules();
@@ -182,9 +184,10 @@ describe('admin auth route - admin groups', () => {
       vi.useFakeTimers({toFake:['Date']});
       vi.setSystemTime(new Date('2026-11-02T18:00:00Z'));
       state.config.adminGroups = [];
-      const save = (mode:string) => writeFile(path.join(dir,'delegation.json'), JSON.stringify({
+      const save = (mode:string, mixed = false) => writeFile(path.join(dir,'delegation.json'), JSON.stringify({
         roles: [], assignments: [{id:'ops', kind:'idp', issuer:MAIL, principal:'staff', scope:{}, role:'auditor',
-          window:{mode,days:[1],start:540,end:1020}}],
+          window:{mode,days:[1],start:540,end:1020}},
+          ...(mixed ? [{id:'other',kind:'idp',issuer:MAIL,principal:'staff',scope:{},role:'security'}] : [])],
       }));
       await save('report');
       expect((await callGet()).body.stalwartAdmin).toBe(true);
@@ -193,11 +196,23 @@ describe('admin auth route - admin groups', () => {
       expect(setAdminSessionCookie.mock.calls[0][1].caseIdentity).toBeUndefined();
       expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:0,wouldDeny:1},'127.0.0.1',
         {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'success'});
+      await save('enforce', true);
+      expect((await callPost({stalwartAuth:true})).status).toBe(200);
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'success'});
       await save('enforce');
       expect((await callPost({stalwartAuth:true})).status).toBe(403);
-      expect(setAdminSessionCookie).toHaveBeenCalledTimes(1);
+      expect(setAdminSessionCookie).toHaveBeenCalledTimes(2);
       expect(auditLog).toHaveBeenLastCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
         {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'denied'});
+      auditLog.mockClear();
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(auditLog).not.toHaveBeenCalled();
+      mail.username = 'bob@example.com';
+      creds.authHeader = 'Bearer bob';
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'bob@example.com'}, {outcome:'denied'});
     } finally { await rm(dir,{recursive:true,force:true}); }
   });
 

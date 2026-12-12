@@ -66,10 +66,22 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
  * `device:<id>`) gets an audit line: true for its first refusal in the
  * window while fewer than BLOCKED_LOG_MAX were written in all.
  */
-export async function claimBlockedAuditLine(client: string, category: 'blocked' | 'hours' = 'blocked'): Promise<boolean> {
+export async function claimBlockedAuditLine(client: string): Promise<boolean> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:${category}-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
-    { key: `admin-login:${category}-logged:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
+    { key: `admin-login:blocked-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `admin-login:blocked-logged:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
+  ], Date.now());
+  return result.ok;
+}
+
+/** Bound repeat decisions per verified account without sharing a budget across colleagues. */
+export async function claimScheduleAuditLine(issuer: string, account: string, ip: string,
+  decision: 'denied' | 'partial' | 'report'): Promise<boolean> {
+  const subject = createHash('sha256').update(JSON.stringify([issuer, account])).digest('base64url');
+  const prefix = `admin-login:hours:${decision}:${subject}`;
+  const result = await getStore().counters.reserve([
+    { key: `${prefix}:ip:${keyPart(ip)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `${prefix}:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;
 }

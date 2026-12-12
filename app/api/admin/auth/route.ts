@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { initAdminPassword, verifyAdminPassword, isAdminEnabled, getAdminMeta } from '@/lib/admin/password';
 import { signInAdmin } from '@/lib/admin/sign-in';
 import { setAdminSessionCookie, clearAdminSessionCookie, requireAdminAuth, getClientIP, isSameOriginRequest, getAdminDeviceId, setAdminDeviceCookie, currentAdminActor } from '@/lib/admin/session';
-import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine } from '@/lib/admin/rate-limit';
+import { checkRateLimit, checkDeviceRateLimit, claimBlockedAuditLine, claimScheduleAuditLine } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
@@ -135,11 +135,29 @@ function namedBy(facts: StalwartSessionFacts): string | undefined {
   return facts.username || facts.accountName || undefined;
 }
 
+type ScheduleCheck = {
+  decision?: {
+    issuer: string;
+    account: string;
+    via: Delegation['via'];
+    counts: { denied: number; wouldDeny: number };
+  };
+};
+
+async function recordSchedule({ decision }: ScheduleCheck, ip: string, outcome: 'success' | 'denied') {
+  if (!decision) return;
+  const { issuer, account, via, counts } = decision;
+  const category = outcome === 'denied' ? 'denied' : counts.denied ? 'partial' : 'report';
+  if (await claimScheduleAuditLine(issuer, account, ip, category)) {
+    await auditLog('admin.access_window', counts, ip, { name: account, via, delegated: true }, { outcome });
+  }
+}
+
 async function checkStalwartAdmin(
   request: NextRequest,
   mode: StalwartAdminAccessMode,
   knownCreds?: StalwartCredentials | null,
-  schedule?: { denied: number },
+  schedule?: ScheduleCheck,
 ): Promise<StalwartAdmin | null> {
   // Operators who keep Stalwart and Bulwark administration separate (#870)
   // turn the check off entirely: no shield, no auto-login, and nothing
@@ -224,14 +242,8 @@ async function checkStalwartAdmin(
   if (!group && delegated && facts.username) {
     const delegation = await getDelegation({
       issuer: server, account: facts.username, groups: [], providerGroups: reported ?? [],
-    }, now, delegated, knownCreds ? async (counts, via) => {
-      const ip = getClientIP(request);
-      if (schedule) schedule.denied = counts.denied;
-      const key = counts.denied ? 'access-window:denied:' : 'access-window:report:';
-      if (await claimBlockedAuditLine(key + ip, 'hours')) {
-        await auditLog('admin.access_window', counts, ip, { name: facts.username, via, delegated: true },
-          { outcome: counts.denied ? 'denied' : 'success' });
-      }
+    }, now, delegated, schedule ? async (counts, via) => {
+      schedule.decision = { issuer: server, account: facts.username!, via, counts };
     } : undefined);
     if (delegation) return { via: delegation.via, name: facts.username, delegation };
   }
@@ -368,9 +380,12 @@ export async function POST(request: NextRequest) {
         await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip, null);
         return NextResponse.json({ error: 'Stalwart admin sign-in is disabled; use the admin password' }, { status: 403 });
       }
-      const schedule = { denied: 0 };
+      const schedule: ScheduleCheck = {};
       const admin = await checkStalwartAdmin(request, mode, creds, schedule);
-      if (!admin && schedule.denied) {
+      if (!admin && schedule.decision) {
+        await recordSchedule(schedule, ip, 'denied');
+      }
+      if (!admin && schedule.decision?.counts.denied) {
         return NextResponse.json({ error: 'Outside delegated access hours' }, { status: 403 });
       }
       if (!admin) {
@@ -390,6 +405,7 @@ export async function POST(request: NextRequest) {
         ...(admin.delegation && { delegation: admin.delegation }),
       });
       await setAdminDeviceCookie(request);
+      await recordSchedule(schedule, ip, 'success');
       await auditLog(
         'admin.login',
         {

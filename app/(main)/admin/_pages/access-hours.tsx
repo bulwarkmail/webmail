@@ -14,6 +14,7 @@ export function AccessHours({ value, change, expiry }: {
   expiry: string;
   change: (value: AccessWindow | undefined) => void;
 }) {
+  const [previousEnd, setPreviousEnd] = useState<number>();
   const [when, setWhen] = useState('');
   const valid = value && validWindow(value);
   const assessment = when && valid ? evaluateWindow(value, Date.parse(when + 'Z') / 1000) : null;
@@ -48,13 +49,16 @@ export function AccessHours({ value, change, expiry }: {
           onChange={e=>change({...value,end:minutes(e.target.value)})} /></label>
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={value.end === 1440}
-        onChange={e => change({...value,end:e.target.checked ? 1440 : 1020})} />End at midnight (24:00 UTC)</label>
+        onChange={e => {
+          if (e.target.checked) setPreviousEnd(value.end);
+          change({...value,end:e.target.checked ? 1440 : previousEnd ?? Math.min(value.start + 60, 1439)});
+        }} />End at midnight (24:00 UTC)</label>
       {!valid && <p role="alert">Select at least one day and two different times.</p>}
       <label className="block">Simulate sign-in time (UTC)<input type="datetime-local" className={inputClass}
         value={when} onChange={e=>setWhen(e.target.value)} /></label>
       <p role="status">{assessment && (expiry && Date.parse(when + 'Z') >= Date.parse(expiry) ? 'The assignment would already have expired.' :
         !assessment.allowed ? 'Outside hours. This assignment would be denied.' :
-        assessment.outside ? 'Outside hours. Report only would record the attempt and allow this assignment.' :
+        assessment.outside ? 'Outside hours. Report only would allow this assignment. Repeated audit entries are limited.' :
         'Inside the scheduled hours.')}</p>
     </>}
   </fieldset>;
