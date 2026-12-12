@@ -8788,7 +8788,8 @@
           "push-relays": "Push-reléer",
           "recipient-directory": "Mottakerkatalog",
           "sidebar-apps": "Standardapper i sidepanelet",
-          "restrictions": "Låste innstillinger"
+          "restrictions": "Låste innstillinger",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domener og grupper",

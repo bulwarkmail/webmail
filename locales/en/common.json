@@ -8788,7 +8788,8 @@
           "push-relays": "Push relays",
           "recipient-directory": "Recipient directory",
           "sidebar-apps": "Default sidebar apps",
-          "restrictions": "Locked settings"
+          "restrictions": "Locked settings",
+          "simulation": "Policy simulation"
         },
         "organisation": {
           "scopes": "Domains and groups",

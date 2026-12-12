@@ -8788,7 +8788,8 @@
           "push-relays": "推送中繼",
           "recipient-directory": "收件者目錄",
           "sidebar-apps": "預設側邊欄應用程式",
-          "restrictions": "鎖定的設定"
+          "restrictions": "鎖定的設定",
+          "simulation": "策略模擬"
         },
         "organisation": {
           "scopes": "網域與群組",

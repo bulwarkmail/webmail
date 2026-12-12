@@ -8796,7 +8796,8 @@
           "push-relays": "พุชรีเลย์",
           "recipient-directory": "ไดเรกทอรีผู้รับ",
           "sidebar-apps": "แอปเริ่มต้นในแถบด้านข้าง",
-          "restrictions": "การตั้งค่าที่ล็อก"
+          "restrictions": "การตั้งค่าที่ล็อก",
+          "simulation": "จำลองนโยบาย"
         },
         "organisation": {
           "scopes": "โดเมนและกลุ่ม",

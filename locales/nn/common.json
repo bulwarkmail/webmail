@@ -8796,7 +8796,8 @@
           "push-relays": "Push-relé",
           "recipient-directory": "Mottakarkatalog",
           "sidebar-apps": "Standardappar i sidepanelet",
-          "restrictions": "Låste innstillingar"
+          "restrictions": "Låste innstillingar",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domene og grupper",

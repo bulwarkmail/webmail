@@ -8788,7 +8788,8 @@
           "push-relays": "Push буухиа",
           "recipient-directory": "Хүлээн авагчийн лавлах",
           "sidebar-apps": "Хажуугийн самбарын анхдагч аппууд",
-          "restrictions": "Түгжсэн тохиргоо"
+          "restrictions": "Түгжсэн тохиргоо",
+          "simulation": "Бодлогын загварчлал"
         },
         "organisation": {
           "scopes": "Домэйн ба бүлэг",

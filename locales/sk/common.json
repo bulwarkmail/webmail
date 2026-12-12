@@ -8788,7 +8788,8 @@
           "push-relays": "Push relé",
           "recipient-directory": "Adresár príjemcov",
           "sidebar-apps": "Predvolené aplikácie bočného panela",
-          "restrictions": "Uzamknuté nastavenia"
+          "restrictions": "Uzamknuté nastavenia",
+          "simulation": "Simulácia politiky"
         },
         "organisation": {
           "scopes": "Domény a skupiny",

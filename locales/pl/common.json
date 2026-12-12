@@ -8788,7 +8788,8 @@
           "push-relays": "Przekaźniki push",
           "recipient-directory": "Katalog odbiorców",
           "sidebar-apps": "Domyślne aplikacje paska bocznego",
-          "restrictions": "Zablokowane ustawienia"
+          "restrictions": "Zablokowane ustawienia",
+          "simulation": "Symulacja polityki"
         },
         "organisation": {
           "scopes": "Domeny i grupy",

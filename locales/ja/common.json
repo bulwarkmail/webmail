@@ -8788,7 +8788,8 @@
           "push-relays": "プッシュリレー",
           "recipient-directory": "宛先ディレクトリ",
           "sidebar-apps": "既定のサイドバーアプリ",
-          "restrictions": "ロックされた設定"
+          "restrictions": "ロックされた設定",
+          "simulation": "ポリシーのシミュレーション"
         },
         "organisation": {
           "scopes": "ドメインとグループ",

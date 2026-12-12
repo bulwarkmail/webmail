@@ -8788,7 +8788,8 @@
           "push-relays": "Relays push",
           "recipient-directory": "Directorio de destinatarios",
           "sidebar-apps": "Aplicaciones predeterminadas de la barra lateral",
-          "restrictions": "Ajustes bloqueados"
+          "restrictions": "Ajustes bloqueados",
+          "simulation": "Simulación de la política"
         },
         "organisation": {
           "scopes": "Dominios y grupos",

@@ -8800,7 +8800,8 @@
           "push-relays": "Ρελέ ώθησης",
           "recipient-directory": "Κατάλογος παραληπτών",
           "sidebar-apps": "Προεπιλεγμένες εφαρμογές πλαϊνής στήλης",
-          "restrictions": "Κλειδωμένες ρυθμίσεις"
+          "restrictions": "Κλειδωμένες ρυθμίσεις",
+          "simulation": "Προσομοίωση πολιτικής"
         },
         "organisation": {
           "scopes": "Τομείς και ομάδες",

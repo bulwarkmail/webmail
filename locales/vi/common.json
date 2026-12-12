@@ -8800,7 +8800,8 @@
           "push-relays": "Máy chủ chuyển tiếp push",
           "recipient-directory": "Danh bạ người nhận",
           "sidebar-apps": "Ứng dụng mặc định ở thanh bên",
-          "restrictions": "Cài đặt bị khóa"
+          "restrictions": "Cài đặt bị khóa",
+          "simulation": "Mô phỏng chính sách"
         },
         "organisation": {
           "scopes": "Tên miền và nhóm",

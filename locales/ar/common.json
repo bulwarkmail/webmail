@@ -8788,7 +8788,8 @@
           "push-relays": "خوادم ترحيل الإشعارات",
           "recipient-directory": "دليل المستلمين",
           "sidebar-apps": "تطبيقات الشريط الجانبي الافتراضية",
-          "restrictions": "الإعدادات المقفلة"
+          "restrictions": "الإعدادات المقفلة",
+          "simulation": "محاكاة السياسة"
         },
         "organisation": {
           "scopes": "النطاقات والمجموعات",

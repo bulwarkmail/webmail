@@ -8788,7 +8788,8 @@
           "push-relays": "Relee push",
           "recipient-directory": "Director de destinatari",
           "sidebar-apps": "Aplicații implicite în bara laterală",
-          "restrictions": "Setări blocate"
+          "restrictions": "Setări blocate",
+          "simulation": "Simularea politicii"
         },
         "organisation": {
           "scopes": "Domenii și grupuri",

@@ -8803,7 +8803,8 @@
           "push-relays": "Pushreläer",
           "recipient-directory": "Mottagarkatalog",
           "sidebar-apps": "Standardappar i sidofältet",
-          "restrictions": "Låsta inställningar"
+          "restrictions": "Låsta inställningar",
+          "simulation": "Policysimulering"
         },
         "organisation": {
           "scopes": "Domäner och grupper",

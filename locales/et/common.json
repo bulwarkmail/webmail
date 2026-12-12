@@ -8788,7 +8788,8 @@
           "push-relays": "Push-releed",
           "recipient-directory": "Adressaatide kataloog",
           "sidebar-apps": "Külgriba vaikerakendused",
-          "restrictions": "Lukustatud seaded"
+          "restrictions": "Lukustatud seaded",
+          "simulation": "Poliitika simulatsioon"
         },
         "organisation": {
           "scopes": "Domeenid ja grupid",

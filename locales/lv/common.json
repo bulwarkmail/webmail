@@ -8788,7 +8788,8 @@
           "push-relays": "Push releji",
           "recipient-directory": "Adresātu katalogs",
           "sidebar-apps": "Noklusējuma sānjoslas lietotnes",
-          "restrictions": "Bloķētie iestatījumi"
+          "restrictions": "Bloķētie iestatījumi",
+          "simulation": "Politikas simulācija"
         },
         "organisation": {
           "scopes": "Domēni un grupas",

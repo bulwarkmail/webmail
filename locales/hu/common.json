@@ -8788,7 +8788,8 @@
           "push-relays": "Push-továbbítók",
           "recipient-directory": "Címzettjegyzék",
           "sidebar-apps": "Alapértelmezett oldalsáv-alkalmazások",
-          "restrictions": "Zárolt beállítások"
+          "restrictions": "Zárolt beállítások",
+          "simulation": "Szabályzat-szimuláció"
         },
         "organisation": {
           "scopes": "Tartományok és csoportok",

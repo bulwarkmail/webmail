@@ -8788,7 +8788,8 @@
           "push-relays": "푸시 릴레이",
           "recipient-directory": "수신자 디렉터리",
           "sidebar-apps": "기본 사이드바 앱",
-          "restrictions": "잠긴 설정"
+          "restrictions": "잠긴 설정",
+          "simulation": "정책 시뮬레이션"
         },
         "organisation": {
           "scopes": "도메인 및 그룹",

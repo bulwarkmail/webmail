@@ -8802,7 +8802,8 @@
           "push-relays": "Posredovalniki obvestil",
           "recipient-directory": "Imenik prejemnikov",
           "sidebar-apps": "Privzete aplikacije v stranski vrstici",
-          "restrictions": "Zaklenjene nastavitve"
+          "restrictions": "Zaklenjene nastavitve",
+          "simulation": "Simulacija pravilnika"
         },
         "organisation": {
           "scopes": "Domene in skupine",

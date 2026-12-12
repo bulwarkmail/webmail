@@ -8788,7 +8788,8 @@
           "push-relays": "رله‌های push",
           "recipient-directory": "فهرست گیرندگان",
           "sidebar-apps": "برنامه‌های پیش‌فرض نوار کناری",
-          "restrictions": "تنظیمات قفل‌شده"
+          "restrictions": "تنظیمات قفل‌شده",
+          "simulation": "شبیه‌سازی سیاست"
         },
         "organisation": {
           "scopes": "دامنه‌ها و گروه‌ها",

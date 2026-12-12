@@ -26,6 +26,7 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { InheritLine, LockedSettingsSection, PolicyDefaultsSection, ScopePicker, useScopeId } from '@/components/admin/policy/user-settings-policy';
+import { PolicySimulator } from '@/components/admin/policy/policy-simulator';
 import { EVERYONE_SCOPE, featureAt, sidebarAppsAt, withFeatureAt, withSidebarAppsAt } from '@/lib/admin/policy-settings';
 import { GLOBAL_ONLY_FEATURES } from '@/lib/admin/policy-scopes';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -62,6 +63,9 @@ const FEATURE_GATE_LABELS: Partial<Record<keyof FeatureGates, { label: string; d
   structuredMailEnabled: { label: 'Booking and parcel cards', description: 'Show a card above booking, shipping and order mails that carry schema.org markup (flights, trains, buses, hotels, rental cars, events, restaurants, parcels, orders), with copy buttons, links and "Add to calendar". Cards appear only for mail whose sender passed SPF or DKIM for the From domain, and nothing is added to a calendar without a click. Everything is read in the browser; no request goes to airlines or carriers. Turn this off if mail content should not be turned into calendar entries, or if you don\'t trust the Authentication-Results your mail server writes.' },
 };
 
+const FEATURE_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(FEATURE_GATE_LABELS).map(([key, meta]) => [key, meta!.label]),
+);
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
@@ -634,6 +638,14 @@ export function PolicyPage() {
           <LockedSettingsSection policy={policy} onChange={changePolicy} />
 
           <PolicyDefaultsSection policy={policy} onChange={changePolicy} />
+
+          <SettingsSection
+            id="simulation"
+            title={nav.section('policy', 'simulation')}
+            description="What a user, the users of a domain or the members of groups get, which entry sets each value, and what your unsaved changes would change for them. Nothing is saved here."
+          >
+            <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={FEATURE_NAMES} />
+          </SettingsSection>
         </div>
       )}
 

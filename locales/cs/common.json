@@ -8788,7 +8788,8 @@
           "push-relays": "Push relaye",
           "recipient-directory": "Adresář příjemců",
           "sidebar-apps": "Výchozí aplikace v postranním panelu",
-          "restrictions": "Zamčená nastavení"
+          "restrictions": "Zamčená nastavení",
+          "simulation": "Simulace zásad"
         },
         "organisation": {
           "scopes": "Domény a skupiny",

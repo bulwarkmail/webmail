@@ -8788,7 +8788,8 @@
           "push-relays": "Push röleleri",
           "recipient-directory": "Alıcı dizini",
           "sidebar-apps": "Varsayılan kenar çubuğu uygulamaları",
-          "restrictions": "Kilitli ayarlar"
+          "restrictions": "Kilitli ayarlar",
+          "simulation": "İlke simülasyonu"
         },
         "organisation": {
           "scopes": "Alan adları ve gruplar",

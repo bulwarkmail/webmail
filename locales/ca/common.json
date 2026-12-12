@@ -8788,7 +8788,8 @@
           "push-relays": "Repetidors push",
           "recipient-directory": "Directori de destinataris",
           "sidebar-apps": "Aplicacions predeterminades de la barra lateral",
-          "restrictions": "Paràmetres bloquejats"
+          "restrictions": "Paràmetres bloquejats",
+          "simulation": "Simulació de la política"
         },
         "organisation": {
           "scopes": "Dominis i grups",

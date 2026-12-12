@@ -8788,7 +8788,8 @@
           "push-relays": "推送中继",
           "recipient-directory": "收件人目录",
           "sidebar-apps": "默认侧边栏应用",
-          "restrictions": "锁定的设置"
+          "restrictions": "锁定的设置",
+          "simulation": "策略模拟"
         },
         "organisation": {
           "scopes": "域名与群组",

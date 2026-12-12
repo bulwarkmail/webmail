@@ -8788,7 +8788,8 @@
           "push-relays": "Push-Relays",
           "recipient-directory": "Empfängerverzeichnis",
           "sidebar-apps": "Standard-Apps in der Seitenleiste",
-          "restrictions": "Gesperrte Einstellungen"
+          "restrictions": "Gesperrte Einstellungen",
+          "simulation": "Richtliniensimulation"
         },
         "organisation": {
           "scopes": "Domains und Gruppen",

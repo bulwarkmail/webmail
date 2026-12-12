@@ -8788,7 +8788,8 @@
           "push-relays": "Push-реле",
           "recipient-directory": "Довідник одержувачів",
           "sidebar-apps": "Типові застосунки бічної панелі",
-          "restrictions": "Заблоковані налаштування"
+          "restrictions": "Заблоковані налаштування",
+          "simulation": "Моделювання політики"
         },
         "organisation": {
           "scopes": "Домени та групи",

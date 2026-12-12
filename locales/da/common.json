@@ -8788,7 +8788,8 @@
           "push-relays": "Push-relæer",
           "recipient-directory": "Modtagerkatalog",
           "sidebar-apps": "Standardapps i sidepanelet",
-          "restrictions": "Låste indstillinger"
+          "restrictions": "Låste indstillinger",
+          "simulation": "Politiksimulering"
         },
         "organisation": {
           "scopes": "Domæner og grupper",

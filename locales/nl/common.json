@@ -8788,7 +8788,8 @@
           "push-relays": "Push-relays",
           "recipient-directory": "Ontvangersmap",
           "sidebar-apps": "Standaardapps in de zijbalk",
-          "restrictions": "Vergrendelde instellingen"
+          "restrictions": "Vergrendelde instellingen",
+          "simulation": "Beleidssimulatie"
         },
         "organisation": {
           "scopes": "Domeinen en groepen",

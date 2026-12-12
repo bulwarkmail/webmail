@@ -8789,7 +8789,8 @@
           "push-relays": "ממסרי Push",
           "recipient-directory": "ספריית נמענים",
           "sidebar-apps": "אפליקציות ברירת מחדל בסרגל הצד",
-          "restrictions": "הגדרות נעולות"
+          "restrictions": "הגדרות נעולות",
+          "simulation": "הדמיית מדיניות"
         },
         "organisation": {
           "scopes": "דומיינים וקבוצות",
