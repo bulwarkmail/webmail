@@ -59,7 +59,9 @@ async function copyDocs(name: string, options: CollectionOptions, ids: string[])
 export const steps: ImportStep[] = [
   {
     name: 'admin-config',
-    run: () => copyDocs(ADMIN_CONFIG_COLLECTION, adminConfigOptions, ['config.json', 'policy.json', 'admin.json', '.config-locked', 'delegation.json']),
+    run: () => copyDocs(ADMIN_CONFIG_COLLECTION, adminConfigOptions, [
+      'config.json', 'policy.json', 'admin.json', '.config-locked', 'delegation.json', 'policy-history.json',
+    ]),
   },
   {
     name: 'admin-state',

@@ -11,6 +11,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { scopesVisibleTo } from '@/lib/admin/policy-scopes';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { stripFeedUrls } from '@/lib/admin/company-feeds';
+import { SnapshotTooLarge } from '@/lib/admin/policy-history';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 
@@ -201,12 +202,16 @@ export async function PUT(request: NextRequest) {
     try {
       version = await configManager.setPolicy(policy, { ifVersion: ifMatchVersion(request) });
     } catch (error) {
+      if (error instanceof SnapshotTooLarge) {
+        return NextResponse.json({ error: 'The current policy exceeds the 8 MiB history limit. Back it up and disable history before saving.' }, { status: 413 });
+      }
       if (isPolicyConflict(error)) {
         return NextResponse.json({ error: error.message }, { status: 409 });
       }
       throw error;
     }
     await auditLog('policy.update', {
+      ...(process.env.ADMIN_POLICY_HISTORY === 'true' && { version }),
       restrictionCount: Object.keys(policy.restrictions || {}).length,
       // Entries the sanitizer dropped never reach users, so log what stuck.
       defaultSidebarAppCount: configManager.getPolicy().defaultSidebarApps?.length ?? 0,

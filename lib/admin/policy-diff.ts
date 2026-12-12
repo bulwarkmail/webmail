@@ -50,6 +50,11 @@ export function summarizePolicyChange(current: SettingsPolicy, next: SettingsPol
     unchanged: false,
   };
   const covered = new Set(['scopes', 'features', 'restrictions', 'defaults', 'organisation']);
+  // Matching scopes of the same kind are applied in order. A reorder alone
+  // can change the winning value without changing any individual scope.
+  if (empty(summary.scopes) && !same(current.scopes?.map(s => s.id) ?? [], next.scopes?.map(s => s.id) ?? [])) {
+    summary.other.push('scopes');
+  }
   for (const key of new Set([...Object.keys(current), ...Object.keys(next)])) {
     if (covered.has(key)) continue;
     if (!same((current as unknown as Record<string, unknown>)[key], (next as unknown as Record<string, unknown>)[key])) summary.other.push(key);

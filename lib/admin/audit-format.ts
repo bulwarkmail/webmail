@@ -32,6 +32,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.logout': 'Signed out',
   'admin.sessions_revoked': 'Administrator sessions ended',
   'admin.delegation': 'Delegated administrator access changed',
+  'policy.preview': 'Saved policy opened for comparison',
   'admin.login_failed': 'Sign-in failed',
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',

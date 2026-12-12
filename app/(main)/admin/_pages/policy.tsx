@@ -27,6 +27,7 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { InheritLine, LockedSettingsSection, PolicyDefaultsSection, ScopePicker, useScopeId } from '@/components/admin/policy/user-settings-policy';
 import { PolicySimulator } from '@/components/admin/policy/policy-simulator';
+import { PolicyHistory } from '@/components/admin/policy/policy-history';
 import { EVERYONE_SCOPE, featureAt, sidebarAppsAt, withFeatureAt, withSidebarAppsAt } from '@/lib/admin/policy-settings';
 import { GLOBAL_ONLY_FEATURES } from '@/lib/admin/policy-scopes';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -644,6 +645,7 @@ export function PolicyPage() {
             title={nav.section('policy', 'simulation')}
             description="What a user, the users of a domain or the members of groups get, which entry sets each value, and what your unsaved changes would change for them. Nothing is saved here."
           >
+            <PolicyHistory current={savedPolicy} dirty={dirty} onRestore={snapshot => changePolicy(() => snapshot)} />
             <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={FEATURE_NAMES} />
           </SettingsSection>
         </div>

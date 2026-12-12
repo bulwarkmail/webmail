@@ -31,9 +31,28 @@ import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { INIT_EPOCH, markEpochsSeen, pollChanges, resetChangesForTests } from '@/lib/shared-store/changes';
 import { GET, PUT } from '@/app/api/admin/policy/route';
 import { separateFakeStore } from '@/lib/admin/__tests__/shared-store-fake';
+import { policyHistory } from '@/lib/admin/policy-history';
 
 let dir: string;
 let store: ReturnType<typeof separateFakeStore>;
+
+it('allows a rollback through the ordinary save and refuses to replace intervening edits', async () => {
+  vi.stubEnv('ADMIN_POLICY_HISTORY', 'true');
+  const url = 'https://mail.example/api/admin/policy';
+  const original = await GET(new NextRequest(url));
+  const initialTag = original.headers.get('etag')!;
+  const save = (etag: string, policy: unknown) => PUT(new NextRequest(url, {
+    method: 'PUT', headers: { 'if-match': etag }, body: JSON.stringify(policy),
+  }));
+  const changed = await save(initialTag, { features: { calendarEnabled: false } });
+  expect(changed.status).toBe(200);
+  const [snapshot] = await policyHistory();
+  expect(snapshot.policy.features.calendarEnabled).toBe(true);
+  expect((await save(initialTag, snapshot.policy)).status).toBe(409);
+  expect((await save(changed.headers.get('etag')!, snapshot.policy)).status).toBe(200);
+  expect(configManager.getPolicy().features.calendarEnabled).toBe(true);
+  expect((await policyHistory())[0].policy.features.calendarEnabled).toBe(false);
+});
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-review-etag-'));

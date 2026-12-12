@@ -547,6 +547,12 @@ class ConfigManager {
    */
   async setPolicy(policy: SettingsPolicy, options: { ifVersion?: string } = {}): Promise<string> {
     assertWritable('update settings policy');
+    if (process.env.ADMIN_POLICY_HISTORY === 'true') {
+      const { checkpointPolicy } = await import('./policy-history');
+      const version = await checkpointPolicy(options.ifVersion);
+      if (version === null) throw new PolicyConflictError();
+      options = { ...options, ifVersion: version };
+    }
     if (this.usesStore()) return this.setSharedPolicy(policy, options.ifVersion);
     return serializeLocal(POLICY_WRITE_QUEUE, async () => {
       if (options.ifVersion !== undefined) {

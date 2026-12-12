@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SnapshotTooLarge } from '@/lib/admin/policy-history';
 import { completePolicy, configManager, isPolicyConflict } from '@/lib/admin/config-manager';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
@@ -85,6 +86,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
+    if (error instanceof SnapshotTooLarge) {
+      return NextResponse.json({ error: 'The current policy exceeds the 8 MiB history limit. Back it up and disable history before importing.' }, { status: 413 });
+    }
     logger.error('Policy import error', { error: error instanceof Error ? error.message : 'Unknown error' });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
