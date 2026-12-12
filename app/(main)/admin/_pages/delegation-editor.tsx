@@ -33,6 +33,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   const [pending, setPending] = useState<{ policy: AccessPolicy; message: string }>();
   const [saving, setSaving] = useState(false);
   const [roleId, setRoleId] = useState('auditor');
+  const [editing, setEditing] = useState('');
   const [permissions, setPermissions] = useState<Permission[]>(['audit.view']);
   const [revision, setRevision] = useState(0);
 
@@ -60,6 +61,8 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       setAccess({ ...access, version: result.version, policy: result.policy });
       setError('');
       setRoleId('auditor');
+      setEditing('');
+      setPermissions(['audit.view']);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save delegated access.');
     } finally { setSaving(false); }
@@ -71,6 +74,8 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
   const { policy } = access;
   const roles = [...presets, ...policy.roles];
   const role = roles.find(r => r.id === roleId) ?? presets[0];
+  const customRole = policy.roles.find(r => r.id === editing);
+  const uses = policy.assignments.filter(a => a.role === editing).length;
   const describe = (keys: readonly Permission[]) => keys.map(k => labels[k]).join(', ');
   return (
     <section className="space-y-3 py-4 text-sm" aria-label="Delegated administration">
@@ -118,18 +123,37 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
           </form>
         )}
         <details>
-          <summary className="cursor-pointer">Create a custom role</summary>
+          <summary className="cursor-pointer">Manage custom roles</summary>
+          <label className="block pt-3">Custom role
+            <select className={inputClass} value={editing} onChange={event => {
+              const chosen = policy.roles.find(r => r.id === event.target.value);
+              setEditing(chosen?.id ?? '');
+              setPermissions(chosen ? [...chosen.permissions] : ['audit.view']);
+            }}>
+              <option value="">Create a custom role</option>
+              {policy.roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </label>
+          {customRole && <p className="pt-2 text-muted-foreground" role="status">
+            Assignments using this role: {uses}. {uses > 0 && 'Remove those assignments before deleting the role.'}
+          </p>}
           <form className="grid gap-2 pt-3" onSubmit={event => {
             event.preventDefault();
             const name = String(new FormData(event.currentTarget).get('name')).trim();
-            if (!name || roles.some(r => r.name.toLowerCase() === name.toLowerCase())) {
+            if (!name || roles.some(r => r.id !== editing && r.name.toLowerCase() === name.toLowerCase())) {
               setError('Choose a unique role name.');
+              return;
+            }
+            if (customRole) {
+              const changed = policy.roles.map(r => r.id === editing ? { ...r, name, permissions } : r);
+              setPending({ policy: { ...policy, roles: changed },
+                message: 'Update ' + customRole.name + ' for ' + uses + ' assignment(s)? New permissions for ' + name + ': ' + describe(permissions) });
               return;
             }
             const custom = { id: 'r-' + crypto.randomUUID(), name, permissions };
             setPending({ policy: { ...policy, roles: [...policy.roles, custom] }, message: 'Create ' + name + '? ' + describe(permissions) });
           }}>
-            <label>Role name<input className={inputClass} required name="name" maxLength={100} /></label>
+            <label>Role name<input key={editing} defaultValue={customRole?.name ?? ''} className={inputClass} required name="name" maxLength={100} /></label>
             <Button type="button" size="sm" variant="outline" onClick={() => setPermissions([...role.permissions])}>Copy permissions from {role.name}</Button>
             {(Object.keys(labels) as Permission[]).map(key => (
               <label key={key} className="flex items-center gap-2">
@@ -141,7 +165,12 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
                 {labels[key]}
               </label>
             ))}
-            <Button type="submit" size="sm" disabled={!permissions.length}>Create role</Button>
+            <Button type="submit" size="sm" disabled={!permissions.length}>{customRole ? 'Update role' : 'Create role'}</Button>
+            {customRole && <Button type="button" size="sm" variant="outline" disabled={uses > 0}
+              onClick={() => setPending({
+                policy: { ...policy, roles: policy.roles.filter(r => r.id !== editing) },
+                message: 'Delete the custom role ' + customRole.name + '?',
+              })}>Delete role</Button>}
           </form>
         </details>
       </fieldset>
