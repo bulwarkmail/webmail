@@ -134,7 +134,7 @@ describe('proxy: nothing changes for anyone the redirect is not for', () => {
 describe('proxy: public poll links', () => {
   it('keeps guest ballots outside the locale tree', async () => {
     intlMode = 'redirect';
-    for (const path of ['/poll', '/poll/']) {
+    for (const path of ['/poll', '/poll/', '/book', '/book/']) {
       const response = await load('https://mail.example.com' + path);
       expect(response.headers.get('location')).toBeNull();
       expect(response.headers.get('x-middleware-rewrite')).toBeNull();

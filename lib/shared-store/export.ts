@@ -11,6 +11,7 @@ import { VAULT_COLLECTION } from '@/lib/plugin-secrets/vault';
 import { ARCHIVE_COLLECTION } from '@/lib/account-archive-storage';
 import { TELEMETRY_COLLECTION } from '@/lib/telemetry/state';
 import { VERSION_CHECK_COLLECTION } from '@/lib/version-check/state';
+import { BOOKINGS_COLLECTION } from '@/lib/calendar/booking-pages';
 import { POLLS_COLLECTION } from '@/lib/calendar/meeting-polls';
 import { DEVICES_COLLECTION } from '@/lib/devices/registry';
 import { LICENSE_COLLECTION } from '@/lib/license/state';
@@ -96,6 +97,7 @@ export const EXPORT_STEPS: ExportStep[] = [
   exportCollection('account-archives', ARCHIVE_COLLECTION),
   exportCollection('telemetry', TELEMETRY_COLLECTION),
   exportCollection('version-check', VERSION_CHECK_COLLECTION),
+  exportCollection('booking-pages', BOOKINGS_COLLECTION),
   exportCollection('meeting-polls', POLLS_COLLECTION),
   exportCollection('devices', DEVICES_COLLECTION),
   exportCollection('license', LICENSE_COLLECTION),

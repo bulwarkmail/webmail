@@ -14,7 +14,7 @@ async function submit(votes?: Choice[]): Promise<Ballot> {
     method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ owner, id, key, action: votes ? "vote" : "view", votes }),
   });
-  if (!response.ok) throw new Error();
+  if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
 
@@ -32,7 +32,7 @@ export default function PollPage() {
       setPoll(data);
       setChoices(data.votes);
       setMessage(data.open ? "" : "Voting has closed.");
-    }).catch(() => { if (active) setMessage("Poll unavailable. Check your invitation or try again later."); });
+    }).catch(error => { if (active) setMessage(error.message === "409" ? "Voting has closed." : "Poll unavailable. Check your invitation or try again later."); });
     return () => { active = false; window.removeEventListener("hashchange", reload); };
   }, []);
   const format = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
@@ -47,7 +47,7 @@ export default function PollPage() {
         try {
           setPoll(await submit(choices));
           setMessage("Vote saved. You can change it until voting closes.");
-        } catch { setMessage("Vote could not be saved. Check whether the poll is still open."); }
+        } catch (error) { setMessage(error instanceof Error && error.message === "409" ? "Voting has closed." : "Vote could not be saved. Check whether the poll is still open."); }
         finally { setSaving(false); }
       }}>
         {poll.starts.map((start, i) => <fieldset key={start} disabled={!poll.open || saving}>

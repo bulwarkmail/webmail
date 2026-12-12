@@ -25,6 +25,7 @@ import { CalendarSkeleton, CalendarSkeletonBody, CalendarViewSkeleton, calendarS
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import { BookingPages } from "@/components/calendar/booking-pages";
 import { MeetingPolls } from "@/components/calendar/meeting-polls";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
@@ -261,7 +262,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   useDocumentTitle(appName);
   useDesktopWindowName(appName, { withAccount: true });
   const skeletonLabels = useSkeletonLabels();
-  const { demoMode, meetingPollsEnabled } = useConfig();
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const { demoMode, meetingPollsEnabled, bookingPagesEnabled } = useConfig();
   const [pollsOpen, setPollsOpen] = useState(false);
   const pollSlot = useAccountStore(s => s.accounts.find(a => a.id === s.activeAccountId)?.cookieSlot);
   // Subscriptions fetch the feed through /api/fetch-ical, which the demo has no
@@ -2685,6 +2687,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       onViewModeChange={(mode) => { setMobileReturnToMonth(false); leaveSearch(); setViewMode(mode); }}
       onCreateEvent={openCreateForView}
       createLabel={createLabel}
+      onBookings={bookingPagesEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setBookingOpen(true) : undefined}
       onPolls={meetingPollsEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setPollsOpen(true) : undefined}
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
@@ -2836,6 +2839,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
+      {bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
+        client={client} slot={pollSlot} onClose={() => setBookingOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
       {pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
         client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
       {refreshIndicator}

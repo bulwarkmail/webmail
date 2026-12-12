@@ -553,6 +553,7 @@ export async function proxy(request: NextRequest) {
     !isSandboxRoute &&
     !isConnectorRoute &&
     !isOpenLinkRoute &&
+    pathname !== '/book' && pathname !== '/book/' &&
     pathname !== '/poll' && pathname !== '/poll/' &&
     !hasLocalePrefix
   ) {

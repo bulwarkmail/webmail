@@ -11,14 +11,14 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { suggestTimes, visibleCalendarOwners } from "./find-a-time";
 import type { Calendar, CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 
-function instant(value: string, zone: string) {
+export function instant(value: string, zone: string) {
   const wall = parseLocalDateTime(value);
   if (!wall) return null;
   const time = fromWallClock(wall, zone);
   return toLocalDateTime(time.toISOString(), zone).slice(0, 16) === value ? time.getTime() : null;
 }
 
-export function pollEvent(poll: MeetingPoll, start: number): Partial<CalendarEvent> {
+export function pollEvent(poll: Pick<MeetingPoll, "title" | "zone" | "minutes"> & { guests: {email: string}[] }, start: number): Partial<CalendarEvent> {
   const utcStart = new Date(start).toISOString();
   return {
     id: "", calendarIds: {}, title: poll.title, timeZone: poll.zone, utcStart,

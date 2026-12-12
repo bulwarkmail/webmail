@@ -1,3 +1,4 @@
+import { SchedulingError as PollError } from './scheduling-error';
 import { randomBytes } from 'node:crypto';
 import { getStatePath } from '@/lib/admin/paths';
 import { getStore, type CollectionOptions } from '@/lib/shared-store';
@@ -17,6 +18,7 @@ export type Choice = 'yes' | 'prefer' | 'no';
 export interface MeetingPoll {
   id: string;
   policyVersion?: string;
+  verified?: number;
   cancelledAt?: number;
   title: string;
   zone: string;
@@ -47,10 +49,6 @@ function create(input: Input, now: number): MeetingPoll | null {
     status: 'open', guests: emails.map(email => ({ email, key: random(), votes: [] })) };
 }
 
-export class PollError extends Error {
-  constructor(public status: number) { super('Poll operation refused'); }
-}
-
 export async function operatePoll(owner: string, input: Input, guestKey?: string, policyVersion = '') {
   if (!/^[a-f0-9]{64}$/.test(owner)) throw new PollError(404);
   const docs = getStore().collection('meeting-polls', POLLS_COLLECTION);
@@ -63,7 +61,7 @@ export async function operatePoll(owner: string, input: Input, guestKey?: string
   };
   const voter = (poll: MeetingPoll) => {
     const guest = poll.guests.find(g => g.key === guestKey);
-    if (!guest || poll.policyVersion !== policyVersion || poll.status === 'cancelled') throw new PollError(404);
+    if (!guest || !poll.verified || poll.verified + 30 * day <= Date.now() || poll.policyVersion !== policyVersion || poll.status === 'cancelled') throw new PollError(404);
     if (poll.status !== 'open' || Date.now() >= poll.deadline) throw new PollError(409);
     return guest;
   };
@@ -75,16 +73,27 @@ export async function operatePoll(owner: string, input: Input, guestKey?: string
   const fresh = (p: MeetingPoll) => (p.cancelledAt ?? Math.max(...p.starts)) + 30 * day > Date.now();
   if (action === 'list' && guestKey === undefined) {
     const polls = parse((await docs.get(owner))?.data);
-    if (polls.every(p => fresh(p) && p.policyVersion === policyVersion)) return { polls };
+    if (polls.every(p => fresh(p) && p.policyVersion === policyVersion && p.verified && p.verified > Date.now() - day)) return { polls };
     // A verified organizer can resume voting after calendar policy changes.
     const updated = await docs.update(owner, raw => {
       const current = parse(raw).filter(fresh);
-      for (const poll of current) poll.policyVersion = policyVersion;
+      for (const poll of current) { poll.policyVersion = policyVersion; poll.verified = Date.now(); }
       return current.length ? JSON.stringify(current) : null;
     });
     return { polls: parse(updated.data) };
   }
-  if (action === 'view' && guestKey !== undefined) return publicView(find(parse((await docs.get(owner))?.data)));
+  if (action === 'view' && guestKey !== undefined) {
+    const polls = parse((await docs.get(owner))?.data);
+    const poll = find(polls);
+    if (poll.guests.some(g => g.key === guestKey) && !polls.every(fresh)) {
+      const updated = await docs.update(owner, raw => {
+        const kept = parse(raw).filter(fresh);
+        return kept.length ? JSON.stringify(kept) : null;
+      });
+      return publicView(find(parse(updated.data)));
+    }
+    return publicView(poll);
+  }
   const { data } = await docs.update(owner, raw => {
     const rows = parse(raw).filter(fresh);
     const now = Date.now();
@@ -99,6 +108,7 @@ export async function operatePoll(owner: string, input: Input, guestKey?: string
       if (rows.length >= 25) throw new PollError(409);
       const poll = create(input, now);
       if (!poll) throw new PollError(400);
+      poll.verified = now;
       poll.policyVersion = policyVersion;
       rows.unshift(poll);
     } else {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { POST as book } from '../../booking-pages/route';
 import { POST } from '../route';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 
@@ -30,6 +31,29 @@ afterEach(() => {
   vi.unstubAllEnvs();
   resetLocalStoreForTests();
   rmSync(dir,{recursive:true,force:true});
+});
+
+it('keeps booking pages separately gated and does not publish guest data',async () => {
+  const request = (body:object) => book(new NextRequest('https://web.example.org/api/booking-pages',{
+    method:'POST', headers:{ 'X-JMAP-Cookie-Slot':'1' }, body:JSON.stringify(body),
+  }));
+  vi.stubEnv('BOOKING_PAGES_ENABLED','false');
+  expect((await request({action:'list'})).status).toBe(404);
+  vi.stubEnv('BOOKING_PAGES_ENABLED','true');
+  const start = Date.now()+86400000;
+  const published = await request({action:'publish',title:'Review',zone:'UTC',minutes:30,starts:[start],
+    location:'Office',buffer:5,notice:60,advance:5});
+  expect(published.status).toBe(200);
+  const {owner,pages:[{key}]} = await published.json();
+  mocks.credentials.mockResolvedValue(null);
+  const result = await request({owner,key,action:'request',start,email:'jo@example.org'});
+  expect(result.status).toBe(200);
+  const {id} = await result.json();
+  expect(id).toMatch(/^[a-f0-9]{48}$/);
+  expect(await (await request({owner,key,action:'view'})).json()).toEqual({
+    title:'Review',zone:'UTC',minutes:30,location:'Office',starts:[],
+  });
+  expect((await request({owner,key,id,start,action:'approve'})).status).toBe(404);
 });
 
 it('requires a verified account on the requested slot with calendar access',async () => {

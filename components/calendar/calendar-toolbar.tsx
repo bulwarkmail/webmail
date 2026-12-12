@@ -26,6 +26,7 @@ interface CalendarToolbarProps {
   onCreateEvent: () => void;
   /** The create button's name: what it makes in the current view. */
   createLabel?: string;
+  onBookings?: () => void;
   onPolls?: () => void;
   onImport?: () => void;
   onSubscribe?: () => void;
@@ -84,6 +85,7 @@ export function CalendarToolbar({
   onViewModeChange,
   onCreateEvent,
   createLabel,
+  onBookings,
   onPolls,
   onImport,
   onSubscribe,
@@ -164,7 +166,7 @@ export function CalendarToolbar({
     closeContextMenu: closeMoreMenu,
     menuRef: moreMenuRef,
   } = useContextMenu<true>();
-  const hasMoreMenu = !!(onPolls || onImport || onSubscribe || onRefresh || onPrint);
+  const hasMoreMenu = !!(onBookings || onPolls || onImport || onSubscribe || onRefresh || onPrint);
   const pick = (fn: () => void) => () => { closeMoreMenu(); fn(); };
   const moreButton = hasMoreMenu ? (
     <>
@@ -178,6 +180,7 @@ export function CalendarToolbar({
         <MoreVertical />
       </ToolbarButton>
       <ContextMenu ref={moreMenuRef} isOpen={moreMenu.isOpen} position={moreMenu.position} onClose={closeMoreMenu}>
+        {onBookings && <ContextMenuItem icon={CalendarDot} label="Booking pages" onClick={pick(onBookings)} />}
         {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={pick(onPolls)} />}
         {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={pick(onImport)} />}
         {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={pick(onSubscribe)} />}
@@ -190,6 +193,7 @@ export function CalendarToolbar({
   // The same entries in the phone header's ⋮.
   const phoneMenuItems = hasMoreMenu ? (close: () => void) => (
     <>
+      {onBookings && <ContextMenuItem icon={CalendarDot} label="Booking pages" onClick={() => { close(); onBookings(); }} />}
       {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={() => { close(); onPolls(); }} />}
       {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={() => { close(); onImport(); }} />}
       {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={() => { close(); onSubscribe(); }} />}
