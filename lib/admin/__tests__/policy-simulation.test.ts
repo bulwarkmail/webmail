@@ -14,6 +14,14 @@ const proposed = {
 };
 
 describe('policy dry run', () => {
+  it('does not attribute a built-in feature default to an administrator', () => {
+    const changed = { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, calendarEnabled: false } };
+    const preview = simulatePolicy(DEFAULT_POLICY, changed, simulationTarget('', ''));
+    const calendar = preview.rows.find(row => row.path === 'features.calendarEnabled');
+    expect(calendar?.current.chain).toEqual([]);
+    expect(calendar?.proposed.chain).toEqual([{ source: 'global', value: false }]);
+  });
+
   it('uses the production resolver, reports conflicts and leaves saved settings unchanged', () => {
     const before = JSON.stringify(DEFAULT_POLICY);
     const target = simulationTarget('Jo@Example.org', 'ops@example.org, OPS@example.org');

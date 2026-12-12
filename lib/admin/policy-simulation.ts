@@ -209,8 +209,11 @@ function organisationLeaf(organisation: unknown, key: string): { set: boolean; v
 /** What Everyone sets for a path, as resolvePolicy counts it. */
 function globalAt(raw: SettingsPolicy, organisation: unknown, area: SimulationArea, key: string): { set: boolean; value: unknown } {
   switch (area) {
-    case 'features':
-      return hasOwn(raw.features, key) ? { set: true, value: (raw.features as unknown as Record<string, unknown>)[key] } : { set: false, value: undefined };
+    case 'features': {
+      const value = raw.features?.[key as keyof typeof raw.features];
+      return hasOwn(raw.features, key) && value !== builtIn(area, key)
+        ? { set: true, value } : { set: false, value: undefined };
+    }
     case 'restrictions':
     case 'defaults':
       return hasOwn(raw[area], key) ? { set: true, value: (raw[area] as Record<string, unknown>)[key] } : { set: false, value: undefined };
