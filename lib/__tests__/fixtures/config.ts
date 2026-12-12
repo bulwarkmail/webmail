@@ -1,6 +1,6 @@
 import type { ConfigData } from '@/hooks/use-config';
 
-/** A complete server response; callers override only the behavior under test. */
+/** All required server fields. Tests for optional capabilities pass them as overrides. */
 export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
   return {
     appName: 'Example Mail',
@@ -13,8 +13,6 @@ export function createConfig(overrides: Partial<ConfigData> = {}): ConfigData {
     oauthScopes: '',
     oauthResource: '',
     rememberMeEnabled: false,
-    bookingPagesEnabled: false,
-    meetingPollsEnabled: false,
     settingsSyncEnabled: false,
     stalwartFeaturesEnabled: true,
     stalwartJmapPassthroughEnabled: true,

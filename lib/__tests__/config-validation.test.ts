@@ -10,6 +10,14 @@ const server = {
 };
 
 describe('server configuration validation', () => {
+  it.each(['bookingPagesEnabled', 'meetingPollsEnabled'] as const)('accepts %s only as an optional boolean', (key) => {
+    const config = createConfig();
+    expect(config).not.toHaveProperty(key);
+    expect(isConfigData(config)).toBe(true);
+    for (const value of [true, false]) expect(isConfigData({ ...config, [key]: value })).toBe(true);
+    for (const value of ['true', 1, null]) expect(isConfigData({ ...config, [key]: value })).toBe(false);
+  });
+
   it('accepts a complete response without changing its values', () => {
     const config = createConfig();
     const before = structuredClone(config);
