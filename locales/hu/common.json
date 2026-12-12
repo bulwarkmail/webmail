@@ -569,6 +569,7 @@
     "save_pending": "Még nincs mentve. A Bulwark újra próbálkozik, amikor a szerver válaszol."
   },
   "email_viewer": {
+    "copy_link_address": "Hivatkozás címének másolása",
     "read_receipt": {
       "prompt": "A feladó olvasási visszaigazolást kért:",
       "send": "Visszaigazolás küldése",

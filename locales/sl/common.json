@@ -569,6 +569,7 @@
     "save_pending": "Še ni shranjeno. Bulwark bo poskusil znova, ko se strežnik odzove."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiraj naslov povezave",
     "read_receipt": {
       "prompt": "Pošiljatelj želi prejeti obvestilo, ko odprete to sporočilo.",
       "send": "Pošlji potrdilo",

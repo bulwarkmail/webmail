@@ -569,6 +569,7 @@
     "save_pending": "Nog niet opgeslagen. Bulwark probeert het opnieuw zodra de server antwoordt."
   },
   "email_viewer": {
+    "copy_link_address": "Linkadres kopiëren",
     "read_receipt": {
       "prompt": "De afzender vraagt om een leesbevestiging:",
       "send": "Bevestiging verzenden",

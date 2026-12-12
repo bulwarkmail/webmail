@@ -569,6 +569,7 @@
     "save_pending": "Zatiaľ neuložené. Bulwark to skúsi znova, keď server odpovie."
   },
   "email_viewer": {
+    "copy_link_address": "Kopírovať adresu odkazu",
     "read_receipt": {
       "prompt": "Odosielateľ požiadal o potvrdenie o prečítaní:",
       "send": "Odoslať potvrdenie",

@@ -569,6 +569,7 @@
     "save_pending": "Henüz kaydedilmedi. Bulwark, sunucu yanıt verdiğinde yeniden deneyecek."
   },
   "email_viewer": {
+    "copy_link_address": "Bağlantı adresini kopyala",
     "read_receipt": {
       "prompt": "Gönderen bir okundu bilgisi istiyor:",
       "send": "Bilgi gönder",

@@ -513,6 +513,7 @@
     "save_pending": "עדיין לא נשמר. Bulwark ינסה שוב כשהשרת יענה."
   },
   "email_viewer": {
+    "copy_link_address": "העתקת כתובת הקישור",
     "no_email_selected": "לא נבחר אימייל",
     "no_email_description": "בחר אימייל מהרשימה כדי להציג אותו כאן",
     "no_conversation_selected": "לא נבחרה שיחה",

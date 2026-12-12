@@ -569,6 +569,7 @@
     "save_pending": "Pole veel salvestatud. Bulwark proovib uuesti, kui server vastab."
   },
   "email_viewer": {
+    "copy_link_address": "Kopeeri lingi aadress",
     "read_receipt": {
       "prompt": "Saatja soovib teadet, kui avad selle kirja.",
       "send": "Saada kinnitus",

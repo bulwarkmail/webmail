@@ -569,6 +569,7 @@
     "save_pending": "Încă nesalvat. Bulwark va încerca din nou când serverul răspunde."
   },
   "email_viewer": {
+    "copy_link_address": "Copiază adresa linkului",
     "read_receipt": {
       "prompt": "Expeditorul a solicitat o confirmare de citire:",
       "send": "Trimite confirmare de primire",

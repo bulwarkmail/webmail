@@ -2644,6 +2644,7 @@ export function EmailViewer({
     <div
       ref={setViewerRootEl}
       data-tour="email-viewer"
+      data-reader-pane=""
       className={cn("flex-1 flex flex-col h-full bg-background overflow-hidden relative", className)}
     >
     {printCopyFields && <MessagePrint fields={printCopyFields} />}

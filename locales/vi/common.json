@@ -569,6 +569,7 @@
     "save_pending": "Chưa được lưu. Bulwark thử lại khi máy chủ trả lời."
   },
   "email_viewer": {
+    "copy_link_address": "Sao chép địa chỉ liên kết",
     "read_receipt": {
       "prompt": "Người gửi yêu cầu được thông báo khi bạn mở thư này.",
       "send": "Gửi xác nhận",

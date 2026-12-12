@@ -569,6 +569,7 @@
     "save_pending": "Non ancora salvato. Bulwark riproverà quando il server risponde."
   },
   "email_viewer": {
+    "copy_link_address": "Copia indirizzo link",
     "read_receipt": {
       "prompt": "Il mittente richiede una conferma di lettura:",
       "send": "Invia conferma",

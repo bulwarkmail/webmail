@@ -569,6 +569,7 @@
     "save_pending": "Not saved yet. Bulwark tries again when the server answers."
   },
   "email_viewer": {
+    "copy_link_address": "Copy link address",
     "read_receipt": {
       "prompt": "The sender asked to be notified when you open this message.",
       "send": "Send receipt",

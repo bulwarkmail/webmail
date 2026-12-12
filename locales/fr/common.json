@@ -569,6 +569,7 @@
     "save_pending": "Pas encore enregistré. Bulwark réessaiera dès que le serveur répondra."
   },
   "email_viewer": {
+    "copy_link_address": "Copier l’adresse du lien",
     "read_receipt": {
       "prompt": "L''expéditeur demande un accusé de lecture :",
       "send": "Envoyer l''accusé",

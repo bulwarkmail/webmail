@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { HELD_HREF_ATTR, HELD_LINKS, frameLinkAddress, releaseFrameLinks, rerouteFrameLinks } from "@/lib/email-frame-links";
 import { onLinkChecksChange } from "@/lib/link-check-changes";
@@ -24,6 +24,7 @@ import type { MailReading } from "@/hooks/use-mail-reading";
 import type { ExternalLinkContext } from "@/lib/plugin-types";
 import type { CardAnchor } from "./recipient-popover";
 import { watchBodySelection, type useReaderSelectionMenu } from "./reader-selection-menu";
+import { ReaderLinkStatus, type WiredFrame } from "./reader-link-status";
 
 /** An @mention clicked in the body, with its box in page coordinates. */
 export interface BodyMention {
@@ -91,6 +92,7 @@ export function EmailBodyFrame({
   onHeight,
 }: EmailBodyFrameProps) {
   const t = useTranslations('email_viewer');
+  const [wired, setWired] = useState<WiredFrame | null>(null);
   // Read by the setup below, which runs from observers wired once per
   // document; the srcDoc changes with the reading settings' frameKey, so a
   // new setting rebuilds the document anyway.
@@ -374,7 +376,7 @@ export function EmailBodyFrame({
         watchBodySelection(doc, iframe, {
           emailId,
           onSelection: onSelection ? (text) => { if (iframe.contentDocument === doc) onSelection(text); } : undefined,
-          onContextMenu: (point, text) => selectionMenu.openRef.current(point, { emailId: emailIdRef.current, text }),
+          onContextMenu: (point, text, link) => selectionMenu.openRef.current(point, { emailId: emailIdRef.current, text, link }),
         });
       });
       step(() => {
@@ -386,7 +388,8 @@ export function EmailBodyFrame({
       // held. Where the browser won't run the gate's listener (WebKit), web
       // links go through the open-link page instead (lib/email-frame-links.ts).
       if (setUp) {
-        releaseFrameLinks(doc, gateMessageLink(emailId));
+        const mode = releaseFrameLinks(doc, gateMessageLink(emailId));
+        setWired({ iframe, doc, mode, srcDoc: latestSrcDocRef.current });
         // Second pass over the rendered iframe DOM (the hook above only sees
         // DOMPurify's output); http(s) → new tab, other schemes left in place.
         doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
@@ -425,6 +428,7 @@ export function EmailBodyFrame({
   }, [srcDoc, wire, frameRef]);
 
   return (
+    <>
     <iframe
       ref={frameRef}
       srcDoc={srcDoc}
@@ -435,5 +439,7 @@ export function EmailBodyFrame({
       style={style}
       onLoad={() => wire(true)}
     />
+    {wired?.srcDoc === srcDoc && <ReaderLinkStatus frame={wired} />}
+    </>
   );
 }

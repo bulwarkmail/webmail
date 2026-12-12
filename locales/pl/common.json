@@ -569,6 +569,7 @@
     "save_pending": "Jeszcze nie zapisano. Bulwark spróbuje ponownie, gdy serwer odpowie."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiuj adres linku",
     "read_receipt": {
       "prompt": "Nadawca prosi o potwierdzenie przeczytania:",
       "send": "Wyślij potwierdzenie",

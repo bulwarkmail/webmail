@@ -569,6 +569,7 @@
     "save_pending": "まだ保存されていません。サーバーが応答したら Bulwark がもう一度試します。"
   },
   "email_viewer": {
+    "copy_link_address": "リンクのアドレスをコピー",
     "read_receipt": {
       "prompt": "送信者が開封確認を求めています：",
       "send": "確認を送信",

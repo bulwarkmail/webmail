@@ -569,6 +569,7 @@
     "save_pending": "尚未保存。服务器响应后 Bulwark 会重试。"
   },
   "email_viewer": {
+    "copy_link_address": "复制链接地址",
     "read_receipt": {
       "prompt": "发件人请求已读回执：",
       "send": "发送回执",

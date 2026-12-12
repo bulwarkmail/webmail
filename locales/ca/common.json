@@ -569,6 +569,7 @@
     "save_pending": "Encara no s'ha desat. Bulwark ho tornarà a provar quan el servidor respongui."
   },
   "email_viewer": {
+    "copy_link_address": "Copia l'adreça de l'enllaç",
     "read_receipt": {
       "prompt": "El remitent ha demanat rebre una notificació quan obriu aquest missatge.",
       "send": "Envia la confirmació",

@@ -569,6 +569,7 @@
     "save_pending": "Vēl nav saglabāts. Bulwark mēģinās vēlreiz, kad serveris atbildēs."
   },
   "email_viewer": {
+    "copy_link_address": "Kopēt saites adresi",
     "read_receipt": {
       "prompt": "Sūtītājs pieprasa lasīšanas apstiprinājumu:",
       "send": "Sūtīt apstiprinājumu",

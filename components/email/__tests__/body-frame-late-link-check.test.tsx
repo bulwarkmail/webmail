@@ -3,8 +3,8 @@
 // too. The frame decided that once, when it was wired: a check that
 // registered later left the links with their raw address (security
 // re-check, finding 3).
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -15,13 +15,14 @@ class NoopResizeObserver {
   unobserve() {}
   disconnect() {}
 }
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+beforeEach(() => { vi.stubGlobal('ResizeObserver', NoopResizeObserver); });
 
 const { ConversationEmailBody } = await import('../thread-conversation-view');
 const { clearAllHooks, uiHooks } = await import('@/lib/plugin-hooks');
 const { resetLinkGateHolder } = await import('@/lib/link-gate-holder');
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   clearAllHooks();
   resetLinkGateHolder();
 });
@@ -43,6 +44,30 @@ function wired() {
 }
 
 describe('a link check that registers after the frame was wired', () => {
+  it('shows the destination outside the mail on hover and focus, and copies it from the menu', () => {
+    const doc = wired();
+    uiHooks.onBeforeExternalLink.register('check', () => true);
+    const web = doc.getElementById('web')!;
+    const gated = web.getAttribute('href');
+    expect(gated).toMatch(/\/open-link#/);
+    web.innerHTML = '<strong title="Other address">Click</strong>';
+    fireEvent.mouseOver(web.firstChild!);
+    expect(screen.getByRole('status')).toHaveTextContent('https://site.example/a');
+    fireEvent.mouseOut(web.firstChild!);
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.focusIn(web);
+    expect(screen.getByRole('status')).toHaveTextContent('https://site.example/a');
+    fireEvent.focusOut(web);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    expect(fireEvent.contextMenu(web.firstChild!)).toBe(false);
+    fireEvent.click(screen.getByTestId('reader-copy-link'));
+    expect(writeText).toHaveBeenCalledWith('https://site.example/a');
+    expect(web.getAttribute('href')).toBe(gated);
+  });
+
   it('sends the frame\'s web links through the open-link page, and gives them back when it goes', () => {
     const doc = wired();
     const web = doc.getElementById('web')!;

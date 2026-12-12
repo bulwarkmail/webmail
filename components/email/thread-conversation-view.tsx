@@ -286,7 +286,7 @@ export function ThreadConversationView({
 
   return (
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
-    <div className="flex flex-col h-full bg-background">
+    <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
       <div data-plugin-list-avoid="" className="flex items-center px-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sticky top-0 z-10" style={{ gap: 'var(--density-item-gap)', paddingBlock: 'var(--density-header-py)' }}>
         <IconButton size="icon-lg" className="-ms-2 flex-shrink-0" onClick={onBack} label={t('email_viewer.back_to_list')}>

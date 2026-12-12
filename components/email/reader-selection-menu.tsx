@@ -7,7 +7,7 @@
 // sees, so the body's own document is watched; a plain-text body sits in the
 // page and is watched through the document's selection.
 //
-// The menu only replaces the browser's own when a plugin put entries in it.
+// The menu replaces the browser's own for a gated link or plugin entries.
 // Copy is kept, since the menu replaces the one that had it.
 
 import { useCallback, useRef } from "react";
@@ -15,8 +15,10 @@ import { useTranslations } from "next-intl";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { PluginActions, usePluginActions } from "@/components/plugins/plugin-actions";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { Copy } from "@/components/icons";
+import { Copy, ExternalLink } from "@/components/icons";
 import { uiHooks } from "@/lib/plugin-hooks";
+import { copyWithToast } from "@/lib/clipboard";
+import { HELD_LINKS, frameWebAddress } from "@/lib/email-frame-links";
 
 export const READER_SELECTION_SURFACE = "reader-selection-menu";
 /** How long after the last change the selection goes to plugins. */
@@ -25,6 +27,7 @@ export const BODY_SELECTION_DELAY_MS = 150;
 export interface ReaderSelectionTarget {
   emailId: string | undefined;
   text: string;
+  link?: { address: string; gated: string };
 }
 
 export interface Point { x: number; y: number }
@@ -62,7 +65,7 @@ export interface BodySelectionWatch {
   /** The selected text as it changes; '' when the selection is gone. */
   onSelection?: (text: string) => void;
   /** A right-click on selected text. Return true when a menu was opened (the browser's is then suppressed). */
-  onContextMenu?: (point: Point, text: string) => boolean;
+  onContextMenu?: (point: Point, text: string, link?: ReaderSelectionTarget["link"]) => boolean;
   delayMs?: number;
 }
 
@@ -93,9 +96,14 @@ export function watchBodySelection(doc: Document, frame: HTMLIFrameElement | nul
     timer = setTimeout(publish, delay);
   };
   const onContextMenu = (e: MouseEvent) => {
+    if (!opts.onContextMenu) return;
     const text = read();
-    if (!text.trim() || !opts.onContextMenu) return;
-    if (opts.onContextMenu(bodyMenuPoint(e, doc, frame), text)) e.preventDefault();
+    const link = (e.target as Element | null)?.closest?.(HELD_LINKS);
+    const gated = link?.getAttribute("href");
+    const address = frameWebAddress(link);
+    if (address && gated) {
+      if (opts.onContextMenu(bodyMenuPoint(e, doc, frame), text, { address, gated })) e.preventDefault();
+    } else if (text.trim() && opts.onContextMenu(bodyMenuPoint(e, doc, frame), text)) e.preventDefault();
   };
   doc.addEventListener("selectionchange", onSelectionChange);
   doc.addEventListener("contextmenu", onContextMenu);
@@ -152,7 +160,7 @@ export function useReaderSelectionMenu() {
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const open = useCallback((point: Point, target: ReaderSelectionTarget, e?: React.MouseEvent): boolean => {
-    if (!enabledRef.current || !target.text.trim()) return false;
+    if (!target.link && (!enabledRef.current || !target.text.trim())) return false;
     openContextMenu({
       preventDefault: () => e?.preventDefault(),
       stopPropagation: () => e?.stopPropagation(),
@@ -176,23 +184,38 @@ export function useReaderSelectionMenu() {
 
 export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReaderSelectionMenu> }) {
   const t = useTranslations("email_viewer");
+  const tLink = useTranslations("deep_link");
+  const tFiles = useTranslations("files");
   const { contextMenu, closeContextMenu, menuRef } = menu;
   if (!contextMenu.isOpen) return null;
   const target = contextMenu.data;
+  const link = target?.link;
   const copy = () => {
     closeContextMenu();
     void navigator.clipboard?.writeText(target?.text ?? "").catch(() => {});
   };
   return (
     <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
-      <ContextMenuItem icon={Copy} label={t("copy")} testId="reader-selection-copy" onClick={copy} />
-      <ContextMenuSeparator />
-      <PluginActions
-        surface="reader-selection-menu"
-        variant="menu"
-        context={{ emailId: target?.emailId, selection: { text: target?.text ?? "" } }}
-        onRan={closeContextMenu}
-      />
+      {link && <>
+        <ContextMenuItem icon={ExternalLink} label={tFiles("open_in_new_tab")} onClick={() => {
+          closeContextMenu();
+          window.open(link.gated, "_blank", "noopener,noreferrer");
+        }} />
+        <ContextMenuItem icon={Copy} label={t("copy_link_address")} testId="reader-copy-link" onClick={() => {
+          closeContextMenu();
+          void copyWithToast(link.address, { copied: tLink("copied"), failed: tLink("copy_failed") });
+        }} />
+      </>}
+      {target?.text.trim() && <ContextMenuItem icon={Copy} label={t("copy")} testId="reader-selection-copy" onClick={copy} />}
+      {menu.enabled && target?.text.trim() && <>
+        <ContextMenuSeparator />
+        <PluginActions
+          surface="reader-selection-menu"
+          variant="menu"
+          context={{ emailId: target.emailId, selection: { text: target.text } }}
+          onRan={closeContextMenu}
+        />
+      </>}
     </ContextMenu>
   );
 }

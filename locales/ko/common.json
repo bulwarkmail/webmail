@@ -569,6 +569,7 @@
     "save_pending": "아직 저장되지 않았어요. 서버가 응답하면 Bulwark가 다시 시도해요."
   },
   "email_viewer": {
+    "copy_link_address": "링크 주소 복사",
     "read_receipt": {
       "prompt": "보낸 사람이 읽음 확인을 요청합니다:",
       "send": "확인 보내기",

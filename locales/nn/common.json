@@ -569,6 +569,7 @@
     "save_pending": "Ikkje lagra enno. Bulwark prøver igjen når tenaren svarar."
   },
   "email_viewer": {
+    "copy_link_address": "Kopier lenkjeadresse",
     "read_receipt": {
       "prompt": "Avsendaren bad om å verte varsla når du opnar denne meldinga.",
       "send": "Send lesekvittering",
