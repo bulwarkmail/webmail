@@ -1067,6 +1067,7 @@
     "pick_required": "Vali klassifikatsioon",
     "required_hint": "Sinu organisatsioon nõuab klassifikatsiooni.",
     "required_toast": "Vali enne saatmist klassifikatsioon.",
+    "encryption_required": "See silt nõuab krüptimist. Lülita kirja koostamisel sisse S/MIME või OpenPGP.",
     "quick_reply_needs_label": "See vastus vajab klassifikatsiooni. Vali see siin ja saada siis.",
     "forward_needs_label": "Klassifikatsioon on nõutud. Saada kiri edasi kirjakoostajast.",
     "received_hint": "Selle määras saatja meiliprogramm. Klassifikatsiooni võib määrata igaüks, seega ei tõesta see midagi."

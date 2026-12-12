@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { evaluateProtection, parseRules, type ProtectionInput, type ProtectionRule } from '../data-protection';
+import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { resolvePolicy, sanitizeScopes } from '@/lib/admin/policy-scopes';
 
@@ -12,6 +13,7 @@ const sample: ProtectionInput = { files: [], text: '', recipients: [{ domain: 'o
 it.each([
   ['payment-card', 'Card 4111 1111 1111 1111', true],
   ['payment-card', 'Card 4111 1111 1111 1112', false],
+  ['payment-card', 'Order 12 4111 1111 1111 1111 99', true],
   ['payment-card', '0000000000000000', false],
   ['iban', 'Account DE89 3704 0044 0532 0130 00 for review', true],
   ['iban', 'DE89370400440532013001', false],
@@ -20,6 +22,12 @@ it.each([
   const result = evaluateProtection([{ ...base, detector }], { ...sample, text });
   expect(result.length).toBe(expected ? 1 : 0);
   expect(JSON.stringify(result)).not.toContain(text);
+});
+
+it('blocks a malformed file policy while preserving explicitly empty lists', () => {
+  const section = (rules: unknown) => sanitizeOrganisationPolicy({ dataProtection: { rules } }).dataProtection.rules;
+  expect(section([])).toEqual([]);
+  expect(evaluateProtection(section([base, base]), sample)).toMatchObject([{ action: 'block', detector: 'any' }]);
 });
 
 it('applies exceptions per recipient without exempting unrelated addresses', () => {

@@ -1067,6 +1067,7 @@
     "pick_required": "Pick a label",
     "required_hint": "Your organisation requires a label.",
     "required_toast": "Pick a classification label before sending.",
+    "encryption_required": "This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.",
     "quick_reply_needs_label": "This reply needs a classification label. Pick one here, then send.",
     "forward_needs_label": "A classification label is required. Forward the message from the composer.",
     "received_hint": "Set by the sender's mail program. Anyone can set a label, so it proves nothing."

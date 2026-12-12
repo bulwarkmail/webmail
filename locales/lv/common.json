@@ -1067,6 +1067,7 @@
     "pick_required": "Izvēlieties klasifikāciju",
     "required_hint": "Jūsu organizācija pieprasa klasifikāciju.",
     "required_toast": "Pirms sūtīšanas izvēlieties klasifikāciju.",
+    "encryption_required": "Šai etiķetei nepieciešama šifrēšana. Rakstot vēstuli, ieslēdziet S/MIME vai OpenPGP šifrēšanu.",
     "quick_reply_needs_label": "Šai atbildei vajadzīga klasifikācija. Izvēlieties to šeit un tad sūtiet.",
     "forward_needs_label": "Klasifikācija ir obligāta. Pārsūtiet vēstuli no redaktora.",
     "received_hint": "To iestatīja sūtītāja pasta programma. Klasifikāciju var iestatīt ikviens, tāpēc tā neko nepierāda."

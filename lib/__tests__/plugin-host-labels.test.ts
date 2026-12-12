@@ -116,6 +116,31 @@ describe('labels on the plugin paths', () => {
     expect(labelHeaders['header:SIO-Label:asRaw']).toContain('INTERNAL');
   });
 
+  it('blocks automatic forwards and both raw plaintext paths with an encrypted default', async () => {
+    useLabels({ defaultId: 'internal', list: LABEL_PRESETS[0].list.map(l => ({ ...l, requireEncryption: true })) });
+    expect(await call(FORWARDER, 'email.forward', 'E1', { to: ['acc@example.com'] })).toEqual({ sent: false, reason: 'stopped' });
+    const raw = new TextEncoder().encode('Subject: Hi\r\n\r\nBody');
+    for (const method of ['jmap.sendRaw', 'jmap.submitRaw']) {
+      await expect(call(SMIME, method, raw, 'id-a', {})).rejects.toThrow(/encryption/);
+    }
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(client.submitRawEmail).not.toHaveBeenCalled();
+  });
+
+  it('applies local protection rules before forwarding the original', async () => {
+    useLabels({});
+    const policy = usePolicyStore.getState().policy;
+    const updated = { ...policy, organisation: { ...policy.organisation!, dataProtection: { rules: [{
+      id: 'invoice', detector: 'phrase' as const, phrase: 'Invoice', externalOnly: false,
+      action: 'block' as const, exceptDomains: [], message: 'Use the billing portal.',
+    }] } } };
+    usePolicyStore.setState({ policy: updated, rawPolicy: updated });
+    expect(await forward()).toEqual({ sent: false, reason: 'stopped' });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Use the billing portal.');
+  });
+
   it('refuses a forward that needs a label it has no way to get', async () => {
     useLabels({ required: true, defaultId: '' });
     expect(await call(FORWARDER, 'email.forward', 'E1', { to: ['acc@example.com'] })).toEqual({ sent: false, reason: 'stopped' });

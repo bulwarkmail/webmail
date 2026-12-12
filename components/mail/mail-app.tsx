@@ -5612,11 +5612,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // default. A required label with neither: the full composer, with the
     // typed text, to pick one. Nothing is asked or sent before that.
     await whenPolicySettled();
-    const quickLabel = automaticLabel({ email: headerFromEmail }, {
+    const quickLabel = automaticLabel({ email: headerFromEmail, accountId: activeAccountId }, {
       headers: selectedEmail.headers,
       from: selectedEmail.from,
       accountId: selectedEmail.sourceClientAccountId,
     });
+    if (quickLabel.label?.requireEncryption) {
+      toast.info(t('classification.encryption_required'));
+      await handleReply(body);
+      return true;
+    }
     if (quickLabel.missing) {
       toast.info(t('classification.quick_reply_needs_label'));
       await handleReply(body);
@@ -5717,7 +5722,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // The label goes on last, as in the composer.
     const labelled = classifyOutgoing(quickLabel.policy, quickLabel.label, { subject: replySubject });
     if (!await checkProtection({
-      senderEmail: headerFromEmail, label: quickLabel.label?.id, recipients,
+      accountId: activeAccountId, senderEmail: headerFromEmail, label: quickLabel.label?.id, recipients,
       subject: replySubject, text: finalBody, files: [],
     }, {
       block: message => toast.error(message),

@@ -1067,6 +1067,7 @@
     "pick_required": "Einstufung wählen",
     "required_hint": "Ihre Organisation verlangt eine Einstufung.",
     "required_toast": "Wählen Sie vor dem Senden eine Einstufung.",
+    "encryption_required": "Diese Einstufung erfordert Verschlüsselung. Aktiviere beim Verfassen S/MIME oder OpenPGP.",
     "quick_reply_needs_label": "Diese Antwort braucht eine Einstufung. Wählen Sie sie hier aus und senden Sie dann.",
     "forward_needs_label": "Eine Einstufung ist vorgeschrieben. Leiten Sie die Nachricht im Editor weiter.",
     "received_hint": "Vom E-Mail-Programm des Absenders gesetzt. Jeder kann eine Einstufung setzen, sie beweist also nichts."

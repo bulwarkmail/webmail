@@ -34,7 +34,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
   const labelOptions = <><option value="">Any classification</option>{labels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</>;
   return (
     <SettingsSection id="data-protection" title="Data loss prevention"
-      description="These checks run in the Bulwark composer and quick replies. They read the subject, plain text and attachment names and sizes locally. They cannot inspect file contents or enforce delivery rules on the mail server. Users can read the rules.">
+      description="These checks run in the Bulwark composer, quick replies and plugin forwards. Other clients and plugins sending raw mail can bypass them. They read the subject, plain text and attachment names and sizes locally. They cannot inspect file contents or enforce delivery rules on the mail server. Users can read the rules.">
       <InheritNote draft={draft} own={own} everyone={String(everyone.length)} onReset={() => draft.clearOrgValue('dataProtection', 'rules')} />
       <p className="text-sm text-muted-foreground">A block takes precedence. The first matching block supplies the message. A scoped list replaces the entire inherited list.</p>
       <ol className="divide-y">
@@ -45,6 +45,9 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
               <p>{[rule.phrase, rule.extension, rule.minimumBytes && rule.minimumBytes + ' bytes or more',
                 rule.externalOnly && 'External only', rule.label && (labels.find(l => l.id === rule.label)?.name ?? rule.label),
                 rule.exceptDomains.length > 0 && 'Except ' + rule.exceptDomains.join(', ')].filter(Boolean).join(' / ')}</p>
+              {rule.label && !labels.some(l => l.id === rule.label) && (
+                <p role="alert" className="text-destructive">This classification is missing. Restore the label or replace the rule.</p>
+              )}
               <p>{rule.message}</p>
             </div>
             <div className="flex gap-2">

@@ -1067,6 +1067,7 @@
     "pick_required": "Vel ein merkelapp",
     "required_hint": "Organisasjonen din krev ein merkelapp.",
     "required_toast": "Vel ein klassifiseringsmerkelapp før du sender.",
+    "encryption_required": "Denne etiketten krev kryptering. Slå på S/MIME eller OpenPGP i skrivevindauget.",
     "quick_reply_needs_label": "Dette svaret treng ein klassifiseringsmerkelapp. Vel ein her, og send deretter.",
     "forward_needs_label": "Ein klassifiseringsmerkelapp er påkravd. Vidaresend meldinga frå skrivevindauget.",
     "received_hint": "Sett av e-postprogrammet til avsendaren. Kven som helst kan setje ein merkelapp, så han bevisar ingenting."

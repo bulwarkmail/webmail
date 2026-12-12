@@ -1067,6 +1067,7 @@
     "pick_required": "選擇機密等級",
     "required_hint": "您的組織要求設定機密等級。",
     "required_toast": "傳送前請選擇機密等級。",
+    "encryption_required": "此標籤要求加密。請在撰寫郵件時啟用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回覆需要設定機密等級。請在這裡選擇，然後傳送。",
     "forward_needs_label": "必須設定機密等級。請從撰寫視窗轉寄此郵件。",
     "received_hint": "由寄件者的郵件程式設定。任何人都能設定機密等級，因此無法證明任何事。"

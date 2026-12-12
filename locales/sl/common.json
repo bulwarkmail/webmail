@@ -1067,6 +1067,7 @@
     "pick_required": "Izberite oznako",
     "required_hint": "Vaša organizacija zahteva oznako.",
     "required_toast": "Pred pošiljanjem izberite klasifikacijsko oznako.",
+    "encryption_required": "Ta oznaka zahteva šifriranje. Pri pisanju sporočila vklopite šifriranje S/MIME ali OpenPGP.",
     "quick_reply_needs_label": "Ta odgovor potrebuje klasifikacijsko oznako. Izberite jo tukaj in pošljite.",
     "forward_needs_label": "Potrebna je klasifikacijska oznaka. Sporočilo posredujte iz urejevalnika sporočil.",
     "received_hint": "Nastavi jo poštni program pošiljatelja. Oznako lahko nastavi kdorkoli, zato ničesar ne dokazuje."

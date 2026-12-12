@@ -1067,6 +1067,7 @@
     "pick_required": "Scegli una classificazione",
     "required_hint": "La tua organizzazione richiede una classificazione.",
     "required_toast": "Scegli una classificazione prima di inviare.",
+    "encryption_required": "Questa etichetta richiede la cifratura. Attiva la cifratura S/MIME o OpenPGP durante la composizione.",
     "quick_reply_needs_label": "Questa risposta richiede una classificazione. Sceglila qui, poi invia.",
     "forward_needs_label": "È richiesta una classificazione. Inoltra il messaggio dall'editor.",
     "received_hint": "Impostata dal programma di posta del mittente. Chiunque può impostare una classificazione, quindi non prova nulla."

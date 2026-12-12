@@ -1067,6 +1067,7 @@
     "pick_required": "Elige una clasificación",
     "required_hint": "Tu organización exige una clasificación.",
     "required_toast": "Elige una clasificación antes de enviar.",
+    "encryption_required": "Esta etiqueta requiere cifrado. Activa el cifrado S/MIME u OpenPGP al redactar el mensaje.",
     "quick_reply_needs_label": "Esta respuesta necesita una clasificación. Elige una aquí y luego envía.",
     "forward_needs_label": "Se requiere una clasificación. Reenvía el mensaje desde el redactor.",
     "received_hint": "La pone el programa de correo del remitente. Cualquiera puede poner una clasificación, así que no demuestra nada."

@@ -1067,6 +1067,7 @@
     "pick_required": "Vælg en klassificering",
     "required_hint": "Din organisation kræver en klassificering.",
     "required_toast": "Vælg en klassificering, før du sender.",
+    "encryption_required": "Denne etiket kræver kryptering. Slå S/MIME eller OpenPGP til i skrivevinduet.",
     "quick_reply_needs_label": "Dette svar skal have en klassificering. Vælg en her, og send derefter.",
     "forward_needs_label": "En klassificering er påkrævet. Videresend beskeden fra skrivevinduet.",
     "received_hint": "Sat af afsenderens mailprogram. Alle kan sætte en klassificering, så den beviser intet."

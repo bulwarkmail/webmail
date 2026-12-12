@@ -57,15 +57,25 @@ export function parseRules(raw: unknown): ProtectionRule[] | undefined {
 }
 
 function hasPaymentCard(text: string) {
-  for (const match of text.matchAll(/(?<![0-9])(?:[0-9][ -]?){12,18}[0-9](?![0-9])/g)) {
-    const digits = match[0].replace(/\D/g, '');
-    if (/^(.)\1+$/.test(digits)) continue;
-    let sum = 0;
-    for (let i = 0; i < digits.length; i++) {
-      const n = Number(digits[i]) * ((digits.length - i) % 2 === 0 ? 2 : 1);
-      sum += n > 9 ? n - 9 : n;
+  // Start at each digit group and check every complete 13–19 digit candidate.
+  // An order number next to a card must not consume the card's first group.
+  for (const match of text.matchAll(/(?<![0-9])[0-9]/g)) {
+    let digits = '';
+    for (let i = match.index; i < text.length && digits.length < 19; i++) {
+      if (text[i] === ' ' || text[i] === '-') {
+        if (!/[0-9]/.test(text[i + 1] ?? '')) break;
+        continue;
+      }
+      if (!/[0-9]/.test(text[i])) break;
+      digits += text[i];
+      if (digits.length < 13 || /[0-9]/.test(text[i + 1] ?? '') || /^(.)\1+$/.test(digits)) continue;
+      let sum = 0;
+      for (let j = 0; j < digits.length; j++) {
+        const n = Number(digits[j]) * ((digits.length - j) % 2 === 0 ? 2 : 1);
+        sum += n > 9 ? n - 9 : n;
+      }
+      if (sum % 10 === 0) return true;
     }
-    if (sum % 10 === 0) return true;
   }
   return false;
 }

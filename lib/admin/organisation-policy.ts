@@ -43,6 +43,7 @@ export interface ClassificationLabel {
   subjectPrefix: string;
   /** Value of the admin's extra header for this label; '' writes none. */
   extraHeaderValue: string;
+  requireEncryption?: boolean;
 }
 
 /** An out-of-office reply text of the admin library. */
@@ -415,6 +416,7 @@ function sanitizeLabels(value: unknown): ClassificationLabel[] | undefined {
       marking: (line(item.marking, 200) ?? '').replace(/["\\]/g, ''),
       sensitivity: oneOf(item.sensitivity, LABEL_SENSITIVITIES) ?? '',
       subjectPrefix: line(item.subjectPrefix, 60) ?? '',
+      ...(item.requireEncryption === true ? { requireEncryption: true } : {}),
       extraHeaderValue: line(item.extraHeaderValue, 500) ?? '',
     };
   });
@@ -502,7 +504,15 @@ export function sanitizeOrganisationPartial(raw: unknown): DeepPartial<Organisat
 
   const ext = section('externalMail');
   const protection = section('dataProtection');
-  if (protection) assign('dataProtection', { rules: parseRules(protection.rules) });
+  // API writes reject malformed lists. A file edited outside the dashboard
+  // must not silently disable checks for every sender in its scope.
+  if ('dataProtection' in raw) assign('dataProtection', {
+    rules: parseRules(protection?.rules) ?? [{
+      id: 'invalid-protection-policy', action: 'block', detector: 'any',
+      externalOnly: false, exceptDomains: [],
+      message: 'Your organisation’s data protection rules are invalid. Ask an administrator to correct the policy.',
+    }],
+  });
   if (ext) assign('externalMail', {
     senderLabel: bool(ext.senderLabel),
     recipientWarning: bool(ext.recipientWarning),

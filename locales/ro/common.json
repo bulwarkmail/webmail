@@ -1067,6 +1067,7 @@
     "pick_required": "Alegeți o clasificare",
     "required_hint": "Organizația dvs. cere o clasificare.",
     "required_toast": "Alegeți o clasificare înainte de trimitere.",
+    "encryption_required": "Această etichetă necesită criptare. Activează criptarea S/MIME sau OpenPGP la redactarea mesajului.",
     "quick_reply_needs_label": "Acest răspuns are nevoie de o clasificare. Alegeți una aici, apoi trimiteți.",
     "forward_needs_label": "Este necesară o clasificare. Redirecționați mesajul din fereastra de redactare.",
     "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic."

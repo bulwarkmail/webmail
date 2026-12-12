@@ -1067,6 +1067,7 @@
     "pick_required": "选择密级",
     "required_hint": "您的组织要求设置密级。",
     "required_toast": "发送前请选择密级。",
+    "encryption_required": "此标签要求加密。请在撰写邮件时启用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回复需要设置密级。请在这里选择，然后发送。",
     "forward_needs_label": "必须设置密级。请从撰写窗口转发此邮件。",
     "received_hint": "由发件人的邮件程序设置。任何人都可以设置密级，因此它不能证明任何事情。"

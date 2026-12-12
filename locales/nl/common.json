@@ -1067,6 +1067,7 @@
     "pick_required": "Kies een classificatie",
     "required_hint": "Je organisatie vereist een classificatie.",
     "required_toast": "Kies een classificatie voordat je verzendt.",
+    "encryption_required": "Dit label vereist versleuteling. Schakel S/MIME of OpenPGP in bij het opstellen van het bericht.",
     "quick_reply_needs_label": "Dit antwoord heeft een classificatie nodig. Kies er hier een en verzend het dan.",
     "forward_needs_label": "Een classificatie is verplicht. Stuur het bericht door vanuit de opsteller.",
     "received_hint": "Ingesteld door het e-mailprogramma van de afzender. Iedereen kan een classificatie instellen, dus het bewijst niets."

@@ -1067,6 +1067,7 @@
     "pick_required": "Chọn phân loại",
     "required_hint": "Tổ chức của bạn yêu cầu chọn phân loại bảo mật.",
     "required_toast": "Hãy chọn phân loại bảo mật trước khi gửi.",
+    "encryption_required": "Nhãn này yêu cầu mã hóa. Hãy bật mã hóa S/MIME hoặc OpenPGP khi soạn thư.",
     "quick_reply_needs_label": "Thư trả lời này cần phân loại bảo mật. Hãy chọn ở đây rồi gửi.",
     "forward_needs_label": "Cần có phân loại bảo mật. Hãy chuyển tiếp thư từ khung soạn thư.",
     "received_hint": "Do chương trình thư của người gửi đặt. Ai cũng có thể đặt phân loại, nên nó không chứng minh được gì."

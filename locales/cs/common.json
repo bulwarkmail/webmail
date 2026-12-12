@@ -1067,6 +1067,7 @@
     "pick_required": "Vyberte klasifikaci",
     "required_hint": "Vaše organizace vyžaduje klasifikaci.",
     "required_toast": "Před odesláním vyberte klasifikaci.",
+    "encryption_required": "Tento štítek vyžaduje šifrování. Při psaní zprávy zapněte S/MIME nebo OpenPGP.",
     "quick_reply_needs_label": "Tato odpověď potřebuje klasifikaci. Vyberte ji zde a pak odešlete.",
     "forward_needs_label": "Klasifikace je povinná. Přepošlete zprávu z editoru zpráv.",
     "received_hint": "Nastavil ji poštovní program odesílatele. Klasifikaci může nastavit kdokoli, takže nic nedokazuje."

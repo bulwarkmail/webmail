@@ -1067,6 +1067,7 @@
     "pick_required": "보안 등급 선택",
     "required_hint": "조직에서 보안 등급을 지정하도록 요구해요.",
     "required_toast": "보내기 전에 보안 등급을 선택하세요.",
+    "encryption_required": "이 라벨에는 암호화가 필요합니다. 작성 창에서 S/MIME 또는 OpenPGP 암호화를 켜세요.",
     "quick_reply_needs_label": "이 답장에는 보안 등급이 필요해요. 여기서 선택한 다음 보내세요.",
     "forward_needs_label": "보안 등급이 필요해요. 메일 쓰기 창에서 메시지를 전달하세요.",
     "received_hint": "보낸 사람의 메일 프로그램이 지정한 값이에요. 누구나 보안 등급을 지정할 수 있어서 아무것도 증명하지 않아요."

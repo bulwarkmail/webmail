@@ -160,6 +160,15 @@ describe('composer: classification label', () => {
     expect(onSend.mock.calls[0][0].labelHeaders).toBeUndefined();
   });
 
+  it.each(['default', 'handled', 'failed', 'aborted'])('keeps the draft without an encrypted submission (%s)', async outcome => {
+    useLabels({ defaultId: 'confidential', list: generic.list.map(l => ({ ...l, requireEncryption: true })) });
+    hooks.takeOver.mockResolvedValue(outcome);
+    const onSend = renderComposer();
+    await send();
+    await waitFor(() => expect(hooks.toastError).toHaveBeenCalledWith('encryption_required'));
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('blocks sending until a required label is picked, then stamps it', async () => {
     useLabels({ required: true, defaultId: '' });
     const onSend = renderComposer();

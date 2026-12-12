@@ -26,7 +26,7 @@ interface Feedback {
   confirm: (message: string) => Promise<boolean>;
 }
 
-export async function checkProtection(message: Message, feedback: Feedback): Promise<boolean> {
+export async function checkProtection(message: Message, feedback: Feedback, acknowledged = new Set<string>()): Promise<boolean> {
   const rules = protectionRules(message.accountId, message.senderEmail);
   if (!rules.length) return true;
   const internal = contextInternalDomains(await externalMailContextFor(message.accountId));
@@ -44,9 +44,12 @@ export async function checkProtection(message: Message, feedback: Feedback): Pro
     feedback.block(blocked.message);
     return false;
   }
-  const questions = hits.filter(rule => rule.action === 'confirm');
+  // One set per send attempt. Always re-evaluate blocks, including after a plugin transform.
+  const fresh = hits.filter(rule => !acknowledged.has(JSON.stringify(rule)));
+  const questions = fresh.filter(rule => rule.action === 'confirm');
   if (questions.length && !await feedback.confirm(questions.map(rule => rule.message).join('\n'))) return false;
-  const notes = hits.filter(rule => rule.action === 'inform');
+  const notes = fresh.filter(rule => rule.action === 'inform');
   if (notes.length) feedback.inform(notes.map(rule => rule.message).join('\n'));
+  for (const rule of fresh) acknowledged.add(JSON.stringify(rule));
   return true;
 }

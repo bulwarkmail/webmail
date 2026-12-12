@@ -1067,6 +1067,7 @@
     "pick_required": "Trieu una classificació",
     "required_hint": "La vostra organització exigeix una classificació.",
     "required_toast": "Trieu una classificació abans d'enviar.",
+    "encryption_required": "Aquesta etiqueta requereix xifratge. Activa S/MIME o OpenPGP en redactar el missatge.",
     "quick_reply_needs_label": "Aquesta resposta necessita una classificació. Trieu-ne una aquí i després envieu-la.",
     "forward_needs_label": "Cal una classificació. Reenvieu el missatge des del redactor.",
     "received_hint": "La defineix el programa de correu del remitent. Qualsevol pot definir una classificació, així que no demostra res."

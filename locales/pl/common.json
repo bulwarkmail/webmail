@@ -1067,6 +1067,7 @@
     "pick_required": "Wybierz klasyfikację",
     "required_hint": "Twoja organizacja wymaga klasyfikacji.",
     "required_toast": "Przed wysłaniem wybierz klasyfikację.",
+    "encryption_required": "Ta etykieta wymaga szyfrowania. Włącz szyfrowanie S/MIME lub OpenPGP w edytorze wiadomości.",
     "quick_reply_needs_label": "Ta odpowiedź wymaga klasyfikacji. Wybierz ją tutaj, a potem wyślij.",
     "forward_needs_label": "Klasyfikacja jest wymagana. Przekaż wiadomość dalej z edytora wiadomości.",
     "received_hint": "Ustawiona przez program pocztowy nadawcy. Każdy może ustawić klasyfikację, więc niczego nie dowodzi."

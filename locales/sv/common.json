@@ -1067,6 +1067,7 @@
     "pick_required": "Välj en etikett",
     "required_hint": "Din organisation kräver en etikett.",
     "required_toast": "Välj en klassificeringsetikett innan du skickar.",
+    "encryption_required": "Den här etiketten kräver kryptering. Aktivera S/MIME eller OpenPGP när du skriver meddelandet.",
     "quick_reply_needs_label": "Det här svaret kräver en klassificeringsetikett. Välj en här och skicka sedan.",
     "forward_needs_label": "En klassificeringsetikett krävs. Vidarebefordra meddelandet från skrivfönstret.",
     "received_hint": "Anges av avsändarens e-postprogram. Vem som helst kan ange en etikett, så den bevisar ingenting."

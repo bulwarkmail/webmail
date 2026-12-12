@@ -3,7 +3,7 @@ import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { usePolicyStore } from '@/stores/policy-store';
-import { beginLabelTakeover, endLabelTakeover, labelRawSend, resetLabelTakeovers } from '../classification-raw';
+import { encryptedSubmissionCompleted, beginLabelTakeover, endLabelTakeover, labelRawSend, resetLabelTakeovers } from '../classification-raw';
 
 // Labels on raw sends (api.jmap.sendRaw / submitRaw), the way S/MIME and PGP
 // plugins send after a takeover: the takeover's label goes into the outer
@@ -34,6 +34,39 @@ afterEach(() => {
 });
 
 describe('a raw send during a takeover', () => {
+  it('requires an encrypted envelope even when the active policy changes and waits for submission', () => {
+    const token = beginLabelTakeover(labels, { ...label('confidential'), requireEncryption: true }, 'id-1')!;
+    for (const type of ['text/plain', 'application/pkcs7-mime; smime-type=signed-data', 'application/pkcs7-mime; smime-type=enveloped-data']) {
+      expect(() => labelRawSend(raw('Content-Type: ' + type), 'id-1')).toThrow(/encryption/);
+    }
+    const prefix = Buffer.from('3082010006092a864886f70d010703a0' + '00'.repeat(244), 'hex').toString('base64');
+    const mime = new TextEncoder().encode('Content-Type: application/pkcs7-mime;\r\n smime-type=enveloped-data\r\nContent-Transfer-Encoding: base64\r\n\r\n' + prefix);
+    let complete = () => {};
+    labelRawSend(mime, 'id-1', token, done => { complete = done; });
+    expect(encryptedSubmissionCompleted(token)).toBe(false);
+    const authenticated = Buffer.from('30820100060b2a864886f70d0109100117a0' + '00'.repeat(242), 'hex').toString('base64');
+    const gcm = decode(mime).replace('enveloped-data', 'authEnveloped-data').replace(prefix, authenticated);
+    expect(() => labelRawSend(new TextEncoder().encode(gcm), 'id-1', token)).not.toThrow();
+    complete();
+    expect(encryptedSubmissionCompleted(token)).toBe(true);
+  });
+
+  it('keeps the sending policy when only the active login requires encryption', () => {
+    useLabels({ list: labels.list.map(l => ({ ...l, requireEncryption: true })) });
+    const token = beginLabelTakeover({ ...labels, list: [] }, null, 'second::alias')!;
+    const bytes = raw('Subject: Second login');
+    expect(labelRawSend(bytes, 'alias')).toBe(bytes);
+    expect(() => labelRawSend(bytes, 'other', token)).toThrow(/identity/);
+  });
+
+  it('accepts OpenPGP/MIME with both parts and the closing boundary', () => {
+    useLabels({ list: labels.list.map(l => ({ ...l, requireEncryption: true })) });
+    const mime = 'Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="b"\n\n--b\nContent-Type: application/pgp-encrypted\n\nVersion: 1\n\n--b\nContent-Type: application/octet-stream\n\n-----BEGIN PGP MESSAGE-----\n\nabc\n-----END PGP MESSAGE-----\n--b--\n';
+    expect(() => labelRawSend(new TextEncoder().encode(mime), 'id')).not.toThrow();
+    expect(() => labelRawSend(new TextEncoder().encode(mime.replace('boundary="b"', 'boundary=b')), 'id')).not.toThrow();
+    expect(() => labelRawSend(new TextEncoder().encode(mime.slice(0, -6)), 'id')).toThrow(/encryption/);
+  });
+
   it('gets the label in the outer header block, the signed part untouched', () => {
     useLabels();
     const token = beginLabelTakeover(labels, label('confidential'), 'id-1')!;
