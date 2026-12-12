@@ -4341,7 +4341,8 @@
       "global_search": "Otsi kõike",
       "extend_selection": "Laienda valikut alla / üles",
       "accessibility_panel": "Ava juurdepääsetavuse valikud",
-      "focus_notification": "Mine viimase teavituse juurde"
+      "focus_notification": "Mine viimase teavituse juurde",
+      "switch_account": "Vaheta kontoloendi kontole 1 kuni 9"
     },
     "threads": {
       "expand_collapse": "Ava/sulge vestlus",

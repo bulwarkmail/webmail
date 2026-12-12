@@ -4341,7 +4341,8 @@
       "global_search": "全局搜索",
       "extend_selection": "向下 / 向上扩展选择",
       "accessibility_panel": "打开无障碍选项",
-      "focus_notification": "转到最新通知"
+      "focus_notification": "转到最新通知",
+      "switch_account": "切换到账户列表中的第 1 至 9 个账户"
     },
     "threads": {
       "expand_collapse": "展开/折叠会话",

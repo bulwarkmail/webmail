@@ -4341,7 +4341,8 @@
       "global_search": "Cerca-ho tot",
       "extend_selection": "Amplia la selecció cap avall / amunt",
       "accessibility_panel": "Obre les opcions d'accessibilitat",
-      "focus_notification": "Ves a la notificació més recent"
+      "focus_notification": "Ves a la notificació més recent",
+      "switch_account": "Canvia al compte de l'1 al 9 de la llista de comptes"
     },
     "threads": {
       "expand_collapse": "Desplega/replega el fil",

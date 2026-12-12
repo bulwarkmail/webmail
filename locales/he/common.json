@@ -4201,7 +4201,8 @@
       "global_search": "חיפוש בכל מקום",
       "extend_selection": "הרחבת הבחירה למטה / למעלה",
       "accessibility_panel": "פתיחת אפשרויות הנגישות",
-      "focus_notification": "מעבר להתראה האחרונה"
+      "focus_notification": "מעבר להתראה האחרונה",
+      "switch_account": "מעבר לחשבון 1 עד 9 ברשימת החשבונות"
     },
     "threads": {
       "expand_collapse": "הרחב/כווץ את השרשור",

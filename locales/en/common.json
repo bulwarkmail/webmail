@@ -4341,7 +4341,8 @@
       "global_search": "Search everything",
       "extend_selection": "Extend selection down / up",
       "accessibility_panel": "Open the accessibility options",
-      "focus_notification": "Go to the latest notification"
+      "focus_notification": "Go to the latest notification",
+      "switch_account": "Switch to account 1 to 9 in the account list"
     },
     "threads": {
       "expand_collapse": "Expand/collapse thread",

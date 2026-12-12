@@ -4356,7 +4356,8 @@
       "global_search": "Sök allt",
       "extend_selection": "Utöka markeringen nedåt / uppåt",
       "accessibility_panel": "Öppna tillgänglighetsalternativen",
-      "focus_notification": "Gå till den senaste aviseringen"
+      "focus_notification": "Gå till den senaste aviseringen",
+      "switch_account": "Byt till konto 1 till 9 i kontolistan"
     },
     "threads": {
       "expand_collapse": "Expandera/fäll ihop tråd",

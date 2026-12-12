@@ -4341,7 +4341,8 @@
       "global_search": "البحث في كل شيء",
       "extend_selection": "توسيع التحديد لأسفل / لأعلى",
       "accessibility_panel": "فتح خيارات إمكانية الوصول",
-      "focus_notification": "الانتقال إلى أحدث إشعار"
+      "focus_notification": "الانتقال إلى أحدث إشعار",
+      "switch_account": "الانتقال إلى الحساب من 1 إلى 9 في قائمة الحسابات"
     },
     "threads": {
       "expand_collapse": "توسيع/طي المحادثة",

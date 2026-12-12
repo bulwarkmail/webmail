@@ -1295,7 +1295,8 @@
       "global_search": "ค้นหาทุกรายการ",
       "extend_selection": "ขยายการเลือกลง / ขึ้น",
       "accessibility_panel": "เปิดตัวเลือกการเข้าถึง",
-      "focus_notification": "ไปที่การแจ้งเตือนล่าสุด"
+      "focus_notification": "ไปที่การแจ้งเตือนล่าสุด",
+      "switch_account": "สลับไปยังบัญชีที่ 1 ถึง 9 ในรายการบัญชี"
     },
     "threads": {
       "expand_collapse": "ขยาย/ย่อการสนทนา",

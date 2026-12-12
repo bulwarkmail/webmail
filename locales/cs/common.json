@@ -4341,7 +4341,8 @@
       "global_search": "Hledat ve všem",
       "extend_selection": "Rozšířit výběr dolů / nahoru",
       "accessibility_panel": "Otevřít možnosti přístupnosti",
-      "focus_notification": "Přejít na nejnovější oznámení"
+      "focus_notification": "Přejít na nejnovější oznámení",
+      "switch_account": "Přepnout na účet 1 až 9 v seznamu účtů"
     },
     "threads": {
       "expand_collapse": "Rozbalit/sbalit vlákno",

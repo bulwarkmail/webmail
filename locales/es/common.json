@@ -4341,7 +4341,8 @@
       "global_search": "Buscar en todo",
       "extend_selection": "Ampliar la selección hacia abajo / arriba",
       "accessibility_panel": "Abrir las opciones de accesibilidad",
-      "focus_notification": "Ir a la notificación más reciente"
+      "focus_notification": "Ir a la notificación más reciente",
+      "switch_account": "Cambiar a la cuenta 1 a 9 de la lista de cuentas"
     },
     "threads": {
       "expand_collapse": "Expandir/contraer conversación",

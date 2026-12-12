@@ -4355,7 +4355,8 @@
       "global_search": "Išči povsod",
       "extend_selection": "Razširi izbiro navzdol / navzgor",
       "accessibility_panel": "Odpri možnosti dostopnosti",
-      "focus_notification": "Pojdi na zadnje obvestilo"
+      "focus_notification": "Pojdi na zadnje obvestilo",
+      "switch_account": "Preklopi na račun 1 do 9 na seznamu računov"
     },
     "threads": {
       "expand_collapse": "Razširi/strni pogovor",
