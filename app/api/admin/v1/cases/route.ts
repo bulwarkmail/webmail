@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { readJsonBody } from '@/lib/api/json-body';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
@@ -65,7 +66,7 @@ async function handle(request: Request, write: boolean) {
       return NextResponse.json({ ...current, capabilities }, { headers });
     }
     assertWritable('save case metadata');
-    const input = await request.json().catch(() => null);
+    const input = await readJsonBody(request);
     if (!input || typeof input !== 'object' || Array.isArray(input)) return failure('Invalid case operation', 400);
     const fields = ['version', 'action', 'title', 'value', 'scope', 'from', 'through'];
     if (Object.keys(input).some(k => !fields.includes(k))) return failure('Unsupported case operation', 400);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readJsonBody } from '@/lib/api/json-body';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
@@ -25,7 +26,7 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
       return NextResponse.json({ enabled: true, enforcement: false, readOnly: isConfigReadOnly(),
         version: current?.version ?? null, rules }, { headers });
     }
-    const input = await request.json().catch(() => null);
+    const input = await readJsonBody(request);
     const rules = parseRetentionRules(input?.rules);
     if (!rules || Object.keys(input).some(k => k !== 'rules' && k !== (method === 'save' ? 'version' : 'samples'))) {
       return failure('Invalid preview rules. Execution is unavailable.');

@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { getSessionSecret } from '@/lib/auth/session-secret';
 import { NextResponse } from 'next/server';
+import { readJsonBody } from '@/lib/api/json-body';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     if (!enabled()) return failure('Delegation is disabled', 404);
     const reviewer = adminActor(auth.payload);
     if (!reviewer) return failure('Reviewer identity unavailable', 403);
-    const input = await request.json().catch(() => null);
+    const input = await readJsonBody(request);
     if (typeof input?.version !== 'string' || typeof input.reason !== 'string' ||
         !input.reason.trim() || input.reason.length > 500 || !Array.isArray(input.decisions) ||
         !input.decisions.length || input.decisions.length > 50) return failure('Invalid review', 400);

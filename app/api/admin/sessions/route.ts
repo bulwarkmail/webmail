@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readJsonBody } from '@/lib/api/json-body';
 import { auditLog } from '@/lib/admin/audit';
 import { configManager } from '@/lib/admin/config-manager';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     const auth = await requireAdminAuth(request, 'sessions.delete');
     if ('error' in auth) return auth.error;
     if (process.env.ADMIN_SESSION_INVENTORY !== 'true') return new NextResponse(null, { status: 404 });
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const ids = body?.ids;
     if (!Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length ||
         !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) {
