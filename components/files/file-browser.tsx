@@ -21,6 +21,7 @@ import { NewFileDialog } from "@/components/files/new-file-dialog";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
+import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isAudioFile, isImageFile, isPdfFile, isTextFile, isVideoFile } from "@/components/files/file-icons";
 import { useFilesSettings } from "@/components/files/files-settings";
@@ -470,6 +471,13 @@ export function FileBrowser({
       .map((page) => ({ ...page, name: t("shared_files_from", { name: page.ownerName }) }))
       .filter((page) => !q || page.name.toLowerCase().includes(q));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery, t]);
+
+  // What plugins find for the search bar's text in the open folder
+  // (onProvideFileSearchResults), shown above the list. Not in the trash
+  // or the account picker, where the bar filters nothing a plugin knows.
+  const searchFolder = useMemo(() => ({ id: currentParentId ?? null, path: currentPath }), [currentParentId, currentPath]);
+  const pluginSearch = usePluginFileSearchResults(searchQuery, searchFolder, !inTrash && !accountPickerMode);
+  const pluginSearchSpeaks = pluginSearch.results.length > 0 || pluginSearch.pending;
 
   const pathOf = useCallback((r: FileResource) => (currentPath === "/" ? `/${r.name}` : `${currentPath}/${r.name}`), [currentPath]);
   const starredPaths = useMemo(() => new Set(favorites), [favorites]);
@@ -1242,6 +1250,9 @@ export function FileBrowser({
     }
     // Until the first listing is in, an empty list means "not loaded yet".
     if ((isLoading || !hasListed) && resources.length === 0) return <FilesListingSkeleton view={viewMode} />;
+    // Plugins found something, or have not answered yet: the block above
+    // speaks for the search, not "nothing matches".
+    if (showEmpty && searchQuery && pluginSearchSpeaks) return null;
     if (showEmpty && searchQuery) return <NoSearchResults query={searchQuery} onClear={() => setSearchQuery("")} />;
     if (showEmpty && inTrash) {
       return <EmptyState icon={Trash2} title={t("trash_empty_title")} description={t("trash_empty_hint")} />;
@@ -1510,6 +1521,16 @@ export function FileBrowser({
             onDragLeave={handleContentDragLeave}
             onDrop={handleContentDrop}
           >
+            {!accountPickerMode && (
+              <PluginFileSearchResults
+                query={searchQuery.trim()}
+                folder={searchFolder}
+                results={pluginSearch.results}
+                pending={pluginSearch.pending}
+                client={client ?? null}
+                onOpenFile={onOpenRecent}
+              />
+            )}
             {listing}
 
             {marquee && (

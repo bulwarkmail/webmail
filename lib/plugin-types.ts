@@ -1065,6 +1065,40 @@ export interface HostFeaturesView extends AssistantHostFeatures {
    * an older copy's buttons, filters and row badges then.
    */
   teamMailboxes?: boolean;
+  /**
+   * The Files search bar asks onProvideFileSearchResults and shows the
+   * entries above the folder's list. Absent on webmails without the hook, so
+   * a plugin that searches files keeps its own place for that search there.
+   */
+  fileSearchResults?: boolean;
+}
+
+/**
+ * Returned by onProvideFileSearchResults handlers: results from elsewhere
+ * for what the user typed in the Files search bar (a search of the files'
+ * text, for example). The host draws them as a block above the folder's
+ * list, grouped by `source`. A click reaches the plugin that returned the
+ * entry as `onAction`, with `surface: 'file-search-results'`, the entry's
+ * `key` as `actionId` and the search's `query` and `folder` in the context.
+ * Plain text only, but the snippet may mark what matched as in
+ * ExternalSearchResult; see lib/plugin-file-search-results.ts for the limits.
+ */
+export interface ExternalFileSearchResult {
+  /** Unique among the plugin's entries for this search; comes back as actionId. */
+  key: string;
+  title: string;
+  /** As ExternalSearchResult's: `<mark>` around what matched, everything else escaped. */
+  snippet: string;
+  /** Group heading; the plugin's name when missing. */
+  source?: string;
+  /** Where the entry is, e.g. a file's folder ("My files › Leases"); plain text, one line. */
+  location?: string;
+  /**
+   * The file node the entry stands for, opened in Files on a click (its
+   * folder, then the file, as a recent file opens) when the drive on screen
+   * reads its account. Otherwise the click is onAction as above.
+   */
+  file?: SearchResultFile;
 }
 
 /** One setting `api.app.searchSettings` found, in the user's language. */
@@ -1603,6 +1637,14 @@ export interface SearchResultEmail {
   /** The message's JMAP id. */
   id: string;
   /** The JMAP account holding it (a shared or group account); the signed-in account's own when missing. */
+  accountId?: string;
+}
+
+/** A file node named by an entry of the Files search bar. */
+export interface SearchResultFile {
+  /** The node's JMAP (FileNode) id. */
+  id: string;
+  /** The JMAP account holding it (a shared or group account); the files account of the drive on screen when missing. */
   accountId?: string;
 }
 

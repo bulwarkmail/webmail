@@ -692,6 +692,12 @@ export const fileHooks = {
   onFileFavoriteToggle: new HookBus(),
   onFileSelectionChange: new HookBus(),
   onFileUndo: new HookBus(),
+  // Lets plugins contribute results from elsewhere to what is typed in the
+  // Files search bar, drawn above the folder's list
+  // (lib/plugin-file-search-results.ts). Each handler is asked on its own
+  // with an empty ExternalFileSearchResult[] and { query, folder }, so a
+  // click can go back to the plugin that gave the entry.
+  onProvideFileSearchResults: new HookBus(),
 };
 
 // §7.5 Auth Hooks
