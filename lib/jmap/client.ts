@@ -439,6 +439,14 @@ const SUBMISSION_PRUNE_INTERVAL_MS = 10 * 60 * 1000;
 const SUBMISSION_ROOM_RECHECK_MS = 5 * 60 * 1000;
 /** Upper bound on the pages one prune or change-log walk reads. */
 const SUBMISSION_SCAN_MAX_PAGES = 40;
+/**
+ * A send held this long at most (the Undo window, "Send now") has its Sent
+ * copy filed by the page that sent it once the message has gone (see
+ * JMAPClient.fileWhenReleased); a longer one is left to the prune. The checks
+ * are counted from the release, each after the one before.
+ */
+const RELEASE_FILING_MAX_HOLD_MS = 15 * 60 * 1000;
+const RELEASE_FILING_CHECKS_MS = [2_000, 10_000, 60_000];
 
 /**
  * Stalwart advertises `maxDelayedSend` as a fixed 30 days, while its MTA
@@ -1504,6 +1512,21 @@ export function prunableSubmissionIds(
       return Number.isFinite(sendAt) && sendAt <= now;
     })
     .map((submission) => submission.id);
+}
+
+/** A submission record as the prune reads it; `emailId` leads to its message. */
+type SubmissionRecord = Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'> & Partial<Pick<EmailSubmission, 'emailId'>>;
+
+/** A sent message's keywords: the ones its copy had, without $draft. */
+function withoutDraftKeyword(keywords: Record<string, boolean> | undefined): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(keywords ?? {}).filter(([keyword]) => keyword !== '$draft'));
+}
+
+/** What a single-call set request refused for `id`, or the whole call's error. */
+function setRefusal(response: JMAPResponse, id: string, kind: 'notUpdated' | 'notDestroyed'): string | undefined {
+  const [name, result] = response.methodResponses?.[0] ?? [];
+  const error = name === 'error' ? result : result?.[kind]?.[id];
+  return error ? (error.description || error.type || 'post-send filing failed') : undefined;
 }
 
 const PKCS7_MIME = new Set(['application/pkcs7-mime', 'application/x-pkcs7-mime']);
@@ -6128,10 +6151,14 @@ export class JMAPClient implements IJMAPClient {
         "keywords/$draft": null,
       },
     };
+    // On Stalwart a message sent at once gets its Sent copy by import instead
+    // (fileSentCopy), so that encryption at rest applies to it. One that
+    // waits is moved as before: Undo and a reschedule need it as it was.
+    const fileByImport = !options?.noSentCopy && !delayedUntil && this.filesSentCopyByImport(targetAccountId);
     // Without a Sent copy the copy goes once the submission is made.
     const onSuccess = options?.noSentCopy
       ? { onSuccessDestroyEmail: ["#1"] }
-      : { onSuccessUpdateEmail };
+      : fileByImport ? {} : { onSuccessUpdateEmail };
 
     // An explicit envelope is only sent when MAIL FROM should differ from the
     // identity's address (a From override, e.g. replying from a catch-all
@@ -6363,6 +6390,23 @@ export class JMAPClient implements IJMAPClient {
       throw new RecipientsRejectedError(rejected);
     }
 
+    // The copy that went out is still the draft in Drafts (fileByImport).
+    // When not even the move to Sent went through, its submission record
+    // stays, so that the prune files it later (fileReleasedSends).
+    let sentCopyFiled = true;
+    if (fileByImport && createdEmailId) {
+      const created = response.methodResponses
+        ?.find(([name]) => name === 'Email/set')?.[1]?.created?.[emailId] as { blobId?: string } | undefined;
+      const filed = await this.fileSentCopy(
+        { id: createdEmailId, blobId: created?.blobId, keywords: existingCopyId ? undefined : emailCreate.keywords as Record<string, boolean> },
+        targetAccountId,
+        sentMailbox.id,
+      );
+      createdEmailId = filed.id ?? createdEmailId;
+      sentCopyFiled = !!filed.id;
+      filingError = filingError ?? filed.error;
+    }
+
     // An immediate send's submission record has done its job once the
     // request that created it returned: the message is queued and filed, and
     // with no hold there is nothing to cancel. Stalwart 1.0 stops accepting
@@ -6371,7 +6415,7 @@ export class JMAPClient implements IJMAPClient {
     // message; other servers are left to the prune. Decided by the request,
     // not the created undoStatus, which 0.16.10-0.16.16 report as final even
     // for a held send.
-    const submissionToDestroy = !delayedUntil &&
+    const submissionToDestroy = !delayedUntil && sentCopyFiled &&
       this.hasAccountCapability('urn:stalwart:jmap', submissionAccountId)
       ? emailSubmissionId
       : undefined;
@@ -6411,6 +6455,7 @@ export class JMAPClient implements IJMAPClient {
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
       serverSendAt = await this.getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
     }
+    if (delayedUntil && !options?.noSentCopy) this.fileWhenReleased(emailSubmissionId, submissionAccountId, serverSendAt);
 
     // Some recipients refused: the others get the message, the caller says
     // who doesn't.
@@ -6585,12 +6630,7 @@ export class JMAPClient implements IJMAPClient {
       ["EmailSubmission/set", {
         accountId: this.getSubmissionAccountId(),
         create: { "sub-1": { emailId: `#${emailId}`, identityId: finalIdentityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
-            "keywords/$draft": null,
-          },
-        },
+        ...this.sentCopyOnSuccess("#sub-1", this.accountId, sentMailbox.id),
       }, "1"],
     ];
 
@@ -6616,6 +6656,7 @@ export class JMAPClient implements IJMAPClient {
         }
       }
     }
+    await this.fileCreatedSentCopy(response, emailId, this.accountId, sentMailbox.id);
     debug.log('calendar', '[iMIP] sendImipReply completed successfully');
   }
 
@@ -6773,12 +6814,7 @@ export class JMAPClient implements IJMAPClient {
       ["EmailSubmission/set", {
         accountId: this.getSubmissionAccountId(),
         create: { "sub-1": { emailId: `#${emailId}`, identityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
-            "keywords/$draft": null,
-          },
-        },
+        ...this.sentCopyOnSuccess("#sub-1", this.accountId, sentMailbox.id),
       }, "1"],
     ];
 
@@ -6797,6 +6833,7 @@ export class JMAPClient implements IJMAPClient {
         }
       }
     }
+    await this.fileCreatedSentCopy(response, emailId, this.accountId, sentMailbox.id);
   }
 
   /**
@@ -6930,12 +6967,7 @@ export class JMAPClient implements IJMAPClient {
       ["EmailSubmission/set", {
         accountId: this.getSubmissionAccountId(),
         create: { "sub-1": { emailId: `#${emailId}`, identityId } },
-        onSuccessUpdateEmail: {
-          "#sub-1": {
-            ...mailboxIdsReplacement(sentMailbox.id),
-            "keywords/$draft": null,
-          },
-        },
+        ...this.sentCopyOnSuccess("#sub-1", this.accountId, sentMailbox.id),
       }, "1"],
     ];
 
@@ -6954,6 +6986,7 @@ export class JMAPClient implements IJMAPClient {
         }
       }
     }
+    await this.fileCreatedSentCopy(response, emailId, this.accountId, sentMailbox.id);
   }
 
   /**
@@ -7237,11 +7270,17 @@ export class JMAPClient implements IJMAPClient {
     const mailboxes = await this.getMailboxes();
     const targetMailbox = mailboxes.find(mb => mb.role === 'sent') || mailboxes[0];
     if (!targetMailbox) throw new Error('No mailbox available for MDN import');
+    // On Stalwart the receipt is a draft until it went out and is then filed
+    // in Sent by fileSentCopy: imported straight to Sent, an account with
+    // encryption at rest sent it encrypted to the requester (as in #188).
+    const draftsMailbox = this.filesSentCopyByImport(targetAccountId)
+      ? mailboxes.find(mb => mb.role === 'drafts')
+      : undefined;
 
     const emailId = await this.importEmail(
       blobId,
-      { [targetMailbox.id]: true },
-      { "$seen": true },
+      { [(draftsMailbox ?? targetMailbox).id]: true },
+      draftsMailbox ? { "$seen": true, "$draft": true } : { "$seen": true },
       targetAccountId
     );
     if (!emailId) throw new Error('MDN import failed');
@@ -7270,13 +7309,18 @@ export class JMAPClient implements IJMAPClient {
     const [name, result] = response.methodResponses?.[0] ?? [];
     const error: JMAPSetError | undefined = name === 'error' ? result : result?.notCreated?.[subId];
     if (error) {
-      // Nothing went out: take the receipt back out of Sent, where it would
-      // pass for a sent one.
+      // Nothing went out: take the receipt back out. In Sent it would pass
+      // for a sent one, in Drafts it would stay behind.
       await this.discardUnsentCopy(emailId, targetAccountId);
       if (name === 'EmailSubmission/set' && error.type === 'overQuota') throw this.submissionQuotaError(error.description, targetAccountId);
       throw jmapError(`MDN submission failed: ${error.description || error.type || 'unknown'}`, error);
     }
-    await this.destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
+    const filed = draftsMailbox
+      ? await this.fileSentCopy({ id: emailId, blobId, keywords: { "$seen": true } }, targetAccountId, targetMailbox.id)
+      : undefined;
+    if (filed?.error) console.error('[MDN] filing the receipt in Sent:', filed.error);
+    // Not filed at all: the record stays for the prune to file it (fileReleasedSends).
+    await this.destroyImmediateSubmission(filed && !filed.id ? undefined : result?.created?.[subId]?.id, targetAccountId);
   }
 
   getBlobDownloadUrl(blobId: string, name?: string, type?: string, accountId?: string): string {
@@ -13043,6 +13087,9 @@ export class JMAPClient implements IJMAPClient {
     // These raw/S-MIME paths submit through the primary submission account, so
     // report that as the owning account rather than leaving it unset.
     const submissionAccountId = this.getSubmissionAccountId();
+    // As in sendEmail: sent at once on Stalwart, the copy in Drafts gets its
+    // Sent copy by import (fileSentCopy) rather than by the move.
+    const fileByImport = !!draftMailboxId && !delayedUntil && this.filesSentCopyByImport(this.accountId);
 
     const { emailId, submissionId: emailSubmissionId, sendAt, rejected } = await this.importAndSubmitRaw(
       existingCopyId ? null : ['Email/import', {
@@ -13066,7 +13113,7 @@ export class JMAPClient implements IJMAPClient {
             ...(envelope ? { envelope } : {}),
           },
         },
-        ...(draftMailboxId ? {
+        ...(draftMailboxId && !fileByImport ? {
           onSuccessUpdateEmail: {
             '#raw-submit': {
               ...mailboxIdsReplacement(sentMailboxId),
@@ -13078,16 +13125,27 @@ export class JMAPClient implements IJMAPClient {
       'Failed to send raw email',
     );
     let serverSendAt = sendAt;
+    let sentEmailId = emailId;
+    let filingError: string | undefined;
+    let sentCopyFiled = true;
+    if (fileByImport && emailId) {
+      const filed = await this.fileSentCopy({ id: emailId, blobId, keywords: { '$seen': true } }, this.accountId, sentMailboxId);
+      sentEmailId = filed.id ?? emailId;
+      sentCopyFiled = !!filed.id;
+      filingError = filed.error;
+    }
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
       serverSendAt = await this.getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
     }
-    await this.destroyImmediateSubmission(emailSubmissionId, submissionAccountId, delayedUntil);
+    // Not filed at all: the record stays for the prune to file it (fileReleasedSends).
+    await this.destroyImmediateSubmission(sentCopyFiled ? emailSubmissionId : undefined, submissionAccountId, delayedUntil);
+    if (delayedUntil && draftMailboxId) this.fileWhenReleased(emailSubmissionId, submissionAccountId, serverSendAt);
 
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
     return delayedUntil
       ? { scheduled: true, emailId, emailAccountId: this.accountId, emailSubmissionId, sendAt: serverSendAt, submissionAccountId, isSmime: true, rejectedRecipients: rejectedRecipientsResult }
-      : { scheduled: false, emailId, emailAccountId: this.accountId, emailSubmissionId, submissionAccountId, isSmime: true, rejectedRecipients: rejectedRecipientsResult };
+      : { scheduled: false, emailId: sentEmailId, emailAccountId: this.accountId, emailSubmissionId, submissionAccountId, isSmime: true, filingError, rejectedRecipients: rejectedRecipientsResult };
   }
 
   /**
@@ -13584,6 +13642,7 @@ export class JMAPClient implements IJMAPClient {
     }
     const rejected = rejectedRecipients(replacement.deliveryStatus).rejected;
     const finalSendAt = replacement.sendAt || await this.getEmailSubmissionSendAt(replacement.id, submissionAccountId);
+    this.fileWhenReleased(replacement.id, submissionAccountId, finalSendAt);
     return {
       scheduled: true, emailId, emailSubmissionId: replacement.id, sendAt: finalSendAt,
       ...(rejected.length > 0 ? { rejectedRecipients: rejected } : {}),
@@ -13681,7 +13740,7 @@ export class JMAPClient implements IJMAPClient {
     try {
       const prunable = await this.findPrunableSubmissions(accountId, now);
       if (prunable.length === 0) return 0;
-      return (await this.destroyEmailSubmissions(prunable, accountId)).length;
+      return (await this.destroyPrunableSubmissions(prunable, accountId)).length;
     } catch (error) {
       // Stalwart 0.16 lists an account that shared only an address book or a
       // calendar with the submission capability, then refuses its records
@@ -13701,10 +13760,10 @@ export class JMAPClient implements IJMAPClient {
    * Page through the records the query can see that might go - past sendAt
    * or canceled, a superset either way - and let EmailSubmission/get decide.
    */
-  private async findPrunableSubmissions(accountId: string, now: number): Promise<string[]> {
+  private async findPrunableSubmissions(accountId: string, now: number): Promise<SubmissionRecord[]> {
     const pageSize = Math.min(500, this.getMaxObjectsInGet());
     const before = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
-    const prunable: string[] = [];
+    const prunable: SubmissionRecord[] = [];
     let position = 0;
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {
       const response = await this.request([
@@ -13718,13 +13777,15 @@ export class JMAPClient implements IJMAPClient {
         ['EmailSubmission/get', {
           accountId,
           '#ids': { resultOf: '0', name: 'EmailSubmission/query', path: '/ids' },
-          properties: ['id', 'sendAt', 'undoStatus'],
+          properties: ['id', 'emailId', 'sendAt', 'undoStatus'],
         }, '1'],
       ]);
       assertQuerySucceeded(response, 'EmailSubmission/query');
       const query = response.methodResponses[0][1] as { ids?: string[]; total?: number };
       const ids = query.ids ?? [];
-      prunable.push(...prunableSubmissionIds(this.submissionGetList(response, '1'), now));
+      const list = this.submissionGetList(response, '1');
+      const goes = new Set(prunableSubmissionIds(list, now));
+      prunable.push(...list.filter((submission) => goes.has(submission.id)));
       position += ids.length;
       const done = typeof query.total === 'number' ? position >= query.total : ids.length < pageSize;
       if (ids.length === 0 || done) break;
@@ -13733,12 +13794,12 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** The list of an EmailSubmission/get response; throws when the get failed. */
-  private submissionGetList(response: JMAPResponse, callId: string): Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>> {
+  private submissionGetList(response: JMAPResponse, callId: string): SubmissionRecord[] {
     const [name, result] = response.methodResponses?.find(([, , id]) => id === callId) ?? [];
     if (name !== 'EmailSubmission/get') {
       throw jmapError(`EmailSubmission/get failed: ${result?.description || result?.type || 'unknown error'}`, result);
     }
-    return (result?.list ?? []) as Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>>;
+    return (result?.list ?? []) as SubmissionRecord[];
   }
 
   /**
@@ -13780,11 +13841,11 @@ export class JMAPClient implements IJMAPClient {
     let found = 0;
     let freed = 0;
     let complete = true;
-    const prune = async (lookUp: () => Promise<string[]>, what: string) => {
+    const prune = async (lookUp: () => Promise<SubmissionRecord[]>, what: string) => {
       try {
         const prunable = await lookUp();
         found += prunable.length;
-        if (prunable.length > 0) freed += (await this.destroyEmailSubmissions(prunable, accountId)).length;
+        if (prunable.length > 0) freed += (await this.destroyPrunableSubmissions(prunable, accountId)).length;
       } catch (error) {
         complete = false;
         console.warn(`[EmailSubmission] looking up ${what} of ${accountId} failed:`, error);
@@ -13800,17 +13861,30 @@ export class JMAPClient implements IJMAPClient {
   }
 
   /** The records in the account's change log that can go (see submissionIdsFromChangeLog). */
-  private async findOlderPrunableSubmissions(accountId: string): Promise<string[]> {
+  private async findOlderPrunableSubmissions(accountId: string): Promise<SubmissionRecord[]> {
     const ids = await this.submissionIdsFromChangeLog(accountId);
     const now = Date.now();
-    const prunable: string[] = [];
+    const prunable: SubmissionRecord[] = [];
     for (const batch of batched(ids, Math.min(500, this.getMaxObjectsInGet()))) {
       const response = await this.request([
-        ['EmailSubmission/get', { accountId, ids: batch, properties: ['id', 'sendAt', 'undoStatus'] }, '0'],
+        ['EmailSubmission/get', { accountId, ids: batch, properties: ['id', 'emailId', 'sendAt', 'undoStatus'] }, '0'],
       ]);
-      prunable.push(...prunableSubmissionIds(this.submissionGetList(response, '0'), now));
+      const list = this.submissionGetList(response, '0');
+      const goes = new Set(prunableSubmissionIds(list, now));
+      prunable.push(...list.filter((submission) => goes.has(submission.id)));
     }
     return prunable;
+  }
+
+  /**
+   * Destroy records that can go, after filing the Sent copies of the sends
+   * among them (fileReleasedSends): once its record is gone, nothing leads
+   * to a sent message that still needs filing. A record whose message could
+   * not be looked at stays for the next prune.
+   */
+  private async destroyPrunableSubmissions(records: SubmissionRecord[], accountId: string): Promise<string[]> {
+    const keep = await this.fileReleasedSends(records, accountId);
+    return this.destroyEmailSubmissions(records.filter((record) => !keep.has(record.id)).map((record) => record.id), accountId);
   }
 
   /**
@@ -13851,6 +13925,197 @@ export class JMAPClient implements IJMAPClient {
     } catch (error) {
       console.warn('[EmailSubmission] could not remove the unsent message:', error);
     }
+  }
+
+  /**
+   * Whether the Sent copy of a message sent at once is filed by Email/import
+   * (fileSentCopy) rather than moved there by onSuccessUpdateEmail. On
+   * Stalwart, whose encryption at rest leaves drafts and moved messages as
+   * they are.
+   */
+  private filesSentCopyByImport(accountId: string): boolean {
+    return this.hasAccountCapability('urn:stalwart:jmap', accountId);
+  }
+
+  /** The onSuccessUpdateEmail that moves a sent message to Sent, where fileSentCopy doesn't file it. */
+  private sentCopyOnSuccess(submissionRef: string, accountId: string, sentMailboxId: string): Record<string, unknown> {
+    if (this.filesSentCopyByImport(accountId)) return {};
+    return {
+      onSuccessUpdateEmail: {
+        [submissionRef]: { ...mailboxIdsReplacement(sentMailboxId), "keywords/$draft": null },
+      },
+    };
+  }
+
+  /**
+   * fileSentCopy for the message the Email/set create `creationId` of a send
+   * that went through made. Only logs what failed: the message is out.
+   */
+  private async fileCreatedSentCopy(response: JMAPResponse, creationId: string, accountId: string, sentMailboxId: string): Promise<void> {
+    if (!this.filesSentCopyByImport(accountId)) return;
+    const created = response.methodResponses
+      ?.find(([name]) => name === 'Email/set')?.[1]?.created?.[creationId] as { id?: string; blobId?: string } | undefined;
+    if (!created?.id) return;
+    const filed = await this.fileSentCopy({ id: created.id, blobId: created.blobId, keywords: { $seen: true } }, accountId, sentMailboxId);
+    if (filed.error) console.error('[send] filing the Sent copy:', filed.error);
+  }
+
+  /**
+   * File the Sent copy of a message that went out from a draft in Drafts.
+   * Stalwart never encrypts a draft, and a message moved to Sent stays as
+   * it was, so with encryption at rest every message sent from here stayed
+   * readable in Sent. An imported message is stored like a new one,
+   * encrypted when the account says so. The submission still takes the
+   * draft, so the recipients get the message unencrypted (#188); its Sent
+   * copy is imported from the same blob once the submission went through,
+   * and then the draft goes. Not by onSuccessDestroyEmail: Stalwart drops a
+   * blob together with its last message, and the import would find nothing.
+   *
+   * When the import is refused, the draft is moved to Sent as before: the
+   * message is out and must not stay a draft that can be sent again.
+   * Resolves with the id of the Sent copy (none when nothing was filed) and
+   * what went wrong; never rejects.
+   */
+  private async fileSentCopy(
+    copy: { id: string; blobId?: string; keywords?: Record<string, boolean> },
+    accountId: string,
+    sentMailboxId: string,
+  ): Promise<{ id?: string; error?: string }> {
+    try {
+      let { blobId, keywords } = copy;
+      if (!blobId) {
+        const found = await this.request([
+          ['Email/get', { accountId, ids: [copy.id], properties: ['blobId', 'keywords'] }, '0'],
+        ], undefined, { networkOnly: true });
+        const email = found.methodResponses?.[0]?.[1]?.list?.[0] as Pick<Email, 'blobId' | 'keywords'> | undefined;
+        blobId = email?.blobId;
+        keywords = email?.keywords;
+      }
+      const imported = blobId ? await this.request([
+        ['Email/import', {
+          accountId,
+          emails: { sent: { blobId, mailboxIds: { [sentMailboxId]: true }, keywords: withoutDraftKeyword(keywords) } },
+        }, '0'],
+      ], undefined, { networkOnly: true }) : undefined;
+      const sentId = imported?.methodResponses?.[0]?.[1]?.created?.sent?.id as string | undefined;
+      if (sentId) {
+        const destroyed = await this.request([
+          ['Email/set', { accountId, destroy: [copy.id] }, '0'],
+        ], undefined, { networkOnly: true });
+        const refused = setRefusal(destroyed, copy.id, 'notDestroyed');
+        if (refused) console.error('[send] the sent draft stays in Drafts:', refused);
+        return refused ? { id: sentId, error: refused } : { id: sentId };
+      }
+      console.error('[send] Sent copy not imported, moving the sent draft instead:', JSON.stringify(imported?.methodResponses?.[0] ?? null));
+      const moved = await this.request([
+        ['Email/set', {
+          accountId,
+          update: { [copy.id]: { ...mailboxIdsReplacement(sentMailboxId), 'keywords/$draft': null } },
+        }, '0'],
+      ], undefined, { networkOnly: true });
+      const refused = setRefusal(moved, copy.id, 'notUpdated');
+      if (refused) console.error('[send] the sent draft stays in Drafts:', refused);
+      return refused ? { error: refused } : { id: copy.id };
+    } catch (error) {
+      console.error('[send] filing the Sent copy failed:', error);
+      return { error: 'post-send filing failed' };
+    }
+  }
+
+  /**
+   * File the Sent copies of sends that waited - the Undo window, a scheduled
+   * send - and are final now. While a send waits, its message is the one
+   * onSuccessUpdateEmail moved to Sent unencrypted: Undo puts it back in
+   * Drafts, a reschedule submits it again. Once it went, it is imported once
+   * more, as fileSentCopy does, and the copy not needed goes: the original
+   * when the server stored the import differently (encrypted), else the
+   * import. A message still a draft went out without being filed (the page
+   * went away after the submission); it is filed in Sent.
+   *
+   * Only on Stalwart (filesSentCopyByImport). Resolves with the submissions
+   * whose message could not be looked at, whose records should stay for the
+   * next try; never rejects.
+   */
+  private async fileReleasedSends(submissions: SubmissionRecord[], accountId: string): Promise<Set<string>> {
+    const released = submissions.filter((submission) => submission.undoStatus === 'final' && submission.emailId);
+    if (released.length === 0 || !this.filesSentCopyByImport(accountId)) return new Set();
+    try {
+      const emailIds = [...new Set(released.map((submission) => submission.emailId as string))];
+      const found = await this.request([
+        ['Email/get', { accountId, ids: emailIds, properties: ['id', 'blobId', 'size', 'mailboxIds', 'keywords', 'receivedAt'] }, '0'],
+        ['Mailbox/get', { accountId, properties: ['id', 'role'] }, '1'],
+      ], undefined, { networkOnly: true });
+      const [getName, got] = found.methodResponses?.[0] ?? [];
+      if (getName !== 'Email/get') throw jmapError(`Email/get failed: ${got?.description || got?.type || 'unknown error'}`, got);
+      const sentMailboxId = ((found.methodResponses?.[1]?.[1]?.list ?? []) as Mailbox[]).find((mailbox) => mailbox.role === 'sent')?.id;
+      const emails = ((got.list ?? []) as Array<Pick<Email, 'id' | 'blobId' | 'size' | 'mailboxIds' | 'keywords' | 'receivedAt'>>)
+        .filter((email) => !email.keywords?.$draft || sentMailboxId);
+      if (emails.length === 0) return new Set();
+      const imported = await this.request([
+        ['Email/import', {
+          accountId,
+          emails: Object.fromEntries(emails.map((email, i) => [`sent${i}`, {
+            blobId: email.blobId,
+            mailboxIds: email.keywords?.$draft ? { [sentMailboxId as string]: true } : email.mailboxIds,
+            keywords: withoutDraftKeyword(email.keywords),
+            receivedAt: email.receivedAt,
+          }])),
+        }, '0'],
+      ], undefined, { networkOnly: true });
+      const [importName, result] = imported.methodResponses?.[0] ?? [];
+      if (importName !== 'Email/import') throw jmapError(`Email/import failed: ${result?.description || result?.type || 'unknown error'}`, result);
+      const destroy: string[] = [];
+      emails.forEach((email, i) => {
+        const created = result.created?.[`sent${i}`] as { id: string; size?: number } | undefined;
+        if (!created) {
+          console.error(`[EmailSubmission] Sent copy of ${email.id} not imported:`, result.notCreated?.[`sent${i}`]);
+          return;
+        }
+        destroy.push(email.keywords?.$draft || created.size !== email.size ? email.id : created.id);
+      });
+      if (destroy.length > 0) {
+        const destroyed = await this.request([['Email/set', { accountId, destroy }, '0']], undefined, { networkOnly: true });
+        const refused = destroyed.methodResponses?.[0]?.[1]?.notDestroyed;
+        if (refused && Object.keys(refused).length > 0) console.error('[EmailSubmission] not destroyed after filing:', refused);
+      }
+      return new Set();
+    } catch (error) {
+      console.warn('[EmailSubmission] filing the Sent copies of released sends failed:', error);
+      return new Set(released.map((submission) => submission.id));
+    }
+  }
+
+  /**
+   * After a short hold (the Undo window, "Send now") this page files the
+   * Sent copy as soon as the message went, rather than at the next prune;
+   * the record goes with it, as the prune would. A send undone in the
+   * meantime is canceled and left alone. Longer holds, and a page that
+   * closes first, are left to the prune.
+   */
+  private fileWhenReleased(submissionId: string | undefined, accountId: string, sendAt: string | undefined): void {
+    if (!submissionId || !sendAt || !this.filesSentCopyByImport(accountId)) return;
+    const wait = Date.parse(sendAt) - Date.now();
+    if (!Number.isFinite(wait) || wait > RELEASE_FILING_MAX_HOLD_MS) return;
+    const check = async (attempt: number) => {
+      try {
+        const response = await this.request([
+          ['EmailSubmission/get', { accountId, ids: [submissionId], properties: ['id', 'emailId', 'sendAt', 'undoStatus'] }, '0'],
+        ], undefined, { networkOnly: true });
+        const submission = this.submissionGetList(response, '0').find((record) => record.id === submissionId);
+        if (submission?.undoStatus === 'pending' && attempt + 1 < RELEASE_FILING_CHECKS_MS.length) {
+          setTimeout(() => void check(attempt + 1), RELEASE_FILING_CHECKS_MS[attempt + 1]);
+          return;
+        }
+        if (submission?.undoStatus !== 'final') return;
+        const keep = await this.fileReleasedSends([submission], accountId);
+        if (!keep.has(submissionId) && prunableSubmissionIds([submission], Date.now()).length > 0) {
+          await this.destroyEmailSubmissions([submissionId], accountId);
+        }
+      } catch (error) {
+        debug.warn('email', 'Could not file the Sent copy of a released send:', error);
+      }
+    };
+    setTimeout(() => void check(0), Math.max(wait, 0) + RELEASE_FILING_CHECKS_MS[0]);
   }
 
   /**
