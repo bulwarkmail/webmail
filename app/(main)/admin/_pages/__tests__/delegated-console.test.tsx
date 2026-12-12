@@ -15,3 +15,21 @@ it('lists only effective rights and hides unrelated controls', () => {
   expect(screen.queryByText('Export audit log')).toBeNull();
   expect(screen.queryByText('Session controls')).toBeNull();
 });
+
+it('loads the assignment report on demand without offering export to a viewer', async () => {
+  const fetcher = vi.fn(async () => Response.json({
+    generated: 101, total: 1, rows: [{
+      principal: 'Review team', issuer: 'https://work.test', kind: 'idp', role: 'reader',
+      permissions: ['roles.view'], expires: null, expired: false,
+    }],
+  }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    render(<DelegatedConsole permissions={['roles.view']} onLogout={vi.fn()} />);
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Delegated access report'));
+    expect(await screen.findByText('Review team')).toBeVisible();
+    expect(screen.queryByText('Export CSV')).toBeNull();
+    expect(screen.queryByText('Session controls')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});

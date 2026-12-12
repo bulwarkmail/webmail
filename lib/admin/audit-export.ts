@@ -11,7 +11,7 @@ export class AuditExportTooLarge extends Error {
 }
 
 // Quoting by itself does not stop a spreadsheet from evaluating a cell.
-function csvCell(value: string): string {
+export function csvCell(value: string): string {
   const unsafe = /^[\t\r\n]|^[\s\p{Cc}\p{Cf}]*[=+@\-＝＋＠－]/u.test(value);
   return `"${unsafe ? "'" : ''}${value.replaceAll('"', '""')}"`;
 }

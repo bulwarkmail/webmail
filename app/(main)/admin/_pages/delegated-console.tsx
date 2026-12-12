@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
 import { Button } from '@/components/ui/button';
 import { AdminSessions } from './admin-sessions';
@@ -23,6 +24,7 @@ export function DelegatedConsole({ permissions, onLogout }: { permissions: strin
             ))}
           </ul>
         </details>
+        {permissions.includes('roles.view') && <DelegationReport canExport={permissions.includes('roles.export')} />}
         {permissions.includes('sessions.view') && <AdminSessions canRevoke={permissions.includes('sessions.delete')} />}
         {permissions.includes('audit.view') && <LogsPage canExport={permissions.includes('audit.export')} />}
       </div>

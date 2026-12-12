@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
       <p className="text-muted-foreground">These roles cover this entire Bulwark installation. The server identifies who signs in. Existing full administrator rights take precedence. Changes save separately and end all delegated sessions.</p>
       {!automatic && <p>Enable automatic administrator sign-in to use these assignments.</p>}
       {!access.inventory && <p>Session permissions require ADMIN_SESSION_INVENTORY=true on every replica.</p>}
+      <DelegationReport key={access.version} canExport />
       <fieldset disabled={access.readOnly || saving} className="min-w-0 space-y-3">
         {policy.assignments.map(item => (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
@@ -155,7 +157,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
             {(Object.keys(labels) as Permission[]).map(key => (
               <label key={key} className="flex items-center gap-2">
                 <input type="checkbox" checked={permissions.includes(key)} onChange={event => {
-                  const view = key.startsWith('sessions.') ? 'sessions.view' : 'audit.view';
+                  const view = (key.split('.')[0] + '.view') as Permission;
                   setPermissions(event.target.checked ? [...new Set<Permission>([...permissions, key, view])] :
                     permissions.filter(p => p !== key && !(key === view && p.split('.')[0] === key.split('.')[0])));
                 }} />

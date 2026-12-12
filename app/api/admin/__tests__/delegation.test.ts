@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, PUT } from '../v1/delegation/route';
 import { GET as audit } from '../v1/audit/route';
+import { GET as report } from '../v1/reports/delegation/route';
 import { GET as access } from '../v1/access/route';
 import { GET as sessions } from '../v1/sessions/route';
 import { createAdminSession, requireAdminAuth, verifyCurrentAdminSession } from '@/lib/admin/session';
@@ -88,4 +89,34 @@ it.each(['local', 'shared'])('limits delegated sessions across permission change
   expect(await requireAdminAuth(new Request(url), 'audit.view')).toHaveProperty('error.status', 401);
   token = owner;
   expect((await GET(new Request(url))).status).toBe(200);
+});
+
+it('separates viewing and exporting grants, filters deadlines, escapes CSV and paginates reports', async () => {
+  const request = (query = '') => report(new Request('https://webmail.example.org/api/admin/v1/reports/delegation' + query));
+  const owner = token;
+  const assignments = Array.from({ length: 60 }, (_, i) => ({
+    ...grant, id: 'ops-' + i, role: 'reader', principal: i === 0 ? '=example' : 'Team ' + i,
+    ...(i === 0 && { expires: 10 }),
+  }));
+  const response = await PUT(new Request(url, { method: 'PUT', body: JSON.stringify({
+    version: null,
+    policy: { roles: [{ id: 'reader', name: 'Report reader', permissions: ['roles.view'] }], assignments },
+  }) }));
+  expect(response.status).toBe(200);
+  const delegation = await getDelegation({ ...identity, providerGroups: ['Team 1'] }, Math.floor(Date.now() / 1000));
+  expect(delegation?.permissions).toEqual(['roles.view']);
+  token = createAdminSession(0, { name: 'Jo', slot: 1, via: 'group', delegation });
+  expect((await request('?format=csv')).status).toBe(403);
+  expect((await request('?format=json')).status).toBe(403);
+  expect((await GET(new Request(url))).status).toBe(403);
+  const page = await (await request('?page=2')).json();
+  expect(page.total).toBe(60);
+  expect(page.rows).toHaveLength(10);
+  expect((await (await request('?state=expired')).json()).total).toBe(1);
+  token = owner;
+  expect((await request('?format=csv&page=1')).status).toBe(400);
+  const file = await request('?format=csv');
+  expect(file.headers.get('cache-control')).toBe('no-store');
+  expect(await file.text()).toContain("'=example");
+  expect((await (await request('?format=json&state=current')).json()).rows).toHaveLength(59);
 });

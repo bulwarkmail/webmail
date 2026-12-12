@@ -3,7 +3,7 @@ import { builtinRoles, effectiveGrants, allowed, type AccessPolicy, type AdminId
 import { normalizeUrl } from './jmap-servers';
 
 export const ACCESS_FILE = 'delegation.json';
-export const delegatedPermissions = ['audit.view', 'audit.export', 'sessions.view', 'sessions.delete'] as const;
+export const delegatedPermissions = ['audit.view', 'audit.export', 'sessions.view', 'sessions.delete', 'roles.view', 'roles.export'] as const;
 export type DelegatedPermission = typeof delegatedPermissions[number];
 export interface Delegation {
   version: string;
@@ -53,6 +53,7 @@ export function validateAccess(input: unknown, servers: string[]): AccessPolicy 
         !Array.isArray(role.permissions) || !role.permissions.length || role.permissions.length > permissions.length ||
         role.permissions.some(p => !permissions.includes(p)) ||
         (role.permissions.includes('sessions.delete') && !role.permissions.includes('sessions.view')) ||
+        (role.permissions.includes('roles.export') && !role.permissions.includes('roles.view')) ||
         (role.permissions.includes('audit.export') && !role.permissions.includes('audit.view'))) return null;
     names.add(role.id);
   }
