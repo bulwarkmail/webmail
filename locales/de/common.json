@@ -5349,6 +5349,11 @@
       "add_title": "Titel hinzufügen",
       "more_options": "Weitere Optionen"
     },
+    "resources": {
+      "title": "Räume und Ressourcen",
+      "capacity": "Kapazität",
+      "note": "Sende die Einladung. Die Buchung ist erst bestätigt, wenn die Ressource zusagt."
+    },
     "nav_prev": "Zurück",
     "nav_next": "Weiter",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmenkalender",
+          "resources": "Räume und Ressourcen",
           "free-busy": "Frei/Gebucht-Freigabe",
           "out-of-office": "Abwesenheit"
         },

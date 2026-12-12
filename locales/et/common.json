@@ -5375,6 +5375,11 @@
       "add_title": "Lisa pealkiri",
       "more_options": "Rohkem valikuid"
     },
+    "resources": {
+      "title": "Ruumid ja ressursid",
+      "capacity": "Mahutavus",
+      "note": "Saada kutse. Broneering kinnitatakse kutse vastuvõtmisel."
+    },
     "nav_prev": "Eelmine",
     "nav_next": "Järgmine",
     "nav_open_menu": "Ava menüü",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Ettevõtte kalendrid",
+          "resources": "Ruumid ja ressursid",
           "free-busy": "Vaba/hõivatud jagamine",
           "out-of-office": "Eemalolek"
         },

@@ -5375,6 +5375,11 @@
       "add_title": "Adaugă titlu",
       "more_options": "Mai multe opțiuni"
     },
+    "resources": {
+      "title": "Săli și resurse",
+      "capacity": "Capacitate",
+      "note": "Trimite o invitație. Rezervarea se confirmă când resursa acceptă."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Următorul",
     "nav_open_menu": "Deschide meniul",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendarele companiei",
+          "resources": "Săli și resurse",
           "free-busy": "Partajarea disponibilității",
           "out-of-office": "Absență"
         },

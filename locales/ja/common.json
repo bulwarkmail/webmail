@@ -5349,6 +5349,11 @@
       "add_title": "タイトルを追加",
       "more_options": "その他のオプション"
     },
+    "resources": {
+      "title": "会議室とリソース",
+      "capacity": "定員",
+      "note": "招待を送信してください。リソースが承諾すると予約が確定します。"
+    },
     "nav_prev": "前へ",
     "nav_next": "次へ",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "会社カレンダー",
+          "resources": "会議室とリソース",
           "free-busy": "空き時間の共有",
           "out-of-office": "不在"
         },

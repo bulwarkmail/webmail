@@ -5349,6 +5349,11 @@
       "add_title": "添加标题",
       "more_options": "更多选项"
     },
+    "resources": {
+      "title": "房间和资源",
+      "capacity": "容量",
+      "note": "请发送邀请。资源接受邀请后，预订才会确认。"
+    },
     "nav_prev": "上一项",
     "nav_next": "下一项",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "公司日历",
+          "resources": "房间和资源",
           "free-busy": "忙闲共享",
           "out-of-office": "外出"
         },

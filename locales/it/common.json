@@ -5349,6 +5349,11 @@
       "add_title": "Aggiungi titolo",
       "more_options": "Altre opzioni"
     },
+    "resources": {
+      "title": "Sale e risorse",
+      "capacity": "Capienza",
+      "note": "Invia un invito. La prenotazione è confermata quando la risorsa accetta."
+    },
     "nav_prev": "Precedente",
     "nav_next": "Successivo",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendari aziendali",
+          "resources": "Sale e risorse",
           "free-busy": "Condivisione disponibilità",
           "out-of-office": "Assenza"
         },

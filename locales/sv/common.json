@@ -5390,6 +5390,11 @@
       "add_title": "Lägg till titel",
       "more_options": "Fler alternativ"
     },
+    "resources": {
+      "title": "Rum och resurser",
+      "capacity": "Kapacitet",
+      "note": "Skicka inbjudan. Bokningen bekräftas när resursen accepterar."
+    },
     "nav_prev": "Föregående",
     "nav_next": "Nästa",
     "nav_open_menu": "Öppna meny",
@@ -8844,6 +8849,7 @@
         },
         "org-calendars": {
           "company-calendars": "Företagskalendrar",
+          "resources": "Rum och resurser",
           "free-busy": "Delning av ledig/upptagen",
           "out-of-office": "Frånvaro"
         },

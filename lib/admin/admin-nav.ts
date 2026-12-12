@@ -204,6 +204,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
     keywords: 'calendar ics feed subscription holidays company free busy availability out of office vacation',
     sections: [
       { id: 'company-calendars', keywords: 'ics feed url subscription holidays read-only colour' },
+      { id: 'resources', keywords: 'meeting rooms desks resources equipment capacity reservations vehicles booking accessibility' },
       { id: 'free-busy', keywords: 'free busy availability group share find a time' },
       { id: 'out-of-office', keywords: 'vacation away busy block calendar lock' },
     ],

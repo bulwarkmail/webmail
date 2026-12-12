@@ -5387,6 +5387,11 @@
       "add_title": "Thêm tiêu đề",
       "more_options": "Nhiều lựa chọn hơn"
     },
+    "resources": {
+      "title": "Phòng và tài nguyên",
+      "capacity": "Sức chứa",
+      "note": "Gửi lời mời. Đặt chỗ được xác nhận khi tài nguyên chấp nhận."
+    },
     "nav_prev": "Trước",
     "nav_next": "Tiếp theo",
     "nav_open_menu": "Mở trình đơn",
@@ -8841,6 +8846,7 @@
         },
         "org-calendars": {
           "company-calendars": "Lịch công ty",
+          "resources": "Phòng và tài nguyên",
           "free-busy": "Chia sẻ rảnh/bận",
           "out-of-office": "Ngoài văn phòng"
         },

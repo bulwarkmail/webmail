@@ -5389,6 +5389,11 @@
       "add_title": "Dodaj naslov",
       "more_options": "Več možnosti"
     },
+    "resources": {
+      "title": "Prostori in viri",
+      "capacity": "Zmogljivost",
+      "note": "Pošljite povabilo. Rezervacija je potrjena, ko ga vir sprejme."
+    },
     "nav_prev": "Prejšnje",
     "nav_next": "Naslednje",
     "nav_open_menu": "Odpri meni",
@@ -8843,6 +8848,7 @@
         },
         "org-calendars": {
           "company-calendars": "Koledarji podjetja",
+          "resources": "Prostori in viri",
           "free-busy": "Deljenje prostih in zasedenih terminov",
           "out-of-office": "Odsotnost"
         },

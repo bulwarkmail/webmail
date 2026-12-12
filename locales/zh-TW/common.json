@@ -5375,6 +5375,11 @@
       "add_title": "新增標題",
       "more_options": "更多選項"
     },
+    "resources": {
+      "title": "會議室和資源",
+      "capacity": "容納人數",
+      "note": "請傳送邀請。資源接受邀請後，預訂才會確認。"
+    },
     "nav_prev": "上一項",
     "nav_next": "下一項",
     "nav_open_menu": "開啟選單",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "公司行事曆",
+          "resources": "會議室和資源",
           "free-busy": "忙碌/空閒共用",
           "out-of-office": "外出"
         },

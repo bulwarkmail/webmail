@@ -5375,6 +5375,11 @@
       "add_title": "Add title",
       "more_options": "More options"
     },
+    "resources": {
+      "title": "Rooms and resources",
+      "capacity": "Capacity",
+      "note": "Send an invitation. Wait for the resource to accept before treating it as booked."
+    },
     "nav_prev": "Previous",
     "nav_next": "Next",
     "nav_open_menu": "Open menu",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Company calendars",
+          "resources": "Rooms and resources",
           "free-busy": "Free/busy sharing",
           "out-of-office": "Out-of-office"
         },

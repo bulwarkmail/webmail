@@ -5375,6 +5375,11 @@
       "add_title": "Ajouter un titre",
       "more_options": "Plus d'options"
     },
+    "resources": {
+      "title": "Salles et ressources",
+      "capacity": "Capacité",
+      "note": "Envoyez une invitation. La réservation est confirmée quand la ressource accepte."
+    },
     "nav_prev": "Précédent",
     "nav_next": "Suivant",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendriers d'entreprise",
+          "resources": "Salles et ressources",
           "free-busy": "Partage des disponibilités",
           "out-of-office": "Absence"
         },

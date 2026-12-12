@@ -5349,6 +5349,11 @@
       "add_title": "제목 추가",
       "more_options": "추가 옵션"
     },
+    "resources": {
+      "title": "회의실 및 리소스",
+      "capacity": "수용 인원",
+      "note": "초대를 보내세요. 리소스가 수락해야 예약이 확정됩니다."
+    },
     "nav_prev": "이전",
     "nav_next": "다음",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "회사 캘린더",
+          "resources": "회의실 및 리소스",
           "free-busy": "일정 가능 여부 공유",
           "out-of-office": "부재중"
         },

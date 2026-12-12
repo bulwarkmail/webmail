@@ -5349,6 +5349,11 @@
       "add_title": "Dodaj tytuł",
       "more_options": "Więcej opcji"
     },
+    "resources": {
+      "title": "Sale i zasoby",
+      "capacity": "Pojemność",
+      "note": "Wyślij zaproszenie. Rezerwacja zostanie potwierdzona po jego przyjęciu przez zasób."
+    },
     "nav_prev": "Poprzedni",
     "nav_next": "Następny",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Kalendarze firmowe",
+          "resources": "Sale i zasoby",
           "free-busy": "Udostępnianie dostępności",
           "out-of-office": "Nieobecność"
         },

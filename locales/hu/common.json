@@ -5375,6 +5375,11 @@
       "add_title": "Cím hozzáadása",
       "more_options": "További beállítások"
     },
+    "resources": {
+      "title": "Termek és erőforrások",
+      "capacity": "Kapacitás",
+      "note": "Küldj meghívót. A foglalás a meghívó elfogadásával válik véglegessé."
+    },
     "nav_prev": "Előző",
     "nav_next": "Következő",
     "nav_open_menu": "Menü megnyitása",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Céges naptárak",
+          "resources": "Termek és erőforrások",
           "free-busy": "Szabad/foglalt megosztás",
           "out-of-office": "Távollét"
         },

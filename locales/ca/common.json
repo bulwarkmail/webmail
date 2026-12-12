@@ -5375,6 +5375,11 @@
       "add_title": "Afegeix un títol",
       "more_options": "Més opcions"
     },
+    "resources": {
+      "title": "Sales i recursos",
+      "capacity": "Capacitat",
+      "note": "Envia la invitació i espera que el recurs accepti per confirmar la reserva."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Següent",
     "nav_open_menu": "Obre el menú",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendaris d'empresa",
+          "resources": "Sales i recursos",
           "free-busy": "Compartició de disponibilitat",
           "out-of-office": "Absència"
         },

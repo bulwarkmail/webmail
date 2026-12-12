@@ -5348,6 +5348,11 @@
       "add_title": "Pievienot nosaukumu",
       "more_options": "Vairāk opciju"
     },
+    "resources": {
+      "title": "Telpas un resursi",
+      "capacity": "Ietilpība",
+      "note": "Nosūtiet uzaicinājumu. Rezervācija ir apstiprināta pēc tā pieņemšanas."
+    },
     "nav_prev": "Iepriekšējais",
     "nav_next": "Nākamais",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Uzņēmuma kalendāri",
+          "resources": "Telpas un resursi",
           "free-busy": "Brīvs/aizņemts kopīgošana",
           "out-of-office": "Prombūtne"
         },

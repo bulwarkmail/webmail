@@ -5375,6 +5375,11 @@
       "add_title": "Tilføj titel",
       "more_options": "Flere indstillinger"
     },
+    "resources": {
+      "title": "Lokaler og ressourcer",
+      "capacity": "Kapacitet",
+      "note": "Send invitationen, og afvent accept for at få reservationen bekræftet."
+    },
     "nav_prev": "Forrige",
     "nav_next": "Næste",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Lokaler og ressourcer",
           "free-busy": "Deling af ledig/optaget",
           "out-of-office": "Fravær"
         },

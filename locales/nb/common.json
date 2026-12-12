@@ -5375,6 +5375,11 @@
       "add_title": "Legg til tittel",
       "more_options": "Flere alternativer"
     },
+    "resources": {
+      "title": "Rom og ressurser",
+      "capacity": "Kapasitet",
+      "note": "Send invitasjonen. Reservasjonen bekreftes når ressursen godtar den."
+    },
     "nav_prev": "Forrige",
     "nav_next": "Neste",
     "nav_open_menu": "Åpne menyen",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Rom og ressurser",
           "free-busy": "Deling av ledig/opptatt",
           "out-of-office": "Fravær"
         },

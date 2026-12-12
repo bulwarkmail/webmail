@@ -5375,6 +5375,11 @@
       "add_title": "Başlık ekle",
       "more_options": "Diğer seçenekler"
     },
+    "resources": {
+      "title": "Odalar ve kaynaklar",
+      "capacity": "Kapasite",
+      "note": "Davet gönderin. Kaynak kabul ettiğinde rezervasyon onaylanır."
+    },
     "nav_prev": "Önceki",
     "nav_next": "Sonraki",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Şirket takvimleri",
+          "resources": "Odalar ve kaynaklar",
           "free-busy": "Müsaitlik paylaşımı",
           "out-of-office": "Ofis dışında"
         },

@@ -58,6 +58,19 @@ export interface VacationTemplate {
   html: string;
 }
 
+/** An invitation destination. Acceptance is controlled by its calendar server. */
+export interface CalendarResource {
+  id: string;
+  name: string;
+  email: string;
+  kind: 'resource' | 'location';
+  category: string;
+  location: string;
+  capacity: number;
+  equipment: string;
+  accessibility: string;
+}
+
 /** An ICS feed every user in scope sees read-only. */
 export interface CompanyFeed {
   id: string;
@@ -85,6 +98,7 @@ export type PhishingReportFormat = (typeof PHISHING_REPORT_FORMATS)[number];
 export const MIN_FEED_REFRESH_MINUTES = 60;
 
 export interface OrganisationPolicy {
+  resources: { list: CalendarResource[] };
   dataProtection: { rules: ProtectionRule[] };
   externalMail: {
     /** "External" chip on mail from senders outside the organisation domains. */
@@ -215,6 +229,7 @@ export interface OrganisationPolicy {
 }
 
 export const DEFAULT_ORGANISATION_POLICY: OrganisationPolicy = {
+  resources: { list: [] },
   dataProtection: { rules: [] },
   externalMail: { senderLabel: false, recipientWarning: false, domains: [], trustContacts: true },
   signature: { html: '', text: '', fields: [] },
@@ -476,6 +491,22 @@ function feedUrl(value: unknown): string | null {
   }
 }
 
+export function sanitizeResources(value: unknown): CalendarResource[] | undefined {
+  const addresses = new Set<string>();
+  return byIdList<CalendarResource>(value, 500, (item, id) => {
+    const name = line(item.name, 120);
+    const address = email(item.email);
+    if (!name || !address || addresses.has(address)) return null;
+    addresses.add(address);
+    return {
+      id, name, email: address, kind: item.kind === 'location' ? 'location' : 'resource',
+      category: line(item.category, 60) ?? '', location: line(item.location, 200) ?? '',
+      capacity: count(item.capacity, 100000) ?? 0, equipment: line(item.equipment, 300) ?? '',
+      accessibility: line(item.accessibility, 300) ?? '',
+    };
+  });
+}
+
 function sanitizeFeeds(value: unknown): CompanyFeed[] | undefined {
   return byIdList(value, MAX_FEEDS, (item, id) => {
     const name = line(item.name, 100);
@@ -593,6 +624,8 @@ export function sanitizeOrganisationPartial(raw: unknown): DeepPartial<Organisat
     wipeOnForcedSignOut: bool(dev.wipeOnForcedSignOut),
   });
 
+  const resources = section('resources');
+  if (resources) assign('resources', { list: sanitizeResources(resources.list) });
   const cal = section('calendars');
   if (cal) assign('calendars', { feeds: sanitizeFeeds(cal.feeds), freeBusyGroup: email(cal.freeBusyGroup) });
 

@@ -5375,6 +5375,11 @@
       "add_title": "Pridať názov",
       "more_options": "Ďalšie možnosti"
     },
+    "resources": {
+      "title": "Miestnosti a zdroje",
+      "capacity": "Kapacita",
+      "note": "Odošlite pozvánku. Rezervácia sa potvrdí po jej prijatí."
+    },
     "nav_prev": "Predchádzajúci",
     "nav_next": "Ďalší",
     "nav_open_menu": "Otvoriť ponuku",
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firemné kalendáre",
+          "resources": "Miestnosti a zdroje",
           "free-busy": "Zdieľanie voľna/obsadenosti",
           "out-of-office": "Neprítomnosť"
         },

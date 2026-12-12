@@ -5349,6 +5349,11 @@
       "add_title": "Přidat název",
       "more_options": "Další možnosti"
     },
+    "resources": {
+      "title": "Místnosti a zdroje",
+      "capacity": "Kapacita",
+      "note": "Odešlete pozvánku. Rezervace je potvrzena až po přijetí."
+    },
     "nav_prev": "Předchozí",
     "nav_next": "Další",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firemní kalendáře",
+          "resources": "Místnosti a zdroje",
           "free-busy": "Sdílení volno/obsazeno",
           "out-of-office": "Nepřítomnost"
         },

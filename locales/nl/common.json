@@ -5349,6 +5349,11 @@
       "add_title": "Titel toevoegen",
       "more_options": "Meer opties"
     },
+    "resources": {
+      "title": "Ruimten en middelen",
+      "capacity": "Capaciteit",
+      "note": "Verstuur de uitnodiging. De reservering is bevestigd zodra het middel accepteert."
+    },
     "nav_prev": "Vorige",
     "nav_next": "Volgende",
     "import": {
@@ -8829,6 +8834,7 @@
         },
         "org-calendars": {
           "company-calendars": "Bedrijfsagenda's",
+          "resources": "Ruimten en middelen",
           "free-busy": "Vrij/bezet delen",
           "out-of-office": "Afwezigheid"
         },
