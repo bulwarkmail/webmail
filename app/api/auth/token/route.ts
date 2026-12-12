@@ -46,6 +46,7 @@ import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { revokeWopiTokens } from '@/lib/wopi/revocation';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import {
   clearCustomUpstream,
   readCustomUpstream,
@@ -163,6 +164,11 @@ export async function POST(request: NextRequest) {
       logger.warn('Token exchange: the answer came from another issuer than the one asked');
       return NextResponse.json({ error: 'Issuer mismatch' }, { status: 400 });
     }
+
+    // Only as an extra account: needs a sign-in to another server here (#1687).
+    const signInServer = customUpstream ? customUpstream.serverUrl : getRequiredConfig(serverId).serverUrl;
+    const extraAccount = await checkExtraAccountSignIn(signInServer, '');
+    if (!extraAccount.ok) return extraAccount.response;
 
     const tokens = await exchangeCodeForTokens(code, code_verifier, redirect_uri, serverId, customUpstream ? { upstream: customUpstream } : undefined);
     // A sign-in: the maximum session length counts from here, on the server

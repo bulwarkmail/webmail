@@ -2484,6 +2484,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const mailbox = owning ? state.mailboxes.find(holds(owning)) : undefined;
     if (mailbox && mailbox.id !== state.selectedMailbox) {
       await fetchEmails(activeClient, mailbox.id, { background: true });
+      // A background load that failed keeps the list it found: selecting the
+      // folder now would show the other folder's mail under its name.
+      if (useEmailStore.getState().error) return;
       selectMailbox(mailbox.id);
       selectEmail(email);
     }

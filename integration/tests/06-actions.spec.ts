@@ -4,6 +4,7 @@ import { sendMail } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
+  showFolderTotals,
   expectFolderUnread,
   expectFolderTotal,
   expectFolderCountsSynced,
@@ -27,6 +28,11 @@ const send = (subject: string) =>
 
 test.describe('Inbox message actions', () => {
   let jmap: JmapClient;
+
+  // The totals these tests read are off by default.
+  test.beforeEach(async ({ page }) => {
+    await showFolderTotals(page);
+  });
 
   test.beforeEach(async () => {
     jmap = await JmapClient.connect(alice.email, alice.password);

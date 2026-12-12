@@ -17,6 +17,7 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 // Desktop side of "Link mobile app". Returns a one-time pairing code for the
 // QR; the phone redeems it at /api/auth/pair/redeem.
@@ -122,6 +123,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'not_signed_in' }, { status: 401 });
     }
     const owner = pairingOwner(slot, context.username);
+
+    // The phone never gets a server that is only an extra account
+    // (lib/auth/extra-account.ts), whatever else this browser is signed in to.
+    if (await phoneSignInRefused({ serverUrl: context.serverUrl })) {
+      return primarySignInRequired();
+    }
 
     // The app refuses a mail server over plain http. Say so here, before a
     // password attempt is spent and before the desktop would report a phone

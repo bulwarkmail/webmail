@@ -38,12 +38,25 @@ export async function neutralizeDevOverlay(page: Page): Promise<void> {
 /**
  * Seed the persisted settings store before the app boots. Merges over the
  * store defaults on rehydrate. Must be called before {@link login} so the init
- * script is registered before the first navigation.
+ * script is registered before the first navigation. Several calls on one page
+ * add up: init scripts run in the order they were added, and each one writes
+ * everything seeded so far.
  */
+const seededSettings = new WeakMap<Page, Record<string, unknown>>();
 export async function seedSettings(page: Page, settings: Record<string, unknown>): Promise<void> {
+  const all = { ...seededSettings.get(page), ...settings };
+  seededSettings.set(page, all);
   await page.addInitScript((s) => {
     localStorage.setItem('settings-storage', JSON.stringify({ state: s, version: 7 }));
-  }, settings);
+  }, all);
+}
+
+/**
+ * Turn on Settings > Appearance > "Show total message count", which is off by
+ * default: folder rows then carry the total next to the unread count.
+ */
+export async function showFolderTotals(page: Page): Promise<void> {
+  await seedSettings(page, { showFolderTotalCount: true });
 }
 
 /**
@@ -122,6 +135,19 @@ export async function switchAccount(page: Page, email: string): Promise<void> {
   await accountSwitcher(page).click();
   await page.locator(`[data-testid="account-option"][data-account-email="${email}"]`).first().click();
   await expect.poll(async () => activeAccountEmail(page), { timeout: 30000 }).toBe(email);
+}
+
+/**
+ * Pick "All accounts" in the account menu. It is offered once the unified
+ * mailbox spans accounts and more than one is signed in, and lists the merged
+ * folders (unified-inbox, ..., the cross views such as __cross_all__) in place
+ * of the active account's own. Picking an account in the menu goes back to
+ * its folders ({@link switchAccount}).
+ */
+export async function openAllAccounts(page: Page): Promise<void> {
+  await accountSwitcher(page).click();
+  await page.locator('[data-testid="all-accounts"]').click();
+  await page.locator('[data-testid="all-accounts-folders"]').waitFor({ state: 'visible', timeout: 30000 });
 }
 
 /**

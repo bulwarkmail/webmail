@@ -6,6 +6,7 @@ import {
   login,
   addAccount,
   seedAllMailSettings,
+  openAllAccounts,
   folderRow,
   openFolder,
   expectFolderCountsSynced,
@@ -84,7 +85,9 @@ test.describe('All Mail — cross account', () => {
     await login(page, alice);
     await addAccount(page, bob);
 
-    // All Mail aggregates unread across both accounts (alice 1 + bob 1).
+    // All Mail aggregates unread across both accounts (alice 1 + bob 1). It is
+    // one of the folders of All accounts in the account menu.
+    await openAllAccounts(page);
     await expect(folderRow(page, { name: ALL_MAIL }).first()).toBeVisible();
     await expectFolderCountsSynced(page, { name: ALL_MAIL }, { unread: 2 });
 
