@@ -8695,6 +8695,14 @@
     "help": "I superutenti di questo server accedono alla dashboard di amministrazione senza la password di amministratore, come quelli del server JMAP principale. Attivalo solo per un server che gestisci tu."
   },
   "admin": {
+    "sessions": {
+      "title": "Sessioni di amministrazione",
+      "scope": "Verranno chiuse solo le sessioni selezionate del pannello di Bulwark. Le sessioni di posta e del provider di identità resteranno aperte.",
+      "retry": "Aggiorna per verificare le sessioni aperte.",
+      "ended": "Sessioni chiuse",
+      "current": "Questa sessione",
+      "active": "Ultima attività"
+    },
     "nav": {
       "groups": {
         "organisation": "Utenti",

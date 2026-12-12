@@ -25,6 +25,16 @@ export interface AdminStateData {
   sessionGeneration?: number;
   /** Tokens signed out by a logout, by id, with the exp they would have run until. */
   revokedSessions?: Record<string, number>;
+  adminSessions?: Record<string, AdminSessionRecord>;
+}
+
+export interface AdminSessionRecord {
+  name?: string;
+  via: AdminSignInRoute | 'password' | 'unknown';
+  client: string;
+  started: number;
+  active: number;
+  expires: number;
 }
 
 export interface AdminSessionPayload {

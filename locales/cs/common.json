@@ -8695,6 +8695,14 @@
     "help": "Superuživatelé tohoto serveru se přihlašují do administrace bez hesla správce, stejně jako ti z hlavního serveru JMAP. Zapněte to jen u serveru, který sami provozujete."
   },
   "admin": {
+    "sessions": {
+      "title": "Relace správců",
+      "scope": "Ukončí se pouze vybrané relace panelu Bulwark. Relace pošty a poskytovatele identity zůstanou otevřené.",
+      "retry": "Obnovte seznam otevřených relací.",
+      "ended": "Odhlášeno",
+      "current": "Tato relace",
+      "active": "Poslední aktivita"
+    },
     "nav": {
       "groups": {
         "organisation": "Uživatelé",

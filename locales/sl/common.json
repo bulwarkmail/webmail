@@ -8709,6 +8709,14 @@
     "help": "Superuporabniki tega strežnika se prijavijo v skrbniško nadzorno ploščo brez skrbniškega gesla, tako kot tisti z glavnega strežnika JMAP. To vklopite samo za strežnik, ki ga upravljate sami."
   },
   "admin": {
+    "sessions": {
+      "title": "Skrbniške seje",
+      "scope": "Končajo se le izbrane seje nadzorne plošče Bulwark. Seje pošte in ponudnika identitete ostanejo odprte.",
+      "retry": "Osvežite seznam odprtih sej.",
+      "ended": "Odjavljene seje",
+      "current": "Ta seja",
+      "active": "Zadnja dejavnost"
+    },
     "nav": {
       "groups": {
         "organisation": "Uporabniki",

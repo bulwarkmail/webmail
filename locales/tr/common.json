@@ -8695,6 +8695,14 @@
     "help": "Bu sunucunun süper kullanıcıları, ana JMAP sunucusundakiler gibi yönetici parolası olmadan yönetim paneline giriş yapar. Bunu yalnızca kendi işlettiğiniz bir sunucu için açın."
   },
   "admin": {
+    "sessions": {
+      "title": "Yönetici oturumları",
+      "scope": "Yalnızca seçilen Bulwark paneli oturumları kapatılır. Posta ve kimlik sağlayıcısı oturumları açık kalır.",
+      "retry": "Açık oturumları görmek için listeyi yenileyin.",
+      "ended": "Kapatılan oturumlar",
+      "current": "Bu oturum",
+      "active": "Son etkinlik"
+    },
     "nav": {
       "groups": {
         "organisation": "Kullanıcılar",

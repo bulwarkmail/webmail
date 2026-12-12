@@ -8710,6 +8710,14 @@
     "help": "Superanvändare på den här servern loggar in på adminpanelen utan adminlösenordet, precis som på huvud-JMAP-servern. Slå bara på detta för en server som du själv kör."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratörssessioner",
+      "scope": "Endast valda sessioner i Bulwarks kontrollpanel avslutas. Sessioner på e-postservern och hos identitetsleverantören förblir öppna.",
+      "retry": "Uppdatera för att se öppna sessioner.",
+      "ended": "Utloggad",
+      "current": "Den här sessionen",
+      "active": "Senast aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Användare",

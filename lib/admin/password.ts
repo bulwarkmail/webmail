@@ -169,7 +169,7 @@ function freshState(): AdminStateData {
  * Shared mode: from the store on every call (a sign-out on another replica
  * counts at once); calls that overlap share one read.
  */
-async function loadState(): Promise<AdminStateData | null> {
+export async function loadState(): Promise<AdminStateData | null> {
   if (!isSharedMode()) {
     if (!cache.state) cache.state = await readStateData();
     return cache.state;
@@ -191,8 +191,8 @@ async function loadState(): Promise<AdminStateData | null> {
  * stored state, retried on a concurrent write, so a sign-out on one replica
  * and a sign-in on another both stay. `change` may run more than once.
  */
-async function updateState(change: (previous: AdminStateData | null) => AdminStateData): Promise<AdminStateData> {
-  if (!isSharedMode()) {
+export async function updateState(change: (previous: AdminStateData | null) => AdminStateData): Promise<AdminStateData> {
+  if (!isSharedMode() && process.env.ADMIN_SESSION_INVENTORY !== 'true') {
     const next = change(await loadState());
     cache.state = next;
     await writeStateData(next);
@@ -406,6 +406,7 @@ export async function changeAdminPassword(currentPassword: string, newPassword: 
   await updateState((previous) => ({
     ...(previous ?? freshState()),
     passwordChangedAt: changedAt,
+    adminSessions: undefined,
     sessionGeneration: (previous?.sessionGeneration ?? 0) + 1,
   }));
   if (shared) await announceChange('admin');
@@ -454,7 +455,7 @@ export async function updateLastLogin(): Promise<void> {
   if (!cache.config) return;
   const lastLogin = new Date().toISOString();
   try {
-    if (isSharedMode()) {
+    if (isSharedMode() || process.env.ADMIN_SESSION_INVENTORY === 'true') {
       await updateState((previous) => ({ ...(previous ?? freshState()), lastLogin }));
     } else {
       cache.state = { ...(cache.state ?? freshState()), lastLogin };
@@ -503,6 +504,8 @@ export async function revokeAdminSession(sid: string, exp: number): Promise<void
   await updateState((previous) => {
     const revoked = Object.fromEntries(Object.entries(previous?.revokedSessions ?? {}).filter(([, until]) => until >= now));
     revoked[sid] = exp;
-    return { ...(previous ?? freshState()), revokedSessions: revoked };
+    const adminSessions = { ...previous?.adminSessions };
+    delete adminSessions[sid];
+    return { ...(previous ?? freshState()), revokedSessions: revoked, ...(previous?.adminSessions && { adminSessions }) };
   });
 }

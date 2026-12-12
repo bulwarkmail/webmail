@@ -8695,6 +8695,14 @@
     "help": "Superusers of this server sign in to the admin dashboard without the admin password, like those of the main JMAP server. Turn this on only for a server you run yourself."
   },
   "admin": {
+    "sessions": {
+      "title": "Administrator sessions",
+      "scope": "Signing out ends only the selected Bulwark dashboard sessions. Mail and identity provider sessions stay open.",
+      "retry": "Refresh to check which sessions are still open.",
+      "ended": "Signed out",
+      "current": "This session",
+      "active": "Last active"
+    },
     "nav": {
       "groups": {
         "organisation": "Users",

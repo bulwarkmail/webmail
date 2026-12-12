@@ -8695,6 +8695,14 @@
     "help": "Selle serveri superkasutajad logivad halduspaneeli sisse ilma administraatori paroolita, nagu peamise JMAP-serveri superkasutajad. Lülita see sisse ainult serveri puhul, mida haldad ise."
   },
   "admin": {
+    "sessions": {
+      "title": "Administraatori seansid",
+      "scope": "Lõpetatakse ainult valitud Bulwarki halduspaneeli seansid. Meiliserveri ja identiteedipakkuja seansid jäävad avatuks.",
+      "retry": "Avatud seansside vaatamiseks värskenda loendit.",
+      "ended": "Välja logitud",
+      "current": "See seanss",
+      "active": "Viimati aktiivne"
+    },
     "nav": {
       "groups": {
         "organisation": "Kasutajad",

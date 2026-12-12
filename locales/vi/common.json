@@ -8707,6 +8707,14 @@
     "help": "Siêu người dùng của máy chủ này đăng nhập vào bảng điều khiển quản trị mà không cần mật khẩu quản trị, giống như siêu người dùng của máy chủ JMAP chính. Chỉ bật cho máy chủ do chính bạn vận hành."
   },
   "admin": {
+    "sessions": {
+      "title": "Phiên quản trị",
+      "scope": "Chỉ kết thúc các phiên đã chọn trên bảng quản trị Bulwark. Các phiên thư và nhà cung cấp danh tính vẫn mở.",
+      "retry": "Làm mới để kiểm tra các phiên đang mở.",
+      "ended": "Đã đăng xuất",
+      "current": "Phiên này",
+      "active": "Hoạt động gần nhất"
+    },
     "nav": {
       "groups": {
         "organisation": "Người dùng",

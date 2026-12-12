@@ -8703,6 +8703,14 @@
     "help": "Superbrukarar på denne tenaren loggar inn på administrasjonspanelet utan administratorpassordet, slik som dei på hovud-JMAP-tenaren. Slå det berre på for ein tenar du driv sjølv."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratorøkter",
+      "scope": "Berre dei valde øktene i kontrollpanelet til Bulwark vert avslutta. Øktene på e-posttenaren og hos identitetsleverandøren held fram.",
+      "retry": "Oppdater for å sjå opne økter.",
+      "ended": "Logga ut",
+      "current": "Denne økta",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukarar",

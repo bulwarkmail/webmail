@@ -8695,6 +8695,14 @@
     "help": "Šī servera superlietotāji piesakās administrēšanas panelī bez administratora paroles, tāpat kā galvenā JMAP servera superlietotāji. Ieslēdziet to tikai serverim, ko uzturat paši."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratoru sesijas",
+      "scope": "Tiks slēgtas tikai atlasītās Bulwark vadības paneļa sesijas. Pasta un identitātes nodrošinātāja sesijas paliks atvērtas.",
+      "retry": "Atsvaidziniet sarakstu, lai pārbaudītu atvērtās sesijas.",
+      "ended": "Slēgtās sesijas",
+      "current": "Šī sesija",
+      "active": "Pēdējā aktivitāte"
+    },
     "nav": {
       "groups": {
         "organisation": "Lietotāji",

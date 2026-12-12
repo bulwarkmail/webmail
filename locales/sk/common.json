@@ -8695,6 +8695,14 @@
     "help": "Superpoužívatelia tohto servera sa prihlasujú do administrácie bez hesla správcu, rovnako ako tí z hlavného servera JMAP. Zapnite to len pre server, ktorý sami prevádzkujete."
   },
   "admin": {
+    "sessions": {
+      "title": "Relácie správcov",
+      "scope": "Ukončia sa iba vybrané relácie panela Bulwark. Relácie pošty a poskytovateľa identity zostanú otvorené.",
+      "retry": "Obnovte zoznam otvorených relácií.",
+      "ended": "Odhlásené",
+      "current": "Táto relácia",
+      "active": "Posledná aktivita"
+    },
     "nav": {
       "groups": {
         "organisation": "Používatelia",

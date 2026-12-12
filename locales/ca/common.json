@@ -8695,6 +8695,14 @@
     "help": "Els superusuaris d’aquest servidor inicien la sessió al tauler d’administració sense la contrasenya d’administrador, com els del servidor JMAP principal. Activa-ho només per a un servidor que gestionis tu mateix."
   },
   "admin": {
+    "sessions": {
+      "title": "Sessions d’administració",
+      "scope": "Només es tancaran les sessions seleccionades del tauler de Bulwark. Les sessions del correu i del proveïdor d’identitat continuaran obertes.",
+      "retry": "Actualitza per comprovar les sessions obertes.",
+      "ended": "Sessions tancades",
+      "current": "Aquesta sessió",
+      "active": "Última activitat"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuaris",

@@ -8695,6 +8695,14 @@
     "help": "Os superusuários deste servidor entram no painel de administração sem a senha de administrador, assim como os do servidor JMAP principal. Ative esta opção somente para um servidor que você mesmo administra."
   },
   "admin": {
+    "sessions": {
+      "title": "Sessões de administração",
+      "scope": "Apenas as sessões selecionadas do painel Bulwark serão encerradas. As sessões de e-mail e do provedor de identidade continuarão abertas.",
+      "retry": "Atualize a lista para verificar as sessões abertas.",
+      "ended": "Sessões encerradas",
+      "current": "Esta sessão",
+      "active": "Última atividade"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuários",

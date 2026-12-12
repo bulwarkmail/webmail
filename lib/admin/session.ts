@@ -11,6 +11,7 @@ import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types'
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
 import { configManager } from './config-manager';
 import { isAdminPasswordLoginOn } from './sign-in-options';
+import { recordSession } from './session-inventory';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -203,6 +204,9 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
   let payload: AdminSessionPayload | null;
   try {
     payload = await verifyCurrentAdminSession(token);
+    if (payload && process.env.ADMIN_SESSION_INVENTORY === 'true') {
+      await recordSession(payload, request.headers.get('user-agent') ?? '');
+    }
   } catch (error) {
     // Sign-outs can't be checked: no admin request goes through.
     if (isStoreUnavailable(error)) {
@@ -236,6 +240,11 @@ export async function requireAdminAuth(request: Request): Promise<{ payload: Adm
  */
 export async function setAdminSessionCookie(request?: Request, opener: AdminSessionOpener = {}): Promise<void> {
   const token = createAdminSession(await getAdminSessionGeneration(), opener);
+  if (process.env.ADMIN_SESSION_INVENTORY === 'true') {
+    const payload = verifyAdminSession(token);
+    if (!payload) throw new Error('Unable to register administrator session');
+    await recordSession(payload, request?.headers.get('user-agent') ?? '');
+  }
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,

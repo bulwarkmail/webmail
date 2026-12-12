@@ -8695,6 +8695,14 @@
     "help": "Superutilizatorii acestui server se conectează la panoul de administrare fără parola de administrator, la fel ca cei ai serverului JMAP principal. Activați această opțiune doar pentru un server pe care îl administrați dumneavoastră."
   },
   "admin": {
+    "sessions": {
+      "title": "Sesiuni de administrare",
+      "scope": "Se închid doar sesiunile selectate din panoul Bulwark. Sesiunile de e-mail și ale furnizorului de identitate rămân deschise.",
+      "retry": "Actualizați lista pentru a verifica sesiunile deschise.",
+      "ended": "Sesiuni închise",
+      "current": "Această sesiune",
+      "active": "Ultima activitate"
+    },
     "nav": {
       "groups": {
         "organisation": "Utilizatori",

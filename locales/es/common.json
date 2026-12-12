@@ -8695,6 +8695,14 @@
     "help": "Los superusuarios de este servidor inician sesión en el panel de administración sin la contraseña de administrador, como los del servidor JMAP principal. Actívalo solo para un servidor que administres tú mismo."
   },
   "admin": {
+    "sessions": {
+      "title": "Sesiones de administración",
+      "scope": "Solo se cerrarán las sesiones seleccionadas del panel de Bulwark. Las sesiones de correo y del proveedor de identidad seguirán abiertas.",
+      "retry": "Actualiza la lista para comprobar las sesiones abiertas.",
+      "ended": "Sesiones cerradas",
+      "current": "Esta sesión",
+      "active": "Última actividad"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuarios",

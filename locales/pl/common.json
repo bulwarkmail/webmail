@@ -8695,6 +8695,14 @@
     "help": "Superużytkownicy tego serwera logują się do panelu administracyjnego bez hasła administratora, tak jak superużytkownicy głównego serwera JMAP. Włącz tylko dla serwera, którym zarządzasz samodzielnie."
   },
   "admin": {
+    "sessions": {
+      "title": "Sesje administratorów",
+      "scope": "Zakończone zostaną tylko wybrane sesje panelu Bulwark. Sesje poczty i dostawcy tożsamości pozostaną otwarte.",
+      "retry": "Odśwież listę, aby sprawdzić otwarte sesje.",
+      "ended": "Wylogowano",
+      "current": "Ta sesja",
+      "active": "Ostatnia aktywność"
+    },
     "nav": {
       "groups": {
         "organisation": "Użytkownicy",

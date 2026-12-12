@@ -8695,6 +8695,14 @@
     "help": "Superusers van deze server melden zich aan bij het beheerdashboard zonder het beheerderswachtwoord, net als die van de hoofd-JMAP-server. Zet dit alleen aan voor een server die je zelf beheert."
   },
   "admin": {
+    "sessions": {
+      "title": "Beheersessies",
+      "scope": "Alleen de geselecteerde sessies van het Bulwark-dashboard worden beëindigd. Sessies bij de mailserver en identiteitsprovider blijven open.",
+      "retry": "Vernieuw de lijst om open sessies te controleren.",
+      "ended": "Afgemeld",
+      "current": "Deze sessie",
+      "active": "Laatst actief"
+    },
     "nav": {
       "groups": {
         "organisation": "Gebruikers",

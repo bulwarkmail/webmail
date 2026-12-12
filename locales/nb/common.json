@@ -8695,6 +8695,14 @@
     "help": "Superbrukere på denne serveren logger på administrasjonspanelet uten administratorpassordet, slik som de på hoved-JMAP-serveren. Slå det bare på for en server du drifter selv."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratorøkter",
+      "scope": "Bare de valgte øktene i Bulwarks kontrollpanel avsluttes. Øktene på e-postserveren og hos identitetsleverandøren forblir åpne.",
+      "retry": "Oppdater for å se åpne økter.",
+      "ended": "Logget ut",
+      "current": "Denne økten",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukere",

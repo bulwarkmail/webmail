@@ -8695,6 +8695,14 @@
     "help": "Superbrugere på denne server logger ind på administrationspanelet uden administratoradgangskoden, ligesom dem på JMAP-hovedserveren. Slå det kun til for en server, du selv driver."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratorsessioner",
+      "scope": "Kun de valgte sessioner i Bulwarks kontrolpanel afsluttes. Sessioner på mailserveren og hos identitetsudbyderen forbliver åbne.",
+      "retry": "Opdater for at se åbne sessioner.",
+      "ended": "Logget ud",
+      "current": "Denne session",
+      "active": "Sidst aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brugere",

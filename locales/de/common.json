@@ -8695,6 +8695,14 @@
     "help": "Superuser dieses Servers melden sich ohne das Admin-Passwort im Admin-Dashboard an, wie die des Haupt-JMAP-Servers. Schalten Sie dies nur für einen Server ein, den Sie selbst betreiben."
   },
   "admin": {
+    "sessions": {
+      "title": "Administratorsitzungen",
+      "scope": "Nur die ausgewählten Sitzungen im Bulwark-Dashboard werden beendet. Die Anmeldung beim Mailserver und beim Identitätsanbieter bleibt bestehen.",
+      "retry": "Aktualisieren Sie die Liste, um offene Sitzungen zu prüfen.",
+      "ended": "Abgemeldet",
+      "current": "Diese Sitzung",
+      "active": "Zuletzt aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Benutzer",
