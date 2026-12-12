@@ -30,6 +30,7 @@ export function formatAuditActor(actor: AuditActor | null | undefined): string {
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login': 'Signed in',
   'admin.logout': 'Signed out',
+  'admin.sessions_revoked': 'Administrator sessions ended',
   'admin.login_failed': 'Sign-in failed',
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',

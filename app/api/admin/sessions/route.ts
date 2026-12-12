@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Select between 1 and 50 distinct sessions' }, { status: 400, headers });
     }
     const revoked = await endSessions(auth.payload, ids);
-    if (revoked.length) await auditLog('admin_sessions_revoked', { references: revoked }, getClientIP(request));
+    if (revoked.length) await auditLog('admin.sessions_revoked', { references: revoked }, getClientIP(request));
     return NextResponse.json({ revoked }, { headers });
   } catch (error) {
     return unavailable(error);
