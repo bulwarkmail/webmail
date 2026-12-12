@@ -2737,6 +2737,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   if (initialSearchRef.current === null && typeof window !== "undefined") {
     initialSearchRef.current = initialLinkSearch('mail');
   }
+  // A move within the app (router.push: a plugin's api.ui.openEmail, a link
+  // in another app) renders this page before the address bar shows it: Next
+  // writes the new address from an insertion effect of the same commit
+  // (HistoryUpdater in next/dist/client/components/app-router). The first
+  // render read the page left behind, with none of the link's query, and a
+  // message address naming its login was refused while several logins are
+  // signed in. Read it again once the commit has written it: a layout effect
+  // runs after insertion effects, and before the URL keeper's passive effect
+  // rewrites the address. On a full load the address is the same both times.
+  useLayoutEffect(() => {
+    initialSearchRef.current = initialLinkSearch('mail');
+  }, []);
 
   useEffect(() => {
     if (deepLinkHandledRef.current) return;
