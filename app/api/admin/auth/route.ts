@@ -123,6 +123,7 @@ function configuredServerUrl(): string {
  * mail server reported it (never the one the sign-in context claims).
  */
 interface StalwartAdmin {
+  caseIdentity?: { issuer: string; account: string };
   delegation?: Delegation;
   via: AdminSignInRoute;
   name?: string;
@@ -198,12 +199,14 @@ async function checkStalwartAdmin(
     if (result.ttlMs !== null) rememberAdminCheck(cacheKey, result.facts, result.ttlMs);
     facts = result.facts;
   }
-  if (facts.superuser && superuserCounts) return { via: 'superuser', name: namedBy(facts) };
+  const identity = process.env.ADMIN_DISCOVERY_CASES === 'true' && facts.username && facts.username.length <= 256
+    ? { caseIdentity: { issuer: server, account: facts.username } } : {};
+  if (facts.superuser && superuserCounts) return { ...identity, via: 'superuser', name: namedBy(facts) };
 
   // For the same reason, only the names the server reported count here.
   if (isListedAdminAccount(entries, creds.serverUrl, [facts.username, facts.accountName])) {
     logger.info('Stalwart admin check (account list)', { username: facts.username, isAdmin: true });
-    return { via: 'account_list', name: namedBy(facts) };
+    return { ...identity, via: 'account_list', name: namedBy(facts) };
   }
 
   // The provider is asked only about a credential the mail server accepted
@@ -225,7 +228,7 @@ async function checkStalwartAdmin(
   }
   if (!group) return null;
   logger.info('Stalwart admin check (group)', { username: facts.username, isAdmin: true });
-  return { via: 'group', name: namedBy(facts), group };
+  return { ...identity, via: 'group', name: namedBy(facts), group };
 }
 
 async function runStalwartAdminCheck(
@@ -370,6 +373,7 @@ export async function POST(request: NextRequest) {
       // webmail ends it (#1718).
       await setAdminSessionCookie(request, {
         slot: creds.slot, name: admin.name, via: admin.via,
+        ...(admin.caseIdentity && { caseIdentity: admin.caseIdentity }),
         ...(admin.delegation && { delegation: admin.delegation }),
       });
       await setAdminDeviceCookie(request);

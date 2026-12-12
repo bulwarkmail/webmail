@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     // the admin who changed it stays signed in, as who they were: a session
     // a mail account opened keeps its name and stays tied to that login.
     const { slot, name, via } = result.payload;
-    await setAdminSessionCookie(request, { slot, name, via });
+    await setAdminSessionCookie(request, { slot, name, via, ...(result.payload.caseIdentity && { caseIdentity: result.payload.caseIdentity }) });
     await auditLog('admin.change-password', {}, ip);
     return NextResponse.json({ ok: true });
   } catch (error) {

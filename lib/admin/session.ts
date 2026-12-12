@@ -81,6 +81,7 @@ function openToken(token: string, aad: Buffer): unknown {
 
 /** The mail login that opens an admin session without the admin password. */
 export interface AdminSessionOpener {
+  caseIdentity?: AdminSessionPayload['caseIdentity'];
   delegation?: Delegation;
   /** Its cookie slot. */
   slot?: number;
@@ -103,6 +104,7 @@ export function createAdminSession(generation = 0, opener: AdminSessionOpener = 
     role: 'admin',
     iat: now,
     exp: Math.min(now + getSessionTTL(), opener.delegation?.expires ?? Infinity),
+    ...(opener.caseIdentity && !opener.delegation ? { caseIdentity: opener.caseIdentity } : {}),
     ...(opener.delegation ? { delegation: opener.delegation } : {}),
     sid: randomBytes(16).toString('base64url'),
     gen: generation,

@@ -39,6 +39,7 @@ export interface AdminSessionRecord {
 }
 
 export interface AdminSessionPayload {
+  caseIdentity?: { issuer: string; account: string };
   delegation?: import('./delegation').Delegation;
   role: 'admin';
   iat: number;
