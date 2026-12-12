@@ -8,6 +8,7 @@
 
 import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
+import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
 
 export interface ConnectRequest {
   id: string;
@@ -91,7 +92,7 @@ export type SaveCredentialInput = {
 export async function saveCredential(input: SaveCredentialInput): Promise<string | null> {
   const res = await apiFetch('/api/plugin-secrets', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getActiveAccountSlotHeaders() },
     body: JSON.stringify(input),
   });
   if (res.ok) return null;
@@ -107,7 +108,7 @@ export async function saveCredential(input: SaveCredentialInput): Promise<string
 export async function forgetCredentials(pluginId: string, credentialId?: string): Promise<boolean> {
   const query = new URLSearchParams({ plugin: pluginId, ...(credentialId ? { credential: credentialId } : {}) });
   try {
-    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE' });
+    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers: getActiveAccountSlotHeaders() });
     return res.ok;
   } catch {
     return false;
@@ -139,7 +140,7 @@ export interface CredentialOverview {
 export async function credentialOverview(pluginId?: string): Promise<CredentialOverview> {
   const query = pluginId ? `?plugin=${encodeURIComponent(pluginId)}` : '';
   try {
-    const res = await apiFetch(`/api/plugin-secrets${query}`);
+    const res = await apiFetch(`/api/plugin-secrets${query}`, { headers: getActiveAccountSlotHeaders() });
     if (!res.ok) return { credentials: [], admin: [], adminOrigins: [] };
     const body = await res.json() as Partial<CredentialOverview>;
     return {

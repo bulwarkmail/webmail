@@ -41,6 +41,8 @@ const DROP_REQUEST_HEADERS = new Set([
   'host', 'cookie', 'authorization', 'proxy-authorization', 'origin', 'referer', 'connection',
   'keep-alive', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'forwarded', 'via',
   'content-length', 'accept-encoding', 'expect', 'priority',
+  // Which of the browser's logins the webmail answers as: ours, not the service's.
+  'x-jmap-cookie-slot',
 ]);
 const DROP_REQUEST_PREFIXES = ['x-forwarded-', 'x-real-', 'sec-', 'proxy-', 'x-bulwark-', 'cf-'];
 
