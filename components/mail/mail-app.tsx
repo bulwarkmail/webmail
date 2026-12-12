@@ -963,6 +963,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // unified section does.
   const allInboxesReachable = enableUnifiedMailbox && crossAccountActive;
   const allInboxesSelected = selectedMailbox === UNIFIED_MAILBOX_IDS.inbox;
+  // The all-accounts folders and views merge every connected account only when
+  // cross-account is active; otherwise they stay within the active account.
+  const listSpansAccounts = crossAccountActive && (isUnifiedMailboxId(selectedMailbox) || isCrossViewId(selectedMailbox));
 
   // The node the Mountain View top bar renders under its search field; the filter
   // panel is portalled into it so it hangs off the control that opens it.
@@ -6779,6 +6782,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               allInboxesReachable ? () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox) : undefined
             }
             allInboxesSelected={allInboxesSelected}
+            spansAccounts={listSpansAccounts}
           />
         )}
         <div className="flex flex-1 overflow-hidden">
