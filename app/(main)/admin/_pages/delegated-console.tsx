@@ -8,14 +8,14 @@ import { Button } from '@/components/ui/button';
 import { AdminSessions } from './admin-sessions';
 import { LogsPage } from './logs';
 
-export function DelegatedConsole({ permissions, expires, onLogout }: { permissions: string[]; expires?: number; onLogout: () => void }) {
+export function DelegatedConsole({ permissions, expires, serverTime, onLogout }: { permissions: string[]; expires?: number; serverTime?: number; onLogout: () => void }) {
   const t = useTranslations();
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     if (!expires) return;
-    const timeout = setTimeout(() => setExpired(true), Math.max(0, expires * 1000 - Date.now()));
+    const timeout = setTimeout(() => setExpired(true), Math.max(0, expires * 1000 - (serverTime ? serverTime * 1000 : Date.now())));
     return () => clearTimeout(timeout);
-  }, [expires]);
+  }, [expires, serverTime]);
   return (
     <main className="h-dvh overflow-y-auto bg-background text-foreground">
       <div className="mx-auto max-w-5xl space-y-6 p-4 desk:p-8">

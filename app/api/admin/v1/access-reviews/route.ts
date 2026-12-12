@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { getSessionSecret } from '@/lib/auth/session-secret';
 import { NextResponse } from 'next/server';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
           !['retain', 'revoke'].includes(item.decision)) return failure('Invalid decision', 400);
       requested.set(item.id, item.decision);
     }
-    const id = createHash('sha256').update(JSON.stringify([input.version, reviewer, reason, [...requested]])).digest('hex');
+    const secret = getSessionSecret();
+    if (!secret) return failure('Review confirmation unavailable', 503);
+    const id = createHmac('sha256', secret).update('bulwark-delegation-review-v1:')
+      .update(JSON.stringify([input.version, reviewer, reason, [...requested]])).digest('hex');
     const previous = reviews.find(r => r.id === id);
     if (previous && input.confirm === id) return NextResponse.json({ saved: true, review: previous }, { headers });
     const conflict = () => failure('Assignments changed. Reload before reviewing access.', 409);

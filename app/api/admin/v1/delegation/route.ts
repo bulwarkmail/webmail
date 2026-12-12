@@ -3,7 +3,7 @@ import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configManager } from '@/lib/admin/config-manager';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
-import { ACCESS_FILE, enabled, readAccess, validateAccess } from '@/lib/admin/delegation';
+import { ACCESS_FILE, duplicateRoleName, enabled, readAccess, validateAccess } from '@/lib/admin/delegation';
 import { grantsAdminAccess, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
@@ -40,6 +40,9 @@ export async function PUT(request: Request) {
     if ('error' in auth) return auth.error;
     if (!enabled()) return error('Delegation is disabled', 404);
     const input = await request.json().catch(() => null);
+    if (duplicateRoleName(input?.policy?.roles)) {
+      return error('Rename duplicate custom roles before saving. Built-in role names are reserved.', 400);
+    }
     const policy = validateAccess(input?.policy, await issuers());
     if (!policy || !(input.version === null || typeof input.version === 'string')) return error('Invalid role or assignment', 400);
     const params = new URL(request.url).searchParams;

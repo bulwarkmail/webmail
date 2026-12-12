@@ -22,6 +22,12 @@ it('hides panels and offers a fresh sign-in at the delegation deadline', async (
   expect(screen.queryByText('Read only')).toBeNull();
 });
 
+it('uses the server clock if the browser clock is ahead', async () => {
+  render(<DelegatedConsole expires={100} serverTime={1} permissions={['audit.view']} onLogout={vi.fn()} />);
+  expect(screen.getByText('Read only')).toBeVisible();
+  expect(screen.queryByText('sidebar.sign_in_again')).toBeNull();
+});
+
 it('loads the assignment report on demand without offering export to a viewer', async () => {
   const fetcher = vi.fn(async () => Response.json({
     generated: 101, total: 1, rows: [{

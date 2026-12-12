@@ -53,6 +53,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [serverTime, setServerTime] = useState<number>();
   const [expires, setExpires] = useState<number>();
   const [permissions, setPermissions] = useState<string[]>();
   const [authError, setAuthError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       setAuthenticated(null);
       setPermissions(undefined);
       setExpires(undefined);
+      setServerTime(undefined);
       setAuthError(null);
       return;
     }
@@ -85,7 +87,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
         let adminSlot: number | null = null;
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number } = {};
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number; serverTime?: number } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
           adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
@@ -110,6 +112,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         if (data.authenticated) {
           setPermissions(data.permissions);
           setExpires(data.expires);
+          setServerTime(data.serverTime);
           takeSsoAttempt();
           setAuthenticated(true);
           return;
@@ -124,6 +127,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           if (login.ok) {
             setPermissions(login.permissions);
             setExpires(login.expires);
+            setServerTime(login.serverTime);
             takeSsoAttempt();
             setAuthenticated(true);
             return;
@@ -176,7 +180,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }
 
   if (authenticated && permissions) {
-    return <><AdminToasts /><DelegatedConsole permissions={permissions} expires={expires} onLogout={handleLogout} /></>;
+    return <><AdminToasts /><DelegatedConsole permissions={permissions} expires={expires} serverTime={serverTime} onLogout={handleLogout} /></>;
   }
 
   return (

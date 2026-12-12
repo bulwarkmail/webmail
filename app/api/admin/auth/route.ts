@@ -384,7 +384,7 @@ export async function POST(request: NextRequest) {
         ip,
         { via: admin.via, ...(admin.delegation && { delegated: true }), ...(admin.name ? { name: admin.name } : {}) },
       );
-      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions, expires: admin.delegation.expires }) });
+      return NextResponse.json({ ok: true, ...(admin.delegation && { permissions: admin.delegation.permissions, expires: admin.delegation.expires, serverTime: Math.floor(Date.now() / 1000) }) });
     }
 
     // Password-based admin authentication
@@ -474,7 +474,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: adminEnabled,
       authenticated: true,
-      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions, expires: result.payload.exp }),
+      ...(result.payload.delegation && { permissions: result.payload.delegation.permissions, expires: result.payload.exp, serverTime: Math.floor(Date.now() / 1000) }),
       stalwartAdmin: isStalwartAdmin,
       stalwartAutoLogin,
       passwordLogin,

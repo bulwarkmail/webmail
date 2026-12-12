@@ -54,23 +54,34 @@ export async function activeDelegation(grant: Delegation) {
   return grant.version === (await readAccess()).version;
 }
 
+export function duplicateRoleName(roles: unknown) {
+  if (!Array.isArray(roles) || roles.length > 100) return false;
+  const titles = new Set(Object.values(delegatedRoleNames).map(title => title.toLowerCase()));
+  for (const role of roles) {
+    if (typeof role?.name !== 'string') continue;
+    const title = role.name.trim().toLowerCase();
+    if (titles.has(title)) return true;
+    titles.add(title);
+  }
+  return false;
+}
+
 export function validateAccess(input: unknown, servers: string[]): AccessPolicy | null {
   if (!input || typeof input !== 'object') return null;
   const { roles, assignments } = input as AccessPolicy;
   if (!Array.isArray(roles) || roles.length > 100 || !Array.isArray(assignments) || assignments.length > 1000) return null;
   const names = new Set(Object.keys(delegatedRoleNames));
-  const titles = new Set(Object.values(delegatedRoleNames).map(title => title.toLowerCase()));
+  if (duplicateRoleName(roles)) return null;
   const permissions: readonly Permission[] = delegatedPermissions;
   for (const role of roles) {
     if (!role || typeof role.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(role.id) ||
-        Object.hasOwn(builtinRoles, role.id) || names.has(role.id) || typeof role.name !== 'string' || !role.name.trim() || role.name.length > 100 || titles.has(role.name.trim().toLowerCase()) ||
+        Object.hasOwn(builtinRoles, role.id) || names.has(role.id) || typeof role.name !== 'string' || !role.name.trim() || role.name.length > 100 ||
         !Array.isArray(role.permissions) || !role.permissions.length || role.permissions.length > permissions.length ||
         role.permissions.some(p => !permissions.includes(p)) ||
         (role.permissions.includes('sessions.delete') && !role.permissions.includes('sessions.view')) ||
         (role.permissions.includes('roles.export') && !role.permissions.includes('roles.view')) ||
         (role.permissions.includes('audit.export') && !role.permissions.includes('audit.view'))) return null;
     names.add(role.id);
-    titles.add(role.name.trim().toLowerCase());
   }
   const ids = new Set<string>();
   for (const item of assignments) {
