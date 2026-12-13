@@ -17,7 +17,7 @@ import { calendarFormHooks, type CalendarEventFormSavePatch } from "@/lib/plugin
 import { attachmentLink, linksWithAttachmentChanges } from "@/lib/calendar-attachments";
 import { selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
 import type { EventDraft } from "@/components/calendar/event-modal";
-import { savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
+import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
@@ -32,9 +32,7 @@ function eventTiming(form: EventDraft) {
   const { timeZone, startDate, startTime, endDate, endTime, allDay } = form.when;
   const { initialForm } = form.discard;
 
-  const startStr = allDay
-    ? `${startDate}T00:00:00`
-    : `${startDate}T${startTime}:00`;
+  const startStr = formStart(startDate, startTime, allDay);
 
   const start = allDay ? parseISO(startStr) : new Date(startStr);
   let duration: string;
@@ -189,7 +187,7 @@ async function applyFormPlugins(
       title: title.trim(),
       description: description.trim(),
       start: startStr,
-      end: allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime}:00`,
+      end: formEnd(endDate, endTime, allDay),
       isAllDay: allDay,
       location,
       virtualLocation,

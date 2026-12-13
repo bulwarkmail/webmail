@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { formStart, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
 import type { Calendar, CalendarEventAlert, CalendarTask } from "@/lib/jmap/types";
 import { withOwnAlertIds, offsetToAlertUnit } from "@/lib/calendar-alerts";
 import { RecurrenceEditor } from "./recurrence-editor";
@@ -145,8 +146,8 @@ function useTaskFields({
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
-  const [dueDate, setDueDate] = useState(task?.due ? format(parseISO(task.due), "yyyy-MM-dd") : "");
-  const [dueTime, setDueTime] = useState(task?.due && !task.showWithoutTime ? format(parseISO(task.due), "HH:mm") : "");
+  const [dueDate, setDueDate] = useState(task?.due ? formatDateInput(parseISO(task.due)) : "");
+  const [dueTime, setDueTime] = useState(task?.due && !task.showWithoutTime ? formatTimeInput(parseISO(task.due)) : "");
   const [showTime, setShowTime] = useState(task?.due ? !task.showWithoutTime : false);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
@@ -443,7 +444,7 @@ function TaskDates({ form }: { form: TaskForm }) {
               rule={customRule}
               eventStart={(() => {
                 const from = dueDate
-                  ? (showTime && dueTime ? `${dueDate}T${dueTime}:00` : `${dueDate}T00:00:00`)
+                  ? formStart(dueDate, dueTime, !(showTime && dueTime))
                   : task?.start;
                 const d = from ? parseISO(from) : null;
                 return d && !isNaN(d.getTime()) ? d : displayNow();

@@ -93,6 +93,16 @@ export function formatTimeInput(d: Date): string {
   return format(d, "HH:mm");
 }
 
+/** A date field and a time field as a LocalDateTime: midnight for an all-day start. */
+export function formStart(date: string, time: string, allDay: boolean): string {
+  return allDay ? `${date}T00:00:00` : `${date}T${time}:00`;
+}
+
+/** A date field and a time field as a LocalDateTime: the day's last second for an all-day end. */
+export function formEnd(date: string, time: string, allDay: boolean): string {
+  return allDay ? `${date}T23:59:59` : `${date}T${time}:00`;
+}
+
 /** An exact day of elapsed time and a calendar day can end an hour apart. */
 export function timedFormDuration(
   start: WallClock, end: WallClock, zone: string | null, original: string | undefined,

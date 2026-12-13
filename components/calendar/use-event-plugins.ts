@@ -8,7 +8,7 @@ import type { CalendarEventView } from "@/lib/plugin-types";
 import { eventToView } from "@/lib/plugin-projection";
 import type { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
-import { timedFormDuration } from "@/lib/calendar-event-form-values";
+import { formEnd, formStart, timedFormDuration } from "@/lib/calendar-event-form-values";
 import type { useEventGuests } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar } from "@/components/calendar/use-event-fields";
 
@@ -35,8 +35,8 @@ export function useEventPlugins(
     void calendarFormHooks.onCalendarEventFormOpen.emit({
       title,
       description,
-      start: allDay ? `${startDate}T00:00:00` : `${startDate}T${startTime}:00`,
-      end: allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime}:00`,
+      start: formStart(startDate, startTime, allDay),
+      end: formEnd(endDate, endTime, allDay),
       isAllDay: allDay,
       location,
       virtualLocation,
@@ -55,7 +55,7 @@ export function useEventPlugins(
   // would hand the plugin iframe new props on every key, so the view settles
   // for half a second first.
   const formEventView = useMemo<CalendarEventView>(() => {
-    const startStr = allDay ? `${startDate}T00:00:00` : `${startDate}T${startTime || "00:00"}:00`;
+    const startStr = formStart(startDate, startTime || "00:00", allDay);
     const start = new Date(startStr);
     let duration = event?.duration ?? "PT1H";
     if (!isNaN(start.getTime())) {
@@ -107,8 +107,8 @@ export function useEventPlugins(
   const noTitle = t("events.no_title");
   useEffect(() => {
     if (!onPreviewChange || isEdit) return;
-    const startStr = allDay ? `${startDate}T00:00:00` : `${startDate}T${startTime}:00`;
-    const endStr = allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime}:00`;
+    const startStr = formStart(startDate, startTime, allDay);
+    const endStr = formEnd(endDate, endTime, allDay);
     // Where the grid shows it: the fields are on the form's clock.
     const s = zoneWallToDisplay(new Date(startStr), fieldZone);
     const e = zoneWallToDisplay(new Date(endStr), fieldZone);

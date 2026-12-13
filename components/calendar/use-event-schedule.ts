@@ -5,6 +5,7 @@ import { format, addDays, addHours, isSameDay } from "date-fns";
 import { getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { fromDisplayDate, fromWallClock, getEffectiveTimeZone, parseLocalDateTime, toZonedDisplayDate } from "@/lib/timezone";
 import { zoneWallToDisplay } from "@/lib/event-time-zone";
+import { formEnd, formStart } from "@/lib/calendar-event-form-values";
 import type { ParticipantStatus } from "./participant-input";
 import { useAttendeeAvailability } from "./participant-availability";
 import { useSchedulingAvailable } from "./scheduling-assistant";
@@ -38,8 +39,8 @@ export function useEventAvailability(
       const date = fromWallClock(wall, zone);
       return Number.isNaN(date.getTime()) ? null : date;
     };
-    const startStr = allDay ? `${startDate}T00:00:00` : `${startDate}T${startTime || "00:00"}:00`;
-    const endStr = allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime || "00:00"}:00`;
+    const startStr = formStart(startDate, startTime || "00:00", allDay);
+    const endStr = formEnd(endDate, endTime || "00:00", allDay);
     return {
       start: startDate ? instant(startStr) : null,
       end: endDate ? instant(endStr) : null,
@@ -70,8 +71,8 @@ export function useEventAvailability(
   useEffect(() => {
     let cancelled = false;
     const t = setTimeout(async () => {
-      const startStr = allDay ? `${startDate}T00:00:00` : `${startDate}T${startTime}:00`;
-      const endStr = allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime}:00`;
+      const startStr = formStart(startDate, startTime, allDay);
+      const endStr = formEnd(endDate, endTime, allDay);
       const warnings = await calendarHooks.onCheckEventConflicts.transform([] as ConflictWarning[], {
         event: {
           title,
