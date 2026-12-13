@@ -1798,28 +1798,13 @@ export const useContactStore = create<ContactStore>()(
         const newKw = newKeyword.trim();
         if (!oldKw || !newKw || oldKw === newKw) return;
 
-        const { contacts, supportsSync } = get();
-        const affected = contacts.filter(c => c.keywords?.[oldKw]);
-
+        const affected = get().contacts.filter(c => c.keywords?.[oldKw]);
         for (const contact of affected) {
           const { [oldKw]: _old, ...rest } = contact.keywords || {};
-          const updatedKeywords: Record<string, boolean> = { ...rest, [newKw]: true };
-          try {
-            if (supportsSync && client) {
-              const originalId = contact.originalId || contact.id;
-              const accountId = contact.isShared ? contact.accountId : undefined;
-              await client.updateContact(originalId, { keywords: updatedKeywords }, accountId);
-            }
-            set((state) => ({
-              contacts: state.contacts.map(c =>
-                c.id === contact.id ? { ...c, keywords: updatedKeywords } : c
-              ),
-            }));
-          } catch (error) {
-            const msg = error instanceof Error ? error.message : 'Failed to rename category';
-            set({ error: msg });
-            throw error;
-          }
+          void _old;
+          // Through the normal update, like removing a category: plugins see
+          // it and each contact goes to its own login.
+          await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
         }
       },
 
