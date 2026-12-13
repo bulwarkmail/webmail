@@ -504,6 +504,200 @@ function replacedView(id: string, file: File, type: string | undefined, folderPa
   };
 }
 
+/** The files plugins let go up, asked one by one; `pathOf` is the folder a file lands in. */
+async function uploadsPluginsAllow(files: File[], pathOf: (file: File) => string): Promise<File[]> {
+  const allowed: File[] = [];
+  for (const file of files) {
+    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: pathOf(file) })) {
+      allowed.push(file);
+    }
+  }
+  return allowed;
+}
+
+type BlobUpload = Awaited<ReturnType<IJMAPClient['uploadBlob']>>;
+
+/**
+ * Uploads one file's content, shown as file `at.current` of `at.totalFiles`
+ * under `at.name`. The progress ends at the full size unless `signal` stopped it.
+ */
+async function uploadBlobShowingProgress(
+  client: IJMAPClient,
+  file: File,
+  at: { name: string; current: number; totalFiles: number },
+  signal: AbortSignal,
+  show: (progress: UploadProgress) => void,
+): Promise<BlobUpload> {
+  show({ ...at, loaded: 0, total: file.size });
+  const upload = await client.uploadBlob(file, {
+    signal,
+    onProgress: (loaded, total) => show({ ...at, loaded, total }),
+  });
+  if (!signal.aborted) show({ ...at, loaded: file.size, total: file.size });
+  return upload;
+}
+
+/**
+ * Files uploaded content: as new content of `replaceId` when given (same
+ * node, same shares), else as a new file `name` in `parentId`. Plugins hear
+ * of it with `path`, the folder it is in.
+ */
+async function fileUploadedBlob(
+  client: IJMAPClient,
+  file: File,
+  name: string,
+  upload: BlobUpload,
+  parentId: string | null,
+  replaceId: string | undefined,
+  path: string,
+): Promise<void> {
+  if (replaceId) {
+    await client.replaceFileNodeBlob(replaceId, upload.blobId);
+    void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, upload.type, path));
+    return;
+  }
+  const node = await client.createFileNode(name, upload.blobId, upload.type || file.type || 'application/octet-stream', file.size, parentId);
+  void fileHooks.onAfterFileUpload.emit(fileToView(node, path));
+}
+
+/** A file's path inside an uploaded folder ("Photos/2024/a.jpg"), or its name. */
+function relativePathOf(file: File): string {
+  return (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+}
+
+/** The folder part of a relative path; '' for the top. */
+function dirOf(relativePath: string): string {
+  const slash = relativePath.lastIndexOf('/');
+  return slash >= 0 ? relativePath.slice(0, slash) : '';
+}
+
+function levelsOf(path: string): number {
+  return path ? path.split('/').length : 0;
+}
+
+/** What of a folder upload lands right in the target folder: a dropped file, or the top folder of its path. */
+function topOf(file: File): UploadConflict {
+  const relativePath = relativePathOf(file);
+  const slash = relativePath.indexOf('/');
+  return slash >= 0 ? { name: relativePath.slice(0, slash), kind: 'folder' } : { name: relativePath, kind: 'file' };
+}
+
+/** Every folder path of an upload, parents before their folders. */
+function folderPathsOf(files: File[]): string[] {
+  const dirs = new Set<string>();
+  for (const file of files) {
+    const parts = relativePathOf(file).split('/');
+    for (let i = 1; i < parts.length; i++) {
+      dirs.add(parts.slice(0, i).join('/'));
+    }
+  }
+  return [...dirs].sort((a, b) => levelsOf(a) - levelsOf(b));
+}
+
+/**
+ * The folders of an uploaded folder tree in the target folder, each path
+ * mapped to its node; '' is the target itself. A top folder the user chose
+ * to replace takes the new content in, with its subfolders reused and files
+ * of the same name replaced. A folder that can't be created keeps its error,
+ * and everything inside it is skipped with that error instead of landing in
+ * the folder the upload started in.
+ */
+class UploadFolders {
+  private readonly ids: Map<string, string | null>;
+  private readonly errors = new Map<string, unknown>();
+  // Folder paths of the upload that are existing folders (merged into).
+  private readonly merged = new Set<string>();
+  private tree: FileNode[] | null = null;
+  private readonly maxDepth: number | null;
+  private baseDepth = 0;
+
+  constructor(
+    private readonly client: IJMAPClient,
+    private readonly target: string | null,
+    private readonly targetPath: string,
+    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>". */
+    private readonly replacing: Map<string, string>,
+  ) {
+    this.ids = new Map([['', target]]);
+    this.maxDepth = client.getMaxFileNodeDepth?.() ?? null;
+  }
+
+  private listNodes(): Promise<FileNode[]> {
+    return isCrossAccountId(this.target)
+      ? this.client.listAllFileNodesAcrossAccounts()
+      : this.client.listAllFileNodes();
+  }
+
+  private async childNamed(parentId: string | null, name: string, kind: 'file' | 'directory'): Promise<string | undefined> {
+    this.tree ??= await this.listNodes();
+    return this.tree.find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
+  }
+
+  // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
+  // up front what won't fit below the target folder.
+  async measureDepth(): Promise<void> {
+    if (this.maxDepth === null || this.target === null) return;
+    try {
+      this.baseDepth = fileNodeDepth(await this.listNodes(), this.target);
+    } catch {
+      // The server still refuses what doesn't fit.
+    }
+  }
+
+  private tooDeep(levels: number): boolean {
+    return this.maxDepth !== null && this.baseDepth + levels > this.maxDepth;
+  }
+
+  /** Creates (or merges into) every folder of `paths`, parents first. */
+  async create(paths: string[], signal: AbortSignal): Promise<void> {
+    for (const dir of paths) {
+      if (signal.aborted) break;
+      const slash = dir.lastIndexOf('/');
+      const parentPath = slash >= 0 ? dir.slice(0, slash) : '';
+      const dirName = slash >= 0 ? dir.slice(slash + 1) : dir;
+      const parentId = this.ids.get(parentPath);
+      if (parentId === undefined) {
+        this.errors.set(dir, this.errors.get(parentPath));
+        continue;
+      }
+      if (this.tooDeep(levelsOf(dir))) {
+        this.errors.set(dir, folderDepthError());
+        continue;
+      }
+      try {
+        const existingId = parentPath === ''
+          ? this.replacing.get(`folder:${dirName}`)
+          : this.merged.has(parentPath) ? await this.childNamed(parentId, dirName, 'directory') : undefined;
+        if (existingId) {
+          this.ids.set(dir, existingId);
+          this.merged.add(dir);
+          continue;
+        }
+        const created = await this.client.createFileDirectory(dirName, parentId);
+        this.ids.set(dir, created.id);
+        void fileHooks.onDirectoryCreate.emit(fileToView(created, joinPath(this.targetPath, parentPath)));
+      } catch (err) {
+        this.errors.set(dir, err);
+      }
+    }
+  }
+
+  /** The folder a file of folder `dirPath` goes into, or why it can't go there. */
+  folderOf(dirPath: string): { id: string | null } | { error: unknown } {
+    const id = this.ids.get(dirPath);
+    if (id === undefined) return { error: this.errors.get(dirPath) };
+    if (this.tooDeep(levelsOf(dirPath) + 1)) return { error: folderDepthError() };
+    return { id };
+  }
+
+  /** The file a new one of that name replaces in folder `dirPath`, if any. */
+  async fileToReplace(dirPath: string, name: string, parentId: string | null): Promise<string | undefined> {
+    return dirPath === ''
+      ? this.replacing.get(`file:${name}`)
+      : this.merged.has(dirPath) ? this.childNamed(parentId, name, 'file') : undefined;
+  }
+}
+
 function getUniqueName(name: string, existingNames: Set<string>): string {
   if (!existingNames.has(name)) return name;
   const dotIndex = name.lastIndexOf('.');
@@ -908,20 +1102,11 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    set({ uploadProgress: { name: file.name, loaded: 0, total: file.size, current: 1, totalFiles: 1 } });
-
     try {
+      const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: 1, totalFiles: 1 },
+        abortController.signal, (uploadProgress) => set({ uploadProgress }));
       if (abortController.signal.aborted) return;
-      const { blobId, type } = await client.uploadBlob(file, {
-        signal: abortController.signal,
-        onProgress: (loaded, total) => {
-          set({ uploadProgress: { name: file.name, loaded, total, current: 1, totalFiles: 1 } });
-        },
-      });
-      if (abortController.signal.aborted) return;
-      set({ uploadProgress: { name: file.name, loaded: file.size, total: file.size, current: 1, totalFiles: 1 } });
-      const node = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, currentParentId);
-      void fileHooks.onAfterFileUpload.emit(fileToView(node, currentPath));
+      await fileUploadedBlob(client, file, file.name, upload, currentParentId, undefined, currentPath);
     } finally {
       set({ uploadProgress: null, uploadAbortController: null });
     }
@@ -935,12 +1120,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
 
     // Plugins may hold back single files; the rest go up.
-    const files: File[] = [];
-    for (const file of allFiles) {
-      if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: currentPath })) {
-        files.push(file);
-      }
-    }
+    const files = await uploadsPluginsAllow(allFiles, () => currentPath);
     if (files.length === 0) return report;
 
     // A name that is taken: ask Replace, Keep both or Skip (pim-10).
@@ -956,42 +1136,25 @@ export const useFileStore = create<FileState>((set, get) => ({
     const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
     const kept = files.filter(f => choices.get(f.name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
-    files.splice(0, files.length, ...kept);
-    if (files.length === 0) return report;
+    if (kept.length === 0) return report;
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    const totalFiles = files.length;
     const existingNames = new Set(resources.map(r => r.name));
 
-    for (let i = 0; i < files.length; i++) {
+    for (let i = 0; i < kept.length; i++) {
       if (abortController.signal.aborted) break;
-      const file = files[i];
+      const file = kept[i];
+      // New content for the node that is there: same id, same shares.
       const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
       const uniqueName = replaceId ? file.name : getUniqueName(file.name, existingNames);
       existingNames.add(uniqueName);
-      set({ uploadProgress: { name: file.name, loaded: 0, total: file.size, current: i + 1, totalFiles } });
-
       try {
-        const idx = i;
-        const { blobId, type } = await client.uploadBlob(file, {
-          signal: abortController.signal,
-          onProgress: (loaded, total) => {
-            set({ uploadProgress: { name: file.name, loaded, total, current: idx + 1, totalFiles } });
-          },
-        });
+        const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
+          abortController.signal, (uploadProgress) => set({ uploadProgress }));
         if (abortController.signal.aborted) break;
-        set({ uploadProgress: { name: file.name, loaded: file.size, total: file.size, current: i + 1, totalFiles } });
-        if (replaceId) {
-          // New content for the node that is there: same id, same shares.
-          await client.replaceFileNodeBlob(replaceId, blobId);
-          report.uploaded++;
-          void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, type, currentPath));
-          continue;
-        }
-        const node = await client.createFileNode(uniqueName, blobId, type || file.type || 'application/octet-stream', file.size, currentParentId);
+        await fileUploadedBlob(client, file, uniqueName, upload, currentParentId, replaceId, currentPath);
         report.uploaded++;
-        void fileHooks.onAfterFileUpload.emit(fileToView(node, currentPath));
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') break;
         report.failed.push({ name: file.name, error: err });
@@ -1019,31 +1182,12 @@ export const useFileStore = create<FileState>((set, get) => ({
     assertCanAddTo(options?.into?.id ?? get().currentParentId);
     const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
 
-    const relativePathOf = (file: File) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
-    const dirOf = (relativePath: string) => {
-      const slash = relativePath.lastIndexOf('/');
-      return slash >= 0 ? relativePath.slice(0, slash) : '';
-    };
-    const levelsOf = (path: string) => (path ? path.split('/').length : 0);
-
     // Ask plugins about every file before anything is created, so a folder
     // that only held refused files is not created either.
-    const files: File[] = [];
-    for (const file of allFiles) {
-      const path = joinPath(currentPath, dirOf(relativePathOf(file)));
-      if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path })) {
-        files.push(file);
-      }
-    }
+    const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, dirOf(relativePathOf(file))));
     if (files.length === 0) return report;
 
-    // What lands right in the target folder: a dropped file, or the top
-    // folder of each path. A name that is taken there asks first (pim-10).
-    const topOf = (file: File): UploadConflict => {
-      const relativePath = relativePathOf(file);
-      const slash = relativePath.indexOf('/');
-      return slash >= 0 ? { name: relativePath.slice(0, slash), kind: 'folder' } : { name: relativePath, kind: 'file' };
-    };
+    // A name that is taken right in the target folder asks first (pim-10).
     const choices = await askUploadConflicts(files.map(topOf), resources, options?.resolveConflicts);
     if (!choices) {
       report.canceled = true;
@@ -1051,134 +1195,35 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     const kept = files.filter(f => choices.get(topOf(f).name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
-    files.splice(0, files.length, ...kept);
-    if (files.length === 0) return report;
-    // Replace: a file gets new content; a folder takes the new content in,
-    // with its subfolders reused and files of the same name replaced.
+    if (kept.length === 0) return report;
     const replacing = new Map(resources
       .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
       .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
-    let tree: FileNode[] | null = null;
-    const loadTree = async () => {
-      tree ??= isCrossAccountId(currentParentId)
-        ? await client.listAllFileNodesAcrossAccounts()
-        : await client.listAllFileNodes();
-      return tree;
-    };
-    const childNamed = async (parentId: string | null, name: string, kind: 'file' | 'directory') =>
-      (await loadTree()).find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
-    // Folder paths of the upload that are existing folders (merged into).
-    const mergedDirs = new Set<string>();
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    const totalFiles = files.length;
+    const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
+    await folders.measureDepth();
+    await folders.create(folderPathsOf(kept), abortController.signal);
 
-    // Collect unique directory paths (relative to the dropped folder) and
-    // create them as real nested directories, mapping each path to its node id.
-    const dirs = new Set<string>();
-    for (const file of files) {
-      const parts = relativePathOf(file).split('/');
-      for (let i = 1; i < parts.length; i++) {
-        dirs.add(parts.slice(0, i).join('/'));
-      }
-    }
-
-    // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
-    // up front what won't fit below the current folder.
-    const maxDepth = client.getMaxFileNodeDepth?.() ?? null;
-    let baseDepth = 0;
-    if (maxDepth !== null && currentParentId !== null) {
-      try {
-        const nodes = isCrossAccountId(currentParentId)
-          ? await client.listAllFileNodesAcrossAccounts()
-          : await client.listAllFileNodes();
-        baseDepth = fileNodeDepth(nodes, currentParentId);
-      } catch {
-        // The server still refuses what doesn't fit.
-      }
-    }
-    const tooDeep = (levels: number) => maxDepth !== null && baseDepth + levels > maxDepth;
-
-    // Map a directory path to its created node id. Root ('') maps to the
-    // current folder we are uploading into. A folder that can't be created
-    // keeps its error, and everything inside it is skipped with that error
-    // instead of landing in the folder the upload started in.
-    const dirIds = new Map<string, string | null>([['', currentParentId]]);
-    const dirErrors = new Map<string, unknown>();
-
-    const sortedDirs = [...dirs].sort((a, b) => levelsOf(a) - levelsOf(b));
-    for (const dir of sortedDirs) {
+    // Upload files into their containing folder.
+    for (let i = 0; i < kept.length; i++) {
       if (abortController.signal.aborted) break;
-      const slash = dir.lastIndexOf('/');
-      const parentPath = slash >= 0 ? dir.slice(0, slash) : '';
-      const dirName = slash >= 0 ? dir.slice(slash + 1) : dir;
-      const parentId = dirIds.get(parentPath);
-      if (parentId === undefined) {
-        dirErrors.set(dir, dirErrors.get(parentPath));
-        continue;
-      }
-      if (tooDeep(levelsOf(dir))) {
-        dirErrors.set(dir, folderDepthError());
-        continue;
-      }
-      try {
-        const existingId = parentPath === ''
-          ? replacing.get(`folder:${dirName}`)
-          : mergedDirs.has(parentPath) ? await childNamed(parentId, dirName, 'directory') : undefined;
-        if (existingId) {
-          dirIds.set(dir, existingId);
-          mergedDirs.add(dir);
-          continue;
-        }
-        const created = await client.createFileDirectory(dirName, parentId);
-        dirIds.set(dir, created.id);
-        void fileHooks.onDirectoryCreate.emit(fileToView(created, joinPath(currentPath, parentPath)));
-      } catch (err) {
-        dirErrors.set(dir, err);
-      }
-    }
-
-    // Upload files into their containing directory.
-    for (let i = 0; i < files.length; i++) {
-      if (abortController.signal.aborted) break;
-      const file = files[i];
+      const file = kept[i];
       const relativePath = relativePathOf(file);
       const dirPath = dirOf(relativePath);
-      const parentId = dirIds.get(dirPath);
-      if (parentId === undefined) {
-        report.failed.push({ name: relativePath, error: dirErrors.get(dirPath) });
+      const folder = folders.folderOf(dirPath);
+      if ('error' in folder) {
+        report.failed.push({ name: relativePath, error: folder.error });
         continue;
       }
-      if (tooDeep(levelsOf(dirPath) + 1)) {
-        report.failed.push({ name: relativePath, error: folderDepthError() });
-        continue;
-      }
-
-      set({ uploadProgress: { name: relativePath, loaded: 0, total: file.size, current: i + 1, totalFiles } });
-
       try {
-        const idx = i;
-        const { blobId, type } = await client.uploadBlob(file, {
-          signal: abortController.signal,
-          onProgress: (loaded, total) => {
-            set({ uploadProgress: { name: relativePath, loaded, total, current: idx + 1, totalFiles } });
-          },
-        });
+        const upload = await uploadBlobShowingProgress(client, file, { name: relativePath, current: i + 1, totalFiles: kept.length },
+          abortController.signal, (uploadProgress) => set({ uploadProgress }));
         if (abortController.signal.aborted) break;
-        set({ uploadProgress: { name: relativePath, loaded: file.size, total: file.size, current: i + 1, totalFiles } });
-        const replaceId = dirPath === ''
-          ? replacing.get(`file:${file.name}`)
-          : mergedDirs.has(dirPath) ? await childNamed(parentId, file.name, 'file') : undefined;
-        if (replaceId) {
-          await client.replaceFileNodeBlob(replaceId, blobId);
-          report.uploaded++;
-          void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, type, joinPath(currentPath, dirPath)));
-          continue;
-        }
-        const node = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, parentId);
+        const replaceId = await folders.fileToReplace(dirPath, file.name, folder.id);
+        await fileUploadedBlob(client, file, file.name, upload, folder.id, replaceId, joinPath(currentPath, dirPath));
         report.uploaded++;
-        void fileHooks.onAfterFileUpload.emit(fileToView(node, joinPath(currentPath, dirPath)));
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') break;
         report.failed.push({ name: relativePath, error: err });
