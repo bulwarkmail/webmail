@@ -31,6 +31,16 @@ describe('export file names', () => {
     expect(exportFileStem(`${'x'.repeat(48)} y z`, 'event')).toBe(`${'x'.repeat(48)} y`);
   });
 
+  it('stay under 100 UTF-16 units whatever the title is', () => {
+    const zalgo = `e${'́'.repeat(400)}`;
+    const stem = exportFileStem(zalgo, 'contact');
+    expect(stem.length).toBeLessThanOrEqual(100);
+    expect(stem.normalize('NFD').startsWith('é')).toBe(true);
+    const lines = Array.from({ length: 50 }, (_, i) => `${'ab'[i % 2]}${'́'.repeat(5)}`).join('');
+    expect(exportFileStem(lines, 'contact').length).toBeLessThanOrEqual(100);
+    expect(exportFileStem('🎉'.repeat(80), 'event')).toBe('🎉'.repeat(50));
+  });
+
   it('cut by code points where the browser has no grapheme segmenter', () => {
     vi.stubGlobal('Intl', {});
     try {

@@ -2,19 +2,37 @@
 const WINDOWS_RESERVED = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
 
 const MAX_LENGTH = 50;
+/** A hard cap in UTF-16 units: one grapheme can carry any number of combining marks. */
+const MAX_UNITS = 100;
 
-/** The first `max` user-perceived characters, so an emoji or an accent is never cut in half. */
-function firstCharacters(text: string, max: number): string {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    let out = "";
-    let count = 0;
-    for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) {
-      if (count++ === max) break;
-      out += segment;
-    }
-    return out;
+/** Code points of `text` from the start, as many as fit in `units` UTF-16 units. */
+function codePointsWithin(text: string, units: number): string {
+  let out = "";
+  for (const ch of text) {
+    if (out.length + ch.length > units) break;
+    out += ch;
   }
-  return Array.from(text).slice(0, max).join("");
+  return out;
+}
+
+/**
+ * The first `max` user-perceived characters, so an emoji or an accent is never
+ * cut in half, and never more than MAX_UNITS UTF-16 units. A first character
+ * longer than that on its own (a letter with hundreds of combining marks) is
+ * cut by code points.
+ */
+function firstCharacters(text: string, max: number): string {
+  const pieces: Iterable<string> = typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment)
+    : Array.from(text);
+  let out = "";
+  let count = 0;
+  for (const piece of pieces) {
+    if (count++ === max) break;
+    if (out.length + piece.length > MAX_UNITS) return out || codePointsWithin(piece, MAX_UNITS);
+    out += piece;
+  }
+  return out;
 }
 
 /**
