@@ -278,10 +278,24 @@ describe('a draft and the login it was saved with', () => {
     await composer.editSubject('Hello', 'Hello 2');
     expect(clientA.createDraft).toHaveBeenCalledTimes(1);
     composer.switchFrom('login-b::id-b');
-    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    // Until the sender change autosaves, the draft still belongs to A.
+    await act(async () => { await vi.advanceTimersByTimeAsync(1999); });
     await composer.discard(onDiscardDraft);
 
     expect(onDiscardDraft).toHaveBeenCalledWith('draft-a2', { accountId: undefined, localAccountId: 'login-a' });
+  });
+
+  it('moves a draft to the new login when only the sender changed and autosave ran', async () => {
+    const onDiscardDraft = vi.fn();
+    const composer = open(DRAFT, { onDiscardDraft });
+    await composer.editSubject('Hello', 'Hello 2');
+    composer.switchFrom('login-b::id-b');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(clientB.createDraft).toHaveBeenCalledTimes(1);
+    expect((clientB.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][7]).toBeUndefined();
+    expect(clientA.deleteEmail).toHaveBeenCalledWith('draft-a2', undefined);
+    await composer.discard(onDiscardDraft);
+    expect(onDiscardDraft).toHaveBeenCalledWith('draft-b2', { accountId: undefined, localAccountId: 'login-b' });
   });
 
   it('saves a new version through the new login and removes the old one through its own', async () => {
@@ -327,12 +341,15 @@ describe('a draft and the login it was saved with', () => {
     expect(clientA.deleteEmail).not.toHaveBeenCalled();
   });
 
+  // A handoff can open with From already on B and the last saved version
+  // still on A. No pending edit to flush before the send.
+  const draftFromOtherLogin = {
+    ...DRAFT, draftId: 'draft-a2', draftLocalAccountId: 'login-a', selectedIdentityId: 'login-b::id-b',
+  };
+
   it('sends without handing the draft to the new login, then removes it through the one that saved it', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined);
-    const composer = open(DRAFT, { onSend });
-
-    await composer.editSubject('Hello', 'Hello 2');
-    composer.switchFrom('login-b::id-b');
+    const composer = open(draftFromOtherLogin, { onSend });
     await composer.send();
 
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ localAccountId: 'login-b', draftId: undefined, draftAccountId: undefined }), expect.anything());
@@ -342,10 +359,7 @@ describe('a draft and the login it was saved with', () => {
 
   it('keeps a draft whose send failed', async () => {
     const onSend = vi.fn().mockRejectedValue(new Error('Failed to send'));
-    const composer = open(DRAFT, { onSend });
-
-    await composer.editSubject('Hello', 'Hello 2');
-    composer.switchFrom('login-b::id-b');
+    const composer = open(draftFromOtherLogin, { onSend });
     await composer.send();
 
     expect(onSend).toHaveBeenCalled();
@@ -355,10 +369,7 @@ describe('a draft and the login it was saved with', () => {
   it('keeps a draft saved through another login when the host sent nothing', async () => {
     // The host has no connection and says so.
     const onSend = vi.fn().mockResolvedValue(false);
-    const composer = open(DRAFT, { onSend });
-
-    await composer.editSubject('Hello', 'Hello 2');
-    composer.switchFrom('login-b::id-b');
+    const composer = open(draftFromOtherLogin, { onSend });
     await composer.send();
 
     expect(onSend).toHaveBeenCalled();

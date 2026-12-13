@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import React from 'react';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { buildQuoteHeader } from '@/lib/quote-header';
 import type { EmailTemplate } from '@/lib/template-types';
 
@@ -766,6 +767,73 @@ describe('draft save timing', () => {
   const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  const reopened: ComposerDraftData = {
+    to: 'bob@example.com', cc: '', bcc: '', showCc: false, showBcc: false, subject: 'Existing subject',
+    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', selectedIdentityId: 'id-me', subAddressTag: '',
+  };
+
+  function unsignedDraft() {
+    identities.list = [ME, TEAM].map(({ id, name, email }) => ({ id, name, email }));
+    return draftClient();
+  }
+
+  it('saves the identity picked during debounce and tells the plugin and next host the same identity', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const emit = vi.spyOn(emailHooks.onDraftChange, 'emit');
+    try {
+      const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+      change('Edited');
+      await tick(500);
+      fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+      await tick(4000);
+      view.unmount();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect.soft(save.mock.calls[0].slice(5, 8)).toEqual([TEAM.id, TEAM.email, 'old']);
+      expect.soft(save.mock.calls[0][9]).toBe(TEAM.name);
+      expect.soft(emit).toHaveBeenLastCalledWith(expect.objectContaining({ identityId: TEAM.id }));
+      expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+        selectedIdentityId: TEAM.id, draftId: 'draft-new', subject: 'Edited', unsaved: false,
+      }));
+    } finally {
+      emit.mockRestore();
+    }
+  });
+
+  it('schedules a save for just an identity pick and tracks the pending edit on handoff', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(1);
+    expect.soft(save.mock.calls[0]?.[5]).toBe(TEAM.id);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: ME.id } });
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ selectedIdentityId: ME.id, unsaved: true }));
+  });
+
+  it('saves the latest From override and saves again for only its display name', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={{
+      ...reopened, fromOverrideEnabled: true, fromOverrideEmail: 'first@example.org', fromOverrideName: 'First',
+    }} onSaveState={onSaveState} />);
+    change('Edited');
+    await tick(500);
+    fireEvent.change(screen.getByLabelText('from_override.email_label'), { target: { value: 'second@example.org' } });
+    await tick(2000);
+    expect.soft(save.mock.calls[0]?.[6]).toBe('second@example.org');
+    fireEvent.change(screen.getByLabelText('from_override.name_label'), { target: { value: 'Second' } });
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[9]).toBe('Second');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      fromOverrideEmail: 'second@example.org', fromOverrideName: 'Second', unsaved: false,
+    }));
+  });
 
   it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
     const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');

@@ -1772,6 +1772,15 @@ export function EmailComposer({
     if ((e.target as HTMLElement).tagName === 'SELECT') return;
     markEdited();
   }, [markEdited]);
+  // Automatic From selection when opening a reply is not a user edit.
+  // Remember an explicit choice even if the user later switches back to
+  // the opening identity after saving with another one.
+  const senderEditedRef = useRef(false);
+  const markSenderEdited = useCallback(() => {
+    senderEditedRef.current = true;
+    changeVersionRef.current += 1;
+    markEdited();
+  }, [markEdited]);
   // A renamed attachment changes no count: it is an edit of its own.
   const attachmentRenamedRef = useRef(false);
   const isDirtyRef = useRef(false);
@@ -1787,7 +1796,7 @@ export function EmailComposer({
   if (classification.choice !== initialLabelChoiceRef.current) isDirtyRef.current = true;
   const initialTagsRef = useRef(selectedTagIds);
   if (selectedTagIds !== initialTagsRef.current) isDirtyRef.current = true;
-  if (attachmentRenamedRef.current) isDirtyRef.current = true;
+  if (senderEditedRef.current || attachmentRenamedRef.current) isDirtyRef.current = true;
   // Text the host handed in is no edit to hand back: it has its own copy, and a
   // stand-in mounted before the edits arrived must not overwrite them.
   const hasEditsRef = useRef(false);
@@ -2242,12 +2251,13 @@ export function EmailComposer({
     }
 
     if (template.identityId) {
+      markSenderEdited();
       setSelectedIdentityId(template.identityId);
     }
 
     setShowTemplatePicker(false);
     notifyTemplateApplied(template);
-  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload]);
+  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited]);
 
   useEffect(() => {
     const handleTemplateKey = (e: KeyboardEvent) => {
@@ -2896,6 +2906,7 @@ export function EmailComposer({
   const composerActionContext = useCallback(() => ({ composerId: pluginComposerIdRef.current }), []);
   const formatToolbarActions = useFormatToolbarActions('composer-format-actions', composerActionContext);
 
+  const notifyDraftChange = useCallback(() => emailHooks.onDraftChange.emit(draftSnapshotRef.current()), []);
   const { saveDraft, flushDraftBeforeSend } = useDraftSaving(draftVersion, draftSession, {
     client: client ? composerClient : null,
     sender, draftRecipients, draftHasContent, login: loginFor(currentIdentityParts.localAccountId),
@@ -2904,7 +2915,7 @@ export function EmailComposer({
     signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
     classification: () => classificationRef.current.draftChoice,
     attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
-    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: () => emailHooks.onDraftChange.emit(draftSnapshot()),
+    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange,
   });
 
   // Groups expand here so validation and every outgoing payload see the
@@ -4362,14 +4373,14 @@ export function EmailComposer({
                 <div className="flex-1 flex flex-wrap items-center gap-1 min-w-52">
                   <Input
                     value={fromOverrideName}
-                    onChange={(e) => setFromOverrideName(e.target.value)}
+                    onChange={(e) => { markSenderEdited(); setFromOverrideName(e.target.value); }}
                     placeholder={t('from_override.name_placeholder')}
                     className="h-7 text-sm flex-1 min-w-32 md:flex-none md:w-40"
                     aria-label={t('from_override.name_label')}
                   />
                   <Input
                     value={fromOverrideEmail}
-                    onChange={(e) => setFromOverrideEmail(e.target.value)}
+                    onChange={(e) => { markSenderEdited(); setFromOverrideEmail(e.target.value); }}
                     placeholder={t('from_override.email_placeholder')}
                     type="email"
                     className="h-7 text-sm flex-[2] min-w-32 font-mono"
@@ -4392,6 +4403,7 @@ export function EmailComposer({
                       startFromOverride();
                       return;
                     }
+                    markSenderEdited();
                     setSelectedIdentityId(e.target.value);
                     setIdentityPickedByUser(true);
                     notifyIdentitySelected(identities, e.target.value);
@@ -4445,7 +4457,7 @@ export function EmailComposer({
                       : primaryIdentity?.email) || ''
                   }
                   recipientEmails={withInput(to, toInput).map(r => r.email)}
-                  onSelectTag={setSubAddressTag}
+                  onSelectTag={(tag) => { markSenderEdited(); setSubAddressTag(tag); }}
                 />
               )}
               {!fromOverrideEnabled && subAddressTag && (
@@ -4453,7 +4465,7 @@ export function EmailComposer({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setSubAddressTag('')}
+                  onClick={() => { markSenderEdited(); setSubAddressTag(''); }}
                   className="h-6 px-2 text-xs"
                   title={t('remove_sub_address')}
                 >
@@ -4467,6 +4479,7 @@ export function EmailComposer({
                   size="sm"
                   onClick={() => {
                     if (fromOverrideEnabled) {
+                      markSenderEdited();
                       setFromOverrideEnabled(false);
                     } else {
                       startFromOverride();

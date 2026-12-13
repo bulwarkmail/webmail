@@ -251,7 +251,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     client: composerClient, sender, draftRecipients, draftHasContent, currentIdentityRawId, selectedIdentityId,
     subAddressTag, subject, body, plainTextMode, signature: signatureIdentity, signatureSeparatorEnabled,
     imageAltText, priority, selectedTagIds, replyThreadingHeaders, attachments, attachmentsRef, setAttachments,
-    rehomeForeignBlobs, removeDraftVersion, toStr, ccStr, bccStr, firstEditSeen,
+    rehomeForeignBlobs, removeDraftVersion, toStr, ccStr, bccStr, firstEditSeen, onDraftChange,
   } = fields;
 
   const draftAttachmentSources = () => attachmentsRef.current
@@ -517,7 +517,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     const attachmentSources = draftAttachmentSources();
     const content = draftContent(attachmentSources);
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = content;
-    const { fromEmail } = sender;
+    const { fromEmail, fromName } = sender;
 
     // Create a hash of current data to compare with last saved. Hashing the
     // composed bodies (not the raw editor body) means a signature that changed
@@ -531,7 +531,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     const currentData = JSON.stringify({
       to: toAddresses, cc: ccAddresses, bcc: bccAddresses, subject, body: draftHtmlBody ?? draftTextBody,
       attachments: uploadedAttachments.map(({ name, type, size, cid }) => ({ name, type, size, cid })),
-      identityId: selectedIdentityId, fromEmail, subAddressTag, priority, tags: [...selectedTagIds].sort(),
+      identityId: selectedIdentityId, fromEmail, fromName, subAddressTag, priority, tags: [...selectedTagIds].sort(),
     });
 
     // Only save if data has changed
@@ -649,7 +649,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
-      pendingSave = saveDraft();
+      pendingSave = saveDraftRef.current();
     }
     return pendingSave;
   };
@@ -677,8 +677,8 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       // tracked via inflightSaveRef.
       saveTimeoutRef.current = null;
       // Plugin observers (AI assist, grammar, …) get a debounced snapshot here.
-      fields.onDraftChange();
-      saveDraft({ auto: true });
+      onDraftChange();
+      void saveDraftRef.current({ auto: true });
     }, 2000);
 
     // Cleanup on unmount
@@ -687,8 +687,11 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
         clearTimeout(saveTimeoutRef.current);
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- saveDraft reads current state when called, not when effect is set up
-  }, [toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen]);
+  }, [
+    toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen,
+    selectedIdentityId, subAddressTag, sender.fromEmail, sender.fromName,
+    onDraftChange, isDirtyRef, saveCloseAttemptRef, saveTimeoutRef, saveDraftRef,
+  ]);
 
   return { saveDraft, flushDraftBeforeSend };
 }
