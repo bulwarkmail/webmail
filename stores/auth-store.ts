@@ -1119,6 +1119,12 @@ function loadIdentities(rawIdentities: Identity[], username: string): { identiti
   return storeIdentities(orderIdentities(rawIdentities, username));
 }
 
+/** The auth store's copy of the identities, read from the identity store that owns them. */
+function identityFields(): Pick<AuthState, 'identities' | 'primaryIdentity'> {
+  const { identities } = useIdentityStore.getState();
+  return { identities, primaryIdentity: identities[0] ?? null };
+}
+
 /**
  * Re-apply the per-account default sender identity once synced settings are
  * available (issue #507). The choice is stored server-side in the settings
@@ -1678,13 +1684,6 @@ async function verifySignInTarget(client: JMAPClient, target: AccountEntry | und
   }
 }
 
-function verifyAdoptedSignIn(accountId: string, client: JMAPClient, target: AccountEntry | undefined): void {
-  if (!useAccountStore.getState().getAccountById(accountId) || clients.get(accountId) !== client
-    || (target && targetGenerations.get(target) !== (signInGenerations.get(accountId) ?? 0))) {
-    client.disconnect();
-    throw new Error('Invalid username or password');
-  }
-}
 
 function clearRefreshTimer(accountId?: string): void {
   if (accountId) {
@@ -1885,47 +1884,145 @@ async function adoptProviderSession(
     typedUsername?: string;
   },
 ): Promise<void> {
-  const { serverUrl: ssoServerUrl, accessToken: access_token, expiresIn: expires_in, remember, slot } = session;
+  const { serverUrl, accessToken, expiresIn, remember, slot } = session;
+  const emailStore = startEmailStoreLoad();
   const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
-  const accountStore = useAccountStore.getState();
   let boundAccountId: string | undefined;
-  const target = signInTarget(ssoServerUrl, sessionStorage.getItem('oauth_reauthenticate_account'));
+  const target = signInTarget(serverUrl, sessionStorage.getItem('oauth_reauthenticate_account'));
   await waitForCredentialCleanup(slot);
-  const client = JMAPClient.withBearer(ssoServerUrl, access_token, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expires_in);
+  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expiresIn);
   await client.connect();
 
   const jmapUsername = client.getUsername();
   await verifySignInTarget(client, target);
-  const ordered = orderIdentities(await client.getIdentities(), typed || jmapUsername);
+  const identities = orderIdentities(await client.getIdentities(), typed || jmapUsername);
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const username = target?.username || typed || ordered.primaryIdentity?.email || jmapUsername;
-
-  const accountId = generateAccountId(username, ssoServerUrl);
+  const username = target?.username || typed || identities.primaryIdentity?.email || jmapUsername;
+  const accountId = generateAccountId(username, serverUrl);
   boundAccountId = accountId;
 
+  await activateSession(set, get, {
+    client,
+    serverUrl,
+    username,
+    accountId,
+    // The refresh-token cookie was written to `slot` by the route that redeemed the code.
+    cookieSlot: slot,
+    authMode: 'oauth',
+    rememberMe: remember !== false,
+    providerSession: !typed,
+    target,
+    identities,
+    token: { accessToken, expiresIn },
+    emailStore,
+  });
+  notifyParent('sso:auth-success', { username });
+}
+
+type EmailStoreModule = typeof import('@/stores/email-store');
+
+interface EmailStoreLoad {
+  loaded: () => EmailStoreModule | null;
+  load: Promise<EmailStoreModule>;
+}
+
+/**
+ * The email store, loaded from the start of a sign-in so it is at hand by the
+ * time the first mail requests go out. It comes by dynamic import: a static
+ * one would close an import cycle.
+ */
+function startEmailStoreLoad(): EmailStoreLoad {
+  let module: EmailStoreModule | null = null;
+  const load = import('@/stores/email-store').then((m) => (module = m));
+  load.catch(() => {});
+  return { loaded: () => module, load };
+}
+
+interface SessionActivation {
+  /** Connected, and checked against the sign-in target. */
+  client: JMAPClient;
+  serverUrl: string;
+  username: string;
+  accountId: string;
+  /** The slot the sign-in's cookies were written to: the entry follows it. */
+  cookieSlot: number;
+  authMode: AuthState['authMode'];
+  rememberMe: boolean;
+  /**
+   * Signed in on the identity provider's own page, so signing out can end that
+   * session too (#905). The other sign-ins record what the server says the
+   * account is called instead, for the account switch's check.
+   */
+  providerSession: boolean;
+  /** The account a "sign in again" asked for. */
+  target: AccountEntry | undefined;
+  /** Already ordered when the account's name came from them, still on the way otherwise. */
+  identities: OrderedIdentities | Promise<Identity[]>;
+  /** The access token of a sign-in that renews it. */
+  token: { accessToken: string; expiresIn: number } | null;
+  emailStore: EmailStoreLoad;
+}
+
+/**
+ * The rest of every sign-in once its client is connected: set the previous
+ * account aside, register the new one, make it active and start its loads.
+ * Between the last check of the sign-in target and the state update nothing
+ * waits, so an account removed meanwhile can't come back.
+ */
+async function activateSession(
+  set: (state: Partial<AuthState>) => void,
+  get: () => AuthState,
+  session: SessionActivation,
+): Promise<void> {
+  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
+  const accountStore = useAccountStore.getState();
+
+  // Before anything is loaded for the new account, or it would be snapshotted
+  // as the previous account's.
   const prevAccountId = get().activeAccountId;
   if (prevAccountId && prevAccountId !== accountId) {
     snapshotAccount(prevAccountId);
     clearAllStores();
   }
-  const { identities, primaryIdentity } = storeIdentities(ordered);
-  // After the clear, which would otherwise reset the new account's feature
-  // flags and drop the loads just started (#1618).
-  initializeFeatureStores(client);
 
-  await checkStoreOwner(accountId, client.getAccountId(), ssoServerUrl);
+  // The server-side helpers the mail view calls next need the context, so it
+  // is waited for. It never throws.
+  const [identities] = await Promise.all([
+    session.identities instanceof Promise
+      ? session.identities.then((raw) => orderIdentities(raw, username))
+      : session.identities,
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
+  ]);
+  const { primaryIdentity } = storeIdentities(identities);
+
+  await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
   await verifySignInTarget(client, target);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 
+  // Mailboxes, quota and the folder's first page first: the first rows wait
+  // for them, and nothing else here does. Asked for before the other stores'
+  // first requests and before the sign-in flips the app to signed in (below,
+  // in this same task, so the auth and account stores never disagree).
+  const prefetch = (m: EmailStoreModule) => m.useEmailStore.getState().prefetchInitialData(client).catch((err) => {
+    debug.error('Initial data prefetch failed:', err);
+  });
+  const emailStore = session.emailStore.loaded();
+  if (emailStore) void prefetch(emailStore);
+  else session.emailStore.load.then(prefetch).catch(() => {});
+  // After the clear above, which would otherwise reset the new account's
+  // feature flags and drop the loads just started (#1618).
+  initializeFeatureStores(client);
+
+  // addAccount updates an existing entry's sign-in fields and keeps its slot.
   accountStore.addAccount({
     label: primaryIdentity?.name || username,
-    serverUrl: ssoServerUrl,
+    serverUrl,
     username,
-    authMode: 'oauth',
-    rememberMe: remember !== false,
+    authMode,
+    rememberMe,
     displayName: primaryIdentity?.name || username,
     email: primaryIdentity?.email || username,
     lastLoginAt: Date.now(),
@@ -1933,56 +2030,40 @@ async function adoptProviderSession(
     hasError: false,
     isDefault: accountStore.accounts.length === 0,
   });
-  // The refresh-token cookie was written to `slot` by /api/auth/sso/complete.
-  // Force the stored cookieSlot to match - see loginWithOAuth above for the
-  // re-add and concurrent-tab cases this guards against.
-  accountStore.updateAccount(accountId, { cookieSlot: slot, providerSession: !typed });
-  if (typed) {
-    const serverIdentifiers = buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, ssoServerUrl);
-    if (serverIdentifiers.length > 0) accountStore.updateAccount(accountId, { serverIdentifiers });
-  }
+  // The cookies' slot is the source of truth: a new entry's slot may disagree
+  // if another tab claimed one mid-flow. Capture the server-confirmed identity
+  // so a later account switch recognizes this session even when `username` is
+  // a short login name the server canonicalizes to a different address.
+  const serverIdentifiers = providerSession ? [] : buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, serverUrl);
+  accountStore.updateAccount(accountId, {
+    cookieSlot,
+    providerSession,
+    ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
+  });
   accountStore.setActiveAccount(accountId);
-
-  await syncStalwartAuthContext(ssoServerUrl, username, client.getAuthHeader(), slot);
-  verifyAdoptedSignIn(accountId, client, target);
   void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
 
   set({
     isAuthenticated: true,
     isLoading: false,
-    serverUrl: ssoServerUrl,
+    serverUrl,
     username,
     client,
     ...getClientRateLimitState(client),
-    identities,
-    primaryIdentity,
-    authMode: 'oauth',
-    rememberMe: remember !== false,
-    accessToken: access_token,
-    tokenExpiresAt: Date.now() + expires_in * 1000,
+    ...identityFields(),
+    authMode,
+    rememberMe,
+    accessToken: token?.accessToken ?? null,
+    tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
     connectionLost: false,
     error: null,
     activeAccountId: accountId,
   });
 
-  import('@/stores/email-store').then(({ useEmailStore }) => {
-    useEmailStore.getState().prefetchInitialData(client).catch((err) => {
-      debug.error('Initial data prefetch failed:', err);
-    });
-  }).catch(() => {});
-
-  scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId }), accountId);
-
-  notifyParent('sso:auth-success', { username });
-
-  fetchConfig().then(cfg => {
-    if (!cfg.settingsSyncEnabled) return;
-    useSettingsStore.getState().loadFromServer(username, ssoServerUrl).finally(() => {
-      useSettingsStore.getState().enableSync(username, ssoServerUrl);
-      applyPreferredIdentity(accountId);
-    });
-  }).catch(() => {});
-
+  if (token) {
+    scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
+  }
+  resumeSettingsSync({ id: accountId, username, serverUrl });
   notifySignedIn(get());
 }
 
@@ -2034,11 +2115,7 @@ export const useAuthStore = create<AuthState>()(
 
       login: async (serverUrl, typedUsername, password, totp, rememberMe, targetId) => {
         set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
-        // The email store, at hand by the time the first mail requests go out
-        // (below), so they're asked for in the same task as the rest.
-        let emailStore: typeof import('@/stores/email-store') | null = null;
-        const emailStoreLoad = import('@/stores/email-store').then((m) => (emailStore = m));
-        emailStoreLoad.catch(() => {});
+        const emailStore = startEmailStoreLoad();
 
         // Sign in with the ASCII (punycode) form of an IDN domain, the form
         // Stalwart stores and reports back in the session and identities, so
@@ -2170,27 +2247,9 @@ export const useAuthStore = create<AuthState>()(
 
           await verifySignInTarget(client, target);
 
-          // Snapshot/clear before kicking off any feature-store fetches so they
-          // don't write into stores we're about to wipe.
-          const prevAccountId = get().activeAccountId;
-          if (prevAccountId && prevAccountId !== accountId) {
-            snapshotAccount(prevAccountId);
-            clearAllStores();
-          }
-
-          // Identities can fly in parallel with everything below.
-          const identitiesPromise = client.getIdentities();
-
-          const effectiveAuthMode = upgradedToOAuth ? 'oauth' : 'basic';
-
-          // Run the remaining independent requests in parallel. The session
-          // write and stalwart-context write are best-effort persistence; the
-          // outer login still succeeds even if they log a warning. Errors are
-          // caught locally so Promise.all doesn't reject on either. Only the
-          // context is waited for: the server-side helpers the mail view
-          // calls next need it, while the remembered session only matters
-          // for the next visit (and sign-out waits for its write).
-          // In Lite a Basic session is kept for the tab (sessionStorage) on a
+          // The remembered session only matters for the next visit, so the
+          // sign-in doesn't wait for it (sign-out waits for its write). In
+          // Lite a Basic session is kept for the tab (sessionStorage) on a
           // server without token login, so a reload does not sign the user
           // out; the regular build only writes the cookie when the user asked
           // to be remembered, or, unticked, when the admin keeps such a
@@ -2199,90 +2258,20 @@ export const useAuthStore = create<AuthState>()(
             void persistSession(cookieSlot, { serverUrl, username, password }, !!rememberMe);
           }
 
-          const [rawIdentities] = await Promise.all([
-            identitiesPromise,
-            syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
-          ]);
-
-          const { identities, primaryIdentity } = loadIdentities(rawIdentities, username);
-
-          await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-          await verifySignInTarget(client, target);
-          // Store client in multi-account map
-          holdClient(accountId, client);
-          bindClientStatusHandlers(client, set, get, accountId);
-
-          // Mailboxes, quota and the folder's first page first: the first
-          // rows wait for them, and nothing else here does. Asked for before
-          // the other stores' first requests and before the sign-in flips the
-          // app to signed in (below, in this same task, so the auth and
-          // account stores never disagree). The email store comes by dynamic
-          // import (no static circular dep), loaded since login() started.
-          const prefetch = (m: typeof import('@/stores/email-store')) => m.useEmailStore.getState().prefetchInitialData(client).catch((err) => {
-            debug.error('Initial data prefetch failed:', err);
-          });
-          if (emailStore) void prefetch(emailStore);
-          else emailStoreLoad.then(prefetch).catch(() => {});
-          initializeFeatureStores(client);
-
-          accountStore.addAccount({
-            label: primaryIdentity?.name || username,
-            serverUrl,
-            username,
-            authMode: effectiveAuthMode,
-            rememberMe: !!rememberMe,
-            displayName: primaryIdentity?.name || username,
-            email: primaryIdentity?.email || username,
-            lastLoginAt: Date.now(),
-            isConnected: true,
-            hasError: false,
-            isDefault: accountStore.accounts.length === 0,
-          });
-          // Capture the server-confirmed identity now so a later account switch
-          // recognizes this session even when `username` is a short login name
-          // the server canonicalizes to a different address (see the switch guard).
-          const serverIdentifiers = buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, serverUrl);
-          accountStore.updateAccount(accountId, {
-            cookieSlot,
-            providerSession: false,
-            ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
-          });
-          accountStore.setActiveAccount(accountId);
-          void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-          set({
-            isAuthenticated: true,
-            isLoading: false,
-            serverUrl,
-            username,
+          await activateSession(set, get, {
             client,
-            ...getClientRateLimitState(client),
-            identities,
-            primaryIdentity,
-            authMode: effectiveAuthMode,
+            serverUrl,
+            username,
+            accountId,
+            cookieSlot,
+            authMode: upgradedToOAuth ? 'oauth' : 'basic',
             rememberMe: !!rememberMe,
-            accessToken: oauthAccessToken,
-            tokenExpiresAt: oauthAccessToken ? Date.now() + oauthExpiresIn * 1000 : null,
-            connectionLost: false,
-            error: null,
-            activeAccountId: accountId,
+            providerSession: false,
+            target,
+            identities: client.getIdentities(),
+            token: oauthAccessToken ? { accessToken: oauthAccessToken, expiresIn: oauthExpiresIn } : null,
+            emailStore,
           });
-
-          // Schedule token refresh for TOTP-upgraded sessions
-          if (upgradedToOAuth && oauthExpiresIn > 0) {
-            scheduleRefresh(oauthExpiresIn, () => get().refreshAccessToken({ accountId }), accountId);
-          }
-
-          // Sync settings from server (only if enabled)
-          fetchConfig().then(config => {
-            if (!config.settingsSyncEnabled) return;
-            useSettingsStore.getState().loadFromServer(username, serverUrl).finally(() => {
-              useSettingsStore.getState().enableSync(username, serverUrl);
-              applyPreferredIdentity(accountId);
-            });
-          }).catch(() => {});
-
-          notifySignedIn(get());
           return true;
         } catch (error) {
           debug.error('Login error:', error);
@@ -2300,6 +2289,7 @@ export const useAuthStore = create<AuthState>()(
 
       loginWithToken: async (serverUrl, typedToken, rememberMe, targetId) => {
         set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+        const emailStore = startEmailStoreLoad();
 
         // Pasted tokens often come with the scheme or surrounding whitespace.
         const token = typedToken.trim().replace(/^Bearer\s+/i, '');
@@ -2330,80 +2320,29 @@ export const useAuthStore = create<AuthState>()(
           const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
           await waitForCredentialCleanup(cookieSlot);
 
-          const prevAccountId = get().activeAccountId;
-          if (prevAccountId && prevAccountId !== accountId) {
-            snapshotAccount(prevAccountId);
-            clearAllStores();
-          }
-
           // Lite keeps the token with the tab either way, like its Basic
           // sessions; the regular build only when asked to remember it, or
           // until the browser closes when the admin allows that.
-          const [rawIdentities] = await Promise.all([
-            client.getIdentities(),
-            IS_LITE || rememberMe || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe) : null,
-            syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
-          ]);
+          if (IS_LITE || rememberMe || keepsUntickedSignInNow()) {
+            void persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe);
+          }
 
-          const { identities, primaryIdentity } = loadIdentities(rawIdentities, username);
-          initializeFeatureStores(client);
-
-          await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-          await verifySignInTarget(client, target);
-          holdClient(accountId, client);
-          bindClientStatusHandlers(client, set, get, accountId);
-
-          accountStore.addAccount({
-            label: primaryIdentity?.name || username,
+          await activateSession(set, get, {
+            client,
             serverUrl,
             username,
-            authMode: 'token',
-            rememberMe: !!rememberMe,
-            displayName: primaryIdentity?.name || username,
-            email: primaryIdentity?.email || username,
-            lastLoginAt: Date.now(),
-            isConnected: true,
-            hasError: false,
-            isDefault: accountStore.accounts.length === 0,
-          });
-          // The session was remembered at `cookieSlot`; see loginWithOAuth.
-          const serverIdentifiers = buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, serverUrl);
-          accountStore.updateAccount(accountId, {
+            accountId,
             cookieSlot,
             authMode: 'token',
             rememberMe: !!rememberMe,
             providerSession: false,
-            ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
+            target,
+            identities: client.getIdentities(),
+            // A pasted token is never renewed: the user signs in again once
+            // the server stops accepting it.
+            token: null,
+            emailStore,
           });
-          accountStore.setActiveAccount(accountId);
-          void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-          set({
-            isAuthenticated: true,
-            isLoading: false,
-            serverUrl,
-            username,
-            client,
-            ...getClientRateLimitState(client),
-            identities,
-            primaryIdentity,
-            authMode: 'token',
-            rememberMe: !!rememberMe,
-            accessToken: null,
-            tokenExpiresAt: null,
-            connectionLost: false,
-            error: null,
-            activeAccountId: accountId,
-          });
-
-          import('@/stores/email-store').then(({ useEmailStore }) => {
-            useEmailStore.getState().prefetchInitialData(client).catch((err) => {
-              debug.error('Initial data prefetch failed:', err);
-            });
-          }).catch(() => {});
-
-          resumeSettingsSync({ id: accountId, username, serverUrl });
-          notifySignedIn(get());
           return true;
         } catch (error) {
           debug.error('Token login error:', error);
@@ -2503,6 +2442,7 @@ export const useAuthStore = create<AuthState>()(
 
       loginWithOAuth: async (serverUrl, code, codeVerifier, redirectUri, serverId, iss) => {
         set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
+        const emailStore = startEmailStoreLoad();
 
         // Lite: the slot whose refresh token this attempt wrote, until the
         // session has named its account.
@@ -2556,51 +2496,28 @@ export const useAuthStore = create<AuthState>()(
             unnamedLiteSlot = null;
           }
 
-          // Register in account store
           const accountId = generateAccountId(username, serverUrl);
           boundAccountId = accountId;
-
-          // Snapshot current account if switching away and clear stores so
-          // the new account starts with a clean email/contact/calendar state.
-          const prevAccountId = get().activeAccountId;
-          if (prevAccountId && prevAccountId !== accountId) {
-            snapshotAccount(prevAccountId);
-            clearAllStores();
-          }
-          const { identities, primaryIdentity } = storeIdentities(ordered);
-          // After the clear, which would otherwise reset the new account's
-          // feature flags and drop the loads just started (#1618).
-          initializeFeatureStores(client);
-
-          await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-          await verifySignInTarget(client, target);
-          holdClient(accountId, client);
-          bindClientStatusHandlers(client, set, get, accountId);
-
           // The slot of an account Lite already had, before it moves to `slot`.
           const priorSlot = accountStore.hasAccount(username, serverUrl)
             ? accountStore.getAccountById(accountId)?.cookieSlot
             : undefined;
-          accountStore.addAccount({
-            label: primaryIdentity?.name || username,
+
+          await activateSession(set, get, {
+            client,
             serverUrl,
             username,
+            accountId,
+            // The refresh-token cookie was written to `slot`.
+            cookieSlot: slot,
             authMode: 'oauth',
             rememberMe: remember,
-            displayName: primaryIdentity?.name || username,
-            email: primaryIdentity?.email || username,
-            lastLoginAt: Date.now(),
-            isConnected: true,
-            hasError: false,
-            isDefault: accountStore.accounts.length === 0,
+            providerSession: true,
+            target,
+            identities: ordered,
+            token: { accessToken: access_token, expiresIn: expires_in },
+            emailStore,
           });
-          // The refresh-token cookie was written to `slot`. Force the stored
-          // cookieSlot to match: addAccount preserves the prior slot when
-          // re-adding an existing account, and recomputes via getNextCookieSlot
-          // for new accounts (which may disagree if another tab claimed a slot
-          // mid-flow). Either way, the cookie's slot is the source of truth.
-          accountStore.updateAccount(accountId, { cookieSlot: slot, providerSession: true });
-          accountStore.setActiveAccount(accountId);
           // Signed in again to an account Lite already had: its old slot is
           // no one's now, so its refresh token is revoked rather than left
           // behind as one more grant on the server (#1571).
@@ -2608,55 +2525,13 @@ export const useAuthStore = create<AuthState>()(
             && !useAccountStore.getState().accounts.some((a) => a.cookieSlot === priorSlot)) {
             void retireLiteSlot(priorSlot, liteRevokesTokens());
           }
-
-          await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), slot);
-          verifyAdoptedSignIn(accountId, client, target);
-          void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-          set({
-            isAuthenticated: true,
-            isLoading: false,
-            serverUrl,
-            username,
-            client,
-            ...getClientRateLimitState(client),
-            identities,
-            primaryIdentity,
-            authMode: 'oauth',
-            rememberMe: remember,
-            accessToken: access_token,
-            tokenExpiresAt: Date.now() + expires_in * 1000,
-            connectionLost: false,
-            error: null,
-            activeAccountId: accountId,
-          });
-
-          import('@/stores/email-store').then(({ useEmailStore }) => {
-            useEmailStore.getState().prefetchInitialData(client).catch((err) => {
-              debug.error('Initial data prefetch failed:', err);
-            });
-          }).catch(() => {});
-
-          scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId }), accountId);
-
           notifyParent('sso:auth-success', { username });
 
-          // Sync settings from server (only if enabled)
-          fetchConfig().then(config => {
-            if (!config.settingsSyncEnabled) return;
-            useSettingsStore.getState().loadFromServer(username, serverUrl).finally(() => {
-              useSettingsStore.getState().enableSync(username, serverUrl);
-              applyPreferredIdentity(accountId);
-            });
-          }).catch(() => {});
-
-          // Clean up sessionStorage
           if (typeof window !== 'undefined') {
             sessionStorage.removeItem('oauth_cookie_slot');
             sessionStorage.removeItem('oauth_remember');
           }
 
-          notifySignedIn(get());
           return true;
         } catch (error) {
           debug.error('OAuth login error:', error);
