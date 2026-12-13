@@ -143,7 +143,7 @@ describe('every list of the server accounts', () => {
   // shows no one; a new one has to be added here with its reason.
   const ALLOWED: Record<string, string> = {
     'lib/jmap/principal-calls.ts': 'defines the calls',
-    'lib/demo/demo-client.ts': 'the demo server',
+    'lib/demo/demo-shares.ts': 'the demo server',
     'lib/jmap/principal-directory.ts': 'the shared listing the rules narrow',
     'lib/directory-scope.ts': 'applies the rules',
     'lib/jmap/principal-cache.ts': 'keeps the listing for the names of sharees already granted',
