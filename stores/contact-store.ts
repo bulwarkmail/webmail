@@ -8,8 +8,9 @@ import { debug } from '@/lib/debug';
 import { calendarHooks, contactHooks, settingsHooks } from '@/lib/plugin-hooks';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 import { useSettingsStore } from './settings-store';
-import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
-import { scopedId, scopedKeys, splitScopedId } from '@/lib/jmap/scoped-ids';
+import { resolveAccountClient } from '@/lib/cross-account-ids';
+import { scopedId } from '@/lib/jmap/scoped-ids';
+import { prefixAddressBooksWithLocalAccount, prefixContactsWithLocalAccount, resolveRawAddressBookIds, serverRef, sharedAccountCard } from '@/stores/contacts/routing';
 import { usePolicyStore } from './policy-store';
 import { MAX_SUGGESTIONS, matchRank, normalizeSuggestions, type RecipientSuggestion } from '@/lib/contacts/recipient-suggestions';
 import { recipientsOf, sentMailboxOf, sharedSentMailboxOf } from '@/lib/contacts/sent-recipients';
@@ -68,71 +69,6 @@ export interface ContactAccountClient {
 let contactsLoadSeq = 0;
 let addressBooksLoadSeq = 0;
 
-// Namespaced per login as described in lib/cross-account-ids.ts.
-function prefixAddressBooksWithLocalAccount(
-  books: AddressBook[],
-  localAccountId: string,
-): AddressBook[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
-  return books.map((b) => ({
-    ...b,
-    id: `${prefix}${b.id}`,
-    originalId: b.originalId ?? b.id,
-    localAccountId,
-  }));
-}
-
-function prefixContactsWithLocalAccount(
-  contacts: ContactCard[],
-  localAccountId: string,
-): ContactCard[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
-  return contacts.map((c) => ({
-    ...c,
-    id: `${prefix}${c.id}`,
-    originalId: c.originalId ?? c.id,
-    localAccountId,
-    addressBookIds: c.addressBookIds
-      ? Object.fromEntries(
-          Object.entries(c.addressBookIds).map(([bookId, v]) => [`${prefix}${bookId}`, v]),
-        )
-      : c.addressBookIds,
-  }));
-}
-
-/**
- * A card created in a shared account, under the ids the listings give it
- * (scoped to that account, like its address books).
- */
-function sharedAccountCard(card: ContactCard, accountId: string, accountName: string | undefined): ContactCard {
-  return {
-    ...card,
-    id: scopedId(accountId, card.id),
-    originalId: card.id,
-    accountId,
-    accountName,
-    isShared: true,
-    addressBookIds: scopedKeys(card.addressBookIds ?? {}, accountId),
-  };
-}
-
-/**
- * Where a change to a card, group or address book goes: the client of its
- * login, its raw server id and, for a shared account's, that account.
- * Resolving the client throws "Not connected" when its login is gone.
- */
-function serverRef(
-  client: IJMAPClient,
-  entity: Pick<ContactCard, 'originalId' | 'localAccountId' | 'isShared' | 'accountId'> | undefined,
-  id: string,
-): { client: IJMAPClient; id: string; accountId: string | undefined } {
-  return {
-    client: resolveAccountClient(client, entity?.localAccountId),
-    id: entity?.originalId || stripLocalAccountPrefix(id, entity?.localAccountId),
-    accountId: entity?.isShared ? entity.accountId : undefined,
-  };
-}
-
 /** A contact group would hold cards of two logins; it is not created. */
 export class MixedGroupAccountsError extends Error {
   constructor() {
@@ -151,40 +87,6 @@ export class GroupMemberGoneError extends Error {
     super('A group member is no longer listed');
     this.name = 'GroupMemberGoneError';
   }
-}
-
-/**
- * Map the address-book ids the UI works with (namespaced per shared account
- * as `accountId:bookId`, and per local account as `local::bookId` in
- * multi-account Pro mode - possibly both) back to the raw server ids that
- * `ContactCard/set` accepts. Resolution goes through the loaded address-book
- * list first, since every book carries its `originalId`; ids that are not in
- * the list (stale state, tests) fall back to stripping the known prefixes.
- * Sending a namespaced id makes Stalwart reject the card with "Contact has
- * to belong to at least one address book" (#133, #1043).
- */
-function resolveRawAddressBookIds(
-  addressBookIds: Record<string, boolean>,
-  books: AddressBook[],
-  owner?: { localAccountId?: string; accountId?: string; isShared?: boolean },
-): { addressBookIds: Record<string, boolean>; sharedAccountId?: string; localAccountId?: string } {
-  const raw: Record<string, boolean> = {};
-  let sharedAccountId: string | undefined;
-  let localAccountId = owner?.localAccountId;
-  for (const [bookId, value] of Object.entries(addressBookIds)) {
-    const book = books.find(b => b.id === bookId);
-    if (book?.localAccountId) localAccountId = book.localAccountId;
-    if (book?.isShared && book.accountId) sharedAccountId = book.accountId;
-    if (book?.originalId) {
-      raw[book.originalId] = value;
-      continue;
-    }
-    let stripped = stripLocalAccountPrefix(bookId, localAccountId);
-    const scoped = splitScopedId(stripped);
-    if (owner?.isShared && owner.accountId && scoped?.accountId === owner.accountId) stripped = scoped.id;
-    raw[stripped] = value;
-  }
-  return { addressBookIds: raw, sharedAccountId, localAccountId };
 }
 
 export function getContactDisplayName(contact: ContactCard): string {
