@@ -21,6 +21,142 @@ import { adoptProviderSession, startEmailStoreLoad, activateSession } from './se
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
 
+interface PasswordSignIn {
+  serverUrl: string;
+  username: string;
+  password: string;
+  totp: string | undefined;
+  rememberMe: boolean;
+  cookieSlot: number;
+  accountId: string;
+}
+
+type TokenExchange = { accessToken: string; expiresIn: number } | { accessToken: null; unavailable: boolean };
+
+/**
+ * Stalwart 0.16+ dropped the `password$totp` basic-auth convention;
+ * the MFA code must be exchanged for tokens via the structured login
+ * endpoint (handled server-side). Token auth also survives TOTP
+ * rotation, unlike basic auth which embeds the ~30s code per request.
+ * Answers that end the sign-in are thrown; the rest say whether the
+ * server has no token login (`unavailable`), for the Basic fallback.
+ */
+async function exchangePassword({ serverUrl, username, password, totp, rememberMe, cookieSlot }: PasswordSignIn): Promise<TokenExchange> {
+  try {
+    // The callback URL the OAuth client already registers; the route
+    // needs an identical redirect URI for the login + token-exchange
+    // steps (and registered when require_client_registration is on).
+    // Lite on Stalwart uses the mount root instead: one locale-free
+    // URI per Application for the admin to register.
+    const redirectUri = typeof window === 'undefined'
+      ? ''
+      : IS_LITE_STALWART
+        ? `${window.location.origin}${getPathPrefix()}/`
+        : `${window.location.origin}${getPathPrefix()}/${getLocaleFromPath()}/auth/callback`;
+    const tokenRes = await exchangePasswordForTokens({
+      serverUrl, username, password, totp, slot: cookieSlot, redirectUri, rememberMe,
+    });
+    if (tokenRes.ok) {
+      const { access_token, expires_in, has_refresh_token } = await tokenRes.json();
+      debug.log('auth', 'TOTP login exchanged for token-based auth (has_refresh_token=' + has_refresh_token + ')');
+      return { accessToken: access_token, expiresIn: expires_in };
+    }
+    const errorBody = await tokenRes.json().catch(() => ({ error: 'unknown' }));
+    // A correct password with a missing/invalid MFA token surfaces as
+    // a TOTP prompt rather than a generic failure.
+    if (errorBody?.error === 'totp_required') {
+      throw new Error('TOTP_REQUIRED');
+    }
+    // The server took the password and code but would not issue
+    // tokens (in Lite: an OAuth client with a secret, which a
+    // browser cannot send). A server with the structured login
+    // endpoint is 0.16+ and refuses `password$totp` over Basic,
+    // so the legacy fallback would only pop the browser's
+    // Basic-auth dialog and then report a wrong code.
+    if (totp && errorBody?.error === 'token_exchange_failed') {
+      throw new Error('TOKEN_EXCHANGE_FAILED');
+    }
+    // For the same reason, only a server without that endpoint
+    // (404) gets the code over Basic. Any other answer is the
+    // server's verdict: a refused authorization request (OAuth
+    // client, redirect URI or scope) would otherwise end as "This
+    // code is wrong" for a right code (#1750).
+    if (totp && tokenRes.status !== 404) {
+      debug.warn('auth', 'TOTP login refused by the server:', tokenRes.status, errorBody);
+      throw new TokenLoginAnswer(
+        errorBody?.error === 'invalid_credentials' ? 'Invalid username or password'
+          : errorBody?.error === 'login_failed' ? 'LOGIN_REFUSED'
+            : `Token login failed: ${tokenRes.status}`,
+      );
+    }
+    debug.warn('auth', 'TOTP login exchange failed, trying legacy basic auth:', tokenRes.status, errorBody);
+    return { accessToken: null, unavailable: tokenRes.status === 404 };
+  } catch (err) {
+    if (err instanceof TokenLoginAnswer) throw err;
+    if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED')) throw err;
+    // Unreachable (a server without /api/auth rarely answers CORS).
+    debug.warn('auth', 'TOTP login exchange error, trying legacy basic auth:', err);
+    return { accessToken: null, unavailable: true };
+  }
+}
+
+/**
+ * A connected client for a typed password (and code): on tokens when the
+ * server hands them out for it, over Basic auth otherwise.
+ */
+async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promise<{
+  client: JMAPClient;
+  /** The access token of a sign-in that went over to tokens. */
+  token: { accessToken: string; expiresIn: number } | null;
+  /**
+   * Lite keeps a Basic password for the tab only when the server has
+   * no token login to use instead; a token login that failed for
+   * another reason must not leave the password in web storage.
+   */
+  tokenLoginUnavailable: boolean;
+}> {
+  const { serverUrl, username, password, totp, accountId } = signIn;
+  // Lite has no session cookie to remember a password in, so every
+  // password login goes through Stalwart's token flow and only a
+  // refresh token is kept: localStorage with "remember me", the tab's
+  // sessionStorage without it (lib/auth/lite-tokens.ts). Servers
+  // without the endpoint fall back to Basic auth below.
+  if (!totp && !IS_LITE) {
+    if (await precheckCredentials(serverUrl, { username, password })) {
+      throw new Error('Invalid username or password');
+    }
+    const client = new JMAPClient(serverUrl, username, password);
+    await client.connect();
+    return { client, token: null, tokenLoginUnavailable: false };
+  }
+
+  const exchange = await exchangePassword(signIn);
+  if (exchange.accessToken !== null) {
+    const client = JMAPClient.withBearer(serverUrl, exchange.accessToken, username, () => get().refreshAccessToken({ accountId }), exchange.expiresIn);
+    await client.connect();
+    return { client, token: exchange, tokenLoginUnavailable: false };
+  }
+  if (totp) {
+    // Legacy fallback for pre-0.16 Stalwart, which accepts the TOTP
+    // appended to the password over basic auth.
+    if (await precheckCredentials(serverUrl, { username, password: `${password}$${totp}` })) {
+      throw new Error('Invalid username or password');
+    }
+    const client = new JMAPClient(serverUrl, username, `${password}$${totp}`);
+    await client.connect();
+    const { useTotpReauthStore } = await import('@/stores/totp-reauth-store');
+    client.enableTotpReauth(password, () => useTotpReauthStore.getState().requestTotp());
+    debug.log('auth', 'TOTP re-auth enabled (legacy basic-auth path)');
+    return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
+  }
+  // Lite on a server without token login (or one that blocks the
+  // browser's /api/auth call): plain Basic auth; the session is
+  // then kept with the tab only, see persistSession.
+  const client = new JMAPClient(serverUrl, username, password);
+  await client.connect();
+  return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
+}
+
 export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'signInRestoredAccount'> {
   return {
     login: async (serverUrl, typedUsername, password, totp, rememberMe, targetId) => {
@@ -44,116 +180,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           : accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(cookieSlot);
 
-        let client: JMAPClient;
-        let upgradedToOAuth = false;
-        // Lite keeps a Basic password for the tab only when the server has
-        // no token login to use instead; a token login that failed for
-        // another reason must not leave the password in web storage.
-        let tokenLoginUnavailable = false;
-        let oauthAccessToken: string | null = null;
-        let oauthExpiresIn = 0;
-
-        // Lite has no session cookie to remember a password in, so every
-        // password login goes through Stalwart's token flow and only a
-        // refresh token is kept: localStorage with "remember me", the tab's
-        // sessionStorage without it (lib/auth/lite-tokens.ts). Servers
-        // without the endpoint fall back to Basic auth below.
-        const useTokenLogin = !!totp || IS_LITE;
-        if (useTokenLogin) {
-          // Stalwart 0.16+ dropped the `password$totp` basic-auth convention;
-          // the MFA code must be exchanged for tokens via the structured login
-          // endpoint (handled server-side). Token auth also survives TOTP
-          // rotation, unlike basic auth which embeds the ~30s code per request.
-          let bearerToken: string | null = null;
-          try {
-            // The callback URL the OAuth client already registers; the route
-            // needs an identical redirect URI for the login + token-exchange
-            // steps (and registered when require_client_registration is on).
-            // Lite on Stalwart uses the mount root instead: one locale-free
-            // URI per Application for the admin to register.
-            const redirectUri = typeof window === 'undefined'
-              ? ''
-              : IS_LITE_STALWART
-                ? `${window.location.origin}${getPathPrefix()}/`
-                : `${window.location.origin}${getPathPrefix()}/${getLocaleFromPath()}/auth/callback`;
-            const tokenRes = await exchangePasswordForTokens({
-              serverUrl, username, password, totp, slot: cookieSlot, redirectUri, rememberMe: !!rememberMe,
-            });
-            if (tokenRes.ok) {
-              const { access_token, expires_in, has_refresh_token } = await tokenRes.json();
-              bearerToken = access_token;
-              oauthExpiresIn = expires_in;
-              debug.log('auth', 'TOTP login exchanged for token-based auth (has_refresh_token=' + has_refresh_token + ')');
-            } else {
-              if (tokenRes.status === 404) tokenLoginUnavailable = true;
-              const errorBody = await tokenRes.json().catch(() => ({ error: 'unknown' }));
-              // A correct password with a missing/invalid MFA token surfaces as
-              // a TOTP prompt rather than a generic failure.
-              if (errorBody?.error === 'totp_required') {
-                throw new Error('TOTP_REQUIRED');
-              }
-              // The server took the password and code but would not issue
-              // tokens (in Lite: an OAuth client with a secret, which a
-              // browser cannot send). A server with the structured login
-              // endpoint is 0.16+ and refuses `password$totp` over Basic,
-              // so the legacy fallback would only pop the browser's
-              // Basic-auth dialog and then report a wrong code.
-              if (totp && errorBody?.error === 'token_exchange_failed') {
-                throw new Error('TOKEN_EXCHANGE_FAILED');
-              }
-              // For the same reason, only a server without that endpoint
-              // (404) gets the code over Basic. Any other answer is the
-              // server's verdict: a refused authorization request (OAuth
-              // client, redirect URI or scope) would otherwise end as "This
-              // code is wrong" for a right code (#1750).
-              if (totp && tokenRes.status !== 404) {
-                debug.warn('auth', 'TOTP login refused by the server:', tokenRes.status, errorBody);
-                throw new TokenLoginAnswer(
-                  errorBody?.error === 'invalid_credentials' ? 'Invalid username or password'
-                    : errorBody?.error === 'login_failed' ? 'LOGIN_REFUSED'
-                      : `Token login failed: ${tokenRes.status}`,
-                );
-              }
-              debug.warn('auth', 'TOTP login exchange failed, trying legacy basic auth:', tokenRes.status, errorBody);
-            }
-          } catch (err) {
-            if (err instanceof TokenLoginAnswer) throw err;
-            if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED')) throw err;
-            // Unreachable (a server without /api/auth rarely answers CORS).
-            tokenLoginUnavailable = true;
-            debug.warn('auth', 'TOTP login exchange error, trying legacy basic auth:', err);
-          }
-
-          if (bearerToken) {
-            client = JMAPClient.withBearer(serverUrl, bearerToken, username, () => get().refreshAccessToken({ accountId }), oauthExpiresIn);
-            await client.connect();
-            oauthAccessToken = bearerToken;
-            upgradedToOAuth = true;
-          } else if (totp) {
-            // Legacy fallback for pre-0.16 Stalwart, which accepts the TOTP
-            // appended to the password over basic auth.
-            if (await precheckCredentials(serverUrl, { username, password: `${password}$${totp}` })) {
-              throw new Error('Invalid username or password');
-            }
-            client = new JMAPClient(serverUrl, username, `${password}$${totp}`);
-            await client.connect();
-            const { useTotpReauthStore } = await import('@/stores/totp-reauth-store');
-            client.enableTotpReauth(password, () => useTotpReauthStore.getState().requestTotp());
-            debug.log('auth', 'TOTP re-auth enabled (legacy basic-auth path)');
-          } else {
-            // Lite on a server without token login (or one that blocks the
-            // browser's /api/auth call): plain Basic auth; the session is
-            // then kept with the tab only, see persistSession.
-            client = new JMAPClient(serverUrl, username, password);
-            await client.connect();
-          }
-        } else {
-          if (await precheckCredentials(serverUrl, { username, password })) {
-            throw new Error('Invalid username or password');
-          }
-          client = new JMAPClient(serverUrl, username, password);
-          await client.connect();
-        }
+        const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
+          serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot, accountId,
+        });
+        const upgradedToOAuth = token !== null;
 
         await verifySignInTarget(client, target);
 
@@ -179,7 +209,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           providerSession: false,
           target,
           identities: client.getIdentities(),
-          token: oauthAccessToken ? { accessToken: oauthAccessToken, expiresIn: oauthExpiresIn } : null,
+          token,
           emailStore,
         });
         return true;

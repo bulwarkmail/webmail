@@ -76,6 +76,55 @@ function shouldRetryRefresh(get: AuthGet, slot: number, accountId?: string): boo
   return get().isAuthenticated;
 }
 
+/** The server refused to renew the login's session: it signs out, the data waits. */
+async function endRefusedSession(get: AuthGet, res: Response, accountId: string | null, slot: number): Promise<void> {
+  resetRefreshBackoff(accountId ?? undefined);
+  const forced = await forcedSignOutOf(res);
+  // Only this login's refresh token was refused.
+  if (accountId && accountId !== get().activeAccountId) {
+    if (forced) noteRefusedLogin(accountId, true, forced);
+    // The worker may be waiting for this auth answer before it can close.
+    void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+    return;
+  }
+  await saveDraftsBeforeExpiry(slot);
+  if (forced && accountId) noteRefusedLogin(accountId, true, forced);
+  // Another account may have become active while the drafts saved.
+  if (accountId && accountId !== get().activeAccountId) {
+    void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+    return;
+  }
+  notifyParent('sso:session-expired');
+  markSessionExpired();
+  get().logout({ endProviderSession: false, keepLocalData: true });
+}
+
+/** A renewal that failed without a refusal: retried with backoff, until a Bulwark-side failure keeps repeating. */
+async function retryFailedRenewal(get: AuthGet, status: number, accountId: string | null, slot: number): Promise<void> {
+  // A Bulwark-side failure (500/502) that keeps repeating will not
+  // heal by waiting: stop retrying and ask for a fresh sign-in. (#972)
+  if (recordPermanentRefreshFailure(status, accountId ?? undefined)) {
+    debug.error(`Token refresh failed permanently (${status}) ${MAX_PERMANENT_REFRESH_FAILURES} times - signing out`);
+    resetRefreshBackoff(accountId ?? undefined);
+    notifySignInAgain();
+    notifyParent('sso:session-expired');
+    markSessionExpired();
+    // removeAccount() on the active account would sign out as if the user asked to.
+    if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
+    else {
+      await saveDraftsBeforeExpiry(slot);
+      // An outage on our side says nothing against the mail on this device.
+      get().logout({ endProviderSession: false, keepLocalData: true });
+    }
+    return;
+  }
+  if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
+    const retryIn = nextRefreshRetrySeconds(accountId ?? undefined);
+    debug.error(`Token refresh unavailable (${status}), retrying with backoff`);
+    scheduleRefresh(retryIn, () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
+  }
+}
+
 export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'refreshAccessToken'> {
   return {
     refreshAccessToken: async (options) => {
@@ -122,49 +171,8 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
             // while the server restarts, proxy errors) is an outage - keep
             // the session and retry shortly so "stay signed in" survives
             // maintenance windows and offline spells.
-            if (res.status === 401) {
-              resetRefreshBackoff(accountId ?? undefined);
-              const forced = await forcedSignOutOf(res);
-              // Only this login's refresh token was refused.
-              if (accountId && accountId !== get().activeAccountId) {
-                if (forced) noteRefusedLogin(accountId, true, forced);
-                // The worker may be waiting for this auth answer before it can close.
-                void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
-                return null;
-              }
-              await saveDraftsBeforeExpiry(slot);
-              if (forced && accountId) noteRefusedLogin(accountId, true, forced);
-              if (accountId && accountId !== get().activeAccountId) {
-                void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
-                return null;
-              }
-              notifyParent('sso:session-expired');
-              markSessionExpired();
-              get().logout({ endProviderSession: false, keepLocalData: true });
-              return null;
-            }
-            // A Bulwark-side failure (500/502) that keeps repeating will not
-            // heal by waiting: stop retrying and ask for a fresh sign-in. (#972)
-            if (recordPermanentRefreshFailure(res.status, accountId ?? undefined)) {
-              debug.error(`Token refresh failed permanently (${res.status}) ${MAX_PERMANENT_REFRESH_FAILURES} times - signing out`);
-              resetRefreshBackoff(accountId ?? undefined);
-              notifySignInAgain();
-              notifyParent('sso:session-expired');
-              markSessionExpired();
-              // removeAccount() on the active account would sign out as if the user asked to.
-              if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
-              else {
-                await saveDraftsBeforeExpiry(slot);
-                // An outage on our side says nothing against the mail on this device.
-                get().logout({ endProviderSession: false, keepLocalData: true });
-              }
-              return null;
-            }
-            if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
-              const retryIn = nextRefreshRetrySeconds(accountId ?? undefined);
-              debug.error(`Token refresh unavailable (${res.status}), retrying with backoff`);
-              scheduleRefresh(retryIn, () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
-            }
+            if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
+            else await retryFailedRenewal(get, res.status, accountId, slot);
             return null;
           }
 

@@ -1,5 +1,6 @@
+import type { JMAPClient } from '@/lib/jmap/client';
 import { useSettingsStore } from '@/stores/settings-store';
-import { useAccountStore } from '@/stores/account-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { snapshotAccount, restoreAccount, clearAllStores } from '@/lib/account-state-manager';
@@ -48,6 +49,86 @@ function snapshotAndClearForSwitch(activeAccountId: string | null): void {
   storesClearedForSwitch = true;
 }
 
+interface SwitchRestore {
+  /** Connected, or none. */
+  client: JMAPClient | undefined;
+  /** An outage (5xx, 429, no network): it says nothing against the sign-in. */
+  outage: boolean;
+  /** What a refusal said about the login. */
+  forced: ForcedSignOutKind | null;
+}
+
+/** Bring back the client of an account switched to that has none connected. */
+async function restoreSwitchTarget(set: AuthSet, get: AuthGet, targetAccount: AccountEntry): Promise<SwitchRestore> {
+  const result: SwitchRestore = { client: undefined, outage: false, forced: null };
+  try {
+    if (targetAccount.authMode === 'oauth' || targetAccount.rememberMe || await keepsUntickedSignIn()) {
+      const read = await readSlotCredential(targetAccount);
+      if (read.credential) {
+        result.client = await connectSlotClient(set, get, targetAccount, read.credential);
+      } else {
+        if (read.answer.status === 401) result.forced = await forcedSignOutOf(read.answer);
+        if (read.answer.status >= 500 || read.answer.status === 429) {
+          throw new TransientAuthError(slotRestoreFailure(targetAccount), read.answer.status);
+        }
+      }
+    }
+  } catch (err) {
+    debug.error(`Failed to restore client for ${targetAccount.id}:`, err);
+    result.outage = isRateLimitError(err) || isTransientAuthError(err);
+  }
+  return result;
+}
+
+/**
+ * GUARD: verify the connected session actually belongs to the target
+ * account before we bind it. A corrupted slot->token mapping (e.g.
+ * persisted client state left over from an older build, or any future
+ * slot desync) can hand back a *different* account's token; the
+ * connection then succeeds and we would silently show the wrong
+ * mailbox. We accept the session when it matches the stored accountId
+ * OR the server identity captured at this account's login (so a short
+ * login username the server canonicalizes to a full address is still
+ * recognized). On a genuine mismatch, drop the poisoned cookies for
+ * this slot and force a clean re-auth instead of surfacing someone
+ * else's mail. False when the switch stops here.
+ */
+function acceptSwitchTarget(
+  set: AuthSet,
+  previousAccountId: string | null,
+  targetAccount: AccountEntry,
+  targetClient: JMAPClient,
+  connectedCandidates: string[],
+): boolean {
+  const accountStore = useAccountStore.getState();
+  const accountId = targetAccount.id;
+  // The server refused the login as a whole, now or before (#1539): it would
+  // refuse every load the switch starts. Ask for a sign-in instead, the way
+  // an account restored from the backup does.
+  if (targetClient.isAccessRefused?.()) {
+    accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: ACCOUNT_REFUSED });
+    replaceWindowLocation(`${getLocaleLoginPath()}?mode=add-account&username=${encodeURIComponent(targetAccount.username)}`);
+    return false;
+  }
+  const verdict = classifySessionMatch(connectedCandidates, accountId, targetAccount.serverIdentifiers);
+  if (verdict === 'reject') {
+    debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
+    clients.delete(accountId);
+    try { targetClient.disconnect(); } catch { /* noop */ }
+    void clearSlotCredentials(targetAccount.cookieSlot, true);
+    accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: 'session_mismatch' });
+    set({ isLoading: false, error: 'connection_failed', activeAccountId: previousAccountId });
+    replaceWindowLocation(getLocaleLoginPath());
+    return false;
+  }
+  // Refresh (or, for a legacy 'trust' entry, establish) the identity
+  // baseline now that we've confirmed a good session.
+  if (connectedCandidates.length > 0) {
+    accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates });
+  }
+  return true;
+}
+
 export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'switchAccount'> {
   return {
     switchAccount: async (accountId: string) => {
@@ -88,10 +169,7 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
       // over the network (nothing worth keeping on screen while we wait).
       let targetClient = clients.get(accountId);
       const wasConnected = !!targetClient;
-      let targetRestoreRateLimited = false;
-      // An outage (5xx, 429, no network) says nothing against the sign-in.
-      let targetRestoreTransient = false;
-      let targetForced: ForcedSignOutKind | null = null;
+      let restore: SwitchRestore = { client: undefined, outage: false, forced: null };
 
       if (!targetClient) {
         // Null out the client immediately so the page doesn't fire data-loading
@@ -104,27 +182,8 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
         await useSettingsStore.getState().flushSync();
         useSettingsStore.getState().disableSync();
 
-        // Client not connected - try to restore
-        try {
-          if (targetAccount.authMode === 'oauth' || targetAccount.rememberMe || await keepsUntickedSignIn()) {
-            const read = await readSlotCredential(targetAccount);
-            if (read.credential) {
-              targetClient = await connectSlotClient(set, get, targetAccount, read.credential);
-            } else {
-              if (read.answer.status === 401) targetForced = await forcedSignOutOf(read.answer);
-              if (read.answer.status >= 500 || read.answer.status === 429) {
-                throw new TransientAuthError(slotRestoreFailure(targetAccount), read.answer.status);
-              }
-            }
-          }
-        } catch (err) {
-          debug.error(`Failed to restore client for ${accountId}:`, err);
-          if (isRateLimitError(err)) {
-            targetRestoreRateLimited = true;
-          } else if (isTransientAuthError(err)) {
-            targetRestoreTransient = true;
-          }
-        }
+        restore = await restoreSwitchTarget(set, get, targetAccount);
+        targetClient = restore.client;
       }
 
       // A newer switch owns the screen now. A client restored here stays in
@@ -132,14 +191,14 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
       if (superseded()) return;
 
       if (!targetClient) {
-        if (targetRestoreRateLimited || targetRestoreTransient) {
+        if (restore.outage) {
           if (backToPrevious('connection_failed')) return;
           set({ isLoading: false, error: 'connection_failed', isRateLimited: false, rateLimitUntil: null });
           return;
         }
 
         // Cannot restore - remove the stale account and redirect to login
-        if (targetForced) noteRefusedLogin(accountId, true, targetForced);
+        if (restore.forced) noteRefusedLogin(accountId, true, restore.forced);
         else if (refusedAtConnect.has(accountId)) noteRefusedLogin(accountId, false);
         refusedAtConnect.delete(accountId);
         await requireAccountSignIn(accountId, get().client);
@@ -153,43 +212,9 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
         return;
       }
 
-      // GUARD: verify the connected session actually belongs to the target
-      // account before we bind it. A corrupted slot->token mapping (e.g.
-      // persisted client state left over from an older build, or any future
-      // slot desync) can hand back a *different* account's token; the
-      // connection then succeeds and we would silently show the wrong
-      // mailbox. We accept the session when it matches the stored accountId
-      // OR the server identity captured at this account's login (so a short
-      // login username the server canonicalizes to a full address is still
-      // recognized). On a genuine mismatch, drop the poisoned cookies for
-      // this slot and force a clean re-auth instead of surfacing someone
-      // else's mail.
       const connectedCandidates = await connectedAccountCandidates(targetClient, targetAccount.serverUrl);
       if (superseded()) return;
-      // The server refused the login as a whole, now or before (#1539): it would
-      // refuse every load the switch starts. Ask for a sign-in instead, the way
-      // an account restored from the backup does.
-      if (targetClient.isAccessRefused?.()) {
-        accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: ACCOUNT_REFUSED });
-        replaceWindowLocation(`${getLocaleLoginPath()}?mode=add-account&username=${encodeURIComponent(targetAccount.username)}`);
-        return;
-      }
-      const verdict = classifySessionMatch(connectedCandidates, accountId, targetAccount.serverIdentifiers);
-      if (verdict === 'reject') {
-        debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
-        clients.delete(accountId);
-        try { targetClient.disconnect(); } catch { /* noop */ }
-        void clearSlotCredentials(targetAccount.cookieSlot, true);
-        accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: 'session_mismatch' });
-        set({ isLoading: false, error: 'connection_failed', activeAccountId: state.activeAccountId });
-        replaceWindowLocation(getLocaleLoginPath());
-        return;
-      }
-      // Refresh (or, for a legacy 'trust' entry, establish) the identity
-      // baseline now that we've confirmed a good session.
-      if (connectedCandidates.length > 0) {
-        accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates });
-      }
+      if (!acceptSwitchTarget(set, state.activeAccountId, targetAccount, targetClient, connectedCandidates)) return;
 
       // Seamless path: the outgoing account is still on screen (we deferred
       // clearing it), so snapshot + clear it now - synchronously, right before

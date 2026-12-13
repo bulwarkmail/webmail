@@ -1,3 +1,4 @@
+import type { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { readCalendarView, setCalendarViewAside, useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -106,9 +107,76 @@ function beforeLogoutHooks(accountId: string, options: SignOutCleanupOptions = {
   ]);
 }
 
+/**
+ * The signed-out login's client and entry go: its renewals stop, its client
+ * disconnects (out of the store first, so the page fires no loads with it)
+ * and its entry leaves the registry, or waits for a new sign-in when its
+ * local data stays.
+ */
+function letGoOfActiveLogin(
+  set: AuthSet,
+  client: IJMAPClient | null,
+  accountId: string | null,
+  { demo, keepLocalData }: { demo: boolean; keepLocalData: boolean },
+): void {
+  clearRefreshTimer(accountId ?? undefined);
+  set({ client: null });
+  client?.disconnect();
+  if (client && !demo) forgetCalendarSubscriptions(client);
+  if (!accountId) return;
+  clients.delete(accountId);
+  evictAccount(accountId);
+  if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
+  else useAccountStore.getState().removeAccount(accountId);
+  forgetPrincipals(accountId);
+  if (!demo) clearPluginStorageForAccount(accountId);
+}
+
+/** Sign-out of one account with another still connected: that one is shown instead. */
+function showNextAccount(set: AuthSet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
+  const restored = restoreAccount(nextAccount.id);
+  useAccountStore.getState().setActiveAccount(nextAccount.id);
+
+  // Without a snapshot the stores were cleared, and they load below.
+  set({ ...signedInState(nextAccount, nextClient), ...identityFields() });
+
+  if (!restored) {
+    initializeFeatureStores(nextClient);
+    nextClient.getIdentities().then((rawIds) => {
+      const { identities, primaryIdentity } = loadIdentities(rawIds, nextAccount.username);
+      set({ identities, primaryIdentity });
+    }).catch((err) => debug.error('Failed to load identities after switch:', err));
+  }
+
+  // Sync was switched off for the signed-out account; the account staying
+  // signed in needs it back.
+  resumeSettingsSync(set, nextAccount);
+}
+
+/**
+ * A full logout leaves no account behind: every remaining one is dropped,
+ * and its slot cleared by the caller. Left in place, its remembered session
+ * would sign the next visitor of this browser straight back in.
+ */
+function dropRemainingAccounts(): AccountEntry[] {
+  const dropped: AccountEntry[] = [];
+  for (const remaining of useAccountStore.getState().accounts) {
+    dropped.push(remaining);
+    clearRefreshTimer(remaining.id);
+    clients.get(remaining.id)?.disconnect();
+    clients.delete(remaining.id);
+    evictAccount(remaining.id);
+    // Dropped by this sign-out, not signed out by anyone: their unsent
+    // mail never passed a question, so it waits for their next sign-in.
+    useAccountStore.getState().requireSignIn(remaining.id);
+  }
+  clearDesktopCertificateChoices({ last: true });
+  return dropped;
+}
+
 export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logout' | 'removeAccount' | 'logoutAll'> {
   return {
-     logout: async (options) => {
+    logout: async (options) => {
       const state = get();
       const wasDemoMode = state.isDemoMode;
       const wasOAuth = state.authMode === 'oauth';
@@ -132,24 +200,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // From here on nothing may renew this slot's session; the cleanup
       // below reopens it once the credentials are gone.
       if (!wasDemoMode) closingSlots.add(slot);
-      clearRefreshTimer(accountId ?? undefined);
-
-      // Disconnect and null out the client BEFORE clearing stores so the
-      // page doesn't fire data-loading effects with the stale client.
-      const oldClient = state.client;
-      set({ client: null });
-      oldClient?.disconnect();
-      if (oldClient && !wasDemoMode) forgetCalendarSubscriptions(oldClient);
-
-      // Remove client from multi-account map
-      if (accountId) {
-        clients.delete(accountId);
-        evictAccount(accountId);
-        if (keepLocalData && !wasDemoMode) accountStore.requireSignIn(accountId);
-        else accountStore.removeAccount(accountId);
-        forgetPrincipals(accountId);
-        if (!wasDemoMode) clearPluginStorageForAccount(accountId);
-      }
+      letGoOfActiveLogin(set, state.client, accountId, { demo: wasDemoMode, keepLocalData });
 
       await useSettingsStore.getState().flushSync();
       useSettingsStore.getState().disableSync();
@@ -180,24 +231,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
         const nextClient = clients.get(nextAccount.id);
         if (nextClient) {
-          const restored = restoreAccount(nextAccount.id);
-          accountStore.setActiveAccount(nextAccount.id);
-
-          // Without a snapshot the stores were cleared, and they load below.
-          set({ ...signedInState(nextAccount, nextClient), ...identityFields() });
-
-          if (!restored) {
-            initializeFeatureStores(nextClient);
-            nextClient.getIdentities().then((rawIds) => {
-              const { identities, primaryIdentity } = loadIdentities(rawIds, nextAccount.username);
-              set({ identities, primaryIdentity });
-            }).catch((err) => debug.error('Failed to load identities after switch:', err));
-          }
-
-          // Sync was switched off for the signed-out account above; the
-          // account staying signed in needs it back.
-          resumeSettingsSync(set, nextAccount);
-
+          showNextAccount(set, nextAccount, nextClient);
           // The provider session is left alone: visiting its logout page
           // would take the user away from the accounts still signed in
           // here, which may share that session. Revoking the token ends
@@ -224,17 +258,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         // and clear its slot too. Left in place, its remembered session
         // would sign the next visitor of this browser straight back in.
         debug.error(`Cannot restore next account ${nextAccount.id}, performing full logout`);
-        for (const remaining of useAccountStore.getState().accounts) {
-          droppedAccounts.push(remaining);
-          clearRefreshTimer(remaining.id);
-          clients.get(remaining.id)?.disconnect();
-          clients.delete(remaining.id);
-          evictAccount(remaining.id);
-          // Dropped by this sign-out, not signed out by anyone: their unsent
-          // mail never passed a question, so it waits for their next sign-in.
-          accountStore.requireSignIn(remaining.id);
-        }
-        clearDesktopCertificateChoices({ last: true });
+        droppedAccounts.push(...dropRemainingAccounts());
       }
 
       // Full logout. The credentials are cleared before the page state:
