@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { Accessibility, AlertCircle, ArrowBigUpDash, Loader2, X, Info, Eye, EyeOff, LogIn, Sun, Moon, Monitor, Check, Shield, Play, Password } from "@/components/icons";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { type OAuthMetadata } from "@/lib/oauth/discovery";
-import { generateCodeVerifier, generateCodeChallenge, generateState } from "@/lib/oauth/pkce";
+import { addSignInPrompt, authorizationRequest, newPkceFlow } from "@/lib/oauth/authorization-request";
 import { DEFAULT_OAUTH_SCOPES, withProviderDataScopes } from "@/lib/oauth/scopes";
 import { addOauthResource, normalizeOauthResource } from "@/lib/oauth/resource";
 import { offersOwnOAuth, type PublicJmapServerEntry } from "@/lib/admin/jmap-servers";
@@ -1046,9 +1046,7 @@ function LoginPageContent() {
       return;
     }
 
-    const verifier = generateCodeVerifier();
-    const challenge = await generateCodeChallenge(verifier);
-    const state = generateState();
+    const { verifier, challenge, state } = await newPkceFlow();
     const redirectUri = getLiteOAuthRedirectUri();
     const clientId = getLiteClientId();
 
@@ -1068,19 +1066,10 @@ function LoginPageContent() {
       revocationEndpoint: discovery.metadata.revocation_endpoint,
     });
 
-    const authUrl = new URL(discovery.metadata.authorization_endpoint);
-    authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("redirect_uri", redirectUri);
-    if (discovery.scope) authUrl.searchParams.set("scope", discovery.scope);
-    authUrl.searchParams.set("state", state);
-    authUrl.searchParams.set("code_challenge", challenge);
-    authUrl.searchParams.set("code_challenge_method", "S256");
-    authUrl.searchParams.set("login_hint", account);
-    if (isAddAccountMode) {
-      authUrl.searchParams.set("prompt", "select_account");
-    }
-    if (freshLoginRequired()) authUrl.searchParams.set("prompt", "login");
+    const authUrl = authorizationRequest(discovery.metadata.authorization_endpoint, {
+      clientId, redirectUri, scope: discovery.scope, state, challenge,
+    });
+    addSignInPrompt(authUrl, { loginHint: account, addAccount: isAddAccountMode, freshLogin: freshLoginRequired() });
 
     window.location.href = authUrl.toString();
   };
@@ -1139,9 +1128,7 @@ function LoginPageContent() {
     }
     setOauthLoading(true);
 
-    const verifier = generateCodeVerifier();
-    const challenge = await generateCodeChallenge(verifier);
-    const state = generateState();
+    const { verifier, challenge, state } = await newPkceFlow();
     const prefix = getPathPrefix(params.locale as string);
     const redirectUri = `${window.location.origin}${prefix}/${params.locale}/auth/callback`;
 
@@ -1164,25 +1151,19 @@ function LoginPageContent() {
     });
     parkSignInTarget(reauthenticateAccount?.id);
 
-    const authUrl = new URL(metadata.authorization_endpoint);
-    authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("redirect_uri", redirectUri);
     // As addOauthResource below: the resource goes to the global provider only.
     const forResource = !server && !!normalizeOauthResource(oauthResource);
-    authUrl.searchParams.set("scope", withProviderDataScopes(oauthScopes || DEFAULT_OAUTH_SCOPES, metadata.scopes_supported, forResource));
-    authUrl.searchParams.set("state", state);
-    authUrl.searchParams.set("code_challenge", challenge);
-    authUrl.searchParams.set("code_challenge_method", "S256");
+    const authUrl = authorizationRequest(metadata.authorization_endpoint, {
+      clientId,
+      redirectUri,
+      scope: withProviderDataScopes(oauthScopes || DEFAULT_OAUTH_SCOPES, metadata.scopes_supported, forResource),
+      state,
+      challenge,
+    });
     // RFC 8707 resource for the global provider only (#1461).
     addOauthResource(authUrl, oauthResource, Boolean(server));
     // OIDC: the provider's page starts with the address already typed here.
-    const hint = loginHintFrom(formData.username);
-    if (hint) authUrl.searchParams.set("login_hint", hint);
-    if (isAddAccountMode) {
-      authUrl.searchParams.set("prompt", "select_account");
-    }
-    if (freshLoginRequired()) authUrl.searchParams.set("prompt", "login");
+    addSignInPrompt(authUrl, { loginHint: loginHintFrom(formData.username), addAccount: isAddAccountMode, freshLogin: freshLoginRequired() });
 
     window.location.href = authUrl.toString();
   };
