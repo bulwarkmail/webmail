@@ -1213,16 +1213,20 @@ export class SubmissionSteps {
       response = await submit();
     }
 
-    const refused = methodErrorOf(answerAt(response));
+    const answer = answerFor(response, '0');
+    const refused = methodErrorOf(answer);
     if (refused) throw jmapError(refused.description || refused.type || 'Failed to submit email', refused);
-    if (!answerAt(response)) throw new Error('Failed to submit email: no response');
-    const result = answerAt(response)?.[1];
+    if (!answer) throw new Error('Failed to submit email: no response');
+    const result = resultOf(answer, 'EmailSubmission/set');
     if (result?.notCreated?.['smime-submit']) {
       const err = result.notCreated['smime-submit'];
       if (err.type === 'overQuota') throw this.#submissionQuotaError(err.description, submissionAccountId);
       throw new Error(err.description || err.type || 'Failed to submit email');
     }
-    await this.#destroyImmediateSubmission(result?.created?.['smime-submit']?.id, submissionAccountId);
+    // Only the created submission says it went.
+    const submissionId = result?.created?.['smime-submit']?.id as string | undefined;
+    if (!submissionId) throw new SendUnconfirmedError();
+    await this.#destroyImmediateSubmission(submissionId, submissionAccountId);
   }
   /**
    * Import a raw S/MIME PGP/MIME message, move it to the Sent mailbox, and submit it.

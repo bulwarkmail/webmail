@@ -41,6 +41,16 @@ describe('submitEmail', () => {
   it('resolves when the submission was created', async () => {
     await expect(client.submitEmail('e1', 'id-1')).resolves.toBeUndefined();
   });
+
+  it.each([
+    ['no submission', [['EmailSubmission/set', { created: null }, '0']]],
+    ['a submission under another key', [['EmailSubmission/set', { created: { other: { id: 's1' } } }, '0']]],
+    ['the submission under another call id', [['EmailSubmission/set', { created: null }, '0'], ['EmailSubmission/set', { created: { 'smime-submit': { id: 's1' } } }, '1']]],
+  ])('is unconfirmed when the answer has %s', async (_, methodResponses) => {
+    const { transport } = clientHostOf(client);
+    vi.spyOn(transport, 'request').mockResolvedValue({ methodResponses } as never);
+    await expect(client.submitEmail('e1', 'id-1')).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
+  });
 });
 
 describe('unanswered writes', () => {
