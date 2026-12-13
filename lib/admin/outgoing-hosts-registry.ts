@@ -224,7 +224,7 @@ export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/plugin-sandbox/connect-dialog.ts', why: "adds the scheme to a server address the user enters" },
   { file: 'lib/plugin-sandbox/host-api.ts', why: "WKD lookup at the recipient's domain (registered as wkd), and an error message" },
   { file: 'lib/validation.ts', why: "scheme checks" },
-  { file: 'lib/vcard.ts', why: "scheme checks of contact URLs" },
+  { file: 'lib/vcard/parse.ts', why: "scheme checks of contact URLs" },
   { file: 'stores/calendar-store.ts', why: "webcal:// rewritten to https:// for a feed the user subscribed to" },
 ];
 
