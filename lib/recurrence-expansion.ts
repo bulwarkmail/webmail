@@ -16,7 +16,7 @@
 import { parseISO, format, addDays, addWeeks, addMonths, addYears, differenceInCalendarDays } from 'date-fns';
 import type { CalendarEvent, CalendarRecurrenceRule, CalendarNDay } from '@/lib/jmap/types';
 import { parseDurationParts, parseDurationSeconds } from '@/lib/calendar-duration';
-import { endInstant, wallClockFieldsAsUtc, zonedWallTimeToUtc, type ZoneFormatters } from '@/lib/calendar-zoned-time';
+import { endInstant, wallClockFieldsAsUtc, zonedWallTimeToUtc } from '@/lib/calendar-zoned-time';
 import { applyOverridePatch, isServerRecurrenceInstance } from '@/lib/recurrence-instances';
 
 const DAY_INDEX: Record<string, number> = { su: 0, mo: 1, tu: 2, we: 3, th: 4, fr: 5, sa: 6 };
@@ -39,7 +39,6 @@ export function expandRecurringEvents(
   const start = parseISO(rangeStart);
   const end = parseISO(rangeEnd);
   const result: CalendarEvent[] = [];
-  const formatters: ZoneFormatters = new Map();
 
   // Collect UIDs of master recurring events so we can skip their
   // server-returned override instances (which have recurrenceId set).
@@ -66,7 +65,7 @@ export function expandRecurringEvents(
       continue;
     }
 
-    const occurrences = expandEvent(event, start, end, formatters);
+    const occurrences = expandEvent(event, start, end);
     result.push(...occurrences);
   }
 
@@ -112,7 +111,6 @@ function expandEvent(
   master: CalendarEvent,
   rangeStart: Date,
   rangeEnd: Date,
-  formatters: ZoneFormatters,
 ): CalendarEvent[] {
   const eventStart = parseISO(master.start);
   if (isNaN(eventStart.getTime())) return [];
@@ -149,7 +147,7 @@ function expandEvent(
       const override = overrides[recurrenceId] as (Partial<CalendarEvent> & { excluded?: boolean }) | undefined;
       if (override?.excluded) continue;
 
-      const occurrence = createOccurrence(master, date, recurrenceId, formatters, override);
+      const occurrence = createOccurrence(master, date, recurrenceId, override);
       if (isInRange(occurrence, date, override, rangeStart, rangeEnd)) occurrences.push(occurrence);
     }
   }
@@ -167,7 +165,7 @@ function expandEvent(
     const dateKey = occurrenceDateKey(master, overrideDate);
     if (seenDates.has(dateKey)) continue;
 
-    const occurrence = createOccurrence(master, overrideDate, recurrenceId, formatters, override);
+    const occurrence = createOccurrence(master, overrideDate, recurrenceId, override);
     if (!isInRange(occurrence, overrideDate, override, rangeStart, rangeEnd)) continue;
     seenDates.add(dateKey);
     occurrences.push(occurrence);
@@ -242,7 +240,6 @@ function createOccurrence(
   master: CalendarEvent,
   date: Date,
   recurrenceId: string,
-  formatters: ZoneFormatters,
   override?: Partial<CalendarEvent>,
 ): CalendarEvent {
   const startStr = master.showWithoutTime
@@ -268,7 +265,7 @@ function createOccurrence(
     const masterInstants = plausibleInstants(master);
     // Use the event's zone for each occurrence. A fixed UTC offset would
     // move the meeting by an hour on the other side of a DST transition.
-    const zoned = occurrence.timeZone ? zonedWallTimeToUtc(wall, occurrence.timeZone, formatters) : null;
+    const zoned = occurrence.timeZone ? zonedWallTimeToUtc(wall, occurrence.timeZone) : null;
     const instant = zoned ?? (masterInstants
       ? new Date(wall.getTime() + masterInstants.start.getTime() - parseISO(master.start).getTime())
       : null);
@@ -283,7 +280,7 @@ function createOccurrence(
         const length = masterInstants.end.getTime() - masterInstants.start.getTime();
         utcEnd = new Date(instant.getTime() + length).toISOString();
       } else if (parts) {
-        utcEnd = endInstant(instant, duration, occurrence.timeZone, formatters).toISOString();
+        utcEnd = endInstant(instant, duration, occurrence.timeZone).toISOString();
       }
     }
   }

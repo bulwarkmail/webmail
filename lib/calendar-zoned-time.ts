@@ -8,12 +8,13 @@ export function wallClockFieldsAsUtc(wall: Date): number {
   );
 }
 
-// One cache per expansion, including null for rejected zone IDs. Hundreds
-// of occurrences can reuse a formatter without retaining input across requests.
-export type ZoneFormatters = Map<string, Intl.DateTimeFormat | null>;
+// Cache Intl formatters per IANA timezone id - constructing them is expensive
+// and recurrence expansion, the store and the views call this for every event.
+// `null` marks ids the runtime rejected so we don't retry them.
+const tzFormatterCache = new Map<string, Intl.DateTimeFormat | null>();
 
-function getTzFormatter(timeZone: string, formatters?: ZoneFormatters): Intl.DateTimeFormat | null {
-  let formatter = formatters?.get(timeZone);
+function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
+  let formatter = tzFormatterCache.get(timeZone);
   if (formatter === undefined) {
     try {
       formatter = new Intl.DateTimeFormat('en-CA', {
@@ -29,7 +30,7 @@ function getTzFormatter(timeZone: string, formatters?: ZoneFormatters): Intl.Dat
     } catch {
       formatter = null;
     }
-    formatters?.set(timeZone, formatter);
+    tzFormatterCache.set(timeZone, formatter);
   }
   return formatter;
 }
@@ -60,8 +61,8 @@ function instantAtWallTime(wallMs: number, formatter: Intl.DateTimeFormat): Date
  * and return the corresponding UTC instant. Two fixup iterations converge
  * for all real offsets, including across DST transitions.
  */
-export function zonedWallTimeToUtc(wall: Date, timeZone: string, formatters?: ZoneFormatters): Date | null {
-  const formatter = getTzFormatter(timeZone, formatters);
+export function zonedWallTimeToUtc(wall: Date, timeZone: string): Date | null {
+  const formatter = getTzFormatter(timeZone);
   if (!formatter) return null;
   return instantAtWallTime(wallClockFieldsAsUtc(wall), formatter);
 }
@@ -70,13 +71,11 @@ export function zonedWallTimeToUtc(wall: Date, timeZone: string, formatters?: Zo
  * Add nominal days in the organizer's zone, then elapsed seconds on the
  * timeline. Also used in the desktop reminder worker, without user settings.
  */
-export function endInstant(
-  start: Date, duration: string | undefined, zone?: string | null, formatters?: ZoneFormatters,
-): Date {
+export function endInstant(start: Date, duration: string | undefined, zone?: string | null): Date {
   const parts = duration && parseDurationParts(duration);
   if (!parts || isNaN(start.getTime())) return start;
   const { days, seconds } = parts;
-  const formatter = days && zone ? getTzFormatter(zone, formatters) : null;
+  const formatter = days && zone ? getTzFormatter(zone) : null;
   let base = start.getTime() + days * 86400000;
   if (formatter) {
     const wall = wallClockAsUtcTimestamp(formatter, start.getTime());
