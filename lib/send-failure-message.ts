@@ -1,4 +1,4 @@
-import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
+import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
 import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { RescheduleDroppedError, RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
 import type { RejectedRecipient } from '@/lib/jmap/types';
@@ -31,7 +31,8 @@ export class SendCancelledCleanupError extends Error {
  *   sending limit, so its own description goes with a generic sentence;
  * - a timeout, which is not a clean failure: the submission may have reached
  *   the server and gone out, with only the answer lost. Saying "send failed"
- *   would invite a re-send and a duplicate, so point at Sent instead (#702);
+ *   would invite a re-send and a duplicate, so point at Sent instead (#702).
+ *   The same goes for any send that ended unconfirmed;
  * - a hold beyond the server's limit;
  * - every recipient refused: the server took the submission, so nothing
  *   else would say that the message went nowhere. Its reply per address
@@ -43,7 +44,7 @@ export function sendFailureMessage(error: unknown, t: Translate): string {
       ? t('submission_quota')
       : t('submission_limit', { reason: error.description || error.jmapType });
   }
-  if (error instanceof RequestTimeoutError) return t('send_timeout');
+  if (error instanceof RequestTimeoutError || error instanceof SendUnconfirmedError) return t('send_timeout');
   if (error instanceof ScheduleTooLateError) return t('schedule_send_too_late');
   if (error instanceof RecipientsRejectedError) {
     return t('recipients_refused', { recipients: formatRejectedRecipients(error.recipients) });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
-import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
+import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
 import { RequestTimeoutError } from '../jmap/core/errors';
 import { SendCancelledCleanupError, cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast, sendFailureMessage } from '../send-failure-message';
 
@@ -29,6 +29,9 @@ describe('sendFailureMessage', () => {
 
   it('points at Sent after a timeout and names the hold limit', () => {
     expect(sendFailureMessage(new RequestTimeoutError(30_000), t)).toBe('email_composer.send_timeout');
+    // An unconfirmed send carries an English sentence of its own.
+    expect(sendFailureMessage(new SendUnconfirmedError(), t)).toBe('email_composer.send_timeout');
+    expect(rescheduleFailureToast(new SendUnconfirmedError(), tViewer, t)).toEqual({ title: 'email_composer.send_timeout' });
     expect(sendFailureMessage(new ScheduleTooLateError(604800), t)).toBe('email_composer.schedule_send_too_late');
   });
 
