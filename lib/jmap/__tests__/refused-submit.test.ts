@@ -98,3 +98,36 @@ describe('unanswered writes', () => {
     await expect(sending).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
   });
 });
+
+// A broken client could read another call's answer as this one's. Each
+// write reads only its own call id and, where it names objects, its own keys.
+describe('answers that belong to another call', () => {
+  it('reads a raw submission only from its own call id', async () => {
+    const { transport } = clientHostOf(client);
+    const send = transport.request.bind(transport);
+    vi.spyOn(transport, 'request').mockImplementation((calls, ...rest) =>
+      calls.some(([method]) => method === 'EmailSubmission/set')
+        ? Promise.resolve({ methodResponses: [
+          ['Email/import', { created: { 'temp-submit': { id: 'imported' } } }, '0'],
+          ['EmailSubmission/set', { created: { 'raw-submit': { id: 's1' } } }, '1'],
+          ['EmailSubmission/set', { notCreated: { 'raw-submit': { type: 'forbidden', description: 'not this call' } } }, 'other'],
+        ] })
+        : send(calls, ...rest));
+    await expect(client.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test']))
+      .resolves.toMatchObject({ emailSubmissionId: 's1' });
+  });
+
+  it('requires each dismissed calendar notification in the answer', async () => {
+    const { transport } = clientHostOf(client);
+    vi.spyOn(transport, 'request').mockResolvedValue({ methodResponses: [['CalendarEventNotification/set', { destroyed: [] }, '0']] });
+    await expect(client.destroyCalendarEventNotifications(['n1'])).rejects.toThrow('Failed to dismiss calendar notifications');
+  });
+
+  it('dismisses calendar notifications the server destroyed or no longer has', async () => {
+    const { transport } = clientHostOf(client);
+    vi.spyOn(transport, 'request').mockResolvedValue({ methodResponses: [
+      ['CalendarEventNotification/set', { destroyed: ['n1'], notDestroyed: { n2: { type: 'notFound' } } }, '0'],
+    ] });
+    await expect(client.destroyCalendarEventNotifications(['n1', 'n2'])).resolves.toBeUndefined();
+  });
+});
