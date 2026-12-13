@@ -17,7 +17,7 @@ import { ContactDetail } from "@/components/contacts/contact-detail";
 import { ContactForm } from "@/components/contacts/contact-form";
 import { ContactGroupForm } from "@/components/contacts/contact-group-form";
 import { ContactGroupDetail } from "@/components/contacts/contact-group-detail";
-import { ContactsSidebar, type ContactCategory } from "@/components/contacts/contacts-sidebar";
+import { ContactsSidebar, isTrustedSendersBook, type ContactCategory } from "@/components/contacts/contacts-sidebar";
 import { ContactImportDialog } from "@/components/contacts/contact-import-dialog";
 import { ContactMergeDialog } from "@/components/contacts/contact-merge-dialog";
 import { ContactDuplicatesView } from "@/components/contacts/contact-duplicates-view";
@@ -424,7 +424,16 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   });
 
   const groups = useMemo(() => contacts.filter(c => c.kind === 'group'), [contacts]);
-  const individuals = useMemo(() => contacts.filter(c => c.kind !== 'group'), [contacts]);
+  // Cards only in the Trusted Senders book are senders whose images load, not
+  // people: like the book in the sidebar, they stay out of the lists and counts.
+  const individuals = useMemo(() => {
+    const trustedBookIds = new Set(addressBooks.filter(isTrustedSendersBook).map((b) => b.id));
+    const onlyTrusted = (c: ContactCard) => {
+      const bookIds = Object.keys(c.addressBookIds ?? {}).filter((id) => c.addressBookIds[id]);
+      return bookIds.length > 0 && bookIds.every((id) => trustedBookIds.has(id));
+    };
+    return contacts.filter(c => c.kind !== 'group' && !(trustedBookIds.size > 0 && onlyTrusted(c)));
+  }, [contacts, addressBooks]);
   const selectedContact = contacts.find((c) => c.id === selectedContactId) || null;
   const selectedGroup = selectedGroupId ? contacts.find(c => c.id === selectedGroupId) || null : null;
   const selectedGroupMembers = useMemo(() => selectedGroupId ? getGroupMembers(selectedGroupId) : [], [selectedGroupId, getGroupMembers]);
