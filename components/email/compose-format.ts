@@ -70,6 +70,8 @@ export function buildEmbeddedSignatureHtml(
   return `${startMarker}${content}${endMarker}`;
 }
 
+const QUOTE_HEADER = '[data-reply-quote-start], [data-forward-header]';
+
 function isQuoteBoundary(node: Node | null): boolean {
   if (!node || node.nodeType !== 1) return false;
   const el = node as Element;
@@ -153,7 +155,8 @@ export function replaceEmbeddedSignature(
     const header = options.quoteHeader
       ? children.find((node) => node.textContent?.includes(options.quoteHeader!))
       : undefined;
-    const quote = header ?? children.find(isQuoteBoundary) ?? null;
+    const quote = Array.from(doc.body.children).find(node => node.matches(QUOTE_HEADER))
+      ?? header ?? children.find(isQuoteBoundary) ?? null;
     // With no line above it, the signature would open the body and leave no
     // place to type (#1503). Put an empty one first, as getInitialBody does,
     // and keep the bare line breaks for the gap down to the quote.
@@ -205,9 +208,9 @@ export function replacePlainTextSignatureAboveQuote(
   quoteHeader: string,
   previous: SignatureIdentityLike,
   next: SignatureIdentityLike,
-  options: { separator: boolean },
+  options: { separator: boolean; quote?: ConvertedQuote },
 ): string {
-  const at = quoteHeader ? body.indexOf(quoteHeader) : -1;
+  const at = plainQuoteStart(body, quoteHeader, options.quote);
   if (at < 0) return body;
   const head = body.slice(0, at).replace(/\n+$/, '');
   return `${replacePlainTextSignature(head, previous, next, options)}\n\n${body.slice(at)}`;
@@ -237,8 +240,8 @@ export function insertEmbeddedSignature(
 }
 
 /** The part of a plain-text reply or forward above its quote header. */
-function plainTextHeadAboveQuote(body: string, quoteHeader: string): string | null {
-  const at = quoteHeader ? body.indexOf(quoteHeader) : -1;
+function plainTextHeadAboveQuote(body: string, quoteHeader: string, quote?: ConvertedQuote): string | null {
+  const at = plainQuoteStart(body, quoteHeader, quote);
   return at < 0 ? null : body.slice(0, at).replace(/\n+$/, '');
 }
 
@@ -250,9 +253,10 @@ export function plainComposeBodyHasSignature(
   body: string,
   identity: SignatureIdentityLike,
   quoteHeader = '',
+  quote?: ConvertedQuote,
 ): boolean {
   if (plainTextBodyHasSignature(body, identity)) return true;
-  const head = plainTextHeadAboveQuote(body, quoteHeader);
+  const head = plainTextHeadAboveQuote(body, quoteHeader, quote);
   return head !== null && plainTextBodyHasSignature(head, identity);
 }
 
@@ -263,10 +267,10 @@ export function plainComposeBodyHasSignature(
 export function insertPlainTextSignature(
   body: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean; position: 'above_quote' | 'below_quote'; quoteHeader?: string },
+  options: { separator: boolean; position: 'above_quote' | 'below_quote'; quoteHeader?: string; quote?: ConvertedQuote },
 ): string {
-  if (plainComposeBodyHasSignature(body, identity, options.quoteHeader)) return body;
-  if (options.position === 'above_quote' && plainTextHeadAboveQuote(body, options.quoteHeader ?? '') !== null) {
+  if (plainComposeBodyHasSignature(body, identity, options.quoteHeader, options.quote)) return body;
+  if (options.position === 'above_quote' && plainTextHeadAboveQuote(body, options.quoteHeader ?? '', options.quote) !== null) {
     return replacePlainTextSignatureAboveQuote(body, options.quoteHeader!, null, identity, options);
   }
   return appendPlainTextSignature(body.replace(/\n+$/, ''), identity, options);
@@ -283,14 +287,11 @@ export function insertPlainTextSignature(
 export function htmlComposeBodyToPlainText(
   html: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean; imageAlt?: (alt: string) => string; quoteHeader?: string },
+  options: { separator: boolean; imageAlt?: (alt: string) => string },
 ): string {
   const stripped = stripEmbeddedSignature(html);
   const text = htmlToPlainText(stripped.html, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
   if (!stripped.hadSignature) return text;
-  if (options.quoteHeader && text.includes(options.quoteHeader)) {
-    return replacePlainTextSignatureAboveQuote(text, options.quoteHeader, null, identity, options);
-  }
   return appendPlainTextSignature(text, identity, { separator: options.separator });
 }
 
@@ -300,17 +301,46 @@ export interface ConvertedQuote {
   html: string;
 }
 
-// Keep the original island only while its plain rendition is unchanged.
-// Rebuilding an edited quote from the old HTML would discard the edits.
-export function readQuoteIsland(html: string) {
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const marker = Array.from(template.content.children).find(node => node.matches('[data-reply-quote-start], [data-forward-header]'));
-  if (!marker) return;
-  while (template.content.firstChild !== marker) template.content.firstChild?.remove();
-  // The rendered header can differ from the host's plain version.
-  const header = htmlToPlainText(marker.outerHTML, { paragraphSpacing: true, mailMarkup: true }).split('\n')[0].trim();
-  if (header) return { header, html: template.innerHTML };
+// The author's text can include a copy of the header, and the quoted
+// message can contain nested forwards. Only the marked DOM boundary
+// identifies which text may be replaced by the original HTML (#2094).
+export function htmlReplyToPlainText(
+  html: string,
+  identity: SignatureIdentityLike,
+  options: { separator: boolean; imageAlt?: (alt: string) => string },
+): { text: string; quote?: ConvertedQuote } {
+  const body = document.createElement('template');
+  body.innerHTML = html;
+  const markers = Array.from(body.content.children).filter(node => node.matches(QUOTE_HEADER));
+  if (markers.length !== 1) return { text: composerTextPart(html, options.imageAlt) };
+
+  const head = document.createElement('template');
+  while (body.content.firstChild !== markers[0]) head.content.append(body.content.firstChild!);
+  const intro = htmlComposeBodyToPlainText(head.innerHTML, identity, options);
+  const text = htmlToPlainText(body.innerHTML, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
+  if (!text) return { text: intro };
+  const quote = { html: body.innerHTML, text, header: text.split('\n')[0] };
+  return { text: intro ? intro + '\n\n' + text : text, quote };
+}
+
+function plainQuoteStart(body: string, header?: string, quote?: ConvertedQuote): number {
+  if (quote && body.endsWith(quote.text)) {
+    const at = body.length - quote.text.length;
+    if (at === 0 || body[at - 1] === '\n') return at;
+  }
+  // An edited quote or a plain-text original has no exact HTML equivalent.
+  // Leave repeated lines alone instead of guessing which one starts the quote.
+  if (!header) return -1;
+  let at = -1;
+  let offset = 0;
+  for (const line of body.split('\n')) {
+    if (line === header) {
+      if (at !== -1) return -1;
+      at = offset;
+    }
+    offset += line.length + 1;
+  }
+  return at;
 }
 
 const QUOTE_LINE = /^>/;
@@ -348,7 +378,7 @@ export function plainComposeBodyToHtml(
   options: { separator: boolean; quoteHeader?: string; quote?: ConvertedQuote; forward?: boolean },
 ): string {
   const { quoteHeader, quote } = options;
-  const at = quoteHeader ? text.indexOf(quoteHeader) : -1;
+  const at = plainQuoteStart(text, quoteHeader, quote);
   if (at >= 0) {
     const head = text.slice(0, at).replace(/\n+$/, '');
     const tail = text.slice(at);

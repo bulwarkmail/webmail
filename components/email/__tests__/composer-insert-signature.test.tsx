@@ -227,6 +227,68 @@ describe('Signature in the composer bar', () => {
     (useIdentityStore as unknown as { setState: (p: unknown) => void }).setState({ identities: [ME] });
   });
 
+  const divider = '---------- Forwarded message ----------';
+  const replyLine = 'On Tuesday, Bob wrote:';
+  const messages = [
+    { mode: 'forward', header: divider, nested: false },
+    { mode: 'forward', header: divider, nested: true },
+    { mode: 'reply', header: replyLine, nested: false },
+    { mode: 'replyAll', header: replyLine, nested: false },
+  ] as const;
+
+  function switchFormat() {
+    if (!screen.queryByTestId('composer-format-toggle')) fireEvent.click(screen.getByTestId('composer-options-menu'));
+    fireEvent.click(screen.getByTestId('composer-format-toggle'));
+  }
+
+  it.each(messages.flatMap(message => [false, true].flatMap(signed =>
+    [1, 2].map(trips => ({ ...message, signed, trips })),
+  )))('keeps pasted headers in $mode after switching formats (round trips $trips, signed $signed, nested $nested)', async ({
+    mode, header, nested, signed, trips,
+  }) => {
+    useSettingsStore.setState({ signatureReplyForwardEnabled: signed });
+    const onSend = vi.fn();
+    const intro = 'Intro\n\n' + header + '\n\nPLEASE KEEP THIS';
+    await openComposer({
+      mode, onSend, initialDraftText: intro, prefill: { to: ['bob@example.com'] },
+      replyTo: {
+        ...REPLY_TO,
+        quoteHeaderHtml: '<p>' + header + '<br></p>',
+        quoteHeaderText: header,
+        htmlBody: REPLY_TO.htmlBody + (nested ? '<p>' + divider + '</p><p>Nested message</p>' : ''),
+      },
+    });
+
+    const check = (part: string) => {
+      expect.soft(part).toContain('Intro');
+      expect.soft(part).toContain('PLEASE KEEP THIS');
+      expect.soft(part.split(header)).toHaveLength(nested ? 4 : 3);
+      expect.soft(part.indexOf(header)).toBeLessThan(part.indexOf('PLEASE KEEP THIS'));
+      const realHeader = part.indexOf(header, part.indexOf(header) + header.length);
+      expect.soft(realHeader).toBeGreaterThan(part.indexOf('PLEASE KEEP THIS'));
+      expect.soft(part.indexOf('Original message')).toBeGreaterThan(realHeader);
+      if (nested) expect.soft(part.indexOf('Nested message')).toBeGreaterThan(part.lastIndexOf(header));
+      expect.soft(part.split('Cheers, Me')).toHaveLength(signed ? 2 : 1);
+      if (signed) {
+        expect.soft(part.indexOf('Cheers, Me')).toBeGreaterThan(part.indexOf('PLEASE KEEP THIS'));
+        expect.soft(part.indexOf('Cheers, Me')).toBeLessThan(realHeader);
+      }
+    };
+    for (let i = 0; i < trips; i++) {
+      switchFormat();
+      check(document.querySelector('textarea')!.value);
+      switchFormat();
+      await waitFor(() => expect(document.querySelector('.ProseMirror')).toBeTruthy());
+      await nextFrame();
+    }
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    const { body, htmlBody } = onSend.mock.calls[0][0];
+    check(body);
+    check(htmlBody);
+    expect(htmlBody).toContain('data-quoted-html');
+  });
+
   it('is not offered while the message carries the signature', async () => {
     const editor = await openComposer({ mode: 'compose' });
     expect(blocks(editor)).toEqual(['[signature]']);

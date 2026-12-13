@@ -92,7 +92,7 @@ import { buildInitialBody, withSignatureEmbedded } from "@/components/email/comp
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
-  readQuoteIsland,
+  htmlReplyToPlainText,
   type ConvertedQuote,
   insertEmbeddedSignature,
   insertPlainTextSignature,
@@ -1345,7 +1345,7 @@ export function EmailComposer({
       // A new plain-text message carries the signature at the end of the
       // body, a reply or forward above its quote header.
       if (!identityChanged && !contentChanged) return;
-      const options = { separator: signatureSeparatorEnabled };
+      const options = { separator: signatureSeparatorEnabled, quote: convertedQuote };
       if (mode === 'compose') {
         setBody((prev) => replacePlainTextSignature(prev, previousIdentity, signatureIdentity, options));
         return;
@@ -1619,12 +1619,12 @@ export function EmailComposer({
   const quoteHeaderLine = getQuoteHeaderLine();
   const bodyCarriesSignature = useMemo(
     () => plainTextMode
-      ? plainComposeBodyHasSignature(body, signatureIdentity, quoteHeaderLine)
+      ? plainComposeBodyHasSignature(body, signatureIdentity, quoteHeaderLine, convertedQuote)
       : containsEmbeddedSignature(body),
     // Keyed on the signature fields rather than the identity object so an
     // unrelated identity edit doesn't recompute the (sanitizing) plain-text path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, quoteHeaderLine],
+    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, quoteHeaderLine, convertedQuote],
   );
 
   const signatureAlreadyInBody =
@@ -1646,6 +1646,7 @@ export function EmailComposer({
         separator: signatureSeparatorEnabled,
         position: signaturePosition,
         quoteHeader: quoteHeaderLine,
+        quote: convertedQuote,
       }));
       return;
     }
@@ -2060,12 +2061,11 @@ export function EmailComposer({
     const editor = editorRef.current;
     const html = editor && !editor.isDestroyed ? serializeEditorContent(editor) : body;
     editorRef.current = null;
-    const island = quoteHeader !== undefined ? readQuoteIsland(html) : undefined;
-    const text = htmlComposeBodyToPlainText(html, signatureIdentity, {
-      separator, imageAlt: imageAltText, quoteHeader: island?.header ?? quoteHeader,
-    });
-    const at = island ? text.indexOf(island.header) : -1;
-    setConvertedQuote(island && at >= 0 ? { ...island, text: text.slice(at) } : undefined);
+    const options = { separator, imageAlt: imageAltText };
+    const { text, quote } = quoteHeader !== undefined
+      ? htmlReplyToPlainText(html, signatureIdentity, options)
+      : { text: htmlComposeBodyToPlainText(html, signatureIdentity, options), quote: undefined };
+    setConvertedQuote(quote);
     setBody(text);
     setPlainTextMode(true);
     // Keyed on the signature fields, not the identity object (see the

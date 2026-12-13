@@ -201,6 +201,20 @@ describe('switching identity swaps the signature', () => {
         .toBe(`Hi\n\n${quote}`);
     });
 
+    it('uses the entire quote for a signature change and leaves an ambiguous edit alone', () => {
+      const intro = 'Hi\n\n' + header + '\n\nKeep this';
+      const signed = intro + '\n\n-- \nAlice\nAcme\n\n' + quote;
+      const options = { separator: true, quote: { header, text: quote, html: '<p>original</p>' } };
+      expect(replacePlainTextSignatureAboveQuote(signed, header, identity, other, options))
+        .toBe(intro + '\n\n-- \nTeam\n\n' + quote);
+      const edited = signed.replace('original', 'edited');
+      expect(replacePlainTextSignatureAboveQuote(edited, header, identity, other, options)).toBe(edited);
+      const html = plainComposeBodyToHtml(edited, identity, { ...options, quoteHeader: header });
+      expect(html).toContain('Keep this');
+      expect(html).toContain('edited');
+      expect(html).not.toContain('original');
+    });
+
     it('leaves a body alone whose quote header is gone', () => {
       expect(replacePlainTextSignatureAboveQuote('Hi\n\n> original', header, none, identity, { separator: true }))
         .toBe('Hi\n\n> original');

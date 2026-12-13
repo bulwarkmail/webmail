@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import React from 'react';
 
-import { buildEmbeddedSignatureHtml, htmlComposeBodyToPlainText, plainComposeBodyToHtml, readQuoteIsland } from '../compose-format';
+import { buildEmbeddedSignatureHtml, htmlReplyToPlainText, plainComposeBodyToHtml } from '../compose-format';
 import { RichTextEditor } from '../rich-text-editor';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -49,9 +49,7 @@ it('folds the original after a signed reply switches to plain text and back (#20
   const identity = { textSignature: 'Best, Alice' };
   const options = { separator: true, quoteHeader: 'On Tuesday, C wrote:' };
   const html = '<p>Answer</p>' + buildEmbeddedSignatureHtml(identity, { ...options, embed: true }) + REPLY;
-  const text = htmlComposeBodyToPlainText(html, identity, options);
-  const island = readQuoteIsland(html)!;
-  const quote = { ...island, text: text.slice(text.indexOf(island.header)) };
+  const { text, quote } = htmlReplyToPlainText(html, identity, options);
   const content = plainComposeBodyToHtml(text, identity, { ...options, quote });
   const { container } = render(<RichTextEditor content={content} onChange={() => {}} />);
   await waitFor(() => expect(container.querySelector('[data-reply-quote-toggle]')).toHaveAttribute('aria-expanded', 'false'));
