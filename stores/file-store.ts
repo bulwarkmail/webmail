@@ -848,6 +848,52 @@ async function reportMoves(items: FileResource[], toPath: string, moveOne: (r: F
   }
 }
 
+const FAVORITES_KEY = 'files-favorites';
+const RECENT_FILES_KEY = 'files-recent-files';
+
+/** Keeps a list (starred folders, recent files) on this device; blocked storage keeps it for the session only. */
+function keepOnDevice(key: string, list: unknown[]): void {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* ignore */ }
+}
+
+/** What plugins are told about a listed node, by id. */
+function nodeView(allFolders: FileResource[], resources: FileResource[], id: string): FileResourceView {
+  const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
+  return known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id);
+}
+
+/**
+ * After node `id` (a folder at `path`, or a file) is deleted or trashed:
+ * stars on the folder and below it and its recent-files entry drop off,
+ * `extra` goes into the same update, and the view steps out to the parent
+ * when it stood in the folder. `before` is the state the action started from.
+ */
+async function leaveRemovedNode(
+  before: Pick<FileState, 'favorites' | 'recentFiles' | 'pathStack' | 'navigate' | 'refresh'>,
+  id: string,
+  path: string | null,
+  extra: Partial<FileState> = {},
+): Promise<void> {
+  const { favorites, recentFiles, pathStack, navigate, refresh } = before;
+  const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
+  // Recent files only know their own id; drop the one removed, the rest are
+  // pruned by the next listing.
+  const nextRecent = recentFiles.filter(r => r.id !== id);
+  useFileStore.setState({ favorites: nextFavorites, recentFiles: nextRecent, ...extra });
+  keepOnDevice(FAVORITES_KEY, nextFavorites);
+  keepOnDevice(RECENT_FILES_KEY, nextRecent);
+
+  // Standing in the removed folder or below it: step out to its parent.
+  const idx = pathStack.findIndex(s => s.id === id);
+  if (idx > 0) {
+    const parent = pathStack[idx - 1];
+    useFileStore.setState({ pathStack: pathStack.slice(0, idx) });
+    await navigate(parent.id, parent.name);
+    return;
+  }
+  await refresh();
+}
+
 export const useFileStore = create<FileState>((set, get) => ({
   currentParentId: null,
   currentPath: '/',
@@ -869,10 +915,10 @@ export const useFileStore = create<FileState>((set, get) => ({
   hasListed: false,
   trashCount: 0,
   favorites: (() => {
-    try { return JSON.parse(localStorage.getItem('files-favorites') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); } catch { return []; }
   })(),
   recentFiles: (() => {
-    try { return JSON.parse(localStorage.getItem('files-recent-files') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(RECENT_FILES_KEY) || '[]'); } catch { return []; }
   })(),
 
   initClient: (client: IJMAPClient, accountId?: string | null) => {
@@ -1016,7 +1062,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       const existingIds = new Set(allNodes.filter(n => !inTrash.has(n.id)).map(n => n.id));
       const prunedRecent = recentFiles.filter(r => existingIds.has(r.id));
       if (prunedRecent.length !== recentFiles.length) {
-        try { localStorage.setItem('files-recent-files', JSON.stringify(prunedRecent)); } catch { /* ignore */ }
+        keepOnDevice(RECENT_FILES_KEY, prunedRecent);
         set({ resources, allFolders, trashCount: trashed.length, recentFiles: prunedRecent, isLoading: false, hasListed: true });
       } else {
         set({ resources, allFolders, trashCount: trashed.length, isLoading: false, hasListed: true });
@@ -1251,7 +1297,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
     const nextRecentFiles = recentFiles.filter(r => r.id !== resource.id);
     set({ recentFiles: nextRecentFiles });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(nextRecentFiles)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
     await refresh();
     return true;
   },
@@ -1281,7 +1327,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const nextRecentFiles = recentFiles.filter(r => !deletedIdSet.has(r.id));
     set({ selectedResources: new Set() });
     set({ recentFiles: nextRecentFiles });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(nextRecentFiles)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
     await refresh();
     return true;
   },
@@ -1683,7 +1729,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const favorite = !favorites.includes(path);
     const next = favorite ? [...favorites, path] : favorites.filter(f => f !== path);
     set({ favorites: next });
-    try { localStorage.setItem('files-favorites', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(FAVORITES_KEY, next);
     if (fileHooks.onFileFavoriteToggle.size > 0) {
       void fileHooks.onFileFavoriteToggle.emit({ file: favoriteFolderView(allFolders, path), favorite });
     }
@@ -1696,7 +1742,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const filtered = recentFiles.filter(r => r.id !== id);
     const next = [entry, ...filtered].slice(0, 20);
     set({ recentFiles: next });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, next);
   },
 
   revealNode: async (id: string) => {
@@ -1734,8 +1780,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!client) return false;
     const node = allFolders.find(f => f.id === id);
     const oldPath = folderPath(allFolders, id);
-    const known = node ?? resources.find(r => r.id === id);
-    const file = known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id);
+    const file = nodeView(allFolders, resources, id);
     if (!(await fileHooks.onBeforeFileRename.intercept({ file, newName }))) return false;
     await client.updateFileNode(id, { name: newName });
     void fileHooks.onFileRename.emit({ file: { ...file, name: newName }, previousName: file.name });
@@ -1745,7 +1790,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       const next = favorites.map(f => (isUnder(f, oldPath) ? newPath + f.slice(oldPath.length) : f));
       if (next.some((f, i) => f !== favorites[i])) {
         set({ favorites: next });
-        try { localStorage.setItem('files-favorites', JSON.stringify(next)); } catch { /* ignore */ }
+        keepOnDevice(FAVORITES_KEY, next);
       }
     }
     set({
@@ -1764,35 +1809,16 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   deleteNode: async (id: string) => {
-    const { client, allFolders, resources, favorites, recentFiles, pathStack, navigate, refresh } = get();
+    const before = get();
+    const { client, allFolders, resources } = before;
     if (!client) return false;
     const path = folderPath(allFolders, id);
-    const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
-    const files = [known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id)];
+    const files = [nodeView(allFolders, resources, id)];
     if (!(await fileHooks.onBeforeFileDelete.intercept({ files }))) return false;
     const result = await client.destroyFileNodes([id]);
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
-
-    const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
-    // Recent files only know their own id; drop the one deleted, the rest are
-    // pruned by the next listing.
-    const nextRecent = recentFiles.filter(r => r.id !== id);
-    set({ favorites: nextFavorites, recentFiles: nextRecent });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
-
-    // Standing in the deleted folder or below it: step out to its parent.
-    const idx = pathStack.findIndex(s => s.id === id);
-    if (idx > 0) {
-      const parent = pathStack[idx - 1];
-      set({ pathStack: pathStack.slice(0, idx) });
-      await navigate(parent.id, parent.name);
-      return true;
-    }
-    await refresh();
+    await leaveRemovedNode(before, id, path);
     return true;
   },
 
@@ -1835,23 +1861,21 @@ export const useFileStore = create<FileState>((set, get) => ({
         trashBatchId: batch.id,
       },
     });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
+    keepOnDevice(FAVORITES_KEY, nextFavorites);
+    keepOnDevice(RECENT_FILES_KEY, nextRecent);
     await refresh();
     return trashed.length;
   },
 
   trashNode: async (id: string) => {
-    const { client, allFolders, resources, favorites, recentFiles, pathStack, navigate, refresh } = get();
+    const before = get();
+    const { client, allFolders, resources } = before;
     if (!client) return false;
     const nodes = await client.listAllFileNodes();
     const node = nodes.find(n => n.id === id);
     if (!node) return false;
     const path = folderPath(allFolders, id);
-    const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
-    const files = [known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id)];
+    const files = [nodeView(allFolders, resources, id)];
     if (!(await fileHooks.onBeforeFileDelete.intercept({ files }))) return false;
 
     const trash = await ensureTrashFolder(client, nodes);
@@ -1863,12 +1887,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       throw err;
     }
     void fileHooks.onAfterFileDelete.emit({ files });
-
-    const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
-    const nextRecent = recentFiles.filter(r => r.id !== id);
-    set({
-      favorites: nextFavorites,
-      recentFiles: nextRecent,
+    await leaveRemovedNode(before, id, path, {
       lastAction: {
         type: 'move',
         entries: [{ id, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
@@ -1876,20 +1895,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         trashBatchId: batch.id,
       },
     });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
-
-    // Standing in the deleted folder or below it: step out to its parent.
-    const idx = pathStack.findIndex(s => s.id === id);
-    if (idx > 0) {
-      const parent = pathStack[idx - 1];
-      set({ pathStack: pathStack.slice(0, idx) });
-      await navigate(parent.id, parent.name);
-      return true;
-    }
-    await refresh();
     return true;
   },
 
@@ -1986,7 +1991,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   removeRecentFile: (id: string) => {
     const next = get().recentFiles.filter(r => r.id !== id);
     set({ recentFiles: next });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, next);
   },
 
   undoLastAction: async () => {
