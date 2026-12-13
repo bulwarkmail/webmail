@@ -144,6 +144,26 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
     expect(state.emails).toHaveLength(1);
   });
 
+  // The snapshot is shared by every tab: another tab left Trash in it, and
+  // reloading the inbox here showed Trash's mail until the link swapped back.
+  it('opens the folder a reloaded link names, not the one another tab left in the snapshot', async () => {
+    const state = await boot('/de/mail/folder/inbox', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS, totalEmails: 1 });
+    expect(state.selectedMailbox).toBe('m-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it('opens a linked folder by its id', async () => {
+    const state = await boot('/mail/folder/shared-inbox', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS });
+    expect(state.selectedMailbox).toBe('shared-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it('starts in the own inbox when the linked folder is not in the snapshot', async () => {
+    const state = await boot('/mail/folder/gone', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS });
+    expect(state.selectedMailbox).toBe('m-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
   // Without the order the cached "unread first" page was drawn by date and
   // jumped when the live fetch re-sorted it.
   it('restores the order and sync state the cached rows were fetched with', async () => {

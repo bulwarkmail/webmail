@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
 import type { Mailbox } from "@/lib/jmap/types";
-import { pathNamesMailFolder } from "@/lib/deep-links";
+import { mailFolderRefFromPath, resolveFolderRef } from "@/lib/deep-links";
 import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
@@ -60,14 +60,17 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
         // A snapshot written by an older build may still list the team notes
         // folder; it never reaches the store.
         const snapMailboxes = withoutHiddenFolders(snap.mailboxes as Mailbox[]);
-        // The snapshot holds the last plain folder that was open, which may be
-        // Trash from a session that ended in a unified view. Only a reload of
-        // a folder link continues there; opening the app starts in the
-        // account's own inbox, and rows cached for another folder are dropped.
+        // The snapshot holds the last plain folder open in any tab, which may
+        // be Trash from a session that ended in a unified view. A folder link
+        // opens the folder it names; everything else starts in the account's
+        // own inbox. Rows cached for another folder are dropped, so the list
+        // never shows one folder's mail and then swaps to the linked one.
         const ownInbox = snapMailboxes.find(m => m.role === 'inbox' && !m.isShared);
-        const selectedMailbox = pathNamesMailFolder(window.location.pathname) || !ownInbox
-          ? snapMailbox
-          : ownInbox.id;
+        const folderRef = mailFolderRefFromPath(window.location.pathname);
+        const linked = folderRef ? resolveFolderRef(folderRef, snapMailboxes) : null;
+        const selectedMailbox = linked && snapMailboxes.some(m => m.id === linked)
+          ? linked
+          : ownInbox?.id ?? snapMailbox;
         store.setState({
           mailboxes: snapMailboxes,
           selectedMailbox,

@@ -3,7 +3,7 @@ import {
   buildFolderRef,
   resolveFolderRef,
   isFolderLinkOpen,
-  pathNamesMailFolder,
+  mailFolderRefFromPath,
   buildMailPath,
   mailDeepLinkPath,
   parseMailPath,
@@ -160,16 +160,17 @@ describe('isFolderLinkOpen', () => {
   });
 });
 
-describe('pathNamesMailFolder', () => {
-  it('spots a folder link behind any mount and locale prefix', () => {
-    expect(pathNamesMailFolder('/mail/folder/trash')).toBe(true);
-    expect(pathNamesMailFolder('/en/mail/folder/inbox')).toBe(true);
-    expect(pathNamesMailFolder('/webmail/de/mail/folder/Mxyz/')).toBe(true);
+describe('mailFolderRefFromPath', () => {
+  it('reads the folder of a folder link behind any mount and locale prefix', () => {
+    expect(mailFolderRefFromPath('/mail/folder/trash')).toBe('trash');
+    expect(mailFolderRefFromPath('/en/mail/folder/inbox')).toBe('inbox');
+    expect(mailFolderRefFromPath('/webmail/de/mail/folder/Mxyz/')).toBe('Mxyz');
+    expect(mailFolderRefFromPath('/de/mail/folder/Projects%20ACME')).toBe('Projects%20ACME');
   });
 
-  it('is false for the bare app, other mail links and other surfaces', () => {
+  it('is null for the bare app, other mail links and other surfaces', () => {
     for (const path of ['/', '/en', '/en/mail', '/mail/folder/', '/en/mail/message/m1', '/en/calendar', '/email/folder/x']) {
-      expect(pathNamesMailFolder(path), path).toBe(false);
+      expect(mailFolderRefFromPath(path), path).toBeNull();
     }
   });
 });

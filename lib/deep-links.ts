@@ -279,12 +279,14 @@ export function mailDeepLinkPath(link: MailDeepLink): string {
 }
 
 /**
- * Whether a real browser path (any mount or locale prefix) opens a folder
- * link, `/mail/folder/<ref>`. Read before the shell renders, when only the
- * address bar can tell a reload of a folder from a plain visit to the app.
+ * The folder reference of a real browser path (any mount or locale prefix)
+ * that opens a folder link, `/mail/folder/<ref>`, or null for any other path.
+ * Read before the shell renders, when only the address bar can tell a reload
+ * of a folder from a plain visit to the app. Still encoded: pass it to
+ * `resolveFolderRef`.
  */
-export function pathNamesMailFolder(pathname: string): boolean {
-  return /(?:^|\/)mail\/folder\/[^/]+/.test(pathname);
+export function mailFolderRefFromPath(pathname: string): string | null {
+  return /(?:^|\/)mail\/folder\/([^/]+)/.exec(pathname)?.[1] ?? null;
 }
 
 /**
