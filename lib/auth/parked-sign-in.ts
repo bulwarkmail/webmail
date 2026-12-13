@@ -14,6 +14,8 @@ const REMEMBER_KEY = 'oauth_remember';
 const COOKIE_SLOT_KEY = 'oauth_cookie_slot';
 const SIGN_IN_TARGET_KEY = 'oauth_reauthenticate_account';
 const REDIRECT_AFTER_LOGIN_KEY = 'redirect_after_login';
+const MOBILE_REDIRECT_URI_KEY = 'mobile_redirect_uri';
+const MOBILE_STATE_KEY = 'mobile_state';
 const SESSION_EXPIRED_KEY = 'session_expired';
 const EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsaved';
 
@@ -111,6 +113,33 @@ export function readSignInTarget(): string | null {
 
 export function clearSignInTarget(): void {
   sessionStorage.removeItem(SIGN_IN_TARGET_KEY);
+}
+
+/**
+ * A sign-in started for the mobile or desktop app (lib/auth/mobile-handoff.ts):
+ * the callback hands the result to the app instead of signing in here.
+ */
+export function parkMobileHandoff(redirectUri: string, state: string): void {
+  try {
+    sessionStorage.setItem(MOBILE_REDIRECT_URI_KEY, redirectUri);
+    sessionStorage.setItem(MOBILE_STATE_KEY, state);
+  } catch { /* sessionStorage unavailable */ }
+}
+
+/** The parked hand-off, as stored: the caller checks the address it names. */
+export function readMobileHandoff(): { redirectUri: string | null; state: string | null } {
+  try {
+    return { redirectUri: sessionStorage.getItem(MOBILE_REDIRECT_URI_KEY), state: sessionStorage.getItem(MOBILE_STATE_KEY) };
+  } catch {
+    return { redirectUri: null, state: null };
+  }
+}
+
+export function clearMobileHandoff(): void {
+  try {
+    sessionStorage.removeItem(MOBILE_REDIRECT_URI_KEY);
+    sessionStorage.removeItem(MOBILE_STATE_KEY);
+  } catch { /* ignore */ }
 }
 
 /** Where the user was when the session ended, for the sign-in to return to. */

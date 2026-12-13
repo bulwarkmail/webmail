@@ -18,7 +18,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/stores/auth-store";
 import { consumeSignedOut } from "@/lib/auto-sso-guards";
-import { hasRedirectAfterLogin, parkClientOAuthFlow, parkSignInTarget, takeRedirectAfterLogin, takeSessionExpiry } from "@/lib/auth/parked-sign-in";
+import { hasRedirectAfterLogin, parkClientOAuthFlow, parkMobileHandoff, parkSignInTarget, takeRedirectAfterLogin, takeSessionExpiry } from "@/lib/auth/parked-sign-in";
 import { claimAutoSsoAttempt } from "@/lib/auto-sso-guards";
 import { consumeLost } from "@/lib/offline/lost";
 import { consumeWipeNote, onRefusedLoginsChanged, refusedWaits, type RefusedWait, type WipeNote } from "@/lib/devices/wipe-state";
@@ -740,12 +740,7 @@ function LoginPageContent() {
       // redirect into the app rather than into /mail. Stash the params in
       // sessionStorage so the same-tab callback can read them - the SSO
       // pending cookie carries the authoritative copy server-side too.
-      if (isMobileHandoff) {
-        try {
-          sessionStorage.setItem("mobile_redirect_uri", mobileRedirectUri);
-          sessionStorage.setItem("mobile_state", mobileState);
-        } catch { /* sessionStorage unavailable */ }
-      }
+      if (isMobileHandoff) parkMobileHandoff(mobileRedirectUri, mobileState);
       parkSignInTarget(reauthenticateAccount?.id);
       const res = await apiFetch('/api/auth/sso/start', {
         method: 'POST',
