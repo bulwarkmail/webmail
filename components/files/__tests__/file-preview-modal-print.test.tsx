@@ -20,6 +20,7 @@ vi.mock('@/hooks/use-device-policy', () => ({
 }));
 
 import { FilePreviewModal } from '../file-preview-modal';
+import { useSettingsStore } from '@/stores/settings-store';
 import { fileDocument, type PrintableFile } from '@/lib/print-file';
 
 // The preview prints a PDF from its header, the same way in every browser
@@ -40,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  useSettingsStore.setState({ externalContentPolicy: 'ask' });
   vi.restoreAllMocks();
 });
 
@@ -101,6 +103,25 @@ const EML = [
 ].join('\r\n');
 
 describe('FilePreviewModal printing other files', () => {
+  it.each(['ask', 'block', 'allow'] as const)('filters the HTML message before printing under %s', async (policy) => {
+    useSettingsStore.setState({ externalContentPolicy: policy });
+    const body = [
+      '<style>p{color:red}</style><p>Figures</p>',
+      '<img src="https://images.example/logo">',
+      '<img src="/local-image"><img src="http://' + location.hostname + '/local-image">',
+      '<div style="background:url(https://images.example/background)">Text</div>',
+    ].join('');
+    const html = EML.replace('text/plain', 'text/html').replace('Numbers <attached> below.', body);
+    renderFile('figures.eml', file(html, 'message/rfc822'));
+    fireEvent.click(await screen.findByTestId('preview-print'));
+    const [fields, options] = hoisted.printMessageInWindow.mock.calls[0] as [{ bodyHtml: string }, { externalBlocked: boolean }];
+    expect(options.externalBlocked).toBe(policy !== 'allow');
+    expect(fields.bodyHtml).toContain('Figures');
+    expect(fields.bodyHtml.includes('images.example')).toBe(policy === 'allow');
+    expect(fields.bodyHtml).not.toContain('local-image');
+    expect(fields.bodyHtml).not.toContain('<style');
+  });
+
   it('prints an image by itself, as a data: URL', async () => {
     renderFile('scan.png', file(new Uint8Array([137, 80, 78, 71]), 'image/png'));
     await screen.findByAltText('scan.png');
