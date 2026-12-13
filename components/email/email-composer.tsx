@@ -3373,7 +3373,7 @@ export function EmailComposer({
 
   const sendCheckedMessage = async (
     outgoingContext: OutgoingContext, ccAddresses: Recipient[], bccAddresses: Recipient[],
-    delayedUntil: string | undefined, changed: () => boolean,
+    delayedUntil: string | undefined, changed: () => boolean, attempt: SendAttempt,
   ): Promise<SendOutcome> => {
     // Past every "don't send" early return - mark the send in flight so a
     // second click is a no-op until this resolves (reset in the finally below).
@@ -3385,12 +3385,19 @@ export function EmailComposer({
       // The composer stays editable while the draft saves and the checks
       // below wait. An edit meanwhile makes this another message: the
       // checks start again on it instead of mixing the two.
+      // Closed, discarded or torn down during any wait below: nothing goes.
       const finalDraftId = await settleDraftBeforeSend();
+      if (attempt.cancelled) return;
       if (changed()) return 'changed';
       // A later save replaced the draft this send would hand over, or
-      // re-pointed the files at its parts.
-      const unchanged = async () => await settleDraftBeforeSend() === finalDraftId && !changed();
+      // re-pointed the files at its parts. False too once the attempt was
+      // cancelled, so a crypto plugin gets nothing to submit.
+      const unchanged = async () => {
+        const draftId = await settleDraftBeforeSend();
+        return !attempt.cancelled && draftId === finalDraftId && !changed();
+      };
       if (!await prepareSendBlobs()) return;
+      if (attempt.cancelled) return;
       if (changed()) return 'changed';
 
       const { inlineAttachments, ...bodies } = buildComposerBody({
@@ -3404,6 +3411,7 @@ export function EmailComposer({
       // Whether it waits is asked now; when it goes is worked out once
       // every question below is answered.
       const sendDelayTime = await decideSendDelay(delayedUntil);
+      if (attempt.cancelled) return;
       // A file added while a check waits isn't sent with this message.
       const delivery = await prepareComposerDelivery({
         context: outgoingContext, subject, finalized, authoredText, sender,
@@ -3423,9 +3431,9 @@ export function EmailComposer({
         confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
         unchanged,
       });
-      if (!delivery) return;
+      if (!delivery || attempt.cancelled) return;
       if (delivery === 'changed') return 'changed';
-      if (!delivery.handled && !await unchanged()) return 'changed';
+      if (!delivery.handled && !await unchanged()) return attempt.cancelled ? undefined : 'changed';
       if (delivery.handled) {
         sentRef.current = true;
         if (finalDraftId) {
@@ -3562,7 +3570,7 @@ export function EmailComposer({
     // Closed or discarded while a check asked: nothing goes.
     if (!context || attempt.cancelled || isSendingRef.current) return;
     if (changed()) return 'changed';
-    return sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil, changed);
+    return sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil, changed, attempt);
   };
 
   // The composer stays editable while uploads and policy loading finish.

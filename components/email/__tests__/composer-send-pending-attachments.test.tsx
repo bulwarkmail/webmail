@@ -435,6 +435,21 @@ describe('one message per Send', () => {
     expect(state).toMatchObject({ subject: 'Late subject', body: 'Late text' });
   });
 
+  // review-composer-4 finding 1.
+  it.each(['discard', 'close', 'unmount'] as const)('sends nothing after %s during the save before sending', async how => {
+    const held = deferred();
+    vi.mocked(client.createDraft).mockImplementationOnce(async () => { await held.promise; return 'draft-1'; });
+    const c = await openComposer(false);
+    await c.sendNow();
+    expect(client.createDraft).toHaveBeenCalledOnce();
+    if (how === 'discard') await c.discard(); else if (how === 'close') await c.close(); else await c.hide();
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(10_000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(c.failed).not.toHaveBeenCalled();
+  });
+
   it('checks once when only the save before sending re-points the files', async () => {
     const check = vi.fn(async () => true);
     registerPreSendCheck('once', 10, check);
