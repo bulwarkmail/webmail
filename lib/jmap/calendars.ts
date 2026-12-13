@@ -5,7 +5,7 @@
  * CalDAV fallback for creating a calendar with a component set.
  */
 import { invoke, sendBatch, call, type Call } from "./core/batch";
-import { confirmDismissal } from "./core/notifications";
+import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/utils';
 import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";

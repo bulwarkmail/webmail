@@ -4,7 +4,7 @@
  * dialog lists, and applying a batch of share changes across types.
  */
 import { invoke, sendBatch, call, type Call, type SetMethod } from "./core/batch";
-import { confirmDismissal } from "./core/notifications";
+import { confirmDismissal } from "./core";
 import type { MailboxRights, ShareNotification, AddressBookRights, CalendarRights, FileNodeRights } from "./types";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";

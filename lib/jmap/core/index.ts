@@ -11,7 +11,7 @@ export type { JmapCoreHooks, PageLifecycle } from './session';
 export type { JmapTransport, RequestOptions, SessionLimits } from './transport';
 export { type InterceptedClient, type JmapInterceptor, type RequestPlan, type UploadedBlob, isNetworkFailure, OfflineUnavailableError } from './interceptor';
 export { DEFAULT_SERVER_QUIRKS, type ServerQuirks } from './server-quirks';
-export type { PushStreamBudget } from './push-budget';
+export { PushStreamBudget } from './push-budget';
 
 // The wire: capabilities, requests and push objects.
 export {
@@ -36,7 +36,7 @@ export {
   type JmapError, type JmapErrorInfo,
 } from './errors';
 export { retryAfterMs, uploadRefusedError, uploadRateLimit, retryAfterMinutes, type UploadError } from './upload-errors';
-export type { JmapShareNotification } from './notifications';
+export { confirmDismissal, type JmapShareNotification } from './notifications';
 export { BLOB_CAPABILITY, type BlobBatch } from './blobs';
 
 // The typed calls and RFC objects, one namespace per data type.
