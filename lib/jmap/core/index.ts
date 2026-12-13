@@ -28,6 +28,7 @@ export {
   assertQuerySucceeded, assertSetSucceeded, expectResult,
   type ErrorPolicy, type GetResult, type QueryResult, type SetResult, type ChangesResult,
 } from './calls';
+export { call, invoke, sendBatch, type BatchResponse, type Call, type Method, type SetMethod, type ResultOf } from './batch';
 export { getObjects, queryObjects, setObjects, changesOf } from './methods';
 export {
   jmapError, jmapSetError, isJmapSetError, jmapErrorType, jmapErrorProperties, jmapErrorFailedIds,
@@ -35,6 +36,7 @@ export {
   type JmapError, type JmapErrorInfo,
 } from './errors';
 export { retryAfterMs, uploadRefusedError, uploadRateLimit, retryAfterMinutes, type UploadError } from './upload-errors';
+export type { JmapShareNotification } from './notifications';
 export { BLOB_CAPABILITY, type BlobBatch } from './blobs';
 
 // The typed calls and RFC objects, one namespace per data type.

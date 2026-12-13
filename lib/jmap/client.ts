@@ -1,3 +1,4 @@
+import { invoke, call, type SetMethod } from "./core/batch";
 import { recordJmapCall, reportJmapFailure } from "@/lib/error-reporting/client";
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
@@ -36,7 +37,7 @@ import * as sieve from "./core/sieve";
 import * as quota from "./core/quota";
 import * as pushSubscriptions from "./core/push-subscriptions";
 import { type JmapSession } from "./core/protocol";
-import { answerAt, requireResult, resultOf } from "./core/calls";
+import { answerAt, resultOf } from "./core/calls";
 
 import { type FileNameRules } from "@/lib/file-name-rules";
 import { type SortLevel } from "@/lib/message-list-order";
@@ -897,11 +898,11 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
    * Makes `id` the account's default with the `onSuccessSetIsDefault` request
    * argument: `isDefault` itself is read-only in /set.
    */
-  private async setDefaultIn(method: string, accountId: string, id: string, using: string[], failure: string): Promise<void> {
-    const response = await this.request([
-      [method, { accountId, onSuccessSetIsDefault: id }, "0"],
-    ], using);
-    requireResult(response, method, failure);
+  private async setDefaultIn(method: SetMethod, accountId: string, id: string, using: string[], failure: string): Promise<void> {
+    await invoke(this.transport,
+      call(method, { accountId, onSuccessSetIsDefault: id }),
+      { onError: 'throw', message: failure, serverReason: true }, using,
+    );
   }
 
   deleteAddressBook(addressBookId: string, targetAccountId?: string, options?: { removeContents?: boolean }): Promise<void> {
@@ -1438,7 +1439,7 @@ export class JMAPClient extends JmapCore implements IJMAPClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           using: ["urn:ietf:params:jmap:core"],
-          methodCalls: [["FileNode/query", { accountId, filter: {}, limit: 1 }, "probe0"]],
+          methodCalls: [call("FileNode/query", { accountId, filter: {}, limit: 1 }, "probe0")],
         }),
       });
       if (!response.ok) return false;

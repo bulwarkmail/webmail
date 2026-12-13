@@ -1,9 +1,10 @@
 /** Live state updates for a session, by push stream or polling. */
+import { call, type Call } from './batch';
 import { batched } from './request-limits';
 import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamHolder } from './push-budget';
 import { RateLimitError } from './errors';
 import { SessionConnection } from './session';
-import type { AccountStates, JmapMethodCall, JmapMethodResponse, StateChange } from './protocol';
+import type { AccountStates, JmapMethodResponse, StateChange } from './protocol';
 
 export abstract class PushConnection extends SessionConnection {
   protected eventSource: EventSource | null = null;
@@ -393,13 +394,13 @@ export abstract class PushConnection extends SessionConnection {
     return ids.length > 0 ? ids : [this.accountId];
   }
 
-  protected buildStatePollingRequest(): { using: string[]; methodCalls: JmapMethodCall[] } {
+  protected buildStatePollingRequest(): { using: string[]; methodCalls: Call[] } {
     const using = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail'];
-    const methodCalls: JmapMethodCall[] = [];
+    const methodCalls: Call[] = [];
     for (const acctId of this.pollAccountIds()) {
       methodCalls.push(
-        ['Mailbox/get', { accountId: acctId, ids: null, properties: ['id'] }, `mbx:${acctId}`],
-        ['Email/get', { accountId: acctId, ids: [], properties: ['id'] }, `eml:${acctId}`],
+        call('Mailbox/get', { accountId: acctId, ids: null, properties: ['id'] }, `mbx:${acctId}`),
+        call('Email/get', { accountId: acctId, ids: [], properties: ['id'] }, `eml:${acctId}`),
       );
     }
 
@@ -407,15 +408,15 @@ export abstract class PushConnection extends SessionConnection {
       using.push('urn:ietf:params:jmap:calendars');
       const calAccountId = this.getCalendarsAccountId();
       methodCalls.push(
-        ['Calendar/get', { accountId: calAccountId, ids: null, properties: ['id'] }, 'c'],
-        ['CalendarEvent/get', { accountId: calAccountId, ids: [], properties: ['id'] }, 'd'],
+        call('Calendar/get', { accountId: calAccountId, ids: null, properties: ['id'] }, 'c'),
+        call('CalendarEvent/get', { accountId: calAccountId, ids: [], properties: ['id'] }, 'd'),
       );
     }
 
     if (this.supportsSieve()) {
       using.push('urn:ietf:params:jmap:sieve');
       methodCalls.push(
-        ['SieveScript/get', { accountId: this.getSieveAccountId(), ids: [], properties: ['id'] }, 'e'],
+        call('SieveScript/get', { accountId: this.getSieveAccountId(), ids: [], properties: ['id'] }, 'e'),
       );
     }
 

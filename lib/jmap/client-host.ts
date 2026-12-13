@@ -3,6 +3,7 @@
  * transport, the session state, the public API for calls into another
  * domain, and the few private steps more than one domain shares.
  */
+import type { SetMethod } from "./core/batch";
 import type { IJMAPClient } from './client-interface';
 import type { JmapAccount, JmapSession } from './core/protocol';
 import type { JmapTransport } from './core/transport';
@@ -33,7 +34,7 @@ export interface ClientHost {
   /** `using` for `capability`, with the principals owner capability when the server has it. */
   usingWithOwner(capability: string): string[];
   /** Makes `id` the default through `method`'s onSuccessSetIsDefault. */
-  setDefaultIn(method: string, accountId: string, id: string, using: string[], failure: string): Promise<void>;
+  setDefaultIn(method: SetMethod, accountId: string, id: string, using: string[], failure: string): Promise<void>;
   /** `using` for calendar calls. */
   calendarUsing(): string[];
   /** `using` for FileNode calls. */
@@ -41,7 +42,7 @@ export interface ClientHost {
   /** A FileNode server from before the draft's name rules (forbiddenNameChars). */
   isLegacyFileNodeServer(accountId: string): boolean;
   /** Sets one principal's rights in an object's shareWith through `method` (Calendar/set, FileNode/set ...). */
-  setShareWith(method: string, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
+  setShareWith(method: SetMethod, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
   /** Keeps folders out of the folder tree (a team mailbox's notes folder). */
   hideFolders(accountId: string, ids: readonly string[]): void;
 }

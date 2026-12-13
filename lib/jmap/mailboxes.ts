@@ -3,6 +3,7 @@
  * accounts, team folders hidden from it, folder writes, and the changes of
  * a collection since a state.
  */
+import { call, sendBatch, type Call } from "./core/batch";
 import type { Mailbox, CollectionChanges } from "./types";
 import { DEFAULT_MAILBOX_RIGHTS } from "./types";
 import { batched, itemsPerRequest } from "./core/request-limits";
@@ -11,7 +12,7 @@ import { jmapError } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { scopedId } from "./scoped-ids";
-import { type JmapMethodCall, type JmapResponse } from "./core/protocol";
+import { type JmapResponse } from "./core/protocol";
 import { answerAt, answerFor, resultOf } from "./core/calls";
 import { stalwartChangeId } from "./stalwart-state";
 import { getOfflineHooks } from "./offline-hooks";
@@ -41,10 +42,10 @@ export class MailboxSteps {
   async getMailboxes(accountId?: string, options?: { includeHidden?: boolean }): Promise<Mailbox[]> {
     const acctId = accountId || this.c.accountId;
     try {
-      const calls: JmapMethodCall[] = [
-        ["Mailbox/get", { accountId: acctId, properties: mail.MAILBOX_PROPERTIES }, "0"],
+      const calls: Call[] = [
+        call("Mailbox/get", { accountId: acctId, properties: mail.MAILBOX_PROPERTIES }),
       ];
-      let response = await this.c.transport.request(calls, undefined, { skipOfflineRecord: true });
+      let response: JmapResponse = await sendBatch(this.c.transport, calls, undefined, { skipOfflineRecord: true });
       if (mailboxListCapped(answerAt(response), this.c.api.getMaxObjectsInGet())) {
         response = await this.fetchMailboxTree(acctId);
       }
@@ -123,11 +124,8 @@ export class MailboxSteps {
 
       const fetchBatch = async (batch: string[], offset: number) => {
         try {
-          const response = await this.c.transport.request(batch.map((accountId, i): JmapMethodCall => [
-            "Mailbox/get",
-            { accountId, properties: mail.MAILBOX_PROPERTIES },
-            String(i),
-          ]), undefined, { skipOfflineRecord: true });
+          const response = await sendBatch(this.c.transport, batch.map((accountId, i): Call => call("Mailbox/get",
+            { accountId, properties: mail.MAILBOX_PROPERTIES }, String(i))), undefined, { skipOfflineRecord: true });
 
           for (const [i, accountId] of batch.entries()) {
             let match = answerFor(response, String(i));
@@ -149,7 +147,7 @@ export class MailboxSteps {
               continue;
             }
             getOfflineHooks()?.record(this.c.api,
-              [["Mailbox/get", { accountId, properties: mail.MAILBOX_PROPERTIES }, "0"]],
+              [call("Mailbox/get", { accountId, properties: mail.MAILBOX_PROPERTIES })],
               { methodResponses: [["Mailbox/get", match[1], "0"]] },
             );
             const { visible: rawMailboxes, hiddenIds } = splitHiddenFolders(

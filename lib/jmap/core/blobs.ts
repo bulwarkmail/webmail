@@ -1,3 +1,4 @@
+import { call, sendBatch } from './batch';
 import { batched, batchedBySize } from './request-limits';
 import { markUploadRefused, uploadRefusedError } from './upload-errors';
 import { downloadNameSegment } from './download-name';
@@ -342,13 +343,13 @@ export class BlobTransfers {
     const ids = [...new Set(blobIds)];
     const data = new Map<string, string>();
     const blobGet = async (chunk: string[], property: "size" | "data:asBase64") => {
-      const call = () => this.host.transport.request([
-        ["Blob/get", { accountId: account, ids: chunk, properties: [property] }, "0"],
+      const request = () => sendBatch(this.host.transport, [
+        call("Blob/get", { accountId: account, ids: chunk, properties: [property] }),
       ], ["urn:ietf:params:jmap:core", BLOB_CAPABILITY], { transfer: options?.sized });
-      let answer = answerAt(await call());
+      let answer = answerAt(await request());
       if (methodErrorOf(answer)?.type === "forbidden" && account !== this.host.client.getAccountId()) {
         account = this.host.client.getAccountId();
-        answer = answerAt(await call());
+        answer = answerAt(await request());
       }
       const result = resultOf(answer, "Blob/get");
       if (!result) {

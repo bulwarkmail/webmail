@@ -4,6 +4,7 @@
  * recurrence expansion, the synthetic-id and time-zone probes, and the
  * CalDAV fallback for creating a calendar with a component set.
  */
+import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core/notifications";
 import { generateUUID } from '@/lib/utils';
 import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
@@ -16,11 +17,11 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
-import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
+import { jmapError, jmapErrorType, jmapSetError } from "./core/errors";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
-import { CALENDARS_CAPABILITY, type JmapMethodCall, type JmapResponse, type JmapResult } from "./core/protocol";
+import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isAbortError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, throwIfAborted, wallClockSeconds } from "./calendar-query-range";
@@ -84,18 +85,18 @@ export class CalendarSteps {
     const limit = this.c.api.getMaxObjectsInGet();
     const notifications: CalendarEventNotification[] = [];
     for (let position = 0; position < MAX_NOTIFICATIONS; position += limit) {
-      const response = await this.c.transport.request([
-        ["CalendarEventNotification/query", {
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEventNotification/query", {
           accountId,
           sort: [{ property: "created", isAscending: true }],
           position,
           limit,
-        }, "0"],
-        ["CalendarEventNotification/get", {
+        }),
+        call("CalendarEventNotification/get", {
           accountId,
           "#ids": { resultOf: "0", name: "CalendarEventNotification/query", path: "/ids" },
           properties: ["id", "created", "changedBy", "comment", "type", "calendarEventId", "isDraft", "event"],
-        }, "1"],
+        }, "1"),
       ], this.calendarUsing());
       const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
       const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
@@ -114,8 +115,8 @@ export class CalendarSteps {
     if (ids.length === 0 || !this.c.api.supportsCalendars()) return;
     const accountId = this.c.api.getCalendarsAccountId();
     for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      const response = await this.c.transport.request([
-        ["CalendarEventNotification/set", { accountId, destroy: batch }, "0"],
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEventNotification/set", { accountId, destroy: batch }),
       ], this.calendarUsing());
       confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications");
     }
@@ -129,13 +130,10 @@ export class CalendarSteps {
   async getParticipantIdentities(): Promise<CalendarParticipantIdentity[]> {
     if (!this.c.api.supportsCalendars()) return [];
     const accountId = this.c.api.getCalendarsAccountId();
-    const response = await this.c.transport.request([
-      ["ParticipantIdentity/get", { accountId }, "0"],
-    ], this.calendarUsing());
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "ParticipantIdentity/get") {
-      throw new Error((result as { description?: string })?.description || "Failed to load participant identities");
-    }
+    const result = await invoke(this.c.transport,
+      call("ParticipantIdentity/get", { accountId }),
+      { onError: 'throw', message: "Failed to load participant identities", serverReason: 'description' }, this.calendarUsing(),
+    );
     return ((result as { list?: Array<Partial<CalendarParticipantIdentity> & { id: string }> }).list ?? []).map((i) => ({
       id: i.id,
       name: i.name ?? "",
@@ -155,8 +153,8 @@ export class CalendarSteps {
    * own for them.
    */
   private requestCalendars(accountId: string): Promise<JmapResponse> {
-    const methodCalls: JmapMethodCall[] = [
-      ["Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }, "0"],
+    const methodCalls: Call[] = [
+      call("Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }),
     ];
     const isPrimary = accountId === this.c.api.getCalendarsAccountId();
     const carriesProbe = !this.syntheticCalendarIdSupport && isPrimary;
@@ -164,7 +162,7 @@ export class CalendarSteps {
     const timeZone = getUserTimeZone();
     const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone);
     if (checksTimeZone) methodCalls.push(this.timeZoneProbeCall(accountId, timeZone));
-    const pending = this.c.transport.request(methodCalls, this.calendarUsing());
+    const pending = sendBatch(this.c.transport, methodCalls, this.calendarUsing());
     if (carriesProbe) this.rememberSyntheticIdProbe(pending);
     if (checksTimeZone) this.rememberTimeZoneProbe(timeZone, pending);
     return pending;
@@ -250,18 +248,15 @@ export class CalendarSteps {
         const pageIds = new Map<string, string[]>();
         for (let i = 0; i < pending.length; i += maxCalls) {
           const chunk = pending.slice(i, i + maxCalls);
-          const queryCalls: JmapMethodCall[] = chunk.map((calId, idx) => [
-            "CalendarEvent/query",
+          const queryCalls: Call[] = chunk.map((calId, idx) => call("CalendarEvent/query",
             {
               accountId,
               filter: { inCalendar: calId },
               position: position.get(calId) ?? 0,
               limit: QUERY_PAGE,
               ...(timeZone ? { timeZone } : {}),
-            },
-            `q_${idx}`,
-          ]);
-          const qResp = await this.c.transport.request(queryCalls, this.calendarUsing());
+            }, `q_${idx}`));
+          const qResp = await sendBatch(this.c.transport, queryCalls, this.calendarUsing());
           chunk.forEach((calId, idx) => {
             const match = qResp.methodResponses?.find((r) => r[2] === `q_${idx}`);
             // A failed query leaves this calendar out, so it stays visible.
@@ -272,13 +267,15 @@ export class CalendarSteps {
         const allIds = Array.from(new Set(Array.from(pageIds.values()).flat()));
         const objectMap = new Map<string, ScannedCalendarObject>();
         for (let i = 0; i < allIds.length; i += maxGet) {
-          const getResp = await this.c.transport.request([
-            ["CalendarEvent/get", { accountId, ids: allIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {}) }, "0"]
-          ], this.calendarUsing());
-          const scanned = resultOf(answerAt(getResp), "CalendarEvent/get");
+          const scanned = await invoke(this.c.transport,
+            call("CalendarEvent/get", {
+              accountId, ids: allIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {})
+            }),
+            { onError: 'empty', empty: undefined }, this.calendarUsing(),
+          );
           if (!scanned) return new Set(); // fail open
-          for (const obj of (scanned.list || []) as ScannedCalendarObject[]) {
-            if (obj.id) objectMap.set(obj.id as string, obj);
+          for (const obj of scanned.list || []) {
+            if (obj.id) objectMap.set(obj.id, obj);
           }
         }
 
@@ -392,49 +389,39 @@ export class CalendarSteps {
       if (created) return created;
     }
 
-    const response = await this.c.transport.request([
-      ["Calendar/set", {
+    const result = await invoke(this.c.transport,
+      call("Calendar/set", {
         accountId,
         create: {
           "new-calendar": calendar
         }
-      }, "0"]
-    ], this.calendarUsing());
-
-    const result = resultOf(answerAt(response), "Calendar/set");
-    if (result) {
-
-      if (result.notCreated?.["new-calendar"]) {
-        const error = result.notCreated["new-calendar"];
-        throw new Error(error.description || "Failed to create calendar");
-      }
-
-      const createdId = result.created?.["new-calendar"]?.id;
-      if (createdId) {
-        const created = await this.getCalendarById(accountId, createdId);
-        if (created) return created;
-      }
+      }),
+      { onError: 'throw', message: "Failed to create calendar" }, this.calendarUsing(),
+    );
+    if (result.notCreated?.["new-calendar"]) {
+      const error = result.notCreated["new-calendar"];
+      throw new Error(error.description || "Failed to create calendar");
     }
 
+    const createdId = result.created?.["new-calendar"]?.id;
+    if (createdId) {
+      const created = await this.getCalendarById(accountId, createdId);
+      if (created) return created;
+    }
     throw new Error("Failed to create calendar");
   }
   private async getCalendarById(accountId: string, calendarId: string): Promise<Calendar | null> {
-    const response = await this.c.transport.request([
-      ["Calendar/get", { accountId, ids: [calendarId], properties: CALENDAR_PROPERTIES }, "0"]
-    ], this.calendarUsing());
-    const calendarResult = resultOf(answerAt(response), "Calendar/get");
-    if (calendarResult) {
-      const list = calendarResult.list || [];
-      if (list[0]) return list[0] as Calendar;
-    }
-    return null;
+    const calendarResult = await invoke(this.c.transport,
+      call("Calendar/get", { accountId, ids: [calendarId], properties: CALENDAR_PROPERTIES }),
+      { onError: 'empty', empty: undefined }, this.calendarUsing(),
+    );
+    return calendarResult?.list?.[0] ?? null;
   }
   private async listAccountCalendars(accountId: string, properties: readonly string[]): Promise<Calendar[]> {
-    const response = await this.c.transport.request([
-      ["Calendar/get", { accountId, ids: null, properties }, "0"]
-    ], this.calendarUsing());
-    const calendarResult = resultOf(answerAt(response), "Calendar/get");
-    if (!calendarResult) throw new Error("Failed to list calendars");
+    const calendarResult = await invoke(this.c.transport,
+      call("Calendar/get", { accountId, ids: null, properties }),
+      { onError: 'throw', message: "Failed to list calendars" }, this.calendarUsing(),
+    );
     return (calendarResult.list || []) as Calendar[];
   }
   /**
@@ -509,26 +496,19 @@ export class CalendarSteps {
       }
     }
 
-    const response = await this.c.transport.request([
-      ["Calendar/set", {
+    const result = await invoke(this.c.transport,
+      call("Calendar/set", {
         accountId,
         update: {
           [calendarId]: cleanUpdates
         }
-      }, "0"]
-    ], this.calendarUsing());
-
-    const result = resultOf(answerAt(response), "Calendar/set");
-    if (result) {
-
-      if (result.notUpdated?.[calendarId]) {
-        const error = result.notUpdated[calendarId];
-        throw new Error(error.description || "Failed to update calendar");
-      }
-      return;
+      }),
+      { onError: 'throw', message: "Failed to update calendar" }, this.calendarUsing(),
+    );
+    if (result.notUpdated?.[calendarId]) {
+      const error = result.notUpdated[calendarId];
+      throw new Error(error.description || "Failed to update calendar");
     }
-
-    throw new Error("Failed to update calendar");
   }
   /**
    * Mark a calendar as the account default. `isDefault` is read-only in
@@ -542,25 +522,18 @@ export class CalendarSteps {
   async deleteCalendar(calendarId: string, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
 
-    const response = await this.c.transport.request([
-      ["Calendar/set", {
+    const result = await invoke(this.c.transport,
+      call("Calendar/set", {
         accountId,
         destroy: [calendarId],
         onDestroyRemoveEvents: true
-      }, "0"]
-    ], this.calendarUsing());
-
-    const result = resultOf(answerAt(response), "Calendar/set");
-    if (result) {
-
-      if (result.notDestroyed?.[calendarId]) {
-        const error = result.notDestroyed[calendarId];
-        throw new Error(error.description || "Failed to delete calendar");
-      }
-      return;
+      }),
+      { onError: 'throw', message: "Failed to delete calendar" }, this.calendarUsing(),
+    );
+    if (result.notDestroyed?.[calendarId]) {
+      const error = result.notDestroyed[calendarId];
+      throw new Error(error.description || "Failed to delete calendar");
     }
-
-    throw new Error("Failed to delete calendar");
   }
   /**
    * Every event of the account (or of `calendarIds`), with only the
@@ -588,10 +561,11 @@ export class CalendarSteps {
         queryArgs.filter = buildInCalendarFilter(calendarIds);
       }
 
-      const queryResponse = await this.c.transport.request([
-        ["CalendarEvent/query", queryArgs, "0"],
-      ], this.calendarUsing());
-      const pageIds: string[] = methodResult(queryResponse, "0", "CalendarEvent/query").ids || [];
+      const query = await invoke(this.c.transport,
+        call("CalendarEvent/query", queryArgs),
+        { onError: 'fail', what: 'CalendarEvent/query' }, this.calendarUsing(),
+      );
+      const pageIds: string[] = query.ids || [];
       ids.push(...pageIds);
       if (pageIds.length < QUERY_PAGE) break;
       position += pageIds.length;
@@ -621,11 +595,11 @@ export class CalendarSteps {
     const objects: Record<string, unknown>[] = [];
     for (const batch of batched(ids, this.c.api.getMaxObjectsInGet())) {
       const args = { accountId, ids: batch, ...(timeZone ? { timeZone } : {}) };
-      const calls: JmapMethodCall[] = [["CalendarEvent/get", { ...args, properties: [...properties] }, "0"]];
+      const calls: Call[] = [call("CalendarEvent/get", { ...args, properties: [...properties] })];
       if (withOverrides) {
-        calls.push(["CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, "1"]);
+        calls.push(call("CalendarEvent/get", { ...args, properties: [...OVERRIDE_PROPERTIES] }, "1"));
       }
-      const response = await this.c.transport.request(calls, this.calendarUsing());
+      const response = await sendBatch(this.c.transport, calls, this.calendarUsing());
       const list = (methodResult(response, "0", "CalendarEvent/get").list || []) as Record<string, unknown>[];
       if (withOverrides) {
         const overrides = new Map<unknown, unknown>();
@@ -676,14 +650,14 @@ export class CalendarSteps {
     if (!this.syntheticCalendarIdSupport) {
       const accountId = this.c.api.getCalendarsAccountId();
       this.rememberSyntheticIdProbe(
-        this.c.transport.request([this.syntheticIdProbeCall(accountId)], this.calendarUsing()),
+        sendBatch(this.c.transport, [this.syntheticIdProbeCall(accountId)], this.calendarUsing()),
       );
     }
     return this.syntheticCalendarIdSupport!;
   }
   private static readonly SYNTHETIC_ID_PROBE_CALL_ID = 'synthetic-id-probe';
-  private syntheticIdProbeCall(accountId: string): JmapMethodCall {
-    return ["CalendarEvent/set", { accountId, update: { [SYNTHETIC_ID_PROBE]: {} } }, CalendarSteps.SYNTHETIC_ID_PROBE_CALL_ID];
+  private syntheticIdProbeCall(accountId: string): Call {
+    return call("CalendarEvent/set", { accountId, update: { [SYNTHETIC_ID_PROBE]: {} } }, CalendarSteps.SYNTHETIC_ID_PROBE_CALL_ID);
   }
   /** Derive (and cache) the probe verdict from a response that carried the probe call. */
   private rememberSyntheticIdProbe(pending: Promise<JmapResponse>): void {
@@ -708,8 +682,8 @@ export class CalendarSteps {
   private refusedTimeZones = new Set<string>();
   private static readonly TIME_ZONE_PROBE_CALL_ID = 'time-zone-probe';
   /** A get of no events, which the server only answers if it knows `timeZone`. */
-  private timeZoneProbeCall(accountId: string, timeZone: string): JmapMethodCall {
-    return ["CalendarEvent/get", { accountId, ids: [], properties: ["id"], timeZone }, CalendarSteps.TIME_ZONE_PROBE_CALL_ID];
+  private timeZoneProbeCall(accountId: string, timeZone: string): Call {
+    return call("CalendarEvent/get", { accountId, ids: [], properties: ["id"], timeZone }, CalendarSteps.TIME_ZONE_PROBE_CALL_ID);
   }
   /** Derive the verdict on `timeZone` from a response that carried its probe. */
   private rememberTimeZoneProbe(timeZone: string, pending: Promise<JmapResponse>): void {
@@ -916,10 +890,11 @@ export class CalendarSteps {
     const maxIds = limit || 20000;
     const ids: string[] = [];
     for (let position = 0; ids.length < maxIds;) {
-      const response = await this.c.transport.request([
-        ["CalendarEvent/query", { ...queryArgs, limit: pageSize, position }, "0"],
-      ], this.calendarUsing());
-      const page: string[] = methodResult(response, "0", "CalendarEvent/query").ids || [];
+      const query = await invoke(this.c.transport,
+        call("CalendarEvent/query", { ...queryArgs, limit: pageSize, position }),
+        { onError: 'fail', what: 'CalendarEvent/query' }, this.calendarUsing(),
+      );
+      const page: string[] = query.ids || [];
       ids.push(...page);
       if (limit || page.length < pageSize) break;
       position += page.length;
@@ -1002,12 +977,12 @@ export class CalendarSteps {
       for (const chunk of batch) if (chunk.position === 0) chunksSent.add(chunk);
       if (chunksSent.size > MAX_EXPANDED_CHUNKS) return null;
       const size = limit ? limit - ids.size : pageSize;
-      const response = await this.c.transport.request(batch.map((chunk, i): JmapMethodCall => ["CalendarEvent/query", {
+      const response = await sendBatch(this.c.transport, batch.map((chunk, i): Call => call("CalendarEvent/query", {
         ...expandedArgs,
         filter: range.withBounds(localDateTimeOf(chunk.start), localDateTimeOf(chunk.end)),
         position: chunk.position,
         limit: size,
-      }, String(i)]), this.calendarUsing());
+      }, String(i))), this.calendarUsing());
 
       // The halves of a refused chunk, and the next page of a full one, go
       // to the front of the queue. With a limit, a chunk that needs another
@@ -1107,8 +1082,8 @@ export class CalendarSteps {
       setArgs.sendSchedulingMessages = sendSchedulingMessages;
     }
 
-    const response = await this.c.transport.request([
-      ["CalendarEvent/set", setArgs, "0"]
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", setArgs)
     ], this.calendarUsing());
 
     debug.log('calendar', 'CalendarEvent/create raw set response', answerAt(response)?.[1] || null);
@@ -1202,8 +1177,8 @@ export class CalendarSteps {
       // synchronously during CalendarEvent/set, which is both wrong (importing a
       // calendar should not spam invites) and can block the request indefinitely,
       // leaving the import spinner spinning forever (#411).
-      const response = await this.c.transport.request([
-        ["CalendarEvent/set", { accountId, sendSchedulingMessages, create: createMap }, "0"]
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/set", { accountId, sendSchedulingMessages, create: createMap })
       ], this.calendarUsing());
 
       // A method-level error (unknown calendar, missing capability, …) is
@@ -1287,8 +1262,8 @@ export class CalendarSteps {
       replyTo: (cleanUpdates as Record<string, unknown>).replyTo || null,
     });
 
-    const response = await this.c.transport.request([
-      ["CalendarEvent/set", setArgs, "0"]
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", setArgs)
     ], this.calendarUsing());
 
     const methodError = methodErrorOf(answerAt(response));
@@ -1320,14 +1295,13 @@ export class CalendarSteps {
     throw new Error("Failed to update calendar event");
   }
   async parseCalendarEvents(accountId: string, blobId: string): Promise<Partial<CalendarEvent>[]> {
-    const response = await this.c.transport.request([
-      ["CalendarEvent/parse", {
+    const result = await invoke(this.c.transport,
+      call("CalendarEvent/parse", {
         accountId,
         blobIds: [blobId],
-      }, "0"]
-    ], this.calendarUsing());
-
-    const result = resultOf(answerAt(response), "CalendarEvent/parse");
+      }),
+      { onError: 'empty', empty: undefined }, this.calendarUsing(),
+    );
     if (result) {
       debug.log('calendar', '[CalendarEvent/parse] raw result:', result);
 
@@ -1363,8 +1337,8 @@ export class CalendarSteps {
 
     debug.log('calendar', 'CalendarEvent/set destroy request', { eventId, accountId, sendSchedulingMessages });
 
-    const response = await this.c.transport.request([
-      ["CalendarEvent/set", setArgs, "0"]
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", setArgs)
     ], this.calendarUsing());
 
     const methodError = methodErrorOf(answerAt(response));
@@ -1414,8 +1388,8 @@ export class CalendarSteps {
     const notDestroyed: Record<string, CalendarSetError> = {};
 
     for (const batch of batched(eventIds, this.c.api.getMaxObjectsInSet())) {
-      const response = await this.c.transport.request([
-        ["CalendarEvent/set", { accountId, destroy: batch }, "0"]
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/set", { accountId, destroy: batch })
       ], this.calendarUsing());
 
       this.throwOnCalendarSetError(response, 'delete calendar events');
@@ -1585,10 +1559,11 @@ export class CalendarSteps {
       if (calendarIds && calendarIds.length > 0) {
         queryArgs.filter = buildInCalendarFilter(calendarIds);
       }
-      const response = await this.c.transport.request([
-        ["CalendarEvent/query", queryArgs, "0"],
-      ], this.calendarUsing());
-      const pageIds: string[] = methodResult(response, "0", "CalendarEvent/query").ids || [];
+      const query = await invoke(this.c.transport,
+        call("CalendarEvent/query", queryArgs),
+        { onError: 'fail', what: 'CalendarEvent/query' }, this.calendarUsing(),
+      );
+      const pageIds: string[] = query.ids || [];
       ids.push(...pageIds);
       if (pageIds.length < QUERY_PAGE) break;
       position += pageIds.length;
@@ -1621,12 +1596,12 @@ export class CalendarSteps {
     debug.log('tasks', 'CalendarTask/create accountId', accountId);
     debug.log('tasks', 'CalendarTask/create outgoing payload', cleanTask);
 
-    const response = await this.c.transport.request([
-      ["CalendarEvent/set", {
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", {
         accountId,
         sendSchedulingMessages: false,
         create: { "new-task": cleanTask },
-      }, "0"]
+      })
     ], this.calendarUsing());
 
     let result: JmapResult;
@@ -1713,14 +1688,15 @@ export class CalendarSteps {
     destAccountId: string,
     patch: Partial<CalendarTask>,
   ): Promise<string> {
-    const response = await this.c.transport.request([
-      ["CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"]
-    ], this.calendarUsing());
-    const original = resultOf(answerAt(response), "CalendarEvent/get")?.list?.[0];
+    const sourceEvents = await invoke(this.c.transport,
+      call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }),
+      { onError: 'empty', empty: undefined }, this.calendarUsing(),
+    );
+    const original = sourceEvents?.list?.[0];
     if (!original) throw new Error("Task not found");
 
     // Drop what the server sets itself; keep the uid so it stays the same task.
-    const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original as Record<string, unknown>;
+    const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original as unknown as Record<string, unknown>;
     // The patch may name members by path ("alerts/<id>/acknowledged").
     const task = applyPatchObject(rest, patch) as Partial<CalendarTask>;
 

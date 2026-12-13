@@ -7,6 +7,7 @@
  * in as hooks (JmapCoreHooks): how to reach the server from a desktop shell,
  * error reporting, offline answers, and a gate in front of requests.
  */
+import { call, sendBatch } from './batch';
 import { BlobTransfers } from './blobs';
 import type { JmapTransport } from './transport';
 import { answerAt, resultOf } from './calls';
@@ -276,8 +277,8 @@ export class JmapCore extends PushConnection {
     }
 
     const now = Date.now();
-    const response = await this.request([
-      ["Core/echo", { ping: "pong" }, "0"]
+    const response = await sendBatch(this.transport, [
+      call("Core/echo", { ping: "pong" })
     ]);
 
     if (!resultOf(answerAt(response), "Core/echo")) {
@@ -440,7 +441,7 @@ export class JmapCore extends PushConnection {
     if (this.tokenRunOut()) await this.renewExpiredToken();
     if (this.hooks.credentials !== 'omit' || this.authMode !== 'bearer' || !this.onTokenRefresh) return;
     if (Date.now() - this.authAcceptedAt < JmapCore.AUTH_ACCEPTED_FRESH_MS) return;
-    await this.request([['Core/echo', {}, '0']]);
+    await sendBatch(this.transport, [call('Core/echo', {})]);
   }
 
   getBlobDownloadUrl(...args: Parameters<BlobTransfers['getBlobDownloadUrl']>) {

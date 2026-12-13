@@ -3,13 +3,12 @@
  * and replies for calendar events, imported into Sent and submitted with an
  * explicit envelope.
  */
+import { invoke, sendBatch, call } from "./core/batch";
 import type { Mailbox, CalendarEvent } from "./types";
 import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
-import { type JmapMethodCall } from "./core/protocol";
-import { answerAt, resultOf } from "./core/calls";
 import { generateMessageId, SendUnconfirmedError, sendMethodErrors } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { icsDateLine, imipCalendar } from "./imip";
@@ -97,10 +96,10 @@ export class ImipSteps {
   }
   /** The identity with the address `email`, else the first one, else the account id. */
   private async imipIdentityId(email: string): Promise<string> {
-    const identityResponse = await this.c.transport.request([
-      ["Identity/get", { accountId: this.c.accountId }, "0"]
-    ]);
-    const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
+    const identityResult = await invoke(this.c.transport,
+      call("Identity/get", { accountId: this.c.accountId }),
+      { onError: 'empty', empty: undefined },
+    );
     if (!identityResult) return this.c.accountId;
     const identities = (identityResult.list || []) as { id: string; email: string }[];
     const match = identities.find((id) => id.email === email);
@@ -149,12 +148,12 @@ export class ImipSteps {
       },
     };
 
-    const methodCalls: JmapMethodCall[] = [
-      ["Email/set", {
+    const methodCalls = [
+      call("Email/set", {
         accountId: this.c.accountId,
         create: { [message.emailId]: emailCreate },
-      }, "0"],
-      ["EmailSubmission/set", {
+      }),
+      call("EmailSubmission/set", {
         accountId: this.c.api.submissionAccountFor(),
         create: { "sub-1": { emailId: `#${message.emailId}`, identityId: message.identityId } },
         onSuccessUpdateEmail: {
@@ -163,13 +162,13 @@ export class ImipSteps {
             [keywordPointer(KEYWORD_DRAFT)]: null,
           },
         },
-      }, "1"],
+      }, "1"),
     ];
 
     debug.log('calendar', '[iMIP] Sending JMAP request with', methodCalls.length, 'method calls');
     debug.log('calendar', '[iMIP] Email create payload:', JSON.stringify(emailCreate, null, 2));
 
-    const response = await this.c.transport.request(methodCalls);
+    const response = await sendBatch(this.c.transport, methodCalls);
 
     debug.log('calendar', '[iMIP] JMAP response:', JSON.stringify(response.methodResponses, null, 2));
 
@@ -179,7 +178,8 @@ export class ImipSteps {
       throw new Error(failure.description || `iMIP ${message.kind} failed: ${failure.type}`);
     }
 
-    for (const [, result] of response.methodResponses ?? []) {
+    for (const [name, result] of response.methodResponses ?? []) {
+      if (name === 'error') continue;
       const firstError = Object.values(result.notCreated ?? {})[0] as { description?: string; type?: string } | undefined;
       if (firstError) {
         debug.error('[iMIP] create error:', JSON.stringify(result.notCreated, null, 2));

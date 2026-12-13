@@ -3,9 +3,10 @@
  * what a send request's answer says, the errors a send ends in, and which
  * submission records may go.
  */
+import { call, type Call } from "./core/batch";
 import { answerFor } from './core/calls';
 import type { JmapErrorInfo } from './core/errors';
-import type { JmapMethodCall, JmapResponse } from './core/protocol';
+import type { JmapResponse } from './core/protocol';
 import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
@@ -134,12 +135,12 @@ const DELIVERY_STATUS_CALL_ID = 'deliveryStatus';
  * A creation-id reference (RFC 8620 §5.3), not a `#ids` result reference:
  * Stalwart does not evaluate result references into /set responses.
  */
-export function deliveryStatusCall(accountId: string, creationId: string): JmapMethodCall {
-  return ['EmailSubmission/get', {
+export function deliveryStatusCall(accountId: string, creationId: string): Call {
+  return call('EmailSubmission/get', {
     accountId,
     ids: [`#${creationId}`],
     properties: ['deliveryStatus'],
-  }, DELIVERY_STATUS_CALL_ID];
+  }, DELIVERY_STATUS_CALL_ID);
 }
 
 /**
@@ -208,8 +209,8 @@ export function submissionCreateError(response: JmapResponse, creationId: string
     ?.find(([name]) => name === 'EmailSubmission/set')?.[1]?.notCreated?.[creationId];
 }
 
-export function submissionDestroyCall(ids: string[], accountId: string, callId: string): JmapMethodCall {
-  return ['EmailSubmission/set', { accountId, destroy: ids }, callId];
+export function submissionDestroyCall(ids: string[], accountId: string, callId: string): Call {
+  return call('EmailSubmission/set', { accountId, destroy: ids }, callId);
 }
 
 /**

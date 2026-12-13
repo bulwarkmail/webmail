@@ -3,6 +3,7 @@
  * offline mode holds on the device, and search snippets fetched after the
  * rows.
  */
+import { invoke, call, sendBatch, type Call } from "./core/batch";
 import type { Email } from "./types";
 import type { SearchEmailsResult, SearchRequestOptions } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
@@ -10,8 +11,8 @@ import { textConditions, textFilter } from "./search-utils";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
-import { type JmapMethodCall, type JmapResponse } from "./core/protocol";
-import { answerAt, assertQuerySucceeded, methodErrorMessage } from "./core/calls";
+import { type JmapResponse } from "./core/protocol";
+import { answerAt, assertQuerySucceeded } from "./core/calls";
 import { getOfflineHooks } from "./offline-hooks";
 import { EMAIL_LIST_PROPERTIES, applyListAuthenticationResults, computeHasMore, namespaceMailboxIds } from "./email-list";
 
@@ -65,7 +66,7 @@ export class MailSearchSteps {
       localSnippets: async (ids) => {
         if (!filterHasSnippetTerms(filter)) return null;
         const answer = await searchLocal.call(hooks, this.c.api, [
-          ["SearchSnippet/get", { accountId: targetAccountId, filter: snippetFilterFor(filter), emailIds: ids }, "snippets"],
+          call("SearchSnippet/get", { accountId: targetAccountId, filter: snippetFilterFor(filter), emailIds: ids }, "snippets"),
         ]);
         return answer ? this.searchSnippetsFrom(answer as JmapResponse) ?? null : null;
       },
@@ -78,15 +79,14 @@ export class MailSearchSteps {
    * before the ids get their shared-account namespace, since it has bare ones.
    */
   private async currentSearchRows(rows: Email[], filter: Record<string, unknown>, accountId: string | undefined): Promise<Email[]> {
-    const response = await this.c.transport.request([
-      ["Email/get", {
+    const result = await invoke(this.c.transport,
+      call("Email/get", {
         accountId: accountId || this.c.accountId,
         ids: rows.map((row) => row.id),
         properties: [...EMAIL_LIST_PROPERTIES],
-      }, "0"],
-    ]);
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/get" || !result) throw new Error(methodErrorMessage(response, 'Failed to get emails'));
+      }),
+      { onError: 'throw', message: "Failed to get emails", serverReason: true },
+    );
     const list = applyListAuthenticationResults((result.list || []) as Email[])
       .filter((email) => mailboxesFitFilter(filter, email.mailboxIds));
     if (accountId && accountId !== this.c.accountId) namespaceMailboxIds(list, accountId);
@@ -98,24 +98,24 @@ export class MailSearchSteps {
     limit: number,
     position: number,
     deferSnippets: boolean | undefined,
-  ): JmapMethodCall[] {
+  ): Call[] {
     // Searching all folders with no criteria yields an empty FilterCondition,
     // which servers reject; omit the key entirely to mean "no filter".
     const hasFilter = Object.keys(filter).length > 0;
     return [
-      ["Email/query", {
+      call("Email/query", {
         accountId: targetAccountId,
         ...(hasFilter ? { filter } : {}),
         sort: [{ property: "receivedAt", isAscending: false }],
         limit,
         position,
         calculateTotal: true,
-      }, "0"],
-      ["Email/get", {
+      }),
+      call("Email/get", {
         accountId: targetAccountId,
         "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
         properties: [...EMAIL_LIST_PROPERTIES],
-      }, "1"],
+      }, "1"),
       ...(deferSnippets ? [] : [this.searchSnippetCall(targetAccountId, hasFilter ? filter : undefined)]),
     ];
   }
@@ -151,7 +151,7 @@ export class MailSearchSteps {
     try {
       const targetAccountId = accountId || this.c.accountId;
       const hasFilter = Object.keys(filter).length > 0;
-      const response = await this.c.transport.request(this.searchCalls(targetAccountId, filter, limit, position, options.deferSnippets));
+      const response = await sendBatch(this.c.transport, this.searchCalls(targetAccountId, filter, limit, position, options.deferSnippets));
       const result = this.searchResultFrom(response, accountId, limit, position);
       return { ...result, ...this.deferredSnippets(options, targetAccountId, hasFilter ? filter : undefined, result.emails) };
     } catch (error) {
@@ -167,15 +167,15 @@ export class MailSearchSteps {
    * ids straight from the Email/query result, so it costs no extra round
    * trip; a failure of this call alone leaves the results without snippets.
    */
-  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): JmapMethodCall {
+  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): Call {
     if (!filter || !filterHasSnippetTerms(filter)) {
-      return ["Core/echo", {}, "snippets"];
+      return call("Core/echo", {}, "snippets");
     }
-    return ["SearchSnippet/get", {
+    return call("SearchSnippet/get", {
       accountId,
       filter: snippetFilterFor(filter),
       "#emailIds": { resultOf: "0", name: "Email/query", path: "/ids" },
-    }, "snippets"];
+    }, "snippets");
   }
   /**
    * With `deferSnippets`, the snippets of a result page as a request of their
@@ -193,12 +193,12 @@ export class MailSearchSteps {
     emails: Email[],
   ): Pick<SearchEmailsResult, 'snippets'> {
     if (!options.deferSnippets || emails.length === 0 || !filter || !filterHasSnippetTerms(filter)) return {};
-    const snippets = this.c.transport.request([
-      ["SearchSnippet/get", {
+    const snippets = sendBatch(this.c.transport, [
+      call("SearchSnippet/get", {
         accountId,
         filter: snippetFilterFor(filter),
         emailIds: emails.map((email) => email.id),
-      }, "snippets"],
+      }, "snippets"),
     ]).then((response) => this.searchSnippetsFrom(response)).catch((error) => {
       debug.warn("jmap", "SearchSnippet/get failed:", error);
       return undefined;

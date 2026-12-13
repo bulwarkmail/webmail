@@ -6,7 +6,8 @@
  * same `shareWith/<principalId>` patch.
  */
 
-import type { JmapMethodCall, JmapMethodResponse } from './core/protocol';
+import { call, type Call, type SetMethod } from "./core/batch";
+import type { JmapMethodResponse } from './core/protocol';
 import { batched } from './core/request-limits';
 import type { AnyRights, ShareKind } from './share-rights';
 
@@ -42,7 +43,7 @@ export interface ShareChangeResult {
   error?: string;
 }
 
-export const SET_METHOD: Record<ShareKind, string> = {
+export const SET_METHOD: Record<ShareKind, SetMethod> = {
   mailbox: 'Mailbox/set',
   calendar: 'Calendar/set',
   addressBook: 'AddressBook/set',
@@ -50,7 +51,7 @@ export const SET_METHOD: Record<ShareKind, string> = {
 };
 
 export interface ShareSetCalls {
-  calls: JmapMethodCall[];
+  calls: Call[];
   /** The changes each call carries, by call id. */
   changesByCall: Map<string, ShareChange[]>;
 }
@@ -72,7 +73,7 @@ export function buildShareSetCalls(
     else groups.set(key, [change]);
   }
 
-  const calls: JmapMethodCall[] = [];
+  const calls: Call[] = [];
   const changesByCall = new Map<string, ShareChange[]>();
   for (const group of groups.values()) {
     const { kind, accountId } = group[0];
@@ -87,7 +88,7 @@ export function buildShareSetCalls(
         (update[change.id] ??= {})[`shareWith/${change.principalId}`] = rights;
       }
       const callId = `s${calls.length}`;
-      calls.push([SET_METHOD[kind], { accountId, update }, callId]);
+      calls.push(call(SET_METHOD[kind], { accountId, update }, callId));
       changesByCall.set(callId, batchChanges);
     }
   }
@@ -103,7 +104,7 @@ function describe(error: unknown): string | undefined {
 
 /** A result for every change of `calls`, from the responses to them. */
 export function readShareSetResults(
-  calls: JmapMethodCall[],
+  calls: Call[],
   changesByCall: Map<string, ShareChange[]>,
   responses: JmapMethodResponse[] | undefined,
 ): ShareChangeResult[] {
@@ -133,7 +134,7 @@ export function readShareSetResults(
 }
 
 /** Every change of `calls` failed with one error (the request didn't go through). */
-export function failAll(calls: JmapMethodCall[], changesByCall: Map<string, ShareChange[]>, error: unknown): ShareChangeResult[] {
+export function failAll(calls: Call[], changesByCall: Map<string, ShareChange[]>, error: unknown): ShareChangeResult[] {
   const message = error instanceof Error ? error.message : describe(error);
   return calls.flatMap(([, , callId]) => (changesByCall.get(callId) ?? []).map((change) => ({ change, ok: false, error: message })));
 }

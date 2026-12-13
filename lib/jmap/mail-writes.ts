@@ -3,6 +3,7 @@
  * by the account's archive settings, emptying and moving a folder's
  * contents, spam, and importing a raw message.
  */
+import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { IncompleteDeleteError } from "./delete-error";
 import { ArchiveEmailsError } from "./archive-error";
 import type { Mailbox } from "./types";
@@ -11,7 +12,7 @@ import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./p
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
-import { type JmapMethodCall, type JmapResponse } from "./core/protocol";
+import { type JmapResponse } from "./core/protocol";
 import { answerAt, answerFor, assertSetSucceeded, expectResult, methodErrorOf, resultOf, type QueryResult, type GetResult } from "./core/calls";
 
 export class MessageWriteSteps {
@@ -253,11 +254,11 @@ export class MessageWriteSteps {
 
     if (mode === 'single') {
       for (const batch of batched(emails, this.c.api.getMaxObjectsInSet())) {
-        const response = await this.c.transport.request([
-          ['Email/set', {
+        const response = await sendBatch(this.c.transport, [
+          call('Email/set', {
             accountId: targetAccountId,
             update: Object.fromEntries(batch.map(e => [e.id, { mailboxIds: { [archiveMailboxId]: true } }])),
-          }, '0'],
+          }),
         ]);
         this.confirmArchivedEmails(answerAt(response), batch.map(e => e.id), updatedIds);
       }
@@ -341,14 +342,14 @@ export class MessageWriteSteps {
           return [emailId, resolved ? { mailboxIds: { [resolved]: true } as Record<string, true> } : patch];
         });
 
-      const methodCalls: JmapMethodCall[] = [];
+      const methodCalls: Call[] = [];
       const withCreates = hasCreates && i === 0;
       if (withCreates) {
-        methodCalls.push(['Mailbox/set', { accountId: targetAccountId, create: createEntries }, '0']);
+        methodCalls.push(call('Mailbox/set', { accountId: targetAccountId, create: createEntries }));
       }
-      methodCalls.push(['Email/set', { accountId: targetAccountId, update: Object.fromEntries(batch) }, String(methodCalls.length)]);
+      methodCalls.push(call('Email/set', { accountId: targetAccountId, update: Object.fromEntries(batch) }, String(methodCalls.length)));
 
-      const response = await this.c.transport.request(methodCalls);
+      const response = await sendBatch(this.c.transport, methodCalls);
 
       let emailError: unknown;
       try {
@@ -449,16 +450,16 @@ export class MessageWriteSteps {
     try {
       while (true) {
         unknownIds = [];
-        const response = await this.c.transport.request([
-          ["Email/query", {
+        const response = await sendBatch(this.c.transport, [
+          call("Email/query", {
             accountId: targetAccountId,
             filter: { inMailbox: mailboxId },
             limit: batchSize,
-          }, "0"],
-          ["Email/set", {
+          }),
+          call("Email/set", {
             accountId: targetAccountId,
             "#destroy": { resultOf: "0", name: "Email/query", path: "/ids" },
-          }, "1"],
+          }, "1"),
         ]);
 
         const [queryName, query] = answerFor(response, "0") ?? [];
@@ -522,14 +523,14 @@ export class MessageWriteSteps {
     // refused message doesn't keep the rest of the folder.
     try {
       while (true) {
-        const queryResponse = await this.c.transport.request([
-          ["Email/query", {
+        const query = await invoke(this.c.transport,
+          call("Email/query", {
             accountId: targetAccountId,
             filter: { inMailbox: fromMailboxId },
             limit: batchSize,
-          }, "0"],
-        ]);
-        const query = expectResult<QueryResult>(queryResponse, 'Email/query', { onError: 'fail', what: 'Email/query' });
+          }),
+          { onError: 'fail', what: 'Email/query' },
+        );
         const ids = query.ids || [];
         if (ids.length === 0) break;
 
@@ -581,8 +582,8 @@ export class MessageWriteSteps {
     let hasMore = true;
 
     while (hasMore) {
-      const queryResponse = await this.c.transport.request([
-        ["Email/query", {
+      const query = await invoke(this.c.transport,
+        call("Email/query", {
           accountId: targetAccountId,
           filter: {
             operator: "AND",
@@ -592,10 +593,9 @@ export class MessageWriteSteps {
             ],
           },
           limit: pageSize,
-        }, "0"],
-      ]);
-
-      const query = expectResult<QueryResult>(queryResponse, 'Email/query', { onError: 'fail', what: 'Email/query' });
+        }),
+        { onError: 'fail', what: 'Email/query' },
+      );
       const ids = query.ids || [];
       if (ids.length === 0) break;
 
@@ -623,18 +623,18 @@ export class MessageWriteSteps {
     let position = 0;
 
     while (hasMore) {
-      const response = await this.c.transport.request([
-        ["Email/query", {
+      const response = await sendBatch(this.c.transport, [
+        call("Email/query", {
           accountId: targetAccountId,
           filter: { notKeyword: KEYWORD_SEEN },
           limit: pageSize,
           position,
-        }, "0"],
-        ["Email/get", {
+        }),
+        call("Email/get", {
           accountId: targetAccountId,
           "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
           properties: ["id", "mailboxIds"],
-        }, "1"],
+        }, "1"),
       ]);
 
       const query = expectResult<QueryResult>(response, 'Email/query', { onError: 'fail', what: 'Email/query' });
@@ -740,13 +740,13 @@ export class MessageWriteSteps {
   ): Promise<string | null> {
     const targetAccountId = accountId || this.c.accountId;
     const creationId = `imp-${Date.now()}`;
-    const response = await this.c.transport.request([
-      ["Email/import", {
+    const response = await sendBatch(this.c.transport, [
+      call("Email/import", {
         accountId: targetAccountId,
         emails: {
           [creationId]: { blobId, mailboxIds, keywords: keywords || { [KEYWORD_SEEN]: true } },
         },
-      }, "0"],
+      }),
     ]);
     const res = answerAt(response);
     if (res?.[0] !== "Email/import") {
