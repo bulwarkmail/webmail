@@ -8,7 +8,7 @@ import { useIdentityStore } from '@/stores/identity-store';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { clearAllHooks, emailHooks } from '../plugin-hooks';
 import { beginComposeTakeover, endComposeTakeover, resetComposeTakeovers } from '../outgoing/compose-takeover';
-import { resetUnconfirmedRawSends } from '../outgoing/unconfirmed-raw-sends';
+import { noteUnconfirmedRawSend, reconcileRawSend, resetUnconfirmedRawSends } from '../outgoing/unconfirmed-raw-sends';
 
 // A crypto plugin's raw send that completes a send of the composer goes out
 // with the Reply-To, read receipt request and priority the composer's own
@@ -232,6 +232,53 @@ describe('a second raw send of a message whose first one is unconfirmed', () => 
     found = [{ id: 'e1', messageId: ['m1@example.com'], mailboxIds: { 'mb-sent': true }, keywords: {} }];
     vi.setSystemTime(Date.now() + 31_000);
     expect(await sendRaw()).toMatchObject({ name: 'SendUnconfirmedError' });
+    expect(await sendRaw()).toMatchObject({ name: 'SendUnconfirmedError' });
     expect(sendRawEmail).toHaveBeenCalledTimes(1);
+  });
+
+  // Refused for good, the plugin could never send the message again in this
+  // tab although the error says "check Sent before sending again".
+  it('is refused once more and then goes when the first left only a copy in Drafts', async () => {
+    await sendRaw();
+    found = [{ id: 'e1', messageId: ['m1@example.com'], mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } }];
+    vi.setSystemTime(Date.now() + 31_000);
+    expect(await sendRaw()).toMatchObject({ name: 'SendUnconfirmedError' });
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    expect(await sendRaw()).toEqual({ scheduled: false });
+    expect(sendRawEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets a send that keeps no copy go after one more refusal', async () => {
+    const client = useAuthStore.getState().client!;
+    noteUnconfirmedRawSend('acct-1', 'm1@example.com');
+    vi.setSystemTime(Date.now() + 31_000);
+    await expect(reconcileRawSend(client, 'acct-1', 'm1@example.com', false)).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
+    await expect(reconcileRawSend(client, 'acct-1', 'm1@example.com', false)).resolves.toBeUndefined();
+  });
+
+  it('keeps refusing while the lookup itself fails', async () => {
+    const client = useAuthStore.getState().client as unknown as { requestNetworkOnly: ReturnType<typeof vi.fn> };
+    const answer = client.requestNetworkOnly.getMockImplementation()!;
+    await sendRaw();
+    vi.setSystemTime(Date.now() + 31_000);
+    client.requestNetworkOnly.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await sendRaw()).toMatchObject({ name: 'SendUnconfirmedError' });
+    expect(await sendRaw()).toMatchObject({ name: 'SendUnconfirmedError' });
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    client.requestNetworkOnly.mockImplementation(answer);
+    expect(await sendRaw()).toEqual({ scheduled: false });
+  });
+
+  it('remembers 200 messages at most and none for longer than a day', async () => {
+    const client = useAuthStore.getState().client!;
+    noteUnconfirmedRawSend('acct-1', 'first@example.com');
+    for (let i = 0; i < 200; i++) noteUnconfirmedRawSend('acct-1', `m${i}@example.com`);
+    await expect(reconcileRawSend(client, 'acct-1', 'first@example.com', true)).resolves.toBeUndefined();
+    await expect(reconcileRawSend(client, 'acct-1', 'm199@example.com', true)).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
+
+    vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    noteUnconfirmedRawSend('acct-1', 'later@example.com');
+    found = [{ id: 'e1', messageId: ['m199@example.com'], mailboxIds: { 'mb-sent': true }, keywords: {} }];
+    await expect(reconcileRawSend(client, 'acct-1', 'm199@example.com', true)).resolves.toBeUndefined();
   });
 });
