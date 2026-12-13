@@ -11,6 +11,7 @@ import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation'
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
 import { SETUP_STEPS } from '@/lib/setup/steps';
+import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
 
 type State = 'bootstrap' | 'configured' | 'env-managed';
 
@@ -19,14 +20,6 @@ interface StatusResponse {
   authenticated: boolean;
   readOnly: boolean;
   partialConfig: Record<string, unknown> | null;
-}
-
-interface JmapServerRow {
-  id: string;
-  label: string;
-  url: string;
-  /** comma-separated, parsed before save */
-  domains: string;
 }
 
 interface WizardConfig {
@@ -1721,11 +1714,7 @@ function canonicalToRows(value: unknown): JmapServerRow[] {
       const id = typeof e.id === 'string' ? e.id : '';
       const label = typeof e.label === 'string' ? e.label : '';
       const url = typeof e.url === 'string' ? e.url : '';
-      const domains = Array.isArray(e.domains)
-        ? (e.domains as unknown[])
-            .filter((d): d is string => typeof d === 'string')
-            .join(', ')
-        : '';
+      const domains = Array.isArray(e.domains) ? formatDomainList(e.domains) : '';
       if (!id || !url) return null;
       return { id, label, url, domains };
     })
@@ -1733,23 +1722,7 @@ function canonicalToRows(value: unknown): JmapServerRow[] {
 }
 
 function rowsToCanonical(rows: JmapServerRow[]) {
-  return rows
-    .map((r) => {
-      const id = r.id.trim();
-      const url = r.url.trim();
-      if (!id || !url) return null;
-      const domains = r.domains
-        .split(/[,\s]+/)
-        .map((d) => d.trim().toLowerCase())
-        .filter(Boolean);
-      return {
-        id,
-        label: r.label.trim() || id,
-        url,
-        ...(domains.length > 0 ? { domains } : {}),
-      };
-    })
-    .filter((e): e is { id: string; label: string; url: string; domains?: string[] } => e !== null);
+  return rows.map(rowToServerEntry).filter((entry) => entry !== null);
 }
 
 function hasAnyBranding(c: WizardConfig): boolean {
