@@ -6,7 +6,7 @@ import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { addToWall, compareWall, wallFields, zoneFieldsToDisplay, zoneWallDurationMs } from "@/lib/event-time-zone";
+import { addToWall, compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { participantFieldsToSave } from "@/lib/calendar-participants";
 import { changesWhen, type EditorAttendee } from "@/lib/recurrence-scope-edit";
@@ -17,7 +17,7 @@ import { calendarFormHooks, type CalendarEventFormSavePatch } from "@/lib/plugin
 import { attachmentLink, linksWithAttachmentChanges } from "@/lib/calendar-attachments";
 import { selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
 import type { EventDraft } from "@/components/calendar/event-modal";
-import { savedStatusFields, buildDuration } from "@/lib/calendar-event-form-values";
+import { savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
@@ -62,7 +62,7 @@ function eventTiming(form: EventDraft) {
       endWall = addToWall(startWall, eventLengthMs(defaultEventLength));
     }
     // Exact time in the event's zone, not the browser's.
-    duration = buildDuration(new Date(0), new Date(Math.max(0, zoneWallDurationMs(startWall, endWall, timeZone))));
+    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration);
     // The fields are the wall clock in the form's zone: the event's own, so
     // an edit keeps it, or the one the user picked.
     end = zoneFieldsToDisplay(endWall, timeZone);

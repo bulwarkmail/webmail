@@ -6,7 +6,8 @@ import { format, isSameDay } from "date-fns";
 import type { CalendarEvent, CalendarEventAlert } from "@/lib/jmap/types";
 import { getCalendarDefaultAlerts } from "@/lib/calendar-alerts";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
-import { displayNow, getEffectiveTimeZone } from "@/lib/timezone";
+import { eventEndInstant, eventStartInstant, formatLocalDateTime } from "@/lib/calendar-event-time";
+import { displayNow, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { displayToZoneWall, eventFormTimeZone, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useAccountStore } from "@/stores/account-store";
@@ -61,12 +62,32 @@ export function useEventFields(
   const userTimeZone = getEffectiveTimeZone();
   const [timeZone, setTimeZone] = useState<string | null>(() => eventFormTimeZone(seed, userTimeZone));
   const [showZonePicker, setShowZonePicker] = useState(false);
-  const [initialStartWall] = useState(() => displayToZoneWall(getInitialStart(), timeZone));
-  const [initialEndWall] = useState(() => displayToZoneWall(getInitialEnd(), timeZone));
-  const [startDate, setStartDate] = useState(formatDateInput(initialStartWall));
-  const [startTime, setStartTime] = useState(formatTimeInput(initialStartWall));
-  const [endDate, setEndDate] = useState(formatDateInput(initialEndWall));
-  const [endTime, setEndTime] = useState(formatTimeInput(initialEndWall));
+  const [initial] = useState(() => {
+    // Converting an instant through a display Date can shift it by an hour
+    // when the user's clock falls in a gap on the device's clock.
+    if (seed?.start && timeZone) {
+      const start = eventStartInstant(seed);
+      const end = start && eventEndInstant(seed, start);
+      if (start && end) {
+        const from = formatLocalDateTime(getWallClock(start, timeZone));
+        const to = formatLocalDateTime(getWallClock(end, timeZone));
+        return {
+          startDate: from.slice(0, 10), startTime: from.slice(11, 16),
+          endDate: to.slice(0, 10), endTime: to.slice(11, 16),
+        };
+      }
+    }
+    const start = displayToZoneWall(getInitialStart(), timeZone);
+    const end = displayToZoneWall(getInitialEnd(), timeZone);
+    return {
+      startDate: formatDateInput(start), startTime: formatTimeInput(start),
+      endDate: formatDateInput(end), endTime: formatTimeInput(end),
+    };
+  });
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [startTime, setStartTime] = useState(initial.startTime);
+  const [endDate, setEndDate] = useState(initial.endDate);
+  const [endTime, setEndTime] = useState(initial.endTime);
   const [allDay, setAllDay] = useState(seed?.showWithoutTime || defaultAllDay || false);
   // A new all-day event starts as free, a timed one as busy (#1684), until
   // the user picks one under Show as.

@@ -1,6 +1,9 @@
 import { format, addDays } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { formatTimedDuration } from "@/lib/calendar-duration";
+import { formatTimedDuration, parseDurationParts } from "@/lib/calendar-duration";
+import { zoneWallDurationMs } from "@/lib/event-time-zone";
+import { fromWallClock, type WallClock } from "@/lib/timezone";
+import { endInstant } from "@/lib/calendar-zoned-time";
 
 /**
  * When an event's start is edited, the end moves with it to keep the SAME
@@ -90,11 +93,16 @@ export function formatTimeInput(d: Date): string {
   return format(d, "HH:mm");
 }
 
-export function buildDuration(startDate: Date, endDate: Date): string {
-  const diffMs = endDate.getTime() - startDate.getTime();
-  const totalMinutes = Math.max(0, Math.floor(diffMs / 60000));
-  const days = Math.floor(totalMinutes / (24 * 60));
-  if (days === 0) return formatTimedDuration(totalMinutes);
-  const rest = totalMinutes % (24 * 60);
-  return `P${days}D${rest ? formatTimedDuration(rest).slice(1) : ""}`;
+/** An exact day of elapsed time and a calendar day can end an hour apart. */
+export function timedFormDuration(
+  start: WallClock, end: WallClock, zone: string | null, original: string | undefined,
+): string {
+  const ms = zoneWallDurationMs(start, end, zone);
+  // Keep a series' nominal duration if it still reaches the requested end.
+  // Converting it to hours here would change the next occurrence across DST.
+  if (original && parseDurationParts(original)?.days) {
+    const instant = fromWallClock(start, zone ?? "UTC");
+    if (endInstant(instant, original, zone).getTime() - instant.getTime() === ms) return original;
+  }
+  return formatTimedDuration(Math.max(0, Math.floor(ms / 60000)));
 }

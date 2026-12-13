@@ -1206,3 +1206,23 @@ describe('CalendarApp sidebar drawer', () => {
     expect(document.activeElement).toBe(menu());
   });
 });
+
+it('uses the selected grid hours in the display zone when saving a quick event', async () => {
+  const { timeZone, defaultEventLength, calendarLimitHours } = useSettingsStore.getState();
+  useSettingsStore.setState({ timeZone: 'Europe/Berlin', defaultEventLength: 120, calendarLimitHours: false });
+  useCalendarStore.setState({ selectedDate: new Date(2026, 2, 29), viewMode: 'day' });
+  const app = renderApp();
+  try {
+    const column = document.querySelector('[data-time-column="2026-03-29"]')!;
+    fireEvent.doubleClick(column.querySelectorAll('[data-slot]')[1]);
+    const quick = await screen.findByRole('dialog', { name: 'quick_create.aria_label' });
+    fireEvent.click(within(quick).getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledOnce());
+    expect(store.createEvent.mock.calls[0][1]).toMatchObject({
+      start: '2026-03-29T01:00:00', timeZone: 'Europe/Berlin', duration: 'PT1H',
+    });
+  } finally {
+    app.unmount();
+    useSettingsStore.setState({ timeZone, defaultEventLength, calendarLimitHours });
+  }
+});

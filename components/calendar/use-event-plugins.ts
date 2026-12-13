@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { buildAllDayDuration } from "@/lib/calendar-utils";
-import { zoneWallToDisplay } from "@/lib/event-time-zone";
+import { wallFields, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { calendarFormHooks, calendarHooks } from "@/lib/plugin-hooks";
 import type { CalendarEventView } from "@/lib/plugin-types";
 import { eventToView } from "@/lib/plugin-projection";
 import type { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
-import { buildDuration } from "@/lib/calendar-event-form-values";
+import { timedFormDuration } from "@/lib/calendar-event-form-values";
 import type { useEventGuests } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar } from "@/components/calendar/use-event-fields";
 
@@ -64,7 +64,12 @@ export function useEventPlugins(
         if (!isNaN(inclusiveEnd.getTime())) duration = buildAllDayDuration(start, inclusiveEnd < start ? start : inclusiveEnd);
       } else {
         const end = new Date(`${endDate}T${endTime || "00:00"}:00`);
-        if (!isNaN(end.getTime())) duration = buildDuration(start, end);
+        if (!isNaN(end.getTime())) {
+          duration = timedFormDuration(
+            wallFields(startDate, startTime || "00:00"), wallFields(endDate, endTime || "00:00"),
+            fieldZone, event?.duration,
+          );
+        }
       }
     }
     const base = event ? eventToView(event) : null;

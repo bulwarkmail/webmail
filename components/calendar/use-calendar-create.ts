@@ -2,12 +2,12 @@
 
 import { formatTimedDuration } from "@/lib/calendar-duration";
 import { useEffect, useCallback, useMemo } from "react";
-import { differenceInCalendarDays, format } from "date-fns";
+import { format } from "date-fns";
 import type { PendingEventPreview } from "@/components/calendar/event-modal";
 import { defaultShowAs } from "@/lib/calendar-event-form-values";
 import { consumePendingEventDraft } from "@/lib/event-from-mail";
-import { getPrimaryCalendarId } from "@/lib/calendar-utils";
-import { getEffectiveTimeZone } from "@/lib/timezone";
+import { buildAllDayDuration, getPrimaryCalendarId } from "@/lib/calendar-utils";
+import { fromDisplayDate, getEffectiveTimeZone } from "@/lib/timezone";
 import { distinctAccountDefaultColors, eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { canCreateEventsIn } from "@/lib/calendar-editability";
@@ -122,12 +122,11 @@ export function useCalendarCreate(
     if (allDay) {
       setQuickDraft(null);
       // Every day from the first to the last one picked (a drag in the month view).
-      const days = Math.max(1, differenceInCalendarDays(end, start) + 1);
       await handleSaveEvent({
         uid: generateUUID(),
         title,
         start: format(start, "yyyy-MM-dd'T'00:00:00"),
-        duration: `P${days}D`,
+        duration: buildAllDayDuration(start, end),
         timeZone: null,
         showWithoutTime: true,
         calendarIds: { [calendarId]: true },
@@ -138,7 +137,9 @@ export function useCalendarCreate(
       });
       return;
     }
-    const minutes = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
+    // The grid's endpoints are both wall times in the display zone (#755).
+    const elapsed = fromDisplayDate(end).getTime() - fromDisplayDate(start).getTime();
+    const minutes = Math.max(15, Math.round(elapsed / 60000));
     const duration = formatTimedDuration(minutes);
     setQuickDraft(null);
     // Grid dates are wall-clock times in the user's zone (#755), the same

@@ -1,3 +1,4 @@
+import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseISO } from 'date-fns';
 import { fromWallClock, isValidTimeZone, parseLocalDateTime, type WallClock } from '@/lib/timezone';
 import type { CalendarEvent } from '@/lib/jmap/types';
@@ -34,4 +35,13 @@ export function eventStartInstant(event: Partial<CalendarEvent>): Date | null {
     if (wall) return fromWallClock(wall, event.timeZone);
   }
   return null;
+}
+
+/** A server-provided end takes precedence, including on an expanded occurrence. */
+export function eventEndInstant(event: CalendarEvent, start = eventStartInstant(event)): Date | null {
+  if (!event.showWithoutTime && event.utcEnd) {
+    const utc = parseISO(event.utcEnd);
+    if (!isNaN(utc.getTime())) return utc;
+  }
+  return start && endInstant(start, event.duration, event.timeZone);
 }

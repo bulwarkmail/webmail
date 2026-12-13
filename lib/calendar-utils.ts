@@ -1,7 +1,7 @@
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { addDays, differenceInCalendarDays, isSameDay, parseISO, startOfDay, subMilliseconds } from "date-fns";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
-import { eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
+import { eventEndInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
 
@@ -84,14 +84,9 @@ export function packWeekSegments(rawSegments: CalendarWeekSegment[], firstId?: s
 
 /** End of an event as a display date - see `getEventStartDate`. */
 export function getEventEndDate(event: CalendarEvent): Date {
-  if (!event.showWithoutTime && event.utcEnd) {
-    const utc = parseISO(event.utcEnd);
-    if (!isNaN(utc.getTime())) return toDisplayDate(utc);
-  }
-
+  const instant = eventEndInstant(event);
+  if (instant) return toDisplayDate(instant);
   if (!event.duration) return getEventStartDate(event);
-  const instant = eventStartInstant(event);
-  if (instant) return toDisplayDate(endInstant(instant, event.duration, event.timeZone));
   // Floating and all-day dates advance on the wall clock even when the
   // device's time zone crosses a DST boundary.
   const wall = event.start && parseLocalDateTime(event.start);
