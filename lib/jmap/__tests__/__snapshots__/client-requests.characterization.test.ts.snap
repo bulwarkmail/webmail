@@ -16540,9 +16540,8 @@ exports[`JMAPClient requests, server mode firstok > copyBlobs 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Blob/copy did not copy the blob",
-      "name": "Error",
+    "value": {
+      "b1": "copy-b1",
     },
   },
 }
@@ -17332,9 +17331,14 @@ exports[`JMAPClient requests, server mode firstok > createIdentity 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to create identity: Server response was unexpected. Check server logs.",
-      "name": "Error",
+    "value": {
+      "bcc": null,
+      "email": "me@example.test",
+      "id": "new-new-identity",
+      "mayDelete": true,
+      "name": "Me",
+      "replyTo": null,
+      "textSignature": "sig",
     },
   },
 }
@@ -17478,9 +17482,11 @@ exports[`JMAPClient requests, server mode firstok > createSieveScript 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to create sieve script",
-      "name": "Error",
+    "value": {
+      "blobId": "uploaded-blob",
+      "id": "new-new-script",
+      "isActive": true,
+      "name": "filters",
     },
   },
 }
@@ -42884,7 +42890,8 @@ exports[`JMAPClient requests, server mode notset > copyBlobs 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Blob/copy did not copy the blob",
+      "jmapType": "forbidden",
+      "message": "Blob/copy refused",
       "name": "Error",
     },
   },
@@ -54277,7 +54284,8 @@ exports[`JMAPClient requests, server mode notsetnodesc > copyBlobs 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Blob/copy did not copy the blob",
+      "jmapType": "forbidden",
+      "message": "forbidden",
       "name": "Error",
     },
   },
@@ -65707,9 +65715,8 @@ exports[`JMAPClient requests, server mode ok > copyBlobs 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Blob/copy did not copy the blob",
-      "name": "Error",
+    "value": {
+      "b1": "copy-b1",
     },
   },
 }
@@ -65826,11 +65833,39 @@ exports[`JMAPClient requests, server mode ok > copyFileNode 1`] = `
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "FileNode/set",
+          {
+            "accountId": "A",
+            "create": {
+              "n0": {
+                "blobId": "blob-f1",
+                "name": "copy.txt",
+                "type": "text/plain",
+              },
+            },
+            "onExists": "rename",
+          },
+          "fns0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:filenode",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
-    "error": {
-      "message": "File node not found",
-      "name": "Error",
+    "value": {
+      "blobId": "blob-new-n0",
+      "id": "new-n0",
+      "name": "copy.txt",
+      "size": 1,
+      "threadId": "t-new-n0",
+      "type": "text/plain",
     },
   },
 }
@@ -66500,9 +66535,14 @@ exports[`JMAPClient requests, server mode ok > createIdentity 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to create identity: Server response was unexpected. Check server logs.",
-      "name": "Error",
+    "value": {
+      "bcc": null,
+      "email": "me@example.test",
+      "id": "new-new-identity",
+      "mayDelete": true,
+      "name": "Me",
+      "replyTo": null,
+      "textSignature": "sig",
     },
   },
 }
@@ -66646,9 +66686,11 @@ exports[`JMAPClient requests, server mode ok > createSieveScript 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to create sieve script",
-      "name": "Error",
+    "value": {
+      "blobId": "uploaded-blob",
+      "id": "new-new-script",
+      "isActive": true,
+      "name": "filters",
     },
   },
 }
@@ -67255,10 +67297,7 @@ exports[`JMAPClient requests, server mode ok > emptyMailbox 1`] = `
     },
   ],
   "result": {
-    "error": {
-      "message": "Failed to empty folder",
-      "name": "Error",
-    },
+    "value": 2,
   },
 }
 `;
@@ -73421,11 +73460,31 @@ exports[`JMAPClient requests, server mode ok > patchBulwarkMetadata 1`] = `
         "urn:ietf:params:jmap:metadata",
       ],
     },
+    {
+      "calls": [
+        [
+          "Mailbox/set",
+          {
+            "accountId": "A",
+            "update": {
+              "mb-inbox": {
+                "metadata/org.bulwarkmail.settings/a": 2,
+              },
+            },
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:metadata",
+      ],
+    },
   ],
   "result": {
-    "error": {
-      "message": "This server keeps no metadata for Bulwark",
-      "name": "MetadataUnsupportedError",
+    "value": {
+      "newState": "Mailbox-state-2",
     },
   },
 }
@@ -74226,11 +74285,184 @@ exports[`JMAPClient requests, server mode ok > rescheduleEmailSubmission 1`] = `
         "urn:ietf:params:jmap:submission",
       ],
     },
+    {
+      "calls": [
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "properties": [
+              "id",
+              "name",
+              "parentId",
+              "role",
+              "sortOrder",
+              "totalEmails",
+              "unreadEmails",
+              "totalThreads",
+              "unreadThreads",
+              "myRights",
+              "isSubscribed",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "EmailSubmission/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "q1",
+            ],
+            "properties": [
+              "identityId",
+              "envelope",
+              "sendAt",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Identity/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "id-1",
+            ],
+            "properties": [
+              "id",
+              "email",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "EmailSubmission/set",
+          {
+            "accountId": "A",
+            "update": {
+              "q1": {
+                "undoStatus": "canceled",
+              },
+            },
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "EmailSubmission/set",
+          {
+            "accountId": "A",
+            "destroy": [
+              "q1",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "EmailSubmission/set",
+          {
+            "accountId": "A",
+            "create": {
+              "replacement": {
+                "emailId": "e1",
+                "envelope": {
+                  "mailFrom": {
+                    "email": "me@example.test",
+                    "parameters": {
+                      "HOLDFOR": "86400",
+                    },
+                  },
+                  "rcptTo": [
+                    {
+                      "email": "ann@example.test",
+                    },
+                  ],
+                },
+                "identityId": "id-1",
+              },
+            },
+            "onSuccessUpdateEmail": {
+              "#replacement": {
+                "keywords/$draft": null,
+                "mailboxIds": {
+                  "mb-sent": true,
+                },
+              },
+            },
+          },
+          "0",
+        ],
+        [
+          "EmailSubmission/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "#replacement",
+            ],
+            "properties": [
+              "deliveryStatus",
+            ],
+          },
+          "deliveryStatus",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+      ],
+    },
   ],
   "result": {
-    "error": {
-      "message": "Scheduled send is not supported for this account",
-      "name": "Error",
+    "value": {
+      "emailId": "e1",
+      "emailSubmissionId": "new-replacement",
+      "scheduled": true,
+      "sendAt": "2026-06-02T12:00:00.000Z",
     },
   },
 }
@@ -75594,13 +75826,31 @@ exports[`JMAPClient requests, server mode ok > setBulwarkMetadata 1`] = `
         "urn:ietf:params:jmap:metadata",
       ],
     },
-  ],
-  "result": {
-    "error": {
-      "message": "This server keeps no metadata for Bulwark",
-      "name": "MetadataUnsupportedError",
+    {
+      "calls": [
+        [
+          "Mailbox/set",
+          {
+            "accountId": "A",
+            "update": {
+              "mb-inbox": {
+                "metadata/org.bulwarkmail.settings": {
+                  "a": 1,
+                },
+              },
+            },
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:metadata",
+      ],
     },
-  },
+  ],
+  "result": {},
 }
 `;
 
@@ -76183,11 +76433,33 @@ exports[`JMAPClient requests, server mode ok > updateBulwarkMetadata 1`] = `
         "urn:ietf:params:jmap:metadata",
       ],
     },
+    {
+      "calls": [
+        [
+          "Mailbox/set",
+          {
+            "accountId": "A",
+            "update": {
+              "mb-inbox": {
+                "metadata/org.bulwarkmail.settings": {
+                  "b": 1,
+                },
+              },
+            },
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:metadata",
+      ],
+    },
   ],
   "result": {
-    "error": {
-      "message": "This server keeps no metadata for Bulwark",
-      "name": "MetadataUnsupportedError",
+    "value": {
+      "newState": "Mailbox-state-2",
     },
   },
 }
