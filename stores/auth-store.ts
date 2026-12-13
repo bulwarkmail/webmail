@@ -1729,6 +1729,68 @@ function forgetCalendarSubscriptions(client: IJMAPClient): void {
   }
 }
 
+/** What a slot's cookies give back for a login left signed in. */
+type SlotCredential =
+  | { accessToken: string; expiresIn: number; session?: undefined }
+  | { session: RememberedSession; accessToken?: undefined; expiresIn?: undefined };
+
+/**
+ * The slot's credential: an access token for an OAuth login (the cached one
+ * while it lasts), the remembered password or token otherwise. Without one,
+ * the server's answer, for the caller to tell an outage from a refusal.
+ */
+async function readSlotCredential(account: AccountEntry): Promise<{ credential: SlotCredential } | { credential: null; answer: Response }> {
+  if (account.authMode === 'oauth') {
+    const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    if (!answer.ok) return { credential: null, answer };
+    const { access_token, expires_in } = await answer.json();
+    return { credential: { accessToken: access_token, expiresIn: expires_in } };
+  }
+  const answer = await fetchSlotSession(account.cookieSlot);
+  if (!answer.ok) return { credential: null, answer };
+  return { credential: { session: await answer.json() } };
+}
+
+/** A client for a slot's credential. An OAuth one renews its token through its own account. */
+function clientForSlot(get: () => AuthState, account: AccountEntry, credential: SlotCredential): JMAPClient {
+  return credential.session
+    ? clientForSession(credential.session)
+    : JMAPClient.withBearer(account.serverUrl, credential.accessToken, account.username, () => get().refreshAccessToken({ accountId: account.id }), credential.expiresIn);
+}
+
+/**
+ * Connect a slot's client and keep it. The Stalwart context is written while
+ * it connects, and an OAuth login's renewal is scheduled. The client is
+ * returned only once it connected.
+ */
+async function connectSlotClient(
+  set: (state: Partial<AuthState>) => void,
+  get: () => AuthState,
+  account: AccountEntry,
+  credential: SlotCredential,
+): Promise<JMAPClient> {
+  const client = clientForSlot(get, account, credential);
+  bindClientStatusHandlers(client, set, get, account.id);
+  const contextSync = syncStalwartAuthContext(
+    credential.session?.serverUrl ?? account.serverUrl,
+    credential.session?.username ?? account.username,
+    client.getAuthHeader(),
+    account.cookieSlot,
+  );
+  await client.connect();
+  holdClient(account.id, client);
+  if (credential.expiresIn !== undefined) {
+    scheduleRefresh(credential.expiresIn, () => get().refreshAccessToken({ accountId: account.id }), account.id);
+  }
+  await contextSync;
+  return client;
+}
+
+/** The debug label of a slot restore the server didn't answer. */
+function slotRestoreFailure(account: AccountEntry): string {
+  return account.authMode === 'oauth' ? 'Token refresh failed' : 'Session restore failed';
+}
+
 /**
  * A client for an account that couldn't be restored because the server
  * can't be reached, from the session kept with its offline data (#523);
@@ -3159,37 +3221,15 @@ export const useAuthStore = create<AuthState>()(
 
           // Client not connected - try to restore
           try {
-            if (targetAccount.authMode === 'oauth') {
-              const res = await fetchSlotAccessToken(targetAccount.cookieSlot, { remember: targetAccount.rememberMe });
-              if (!res.ok && res.status === 401) targetForced = await forcedSignOutOf(res);
-              if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Token refresh failed', res.status);
-              if (res.ok) {
-                const { access_token, expires_in } = await res.json();
-                const client = JMAPClient.withBearer(targetAccount.serverUrl, access_token, targetAccount.username, () => get().refreshAccessToken({ accountId }), expires_in);
-                bindClientStatusHandlers(client, set, get, accountId);
-                await client.connect();
-                targetClient = client;
-                holdClient(accountId, client);
-                scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId }), accountId);
-                await syncStalwartAuthContext(
-                  targetAccount.serverUrl,
-                  targetAccount.username,
-                  client.getAuthHeader(),
-                  targetAccount.cookieSlot,
-                );
-              }
-            } else if (targetAccount.rememberMe || await keepsUntickedSignIn()) {
-              const res = await fetchSlotSession(targetAccount.cookieSlot);
-              if (!res.ok && res.status === 401) targetForced = await forcedSignOutOf(res);
-              if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Session restore failed', res.status);
-              if (res.ok) {
-                const session: RememberedSession = await res.json();
-                const client = clientForSession(session);
-                bindClientStatusHandlers(client, set, get, accountId);
-                await client.connect();
-                targetClient = client;
-                holdClient(accountId, client);
-                await syncStalwartAuthContext(session.serverUrl, session.username, client.getAuthHeader(), targetAccount.cookieSlot);
+            if (targetAccount.authMode === 'oauth' || targetAccount.rememberMe || await keepsUntickedSignIn()) {
+              const read = await readSlotCredential(targetAccount);
+              if (read.credential) {
+                targetClient = await connectSlotClient(set, get, targetAccount, read.credential);
+              } else {
+                if (read.answer.status === 401) targetForced = await forcedSignOutOf(read.answer);
+                if (read.answer.status >= 500 || read.answer.status === 429) {
+                  throw new TransientAuthError(slotRestoreFailure(targetAccount), read.answer.status);
+                }
               }
             }
           } catch (err) {
@@ -3500,52 +3540,26 @@ export const useAuthStore = create<AuthState>()(
             }
 
             try {
-              if (account.authMode === 'oauth') {
-                const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
-                if (res.ok) {
-                  const { access_token, expires_in } = await res.json();
-                  const client = JMAPClient.withBearer(account.serverUrl, access_token, account.username, () => get().refreshAccessToken({ accountId: account.id }), expires_in);
-                  bindClientStatusHandlers(client, set, get, account.id);
-                  const contextSync = syncStalwartAuthContext(account.serverUrl, account.username, client.getAuthHeader(), account.cookieSlot);
-                  await client.connect();
-                  holdClient(account.id, client);
-                  scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId: account.id }), account.id);
-                  await contextSync;
-                  accountStore.updateAccount(account.id, { isConnected: true, hasError: false });
-                  void syncAccountDisplayName(account.id, client);
-                } else if (!account.rememberMe && !IS_LITE && await slotCookieGone(res)) {
-                  forgetAccount(account);
-                } else if (res.status === 429 || (res.status >= 500 && !recordPermanentRefreshFailure(res.status, account.id))) {
-                  throw new TransientAuthError('Token refresh failed', res.status);
-                } else {
-                  // Repeated 500/502 (see recordPermanentRefreshFailure) falls
-                  // through here and evicts the account like a rejection. (#972)
-                  if (res.status >= 500) notifySignInAgain();
-                  throw Object.assign(new Error(`Token refresh failed: ${res.status}`), { forced: await forcedSignOutOf(res) });
-                }
+              const read = await readSlotCredential(account);
+              if (read.credential) {
+                const client = await connectSlotClient(set, get, account, read.credential);
+                const { session } = read.credential;
+                accountStore.updateAccount(account.id, session
+                  ? { isConnected: true, hasError: false, impersonated: session.impersonated === true }
+                  : { isConnected: true, hasError: false });
+                void syncAccountDisplayName(account.id, client);
+              } else if (!account.rememberMe && !IS_LITE && await slotCookieGone(read.answer)) {
+                forgetAccount(account);
               } else {
-                const res = await fetchSlotSession(account.cookieSlot);
-                if (res.ok) {
-                  const session: RememberedSession = await res.json();
-                  const client = clientForSession(session);
-                  bindClientStatusHandlers(client, set, get, account.id);
-                  const contextSync = syncStalwartAuthContext(session.serverUrl, session.username, client.getAuthHeader(), account.cookieSlot);
-                  await client.connect();
-                  holdClient(account.id, client);
-                  await contextSync;
-                  accountStore.updateAccount(account.id, {
-                    isConnected: true,
-                    hasError: false,
-                    impersonated: session.impersonated === true,
-                  });
-                  void syncAccountDisplayName(account.id, client);
-                } else if (!account.rememberMe && !IS_LITE && await slotCookieGone(res)) {
-                  forgetAccount(account);
-                } else if (res.status >= 500 || res.status === 429) {
-                  throw new TransientAuthError('Session restore failed', res.status);
-                } else {
-                  throw Object.assign(new Error(`Session cookie missing: ${res.status}`), { forced: await forcedSignOutOf(res) });
-                }
+                const { status } = read.answer;
+                // Only renewals count toward giving up after repeated
+                // 500/502 answers; one that reaches the cap evicts the
+                // account like a rejection (#972).
+                const givesUp = account.authMode === 'oauth' && status >= 500 && recordPermanentRefreshFailure(status, account.id);
+                if (status === 429 || (status >= 500 && !givesUp)) throw new TransientAuthError(slotRestoreFailure(account), status);
+                if (givesUp) notifySignInAgain();
+                const reason = account.authMode === 'oauth' ? 'Token refresh failed' : 'Session cookie missing';
+                throw Object.assign(new Error(`${reason}: ${status}`), { forced: await forcedSignOutOf(read.answer) });
               }
             } catch (err) {
               debug.error(`Failed to restore account ${account.id}:`, err);
@@ -4048,20 +4062,17 @@ export const useAuthStore = create<AuthState>()(
         // evict it: the list is the main window's business.
         const restoreFromCookies = async (account: AccountEntry): Promise<JMAPClient | null> => {
           if (account.awaitingSignIn) return null;
-          if (account.authMode === 'oauth') {
-            const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
-            if (res.status >= 500) throw new TransientAuthError('Token refresh failed', res.status);
-            if (!res.ok) return null;
-            const { access_token, expires_in } = await res.json();
-            await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${access_token}`, account.cookieSlot);
-            return JMAPClient.withBearer(account.serverUrl, access_token, account.username, () => get().refreshAccessToken({ accountId: account.id }), expires_in);
+          if (account.authMode !== 'oauth' && !account.rememberMe && !IS_LITE && !(await keepsUntickedSignIn())) return null;
+          const read = await readSlotCredential(account);
+          if (!read.credential) {
+            if (read.answer.status >= 500) throw new TransientAuthError(slotRestoreFailure(account), read.answer.status);
+            return null;
           }
-          if (!account.rememberMe && !IS_LITE && !(await keepsUntickedSignIn())) return null;
-          const res = await fetchSlotSession(account.cookieSlot);
-          if (res.status >= 500) throw new TransientAuthError('Session restore failed', res.status);
-          if (!res.ok) return null;
-          const session: RememberedSession = await res.json();
-          return clientForSession(session);
+          // Connected by the caller, with no renewal timer of its own.
+          if (!read.credential.session) {
+            await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${read.credential.accessToken}`, account.cookieSlot);
+          }
+          return clientForSlot(get, account, read.credential);
         };
 
         const adopt = async (accountId: string, session?: SharedAccountSession): Promise<JMAPClient | null> => {
