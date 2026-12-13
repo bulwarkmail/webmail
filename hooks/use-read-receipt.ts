@@ -12,22 +12,27 @@ import { useQuietState } from "@/hooks/use-quiet-state";
 import { cachedIdentitiesForAccount, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
 import { sendFailureMessage } from "@/lib/send-failure-message";
 
-import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
+/**
+ * On a message whose read receipt may have gone out: its answer was lost.
+ * Kept on the message, so a reload, another tab and another device see it
+ * too and send no second receipt by themselves. Never $mdnsent for a receipt
+ * whose delivery is unknown: that would also stop the user sending one.
+ */
+export const MDN_UNCONFIRMED_KEYWORD = '$bulwark-mdn-unconfirmed';
 
-// Keep a lost acknowledgement with the login, across viewer mounts and
-// tabs. Never write $mdnsent for a receipt whose delivery is unknown.
+// A receipt on its way, or unconfirmed until the keyword above reaches the
+// message, per login, account and message (receiptKey): across viewer mounts
+// and a new client object for the login, in this tab.
 type ReceiptState = 'sending' | 'unconfirmed';
-const receipts = new WeakMap<IJMAPClient, Map<string, ReceiptState>>();
+const receipts = new Map<string, ReceiptState>();
 const listeners = new Set<() => void>();
 function subscribe(notify: () => void) {
   listeners.add(notify);
   return () => { listeners.delete(notify); };
 }
-function recordReceipt(client: IJMAPClient, key: string, state?: ReceiptState) {
-  const messages = receipts.get(client) ?? new Map<string, ReceiptState>();
-  if (state) messages.set(key, state);
-  else messages.delete(key);
-  receipts.set(client, messages);
+function recordReceipt(key: string, state?: ReceiptState) {
+  if (state) receipts.set(key, state);
+  else receipts.delete(key);
   for (const notify of listeners) notify();
 }
 
@@ -86,8 +91,9 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
   // identities, and is noted on that message. No client there: no receipt.
   const receiptClient = messageSource?.client ?? null;
   const receiptKey = JSON.stringify([messageSource?.clientAccountId, messageSource?.accountId, email?.id]);
-  const receiptState = useSyncExternalStore(subscribe,
-    () => receiptClient && receipts.get(receiptClient)?.get(receiptKey), () => undefined);
+  const recordedState = useSyncExternalStore(subscribe, () => receipts.get(receiptKey), () => undefined);
+  const receiptState: ReceiptState | undefined = recordedState
+    ?? (email?.keywords?.[MDN_UNCONFIRMED_KEYWORD] === true ? 'unconfirmed' : undefined);
   const receiptFromActiveLogin = !!receiptClient && receiptClient === client;
 
   // The identity whose address received the original message — the MDN is sent
@@ -162,9 +168,9 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
       throw new Error('No identity to send the read receipt from');
     }
     const { rawId } = stripCrossAccountIdentityPrefix(identity.id);
-    const previous = receipts.get(sendClient)?.get(receiptKey);
+    const previous = receipts.get(receiptKey) ?? (email.keywords?.[MDN_UNCONFIRMED_KEYWORD] === true ? 'unconfirmed' : undefined);
     if (previous === 'sending' || (automatic && previous)) return;
-    recordReceipt(sendClient, receiptKey, 'sending');
+    recordReceipt(receiptKey, 'sending');
     try {
       await sendClient.sendReadReceipt({
         to: readReceiptRequestedBy,
@@ -179,11 +185,16 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
         humanText: t('read_receipt.mdn_body', { recipient: identity.email }),
       });
     } catch (err) {
-      if (err instanceof SendUnconfirmedError) {
-        recordReceipt(sendClient, receiptKey, 'unconfirmed');
+      if (err instanceof Error && err.name === 'SendUnconfirmedError') {
+        recordReceipt(receiptKey, 'unconfirmed');
+        try {
+          await useEmailStore.getState().markEmailKeyword(sendClient, email.id, MDN_UNCONFIRMED_KEYWORD, source);
+        } catch (markError) {
+          console.error('Read receipt unconfirmed, and marking the message failed:', markError);
+        }
         throw err;
       }
-      recordReceipt(sendClient, receiptKey, previous);
+      recordReceipt(receiptKey, previous === 'unconfirmed' ? previous : undefined);
       // Surface the failure instead of silently resetting the banner so we can
       // see which step (upload / import / submission) failed.
       console.error('Read-receipt (MDN) send failed:', err);
@@ -200,7 +211,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
       console.error('Read receipt sent, but setting $MDNSent failed:', err);
       setMdnHandledLocally(true);
     } finally {
-      recordReceipt(sendClient, receiptKey);
+      recordReceipt(receiptKey);
     }
   }, [client, email, receiptKey, readReceiptRequestedBy, receiptIdentity, pickReceiptIdentity, t, tComposer, tNotifications, setMdnHandledLocally]);
 
