@@ -9,7 +9,7 @@ import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
-import { generateMessageId, SendUnconfirmedError, sendMethodErrors } from "./email-submission";
+import { generateMessageId, SendUnconfirmedError, sendMethodErrors, submissionFailure } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { icsDateLine, imipCalendar } from "./imip";
 
@@ -168,7 +168,9 @@ export class ImipSteps {
     debug.log('calendar', '[iMIP] Sending JMAP request with', methodCalls.length, 'method calls');
     debug.log('calendar', '[iMIP] Email create payload:', JSON.stringify(emailCreate, null, 2));
 
-    const response = await sendBatch(this.c.transport, methodCalls);
+    const response = await sendBatch(this.c.transport, methodCalls).catch((error: unknown) => {
+      throw submissionFailure(error);
+    });
 
     debug.log('calendar', '[iMIP] JMAP response:', JSON.stringify(response.methodResponses, null, 2));
 

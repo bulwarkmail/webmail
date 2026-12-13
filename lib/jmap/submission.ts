@@ -33,8 +33,17 @@ import { draftLabelProperty } from "@/lib/classification/labels";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+
+/** A submission request's answer, or what its failure means for the send (submissionFailure). */
+async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse> {
+  try {
+    return await request;
+  } catch (error) {
+    throw submissionFailure(error);
+  }
+}
 
 /** A replacement submission whose answer was lost, and that the server shows no trace of. */
 class ReplacementAbsentError extends Error {
@@ -549,11 +558,11 @@ export class SubmissionSteps {
       } else {
         break;
       }
-      const retry = await sendBatch(this.c.transport, [call("EmailSubmission/set", {
+      const retry = await this.#submissionRequest([call("EmailSubmission/set", {
         accountId: submissionAccountId,
         create: buildSubmissionCreate(draftCopyId, mailFrom),
         ...onSuccess,
-      }, "1"), deliveryStatusCall(submissionAccountId, "1")], undefined, { networkOnly: true });
+      }, "1"), deliveryStatusCall(submissionAccountId, "1")]);
       response = {
         ...retry,
         methodResponses: [
@@ -792,7 +801,7 @@ export class SubmissionSteps {
     if (!emailId) throw new Error('MDN import failed');
 
     const subId = `mdnsub-${Date.now()}`;
-    const submit = () => sendBatch(this.c.transport, [
+    const submit = () => submitting(sendBatch(this.c.transport, [
       call("EmailSubmission/set", {
         accountId: targetAccountId,
         create: {
@@ -806,7 +815,7 @@ export class SubmissionSteps {
           },
         },
       }),
-    ]);
+    ]));
     let response = await submit();
     if (submissionCreateError(response, subId)?.type === 'overQuota') {
       await this.#makeRoomForSubmission(targetAccountId, { automatic: params.automatic });
@@ -914,13 +923,14 @@ export class SubmissionSteps {
   /**
    * The request that sends: only a refusal without touching the network means
    * it didn't start. The device never answers it: the send may be on its way.
+   * A failure the server may have come after is unconfirmed (submissionFailure).
    */
-  async #submissionRequest(methodCalls: Call[]): Promise<JmapResponse> {
+  async #submissionRequest(methodCalls: Call[], keepsCopy = true): Promise<JmapResponse> {
     try {
       return await sendBatch(this.c.transport, methodCalls, undefined, { networkOnly: true });
     } catch (error) {
       if (error instanceof Error && error.name === 'OfflineUnavailableError') throw new SendNotStartedError(error);
-      throw error;
+      throw submissionFailure(error, keepsCopy);
     }
   }
   async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
@@ -1191,12 +1201,12 @@ export class SubmissionSteps {
   /** Submit an already-imported email for delivery. */
   async submitEmail(emailId: string, identityId: string): Promise<void> {
     const submissionAccountId = this.getSubmissionAccountId();
-    const submit = () => sendBatch(this.c.transport, [
+    const submit = () => submitting(sendBatch(this.c.transport, [
       call('EmailSubmission/set', {
         accountId: submissionAccountId,
         create: { 'smime-submit': { emailId, identityId } },
       }),
-    ]);
+    ]));
     let response = await submit();
     if (submissionCreateError(response, 'smime-submit')?.type === 'overQuota') {
       await this.#makeRoomForSubmission(submissionAccountId);
@@ -1379,20 +1389,22 @@ export class SubmissionSteps {
     failureMessage: string,
   ): Promise<{ emailId?: string; submissionId?: string; sendAt?: string; rejected: RejectedRecipient[] }> {
     const firstSet = submissionSet(importCall ? `#${importCreationId}` : importCreationId);
+    // A submitted temporary import is destroyed with it: no copy stays.
+    const keepsCopy = !firstSet.onSuccessDestroyEmail;
     let response = await this.#submissionRequest([
       ...(importCall ? [importCall] : []),
       call('EmailSubmission/set', firstSet, '1'),
       deliveryStatusCall(submissionAccountId, 'raw-submit'),
-    ]);
+    ], keepsCopy);
     const importedId = importCall
       ? response.methodResponses?.find(([name]) => name === 'Email/import')?.[1]?.created?.[importCreationId]?.id as string | undefined
       : importCreationId;
     if (importedId && submissionCreateError(response, 'raw-submit')?.type === 'overQuota') {
       await this.#makeRoomForSubmission(submissionAccountId);
-      const retry = await sendBatch(this.c.transport, [
+      const retry = await this.#submissionRequest([
         call('EmailSubmission/set', submissionSet(importedId), '1'),
         deliveryStatusCall(submissionAccountId, 'raw-submit'),
-      ], undefined, { networkOnly: true });
+      ], keepsCopy);
       response = {
         ...retry,
         methodResponses: [
@@ -1430,7 +1442,7 @@ export class SubmissionSteps {
       }
     }
 
-    if (!submissionId) throw new SendUnconfirmedError();
+    if (!submissionId) throw new SendUnconfirmedError(keepsCopy);
 
     // Every recipient refused: nothing was queued, but the import was filed
     // as sent (or, for a temporary one, already destroyed). Take it back

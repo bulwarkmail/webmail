@@ -193,16 +193,45 @@ export class RecipientsRejectedError extends Error {
 }
 
 /**
- * The send request came back without an EmailSubmission: nothing confirms the
- * message left, and it may still have. The draft is kept.
+ * The send request came back without an EmailSubmission, or without an answer
+ * at all: nothing confirms the message left, and it may still have. The draft
+ * is kept. `reason` is the failure that cost the answer, when there was one.
  */
 export class SendUnconfirmedError extends Error {
-  constructor(readonly keepsCopy = true) {
+  constructor(readonly keepsCopy = true, readonly reason?: unknown) {
     super(keepsCopy
       ? 'Send confirmation was not received. Check Sent before sending again. Your draft has been kept.'
       : 'Send confirmation was not received.');
     this.name = 'SendUnconfirmedError';
   }
+}
+
+// Refusals that come before anything runs: the client never sent the request
+// (offline, still waiting out a rate limit, a login it won't try again), or
+// the server turned it away as a whole.
+const NEVER_RAN = new Set(['OfflineUnavailableError', 'SendNotStartedError', 'RateLimitError', 'CredentialsRefusedError', 'AccountUnavailableError']);
+
+/**
+ * Whether a request that failed without an answer certainly never ran on the
+ * server: one the client refused to send, or a 4xx for the request as a whole
+ * (JMAP's request-level errors, a 429, a 401). Everything else may come after
+ * the server took it: a dropped connection, a timeout, a 5xx from the server
+ * or a proxy in front of it, an answer that isn't JSON. fetch() rejects with
+ * the same TypeError for a connection refused before the request left (DNS,
+ * no route) and one dropped after it, so that one counts as "may have".
+ */
+export function requestNeverRan(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (NEVER_RAN.has(error.name)) return true;
+  return error.name !== 'GatewayError' && /^Request failed: 4\d\d\b/.test(error.message);
+}
+
+/**
+ * What a send request that failed without an answer ends in: the error itself
+ * when nothing ran, else SendUnconfirmedError with it as the reason.
+ */
+export function submissionFailure(error: unknown, keepsCopy = true): unknown {
+  return requestNeverRan(error) ? error : new SendUnconfirmedError(keepsCopy, error);
 }
 
 /** The SetError an EmailSubmission/set create came back with, if it failed that way. */

@@ -33344,8 +33344,8 @@ exports[`JMAPClient requests, server mode http500 > sendRawEmail 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
+      "message": "Send confirmation was not received. Check Sent before sending again. Your draft has been kept.",
+      "name": "SendUnconfirmedError",
     },
   },
 }
@@ -33808,8 +33808,8 @@ exports[`JMAPClient requests, server mode http500 > submitEmail 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
+      "message": "Send confirmation was not received. Check Sent before sending again. Your draft has been kept.",
+      "name": "SendUnconfirmedError",
     },
   },
 }
@@ -98154,8 +98154,8 @@ exports[`JMAPClient requests, server mode throw > sendRawEmail 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
+      "message": "Send confirmation was not received. Check Sent before sending again. Your draft has been kept.",
+      "name": "SendUnconfirmedError",
     },
   },
 }
@@ -98681,8 +98681,8 @@ exports[`JMAPClient requests, server mode throw > submitEmail 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
+      "message": "Send confirmation was not received. Check Sent before sending again. Your draft has been kept.",
+      "name": "SendUnconfirmedError",
     },
   },
 }
