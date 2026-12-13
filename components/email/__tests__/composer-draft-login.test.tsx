@@ -377,6 +377,35 @@ describe('a draft and the login it was saved with', () => {
     expect(clientB.deleteEmail).not.toHaveBeenCalled();
   });
 
+  // Edit on A, switch From to B and send at once: the send saves the
+  // pending sender change through B first, which removes A's version
+  // through A, and hands the host B's version.
+  describe.each([
+    ['is sent', () => vi.fn().mockResolvedValue(undefined)],
+    ['fails', () => vi.fn().mockRejectedValue(new Error('Failed to send'))],
+    ['is not sent by the host', () => vi.fn().mockResolvedValue(false)],
+  ] as const)('a message sent right after From moved to another login that %s', (_, makeSend) => {
+    it('hands over the version saved through the new login and removes the old one only through its own', async () => {
+      const onSend = makeSend();
+      const composer = open(DRAFT, { onSend });
+      await composer.editSubject('Hello', 'Hello 2');
+      composer.switchFrom('login-b::id-b');
+      await composer.send();
+
+      expect(clientA.createDraft).toHaveBeenCalledTimes(1);
+      expect(clientB.createDraft).toHaveBeenCalledTimes(1);
+      expect((clientB.createDraft as ReturnType<typeof vi.fn>).mock.calls[0][7]).toBeUndefined();
+      expect(onSend).toHaveBeenCalledTimes(1);
+      expect(onSend).toHaveBeenCalledWith(
+        expect.objectContaining({ localAccountId: 'login-b', draftId: 'draft-b2' }),
+        expect.objectContaining({ draftId: 'draft-b2', draftLocalAccountId: 'login-b' }),
+      );
+      expect(clientA.deleteEmail).toHaveBeenCalledTimes(1);
+      expect(clientA.deleteEmail).toHaveBeenCalledWith('draft-a2', undefined);
+      expect(clientB.deleteEmail).not.toHaveBeenCalled();
+    });
+  });
+
   it('removes a draft opened from another login\'s group account through that login', async () => {
     const onDiscardDraft = vi.fn();
     // Opened from login B's unified-view row in the team account `c`; the
