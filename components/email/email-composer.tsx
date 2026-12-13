@@ -17,12 +17,10 @@ import { Input } from "@/components/ui/input";
 import {
   X,
   Paperclip,
-  Send,
   Save,
   Check,
   AlertCircle,
   CalendarClock,
-  ChevronDown,
   Users,
   SlidersHorizontal,
   LayoutTemplate,
@@ -31,7 +29,6 @@ import {
   Minus,
   Maximize2,
   Minimize2,
-  Trash2,
   ExternalLink,
   ReplyAll,
   Reply,
@@ -39,10 +36,8 @@ import {
   
   Lock,
   CloudOff,
-  Pencil,
-  Eye,
   UserPlus,
-  Tag, WindowMinimize, CursorText, Folder, Signature,
+  Tag, WindowMinimize, Folder, Signature,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -76,21 +71,22 @@ import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { sanitizeSignatureHtmlForDisplay, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
 import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
-import { isFilePreviewable } from "@/lib/file-preview";
-import { saveBlobAs } from "@/lib/download-guard";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
-import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
 import type { RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { buildComposerBody, buildComposerMessage } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
-import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
-import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
+import { ComposerDeliveryOptions } from "./composer-delivery-options";
+import { ComposerTitle } from "./composer-title";
+import { ComposerIdentityOptions } from "./composer-identity-options";
+import { ComposerDiscardButton, ComposerSendButton } from "./composer-send-buttons";
+import { canRenameChip, useComposerAttachmentActions } from "./use-composer-attachment-actions";
+import { useComposerClose } from "./use-composer-close";
 import { serializeEditorContent } from "@/components/email/quoted-html";
 import { containsEmbeddedSignature } from "@/components/email/signature-markers";
 import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
@@ -123,7 +119,6 @@ import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-sele
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
-import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
 import type { DirectoryEntry } from "@/stores/contact-store";
@@ -194,7 +189,6 @@ import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-m
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
 import { normalizeCid } from "@/lib/attachment-visibility";
-import { unnamedAttachmentName } from "@/lib/attachment-name";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
 import { IssuePopup } from "@/components/email/proofreading/issue-popup";
@@ -206,8 +200,7 @@ import type { Editor } from "@tiptap/react";
 import { htmlToPlainText as htmlToPlainTextShared } from "@/lib/html-to-text";
 import { fileStorage } from "@/lib/plugin-storage";
 import { usePolicyStore } from "@/stores/policy-store";
-import { getDesktopBridge, isDesktopApp } from "@/lib/desktop/bridge";
-import { askInWindow } from "@/lib/desktop/dialog-window";
+import { isDesktopApp } from "@/lib/desktop/bridge";
 import { readRecentFile, RECENT_FILE_MAX_BYTES, useRecentFilesOffered } from "@/lib/desktop/recent-files";
 import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
@@ -590,9 +583,6 @@ export function EmailComposer({
   const tViewer = useTranslations('email_viewer');
   const uploadRateLimitText = useUploadRateLimitText();
   const tClassification = useTranslations('classification');
-  const tEdit = useTranslations('desktopEdit');
-  const tFiles = useTranslations('files');
-  const tRename = useTranslations('attachment_rename');
   const tOfflineDrafts = useTranslations('offlineDrafts');
   const tOffline = useTranslations('offline');
   const tRecent = useTranslations('desktopAttachRecent');
@@ -976,13 +966,6 @@ export function EmailComposer({
     draftAccountId, setDraftAccountId, draftLocalAccountId, setDraftLocalAccountId, saveStatus,
     setSaveStatus, savedOnDevice,
   } = draftVersion;
-  const [isSavingAndClosing, setIsSavingAndClosing] = useState(false);
-  const [isWaitingToSave, setIsWaitingToSave] = useState(false);
-  // Only the close attempt is cancelled here; uploads keep their existing
-  // removal/teardown behavior. A replaced composer must not save or close later.
-  useEffect(() => () => {
-    if (saveCloseAttemptRef.current) saveCloseAttemptRef.current.cancelled = true;
-  }, []);
   // Where the original message's parts live: the login that holds it and,
   // within that login, the JMAP account that owns it (a shared mailbox's
   // owner). Forwarded attachments and quoted inline images both read from it.
@@ -1045,7 +1028,7 @@ export function EmailComposer({
   // Save as template asks for a name only; "Edit details…" opens the full
   // editor with the name typed so far (null: the name dialog).
   const [saveTemplateDetails, setSaveTemplateDetails] = useState<string | null>(null);
-  const [showCloseDialog, setShowCloseDialog] = useState(false);
+
   // The formatting toolbar is folded away behind Formatting, with a small bar
   // over selected text instead; opened, it stays open on this device.
   const [showFormatting, setFormattingBar] = usePersistedState(FORMATTING_BAR_KEY, false, formattingBarFormat);
@@ -1067,17 +1050,9 @@ export function EmailComposer({
   const [replyKindSwitched, setReplyKindSwitched] = useState<'reply' | 'replyAll' | null>(null);
   // A docked reply keeps From out of the way until asked for or it isn't the usual one.
   const [showDockFrom, setShowDockFrom] = useState(false);
-  // "close" (X, Escape): save or discard. "discard" (the Discard button): the
-  // user already chose, so only confirm it.
-  const [closeDialogKind, setCloseDialogKind] = useState<'close' | 'discard'>('close');
   // The sub-address popover, opened from the From list.
   const [subAddressOpen, setSubAddressOpen] = useState(false);
-  // Closing saves without asking; the question comes only when that save failed.
-  const [closeSaveFailed, setCloseSaveFailed] = useState(false);
-  const [previewAttachment, setPreviewAttachment] = useState<ComposerAttachment | null>(null);
-  // The chip being renamed, and the right-click menu on a chip; both by index.
-  const [renameIndex, setRenameIndex] = useState<number | null>(null);
-  const attachmentMenu = useContextMenu<number>();
+
   // What the checks before sending found (no subject, no text, placeholders,
   // a missing attachment, open proofreading issues), asked about in one dialog.
   // `schedule`: asked before the schedule dialog, which opens on "Schedule anyway".
@@ -1877,10 +1852,11 @@ export function EmailComposer({
       ...(sourceEmailId && mode !== 'compose' ? { inReplyToId: sourceEmailId } : {}),
       ...(replyTo?.subject && mode !== 'compose' ? { originalSubject: replyTo.subject } : {}),
     });
-    return () => composerUnmounted(effectiveSessionKey, () => ({
+    const finalState = () => ({
       draftId: draftIdRef.current ?? lastDraftIdRef.current,
       sent: sentRef.current,
-    }));
+    });
+    return () => composerUnmounted(effectiveSessionKey, finalState);
   // The session is fixed for the life of this mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveSessionKey]);
@@ -2555,14 +2531,6 @@ export function EmailComposer({
     setAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
-  // A chip opens a preview once it has content (local File or an uploaded
-  // blob) and the type is previewable; never mid-upload.
-  const canPreviewChip = (att: ComposerAttachment) => !att.uploading && !att.error
-    && (!!att.file || !!att.blobId)
-    && isFilePreviewable(att.name, att.type);
-  // Renamed once it's there: not while it uploads, nor after it failed.
-  const canRenameChip = (att: ComposerAttachment) => !att.uploading && !att.error;
-
   // The new name goes out with the message and into the draft; the content
   // and its type stay as they are.
   const renameAttachment = (index: number, name: string) => {
@@ -2709,36 +2677,9 @@ export function EmailComposer({
     ]);
   }, [filesPicker, t]);
 
-  // Inline preview for composer attachments, reusing the message viewer's
-  // FilePreviewModal (so previewability and the open-in-new-tab safety gate are
-  // handled there). Prefer the local File - no network - and fall back to the
-  // uploaded blob (forwarded attachments, which carry only a blobId).
-  const getPreviewAttachmentContent = useCallback(async () => {
-    if (!previewAttachment) throw new Error('No attachment selected');
-    if (previewAttachment.file) {
-      return {
-        blob: previewAttachment.file,
-        contentType: previewAttachment.type || previewAttachment.file.type || 'application/octet-stream',
-      };
-    }
-    if (composerClient && previewAttachment.blobId) {
-      const blob = await composerClient.fetchBlob(previewAttachment.blobId, previewAttachment.name, previewAttachment.type);
-      return { blob, contentType: previewAttachment.type || blob.type || 'application/octet-stream' };
-    }
-    throw new Error('No attachment content available');
-  }, [previewAttachment, composerClient]);
-
-  const handlePreviewAttachmentDownload = useCallback(async () => {
-    if (!previewAttachment) return;
-    if (previewAttachment.file) {
-      // Asks the active account's device policy, as the preview's Download button does.
-      saveBlobAs(previewAttachment.file, previewAttachment.name, { kind: 'attachment', subject: null });
-      return;
-    }
-    if (composerClient && previewAttachment.blobId) {
-      await composerClient.downloadBlob(previewAttachment.blobId, previewAttachment.name, previewAttachment.type);
-    }
-  }, [previewAttachment, composerClient]);
+  const attachmentActions = useComposerAttachmentActions(
+    attachments, composerClient, composerEdits, removeAttachment, renameAttachment,
+  );
 
   // Auto-save draft functionality
   const draftRecipients = () => ({
@@ -3726,137 +3667,14 @@ export function EmailComposer({
 
   checkThenScheduleRef.current = () => void handleSend({ checkOnly: true });
 
-  // A host can hand a follow-up to requestCloseRef - "close this session, then
-  // do that". It runs only once the composer really closes, never when the
-  // guard dialog is cancelled, and never before onClose has had its say.
-  const afterCloseRef = useRef<(() => void) | null>(null);
-
-  const emitClose = () => {
-    closedRef.current = true;
-    onClose?.();
-    const afterClose = afterCloseRef.current;
-    afterCloseRef.current = null;
-    // A save that the server refused resets explicitCloseRef so the unmount
-    // stash hands the text back to the host's continue-draft slot (#702). The
-    // draft is still alive in that case, so a follow-up that would replace it
-    // must not run - the rescue outranks the request that triggered it.
-    if (explicitCloseRef.current) {
-      afterClose?.();
-    }
-  };
-
-  const dismissCloseDialog = () => {
-    afterCloseRef.current = null;
-    setShowCloseDialog(false);
-  };
-
-  const cleanClose = () => {
-    cancelSendUploadWait();
-    explicitCloseRef.current = true;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    clearStateSnapshot();
-    emitClose();
-  };
-
-  const cancelSaveAndClose = () => {
-    const attempt = saveCloseAttemptRef.current;
-    if (!attempt || attempt.saving) return;
-    attempt.cancelled = true;
-    saveCloseAttemptRef.current = null;
-    setIsWaitingToSave(false);
-    setIsSavingAndClosing(false);
-  };
-
-  // "Draft saved" with Open and Discard, once the composer closed and kept
-  // its draft. Read before the close resets the refs; the Discard runs after
-  // unmount, through the host's own discard, as the composer's Discard does.
-  // Open goes the way of a draft opened from the list (openKeptDraft).
-  const announceKeptDraft = () => {
-    const draftId = draftIdRef.current;
-    if (!draftId) return;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
-    const ownWindowKept = ownWindowRef.current?.onDraftKept;
-    if (ownWindowKept) {
-      ownWindowKept(draftId, where);
-      return;
-    }
-    const discard = onDiscardDraft;
-    showDraftSavedToast(() => discard?.(draftId, where), {
-      saved: t('draft_saved'),
-      discard: t('discard'),
-      open: tDock('open_draft'),
-      discarded: tUx('draft_discarded'),
-      undo: tUx('undo'),
-    }, () => openKeptDraft(draftId, where));
-  };
-
-  const handleSaveDraftAndClose = async (opts: { fromClose?: boolean } = {}) => {
-    if (saveCloseAttemptRef.current) return;
-    const attempt = { cancelled: false, saving: false };
-    saveCloseAttemptRef.current = attempt;
-    cancelSendUploadWait();
-    setIsSavingAndClosing(true);
-    setShowCloseDialog(false);
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-    try {
-      setIsWaitingToSave(attachmentsRef.current.some(att => att.uploading));
-      // Queued files also have uploading:true. Removed files leave the list,
-      // so intentional cancellation does not become an upload failure.
-      const result = await waitForPendingUploads(
-        () => attachmentsRef.current,
-        () => attempt.cancelled,
-      );
-      // The helper can finish its loop just as the user cancels the wait.
-      if (attempt.cancelled) return;
-      setIsWaitingToSave(false);
-      if (result === 'failed') {
-        toast.error(t('save_failed'));
-        if (opts.fromClose) {
-          setCloseSaveFailed(true);
-          openCloseDialog('close');
-        } else {
-          afterCloseRef.current = null;
-        }
-        return;
-      }
-
-      attempt.saving = true;
-      // Read the latest text/identity as well as the confirmed attachment IDs:
-      // the user can keep editing or remove files while uploads are pending.
-      const savedId = await saveDraftRef.current({ announce: true });
-      if (attempt.cancelled) return;
-      if (saveFailedRef.current || !savedId) {
-        // Nothing to save (no recipient, subject, text or file) isn't a failure.
-        if (!saveFailedRef.current && !draftIdRef.current && !draftHasContent(draftRecipients().toAddresses)) {
-          cleanClose();
-          return;
-        }
-        toast.error(t('save_failed'));
-        if (opts.fromClose) {
-          setCloseSaveFailed(true);
-          openCloseDialog('close');
-        } else {
-          afterCloseRef.current = null;
-        }
-        return;
-      }
-      announceKeptDraft();
-      explicitCloseRef.current = true;
-      clearStateSnapshot();
-      emitClose();
-    } finally {
-      if (saveCloseAttemptRef.current === attempt) {
-        saveCloseAttemptRef.current = null;
-        setIsWaitingToSave(false);
-        setIsSavingAndClosing(false);
-      }
-    }
-  };
+  const {
+    cleanClose, emitClose, handleClose, handleDiscardClick, showCloseDialog,
+    isSavingAndClosing, saveFailureDialog, uploadWait,
+  } = useComposerClose(draftVersion, draftSession, {
+    onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef,
+    attachmentsRef, cancelSendUploadWait, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
+    hasDraftContent: () => draftHasContent(draftRecipients().toAddresses),
+  });
 
   // Moves the draft to its own window. The window opens first, inside the
   // click, and waits; this window saves what the server doesn't have yet,
@@ -4070,6 +3888,7 @@ export function EmailComposer({
     || (identities.length > 1 && !!currentIdentity && !!primaryIdentity
       // By address: with several accounts the list's ids carry the account in front.
       && currentIdentity.email.toLowerCase() !== primaryIdentity.email.toLowerCase());
+  const composerTitle = titleMode === 'reply' ? t('reply') : titleMode === 'replyAll' ? t('reply_all') : titleMode === 'forward' ? t('forward') : t('new_message');
   const saveStatusText = saveStatus === 'saving' ? t('saving')
     : saveStatus === 'saved' ? (savedOnDevice ? tOfflineDrafts('saved_on_device') : t('draft_saved'))
     : saveStatus === 'error' ? t('save_failed') : '';
@@ -4099,155 +3918,6 @@ export function EmailComposer({
     </div>
   ) : null;
 
-  // `keepDraft`: the bin's discard, which deletes the draft once its Undo is
-  // over, not here.
-  const handleDiscardAndClose = ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
-    cancelSaveAndClose();
-    cancelSendUploadWait();
-    explicitCloseRef.current = true;
-    // Discard owns the whole pending batch. Abort queued controllers too so
-    // the serial upload loop skips them after the active upload settles.
-    for (const attachment of attachmentsRef.current) {
-      attachment.abortController?.abort();
-    }
-    setShowCloseDialog(false);
-    composerEdits.finish();
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    // Through the login the draft was saved with, not the one the current
-    // From belongs to: switching From doesn't move the draft until it is
-    // saved again, and the same id names another message on another server.
-    const discardedDraftId = draftIdRef.current;
-    if (discardedDraftId && onDiscardDraft && !keepDraft) {
-      onDiscardDraft(discardedDraftId, {
-        accountId: draftAccountIdRef.current,
-        localAccountId: draftLocalAccountIdRef.current,
-      });
-    }
-    clearStateSnapshot();
-    emitClose();
-  };
-
-  /**
-   * The question before closing or discarding. In the desktop app it is a window of its
-   * own; an older shell asks with the OS's message box.
-   */
-  const openCloseDialog = (kind: 'discard' | 'close') => {
-    const inPage = () => {
-      setCloseDialogKind(kind);
-      setShowCloseDialog(true);
-    };
-    const discarding = kind === 'discard';
-    const asked = askInWindow({
-      title: discarding ? t('discard_draft_title') : t('close_draft_title'),
-      message: discarding ? t('discard_draft_message') : tUx('save_failed_close'),
-      buttons: discarding
-        ? [{ label: t('cancel'), variant: 'secondary' }, { label: t('discard'), variant: 'destructive' }]
-        : [{ label: t('cancel'), variant: 'secondary' }, { label: t('discard'), variant: 'destructive' }, { label: tUx('try_again') }],
-      defaultIndex: discarding ? 0 : 2,
-    });
-    if (asked) {
-      void asked.answer.then((answer) => {
-        const button = answer && answer !== 'failed' && 'button' in answer ? answer.button : -1;
-        if (answer === 'failed') inPage();
-        else if (button === 1) handleDiscardAndClose();
-        else if (button === 2) void handleSaveDraftAndClose({ fromClose: true });
-        else afterCloseRef.current = null;
-      });
-      return;
-    }
-    const dialogs = getDesktopBridge()?.dialogs;
-    if (!dialogs) {
-      inPage();
-      return;
-    }
-    const buttons = discarding ? [t('discard'), t('cancel')] : [tUx('try_again'), t('discard'), t('cancel')];
-    void dialogs.confirm({
-      type: 'warning',
-      message: discarding ? t('discard_draft_title') : t('close_draft_title'),
-      detail: discarding ? t('discard_draft_message') : tUx('save_failed_close'),
-      buttons,
-      defaultId: discarding ? 1 : 0,
-    }).then((choice) => {
-      if (buttons[choice] === t('discard')) handleDiscardAndClose();
-      else if (!discarding && choice === 0) void handleSaveDraftAndClose({ fromClose: true });
-      else afterCloseRef.current = null;
-    });
-  };
-
-  // Discard deletes the draft, also one that has no unsaved changes, such as
-  // a scheduled message reopened with "Cancel and edit". It used to share the
-  // X button's path, which closed such a composer and kept the draft.
-  // It asks nothing (compose-p2-10): the composer goes at once with "Draft
-  // discarded · Undo", as Discard on the "Draft saved" toast does, and the
-  // draft is deleted once Undo is no longer offered. Undo brings the composer
-  // back with its text where the host can; elsewhere the last saved draft
-  // stays in Drafts. A window of its own has the main window say it.
-  const handleDiscardClick = () => {
-    if (saveCloseAttemptRef.current?.saving) return;
-    cancelSaveAndClose();
-    if (!isDirtyRef.current && !draftIdRef.current) {
-      cleanClose();
-      return;
-    }
-    afterCloseRef.current = null;
-    const draftId = draftIdRef.current;
-    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
-    const snapshot = snapshotStateRef.current();
-    const discard = onDiscardDraft;
-    const restore = onRestoreDiscarded;
-    const windowDiscarded = ownWindowRef.current?.onDraftDiscarded;
-    if (draftId && !windowDiscarded) onDiscardStarted?.(draftId);
-    handleDiscardAndClose({ keepDraft: true });
-    // Also before the first save: the text must not go without an Undo (desktop-p3-1).
-    if (windowDiscarded) {
-      windowDiscarded(draftId, where, snapshot);
-      return;
-    }
-    discardWithUndo(
-      () => { if (draftId) discard?.(draftId, where); },
-      { discarded: tUx('draft_discarded'), undo: tUx('undo') },
-      restore ? () => restore(snapshot) : undefined,
-    );
-  };
-
-  // X, Escape, another message, a host's tab: one rule, as drafts save
-  // themselves. Closing keeps the draft and says so, with Discard on the
-  // toast; it asks only when the save fails. A message the user hasn't
-  // touched (a reply opened and closed again) leaves nothing behind.
-  const handleClose = (afterClose?: () => void) => {
-    if (saveCloseAttemptRef.current?.saving) return;
-    cancelSaveAndClose();
-    afterCloseRef.current = afterClose ?? null;
-    setCloseSaveFailed(false);
-    if (uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
-      cleanClose();
-      return;
-    }
-    const savedAlready = draftIdRef.current !== null
-      && changeVersionRef.current === savedVersionRef.current
-      && !saveFailedRef.current
-      && !attachmentsRef.current.some(att => att.uploading || att.error);
-    if (!isDirtyRef.current || savedAlready) {
-      announceKeptDraft();
-      cleanClose();
-      return;
-    }
-    void handleSaveDraftAndClose({ fromClose: true });
-  };
-
-  // Expose the dirty-aware close handler so external hosts (e.g. the Pro tab
-  // bar) can trigger the same "Save or discard draft?" guard. Re-assigned on
-  // every render to capture the latest closure over the live refs/state.
-  useEffect(() => {
-    if (!requestCloseRef) return;
-    requestCloseRef.current = handleClose;
-    return () => {
-      requestCloseRef.current = null;
-    };
-  });
-
   // Offline. With "Keep mail on this device" on, a send waits in the outbox
   // and goes out once the server answers again. Without it there is nowhere
   // safe to keep a message for later: Send says so and the text stays here.
@@ -4273,7 +3943,7 @@ export function EmailComposer({
     if (saveCloseAttemptRef.current || sentRef.current || isSendingRef.current || !isDirtyRef.current) return;
     if (changeVersionRef.current === savedVersionRef.current && !saveFailedRef.current) return;
     void saveDraftRef.current({ auto: true });
-  }, [browserOnline]);
+  }, [browserOnline, isSendingRef, saveCloseAttemptRef, saveDraftRef, saveFailedRef]);
   // Only asked while offline: it reads the organisation's policy and the store's support.
   const offlineHint = browserOnline ? '' : tComposeWindows(offlineActive(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
 
@@ -4416,69 +4086,18 @@ export function EmailComposer({
       <span className="sr-only">{offlineHint}</span>
     </span>
   ) : null;
-  const discardControl = mvWindow ? (
-    <button
-      type="button"
-      onClick={handleDiscardClick}
-      data-mv-discard=""
-      className="grid h-9 w-9 place-items-center rounded-full text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      title={t('discard')}
-      aria-label={t('discard')}
-    >
-      <Trash2 className="w-5 h-5" />
-    </button>
-  ) : (
-    <Button
-      type="button"
-      variant="ghost"
-      onClick={handleDiscardClick}
-      data-testid="composer-discard"
-      aria-label={t('discard')}
-      title={t('discard')}
-      className="shrink-0 px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 max-md:h-11 max-md:w-11"
-    >
-      <Trash2 className="w-4 h-4" aria-hidden="true" />
-      <span className="sr-only">{t('discard')}</span>
-    </Button>
-  );
-  const sendControl = composerClient?.hasDelayedSend() || hasSendMenuActions ? (
-    <div data-mv-send={mvWindow ? "" : undefined} className="relative inline-flex shrink-0">
-      <Button
-        onClick={() => sendOrSayOffline()}
-        disabled={!canSend || isSending || isSavingAndClosing}
-        title={getSendTooltip()}
-        data-testid="composer-send"
-        className="rounded-e-none border-e border-primary-foreground/20 max-md:h-11 max-md:px-3"
-      >
-        <Send className="w-4 h-4 me-2 max-md:me-1.5" />
-        {t('send')}
-      </Button>
-      <Button
-        type="button"
-        onMouseDown={(e) => { if (showSendMenu) e.stopPropagation(); }}
-        onClick={handleSendArrow}
-        disabled={!canSend || isSending || isSavingAndClosing}
-        title={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-        aria-label={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-        className="rounded-s-none px-2 max-md:h-11 max-md:min-w-11"
-        aria-haspopup={sendArrowSchedules ? 'dialog' : 'menu'}
-        aria-expanded={sendArrowSchedules ? undefined : showSendMenu}
-      >
-        <ChevronDown className="w-4 h-4" />
-      </Button>
-    </div>
-  ) : (
-    <Button
-      onClick={() => sendOrSayOffline()}
+  const discardControl = <ComposerDiscardButton mvWindow={!!mvWindow} handleDiscardClick={handleDiscardClick} />;
+  const sendControl = (
+    <ComposerSendButton
+      mvWindow={!!mvWindow}
       disabled={!canSend || isSending || isSavingAndClosing}
-      title={getSendTooltip()}
-      data-testid="composer-send"
-      data-mv-send={mvWindow ? "" : undefined}
-      className="shrink-0 max-md:h-11 max-md:px-4"
-    >
-      <Send className="w-4 h-4 me-2 max-md:me-1.5" />
-      {t('send')}
-    </Button>
+      tooltip={getSendTooltip()}
+      onSend={sendOrSayOffline}
+      arrow={composerClient?.hasDelayedSend() || hasSendMenuActions ? {
+        label: composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions'),
+        schedules: sendArrowSchedules, open: showSendMenu, onClick: handleSendArrow,
+      } : undefined}
+    />
   );
   const pluginRow = (pluginToolbarOffers.length > 0 || pluginAttachmentSourceOffers.length > 0) ? (
           <div className="flex flex-wrap items-center gap-1 border-t border-border px-4 py-1.5 bg-background shrink-0" data-composer-plugin-row="">
@@ -4623,44 +4242,13 @@ export function EmailComposer({
               testId="composer-options-menu"
             >
               {(close) => <>
-                <ComposerToolbarMenuCheckItem
-                  checked={plainTextMode}
-                  onToggle={togglePlainTextMode}
-                  description={t('option_plain_text_hint')}
-                  testId="composer-format-toggle"
-                >
-                  {t('option_plain_text')}
-                </ComposerToolbarMenuCheckItem>
-                <ComposerToolbarMenuCheckItem
-                  checked={requestReadReceipt}
-                  onToggle={() => setRequestReadReceipt(v => !v)}
-                  description={t('option_read_receipt_hint')}
-                  testId="composer-read-receipt-toggle"
-                >
-                  {t('option_read_receipt')}
-                </ComposerToolbarMenuCheckItem>
-                {dsnOffered && (
-                  <ComposerToolbarMenuCheckItem
-                    checked={requestDsn}
-                    onToggle={() => setRequestDsn(v => !v)}
-                    description={t('option_dsn_hint')}
-                    testId="composer-dsn-toggle"
-                  >
-                    {t('option_dsn')}
-                  </ComposerToolbarMenuCheckItem>
-                )}
-                {/* REQUIRETLS only secures the way there, so it is an advanced
-                    option; one already ticked stays visible to untick. */}
-                {composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls) && (
-                  <ComposerToolbarMenuCheckItem
-                    checked={requireTls}
-                    onToggle={() => setRequireTls(v => !v)}
-                    description={tWords('require_tls_hint')}
-                    testId="composer-require-tls-toggle"
-                  >
-                    {tWords('require_tls')}
-                  </ComposerToolbarMenuCheckItem>
-                )}
+                <ComposerDeliveryOptions
+                  plain={{ checked: plainTextMode, toggle: togglePlainTextMode }}
+                  receipt={{ checked: requestReadReceipt, toggle: () => setRequestReadReceipt(v => !v) }}
+                  dsn={dsnOffered ? { checked: requestDsn, toggle: () => setRequestDsn(v => !v) } : undefined}
+                  tls={composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls)
+                    ? { checked: requireTls, toggle: () => setRequireTls(v => !v) } : undefined}
+                />
                 {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
                     one, say where to get it rather than offer nothing. */}
                 {(emailHooks.onComposeSend?.size ?? 0) === 0 && isFeatureEnabled('pluginsEnabled') && !ownWindow && (
@@ -4814,7 +4402,7 @@ export function EmailComposer({
                 ? <Forward className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 : <Reply className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
             <h3 className="flex-1 min-w-0 truncate text-sm" data-testid="composer-save-status" data-status={saveStatus}>
-              {titleMode === 'reply' ? t('reply') : titleMode === 'replyAll' ? t('reply_all') : titleMode === 'forward' ? t('forward') : t('new_message')}
+              {composerTitle}
             </h3>
             {saveStatus === 'saving' && <Save className="w-3.5 h-3.5 animate-pulse text-muted-foreground flex-shrink-0" aria-label={t('saving')} />}
             <ComposerHeaderPluginActions composerId={pluginComposerId} />
@@ -4857,30 +4445,8 @@ export function EmailComposer({
         {/* A folded panel's Show button where the panel goes: the left one's at the start, the right one's before the window buttons. */}
         {leftPanelToggle && <div className="hidden md:flex -ms-2">{leftPanelToggle}</div>}
         <div className="flex-1 min-w-0 flex items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2" data-testid="composer-save-status" data-status={saveStatus}>
-            <h3 className="min-w-0 truncate font-semibold text-base">
-              {titleMode === 'reply' ? t('reply') : titleMode === 'replyAll' ? t('reply_all') : titleMode === 'forward' ? t('forward') : t('new_message')}
-            </h3>
-            {/* On a phone the title row is full with Discard and Send: only a failed save shows there. */}
-            {saveStatus === 'saving' && (
-              <div className={cn("flex items-center gap-1 text-xs text-muted-foreground", phoneLayout && "max-md:hidden")}>
-                <Save className="w-3 h-3 animate-pulse" />
-                <span className={phoneLayout ? "hidden md:inline" : undefined}>{t('saving')}</span>
-              </div>
-            )}
-            {saveStatus === 'saved' && (
-              <div className={cn("flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400", phoneLayout && "max-md:hidden")}>
-                <Check className="w-3 h-3" />
-                <span className={phoneLayout ? "hidden md:inline" : undefined}>{savedOnDevice ? tOfflineDrafts('saved_on_device') : t('draft_saved')}</span>
-              </div>
-            )}
-            {saveStatus === 'error' && (
-              <div className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-                <AlertCircle className="w-3 h-3" />
-                <span className={phoneLayout ? "hidden md:inline" : undefined}>{t('save_failed')}</span>
-              </div>
-            )}
-          </div>
+
+          <ComposerTitle title={composerTitle} saveStatus={saveStatus} phoneLayout={phoneLayout} savedOnDevice={savedOnDevice} />
         </div>
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
@@ -4999,33 +4565,13 @@ export function EmailComposer({
                         : toUnicodeEmail(useAccountStore.getState().getAccountById(identityLogin ?? '')?.email ?? identityLogin ?? '')}
                     </option>
                   )}
-                  {identityGroups.length > 0
-                    ? identityGroups.map((group) => ({ ...group, identities: group.identities.filter(listedInFrom) }))
-                      .filter((group) => group.identities.length > 0)
-                      .map((group) => (
-                        <optgroup key={group.localAccountId} label={toUnicodeEmail(group.accountLabel)}>
-                          {group.identities.map((identity) => {
-                            const displayEmail = toUnicodeEmail(subAddressTag
-                              ? generateSubAddress(identity.email, subAddressTag, subAddressDelimiter)
-                              : identity.email);
-                            return (
-                              <option key={identity.id} value={identity.id} dir="ltr">
-                                {identity.name ? `${identity.name} <${displayEmail}>` : displayEmail}
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                      ))
-                    : identities.filter(listedInFrom).map((identity) => {
-                        const displayEmail = toUnicodeEmail(subAddressTag
-                          ? generateSubAddress(identity.email, subAddressTag, subAddressDelimiter)
-                          : identity.email);
-                        return (
-                          <option key={identity.id} value={identity.id} dir="ltr">
-                            {identity.name ? `${identity.name} <${displayEmail}>` : displayEmail}
-                          </option>
-                        );
-                      })}
+                  <ComposerIdentityOptions
+                    groups={identityGroups}
+                    identities={identities}
+                    listedInFrom={listedInFrom}
+                    subAddressTag={subAddressTag}
+                    subAddressDelimiter={subAddressDelimiter}
+                  />
                   <option value={FROM_SUB_ADDRESS}>{tUx('from_sub_address')}</option>
                   {customFromEnabled && <option value={FROM_EDIT_SENDER}>{tUx('from_edit_sender')}</option>}
                 </select>
@@ -5242,45 +4788,22 @@ export function EmailComposer({
             {dockWindowCluster}
           </div>
 
-          {/* Cc field */}
-          {showCc && (
-            <div className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1" : "items-start")} data-composer-to-row="">
-              <span id={fieldLabelId('cc')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", !dockCompact && "mt-1")}>{t('cc_label')}</span>
+          {([
+            { field: 'cc', show: showCc, chips: cc, onChipsChange: setCc, inputText: ccInput, onInputChange: setCcInput, inputRef: ccInputRef, onTab: focusAfterCc },
+            { field: 'bcc', show: showBcc, chips: bcc, onChipsChange: setBcc, inputText: bccInput, onInputChange: setBccInput, inputRef: bccInputRef, onTab: focusAfterRecipients },
+          ] as const).map(({ show, field, ...input }) => show && (
+            <div key={field} className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1" : "items-start")} data-composer-to-row="">
+              <span id={fieldLabelId(field)} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", !dockCompact && "mt-1")}>{t(`${field}_label`)}</span>
               <RecipientChipInput
-                labelId={fieldLabelId('cc')}
-                chips={cc}
-                onChipsChange={setCc}
-                inputText={ccInput}
-                onInputChange={setCcInput}
-                inputRef={ccInputRef}
-                placeholder={t('cc_placeholder')}
-                field="cc"
+                {...input}
+                labelId={fieldLabelId(field)}
+                placeholder={t(`${field}_placeholder`)}
+                field={field}
                 autocomplete={autocomplete}
-                onTab={focusAfterCc}
                 onMoveChip={handleMoveChip}
               />
             </div>
-          )}
-
-          {/* Bcc field */}
-          {showBcc && (
-            <div className={cn("flex gap-2 px-4 py-2.5 border-b border-border/50 relative", dockCompact ? "items-center py-1" : "items-start")} data-composer-to-row="">
-              <span id={fieldLabelId('bcc')} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", !dockCompact && "mt-1")}>{t('bcc_label')}</span>
-              <RecipientChipInput
-                labelId={fieldLabelId('bcc')}
-                chips={bcc}
-                onChipsChange={setBcc}
-                inputText={bccInput}
-                onInputChange={setBccInput}
-                inputRef={bccInputRef}
-                placeholder={t('bcc_placeholder')}
-                field="bcc"
-                autocomplete={autocomplete}
-                onTab={focusAfterRecipients}
-                onMoveChip={handleMoveChip}
-              />
-            </div>
-          )}
+          ))}
 
           {/* Subject field */}
           <div className={cn("flex flex-wrap items-center gap-2 px-4 py-2.5", dockCompact && "hidden")} data-composer-subject="">
@@ -5436,25 +4959,8 @@ export function EmailComposer({
       </div>
       </div>
 
-        {isWaitingToSave && (
-          <div className="flex items-center justify-between gap-2 px-4 py-2 border-t shrink-0" data-testid="composer-save-upload-wait">
-            <span role="status" className="text-sm text-muted-foreground">{t('attachment_uploading')}</span>
-            <Button variant="outline" size="sm" onClick={() => {
-              cancelSaveAndClose();
-              afterCloseRef.current = null;
-            }}>{t('cancel')}</Button>
-          </div>
-        )}
-        <ComposerAttachmentList
-          attachments={attachments}
-          canPreview={canPreviewChip}
-          canRename={canRenameChip}
-          edits={composerEdits}
-          onPreview={setPreviewAttachment}
-          onRename={setRenameIndex}
-          onRemove={removeAttachment}
-          onContextMenu={attachmentMenu.openContextMenu}
-        />
+        {uploadWait}
+        {attachmentActions.list}
 
         {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
         {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}
@@ -5598,60 +5104,9 @@ export function EmailComposer({
         }}
       />
 
-      <Dialog
-        isOpen={showCloseDialog}
-        onClose={() => dismissCloseDialog()}
-        role="alertdialog"
-        showClose={false}
-        title={closeDialogKind === 'discard' ? t('discard_draft_title') : t('close_draft_title')}
-        description={closeDialogKind === 'discard' ? t('discard_draft_message') : closeSaveFailed ? tUx('save_failed_close') : t('close_draft_message')}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => dismissCloseDialog()}>
-              {t('cancel')}
-            </Button>
-            <Button variant="destructive" onClick={() => handleDiscardAndClose()}>
-              {t('discard')}
-            </Button>
-            {closeDialogKind === 'close' && (
-              <Button onClick={() => void handleSaveDraftAndClose({ fromClose: closeSaveFailed })}>
-                <Save className="w-4 h-4 me-2" />
-                {closeSaveFailed ? tUx('try_again') : tCommon('save')}
-              </Button>
-            )}
-          </>
-        }
-      />
+      {saveFailureDialog}
 
-      {attachmentMenu.contextMenu.data !== null && attachments[attachmentMenu.contextMenu.data] && (() => {
-        const index = attachmentMenu.contextMenu.data;
-        const att = attachments[index];
-        const pick = (action: () => void) => () => { attachmentMenu.closeContextMenu(); action(); };
-        return (
-          <ContextMenu ref={attachmentMenu.menuRef} isOpen={attachmentMenu.contextMenu.isOpen} position={attachmentMenu.contextMenu.position} onClose={attachmentMenu.closeContextMenu}>
-            {canPreviewChip(att) && <ContextMenuItem icon={Eye} label={tFiles('preview')} onClick={pick(() => setPreviewAttachment(att))} />}
-            {canRenameChip(att) && <ContextMenuItem icon={CursorText} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
-            {canRenameChip(att) && composerEdits.canEditChip(att) && (
-              <ContextMenuItem icon={Pencil} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
-            )}
-            <ContextMenuItem icon={X} label={att.uploading ? t('upload_cancel') : t('recipient_remove')} onClick={pick(() => removeAttachment(index))} />
-          </ContextMenu>
-        );
-      })()}
-      <RenameAttachmentDialog
-        isOpen={renameIndex !== null && !!attachments[renameIndex]}
-        name={(renameIndex !== null && (attachments[renameIndex]?.name || unnamedAttachmentName(attachments[renameIndex]?.type))) || ''}
-        onClose={() => setRenameIndex(null)}
-        onRename={(name) => { if (renameIndex !== null) renameAttachment(renameIndex, name); }}
-      />
-      {previewAttachment && (
-        <FilePreviewModal
-          name={previewAttachment.name}
-          onClose={() => setPreviewAttachment(null)}
-          onDownload={handlePreviewAttachmentDownload}
-          getFileContent={getPreviewAttachmentContent}
-        />
-      )}
+      {attachmentActions.dialogs}
     </div>
       <ComposerPluginSidebar side="right" mode={pluginSidebars.modes.right} extraProps={pluginSidebarRightProps} width={pluginSidebars.widths.right} onWidthChange={(w) => pluginSidebars.setSideWidth('right', w)} />
       </div>

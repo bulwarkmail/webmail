@@ -99,19 +99,17 @@ export function useDraftSession(version: Version, session: Session) {
     effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   } = session;
-  // Auto-save state on unmount (when user navigates away without explicitly closing)
-  useEffect(() => {
-    return () => {
-      if (explicitCloseRef.current) return;
-      // Kept in the host's memory across a remount, handed-in or not. Only the
-      // server stays out of it. Only what the host has no copy of: an edit, or a
-      // draft saved under a new id.
-      if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
-        onSaveState(snapshotStateRef.current());
-      }
-    };
+  // Keep the latest edits or a newly assigned draft id in the host's
+  // memory across a remount. The unmount itself makes no server request.
+  const handOffOnUnmount = () => {
+    if (explicitCloseRef.current) return;
+    if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
+      onSaveState(snapshotStateRef.current());
+    }
+  };
+  // The host and the opening draft belong to this mount. Read edits at teardown.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => handOffOnUnmount, []);
 
   // A composer that comes back with the app: a draft it opened on counts from the start.
   // Gone with the composer: sent, discarded or closed.
