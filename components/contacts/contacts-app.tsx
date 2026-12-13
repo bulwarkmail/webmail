@@ -2,26 +2,22 @@
 
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { Suspense } from "react";
-import { ArrowLeft, UsersGroup, Plus, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
+import { ArrowLeft, Plus, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ContactList } from "@/components/contacts/contact-list";
-import { ContactDetail } from "@/components/contacts/contact-detail";
-import { ContactForm } from "@/components/contacts/contact-form";
-import { ContactGroupForm } from "@/components/contacts/contact-group-form";
-import { ContactGroupDetail } from "@/components/contacts/contact-group-detail";
+
 import { ContactsSidebar } from "@/components/contacts/contacts-sidebar";
 import { ContactImportDialog } from "@/components/contacts/contact-import-dialog";
 import { ContactMergeDialog } from "@/components/contacts/contact-merge-dialog";
-import { ContactDuplicatesView } from "@/components/contacts/contact-duplicates-view";
+
 import { ownerKey } from "@/lib/contacts/merge";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
 import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/contacts/directory-browser";
-import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
-import { profileKey } from "@/lib/contacts/employee-directory";
+
 import { PromptDialog } from "@/components/ui/prompt-dialog";
-import { ContactSelectionView, contactAsPerson } from "@/components/contacts/contact-selection-view";
+
 import { SelectionBar, type SelectionAction } from "@/components/ui/selection-pane";
 import { PluginActions } from "@/components/plugins/plugin-actions";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
@@ -40,11 +36,11 @@ import { ContactsSkeleton, ContactsSkeletonBody } from "@/components/boot-skelet
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { requestPrint } from "@/stores/print-store";
-import { printContact, resolveContactsPrint } from "@/components/contacts/contact-print";
+import { resolveContactsPrint } from "@/components/contacts/contact-print";
 import { ContactGroupPrintSheet, ContactListPrint, ContactPrintSheet, DirectoryEntryPrintSheet, DirectoryListPrint } from "@/components/contacts/contact-print-views";
 import { useContactsPage } from "./use-contacts-page";
+import { ContactsRightPanel } from "./contacts-right-panel";
 import type { ContactsAppProps } from "./use-contacts-shell";
-
 
 function ContactsAppContent(props: ContactsAppProps = {}) {
   const page = useContactsPage(props);
@@ -91,206 +87,6 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
     testId: "directory-selection-send",
   };
   const clearDirectorySelection = () => setDirectorySelection(new Set());
-
-  const renderRightPanel = () => {
-    // The directory is read-only: its panel shows the ticked entries, else the open one.
-    if (activeCategory === "directory") {
-      if (chosenDirectory.length > 0 && !isMobile) {
-        return (
-          <ContactSelectionView
-            people={chosenDirectory.map((e) => ({ key: directoryKey(e), name: e.name, email: e.email }))}
-            primary={directorySelectionPrimary}
-            actions={[]}
-            onClear={clearDirectorySelection}
-          />
-        );
-      }
-      return (
-        <DirectoryEntryDetail
-          entry={selectedPrincipal ?? null}
-          profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
-            ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
-          onBrowseDepartment={key => {
-            setDepartment(key);
-            setDirectorySelection(new Set());
-            setOpenDirectoryKey(null);
-            setView("list");
-          }}
-          onPrint={printOff ? undefined : (entry) => { void requestPrint({ kind: "directory-entry", entry }); }}
-          onCompose={(entry) => handleComposeDirectory([entry])}
-          onAddToContacts={guard(handleAddDirectoryEntryToContacts)}
-        />
-      );
-    }
-    // Ticked contacts: what can be done with them, not the one that was open (pim-p3-7).
-    if (chosenContacts.length > 0 && !isMobile && (view === "detail" || view === "list")) {
-      return (
-        <ContactSelectionView
-          people={chosenContacts.map(contactAsPerson)}
-          primary={contactSelectionPrimary}
-          actions={contactSelectionActions}
-          extra={<PluginActions surface="contact-list-actions" variant="rows" context={contactPluginContext} />}
-          onClear={clearSelection}
-        />
-      );
-    }
-    switch (view) {
-      case "create":
-        return <ContactForm addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
-
-      case "edit":
-        if (!selectedContact) return null;
-        return (
-          <ContactForm
-            contact={selectedContact}
-            addressBooks={addressBooks}
-            allKeywords={allKeywords}
-            allOrganizations={allOrganizations}
-            onSave={handleSaveEdit}
-            onCancel={guard(handleCancel)}
-            onDirtyChange={setEditorDirty}
-            loadCurrentMedia={supportsSync && client ? () => fetchContactFromServer(client, selectedContact.id) : undefined}
-          />
-        );
-
-      case "group-detail":
-        if (!selectedGroup) return null;
-        return (
-          <ContactGroupDetail
-            group={selectedGroup}
-            members={selectedGroupMembers}
-            addressMembers={getGroupAddressMembers(selectedGroup.id)}
-            onEdit={handleEditGroup}
-            onDelete={handleDeleteGroup}
-            onRemoveMember={handleRemoveGroupMember}
-            onComposeGroup={(field) => handleComposeGroupFromSidebar(selectedGroup.id, field)}
-            onPrint={printOff ? undefined : () => { void requestPrint({ kind: "contact-group", group: selectedGroup }); }}
-            isMobile={isMobile}
-            onSelectMember={guard((id: string) => {
-              setSelectedContact(id);
-              setView("detail");
-            })}
-          />
-        );
-
-      case "group-create":
-        return (
-          <ContactGroupForm
-            individuals={individuals}
-            currentMemberIds={newGroupMemberIds}
-            onSave={handleSaveGroup}
-            onCancel={guard(handleCancel)}
-            onDirtyChange={setEditorDirty}
-          />
-        );
-
-      case "group-edit":
-        if (!selectedGroup) return null;
-        return (
-          <ContactGroupForm
-            group={selectedGroup}
-            individuals={individuals}
-            currentMemberIds={selectedGroupMembers.map(m => m.id)}
-            onSave={handleSaveGroup}
-            onCancel={guard(handleCancel)}
-            onDirtyChange={setEditorDirty}
-          />
-        );
-
-      case "duplicates":
-        return (
-          <ContactDuplicatesView
-            groups={duplicateGroups}
-            addressBooks={addressBooks}
-            onMerge={handleMergeCards}
-            onOpen={(id) => { setSelectedContact(id); setView("detail"); }}
-          />
-        );
-
-      case "bulk-add-to-group":
-        return (
-          <div className="flex flex-col h-full">
-            <div className="px-6 py-4 border-b border-border">
-              <h2 className="text-lg font-semibold">{t("bulk.choose_group")}</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("bulk.adding_contacts", { count: selectedContactIds.size })}
-              </p>
-            </div>
-            <div className="flex-1 overflow-y-auto divide-y divide-border">
-              <button
-                type="button"
-                onClick={handleCreateGroupFromSelection}
-                className="w-full flex items-center gap-3 px-6 py-3 text-start hover:bg-muted transition-colors"
-              >
-                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <UsersPlus className="w-4 h-4 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0 text-sm font-medium">{t("bulk.new_group")}</div>
-              </button>
-              {groups.map((group) => {
-                const gName = getContactDisplayName(group);
-                const memberCount = group.members
-                  ? Object.values(group.members).filter(Boolean).length
-                  : 0;
-                return (
-                  <button
-                    key={group.id}
-                    onClick={() => handleBulkAddToGroupConfirm(group.id)}
-                    className="w-full flex items-center gap-3 px-6 py-3 text-start hover:bg-muted transition-colors"
-                  >
-                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <UsersGroup className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{gName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("groups.member_count", { count: memberCount })}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="px-6 py-4 border-t border-border">
-              <Button variant="outline" onClick={handleCancel} className="w-full">
-                {t("form.cancel")}
-              </Button>
-            </div>
-          </div>
-        );
-
-      default:
-        return (
-          <ContactDetail
-            contact={selectedContact}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-            onCompose={
-              selectedContact
-                ? () => handleComposeContact(selectedContact)
-                : undefined
-            }
-            onAddToGroup={
-              selectedContact
-                ? () => handleAddContactToGroup(selectedContact.id)
-                : undefined
-            }
-            onMergeWith={
-              selectedContact
-                ? () => setMergePickFor(selectedContact)
-                : undefined
-            }
-            onMoveTo={selectedContact && canMoveContacts ? () => handleMoveContacts([selectedContact.id]) : undefined}
-            onPrint={selectedContact && !printOff ? () => { void printContact(selectedContact); } : undefined}
-            onOpenContact={handleSelectContact}
-            onOpenGroup={(groupId) => handleSelectCategory({ groupId })}
-            onRemoveRelated={selectedContact ? (key) => { void handleRemoveRelated(selectedContact, key); } : undefined}
-            isMobile={isMobile}
-            readOnly={selectedContact ? isContactReadOnly(selectedContact) : false}
-          />
-        );
-    }
-  };
 
   if (!contactsEnabled) {
     return (
@@ -641,7 +437,71 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
               )}
               <div ref={sidePanel.rowRef} className="relative flex flex-1 min-h-0">
                 <div className="flex-1 min-w-0 min-h-0">
-                  {renderRightPanel()}
+                  <ContactsRightPanel
+                    activeCategory={activeCategory}
+                    addressBooks={addressBooks}
+                    allKeywords={allKeywords}
+                    allOrganizations={allOrganizations}
+                    canMoveContacts={canMoveContacts}
+                    chosenContacts={chosenContacts}
+                    chosenDirectory={chosenDirectory}
+                    clearDirectorySelection={clearDirectorySelection}
+                    clearSelection={clearSelection}
+                    client={client}
+                    contactPluginContext={contactPluginContext}
+                    contactSelectionActions={contactSelectionActions}
+                    contactSelectionPrimary={contactSelectionPrimary}
+                    createPrefill={createPrefill}
+                    defaultBookIdForCreate={defaultBookIdForCreate}
+                    directorySelectionPrimary={directorySelectionPrimary}
+                    duplicateGroups={duplicateGroups}
+                    fetchContactFromServer={fetchContactFromServer}
+                    getGroupAddressMembers={getGroupAddressMembers}
+                    groups={groups}
+                    guard={guard}
+                    handleAddContactToGroup={handleAddContactToGroup}
+                    handleAddDirectoryEntryToContacts={handleAddDirectoryEntryToContacts}
+                    handleBulkAddToGroupConfirm={handleBulkAddToGroupConfirm}
+                    handleCancel={handleCancel}
+                    handleComposeContact={handleComposeContact}
+                    handleComposeDirectory={handleComposeDirectory}
+                    handleComposeGroupFromSidebar={handleComposeGroupFromSidebar}
+                    handleCreateGroupFromSelection={handleCreateGroupFromSelection}
+                    handleDelete={handleDelete}
+                    handleDeleteGroup={handleDeleteGroup}
+                    handleEdit={handleEdit}
+                    handleEditGroup={handleEditGroup}
+                    handleMergeCards={handleMergeCards}
+                    handleMoveContacts={handleMoveContacts}
+                    handleRemoveGroupMember={handleRemoveGroupMember}
+                    handleRemoveRelated={handleRemoveRelated}
+                    handleSaveEdit={handleSaveEdit}
+                    handleSaveGroup={handleSaveGroup}
+                    handleSaveNew={handleSaveNew}
+                    handleSelectCategory={handleSelectCategory}
+                    handleSelectContact={handleSelectContact}
+                    individuals={individuals}
+                    isContactReadOnly={isContactReadOnly}
+                    isMobile={isMobile}
+                    newGroupMemberIds={newGroupMemberIds}
+                    printOff={printOff}
+                    profiles={profiles}
+                    selectedContact={selectedContact}
+                    selectedContactIds={selectedContactIds}
+                    selectedGroup={selectedGroup}
+                    selectedGroupMembers={selectedGroupMembers}
+                    selectedPrincipal={selectedPrincipal}
+                    setDepartment={setDepartment}
+                    setDirectorySelection={setDirectorySelection}
+                    setEditorDirty={setEditorDirty}
+                    setMergePickFor={setMergePickFor}
+                    setOpenDirectoryKey={setOpenDirectoryKey}
+                    setSelectedContact={setSelectedContact}
+                    setView={setView}
+                    supportsSync={supportsSync}
+                    t={t}
+                    view={view}
+                  />
                 </div>
                 {sidePanel.panel}
               </div>
