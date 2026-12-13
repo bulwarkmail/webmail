@@ -420,9 +420,11 @@ const DATE_PROPERTIES: Record<string, PropertyHandler> = {
     addAnniversary(card, anniversaryKindFromLabel(params["X-ABLABEL"]), val, params),
 };
 
+const IMAGE_FORMATS = /^(JPEG|JPG|PNG|GIF|WEBP|HEIC|BMP|SVG)$/i;
+
 const MEDIA_PROPERTIES: Record<string, PropertyHandler> = {
-  PHOTO: ({ card }, value) => addMedia(card, "photo", value, /^(JPEG|JPG|PNG|GIF|WEBP|HEIC|BMP|SVG)$/i, "image", "image/jpeg"),
-  LOGO: ({ card }, value) => addMedia(card, "logo", value, /^(JPEG|JPG|PNG|GIF|WEBP|SVG)$/i, "image", "image/png"),
+  PHOTO: ({ card }, value) => addMedia(card, "photo", value, IMAGE_FORMATS, "image", "image/jpeg"),
+  LOGO: ({ card }, value) => addMedia(card, "logo", value, IMAGE_FORMATS, "image", "image/png"),
   SOUND: ({ card }, value) => addMedia(card, "sound", value, /^(OGG|MP3|WAV|AAC|FLAC)$/i, "audio", "audio/ogg"),
 };
 

@@ -32,3 +32,14 @@ describe('vCard import of less common properties', () => {
     expect(Object.keys(parsed).sort()).toEqual(['addressBookIds', 'id', 'name']);
   });
 });
+
+describe('vCard 3.0 media named by a format token', () => {
+  it('keep the format of a logo like that of a photo', () => {
+    const parsed = card('PHOTO;ENCODING=b;TYPE=BMP:Qk0=', 'LOGO;ENCODING=b;TYPE=BMP:Qk0=', 'LOGO;ENCODING=b;TYPE=HEIC:AAAA');
+    expect(Object.values(parsed.media ?? {}).map((m) => [m.kind, m.mediaType, m.uri])).toEqual([
+      ['photo', 'image/bmp', 'data:image/bmp;base64,Qk0='],
+      ['logo', 'image/bmp', 'data:image/bmp;base64,Qk0='],
+      ['logo', 'image/heic', 'data:image/heic;base64,AAAA'],
+    ]);
+  });
+});
