@@ -22,7 +22,10 @@ export function restrictMediaControls(html: string, noDownloads: boolean): strin
   const template = document.createElement('template');
   template.innerHTML = html;
   template.content.querySelectorAll('audio,video').forEach((player) => {
-    player.setAttribute('controlslist', 'nodownload');
+    const tokens = new Set(player.getAttribute('controlslist')?.split(/\s+/).filter(Boolean));
+    tokens.add('nodownload');
+    tokens.add('noremoteplayback');
+    player.setAttribute('controlslist', [...tokens].join(' '));
     player.setAttribute('disableremoteplayback', '');
     if (player.tagName === 'VIDEO') player.setAttribute('disablepictureinpicture', '');
   });
