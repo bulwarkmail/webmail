@@ -53,8 +53,8 @@ function hasSubmissionMethod(methodCalls: JmapMethodCall[]): boolean {
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 export class JmapCore extends PushConnection {
-  /** What the domain modules send their calls through (transport.ts). */
-  protected readonly transport: JmapTransport;
+  /** Pass this to the typed calls after connecting, e.g. mail.getEmailObjects. */
+  readonly transport: JmapTransport;
 
   protected lastPingTime: number = 0;
 

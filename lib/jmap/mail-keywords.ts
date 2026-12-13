@@ -23,8 +23,8 @@ export class KeywordSteps {
     if (tagIds.length === 0) return {};
     const result: Record<string, { total: number; unread: number }> = {};
     const targetAccountId = accountId || this.c.accountId;
-    if (this.countsKeywords(targetAccountId)) {
-      const counted = await this.getTagCountsFromKeywords(tagIds, targetAccountId);
+    if (this.#countsKeywords(targetAccountId)) {
+      const counted = await this.#getTagCountsFromKeywords(tagIds, targetAccountId);
       if (counted) return counted;
     }
     const exclusion = excludeMailboxIds && excludeMailboxIds.length > 0
@@ -96,7 +96,7 @@ export class KeywordSteps {
     return result;
   }
   /** Whether the server reports every keyword's total and unread in Keyword/get. */
-  private countsKeywords(accountId: string): boolean {
+  #countsKeywords(accountId: string): boolean {
     const capability = this.c.capabilities[KEYWORDS_CAPABILITY] as { supportsCounts?: unknown } | undefined;
     return capability?.supportsCounts === true && this.c.api.hasAccountCapability(KEYWORDS_CAPABILITY, accountId);
   }
@@ -110,7 +110,7 @@ export class KeywordSteps {
    * the numbers the provider shows for the label. Returns null when the call
    * fails, so the caller can fall back to querying.
    */
-  private async getTagCountsFromKeywords(
+  async #getTagCountsFromKeywords(
     tagIds: string[],
     accountId: string,
   ): Promise<Record<string, { total: number; unread: number }> | null> {

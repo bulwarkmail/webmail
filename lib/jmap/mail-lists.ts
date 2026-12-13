@@ -98,7 +98,7 @@ export class MailListSteps {
    * server: not when it advertises a sort-option list without them, and not
    * after it has refused one with `unsupportedSort`. Unknown counts as yes.
    */
-  private keywordSortSupported(accountId: string): boolean {
+  #keywordSortSupported(accountId: string): boolean {
     if (this.keywordSortUnsupported.has(accountId)) return false;
     const options = this.getEmailQuerySortOptions(accountId);
     return options === null || options.includes("hasKeyword");
@@ -112,14 +112,14 @@ export class MailListSteps {
    * same message the mailbox is homogeneous and the probe is inconclusive.
    * Any failure falls back to the RFC reading without caching a verdict.
    */
-  private resolveKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity> {
+  #resolveKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity> {
     const cached = this.keywordSortPolarity.get(accountId);
     if (cached && (cached.value !== null || Date.now() - cached.at < KEYWORD_SORT_PROBE_RETRY_MS)) {
       return Promise.resolve(cached.value ?? "rfc");
     }
     const pending = this.keywordSortProbes.get(accountId);
     if (pending) return pending;
-    const probe = this.probeKeywordSortPolarity(accountId)
+    const probe = this.#probeKeywordSortPolarity(accountId)
       .then((value) => {
         this.keywordSortPolarity.set(accountId, { value, at: Date.now() });
         return value ?? "rfc";
@@ -135,12 +135,12 @@ export class MailListSteps {
     this.keywordSortProbes.set(accountId, probe);
     return probe;
   }
-  private async probeKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity | null> {
-    const response = await sendBatch(this.c.transport, this.keywordSortProbeCalls(accountId));
-    return this.readKeywordSortProbe(accountId, response.methodResponses ?? []);
+  async #probeKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity | null> {
+    const response = await sendBatch(this.c.transport, this.#keywordSortProbeCalls(accountId));
+    return this.#readKeywordSortProbe(accountId, response.methodResponses ?? []);
   }
   /** The probe's three calls (see resolveKeywordSortPolarity). */
-  private keywordSortProbeCalls(accountId: string): Call[] {
+  #keywordSortProbeCalls(accountId: string): Call[] {
     const sortFor = (isAscending: boolean) => [
       { property: "hasKeyword", keyword: KEYWORD_SEEN, isAscending },
       { property: "receivedAt", isAscending: false },
@@ -159,7 +159,7 @@ export class MailListSteps {
    * The probe's verdict from the responses to its three calls; null when it
    * was inconclusive. Throws when the probe failed.
    */
-  private readKeywordSortProbe(accountId: string, responses: unknown[][]): KeywordSortPolarity | null {
+  #readKeywordSortProbe(accountId: string, responses: unknown[][]): KeywordSortPolarity | null {
     const response = { methodResponses: responses as JmapMethodResponse[] };
     const ascError = methodErrorOf(answerAt(response, 0));
     if (ascError) {
@@ -187,7 +187,7 @@ export class MailListSteps {
    * `settle` records the verdict from the probe's responses and returns the
    * polarity the list must use; `abandon` frees a probe whose request failed.
    */
-  private keywordSortProbeRider(accountId: string): {
+  #keywordSortProbeRider(accountId: string): {
     guess: KeywordSortPolarity;
     calls: Call[];
     settle: (responses: unknown[][]) => KeywordSortPolarity;
@@ -204,11 +204,11 @@ export class MailListSteps {
     };
     return {
       guess: this.c.api.hasAccountCapability("urn:stalwart:jmap", accountId) ? "inverted" : "rfc",
-      calls: this.keywordSortProbeCalls(accountId),
+      calls: this.#keywordSortProbeCalls(accountId),
       settle: (responses) => {
         let value: KeywordSortPolarity | null;
         try {
-          value = this.readKeywordSortProbe(accountId, responses);
+          value = this.#readKeywordSortProbe(accountId, responses);
         } catch (error) {
           debug.warn("jmap", "Keyword sort polarity probe failed:", error);
           value = null;
@@ -221,14 +221,14 @@ export class MailListSteps {
     };
   }
   /** The Email/query sort for a folder view, with the server's polarity applied. */
-  private async buildListSort(accountId: string, pinnedFirst: boolean, order: SortLevel[]): Promise<{ sort: ReturnType<typeof buildEmailSort>; keywordSortSupported: boolean }> {
+  async #buildListSort(accountId: string, pinnedFirst: boolean, order: SortLevel[]): Promise<{ sort: ReturnType<typeof buildEmailSort>; keywordSortSupported: boolean }> {
     if (!hasKeywordLevels(order, pinnedFirst)) {
       return { sort: buildEmailSort(order), keywordSortSupported: true };
     }
-    if (!this.keywordSortSupported(accountId)) {
+    if (!this.#keywordSortSupported(accountId)) {
       return { sort: buildEmailSort(order, { pinnedFirst, keywordSortSupported: false }), keywordSortSupported: false };
     }
-    const polarity = await this.resolveKeywordSortPolarity(accountId);
+    const polarity = await this.#resolveKeywordSortPolarity(accountId);
     return { sort: buildEmailSort(order, { pinnedFirst, polarity }), keywordSortSupported: true };
   }
   // Throws when the page cannot be read. Answering with an empty page made a
@@ -258,12 +258,12 @@ export class MailListSteps {
     // sort comparator (RFC 8621 §4.4.2); every page of a view must use the
     // same sort or pagination tears, so the sort is built from settings the
     // same way on the first page, load-more and the push refresh.
-    const rider = hasKeywordLevels(order, pinnedFirst === true) && this.keywordSortSupported(targetAccountId)
-      ? this.keywordSortProbeRider(targetAccountId)
+    const rider = hasKeywordLevels(order, pinnedFirst === true) && this.#keywordSortSupported(targetAccountId)
+      ? this.#keywordSortProbeRider(targetAccountId)
       : null;
     const built = rider
       ? { sort: buildEmailSort(order, { pinnedFirst, polarity: rider.guess }), keywordSortSupported: true }
-      : await this.buildListSort(targetAccountId, pinnedFirst === true, order);
+      : await this.#buildListSort(targetAccountId, pinnedFirst === true, order);
     // The drafts' conversations ride along only where the server takes the
     // calls: the list, the drafts' three and the sort probe's.
     const withDraftThreads = this.c.api.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
@@ -411,7 +411,7 @@ export class MailListSteps {
       addBodyMediaToAttachments(email);
 
       if (email.headers) {
-        await this.parseEmailHeaders(email);
+        await this.#parseEmailHeaders(email);
       }
 
       return email;
@@ -450,7 +450,7 @@ export class MailListSteps {
     addBodyMediaToAttachments(email);
     // A message read from a file was never received by this server: whatever
     // its own Received and Authentication-Results lines say earns it nothing.
-    if (email.headers) await this.parseEmailHeaders(email, true);
+    if (email.headers) await this.#parseEmailHeaders(email, true);
     email.authenticationResultsOnReceipt = false;
     return email;
   }
@@ -462,7 +462,7 @@ export class MailListSteps {
   // the parts actually shown to the user are checked — fetchAllBodyValues also
   // returns truncated text from attachment parts, which must not trigger a
   // refetch. See #884.
-  private hasTruncatedDisplayedBody(email: Email): boolean {
+  #hasTruncatedDisplayedBody(email: Email): boolean {
     const bodyValues = email.bodyValues;
     if (!bodyValues) return false;
     const htmlPartId = email.htmlBody?.[0]?.partId;
@@ -473,7 +473,7 @@ export class MailListSteps {
     );
   }
   async refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void> {
-    const truncated = emails.filter((email) => this.hasTruncatedDisplayedBody(email));
+    const truncated = emails.filter((email) => this.#hasTruncatedDisplayedBody(email));
     if (truncated.length === 0) return;
 
     try {
@@ -500,7 +500,7 @@ export class MailListSteps {
       console.error('Failed to refetch truncated body values:', error);
     }
   }
-  private async parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
+  async #parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
     const { parseSpamScore, parseSpamLLM } = await import('@/lib/email-headers');
 
     let headersRecord: Record<string, string | string[]>;

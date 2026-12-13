@@ -216,7 +216,7 @@ export class MessageWriteSteps {
   ): Promise<void> {
     const updatedIds: string[] = [];
     try {
-      await this.archiveEmails(emails, archiveMailboxId, mode, existingMailboxes, accountId, updatedIds);
+      await this.#archiveEmails(emails, archiveMailboxId, mode, existingMailboxes, accountId, updatedIds);
     } catch (error) {
       throw new ArchiveEmailsError(
         error instanceof Error ? error.message : 'Failed to archive emails',
@@ -225,7 +225,7 @@ export class MessageWriteSteps {
       );
     }
   }
-  private confirmArchivedEmails(
+  #confirmArchivedEmails(
     entry: JmapResponse['methodResponses'][number] | undefined,
     requestedIds: string[],
     updatedIds: string[],
@@ -241,7 +241,7 @@ export class MessageWriteSteps {
       throw new Error('Failed to archive emails: update was not confirmed');
     }
   }
-  private async archiveEmails(
+  async #archiveEmails(
     emails: Array<{ id: string; receivedAt: string }>,
     archiveMailboxId: string,
     mode: 'single' | 'year' | 'month',
@@ -260,7 +260,7 @@ export class MessageWriteSteps {
             update: Object.fromEntries(batch.map(e => [e.id, { mailboxIds: { [archiveMailboxId]: true } }])),
           }),
         ]);
-        this.confirmArchivedEmails(answerAt(response), batch.map(e => e.id), updatedIds);
+        this.#confirmArchivedEmails(answerAt(response), batch.map(e => e.id), updatedIds);
       }
       return;
     }
@@ -353,7 +353,7 @@ export class MessageWriteSteps {
 
       let emailError: unknown;
       try {
-        this.confirmArchivedEmails(response.methodResponses?.[withCreates ? 1 : 0], batch.map(([id]) => id), updatedIds);
+        this.#confirmArchivedEmails(response.methodResponses?.[withCreates ? 1 : 0], batch.map(([id]) => id), updatedIds);
       } catch (error) {
         emailError = error;
       }

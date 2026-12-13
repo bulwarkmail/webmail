@@ -52,7 +52,7 @@ export class ArchivedItemSteps {
       total: typeof total === "number" ? total : null,
     };
   }
-  private archiveIo(accountId: string): ArchiveIo {
+  #archiveIo(accountId: string): ArchiveIo {
     return {
       query: (position, limit) => this.queryArchivedItemIds(accountId, { position, limit, calculateTotal: true }),
       get: async (ids) => {
@@ -77,12 +77,12 @@ export class ArchivedItemSteps {
   /** The account's deleted messages inside the days window, newest first, in pages (see listArchivedEmailsPaged). */
   async listArchivedEmails(accountId?: string, options: { days?: number; startPosition?: number } = {}): Promise<ArchiveListResult> {
     const id = accountId || this.c.accountId;
-    return listArchivedEmailsPaged(this.archiveIo(id), id, { days: options.days ?? 0, startPosition: options.startPosition });
+    return listArchivedEmailsPaged(this.#archiveIo(id), id, { days: options.days ?? 0, startPosition: options.startPosition });
   }
   /** Whether at least one deleted message of the account is inside the days window. */
   async hasArchivedEmail(accountId?: string, options: { days?: number } = {}): Promise<boolean> {
     const id = accountId || this.c.accountId;
-    return hasArchivedEmail(this.archiveIo(id), id, { days: options.days ?? 0 });
+    return hasArchivedEmail(this.#archiveIo(id), id, { days: options.days ?? 0 });
   }
   async restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]> {
     const id = accountId || this.c.accountId;

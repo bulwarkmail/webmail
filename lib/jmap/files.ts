@@ -41,22 +41,22 @@ export class FileSteps {
     "shareWith", "myRights",
   ];
   // Accounts (primary + shared/group) that can hold FileNodes.
-  private getFilesCapableAccountIds(): string[] {
+  getFilesCapableAccountIds(): string[] {
     return this.c.capableAccountIds(FILENODE_CAPABILITY, this.c.api.getFilesAccountId());
   }
   async getFileNodes(ids: string[] | null, properties?: string[]): Promise<FileNode[]> {
     // A node of a shared drive is known as "accountId:nodeId" (namespaceFileNode):
     // read it in its owner's account and hand it back under the same name.
-    const shared = ids && ids.length > 0 ? this.resolveFileNodeId(ids[0]) : null;
+    const shared = ids && ids.length > 0 ? this.#resolveFileNodeId(ids[0]) : null;
     if (shared && shared.accountId !== this.c.api.getFilesAccountId()) {
-      const rawIds = ids!.map((id) => this.resolveFileNodeId(id)).filter((node) => node.accountId === shared.accountId).map((node) => node.id as string);
+      const rawIds = ids!.map((id) => this.#resolveFileNodeId(id)).filter((node) => node.accountId === shared.accountId).map((node) => node.id as string);
       const result = await invoke(this.c.transport,
         call("FileNode/get", {
           accountId: shared.accountId, ids: rawIds, properties: properties || FileSteps.FILE_NODE_PROPERTIES
         }, "fn0"),
         { onError: 'throw', message: "FileNode/get failed", serverReason: 'description' }, this.fileUsing(),
       );
-      return ((result.list || []) as FileNode[]).map((node) => this.namespaceFileNode(fromWireFileNode(node), shared.accountId));
+      return ((result.list || []) as FileNode[]).map((node) => this.#namespaceFileNode(fromWireFileNode(node), shared.accountId));
     }
     const accountId = this.c.api.getFilesAccountId();
     const args: Record<string, unknown> = { accountId, ids, properties: properties || FileSteps.FILE_NODE_PROPERTIES };
@@ -84,7 +84,7 @@ export class FileSteps {
    * single root file).
    */
   async listAllFileNodes(): Promise<FileNode[]> {
-    const nodes = await this.fetchAllFileNodes(this.c.api.getFilesAccountId());
+    const nodes = await this.#fetchAllFileNodes(this.c.api.getFilesAccountId());
     return nodes.map(fromWireFileNode);
   }
   /**
@@ -97,7 +97,7 @@ export class FileSteps {
    * batches. Stalwart before 0.16.6 leaves folders out of FileNode/query, so
    * parents that are still unknown afterwards are fetched by id.
    */
-  private async fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
+  async #fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
     const using = this.fileUsing();
     const properties = FileSteps.FILE_NODE_PROPERTIES;
 
@@ -191,7 +191,7 @@ export class FileSteps {
       const isPrimary = accountId === primaryId;
       const account = this.c.accounts[accountId];
       try {
-        const nodes = await this.fetchAllFileNodes(accountId);
+        const nodes = await this.#fetchAllFileNodes(accountId);
         for (const node of nodes) {
           const wire = fromWireFileNode(node);
           all.push({
@@ -227,7 +227,7 @@ export class FileSteps {
   ): Promise<void> {
     const node = targetAccountId
       ? { accountId: targetAccountId, id: fileNodeId }
-      : this.resolveFileNodeId(fileNodeId);
+      : this.#resolveFileNodeId(fileNodeId);
     const accountId = node.accountId;
     const wireRights = rights && this.isLegacyFileNodeServer(accountId) ? toLegacyRights(rights) : rights;
     await this.c.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
@@ -238,7 +238,7 @@ export class FileSteps {
    * never contain ':'), and a write must go to that account with the bare id.
    * `null` is the primary account's root.
    */
-  private resolveFileNodeId(id: string | null): { accountId: string; id: string | null } {
+  #resolveFileNodeId(id: string | null): { accountId: string; id: string | null } {
     const primary = this.c.api.getFilesAccountId();
     if (id === null) return { accountId: primary, id: null };
     const scoped = splitScopedId(id);
@@ -247,7 +247,7 @@ export class FileSteps {
     }
     return { accountId: primary, id };
   }
-  private fileNodeCapability(accountId: string): Record<string, unknown> | undefined {
+  #fileNodeCapability(accountId: string): Record<string, unknown> | undefined {
     return this.c.api.getAccountCapability("urn:ietf:params:jmap:filenode", accountId) as Record<string, unknown> | undefined;
   }
   /**
@@ -256,9 +256,9 @@ export class FileSteps {
    * come without any (see getFilesCapableAccountIds), so the user's own
    * files account stands in.
    */
-  private fileNodeLimits(accountId?: string): Record<string, unknown> | undefined {
+  #fileNodeLimits(accountId?: string): Record<string, unknown> | undefined {
     const own = this.c.api.getFilesAccountId();
-    return this.fileNodeCapability(accountId || own) ?? this.fileNodeCapability(own);
+    return this.#fileNodeCapability(accountId || own) ?? this.#fileNodeCapability(own);
   }
   /**
    * Stalwart before 0.16.6 implements an older File Storage draft (old
@@ -266,7 +266,7 @@ export class FileSteps {
    * added `forbiddenNameChars` to the capability, which tells them apart.
    */
   isLegacyFileNodeServer(accountId: string): boolean {
-    const cap = this.fileNodeCapability(accountId);
+    const cap = this.#fileNodeCapability(accountId);
     return !!cap && !("forbiddenNameChars" in cap);
   }
   /**
@@ -274,31 +274,31 @@ export class FileSteps {
    * `mediaType` in a create (see toDraftFileNodeCreate). Of the drafts
    * Stalwart has shipped, only that one lists `supportedNodeTypes`.
    */
-  private usesDraftFileNodeCreate(accountId: string): boolean {
-    const limits = this.fileNodeLimits(accountId);
+  #usesDraftFileNodeCreate(accountId: string): boolean {
+    const limits = this.#fileNodeLimits(accountId);
     return !!limits && "supportedNodeTypes" in limits;
   }
   /** Naming rules for new FileNodes in `accountId`, if the server publishes any. */
   getFileNameRules(accountId?: string): FileNameRules | null {
-    return fileNameRulesFrom(this.fileNodeLimits(accountId));
+    return fileNameRulesFrom(this.#fileNodeLimits(accountId));
   }
   /**
    * How deep a node may sit (`maxFileNodeDepth`: 64 on Stalwart 1.0), or
    * null for no limit (0.16 advertises null).
    */
   getMaxFileNodeDepth(accountId?: string): number | null {
-    const depth = this.fileNodeLimits(accountId)?.maxFileNodeDepth;
+    const depth = this.#fileNodeLimits(accountId)?.maxFileNodeDepth;
     return typeof depth === 'number' && depth > 0 ? depth : null;
   }
   /** The `type` to create a file node in `accountId` with. */
-  private fileNodeType(accountId: string, type: string | null | undefined): string {
+  #fileNodeType(accountId: string, type: string | null | undefined): string {
     // Stalwart 1.0 only takes a bare, valid media type; servers before
     // 0.16.6 refuse more than 30 characters (most OOXML types).
     const essence = mediaTypeEssence(type);
     return this.isLegacyFileNodeServer(accountId) && essence.length > 30 ? OCTET_STREAM : essence;
   }
   /** Namespace a node created in `accountId` the way the listings do. */
-  private namespaceFileNode(node: FileNode, accountId: string): FileNode {
+  #namespaceFileNode(node: FileNode, accountId: string): FileNode {
     if (accountId === this.c.api.getFilesAccountId()) return node;
     return {
       ...node,
@@ -311,8 +311,8 @@ export class FileSteps {
    * nodes of their own account, so a parent in another account is refused
    * instead of being sent (the server would read it as a local id).
    */
-  private parentInAccount(parentId: string | null, accountId: string): string | null {
-    const parent = this.resolveFileNodeId(parentId);
+  #parentInAccount(parentId: string | null, accountId: string): string | null {
+    const parent = this.#resolveFileNodeId(parentId);
     if (parent.accountId !== accountId) {
       throw new Error('Files cannot be moved between accounts');
     }
@@ -322,7 +322,7 @@ export class FileSteps {
    * FileNode/set `create` of one node. `onExists: "rename"` (Stalwart 0.16.6+,
    * ignored before) turns a name clash into "name (2)" instead of a failure.
    */
-  private async createFileNodeIn(
+  async #createFileNodeIn(
     accountId: string,
     props: Record<string, unknown>,
     what: string,
@@ -332,7 +332,7 @@ export class FileSteps {
     const baseName = acceptedFileName(String(props.name ?? ''), this.getFileNameRules(accountId));
     for (let attempt = 1; ; attempt++) {
       const name = attempt === 1 ? baseName : numberedFileName(baseName, attempt);
-      const wire = this.usesDraftFileNodeCreate(accountId)
+      const wire = this.#usesDraftFileNodeCreate(accountId)
         ? toDraftFileNodeCreate({ ...props, name })
         : { ...props, name };
       const result = await invoke(this.c.transport,
@@ -352,7 +352,7 @@ export class FileSteps {
     }
   }
   async createFileDirectory(name: string, parentId: string | null): Promise<FileNode> {
-    const parent = this.resolveFileNodeId(parentId);
+    const parent = this.#resolveFileNodeId(parentId);
 
     // A FileNode is a folder (container) only when it has no content - i.e. no
     // blobId, type or size, so the server stores it with `file == null`. Sending
@@ -364,8 +364,8 @@ export class FileSteps {
       dirProps.parentId = parent.id;
     }
 
-    const created = await this.createFileNodeIn(parent.accountId, dirProps, 'directory');
-    return this.namespaceFileNode(created, parent.accountId);
+    const created = await this.#createFileNodeIn(parent.accountId, dirProps, 'directory');
+    return this.#namespaceFileNode(created, parent.accountId);
   }
   /**
    * `size` is not sent: every server works it out from the blob, and
@@ -388,21 +388,21 @@ export class FileSteps {
     return copied;
   }
   async createFileNode(name: string, blobId: string, type: string, _size: number, parentId: string | null): Promise<FileNode> {
-    const parent = this.resolveFileNodeId(parentId);
+    const parent = this.#resolveFileNodeId(parentId);
 
-    const fileProps: Record<string, unknown> = { name, type: this.fileNodeType(parent.accountId, type), blobId };
+    const fileProps: Record<string, unknown> = { name, type: this.#fileNodeType(parent.accountId, type), blobId };
     if (parent.id !== null) {
       fileProps.parentId = parent.id;
     }
 
-    const created = await this.createFileNodeIn(parent.accountId, fileProps, 'file node');
-    return this.namespaceFileNode(created, parent.accountId);
+    const created = await this.#createFileNodeIn(parent.accountId, fileProps, 'file node');
+    return this.#namespaceFileNode(created, parent.accountId);
   }
   async updateFileNode(id: string, updates: Partial<Pick<FileNode, 'name' | 'parentId'>>): Promise<void> {
-    const node = this.resolveFileNodeId(id);
+    const node = this.#resolveFileNodeId(id);
     const patch: Record<string, unknown> = { ...updates };
     if ('parentId' in updates) {
-      patch.parentId = this.parentInAccount(updates.parentId ?? null, node.accountId);
+      patch.parentId = this.#parentInAccount(updates.parentId ?? null, node.accountId);
     }
 
     const result = await invoke(this.c.transport,
@@ -418,7 +418,7 @@ export class FileSteps {
     }
   }
   async replaceFileNodeBlob(id: string, blobId: string): Promise<void> {
-    const node = this.resolveFileNodeId(id);
+    const node = this.#resolveFileNodeId(id);
     const result = await invoke(this.c.transport,
       call("FileNode/set", {
         accountId: node.accountId,
@@ -435,10 +435,10 @@ export class FileSteps {
     }
   }
   /** Group FileNode ids by the account that owns them. */
-  private groupFileNodeIds<T>(entries: Array<[string, T]>): Map<string, Array<{ id: string; rawId: string; value: T }>> {
+  #groupFileNodeIds<T>(entries: Array<[string, T]>): Map<string, Array<{ id: string; rawId: string; value: T }>> {
     const groups = new Map<string, Array<{ id: string; rawId: string; value: T }>>();
     for (const [id, value] of entries) {
-      const node = this.resolveFileNodeId(id);
+      const node = this.#resolveFileNodeId(id);
       const list = groups.get(node.accountId) ?? [];
       list.push({ id, rawId: node.id as string, value });
       groups.set(node.accountId, list);
@@ -457,7 +457,7 @@ export class FileSteps {
     const updated: string[] = [];
     const notUpdated: Record<string, string> = {};
 
-    for (const [accountId, nodes] of this.groupFileNodeIds(entries)) {
+    for (const [accountId, nodes] of this.#groupFileNodeIds(entries)) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
         const byRawId = new Map(batch.map(n => [n.rawId, n.id]));
         const update: Record<string, Record<string, unknown>> = {};
@@ -465,7 +465,7 @@ export class FileSteps {
           const patch: Record<string, unknown> = { ...n.value };
           if ('parentId' in n.value) {
             try {
-              patch.parentId = this.parentInAccount(n.value.parentId ?? null, accountId);
+              patch.parentId = this.#parentInAccount(n.value.parentId ?? null, accountId);
             } catch (error) {
               notUpdated[n.id] = error instanceof Error ? error.message : 'not updated';
               continue;
@@ -498,7 +498,7 @@ export class FileSteps {
   async destroyFileNodes(ids: string[]): Promise<{ destroyed: string[]; notDestroyed: string[] }> {
     const destroyed: string[] = [];
 
-    for (const [accountId, nodes] of this.groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
+    for (const [accountId, nodes] of this.#groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
         const byRawId = new Map(batch.map(n => [n.rawId, n.id]));
         const result = await invoke(this.c.transport,
@@ -539,12 +539,12 @@ export class FileSteps {
    * `listings` lets the copies of one paste share the trees they read.
    */
   async copyFileNode(id: string, newName: string, parentId: string | null, listings?: FileNodeListings): Promise<FileNode> {
-    const source = this.resolveFileNodeId(id);
-    const target = this.resolveFileNodeId(parentId);
+    const source = this.#resolveFileNodeId(id);
+    const target = this.#resolveFileNodeId(parentId);
     const listing = (accountId: string): Promise<FileNode[]> => {
       let nodes = listings?.get(accountId);
       if (!nodes) {
-        nodes = this.fetchAllFileNodes(accountId);
+        nodes = this.#fetchAllFileNodes(accountId);
         listings?.set(accountId, nodes);
       }
       return nodes;
@@ -602,10 +602,10 @@ export class FileSteps {
       const props: Record<string, unknown> = { name };
       if (parent !== null) props.parentId = parent;
       if (!isFolderNode(node)) {
-        props.type = this.fileNodeType(target.accountId, node.type);
+        props.type = this.#fileNodeType(target.accountId, node.type);
         props.blobId = node.blobId;
       }
-      const created = await this.createFileNodeIn(target.accountId, props, 'copy');
+      const created = await this.#createFileNodeIn(target.accountId, props, 'copy');
       (made[level] ??= []).push(created.id);
       return created;
     };
@@ -617,14 +617,14 @@ export class FileSteps {
     };
 
     const root = await createCopy(plan.node, newName, target.id, 0);
-    const copy = this.namespaceFileNode(root, target.accountId);
+    const copy = this.#namespaceFileNode(root, target.accountId);
     try {
       await copyChildren(plan, root.id, 1);
     } catch (error) {
       // Take the half-made copy away again and report what stopped it. A
       // large copy runs for minutes: whatever someone put into its folders
       // meanwhile stays, and so do the folders holding it.
-      const kept = await this.destroyFileNodesBottomUp(target.accountId, made);
+      const kept = await this.#destroyFileNodesBottomUp(target.accountId, made);
       if (kept > 0) {
         console.warn(`[Files] ${kept} node(s) of a failed copy were left in place`);
         throw partialCopyError(error);
@@ -641,7 +641,7 @@ export class FileSteps {
    * the same call (`willDestroy`), hence one call per level. Returns how many
    * of the nodes are still there.
    */
-  private async destroyFileNodesBottomUp(accountId: string, levels: string[][]): Promise<number> {
+  async #destroyFileNodesBottomUp(accountId: string, levels: string[][]): Promise<number> {
     let kept = 0;
     for (let level = levels.length - 1; level >= 0; level--) {
       for (const batch of batched(levels[level] ?? [], this.c.api.getMaxObjectsInSet())) {

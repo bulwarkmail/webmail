@@ -67,7 +67,7 @@ export class MetadataSteps {
     if (value !== null && metadataValueBytes(value) > MAX_METADATA_ENTRY_BYTES) {
       throw new MetadataTooLargeError(`The entry is larger than ${MAX_METADATA_ENTRY_BYTES} bytes`);
     }
-    await this.updateInboxMetadata(id, { [`${property}/${namespaceFor(key)}`]: value }, options);
+    await this.#updateInboxMetadata(id, { [`${property}/${namespaceFor(key)}`]: value }, options);
   }
   /**
    * Whether the account advertises vendor metadata on mailboxes, whatever
@@ -94,7 +94,7 @@ export class MetadataSteps {
     for (const { path, value } of patches) {
       update[[`metadata/${namespaceFor(key)}`, ...path.map(escapeMetadataPathSegment)].join("/")] = value;
     }
-    return { newState: await this.updateInboxMetadata(id, update) };
+    return { newState: await this.#updateInboxMetadata(id, update) };
   }
   /** Whether the account advertises the user's own (private) metadata on mailboxes. */
   advertisesPrivateBulwarkMetadata(accountId?: string): boolean {
@@ -113,10 +113,10 @@ export class MetadataSteps {
     if (changes.length === 0) return {};
     const update: Record<string, unknown> = {};
     for (const change of changes) update[metadataChangePath(change, options)] = change.value;
-    return { newState: await this.updateInboxMetadata(id, update, options) };
+    return { newState: await this.#updateInboxMetadata(id, update, options) };
   }
   /** One Mailbox/set of the Inbox's metadata; answers the new Mailbox state. */
-  private async updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
+  async #updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
     let inboxId = this.metadataInboxIds.get(id);
     if (!inboxId) {
       await this.getBulwarkMetadata(id, options);

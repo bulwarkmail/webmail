@@ -42,8 +42,8 @@ export class ImipSteps {
       debug.warn('calendar', '[iMIP] sendImipReply aborted: missing UID');
       return;
     }
-    const mailboxes = await this.imipMailboxes();
-    const identityId = opts.identityId || await this.imipIdentityId(opts.attendeeEmail);
+    const mailboxes = await this.#imipMailboxes();
+    const identityId = opts.identityId || await this.#imipIdentityId(opts.attendeeEmail);
 
     // iCalendar REPLY (RFC 5546 §3.2.3)
     const body: string[] = [];
@@ -66,7 +66,7 @@ export class ImipSteps {
     const statusLabel = statusLabels[opts.status] || opts.status;
     debug.log('calendar', '[iMIP] identityId:', identityId);
 
-    await this.sendImipMessage({
+    await this.#sendImipMessage({
       kind: 'reply',
       emailId: `imip-reply-${Date.now()}`,
       from: { name: opts.attendeeName || undefined, email: opts.attendeeEmail },
@@ -82,7 +82,7 @@ export class ImipSteps {
     debug.log('calendar', '[iMIP] sendImipReply completed successfully');
   }
   /** Sent and Drafts of the primary account, where an iMIP message is filed. */
-  private async imipMailboxes(): Promise<{ sent: Mailbox; drafts: Mailbox }> {
+  async #imipMailboxes(): Promise<{ sent: Mailbox; drafts: Mailbox }> {
     const mailboxes = await this.c.api.getMailboxes();
     const sent = mailboxes.find(mb => mb.role === 'sent');
     if (!sent) {
@@ -95,7 +95,7 @@ export class ImipSteps {
     return { sent, drafts };
   }
   /** The identity with the address `email`, else the first one, else the account id. */
-  private async imipIdentityId(email: string): Promise<string> {
+  async #imipIdentityId(email: string): Promise<string> {
     const identityResult = await invoke(this.c.transport,
       call("Identity/get", { accountId: this.c.accountId }),
       { onError: 'empty', empty: undefined },
@@ -109,7 +109,7 @@ export class ImipSteps {
    * Sends an iMIP message (RFC 6047): a text part and the iCalendar object,
    * saved in Drafts and filed in Sent once submitted.
    */
-  private async sendImipMessage(message: {
+  async #sendImipMessage(message: {
     kind: 'reply' | 'invitation' | 'cancellation';
     emailId: string;
     from: { name?: string; email: string };
@@ -198,7 +198,7 @@ export class ImipSteps {
    * always be preferred.
    */
   async sendImipInvitation(event: CalendarEvent): Promise<void> {
-    await this.sendImipForEvent(event, 'invitation');
+    await this.#sendImipForEvent(event, 'invitation');
   }
   /**
    * Send an iMIP (RFC 6047) CANCEL email to all participants of a calendar event.
@@ -208,10 +208,10 @@ export class ImipSteps {
    * calling this in addition produces duplicate cancellation emails.
    */
   async sendImipCancellation(event: CalendarEvent): Promise<void> {
-    await this.sendImipForEvent(event, 'cancellation');
+    await this.#sendImipForEvent(event, 'cancellation');
   }
   /** The iMIP REQUEST or CANCEL of an event the user organises, to every attendee. */
-  private async sendImipForEvent(event: CalendarEvent, kind: 'invitation' | 'cancellation'): Promise<void> {
+  async #sendImipForEvent(event: CalendarEvent, kind: 'invitation' | 'cancellation'): Promise<void> {
     const cancel = kind === 'cancellation';
     const caller = cancel ? 'sendImipCancellation' : 'sendImipInvitation';
     if (!event.participants) return;
@@ -223,12 +223,12 @@ export class ImipSteps {
       debug.warn('calendar', 'sendImipCancellation called on non-cancelled event, status:', event.status);
     }
 
-    const mailboxes = await this.imipMailboxes();
+    const mailboxes = await this.#imipMailboxes();
 
     const organizerEntry = Object.values(event.participants).find(p => p.roles?.owner);
     const organizerEmail = organizerEntry?.email || organizerEntry?.sendTo?.imip?.replace('mailto:', '') || this.c.username;
     const organizerName = organizerEntry?.name || '';
-    const identityId = await this.imipIdentityId(organizerEmail);
+    const identityId = await this.#imipIdentityId(organizerEmail);
 
     const attendees = Object.values(event.participants).filter(p => !p.roles?.owner);
     if (attendees.length === 0) return;
@@ -276,7 +276,7 @@ export class ImipSteps {
     if (toAddresses.length === 0) return;
 
     const title = event.title || 'Event';
-    await this.sendImipMessage({
+    await this.#sendImipMessage({
       kind,
       emailId: `${cancel ? 'imip-cancel' : 'imip-invite'}-${Date.now()}`,
       from: { name: organizerName || undefined, email: organizerEmail },

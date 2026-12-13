@@ -26,7 +26,7 @@ export class MailboxSteps {
    * Mailbox/get without ids can silently stop at maxObjectsInGet, leaving
    * children without their parents. Querying all ids keeps the tree complete.
    */
-  private async fetchMailboxTree(accountId: string): Promise<JmapResponse> {
+  async #fetchMailboxTree(accountId: string): Promise<JmapResponse> {
     const tree = await mail.getMailboxTree(this.c.transport, accountId, { skipOfflineRecord: true });
     return { methodResponses: [["Mailbox/get", { list: tree.list, state: tree.state }, "0"]] };
   }
@@ -47,7 +47,7 @@ export class MailboxSteps {
       ];
       let response: JmapResponse = await sendBatch(this.c.transport, calls, undefined, { skipOfflineRecord: true });
       if (mailboxListCapped(answerAt(response), this.c.api.getMaxObjectsInGet())) {
-        response = await this.fetchMailboxTree(acctId);
+        response = await this.#fetchMailboxTree(acctId);
       }
       getOfflineHooks()?.record(this.c.api, calls, response);
 
@@ -133,7 +133,7 @@ export class MailboxSteps {
             // may be capped, so reload that account through query/get pages.
             if (mailboxListCapped(match, maxObjects)) {
               try {
-                const complete = await this.fetchMailboxTree(accountId);
+                const complete = await this.#fetchMailboxTree(accountId);
                 match = answerAt(complete);
               } catch (error) {
                 fetchFailed = true;
@@ -161,7 +161,7 @@ export class MailboxSteps {
 
             debug.log('jmap', `[JMAP Mailbox] getAllMailboxes: account ${accountId} returned ${rawMailboxes.length} mailboxes (isPrimary: ${accountId === this.c.accountId})`);
 
-            perAccount[offset + i] = rawMailboxes.map((mb) => this.mapRawMailbox(mb, accountId));
+            perAccount[offset + i] = rawMailboxes.map((mb) => this.#mapRawMailbox(mb, accountId));
           }
         } catch (error) {
           fetchFailed = true;
@@ -211,7 +211,7 @@ export class MailboxSteps {
    * getAllMailboxes produces them, so a delta-patched folder matches the row
    * it replaces.
    */
-  private mapRawMailbox(mb: mail.JmapMailbox, accountId: string): Mailbox {
+  #mapRawMailbox(mb: mail.JmapMailbox, accountId: string): Mailbox {
     const isPrimary = accountId === this.c.accountId;
     const account = this.c.accounts[accountId];
     return {
@@ -247,7 +247,7 @@ export class MailboxSteps {
         (mailboxResult.list || []) as mail.JmapMailbox[], acctId === this.c.accountId,
       );
       this.hiddenFolders.add(acctId, hiddenIds);
-      mailboxes.push(...visible.map((mb) => this.mapRawMailbox(mb, acctId)));
+      mailboxes.push(...visible.map((mb) => this.#mapRawMailbox(mb, acctId)));
     }
     return mailboxes;
   }
@@ -259,7 +259,7 @@ export class MailboxSteps {
    * rather than paged through: a delta that large is cheaper to resolve with
    * a fresh query.
    */
-  private async getCollectionChanges(type: 'Email' | 'Mailbox', sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null> {
+  async #getCollectionChanges(type: 'Email' | 'Mailbox', sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null> {
     const targetAccountId = accountId || this.c.accountId;
     try {
       const result = await mail.getChanges(this.c.transport, type, targetAccountId, sinceState, maxChanges, { onError: 'empty', empty: null });
@@ -306,11 +306,11 @@ export class MailboxSteps {
   }
   /** Email/changes since `sinceState` for the account (see getCollectionChanges). */
   getEmailChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null> {
-    return this.getCollectionChanges('Email', sinceState, accountId, maxChanges);
+    return this.#getCollectionChanges('Email', sinceState, accountId, maxChanges);
   }
   /** Mailbox/changes since `sinceState` for the account (see getCollectionChanges). */
   getMailboxChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null> {
-    return this.getCollectionChanges('Mailbox', sinceState, accountId, maxChanges);
+    return this.#getCollectionChanges('Mailbox', sinceState, accountId, maxChanges);
   }
   async createMailbox(name: string, parentId?: string, accountId?: string, options?: { role?: string }): Promise<Mailbox> {
     const targetAccountId = accountId || this.c.accountId;

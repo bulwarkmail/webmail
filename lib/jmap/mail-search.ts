@@ -29,21 +29,21 @@ export class MailSearchSteps {
     const filter: Record<string, unknown> = mailboxId
       ? { operator: "AND", conditions: [{ inMailbox: mailboxId }, ...textConditions(query)] }
       : textFilter(query);
-    return this.searchWithLocal(filter, accountId, limit, position, options);
+    return this.#searchWithLocal(filter, accountId, limit, position, options);
   }
   /**
    * A search on the server, merged with what the local store finds (see
    * search-merge.ts). Without a store for this client, or when the request
    * would be answered on this device anyway, it's the server's answer alone.
    */
-  private searchWithLocal(
+  #searchWithLocal(
     filter: Record<string, unknown>,
     accountId: string | undefined,
     limit: number,
     position: number,
     options: SearchRequestOptions,
   ): Promise<SearchEmailsResult> {
-    const server = (at: number) => this.serverSearch(filter, accountId, limit, at, options);
+    const server = (at: number) => this.#serverSearch(filter, accountId, limit, at, options);
     const hooks = getOfflineHooks();
     const searchLocal = hooks?.searchLocal;
     if (!searchLocal || this.c.offlineOnly || hooks.skipNetwork(this.c.api) || !filterHasTextTerms(filter)) {
@@ -59,16 +59,16 @@ export class MailSearchSteps {
       local: async (at) => {
         // No snippets here: excerpting every hit is the slow part, and most of
         // them are the server's to show. See localSnippets.
-        const answer = await searchLocal.call(hooks, this.c.api, this.searchCalls(targetAccountId, filter, limit, at, true));
-        return answer ? this.searchResultFrom(answer as JmapResponse, accountId, limit, at) : null;
+        const answer = await searchLocal.call(hooks, this.c.api, this.#searchCalls(targetAccountId, filter, limit, at, true));
+        return answer ? this.#searchResultFrom(answer as JmapResponse, accountId, limit, at) : null;
       },
-      verify: (rows) => this.currentSearchRows(rows, filter, accountId),
+      verify: (rows) => this.#currentSearchRows(rows, filter, accountId),
       localSnippets: async (ids) => {
         if (!filterHasSnippetTerms(filter)) return null;
         const answer = await searchLocal.call(hooks, this.c.api, [
           call("SearchSnippet/get", { accountId: targetAccountId, filter: snippetFilterFor(filter), emailIds: ids }, "snippets"),
         ]);
-        return answer ? this.searchSnippetsFrom(answer as JmapResponse) ?? null : null;
+        return answer ? this.#searchSnippetsFrom(answer as JmapResponse) ?? null : null;
       },
       deferSnippets: options.deferSnippets,
     });
@@ -78,7 +78,7 @@ export class MailSearchSteps {
    * no longer has or has outside the filter's folders. The filter is checked
    * before the ids get their shared-account namespace, since it has bare ones.
    */
-  private async currentSearchRows(rows: Email[], filter: Record<string, unknown>, accountId: string | undefined): Promise<Email[]> {
+  async #currentSearchRows(rows: Email[], filter: Record<string, unknown>, accountId: string | undefined): Promise<Email[]> {
     const result = await invoke(this.c.transport,
       call("Email/get", {
         accountId: accountId || this.c.accountId,
@@ -92,7 +92,7 @@ export class MailSearchSteps {
     if (accountId && accountId !== this.c.accountId) namespaceMailboxIds(list, accountId);
     return list;
   }
-  private searchCalls(
+  #searchCalls(
     targetAccountId: string,
     filter: Record<string, unknown>,
     limit: number,
@@ -116,10 +116,10 @@ export class MailSearchSteps {
         "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
         properties: [...EMAIL_LIST_PROPERTIES],
       }, "1"),
-      ...(deferSnippets ? [] : [this.searchSnippetCall(targetAccountId, hasFilter ? filter : undefined)]),
+      ...(deferSnippets ? [] : [this.#searchSnippetCall(targetAccountId, hasFilter ? filter : undefined)]),
     ];
   }
-  private searchResultFrom(response: JmapResponse, accountId: string | undefined, limit: number, position: number): SearchEmailsResult {
+  #searchResultFrom(response: JmapResponse, accountId: string | undefined, limit: number, position: number): SearchEmailsResult {
     assertQuerySucceeded(response, 'Search');
 
     const queryResponse = answerAt(response)?.[1];
@@ -129,7 +129,7 @@ export class MailSearchSteps {
     );
     const total = queryResponse?.total || 0;
     const hasMore = computeHasMore(position, emails.length, total, limit);
-    attachSearchSnippets(emails, this.searchSnippetsFrom(response));
+    attachSearchSnippets(emails, this.#searchSnippetsFrom(response));
 
     // Mirror getEmails: emails fetched from a delegated/shared account carry
     // bare owner mailbox ids; namespace them to `${ownerId}:${id}` so they line
@@ -141,7 +141,7 @@ export class MailSearchSteps {
     }
     return { emails, hasMore, total };
   }
-  private async serverSearch(
+  async #serverSearch(
     filter: Record<string, unknown>,
     accountId: string | undefined,
     limit: number,
@@ -151,9 +151,9 @@ export class MailSearchSteps {
     try {
       const targetAccountId = accountId || this.c.accountId;
       const hasFilter = Object.keys(filter).length > 0;
-      const response = await sendBatch(this.c.transport, this.searchCalls(targetAccountId, filter, limit, position, options.deferSnippets));
-      const result = this.searchResultFrom(response, accountId, limit, position);
-      return { ...result, ...this.deferredSnippets(options, targetAccountId, hasFilter ? filter : undefined, result.emails) };
+      const response = await sendBatch(this.c.transport, this.#searchCalls(targetAccountId, filter, limit, position, options.deferSnippets));
+      const result = this.#searchResultFrom(response, accountId, limit, position);
+      return { ...result, ...this.#deferredSnippets(options, targetAccountId, hasFilter ? filter : undefined, result.emails) };
     } catch (error) {
       // Rethrow: an empty result would read as "No results found".
       console.error('Search failed:', error);
@@ -167,7 +167,7 @@ export class MailSearchSteps {
    * ids straight from the Email/query result, so it costs no extra round
    * trip; a failure of this call alone leaves the results without snippets.
    */
-  private searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): Call {
+  #searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): Call {
     if (!filter || !filterHasSnippetTerms(filter)) {
       return call("Core/echo", {}, "snippets");
     }
@@ -186,7 +186,7 @@ export class MailSearchSteps {
    * rejects: a failure leaves the results without snippets, as it does when
    * chained.
    */
-  private deferredSnippets(
+  #deferredSnippets(
     options: SearchRequestOptions,
     accountId: string,
     filter: Record<string, unknown> | undefined,
@@ -199,14 +199,14 @@ export class MailSearchSteps {
         filter: snippetFilterFor(filter),
         emailIds: emails.map((email) => email.id),
       }, "snippets"),
-    ]).then((response) => this.searchSnippetsFrom(response)).catch((error) => {
+    ]).then((response) => this.#searchSnippetsFrom(response)).catch((error) => {
       debug.warn("jmap", "SearchSnippet/get failed:", error);
       return undefined;
     });
     return { snippets };
   }
   /** The SearchSnippet list of a search response, if the call succeeded. */
-  private searchSnippetsFrom(response: JmapResponse): SearchSnippetResult[] | undefined {
+  #searchSnippetsFrom(response: JmapResponse): SearchSnippetResult[] | undefined {
     for (const [method, result, callId] of response.methodResponses ?? []) {
       if (callId === "snippets" && method === "SearchSnippet/get") {
         return ((result as { list?: SearchSnippetResult[] })?.list) ?? undefined;
@@ -221,6 +221,6 @@ export class MailSearchSteps {
     position: number = 0,
     options: SearchRequestOptions = {},
   ): Promise<SearchEmailsResult> {
-    return this.searchWithLocal(filter, accountId, limit, position, options);
+    return this.#searchWithLocal(filter, accountId, limit, position, options);
   }
 }

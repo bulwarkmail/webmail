@@ -37,7 +37,7 @@ export class AddressBookSteps {
   rejectContactBlobMedia(accountId?: string): void {
     this.contactBlobMediaRejected.add(accountId || this.c.api.getContactsAccountId());
   }
-  private getContactCapableAccountIds(): string[] {
+  #getContactCapableAccountIds(): string[] {
     return this.c.capableAccountIds(CONTACTS_CAPABILITY, this.c.api.getContactsAccountId());
   }
   async getAddressBooks(options?: { throwOnError?: boolean }): Promise<AddressBook[]> {
@@ -64,7 +64,7 @@ export class AddressBookSteps {
     const allBooks: AddressBook[] = [];
     const primaryId = this.c.api.getContactsAccountId();
     try {
-      const accountIds = this.getContactCapableAccountIds();
+      const accountIds = this.#getContactCapableAccountIds();
 
       for (const accountId of accountIds) {
         const isPrimary = accountId === primaryId;
@@ -158,7 +158,7 @@ export class AddressBookSteps {
       throw new Error(err.description || "Failed to delete address book");
     }
   }
-  private async fetchPaginatedContacts(
+  async #fetchPaginatedContacts(
     accountId: string,
     filter?: Record<string, unknown>,
   ): Promise<ContactCard[]> {
@@ -171,7 +171,7 @@ export class AddressBookSteps {
     try {
       const accountId = this.c.api.getContactsAccountId();
       const filter = addressBookId ? { inAddressBook: addressBookId } : undefined;
-      return await this.fetchPaginatedContacts(accountId, filter);
+      return await this.#fetchPaginatedContacts(accountId, filter);
     } catch (error) {
       console.error('Failed to get contacts:', error);
       if (options?.throwOnError) throw error;
@@ -189,14 +189,14 @@ export class AddressBookSteps {
     const primaryId = this.c.api.getContactsAccountId();
     try {
       allContacts = [];
-      const accountIds = this.getContactCapableAccountIds();
+      const accountIds = this.#getContactCapableAccountIds();
 
       for (const accountId of accountIds) {
         const isPrimary = accountId === primaryId;
         const account = this.c.accounts[accountId];
 
         try {
-          const rawContacts = await this.fetchPaginatedContacts(accountId);
+          const rawContacts = await this.#fetchPaginatedContacts(accountId);
           const contacts = rawContacts.map((contact) => ({
             ...contact,
             id: isPrimary ? contact.id : scopedId(accountId, contact.id),
@@ -291,7 +291,7 @@ export class AddressBookSteps {
     try {
       const allResults: ContactCard[] = [];
       const primaryId = this.c.api.getContactsAccountId();
-      const accountIds = this.getContactCapableAccountIds();
+      const accountIds = this.#getContactCapableAccountIds();
 
       for (const accountId of accountIds) {
         const isPrimary = accountId === primaryId;
