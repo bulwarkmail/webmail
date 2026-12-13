@@ -37,7 +37,8 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
   get IS_LITE() { return lite.on; },
 }));
 
-import { CalendarApp, PHONE_VIEW_KEY } from '../calendar-app';
+import { CalendarApp } from '../calendar-app';
+import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { interceptLeave } from '@/lib/leave-guard';
 
