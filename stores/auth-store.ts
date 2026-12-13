@@ -2238,27 +2238,17 @@ export const useAuthStore = create<AuthState>()(
             hasError: false,
             isDefault: accountStore.accounts.length === 0,
           });
-          accountStore.setActiveAccount(accountId);
-          void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-          // Update account entry in case it already existed (addAccount is a no-op for existing accounts)
-          accountStore.updateAccount(accountId, {
-            authMode: effectiveAuthMode,
-            rememberMe: !!rememberMe,
-            providerSession: false,
-            isConnected: true,
-            hasError: false,
-            errorMessage: undefined,
-            lastLoginAt: Date.now(),
-          });
-
           // Capture the server-confirmed identity now so a later account switch
           // recognizes this session even when `username` is a short login name
           // the server canonicalizes to a different address (see the switch guard).
           const serverIdentifiers = buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, serverUrl);
-          if (serverIdentifiers.length > 0) {
-            accountStore.updateAccount(accountId, { serverIdentifiers });
-          }
+          accountStore.updateAccount(accountId, {
+            cookieSlot,
+            providerSession: false,
+            ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
+          });
+          accountStore.setActiveAccount(accountId);
+          void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
 
           set({
             isAuthenticated: true,
