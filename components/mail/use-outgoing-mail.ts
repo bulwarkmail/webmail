@@ -15,15 +15,15 @@ import type { PlaceholderWords } from "@/lib/placeholder-check";
 import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
-import { heldSend, releaseHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
-import { undoFailureToast } from "@/lib/outgoing/undo";
+import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
+import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
-import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
+import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
@@ -302,6 +302,8 @@ export function useOutgoingMail({
               if (!undoClient) return refuseSignedOut();
               void (async () => {
                 try {
+                  stopCountdown?.();
+                  pauseHeldSend(undoClient, pending, true);
                   const result = await undoClient.rescheduleEmailSubmission(
                     pending.submissionId,
                     pending.emailId!,
@@ -315,17 +317,19 @@ export function useOutgoingMail({
                   // The recipients are checked again for the release.
                   const refused = partlyRefusedWarning(result, tComposer);
                   if (refused) toast.warning(refused);
-                  releaseAnnouncedSend(pending.submissionId, pending.submissionAccountId);
                   if (isScheduledView) await fetchScheduledEmails(client);
                 } catch (error) {
                   console.error('Failed to send now:', error);
                   // The original was put back under a new id: show the undo
                   // toast again for that one so Undo still cancels it.
                   if (error instanceof RescheduleRestoredError) {
+                    replaceHeldSend(undoClient, pending, error.restoredSubmissionId, error.restoredSendAt || pending.sendAt);
                     const current = useEmailStore.getState().pendingUndoSend;
                     if (current?.submissionId === pending.submissionId) {
                       useEmailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
                     }
+                  } else {
+                    pauseHeldSend(undoClient, pending, false);
                   }
                   const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(pending.sendAt));
                   toast.error(title, message ? { message } : undefined);
@@ -341,23 +345,22 @@ export function useOutgoingMail({
           void (async () => {
             stopCountdown?.();
             const held = heldSend(undoClient, pending);
-            const finishUndo = () => {
+            onUndoConfirmed(pending, () => {
               takeHeldSend(undoClient, pending);
               dropEcho(pending.emailId);
-              cancelAnnouncedSend(pending.submissionId, pending.submissionAccountId);
-            };
+            });
             let restored: Awaited<ReturnType<typeof cancelUndoSend>>;
             try {
               restored = await cancelUndoSend(undoClient, pending);
             } catch (error) {
               console.error('Failed to undo scheduled send:', error);
-              if (error instanceof SendCancelledCleanupError) finishUndo();
+              if (error instanceof SendCancelledCleanupError) confirmUndo(pending);
               toastCancelFailure(error, t('email_viewer.undo_send_failed'));
               return;
             }
             // The send is undone; opening the draft or refreshing the list
             // failing is no reason to say otherwise.
-            finishUndo();
+            confirmUndo(pending);
             try {
               if (!pending.isSmime && await restoreUndoneSend(held, restored, pending, undoLogin, undoClient)) {
                 // Back where it was written.
@@ -449,7 +452,7 @@ export function useOutgoingMail({
 
       const result = await sendComposerMessage(sendEmail, sendClient, data);
       submitted = true;
-      announceSent(result, data);
+      announceSent(result, data, sendClient);
       // "Sent" with View. A delayed or scheduled send gets the undo toast, and
       // a filing error, a refused recipient or the offline outbox say so themselves.
       if (result.scheduled || result.filingError || result.rejectedRecipients?.length || result.queued) {

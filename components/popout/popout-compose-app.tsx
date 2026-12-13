@@ -23,8 +23,9 @@ import { debug } from "@/lib/debug";
 import { sendComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { clientForLogin } from "@/lib/login-client";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
-import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
-import { undoFailureToast, UnconfirmedCancellation } from "@/lib/outgoing/undo";
+import { announceSent } from "@/lib/plugin-after-send";
+import { releaseHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
+import { confirmUndo, onUndoConfirmed, undoFailureToast, UnconfirmedCancellation } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
 import { acknowledgeComposeHandoff, forgetComposePayload, receiveComposeHandoff, rememberComposePayload, rememberedComposePayload, watchHandoffCancel } from "@/lib/popout/compose-handoff";
@@ -115,10 +116,10 @@ function SendingWithUndo({ held, onUndone, onGone }: {
   // Too late to undo: the plugins hear of the send now, and the window goes.
   useEffect(() => {
     if (!over || busy || stopped) return;
-    releaseAnnouncedSend(held.submissionId, held.submissionAccountId);
+    releaseHeldSend(undefined, held);
     const timer = setTimeout(onGone, RELEASE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [over, busy, stopped, held.submissionId, held.submissionAccountId, onGone]);
+  }, [over, busy, stopped, held, onGone]);
 
   const undo = async () => {
     // Never another login: the submission id names another submission there.
@@ -132,6 +133,11 @@ function SendingWithUndo({ held, onUndone, onGone }: {
     setBusy(true);
     const login = held.localAccountId ?? useAuthStore.getState().activeAccountId;
     announceUndoneHold(login, held, true);
+    onUndoConfirmed(held, () => {
+      takeHeldSend(client, held);
+      announceUndoneHold(login, held);
+      setStopped(tViewer('send_cancelled'));
+    });
     let restored: Email | null;
     try {
       restored = await useEmailStore.getState().cancelUndoSend(client, held);
@@ -140,8 +146,7 @@ function SendingWithUndo({ held, onUndone, onGone }: {
       const { title, message } = undoFailureToast(error, tViewer, tViewer("undo_send_failed"));
       toast.error(title, message ? { message } : undefined);
       if (error instanceof SendCancelledCleanupError || error instanceof UnconfirmedCancellation) {
-        cancelAnnouncedSend(held.submissionId, held.submissionAccountId);
-        announceUndoneHold(login, held);
+        confirmUndo(held);
         setStopped(title);
       } else {
         announceUndoneHold(login, held, false);
@@ -150,7 +155,7 @@ function SendingWithUndo({ held, onUndone, onGone }: {
       return;
     }
     // Never left the server: plugins don't hear about it.
-    cancelAnnouncedSend(held.submissionId, held.submissionAccountId);
+    confirmUndo(held);
     onUndone(held.isSmime ? null : restored);
   };
 
@@ -392,7 +397,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     }
     // A send that fails goes to the composer, which stays open with the text.
     const result = await sendComposerMessage(useEmailStore.getState().sendEmail, sendClient, data);
-    announceSent(result, data);
+    announceSent(result, data, sendClient);
 
     const keyword = replyKeyword(mode);
     const original = payload.sourceEmailId;
@@ -487,8 +492,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     heldRef.current = null;
     heldSettleRef.current = null;
     const login = sent?.localAccountId ?? useAuthStore.getState().activeAccountId;
-    if (sent) announceUndoneHold(login, sent);
-    else announceMailChanged(login);
+    announceMailChanged(login);
     if (!restored || !login) {
       closePopoutWindow();
       return;

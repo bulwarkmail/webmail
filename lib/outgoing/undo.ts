@@ -1,6 +1,5 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { answerFor, call, jmapErrorType, resultOf } from '@/lib/jmap/core';
-import { cancelAnnouncedSend, pauseAnnouncedSend } from '@/lib/plugin-after-send';
 import { SendCancelledCleanupError, cancelFailureToast } from '@/lib/send-failure-message';
 import { pauseHeldSend, takeHeldSend } from './held-registry';
 
@@ -32,25 +31,35 @@ async function readStatus(client: IJMAPClient, id: string, accountId?: string) {
   }
 }
 
+// The hosts can finish their UI and notify the other window as soon as
+// cancellation is confirmed, even if the subsequent recovery hangs.
+const confirmations = new WeakMap<object, () => void>();
+
+export function onUndoConfirmed(pending: object, notify: () => void) {
+  confirmations.set(pending, notify);
+}
+
+export function confirmUndo(pending: object) {
+  const notify = confirmations.get(pending);
+  confirmations.delete(pending);
+  notify?.();
+}
+
 export async function cancelHeldSubmission(client: IJMAPClient, submissionId: string, submissionAccountId?: string) {
   const send = { submissionId, submissionAccountId };
   pauseHeldSend(client, send, true);
-  pauseAnnouncedSend(submissionId, true, submissionAccountId);
   try {
     await client.cancelEmailSubmission(submissionId, submissionAccountId);
   } catch (error) {
     const status = jmapErrorType(error) ? 'refused' : await readStatus(client, submissionId, submissionAccountId);
     if (status === 'refused' || status === 'pending' || status === 'final') {
       pauseHeldSend(client, send, false);
-      pauseAnnouncedSend(submissionId, false, submissionAccountId);
       throw error;
     }
     if (status !== 'canceled') {
       takeHeldSend(client, send);
-      cancelAnnouncedSend(submissionId, submissionAccountId);
       throw new UnconfirmedCancellation(error instanceof Error ? error.message : undefined, { cause: error });
     }
   }
   takeHeldSend(client, send);
-  cancelAnnouncedSend(submissionId, submissionAccountId);
 }

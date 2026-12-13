@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { undoDelayUntil } from '../outgoing/undo-delay';
 import { emailHooks, clearAllHooks } from '../plugin-hooks';
-import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend, resetAnnouncedSends } from '../plugin-after-send';
+import { takeHeldSend, releaseHeldSend } from '../outgoing/held-registry';
+import { announceSent, resetAnnouncedSends } from '../plugin-after-send';
 
 const message = { to: ['bob@example.com'], cc: [], bcc: [], subject: 'Hi' };
 
@@ -21,7 +22,7 @@ describe('announceSent for a send held back for undo', () => {
     emailHooks.onAfterEmailSend.register('t', sent);
     announceSent(held(), { ...message, delayedUntil: undoDelayUntil(10) });
     expect(sent).not.toHaveBeenCalled();
-    cancelAnnouncedSend('s1');
+    takeHeldSend(undefined, { submissionId: 's1' });
     vi.advanceTimersByTime(20_000);
     expect(sent).not.toHaveBeenCalled();
     const planned = held();
@@ -35,7 +36,7 @@ describe('announceSent for a send held back for undo', () => {
     for (const id of ['one', 'two']) {
       announceSent({ ...held(), submissionAccountId: id, emailAccountId: id }, { ...message, delayedUntil: undoDelayUntil(10) });
     }
-    cancelAnnouncedSend('s1', 'one');
+    takeHeldSend(undefined, { submissionId: 's1', submissionAccountId: 'one' });
     vi.advanceTimersByTime(10_000);
     expect(sent).toHaveBeenCalledOnce();
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'two', scheduledFor: null }));
@@ -55,7 +56,7 @@ describe('announceSent for a send held back for undo', () => {
     const sent = vi.fn();
     emailHooks.onAfterEmailSend.register('t', sent);
     announceSent(held(), message);
-    releaseAnnouncedSend('s1');
+    releaseHeldSend(undefined, { submissionId: 's1' });
     expect(sent).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(20_000);
     expect(sent).toHaveBeenCalledTimes(1);
@@ -65,7 +66,7 @@ describe('announceSent for a send held back for undo', () => {
     const sent = vi.fn();
     emailHooks.onAfterEmailSend.register('t', sent);
     announceSent(held(), message);
-    cancelAnnouncedSend('s1');
+    takeHeldSend(undefined, { submissionId: 's1' });
     vi.advanceTimersByTime(20_000);
     expect(sent).not.toHaveBeenCalled();
   });

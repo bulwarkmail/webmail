@@ -136,7 +136,7 @@ beforeEach(() => {
     const sendAt = new Date(Date.now() + 5000).toISOString();
     useEmailStore.setState({
       pendingUndoSend: {
-        submissionId: 'sub-1', emailId: 'sent-1', sendAt, isSmime: false,
+        submissionId: 'sub-1', emailId: 'sent-1', identityId: 'i', sendAt, isSmime: false,
         countsBefore: { sent: 51, scheduled: 0 },
       },
     } as never);
@@ -271,6 +271,28 @@ it('removes the echo and stops the reply clock even if the draft restore has no 
     expect(markEmailKeyword).not.toHaveBeenCalled();
     expect(reader).not.toHaveTextContent('sent-1');
     expect(useToastStore.getState().toasts.some(t => t.title === 'compose_send.sent')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('retires the old reply timer when Send now puts the hold back under a new id', async () => {
+  const { RescheduleRestoredError } = await import('@/lib/jmap/reschedule-error');
+  const rescheduleEmailSubmission = vi.fn().mockRejectedValue(new RescheduleRestoredError('refused', 'sub-2', new Date(Date.now() + 30000).toISOString()));
+  Object.assign(useAuthStore.getState().client!, { rescheduleEmailSubmission });
+  render(<MailApp />);
+  const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
+  await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
+  vi.useFakeTimers();
+  try {
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'quick send' })); });
+    const first = useToastStore.getState().toasts.find(t => t.secondaryAction)!;
+    await act(async () => { first.secondaryAction!.onClick(); });
+    const second = useToastStore.getState().toasts.find(t => t.secondaryAction && t.id !== first.id)!;
+    await act(async () => { second.action!.onClick(); });
+    expect(cancelUndoSend).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ submissionId: 'sub-2' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(35000); });
+    expect(markEmailKeyword).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();
   }

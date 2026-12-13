@@ -1,3 +1,5 @@
+import { onAccountRemoved } from '@/stores/account-store';
+import { useAuthStore } from '@/stores/auth-store';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -8,63 +10,91 @@ import { isUndoWindow } from '@/lib/held-send';
 export type HeldSendExtras = {
   /** Marks the answered message; runs once the message really goes. */
   answer?: () => Promise<void>;
+  announce?: (submissionId: string) => void;
   origin?:
     | { kind: 'quick-reply'; emailId: string; text: string }
     | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
 };
 
-// A tab can close before the mail page handles Undo. Submission ids are
-// local to a login and JMAP account, including shared identities (#874).
-type Submission = Pick<PendingUndoSend, 'submissionId' | 'submissionAccountId'>;
-const holds = new WeakMap<IJMAPClient, Map<string, HeldSendExtras>>();
+// A tab can close and the client can reconnect before the mail page
+// handles Undo. Only the login and owner are stable across that interval.
+type Submission = Pick<PendingUndoSend, 'submissionId' | 'submissionAccountId' | 'localAccountId'>;
+type Entry = { extras: HeldSendExtras; stop: () => void; paused?: boolean; expired?: boolean };
+const holds = new Map<string, Entry>();
+const logins = new WeakMap<IJMAPClient, string>();
 
-function keyOf(send: Submission) {
-  return JSON.stringify([send.submissionAccountId, send.submissionId]);
+export function sendingLogin(client: IJMAPClient) {
+  const auth = useAuthStore.getState();
+  const login = auth.client === client ? auth.activeAccountId
+    : [...auth.getAllConnectedClients()].find(([, candidate]) => candidate === client)?.[0];
+  if (login) logins.set(client, login);
+  return login ?? logins.get(client);
 }
 
-
-const paused = new WeakSet<HeldSendExtras>();
-const expired = new WeakSet<HeldSendExtras>();
-
-export function heldSend(client: IJMAPClient, send: Submission) {
-  return holds.get(client)?.get(keyOf(send));
+function keyOf(client: IJMAPClient | undefined, send: Submission) {
+  const login = send.localAccountId ?? (client && sendingLogin(client));
+  return JSON.stringify([login, send.submissionAccountId, send.submissionId]);
 }
 
-// The server can answer Undo after the timer has run. Only a definite
-// refusal lets the elapsed timer finish the send.
-export function pauseHeldSend(client: IJMAPClient, send: Submission, pause: boolean) {
-  const held = heldSend(client, send);
+export function heldSend(client: IJMAPClient | undefined, send: Submission) {
+  return holds.get(keyOf(client, send))?.extras;
+}
+
+export function pauseHeldSend(client: IJMAPClient | undefined, send: Submission, pause: boolean) {
+  const held = holds.get(keyOf(client, send));
   if (!held) return;
-  if (pause) paused.add(held);
-  else {
-    paused.delete(held);
-    if (expired.has(held)) releaseHeldSend(client, send);
+  held.paused = pause;
+  if (!pause && held.expired) releaseHeldSend(client, send);
+}
+
+export function takeHeldSend(client: IJMAPClient | undefined, send: Submission) {
+  const key = keyOf(client, send);
+  const entry = holds.get(key);
+  entry?.stop();
+  return entry?.extras;
+}
+
+export function releaseHeldSend(client: IJMAPClient | undefined, send: Submission) {
+  const held = takeHeldSend(client, send);
+  void held?.answer?.();
+  held?.announce?.(send.submissionId);
+}
+
+function schedule(send: Submission, sendAt: string, extras: HeldSendExtras) {
+  const key = keyOf(undefined, send);
+  const existing = holds.get(key);
+  if (existing) {
+    Object.assign(existing.extras, extras);
+    return;
   }
+  const timer = setTimeout(() => {
+    if (holds.get(key) !== entry) return;
+    if (entry.paused) entry.expired = true;
+    else releaseHeldSend(undefined, send);
+  }, Math.max(Date.parse(sendAt) - Date.now(), 0));
+  const unsubscribe = send.localAccountId ? onAccountRemoved(login => {
+    if (login === send.localAccountId) entry.stop();
+  }) : undefined;
+  const entry: Entry = { extras, stop() {
+    clearTimeout(timer);
+    unsubscribe?.();
+    holds.delete(key);
+  } };
+  holds.set(key, entry);
 }
 
-export function takeHeldSend(client: IJMAPClient, send: Submission) {
-  const registry = holds.get(client);
-  const key = keyOf(send);
-  const held = registry?.get(key);
-  registry?.delete(key);
-  return held;
+export function replaceHeldSend(client: IJMAPClient, send: Submission, submissionId: string, sendAt: string) {
+  const extras = takeHeldSend(client, send);
+  if (extras) schedule({ ...send, localAccountId: send.localAccountId ?? sendingLogin(client), submissionId }, sendAt, extras);
 }
 
-export function releaseHeldSend(client: IJMAPClient, send: Submission) {
-  void takeHeldSend(client, send)?.answer?.();
-}
-
-export function holdSend(client: IJMAPClient, result: SendEmailResult, extras: HeldSendExtras): boolean {
-  if (!result.scheduled || !result.emailSubmissionId || !isUndoWindow(result.sendAt)) return false;
-  const send = { submissionId: result.emailSubmissionId, submissionAccountId: result.submissionAccountId };
-  const registry = holds.get(client) ?? new Map<string, HeldSendExtras>();
-  holds.set(client, registry);
-  const key = keyOf(send);
-  registry.set(key, extras);
-  setTimeout(() => {
-    if (registry.get(key) !== extras) return;
-    if (paused.has(extras)) expired.add(extras);
-    else releaseHeldSend(client, send);
-  }, Math.max(Date.parse(result.sendAt!) - Date.now(), 0));
+export function holdSend(client: IJMAPClient | undefined, result: SendEmailResult, extras: HeldSendExtras): boolean {
+  if (!result.scheduled || !result.emailSubmissionId || !result.sendAt || !isUndoWindow(result.sendAt)) return false;
+  schedule({ submissionId: result.emailSubmissionId, submissionAccountId: result.submissionAccountId,
+    localAccountId: client && sendingLogin(client) }, result.sendAt, extras);
   return true;
+}
+
+export function resetHeldSends() {
+  for (const entry of holds.values()) entry.stop();
 }

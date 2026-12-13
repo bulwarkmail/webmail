@@ -758,3 +758,19 @@ describe('a move a message window made', () => {
     expect(undoHistory()).toHaveLength(0);
   });
 });
+
+it('cancels the same pop-out hold after the sending login reconnects', async () => {
+  const markEmailKeyword = vi.fn(async () => {});
+  useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
+  render(<PopoutHost />);
+  await settle();
+  popout.post({ type: 'sent', requestId: 'again', notice: {
+    accountId: 'alice', scheduled: true, releasesAt: new Date(Date.now() + 400).toISOString(),
+    heldSubmissionId: 'held', sourceEmailId: 'original', keyword: '$answered',
+  } } as never);
+  await settle();
+  client = { ...client };
+  popout.post({ type: 'mail-changed', accountId: 'alice', cancelledSubmissionId: 'held' } as never);
+  await settle(600);
+  expect(markEmailKeyword).not.toHaveBeenCalled();
+});

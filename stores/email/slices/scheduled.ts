@@ -8,7 +8,8 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
-import { cancelHeldSubmission, CancelledCopyError } from "@/lib/outgoing/undo";
+import { pauseHeldSend, replaceHeldSend } from "@/lib/outgoing/held-registry";
+import { cancelHeldSubmission, confirmUndo, CancelledCopyError } from "@/lib/outgoing/undo";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -247,9 +248,12 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const setHere = setForThisLogin(set);
       let result: SendEmailResult | undefined;
       const inAccount = (candidate: string | undefined) => !accountId || !candidate || candidate === accountId;
+      const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && inAccount(email.scheduledAccountId));
+      const send = { submissionId, submissionAccountId: accountId ?? owner?.scheduledAccountId };
+      pauseHeldSend(client, send, true);
       try {
-        const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && inAccount(email.scheduledAccountId));
         result = await client.rescheduleEmailSubmission(submissionId, emailId, identityId, delayedUntil, accountId ?? owner?.scheduledAccountId);
+        replaceHeldSend(client, send, result.emailSubmissionId || submissionId, result.sendAt || delayedUntil);
         const pendingUndoSend = get().pendingUndoSend;
         // The send in its Undo time outlives an account switch: Undo must cancel
         // the submission that exists now, also after one.
@@ -261,9 +265,12 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // The original was put back under a new id; Undo has to cancel that one.
         if (error instanceof RescheduleRestoredError) {
           const pendingUndoSend = get().pendingUndoSend;
+          replaceHeldSend(client, send, error.restoredSubmissionId, error.restoredSendAt || pendingUndoSend?.sendAt || delayedUntil);
           if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
             set({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
           }
+        } else {
+          pauseHeldSend(client, send, false);
         }
         throw error;
       } finally {
@@ -290,6 +297,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // sent from that account's identity.
       const accountId = pending.submissionAccountId;
       await cancel(client, pending.submissionId, accountId, pending.emailId);
+      confirmUndo(pending);
       try {
         return pending.emailId ? await recoverCopy(client, pending.emailId, accountId, pending.isSmime) : null;
       } finally {

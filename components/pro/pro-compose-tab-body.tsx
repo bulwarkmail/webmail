@@ -100,7 +100,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
           duration: 15000,
         });
       }
-      announceSent(result, sendData);
+      announceSent(result, sendData, sendClient);
 
       const mode = data.initialData?.mode ?? data.mode;
       const keyword = replyKeyword(mode);
