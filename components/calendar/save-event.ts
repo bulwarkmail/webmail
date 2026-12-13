@@ -1,0 +1,320 @@
+"use client";
+
+import { toast } from "@/stores/toast-store";
+import { isHtmlDescription, plainDescriptionFields } from "@/lib/calendar-description";
+import { locationsWithName } from "@/lib/calendar-event-normalization";
+import { parseISO } from "date-fns";
+import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
+import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
+import { addToWall, compareWall, wallFields, zoneFieldsToDisplay, zoneWallDurationMs } from "@/lib/event-time-zone";
+import { sameRecurrenceRules } from "@/lib/recurrence-rule";
+import { participantFieldsToSave } from "@/lib/calendar-participants";
+import { changesWhen, type EditorAttendee } from "@/lib/recurrence-scope-edit";
+import { eventLengthMs } from "@/lib/calendar-event-length";
+import { generateUUID } from "@/lib/utils";
+import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
+import { calendarFormHooks, type CalendarEventFormSavePatch } from "@/lib/plugin-hooks";
+import { attachmentLink, linksWithAttachmentChanges } from "@/lib/calendar-attachments";
+import { selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
+import type { EventDraft } from "@/components/calendar/event-modal";
+import { savedStatusFields, buildDuration } from "@/lib/calendar-event-form-values";
+import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
+
+function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
+  return {
+    vl1: { "@type": "VirtualLocation", name: null, description: null, uri, features: null },
+  };
+}
+
+function eventTiming(form: EventDraft) {
+  const { event } = form.props;
+  const { defaultEventLength } = form.display;
+  const { timeZone, startDate, startTime, endDate, endTime, allDay } = form.when;
+  const { initialForm } = form.discard;
+
+  const startStr = allDay
+    ? `${startDate}T00:00:00`
+    : `${startDate}T${startTime}:00`;
+
+  const start = allDay ? parseISO(startStr) : new Date(startStr);
+  let duration: string;
+  // The last day of an all-day event, the end of a timed one.
+  let end: Date;
+  let timedWhen: { start: Date; end: Date } | undefined;
+
+  if (allDay) {
+    let inclusiveEnd = new Date(`${endDate}T00:00:00`);
+    if (inclusiveEnd < start) {
+      inclusiveEnd = new Date(start);
+    }
+    duration = buildAllDayDuration(start, inclusiveEnd);
+    end = inclusiveEnd;
+  } else {
+    // Clock fields, not Dates: see wallFields.
+    const startWall = wallFields(startDate, startTime);
+    let endWall = wallFields(endDate, endTime);
+    // An end at or before the start becomes the default length - but an
+    // event that lasts no time (a deadline, a reminder) keeps doing so.
+    const lastedNoTime = !!event && !event.showWithoutTime
+      && getEventEndDate(event).getTime() === getEventStartDate(event).getTime();
+    const order = compareWall(endWall, startWall);
+    if (order < 0 || (order === 0 && !lastedNoTime)) {
+      endWall = addToWall(startWall, eventLengthMs(defaultEventLength));
+    }
+    // Exact time in the event's zone, not the browser's.
+    duration = buildDuration(new Date(0), new Date(Math.max(0, zoneWallDurationMs(startWall, endWall, timeZone))));
+    // The fields are the wall clock in the form's zone: the event's own, so
+    // an edit keeps it, or the one the user picked.
+    end = zoneFieldsToDisplay(endWall, timeZone);
+    timedWhen = { start: zoneFieldsToDisplay(startWall, timeZone), end };
+  }
+
+  // The editor state below is in display dates, as the rest of the calendar.
+  const when = {
+    allDay,
+    start: allDay ? start : timedWhen!.start,
+    end: allDay ? end : timedWhen!.end,
+  };
+  const timeZoneChanged = !!event && !allDay && timeZone !== initialForm.timeZone;
+  return { startStr, duration, when, timeZoneChanged };
+}
+
+function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeof eventTiming>) {
+  const { event } = form.props;
+  const { seed } = form.display;
+  const { userIsOrganizer } = form.permissions;
+  const {
+    title, eventDescription, description, location, virtualLocation, timeZone, allDay, freeBusyStatus,
+    privacy, status, color,
+  } = form.when;
+  const { calendarId, privacyEditable } = form.calendar;
+
+  const trimmedTitle = title.trim();
+  const trimmedDescription = description.trim();
+
+  const data: Partial<CalendarEvent> = {
+    title: trimmedTitle,
+    start: startStr,
+    duration,
+    timeZone: allDay ? null : timeZone,
+    showWithoutTime: allDay,
+    calendarIds: { [calendarId]: true },
+    ...savedStatusFields(event, {
+      freeBusyStatus,
+      privacy: privacyEditable ? privacy : undefined,
+      status: userIsOrganizer ? status : undefined,
+    }),
+  };
+  // Sent only when it changed; null goes back to the calendar's colour.
+  if (event ? color !== (event.color || null) : !!color) data.color = color;
+
+  // On an existing event the empty string is how a description gets cleared, but
+  // sending it on creation writes a `DESCRIPTION:` with nothing after it — which
+  // invitation e-mails then render as a "Description" heading over blank space.
+  // An HTML description the user did not touch stays as it was; one they
+  // edited is saved as the plain text it now is.
+  const keepsHtml = !!seed && isHtmlDescription(seed) && trimmedDescription === eventDescription.trim();
+  if ((trimmedDescription || event) && !keepsHtml) {
+    Object.assign(data, plainDescriptionFields(event, trimmedDescription));
+  } else if (keepsHtml && !event) {
+    // A copy keeps the formatted description it was made from.
+    data.description = seed.description;
+    data.descriptionContentType = seed.descriptionContentType;
+  }
+
+  if (!event) {
+    data.uid = generateUUID();
+  }
+
+  if (location.trim()) {
+    data.locations = locationsWithName(location.trim(), seed?.locations);
+  } else if (event && event.locations && Object.keys(event.locations).length > 0) {
+    data.locations = null;
+  }
+
+  if (virtualLocation.trim()) {
+    data.virtualLocations = virtualLocations(virtualLocation.trim());
+  } else if (event && event.virtualLocations && Object.keys(event.virtualLocations).length > 0) {
+    data.virtualLocations = null;
+  }
+  return data;
+}
+
+function applyRecurrenceAndAlerts(form: EventDraft, data: Partial<CalendarEvent>) {
+  const { event, calendars } = form.props;
+  const { calendarId } = form.calendar;
+  const { recurrence, customRule, initialRecurrenceRef } = form.repeat;
+  const { useDefaultAlerts, preservedAlerts, alertRows, defaultAlerts } = form.alerts;
+
+  const rule = selectedRecurrenceRule(recurrence, customRule);
+  if (rule) {
+    data.recurrenceRules = [rule];
+  } else if (event && event.recurrenceRules?.length) {
+    data.recurrenceRules = null;
+    if (event.recurrenceOverrides) data.recurrenceOverrides = null;
+    if (event.excludedRecurrenceRules) data.excludedRecurrenceRules = null;
+  }
+
+  if (useDefaultAlerts) {
+    data.useDefaultAlerts = true;
+    // Stalwart copies the calendar's defaults into a new event itself
+    // (sending alerts too would double them), but setting the flag on an
+    // update keeps whatever alerts the event had, so updates carry them.
+    if (event) data.alerts = defaultAlerts ? structuredClone(defaultAlerts) : null;
+  } else {
+    const defaultAlertIds = calendars
+      .filter((c) => c.id === calendarId || event?.calendarIds?.[c.id])
+      .flatMap((c) => [...Object.keys(c.defaultAlertsWithTime ?? {}), ...Object.keys(c.defaultAlertsWithoutTime ?? {})]);
+    Object.assign(data, buildAlertsPatch(event, alertRows, preservedAlerts, defaultAlertIds));
+  }
+
+  // A rule the user did not touch is no change, however the server spells it.
+  const initial = initialRecurrenceRef.current;
+  return !!event && (recurrence !== initial.recurrence || customRule !== initial.customRule)
+    && !sameRecurrenceRules(event.recurrenceRules, data.recurrenceRules === undefined ? event.recurrenceRules : data.recurrenceRules);
+}
+
+async function applyFormPlugins(
+  form: EventDraft, data: Partial<CalendarEvent>, startStr: string, effectiveAttendees: EditorAttendee[],
+) {
+  const { event } = form.props;
+  const { title, description, location, virtualLocation, endDate, endTime, allDay } = form.when;
+  const { calendarId } = form.calendar;
+
+  const pluginPatch = await calendarFormHooks.onCalendarEventFormSave.transform<
+    CalendarEventFormSavePatch
+  >(
+    {},
+    {
+      title: title.trim(),
+      description: description.trim(),
+      start: startStr,
+      end: allDay ? `${endDate}T23:59:59` : `${endDate}T${endTime}:00`,
+      isAllDay: allDay,
+      location,
+      virtualLocation,
+      calendarId,
+      uid: data.uid ?? event?.uid,
+      attendees: effectiveAttendees.map((a) => a.email),
+    },
+  );
+  if (pluginPatch && typeof pluginPatch.virtualLocation === "string") {
+    if (pluginPatch.virtualLocation.trim()) {
+      data.virtualLocations = virtualLocations(pluginPatch.virtualLocation.trim());
+    } else if (event) {
+      data.virtualLocations = null;
+    } else {
+      delete data.virtualLocations;
+    }
+  }
+}
+
+async function applyAttachments(form: EventDraft, data: Partial<CalendarEvent>) {
+  const { event } = form.props;
+  const { t } = form.display;
+  const { removedAttachments, pendingAttachments, attachTarget } = form.files;
+
+  if (pendingAttachments.length > 0 || removedAttachments.length > 0) {
+    let added: CalendarLink[] = [];
+    if (pendingAttachments.length > 0) {
+      try {
+        if (!attachTarget) throw new Error("Not connected");
+        added = await Promise.all(pendingAttachments.map(async ({ file }) => attachmentLink(
+          await attachTarget.client.uploadBlob(file, { accountId: attachTarget.accountId, noHold: true }),
+          file.name,
+        )));
+      } catch {
+        toast.error(t("attachments.upload_failed"));
+        return false;
+      }
+    }
+    const links = linksWithAttachmentChanges(event?.links, removedAttachments, added);
+    if (links !== undefined) data.links = links;
+  }
+  return true;
+}
+
+export async function saveEvent(form: EventDraft) {
+  const { event, onSave, currentUserEmails } = form.props;
+  const { t } = form.display;
+  const { userIsOrganizer, resolveContactName } = form.permissions;
+  const { title, description, location } = form.when;
+  const {
+    isSaving, setIsSaving, savingRef, initialAttendees, attendees, sendInvitations, organizerOnBehalf,
+    participantInputRef,
+  } = form.guests;
+
+  // No title is fine, as in the quick editor: the screen says "(No title)" (pim-p3-12).
+  const trimmedTitle = title.trim();
+  if (isSaving || savingRef.current) return;
+  if (trimmedTitle.length > 500 || description.trim().length > 10000 || location.trim().length > 500) {
+    // This guard returned silently, so a rejected save was indistinguishable from a dead
+    // button. The fields also enforce their limits via maxLength, so this is a backstop —
+    // but if it ever fires, say so.
+    toast.error(t("notifications.event_error"));
+    return;
+  }
+
+  const pendingAttendee = participantInputRef.current?.flush() ?? null;
+  const effectiveAttendees = pendingAttendee ? [...attendees, pendingAttendee] : attendees;
+
+  const timing = eventTiming(form);
+  const { startStr, when, timeZoneChanged } = timing;
+  const data = eventDetails(form, timing);
+  const ruleChanged = applyRecurrenceAndAlerts(form, data);
+
+  // Keeps the event's own organizer - an invitation's sender, the exact
+  // address a series is organized under - and the answers of attendees who
+  // stay; the user organizes an event that has no organizer yet. Moved by
+  // the user as its organizer, or given another recurrence, the others are
+  // asked again. The dates are those of the event the editor was opened on
+  // - one occurrence of a series - so a move applies to whichever
+  // occurrences the save covers; a rule changes only with the series, so
+  // on one occurrence it is no move. Someone else's event keeps its
+  // participants as its organizer sent them.
+  if (userIsOrganizer) {
+    Object.assign(data, participantFieldsToSave(event, effectiveAttendees, {
+      userEmail: currentUserEmails[0],
+      userEmails: currentUserEmails,
+      organizer: organizerOnBehalf,
+      resolveName: resolveContactName,
+      rescheduled: !!event && (changesWhen(event, when) || timeZoneChanged || (ruleChanged && !event.recurrenceId)),
+    }));
+  }
+
+  // Plugin form-save hook: a handler may refresh form-derived values
+  // (currently the virtual-location link) in the same save that sends
+  // scheduling messages, so invites carry what plugins set here rather
+  // than a stale value from before the save.
+  // The handlers can take seconds (a plugin minting a meeting room), so the
+  // save counts as in flight from here: a second click or Ctrl+Enter must
+  // not start another save, which for a new event would create a second
+  // copy (fresh uid) and send its invitations twice.
+  savingRef.current = true;
+  setIsSaving(true);
+  try {
+    await applyFormPlugins(form, data, startStr, effectiveAttendees);
+
+    const shouldSendScheduling = userIsOrganizer && effectiveAttendees.length > 0 && sendInvitations;
+    // Invitations are mail too: newly invited people outside the
+    // organisation get the same confirm as a message (Back keeps the
+    // editor open, nothing saved).
+    if (shouldSendScheduling) {
+      const known = new Set(initialAttendees.map((a) => a.email.trim().toLowerCase()));
+      const invited = effectiveAttendees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
+      if (!(await confirmInvitationRecipients(invited))) return;
+    }
+    if (!await applyAttachments(form, data)) return;
+    await onSave(data, shouldSendScheduling, {
+      initialAttendees,
+      attendees: effectiveAttendees,
+      when,
+      ruleChanged,
+      ...(timeZoneChanged ? { timeZoneChanged } : {}),
+      ...(organizerOnBehalf ? { organizer: organizerOnBehalf } : {}),
+    });
+  } finally {
+    savingRef.current = false;
+    setIsSaving(false);
+  }
+}

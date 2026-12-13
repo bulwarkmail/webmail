@@ -3,11 +3,13 @@
 import { formatTimedDuration } from "@/lib/calendar-duration";
 import { useEffect, useCallback, useMemo } from "react";
 import { differenceInCalendarDays, format } from "date-fns";
-import { defaultShowAs, type PendingEventPreview } from "@/components/calendar/event-modal";
+import type { PendingEventPreview } from "@/components/calendar/event-modal";
+import { defaultShowAs } from "@/lib/calendar-event-form-values";
 import { consumePendingEventDraft } from "@/lib/event-from-mail";
 import { getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { getEffectiveTimeZone } from "@/lib/timezone";
-import { distinctAccountDefaultColors, eventTargets, preferredTarget, taskTargets } from "@/lib/calendar-targets";
+import { distinctAccountDefaultColors, eventTargets, preferredTarget } from "@/lib/calendar-targets";
+import { useWritableTaskLists } from "./use-writable-task-lists";
 import { canCreateEventsIn } from "@/lib/calendar-editability";
 import { generateUUID } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/jmap/types";
@@ -32,10 +34,7 @@ export function useCalendarCreate(
   { handleSaveEvent }: ReturnType<typeof useCalendarSave>,
 ) {
   // Lists a new task can go into: task lists, writable, not a subscription (pim-p2-13).
-  const writableTaskCalendars = useMemo(
-    () => taskTargets(calendars, isSubscriptionCalendar, { holdingTasks: taskStore.tasks.flatMap((x) => Object.keys(x.calendarIds ?? {})) }),
-    [calendars, isSubscriptionCalendar, taskStore.tasks],
-  );
+  const writableTaskCalendars = useWritableTaskLists(calendars, taskStore.tasks, isSubscriptionCalendar);
 
   // Calendars a new event can go into: never a subscription or read-only one
   // (#762), nor a task list (pim-p2-2). Coloured as the grid shows them.
