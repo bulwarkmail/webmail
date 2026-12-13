@@ -91,7 +91,7 @@ export interface RescuedDraft {
   htmlBody?: string;
   inReplyTo?: string[];
   references?: string[];
-  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null };
+  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] };
   /** The composer's state: where the text goes when the save fails. */
   state: ComposerDraftData;
   /** For a reload of that window to ask which draft id came of it. */
