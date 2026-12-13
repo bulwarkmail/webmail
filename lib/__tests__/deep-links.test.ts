@@ -104,9 +104,34 @@ describe('mail folder references', () => {
     expect(buildFolderRef('c', MAILBOXES)).toBe('c');
   });
 
-  it('keeps the raw id for shared folders so they don\'t claim the role alias', () => {
-    expect(buildFolderRef('shared-a', MAILBOXES)).toBe('shared-a');
-    expect(resolveFolderRef('inbox', MAILBOXES)).toBe('a');
+  it('addresses shared folders by role or bare id plus their owner', () => {
+    const folders = [
+      ...MAILBOXES,
+      mailbox({ id: 'ca:a', originalId: 'a', role: 'inbox', name: 'Inbox', isShared: true, accountId: 'ca' }),
+      mailbox({ id: 'ca:x', originalId: 'x', name: 'Projects', isShared: true, accountId: 'ca' }),
+    ];
+    const inbox = buildMailPath({ mailboxId: 'ca:a', emailId: null, threadId: null }, folders);
+    expect(inbox).toBe('/mail/folder/inbox?owner=ca');
+    expect(buildMailPath({ mailboxId: 'ca:x', emailId: null, threadId: null }, folders)).toBe('/mail/folder/x?owner=ca');
+    expect(buildMailPath({ mailboxId: 'a', emailId: null, threadId: null }, folders)).toBe('/mail/folder/inbox');
+
+    const back = (path: string) => {
+      const [pathname, query] = path.split('?');
+      const link = parseMailPath(pathname.split('/').slice(2), new URLSearchParams(query));
+      if (link?.kind !== 'folder') throw new Error('Expected folder link');
+      return resolveFolderRef(link.ref, folders, link.ownerAccountId);
+    };
+    expect(back(inbox)).toBe('ca:a');
+    expect(back('/mail/folder/x?owner=ca')).toBe('ca:x');
+    expect(back('/mail/folder/inbox')).toBe('a');
+    // Addresses written before keep opening the folder.
+    expect(back('/mail/folder/ca%3Aa')).toBe('ca:a');
+  });
+
+  it('names the login next to the owner for a Pro folder tab', () => {
+    const folders = [mailbox({ id: 'ca:a', originalId: 'a', role: 'inbox', isShared: true, accountId: 'ca' })];
+    expect(buildMailPath({ mailboxId: 'ca:a', emailId: null, threadId: null, loginId: 'bob@x' }, folders))
+      .toBe('/mail/folder/inbox?account=bob%40x&owner=ca');
   });
 
   it('aliases the virtual unified, cross-account and scheduled views', () => {

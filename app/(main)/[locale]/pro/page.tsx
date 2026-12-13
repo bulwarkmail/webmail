@@ -301,8 +301,7 @@ export default function ProHome() {
         const login = tabLogin(data.accountId);
         if (!login) return appPath('/pro');
         const list = login === activeAccountId ? mailboxes : accountMailboxes[login] ?? [];
-        const path = appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null }, list));
-        return `${path}?account=${encodeURIComponent(login)}`;
+        return appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null, loginId: login }, list));
       }
       case 'compose':
       case 'search':
