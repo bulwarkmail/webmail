@@ -1664,11 +1664,30 @@ export class SubmissionSteps {
 
     type Created = { id: string; sendAt?: string; deliveryStatus?: Record<string, DeliveryStatus> };
     // `until`: when the submission goes out (ms); absent, at once.
+    const readReplacement = async (): Promise<Created> => {
+      // A server can apply the write and lose only its answer. Query the
+      // owner, and check the returned email too (some servers ignore filters).
+      const response = await sendBatch(this.c.transport, [
+        call('EmailSubmission/query', { accountId: submissionAccountId, filter: { emailIds: [emailId] }, calculateTotal: true }),
+        call('EmailSubmission/get', {
+          accountId: submissionAccountId,
+          '#ids': { resultOf: '0', name: 'EmailSubmission/query', path: '/ids' },
+          properties: ['id', 'emailId', 'identityId', 'sendAt', 'undoStatus', 'deliveryStatus'],
+        }, '1'),
+      ], undefined, { networkOnly: true }).catch(() => undefined);
+      const query = resultOf(answerFor(response, '0'), 'EmailSubmission/query');
+      const list = resultOf(answerFor(response, '1'), 'EmailSubmission/get')?.list as EmailSubmission[] | undefined;
+      const matches = list?.filter(item => item.id && item.id !== submissionId && item.emailId === emailId
+        && item.identityId === submissionIdentityId && item.undoStatus === 'pending' && item.sendAt);
+      if (!query?.ids || query.ids.length !== list?.length || (query.total != null && query.total !== list?.length)
+        || matches?.length !== 1 || !query.ids.includes(matches[0].id)) throw new SendUnconfirmedError();
+      return { ...matches[0], sendAt: matches[0].sendAt ?? undefined };
+    };
     const createSubmission = async (until: number | undefined): Promise<Created> => {
       // HOLDFOR counts from when the server takes the request, so a retry
       // after making room takes the time spent off it.
       const holdFor = () => until === undefined ? undefined : Math.max(1, Math.ceil((until - Date.now()) / 1000));
-      const send = () => {
+      const send = async () => {
         const envelope = rescheduledEnvelope(fromEmail, holdFor(), existingEnvelope, envelopeRecipients);
         return sendBatch(this.c.transport, [
           call('EmailSubmission/set', {
@@ -1686,19 +1705,22 @@ export class SubmissionSteps {
           deliveryStatusCall(submissionAccountId, 'replacement'),
         ]);
       };
-      let response = await send();
-      if (submissionCreateError(response, 'replacement')?.type === 'overQuota') {
+      let response = await send().catch(() => undefined);
+      if (!response) return readReplacement();
+      if (resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.notCreated?.replacement?.type === 'overQuota') {
         await this.#makeRoomForSubmission(submissionAccountId);
-        response = await send();
+        response = await send().catch(() => undefined);
+        if (!response) return readReplacement();
       }
       const statusReadBack = takeDeliveryStatus(response);
       // Only the submission call counts: the implied Email/set from
       // onSuccessUpdateEmail can fail while the submission was created.
-      const methodError = methodErrorOf(answerAt(statusReadBack.response));
+      const answer = answerFor(statusReadBack.response, '0');
+      const methodError = methodErrorOf(answer);
       if (methodError) {
         throw jmapError(methodError.description || methodError.type || 'Failed to reschedule email', methodError);
       }
-      const result = answerAt(statusReadBack.response)?.[1];
+      const result = resultOf(answer, 'EmailSubmission/set');
       const createError = result?.notCreated?.replacement;
       if (createError) {
         if (createError.type === 'overQuota') throw this.#submissionQuotaError(createError.description, submissionAccountId);
@@ -1706,9 +1728,7 @@ export class SubmissionSteps {
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;
-      if (!id) {
-        throw new Error('Server did not return a replacement scheduled send ID');
-      }
+      if (!id) return readReplacement();
       return { id, sendAt: result?.created?.replacement?.sendAt, deliveryStatus: statusReadBack.deliveryStatus };
     };
 
@@ -1747,6 +1767,7 @@ export class SubmissionSteps {
       const refused = await withdrawIfDead(replacement);
       if (refused) throw new RecipientsRejectedError(refused);
     } catch (error) {
+      if (error instanceof SendUnconfirmedError) throw error;
       const message = error instanceof Error ? error.message : 'Failed to reschedule email';
       // Put the original back at its old time. HOLDFOR with the seconds that
       // are left, not HOLDUNTIL: servers disagree on the HOLDUNTIL value format
@@ -1756,6 +1777,7 @@ export class SubmissionSteps {
       try {
         restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
       } catch (restoreError) {
+        if (restoreError instanceof SendUnconfirmedError) throw restoreError;
         console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
       }
       if (restored && !(await withdrawIfDead(restored).catch(() => null))) {

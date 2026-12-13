@@ -21,7 +21,7 @@ import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
-import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
+import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
@@ -328,6 +328,11 @@ export function useOutgoingMail({
                     if (current?.submissionId === pending.submissionId) {
                       useEmailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
                     }
+                  } else if (error instanceof SendUnconfirmedError) {
+                    takeHeldSend(undoClient, pending);
+                    if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                    toast.warning(tComposer('send_timeout'));
+                    return;
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }

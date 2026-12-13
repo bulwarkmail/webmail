@@ -8,7 +8,8 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
-import { pauseHeldSend, replaceHeldSend } from "@/lib/outgoing/held-registry";
+import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
+import { pauseHeldSend, replaceHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
 import { cancelHeldSubmission, confirmUndo, CancelledCopyError } from "@/lib/outgoing/undo";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
@@ -269,6 +270,10 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
             set({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
           }
+        } else if (error instanceof SendUnconfirmedError) {
+          takeHeldSend(client, send);
+          const pending = get().pendingUndoSend;
+          if (pending?.submissionId === submissionId && inAccount(pending.submissionAccountId)) set({ pendingUndoSend: null });
         } else {
           pauseHeldSend(client, send, false);
         }

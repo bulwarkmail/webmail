@@ -738,6 +738,21 @@ describe('overQuota on EmailSubmission/set create', () => {
     const reschedule = (client: JMAPClient, delayedUntil: string) =>
       client.rescheduleEmailSubmission('original', 'email-x', 'identity-1', delayedUntil, 'account-1');
 
+    it.each([true, false])('never submits twice after losing a replacement answer (visible %s)', async visible => {
+      const server = fakeStalwart({
+        intercept: ([name, args, callId]) => {
+          if (name !== 'EmailSubmission/set' || !args.create) return;
+          if (visible) server.add({ accountId: 'account-1', id: 'accepted', emailId: 'email-x', sendAt: utcDate(Date.now() + 2 * HOUR), queued: true });
+          return [[name, { created: null }, callId]];
+        },
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+      const outcome = await reschedule(createClient(), new Date(Date.now() + 2 * HOUR).toISOString()).catch((e: unknown) => e);
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
+      expect(server.calls('EmailSubmission/query')).toContainEqual(expect.objectContaining({ accountId: 'account-1', filter: { emailIds: ['email-x'] } }));
+      expect(outcome).toMatchObject(visible ? { emailSubmissionId: 'accepted' } : { name: 'SendUnconfirmedError' });
+    });
+
     // The original is canceled, and its record destroyed, before the
     // replacement is created (#1308), so the replacement takes its place.
     it('needs no room at the limit on Stalwart 1.0', async () => {
