@@ -920,7 +920,7 @@ export function EmailComposer({
   const [subject, setSubject] = useState(() => initialData?.subject ?? prefill?.subject ?? getInitialSubject());
   const [body, setBody] = useState(() =>
     initialData?.body != null
-      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail })
+      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail, forwardedSeparator: tQuote('forwarded_separator') })
       : getInitialBody()
   );
   const [showCc, setShowCc] = useState(() => initialData?.showCc

@@ -17,6 +17,20 @@ describe('a handed-in body that has the signature without markers', () => {
     expect(withSignatureEmbedded(provided, { ...options, plainTextMode: true })).toBe(provided);
   });
 
+  // review-composer-4 finding 3: the mail below is often the user's own.
+  it('still gets the signature when only the quoted mail ends with the closing', () => {
+    const provided = '<p>Hi</p><p>On Mon, I wrote:</p><blockquote><p>original</p><p>Cheers,<br>Me</p></blockquote>';
+    expect(withSignatureEmbedded(provided, { ...options, plainTextMode: false })).toContain('data-signature');
+  });
+
+  it('still gets the signature when only the forwarded mail ends with the closing', () => {
+    const forwardedSeparator = '---------- Forwarded message ----------';
+    const provided = `<p>FYI</p><p>${forwardedSeparator}</p><p>From: me@example.com</p><p>original</p><p>Cheers,<br>Me</p>`;
+    expect(withSignatureEmbedded(provided, { ...options, plainTextMode: false, forwardedSeparator })).toContain('data-signature');
+    const closed = `<p>FYI</p><p>Cheers,<br>Me</p><p>${forwardedSeparator}</p><p>original</p>`;
+    expect(withSignatureEmbedded(closed, { ...options, plainTextMode: false, forwardedSeparator })).toBe(closed);
+  });
+
   it('still gets the signature when only part of it is there', () => {
     expect(withSignatureEmbedded('<p>Hi</p><p>Cheers,</p>', { ...options, plainTextMode: false })).toContain('data-signature');
     expect(withSignatureEmbedded('Hi\n\nMe', { ...options, plainTextMode: true })).toBe('Hi\n\nMe\n\n-- \nCheers,\nMe');
