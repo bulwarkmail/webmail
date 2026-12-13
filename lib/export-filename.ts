@@ -1,5 +1,9 @@
-/** Names Windows keeps for devices, with or without an extension ("CON", "com1.txt"). */
-const WINDOWS_RESERVED = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
+/**
+ * Names Windows keeps for devices, with or without an extension ("CON",
+ * "com1.txt"). Spaces before the extension don't count ("CON .txt"), and
+ * COM and LPT take the superscript digits too.
+ */
+const WINDOWS_RESERVED = /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])\s*(\..*)?$/i;
 
 const MAX_LENGTH = 50;
 /** A hard cap in UTF-16 units: one grapheme can carry any number of combining marks. */

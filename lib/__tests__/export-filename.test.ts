@@ -55,6 +55,11 @@ describe('export file names', () => {
     expect(exportFileStem('nul', 'contact')).toBe('_nul');
     expect(exportFileStem('com1.backup', 'contact')).toBe('_com1.backup');
     expect(exportFileStem('LPT9', 'event')).toBe('_LPT9');
+    expect(exportFileStem('CON .txt', 'contact')).toBe('_CON .txt');
+    expect(exportFileStem('COM¹', 'contact')).toBe('_COM¹');
+    expect(exportFileStem('lpt³.log', 'contact')).toBe('_lpt³.log');
+    expect(exportFileStem('CONIN$', 'contact')).toBe('_CONIN$');
+    expect(exportFileStem('conout$.txt', 'contact')).toBe('_conout$.txt');
     expect(exportFileStem('Console', 'contact')).toBe('Console');
     expect(exportFileStem('COM10', 'contact')).toBe('COM10');
   });
