@@ -1,7 +1,7 @@
 import { format, addDays } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatTimedDuration, parseDurationParts } from "@/lib/calendar-duration";
-import { zoneWallDurationMs } from "@/lib/event-time-zone";
+import { addToWall, compareWall, zoneWallDurationMs } from "@/lib/event-time-zone";
 import { fromWallClock, type WallClock } from "@/lib/timezone";
 import { endInstant } from "@/lib/calendar-zoned-time";
 
@@ -103,16 +103,25 @@ export function formEnd(date: string, time: string, allDay: boolean): string {
   return allDay ? `${date}T23:59:59` : `${date}T${time}:00`;
 }
 
-/** An exact day of elapsed time and a calendar day can end an hour apart. */
+const DAY_MS = 86400000;
+
+/**
+ * Whole calendar days on the clock, then the exact time left: Friday 10:00
+ * to Monday 10:00 is P3D, which every week of a series, a clock change
+ * included, ends at 10:00. Elapsed hours (PT72H) would end that week an hour
+ * off. A length the event already has stays as it is while it still reaches
+ * the chosen end, so an unchanged series keeps what its other weeks rely on.
+ */
 export function timedFormDuration(
   start: WallClock, end: WallClock, zone: string | null, original: string | undefined,
 ): string {
   const ms = zoneWallDurationMs(start, end, zone);
-  // Keep a series' nominal duration if it still reaches the requested end.
-  // Converting it to hours here would change the next occurrence across DST.
-  if (original && parseDurationParts(original)?.days) {
+  if (original && parseDurationParts(original)) {
     const instant = fromWallClock(start, zone ?? "UTC");
     if (endInstant(instant, original, zone).getTime() - instant.getTime() === ms) return original;
   }
-  return formatTimedDuration(Math.max(0, Math.floor(ms / 60000)));
+  const days = Math.max(0, Math.floor(compareWall(end, start) / DAY_MS));
+  const rest = Math.max(0, Math.floor(zoneWallDurationMs(addToWall(start, days * DAY_MS), end, zone) / 60000));
+  if (!days) return formatTimedDuration(rest);
+  return `P${days}D${rest ? formatTimedDuration(rest).slice(1) : ""}`;
 }
