@@ -1469,13 +1469,20 @@ export const useContactStore = create<ContactStore>()(
         if (!oldKw || !newKw || oldKw === newKw) return;
 
         const affected = get().contacts.filter(c => c.keywords?.[oldKw]);
+        let firstError: unknown = null;
         for (const contact of affected) {
           const { [oldKw]: _old, ...rest } = contact.keywords || {};
           void _old;
           // Through the normal update, like removing a category: plugins see
-          // it and each contact goes to its own login.
-          await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
+          // it and each contact goes to its own login. A card that fails (its
+          // login signed out) doesn't hold up the others.
+          try {
+            await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
+          } catch (error) {
+            firstError ??= error;
+          }
         }
+        if (firstError) throw firstError;
       },
 
       removeKeyword: async (client, keyword) => {

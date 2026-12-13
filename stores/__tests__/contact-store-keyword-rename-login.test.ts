@@ -54,4 +54,12 @@ describe('renaming a contact category in a list of several logins', () => {
     expect(a.updateContact).toHaveBeenCalledTimes(1);
     expect(useContactStore.getState().contacts[1].keywords).toEqual({ clients: true });
   });
+
+  it('renames the cards of connected logins when a card of a signed-out login comes first', async () => {
+    setClientLookup((id) => (id === 'login-a' ? a : undefined) as unknown as IJMAPClient);
+    useContactStore.setState({ contacts: [card('login-b', 'c1'), card('login-a', 'c1')] } as never);
+    await expect(useContactStore.getState().renameKeyword(a as unknown as IJMAPClient, 'clients', 'customers')).rejects.toThrow();
+    expect(a.updateContact).toHaveBeenCalledWith('c1', { keywords: { customers: true } }, undefined);
+    expect(useContactStore.getState().contacts.map((c) => c.keywords)).toEqual([{ clients: true }, { customers: true }]);
+  });
 });
