@@ -5,10 +5,11 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, ChevronDown } from "@/components/icons";
 import {
   addDays, addMonths, subMonths, addYears, subYears, setMonth, setYear,
-  getISOWeek, getWeek, format,
+  getISOWeek, getWeek,
 } from "date-fns";
 import { cn } from "@/lib/utils";
-import { getEventDayBounds } from "@/lib/calendar-utils";
+import { forEachEventDay } from "@/lib/calendar-event-days";
+import { dayKey } from "@/lib/calendar-scroll-window";
 import { displayNow } from "@/lib/timezone";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
@@ -29,15 +30,12 @@ interface MiniCalendarProps {
   showPluginMarks?: boolean;
 }
 
-const dayKey = (date: Date) => format(date, "yyyy-MM-dd");
-
 export function MiniCalendar({
   selectedDate,
   displayMonth,
   onSelectDate,
   onChangeMonth,
   events = [],
-  firstDayOfWeek = 1,
   showWeekNumbers = false,
   showPluginMarks = true,
 }: MiniCalendarProps) {
@@ -71,16 +69,7 @@ export function MiniCalendar({
 
   const eventDates = useMemo(() => {
     const set = new Set<string>();
-    events.forEach(e => {
-      try {
-        const { startDay, endDay } = getEventDayBounds(e);
-        const cursor = new Date(startDay);
-        while (cursor <= endDay) {
-          set.add(dayKey(cursor));
-          cursor.setDate(cursor.getDate() + 1);
-        }
-      } catch { /* skip */ }
-    });
+    forEachEventDay(events, (_, __, key) => set.add(key));
     return set;
   }, [events]);
 

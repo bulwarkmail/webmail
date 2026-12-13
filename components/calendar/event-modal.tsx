@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { X, Trash2, CopyPlus, Pencil, MoreVertical, Maximize2, Minimize2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
-import { getEventColor } from "./event-card";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { AnswerBars } from "./answer-bars";
 import type { EventEditorState } from "@/lib/recurrence-series-changes";
 import { useSettingsStore } from "@/stores/settings-store";

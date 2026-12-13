@@ -22,7 +22,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { AlertListEditor, AlertSummary } from "./alert-list-editor";
 import { RecurrenceEditor } from "./recurrence-editor";
-import { sanitizeColor } from "./event-card";
+import { sanitizeColor } from "@/lib/calendar-event-color";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { displayNow } from "@/lib/timezone";
 import { TimeZonePicker } from "@/components/settings/time-zone-picker";

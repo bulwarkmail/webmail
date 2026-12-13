@@ -10,7 +10,7 @@ import {
   ChevronDown,
   Loader2,
 } from '@/components/icons';
-import { sanitizeColor } from '@/components/calendar/event-card';
+import { sanitizeColor } from '@/lib/calendar-event-color';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { cn } from '@/lib/utils';

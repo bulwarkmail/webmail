@@ -22,7 +22,7 @@ import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { CalendarPrint, type CalendarPrintContent } from "@/components/calendar/calendar-print";
 import type { CalendarAppProps } from "@/components/calendar/use-calendar-shell";
-import { useCalendarPage } from "@/components/calendar/use-calendar-page";
+import { type CalendarPage, useCalendarPage } from "@/components/calendar/use-calendar-page";
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { CalendarPageSidebar } from "@/components/calendar/calendar-page-sidebar";
 import { CalendarPageToolbar } from "@/components/calendar/calendar-page-toolbar";
@@ -37,43 +37,90 @@ const MeetingPolls = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
 
 export function CalendarApp(props: CalendarAppProps = {}) {
   const page = useCalendarPage(props);
-  const { tasksSurface, t, tSidebar, appName, skeletonLabels, bookingOpen, setBookingOpen,
-    meetingPollsEnabled, bookingPagesEnabled, pollsOpen, setPollsOpen, pollSlot, isMobile,
-    isEmbedded, mvShell, isNarrow, narrowSidebarOpen, closeNarrowSidebar, inlineApp,
-    handleManageApps, handleInlineApp, closeInlineApp, client, isAuthenticated, logout,
-    quota, isPushConnected } = page.shell;
-  const { selectedDate, supportsCalendar, isSubscriptionCalendar, calendarEnabled, timeFormat,
-    calendars, selectedCalendarIds, taskStore } = page.data;
-  const { normalizedViewMode } = page.mode;
-  const { activeLocalAccountId, printing, printTarget, currentUserEmails, userEmailsFor } = page.identity;
-  const { showEventModal, eventEditorExpanded, toggleEventEditorExpanded, searchQuery,
-    pendingWebcalAccountChoice, defaultCalendarIdForCreate, editEvent, maxParticipants,
-    defaultModalDate, defaultModalEndDate, defaultModalAllDay, detailEvent, detailPinned,
-    setPendingPreview, defaultModalTitle, modalStartsInEdit, copySource, showTaskModal,
-    setShowTaskModal, editTask, setEditTask, newTaskParent, setEventEditorDirty,
-    setTaskEditorDirty } = page.editors;
-  const { swipeDirection, swipeKey, sidebarPane, sidebarCollapsed } = page.pane;
-  const { weekStartsOn, visibleDate, scrollWindow } = page.dateWindow;
-  const { handleTouchStart, handleTouchEnd } = page.navigation;
-  const { openCreateSubtaskModal } = page.openEditors;
-  const { handleSaveTask, handleDeleteTask } = page.tasks;
-  const { openEventContextMenuFrom } = page.details;
-  const { isPaneScoped, mobileTaskEditorRef } = page.links;
-  const { closeEventEditor } = page.dismissal;
+  const { bookingOpen, setBookingOpen, meetingPollsEnabled, bookingPagesEnabled, pollsOpen,
+    setPollsOpen, pollSlot, isMobile, isEmbedded, mvShell, inlineApp, handleManageApps,
+    handleInlineApp, closeInlineApp, client, isAuthenticated, logout, quota, isPushConnected } = page.shell;
+  const { supportsCalendar, calendarEnabled, calendars } = page.data;
+  const { activeLocalAccountId, printing } = page.identity;
+  const { pendingWebcalAccountChoice } = page.editors;
   const { refreshIndicator } = page.refresh;
-  const { handleSaveEvent } = page.save;
-  const { openCreateForView, createLabel, handleDuplicateEvent } = page.create;
-  const { handleDeleteEvent, handleRsvp } = page.mutations;
+  const { handleDuplicateEvent } = page.create;
   const { tShell } = page.commands;
-  const { searchResults, displayCalendars, shownCalendarIds, allCalendars, visibleEvents,
-    calendarTasks } = page.visible;
-  const { sidePanel } = page.answers;
+  if (!isAuthenticated) return <PageSkeleton page={page} />;
+  // Turned off by policy: nothing, while the access check leaves for mail.
+  if (!calendarEnabled) return null;
+  if (!supportsCalendar) return pendingWebcalAccountChoice ? <WebcalAccountPicker page={page} /> : <PageSkeleton page={page} />;
+  return (
+    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+      {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
+      <AppTopBannerSlot />
+      {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
+        client={client} slot={pollSlot} onClose={() => setBookingOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
+      {MeetingPolls && !IS_DESKTOP_BUILD && pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
+        client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
+      {refreshIndicator}
+      {mvShell && (
+        <MvTopBar
+          showMenuButton={false}
+          onManageApps={handleManageApps}
+          onInlineApp={handleInlineApp}
+          onCloseInlineApp={closeInlineApp}
+          activeAppId={inlineApp?.id ?? null}
+        />
+      )}
+      <div data-mv-card={mvShell ? "" : undefined} className={cn("relative flex flex-1 min-h-0 overflow-hidden", isMobile && "flex-col", mvShell && "mb-4 mx-4")}>
+        {/* Left Navigation Rail (hidden when embedded in Pro shell) */}
+        {!isMobile && !isEmbedded && !mvShell && (
+          <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
+            <NavigationRail
+              collapsed
+              quota={quota}
+              isPushConnected={isPushConnected}
+              onLogout={logout}
+              onManageApps={handleManageApps}
+              onInlineApp={handleInlineApp}
+              onCloseInlineApp={closeInlineApp}
+              activeAppId={inlineApp?.id ?? null}
+            />
+          </div>
+        )}
+
+        {inlineApp && (
+          <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
+        )}
+
+        {!inlineApp && <CalendarContent page={page} />}
+
+        {/* Mobile Bottom Navigation */}
+        {isMobile && !isEmbedded && (
+          <div className="shrink-0">
+            <NavigationRail
+              orientation="horizontal"
+              onManageApps={handleManageApps}
+              onInlineApp={handleInlineApp}
+              onCloseInlineApp={closeInlineApp}
+              activeAppId={inlineApp?.id ?? null}
+            />
+          </div>
+        )}
+
+        <CalendarMenus page={page} />
+        {isMobile && <MobileEditors page={page} />}
+        <CalendarDialogs page={page} />
+      </div>
+      {printing && <PagePrint page={page} />}
+    </div>
+  );
+}
+
+function PageSkeleton({ page }: { page: CalendarPage }) {
+  const { tasksSurface, t, tSidebar, skeletonLabels, isEmbedded } = page.shell;
   // Until the session says what the account has, the page is drawn as the
   // skeleton the server sent (components/boot-skeleton): the same markup, so
   // nothing moves while the sign-in is restored or the redirects decide.
   const skeletonText = calendarSkeletonText(t);
   const tasksText = tasksSurface ? tasksSkeletonText(t, tSidebar) : undefined;
-  const skeleton = tasksSurface ? (isEmbedded ? (
+  return tasksSurface ? (isEmbedded ? (
     <SkeletonRegion surface="tasks" label={skeletonLabels.label} className="flex flex-col h-full">
       <TasksSkeletonBody embedded text={tasksText} />
     </SkeletonRegion>
@@ -86,11 +133,15 @@ export function CalendarApp(props: CalendarAppProps = {}) {
   ) : (
     <CalendarSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} text={skeletonText} />
   );
-  if (!isAuthenticated) return skeleton;
-  // Turned off by policy: nothing, while the effect above leaves for mail.
-  if (!calendarEnabled) return null;
-  if (!supportsCalendar) return pendingWebcalAccountChoice ? <WebcalAccountPicker page={page} /> : skeleton;
+}
 
+function PagePrint({ page }: { page: CalendarPage }) {
+  const { selectedDate, timeFormat, selectedCalendarIds, taskStore } = page.data;
+  const { normalizedViewMode } = page.mode;
+  const { printTarget, currentUserEmails } = page.identity;
+  const { searchQuery, detailEvent, detailPinned } = page.editors;
+  const { weekStartsOn, visibleDate, scrollWindow } = page.dateWindow;
+  const { searchResults, shownCalendarIds, allCalendars, visibleEvents, calendarTasks } = page.visible;
   // The print copy (Ctrl+P or Print): an event opened by click, else the
   // view with the dates on screen.
   const printContent: CalendarPrintContent = printTarget?.kind === "calendar-event"
@@ -98,7 +149,7 @@ export function CalendarApp(props: CalendarAppProps = {}) {
     : !printTarget && detailPinned && detailEvent
       ? { kind: "event", event: detailEvent }
       : { kind: "view" };
-  const printCopy = printing ? (
+  return (
     <CalendarPrint
       content={printContent}
       viewMode={normalizedViewMode}
@@ -120,95 +171,14 @@ export function CalendarApp(props: CalendarAppProps = {}) {
         ? { query: searchQuery, events: [...searchResults.upcoming, ...searchResults.past] }
         : null}
     />
-  ) : null;
+  );
+}
 
-  const eventEditor = showEventModal ? (
-    <EventModal
-      key={`${editEvent?.id ?? (copySource ? `copy:${copySource.id}` : 'new')}${modalStartsInEdit ? ':edit' : ''}`}
-      event={editEvent}
-      copyOf={copySource}
-      calendars={displayCalendars}
-      defaultDate={defaultModalDate}
-      defaultEndDate={defaultModalEndDate}
-      defaultAllDay={defaultModalAllDay}
-      defaultTitle={defaultModalTitle}
-      startInEditMode={modalStartsInEdit}
-      defaultCalendarId={defaultCalendarIdForCreate}
-      onSave={handleSaveEvent}
-      onDelete={handleDeleteEvent}
-      onDuplicate={handleDuplicateEvent}
-      onRsvp={handleRsvp}
-      onMore={editEvent ? (anchor) => openEventContextMenuFrom(anchor, editEvent, "end") : undefined}
-      onDirtyChange={setEventEditorDirty}
-      onClose={closeEventEditor}
-      currentUserEmails={userEmailsFor(editEvent ?? copySource)}
-      isSubscriptionCalendar={isSubscriptionCalendar}
-      maxParticipants={maxParticipants}
-      isMobile={isMobile}
-      {...(!isMobile && {
-        onPreviewChange: setPendingPreview,
-        expanded: eventEditorExpanded,
-        onToggleExpand: toggleEventEditorExpanded,
-      })}
-      overlapEvents={visibleEvents}
-    />
-  ) : null;
-  const taskEditorProps = {
-    task: editTask,
-    parentTask: newTaskParent,
-    onAddSubtask: openCreateSubtaskModal,
-    calendars: displayCalendars,
-    isSubscriptionCalendar,
-    onSave: handleSaveTask,
-    onDelete: handleDeleteTask,
-    onDirtyChange: setTaskEditorDirty,
-    onClose: () => { setShowTaskModal(false); setEditTask(null); },
-    isMobile,
-  };
-  const taskEditorKey = editTask?.id ?? (newTaskParent ? `new-subtask:${newTaskParent.id}` : 'new-task');
-
+function CalendarSidebarFrame({ page }: { page: CalendarPage }) {
+  const { isEmbedded, mvShell, isNarrow, narrowSidebarOpen, closeNarrowSidebar } = page.shell;
+  const { sidebarPane, sidebarCollapsed } = page.pane;
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
-      {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
-      <AppTopBannerSlot />
-      {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
-        client={client} slot={pollSlot} onClose={() => setBookingOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
-      {MeetingPolls && !IS_DESKTOP_BUILD && pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
-        client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
-      {refreshIndicator}
-      {mvShell && (
-        <MvTopBar
-          showMenuButton={false}
-          onManageApps={handleManageApps}
-          onInlineApp={handleInlineApp}
-          onCloseInlineApp={closeInlineApp}
-          activeAppId={inlineApp?.id ?? null}
-        />
-      )}
-      <div data-mv-card={mvShell ? "" : undefined} className={cn("relative flex flex-1 min-h-0 overflow-hidden", isMobile && "flex-col", mvShell && "mb-4 mx-4")}>
-      {/* Left Navigation Rail (hidden when embedded in Pro shell) */}
-      {!isMobile && !isEmbedded && !mvShell && (
-        <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
-          <NavigationRail
-            collapsed
-            quota={quota}
-            isPushConnected={isPushConnected}
-            onLogout={logout}
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
-        </div>
-      )}
-
-      {inlineApp && (
-        <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
-      )}
-
-      {!inlineApp && (
-      <div className="flex flex-col flex-1 min-w-0 min-h-0">
-      <div className="flex flex-1 min-w-0 min-h-0">
+    <>
       {/* The sidebar: in flow on the full desktop; below it a drawer from
           the window's edge, over the app rail, as Mail's folders. */}
       {isNarrow && (
@@ -242,92 +212,170 @@ export function CalendarApp(props: CalendarAppProps = {}) {
           />
         </>
       )}
+    </>
+  );
+}
 
-      <AppMain embedded={isEmbedded} label={appName} className="flex flex-col flex-1 min-w-0 min-h-0">
-        <CalendarPageToolbar page={page} />
+function CalendarContent({ page }: { page: CalendarPage }) {
+  const { appName, isMobile, isEmbedded } = page.shell;
+  const { showEventModal, eventEditorExpanded, showTaskModal } = page.editors;
+  const { swipeDirection, swipeKey } = page.pane;
+  const { handleTouchStart, handleTouchEnd } = page.navigation;
+  const { openCreateForView, createLabel } = page.create;
+  const { sidePanel } = page.answers;
+  const { taskEditorKey, taskEditorProps } = taskEditor(page);
+  return (
+    <div className="flex flex-col flex-1 min-w-0 min-h-0">
+      <div className="flex flex-1 min-w-0 min-h-0">
+        <CalendarSidebarFrame page={page} />
+        <AppMain embedded={isEmbedded} label={appName} className="flex flex-col flex-1 min-w-0 min-h-0">
+          <CalendarPageToolbar page={page} />
 
-        {/* isolate keeps the views' sticky headers (z-50) below the toolbar's
-            import dropdown, which overlaps this area (#1049). */}
-        <div
-          ref={sidePanel.rowRef}
-          className="flex flex-1 overflow-hidden relative isolate"
-          data-tour="calendar-view"
-          // Where the focus goes after an event is saved or deleted and
-          // what opened its editor is gone (components/layout/focus-rescue).
-          data-focus-fallback=""
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
+          {/* isolate keeps the views' sticky headers (z-50) below the toolbar's
+              import dropdown, which overlaps this area (#1049). */}
           <div
-            key={swipeKey}
-            className={cn(
-              "flex flex-1 min-w-0",
-              isMobile && swipeDirection === 'left' && "animate-slide-in-right",
-              isMobile && swipeDirection === 'right' && "animate-slide-in-left",
-            )}
+            ref={sidePanel.rowRef}
+            className="flex flex-1 overflow-hidden relative isolate"
+            data-tour="calendar-view"
+            // Where the focus goes after an event is saved or deleted and
+            // what opened its editor is gone (components/layout/focus-rescue).
+            data-focus-fallback=""
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
           >
-            <CalendarView page={page} />
-          </div>
-
-          {/* Desktop event panel: a sheet over the grid from the right, as
-              on small screens, so the week keeps its width (pim-25). Above
-              the views' sticky headers (z-50) inside this isolated row.
-              Expanded (#1757), the same editor is a large dialog over the
-              views; only the frame changes, so the form keeps what it holds. */}
-          {!isMobile && showEventModal && eventEditorExpanded && (
-            <div aria-hidden="true" className="absolute inset-0 z-[55] bg-black/40" />
-          )}
-          {!isMobile && showEventModal && (
-            <div data-testid="event-panel" data-end-sheet="" data-expanded={eventEditorExpanded || undefined} className={eventEditorExpanded
-              ? "absolute inset-0 z-[55] m-auto h-[min(56rem,calc(100%-2rem))] w-[min(48rem,calc(100%-2rem))] overflow-hidden rounded-lg border border-border bg-background shadow-2xl"
-              : "absolute inset-y-0 end-0 z-[55] w-[400px] max-w-full border-s border-border bg-background shadow-xl overflow-hidden"}>
-              {eventEditor}
-            </div>
-          )}
-
-          {/* Desktop task panel */}
-          {!isMobile && showTaskModal && (
-            <div data-end-sheet="" className="w-[400px] border-s border-border flex-shrink-0 overflow-hidden">
-              <TaskModal key={taskEditorKey} {...taskEditorProps} />
-            </div>
-          )}
-
-          {/* Floating Create Event Button (mobile) */}
-          {isMobile && (
-            <Button
-              onClick={openCreateForView}
-              className="absolute bottom-4 end-4 z-40 h-14 w-14 rounded-full shadow-lg"
-              aria-label={createLabel}
-              data-tour="create-event-button"
+            <div
+              key={swipeKey}
+              className={cn(
+                "flex flex-1 min-w-0",
+                isMobile && swipeDirection === 'left' && "animate-slide-in-right",
+                isMobile && swipeDirection === 'right' && "animate-slide-in-left",
+              )}
             >
-              <Plus className="h-6 w-6" />
-            </Button>
-          )}
+              <CalendarView page={page} />
+            </div>
 
-          {sidePanel.panel}
-        </div>
-      </AppMain>
+            {/* Desktop event panel: a sheet over the grid from the right, as
+                on small screens, so the week keeps its width (pim-25). Above
+                the views' sticky headers (z-50) inside this isolated row.
+                Expanded (#1757), the same editor is a large dialog over the
+                views; only the frame changes, so the form keeps what it holds. */}
+            {!isMobile && showEventModal && eventEditorExpanded && (
+              <div aria-hidden="true" className="absolute inset-0 z-[55] bg-black/40" />
+            )}
+            {!isMobile && showEventModal && (
+              <div data-testid="event-panel" data-end-sheet="" data-expanded={eventEditorExpanded || undefined} className={eventEditorExpanded
+                ? "absolute inset-0 z-[55] m-auto h-[min(56rem,calc(100%-2rem))] w-[min(48rem,calc(100%-2rem))] overflow-hidden rounded-lg border border-border bg-background shadow-2xl"
+                : "absolute inset-y-0 end-0 z-[55] w-[400px] max-w-full border-s border-border bg-background shadow-xl overflow-hidden"}>
+                <EventEditor page={page} />
+              </div>
+            )}
+
+            {/* Desktop task panel */}
+            {!isMobile && showTaskModal && (
+              <div data-end-sheet="" className="w-[400px] border-s border-border flex-shrink-0 overflow-hidden">
+                <TaskModal key={taskEditorKey} {...taskEditorProps} />
+              </div>
+            )}
+
+            {/* Floating Create Event Button (mobile) */}
+            {isMobile && (
+              <Button
+                onClick={openCreateForView}
+                className="absolute bottom-4 end-4 z-40 h-14 w-14 rounded-full shadow-lg"
+                aria-label={createLabel}
+                data-tour="create-event-button"
+              >
+                <Plus className="h-6 w-6" />
+              </Button>
+            )}
+
+            {sidePanel.panel}
+          </div>
+        </AppMain>
       </div>
-      </div>
-      )}
+    </div>
+  );
+}
 
-      {/* Mobile Bottom Navigation */}
-      {isMobile && !isEmbedded && (
-        <div className="shrink-0">
-          <NavigationRail
-            orientation="horizontal"
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
-        </div>
-      )}
+function EventEditor({ page }: { page: CalendarPage }) {
+  const { isMobile } = page.shell;
+  const { isSubscriptionCalendar } = page.data;
+  const { userEmailsFor } = page.identity;
+  const { eventEditorExpanded, toggleEventEditorExpanded, defaultCalendarIdForCreate, editEvent,
+    maxParticipants, defaultModalDate, defaultModalEndDate, defaultModalAllDay, setPendingPreview,
+    defaultModalTitle, modalStartsInEdit, copySource, setEventEditorDirty } = page.editors;
+  const { openEventContextMenuFrom } = page.details;
+  const { closeEventEditor } = page.dismissal;
+  const { handleSaveEvent } = page.save;
+  const { handleDuplicateEvent } = page.create;
+  const { handleDeleteEvent, handleRsvp } = page.mutations;
+  const { displayCalendars, visibleEvents } = page.visible;
+  return (
+    <EventModal
+      key={`${editEvent?.id ?? (copySource ? `copy:${copySource.id}` : 'new')}${modalStartsInEdit ? ':edit' : ''}`}
+      event={editEvent}
+      copyOf={copySource}
+      calendars={displayCalendars}
+      defaultDate={defaultModalDate}
+      defaultEndDate={defaultModalEndDate}
+      defaultAllDay={defaultModalAllDay}
+      defaultTitle={defaultModalTitle}
+      startInEditMode={modalStartsInEdit}
+      defaultCalendarId={defaultCalendarIdForCreate}
+      onSave={handleSaveEvent}
+      onDelete={handleDeleteEvent}
+      onDuplicate={handleDuplicateEvent}
+      onRsvp={handleRsvp}
+      onMore={editEvent ? (anchor) => openEventContextMenuFrom(anchor, editEvent, "end") : undefined}
+      onDirtyChange={setEventEditorDirty}
+      onClose={closeEventEditor}
+      currentUserEmails={userEmailsFor(editEvent ?? copySource)}
+      isSubscriptionCalendar={isSubscriptionCalendar}
+      maxParticipants={maxParticipants}
+      isMobile={isMobile}
+      {...(!isMobile && {
+        onPreviewChange: setPendingPreview,
+        expanded: eventEditorExpanded,
+        onToggleExpand: toggleEventEditorExpanded,
+      })}
+      overlapEvents={visibleEvents}
+    />
+  );
+}
 
-      <CalendarMenus page={page} />
-      {isMobile && eventEditor}
+function taskEditor(page: CalendarPage) {
+  const { isMobile } = page.shell;
+  const { isSubscriptionCalendar } = page.data;
+  const { setShowTaskModal, editTask, setEditTask, newTaskParent, setTaskEditorDirty } = page.editors;
+  const { openCreateSubtaskModal } = page.openEditors;
+  const { handleSaveTask, handleDeleteTask } = page.tasks;
+  const { displayCalendars } = page.visible;
+  const taskEditorProps = {
+    task: editTask,
+    parentTask: newTaskParent,
+    onAddSubtask: openCreateSubtaskModal,
+    calendars: displayCalendars,
+    isSubscriptionCalendar,
+    onSave: handleSaveTask,
+    onDelete: handleDeleteTask,
+    onDirtyChange: setTaskEditorDirty,
+    onClose: () => { setShowTaskModal(false); setEditTask(null); },
+    isMobile,
+  };
+  const taskEditorKey = editTask?.id ?? (newTaskParent ? `new-subtask:${newTaskParent.id}` : 'new-task');
+  return { taskEditorKey, taskEditorProps };
+}
+
+function MobileEditors({ page }: { page: CalendarPage }) {
+  const { t } = page.shell;
+  const { showEventModal, showTaskModal, editTask } = page.editors;
+  const { isPaneScoped, mobileTaskEditorRef } = page.links;
+  const { taskEditorKey, taskEditorProps } = taskEditor(page);
+  return (
+    <>
+      {showEventModal && <EventEditor page={page} />}
       {/* Mobile task editor: full screen, like the event editor. */}
-      {showTaskModal && isMobile && (
+      {showTaskModal && (
         <div
           ref={mobileTaskEditorRef}
           role="dialog"
@@ -338,10 +386,6 @@ export function CalendarApp(props: CalendarAppProps = {}) {
           <TaskModal key={taskEditorKey} {...taskEditorProps} />
         </div>
       )}
-
-      <CalendarDialogs page={page} />
-      </div>
-      {printCopy}
-    </div>
+    </>
   );
 }

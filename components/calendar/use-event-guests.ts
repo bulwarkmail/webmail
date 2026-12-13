@@ -1,5 +1,6 @@
 "use client";
 
+import { useCalendarMap } from "./use-grid-days";
 import { useState, useCallback, useRef, useMemo } from "react";
 import { toast } from "@/stores/toast-store";
 import type { ParticipantInputHandle } from "./participant-input";
@@ -29,15 +30,15 @@ export function useEventPermissions(
   }, [event, currentUserEmails]);
 
   // Gate affordances on calendar rights, not identity (see calendar-editability).
+  const calendarsById = useCalendarMap(calendars);
   const editability = useMemo(() => {
     if (!event) return "editable" as const;
-    const calendarsById = new Map(calendars.map((c) => [c.id, c]));
     return getEventEditability(event, {
       calendarsById,
       userCalendarAddresses: currentUserEmails,
       isSubscriptionCalendar: isSubscriptionCalendar ?? (() => false),
     });
-  }, [event, calendars, currentUserEmails, isSubscriptionCalendar]);
+  }, [event, calendarsById, currentUserEmails, isSubscriptionCalendar]);
   const canEditBody = editability === "editable";
   const rsvpMode = editability === "rsvp-only";
 
@@ -46,11 +47,11 @@ export function useEventPermissions(
   const canRsvp = useMemo(() => {
     if (!event) return false;
     return canUserRsvp(event, {
-      calendarsById: new Map(calendars.map((c) => [c.id, c])),
+      calendarsById,
       userCalendarAddresses: currentUserEmails,
       isSubscriptionCalendar: isSubscriptionCalendar ?? (() => false),
     });
-  }, [event, calendars, currentUserEmails, isSubscriptionCalendar]);
+  }, [event, calendarsById, currentUserEmails, isSubscriptionCalendar]);
 
   // Bare addresses (the organizer above all — Stalwart drops its display name)
   // render with the contact card's name instead of the raw email.

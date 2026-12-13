@@ -14,6 +14,15 @@ export interface CalendarWeekSegment {
   continuesAfter: boolean;
 }
 
+/** Number of rows occupied above the tasks of each day (#1107, #1270). */
+export function eventRowsByDay(segments: CalendarWeekSegment[], dayCount: number): number[] {
+  return Array.from({ length: dayCount }, (_, day) =>
+    segments.reduce((rows, segment) =>
+      day >= segment.startIndex && day < segment.startIndex + segment.span
+        ? Math.max(rows, segment.row + 1)
+        : rows, 0));
+}
+
 export interface TimedEventLayout {
   event: CalendarEvent;
   column: number;

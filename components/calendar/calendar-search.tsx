@@ -1,6 +1,7 @@
 "use client";
 
-import { forwardRef, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
+import { useCalendarMap } from "./use-grid-days";
+import { forwardRef, useCallback, useRef, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { Search, MapPin, Repeat } from "@/components/icons";
@@ -16,7 +17,7 @@ import { isRecurringEvent } from "@/lib/global-search/providers/calendar";
 import { displayNow } from "@/lib/timezone";
 import type { Calendar, CalendarEvent } from "@/lib/jmap/types";
 import type { CalendarSearchResults as Results } from "@/hooks/use-calendar-event-search";
-import { getEventColor } from "./event-card";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useShortenedText } from "@/hooks/use-shortened-text";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -99,7 +100,7 @@ export function CalendarSearchResults({
   const paint = useCvdColor();
   const intlFormatter = useDisplayDateFormatter();
   const listRef = useRef<HTMLDivElement>(null);
-  const calendarMap = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+  const calendarMap = useCalendarMap(calendars);
   const { upcoming, past, searching } = results;
   const count = upcoming.length + past.length;
   const thisYear = displayNow().getFullYear();

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { format } from "date-fns";
-import { getEventDayBounds, isTimedEventFullDayOnDate } from "@/lib/calendar-utils";
+import { forEachEventDay } from "@/lib/calendar-event-days";
+import { isTimedEventFullDayOnDate } from "@/lib/calendar-utils";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
 import type { CalendarEvent, Calendar, CalendarTask } from "@/lib/jmap/types";
 import type { RevealTime } from "@/hooks/use-display-hours";
@@ -10,7 +10,7 @@ import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import type { ScrollWindowViewProps } from "@/lib/calendar-scroll-window";
 import type { PendingEventPreview } from "./event-modal";
 
-export interface TimeGridProps extends ScrollWindowViewProps {
+export interface CalendarGridProps extends ScrollWindowViewProps {
   selectedDate: Date;
   events: CalendarEvent[];
   calendars: Calendar[];
@@ -21,8 +21,6 @@ export interface TimeGridProps extends ScrollWindowViewProps {
   onContextMenuEmpty?: (e: React.MouseEvent, date: Date, hour?: number, allDayArea?: boolean) => void;
   /** The "?" / "Reply" marker of an unanswered invitation (pim-9). */
   onReplyEvent?: (anchor: HTMLElement, event: CalendarEvent) => void;
-  onCreateAtTime: (date: Date, endDate?: Date) => void;
-  timeFormat?: "12h" | "24h";
   isMobile?: boolean;
   pendingPreview?: PendingEventPreview | null;
   tasks?: CalendarTask[];
@@ -42,16 +40,21 @@ export interface TimeGridProps extends ScrollWindowViewProps {
    * series covers; without it the change goes straight to the store.
    */
   onMoveEvent?: MoveEventHandler;
+}
+
+export interface TimeGridProps extends CalendarGridProps {
+  onCreateAtTime: (date: Date, endDate?: Date) => void;
+  timeFormat?: "12h" | "24h";
   /** A time to bring into view, such as a just-saved event's start. */
   revealAt?: RevealTime | null;
 }
 
+export function useCalendarMap(calendars: Calendar[]) {
+  return useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+}
+
 export function useGridDays({ events, calendars, tasks }: TimeGridProps, days: Date[]) {
-  const calendarMap = useMemo(() => {
-    const map = new Map<string, Calendar>();
-    calendars.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [calendars]);
+  const calendarMap = useCalendarMap(calendars);
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, { timed: CalendarEvent[]; allDay: CalendarEvent[] }>();
@@ -63,17 +66,9 @@ export function useGridDays({ events, calendars, tasks }: TimeGridProps, days: D
       }
       return entry;
     };
-    events.forEach((ev) => {
-      try {
-        const { startDay, endDay } = getEventDayBounds(ev);
-        const cursor = new Date(startDay);
-        while (cursor <= endDay) {
-          const key = format(cursor, "yyyy-MM-dd");
-          if (ev.showWithoutTime || isTimedEventFullDayOnDate(ev, cursor)) bucket(key).allDay.push(ev);
-          else bucket(key).timed.push(ev);
-          cursor.setDate(cursor.getDate() + 1);
-        }
-      } catch { /* skip invalid dates */ }
+    forEachEventDay(events, (event, day, key) => {
+      if (event.showWithoutTime || isTimedEventFullDayOnDate(event, day)) bucket(key).allDay.push(event);
+      else bucket(key).timed.push(event);
     });
     return map;
   }, [events]);

@@ -113,7 +113,51 @@ function useHourLabel(timeFormat: "12h" | "24h") {
   };
 }
 
-export function TimeGridBody(props: BodyProps) {
+interface TimeGridLayout extends Omit<BodyProps, "grid" | "view"> {
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  headerRef: React.RefObject<HTMLDivElement | null>;
+  stripWidth: number;
+  fitsPane?: boolean;
+  startSentinelRef: React.RefObject<HTMLDivElement | null>;
+  endSentinelRef: React.RefObject<HTMLDivElement | null>;
+  handleStripScroll: () => void;
+}
+
+// One scroll container for both axes (#759). A nested vertical scroller
+// would capture the hour gutter's stickiness. Each header or all-day row
+// has one cell per day, so events are read under their date (SR-14).
+export function TimeGrid({ view, grid, layout, label, children }: {
+  view: BodyProps["view"];
+  grid: TimeGridProps;
+  layout: TimeGridLayout;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const { rootRef, headerRef, handleStripScroll, stripWidth, fitsPane, startSentinelRef, endSentinelRef } = layout;
+  return (
+    <div
+      ref={rootRef}
+      className="flex min-h-0 min-w-0 flex-col flex-1 overflow-auto [overflow-anchor:none] max-md:pb-20"
+      style={fitsPane ? { overflowX: "hidden" } : undefined}
+      onScroll={handleStripScroll}
+      role="grid"
+      aria-label={label}
+    >
+      <div className="relative flex flex-col" style={{ width: stripWidth, minWidth: stripWidth }}>
+        <div ref={startSentinelRef} data-testid={view + "-start-sentinel"} className="absolute inset-y-0 start-0 w-px pointer-events-none" />
+        <div ref={endSentinelRef} data-testid={view + "-end-sentinel"} className="absolute inset-y-0 end-0 w-px pointer-events-none" />
+        <div ref={headerRef} className={view === "day"
+          ? "sticky top-0 z-50 border-b border-border bg-background"
+          : "sticky top-0 z-50 bg-background"}>
+          {children}
+        </div>
+        <TimeGridBody view={view} grid={grid} {...layout} />
+      </div>
+    </div>
+  );
+}
+
+function TimeGridBody(props: BodyProps) {
   const { grid, days, view, hours, hourHeight, columnsStyle, gutterClass, isInView, eventsByDay } = props;
   const { timeFormat = "24h", isMobile, pendingPreview, selectedEventId } = grid;
   const { handlers, dragCreate, dropTarget, quickCreate, resizeVisual } = useColumnInteractions(props);
