@@ -18,6 +18,7 @@ import { collectContactEmails, consolidateTrustedSenderBooks, mergeLocalTrustedS
 import { inlineContactMedia, writeContactWithNewPhoto, type ContactSaveOptions } from '@/lib/contact-media';
 import { contactToView } from '@/lib/plugin-projection';
 import { PrincipalsRequestError } from '@/lib/jmap/principals-error';
+import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
 import type { Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
@@ -1476,7 +1477,15 @@ export const useContactStore = create<ContactStore>()(
         if (!oldKw || !newKw || oldKw === newKw) return { renamed, notRenamed };
 
         const affected = get().contacts.filter(c => c.keywords?.[oldKw]);
+        // Logins whose server couldn't be reached: their other cards would
+        // only wait for the same failure, one request each.
+        const unreachable = new Set<string>();
         for (const contact of affected) {
+          const login = contact.localAccountId ?? '';
+          if (unreachable.has(login)) {
+            notRenamed.push(contact.id);
+            continue;
+          }
           const { [oldKw]: _old, ...rest } = contact.keywords || {};
           void _old;
           // Through the normal update, like removing a category: plugins see
@@ -1487,6 +1496,7 @@ export const useContactStore = create<ContactStore>()(
             saved = await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
           } catch (error) {
             console.error(`Failed to rename the category of ${contact.id}:`, error);
+            if (isNetworkFailure(error)) unreachable.add(login);
           }
           (saved ? renamed : notRenamed).push(contact.id);
         }
