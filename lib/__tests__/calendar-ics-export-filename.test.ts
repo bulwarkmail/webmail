@@ -15,12 +15,13 @@ function savedName(title: string | undefined): string {
 // An event's .ics is named like a contact's .vcf: one rule for every export.
 describe('the .ics file name of an exported event', () => {
   it('is cleaned like a contact export', () => {
-    expect(savedName('Jürgen Müller / Board: Q4')).toBe('Jürgen_Müller_Board_Q4.ics');
+    expect(savedName('Team Meeting')).toBe('Team Meeting.ics');
+    expect(savedName('Jürgen Müller / Board: Q4')).toBe('Jürgen Müller _ Board_ Q4.ics');
   });
 
   it('carries no control characters, leading dot or endless title', () => {
-    expect(savedName('Team\nsync')).toBe('Team_sync.ics');
-    expect(savedName('.env review')).toBe('env_review.ics');
+    expect(savedName('Team\nsync')).toBe('Team sync.ics');
+    expect(savedName('.env review')).toBe('env review.ics');
     expect(savedName('x'.repeat(120))).toBe(`${'x'.repeat(50)}.ics`);
   });
 

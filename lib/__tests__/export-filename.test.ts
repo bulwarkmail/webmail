@@ -1,17 +1,52 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { exportFileStem } from '@/lib/export-filename';
 
 describe('export file names', () => {
-  it('keep letters of any script instead of turning them into underscores', () => {
-    expect(exportFileStem('Jürgen Müller', 'contact')).toBe('Jürgen_Müller');
-    expect(exportFileStem('李 雷', 'contact')).toBe('李_雷');
-    expect(exportFileStem('a/b:c', 'contact')).toBe('a_b_c');
+  it('keep letters of any script and the spaces between words', () => {
+    expect(exportFileStem('Jürgen Müller', 'contact')).toBe('Jürgen Müller');
+    expect(exportFileStem('John Doe', 'contact')).toBe('John Doe');
+    expect(exportFileStem('李 雷', 'contact')).toBe('李 雷');
+    expect(exportFileStem('Dr. Anna Berg', 'contact')).toBe('Dr. Anna Berg');
   });
 
-  it('drop control characters, leading dots and the tail of a long title', () => {
-    expect(exportFileStem('Team\tsync\nweekly', 'event')).toBe('Team_sync_weekly');
+  it('turn what file systems refuse into "_"', () => {
+    expect(exportFileStem('a/b:c', 'contact')).toBe('a_b_c');
+    expect(exportFileStem('Q4 <draft> "final"?', 'event')).toBe('Q4 _draft_ _final');
+  });
+
+  it('collapse whitespace and control characters to one space', () => {
+    expect(exportFileStem('  Team\tsync\n\nweekly  ', 'event')).toBe('Team sync weekly');
+    expect(exportFileStem('Team\u0000\u007fsync', 'event')).toBe('Team sync');
+  });
+
+  it('drop leading dots and trailing dots', () => {
     expect(exportFileStem('.hidden', 'event')).toBe('hidden');
+    expect(exportFileStem('Notes...', 'event')).toBe('Notes');
+  });
+
+  it('cut a long title at 50 characters without splitting one', () => {
     expect(exportFileStem('x'.repeat(80), 'event')).toBe('x'.repeat(50));
+    expect(exportFileStem(`${'x'.repeat(49)}🎉 party`, 'event')).toBe(`${'x'.repeat(49)}🎉`);
+    expect(exportFileStem(`${'x'.repeat(49)}👩‍👩‍👧 family`, 'event')).toBe(`${'x'.repeat(49)}👩‍👩‍👧`);
+    expect(exportFileStem(`${'x'.repeat(48)} y z`, 'event')).toBe(`${'x'.repeat(48)} y`);
+  });
+
+  it('cut by code points where the browser has no grapheme segmenter', () => {
+    vi.stubGlobal('Intl', {});
+    try {
+      expect(exportFileStem(`${'x'.repeat(49)}🎉 party`, 'event')).toBe(`${'x'.repeat(49)}🎉`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keep Windows device names from being taken for devices', () => {
+    expect(exportFileStem('CON', 'contact')).toBe('_CON');
+    expect(exportFileStem('nul', 'contact')).toBe('_nul');
+    expect(exportFileStem('com1.backup', 'contact')).toBe('_com1.backup');
+    expect(exportFileStem('LPT9', 'event')).toBe('_LPT9');
+    expect(exportFileStem('Console', 'contact')).toBe('Console');
+    expect(exportFileStem('COM10', 'contact')).toBe('COM10');
   });
 
   it('fall back when nothing is left', () => {
