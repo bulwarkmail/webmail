@@ -6,6 +6,7 @@ import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
 import { jmapError } from '@/lib/jmap/core/errors';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { folderDepthError } from '@/lib/file-errors';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';
@@ -453,9 +454,8 @@ export function resourceServerRef(
   resource: Pick<FileResource, 'id' | 'ownerAccountId'>,
 ): { accountId?: string; id: string } {
   const owner = resource.ownerAccountId;
-  if (owner && resource.id.startsWith(`${owner}:`)) {
-    return { accountId: owner, id: resource.id.slice(owner.length + 1) };
-  }
+  const scoped = splitScopedId(resource.id);
+  if (owner && scoped?.accountId === owner) return { accountId: owner, id: scoped.id };
   return { accountId: owner, id: resource.id };
 }
 

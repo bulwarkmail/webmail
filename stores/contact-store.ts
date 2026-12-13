@@ -8,7 +8,8 @@ import { debug } from '@/lib/debug';
 import { calendarHooks, contactHooks, settingsHooks } from '@/lib/plugin-hooks';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 import { useSettingsStore } from './settings-store';
-import { getClientByLocalAccountId } from './client-registry';
+import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { scopedId, scopedKeys, splitScopedId } from '@/lib/jmap/scoped-ids';
 import { usePolicyStore } from './policy-store';
 import { sanitizeDisplayName, splitMailbox } from '@/lib/rfc5322-mailbox';
 import { inlineContactMedia, writeContactWithNewPhoto, type ContactSaveOptions } from '@/lib/contact-media';
@@ -127,23 +128,7 @@ export interface ContactAccountClient {
 let contactsLoadSeq = 0;
 let addressBooksLoadSeq = 0;
 
-/**
- * Prefix used to namespace contact/address-book IDs when the Pro shell
- * aggregates across accounts. EVERY aggregated account is namespaced (including
- * the active one); single-account paths carry no localAccountId and stay raw.
- */
-const CROSS_ACCOUNT_ID_DELIMITER = '::';
-
-function buildCrossAccountIdPrefix(localAccountId: string): string {
-  return `${localAccountId}${CROSS_ACCOUNT_ID_DELIMITER}`;
-}
-
-// EVERY aggregated account is namespaced, including the active one, so an id
-// stably identifies (account, entity) regardless of which account is active -
-// otherwise switching accounts flipped the id form and broke mutation routing /
-// selection. Invariant: namespaced iff `localAccountId` is set; `originalId`
-// holds the raw id. Mutations already resolve raw via `originalId ||
-// stripLocalAccountPrefix`, so they keep working. Mirrors the calendar store.
+// Namespaced per login as described in lib/cross-account-ids.ts.
 function prefixAddressBooksWithLocalAccount(
   books: AddressBook[],
   localAccountId: string,
@@ -176,22 +161,19 @@ function prefixContactsWithLocalAccount(
 }
 
 /**
- * Route mutations back through the client that owns the target entity
- * when in multi-account Pro mode. See [[useProMultiAccountContacts]].
- *
- * Lookup goes through `client-registry` (not a direct auth-store import)
- * to avoid a top-level cycle: auth-store already imports this module to
- * bootstrap feature stores after login.
- *
- * Throws "Not connected" when that login has no client: card and address
- * book ids repeat across accounts, so through another login the same id is
- * another card.
+ * A card created in a shared account, under the ids the listings give it
+ * (scoped to that account, like its address books).
  */
-function resolveAccountClient<T extends IJMAPClient>(active: T, localAccountId?: string): T {
-  if (!localAccountId) return active;
-  const lookup = getClientByLocalAccountId(localAccountId) as T | undefined;
-  if (!lookup) throw new Error('Not connected');
-  return lookup;
+function sharedAccountCard(card: ContactCard, accountId: string, accountName: string | undefined): ContactCard {
+  return {
+    ...card,
+    id: scopedId(accountId, card.id),
+    originalId: card.id,
+    accountId,
+    accountName,
+    isShared: true,
+    addressBookIds: scopedKeys(card.addressBookIds ?? {}, accountId),
+  };
 }
 
 /** A contact group would hold cards of two logins; it is not created. */
@@ -212,12 +194,6 @@ export class GroupMemberGoneError extends Error {
     super('A group member is no longer listed');
     this.name = 'GroupMemberGoneError';
   }
-}
-
-function stripLocalAccountPrefix(id: string, localAccountId?: string): string {
-  if (!localAccountId) return id;
-  const prefix = `${localAccountId}${CROSS_ACCOUNT_ID_DELIMITER}`;
-  return id.startsWith(prefix) ? id.slice(prefix.length) : id;
 }
 
 /**
@@ -247,9 +223,8 @@ function resolveRawAddressBookIds(
       continue;
     }
     let stripped = stripLocalAccountPrefix(bookId, localAccountId);
-    if (owner?.isShared && owner.accountId && stripped.startsWith(`${owner.accountId}:`)) {
-      stripped = stripped.slice(owner.accountId.length + 1);
-    }
+    const scoped = splitScopedId(stripped);
+    if (owner?.isShared && owner.accountId && scoped?.accountId === owner.accountId) stripped = scoped.id;
     raw[stripped] = value;
   }
   return { addressBookIds: raw, sharedAccountId, localAccountId };
@@ -1094,18 +1069,11 @@ export const useContactStore = create<ContactStore>()(
           // the own card of that id by the next change or delete.
           let stored = created;
           if (accountId) {
-            stored = {
-              ...created,
-              id: `${accountId}:${created.id}`,
-              originalId: created.id,
+            stored = sharedAccountCard(
+              created,
               accountId,
-              accountName: contact.accountName
-                ?? get().addressBooks.find(b => b.isShared && b.accountId === accountId)?.accountName,
-              isShared: true,
-              addressBookIds: Object.fromEntries(
-                Object.entries(created.addressBookIds ?? {}).map(([bookId, v]) => [`${accountId}:${bookId}`, v]),
-              ),
-            };
+              contact.accountName ?? get().addressBooks.find(b => b.isShared && b.accountId === accountId)?.accountName,
+            );
           }
           if (localAccountId) stored = prefixContactsWithLocalAccount([stored], localAccountId)[0];
           set((state) => ({
@@ -1697,10 +1665,10 @@ export const useContactStore = create<ContactStore>()(
 
             // Update local state
             const isPrimary = !targetAccountId || targetAccountId === primaryAccountId;
-            const localBookId = isPrimary ? targetBookOriginalId : `${targetAccountId}:${targetBookOriginalId}`;
+            const localBookId = isPrimary ? targetBookOriginalId : scopedId(targetAccountId, targetBookOriginalId);
             let moved: ContactCard = {
               ...newContact,
-              id: isPrimary ? newContact.id : `${targetAccountId}:${newContact.id}`,
+              id: isPrimary ? newContact.id : scopedId(targetAccountId, newContact.id),
               originalId: newContact.id,
               accountId: targetAccountId,
               accountName: addressBook.accountName || targetAccountId,
@@ -2127,19 +2095,7 @@ export const useContactStore = create<ContactStore>()(
               const created = await resolveAccountClient(client, target.localAccountId)
                 .createContact({ ...data, addressBookIds: target.addressBookIds }, sharedAccountId);
               // Under the ids the listings give it, as createContact keeps it.
-              added = sharedAccountId
-                ? {
-                  ...created,
-                  id: `${sharedAccountId}:${created.id}`,
-                  originalId: created.id,
-                  accountId: sharedAccountId,
-                  accountName: book.accountName,
-                  isShared: true,
-                  addressBookIds: Object.fromEntries(
-                    Object.entries(created.addressBookIds ?? {}).map(([bookId, v]) => [`${sharedAccountId}:${bookId}`, v]),
-                  ),
-                }
-                : created;
+              added = sharedAccountId ? sharedAccountCard(created, sharedAccountId, book.accountName) : created;
               if (target.localAccountId) added = prefixContactsWithLocalAccount([added], target.localAccountId)[0];
             } else if (client && supportsSync) {
               const { id: _id, ...data } = contact;
