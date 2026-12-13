@@ -1742,6 +1742,10 @@ export function EmailComposer({
   // Stashed edits handed back by the host start out unsaved.
   const changeVersionRef = useRef(initialData?.unsaved ? 1 : 0);
   const savedVersionRef = useRef(0);
+  // An autosave can cover a pending file's name before there is a blob
+  // to save. Count completion too, without counting progress or new part
+  // blob ids returned by the draft replacement.
+  const uploadedCount = attachments.filter(att => att.blobId && !att.uploading).length;
   const firstChangeRunRef = useRef(true);
   useEffect(() => {
     if (firstChangeRunRef.current) {
@@ -1749,7 +1753,7 @@ export function EmailComposer({
       return;
     }
     changeVersionRef.current += 1;
-  }, [toStr, ccStr, bccStr, subject, body, attachments.length, selectedTagIds]);
+  }, [toStr, ccStr, bccStr, subject, body, attachments.length, uploadedCount, selectedTagIds]);
   // Handed-in text and files aren't the user's until they touch them. Nothing
   // counts as dirty until then, so autosave, the page-close save and the flush
   // before a sign-out all leave them alone.

@@ -184,6 +184,21 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
+  it('saves an upload completed between autosave and close', async () => {
+    const c = await openComposer(strict);
+    await c.add(file('A.txt'));
+    await advance(2000);
+    const saves = vi.mocked(client.createDraft).mock.calls;
+    expect(saves).toHaveLength(1);
+    expect(saves[0][8] ?? []).toEqual([]);
+    await complete(0);
+    await c.close();
+    expect(c.closed).toHaveBeenCalledOnce();
+    expect(saves).toHaveLength(2);
+    expect(saves[1][7]).toBe('synthetic-saved');
+    expect(saves[1][8]).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
+  });
+
   it('establishes the no-Send timer baseline and preserves implicit recovery', async () => {
     const c = await openComposer(strict); await c.add(file('A.txt')); await c.hide();
     await complete(0); await advance(10_000);
