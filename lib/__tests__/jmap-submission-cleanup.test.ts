@@ -74,6 +74,11 @@ interface FakeOptions {
    * server saw it, or `after` it ran it and only the answer was lost.
    */
   dropConnection?: (calls: MethodCall[]) => 'before' | 'after' | undefined;
+  /**
+   * The request is refused before anything runs: `offline` as the client's
+   * offline mode does (no request leaves), or an HTTP 429 with this Retry-After.
+   */
+  refuseRequest?: (calls: MethodCall[]) => 'offline' | { status: 429; retryAfter: string } | undefined;
 }
 
 function fakeStalwart(options: FakeOptions = {}) {
@@ -323,6 +328,14 @@ function fakeStalwart(options: FakeOptions = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body = JSON.parse((init as { body: string }).body) as { methodCalls: MethodCall[] };
     requests.push(body.methodCalls);
+    const refusal = options.refuseRequest?.(body.methodCalls);
+    if (refusal === 'offline') throw Object.assign(new Error('Not available offline'), { name: 'OfflineUnavailableError' });
+    if (refusal) {
+      return {
+        ok: false, status: refusal.status, headers: new Headers({ 'Retry-After': refusal.retryAfter }),
+        text: () => Promise.resolve('{"type":"urn:ietf:params:jmap:error:limit","status":429}'),
+      } as Response;
+    }
     const drop = options.dropConnection?.(body.methodCalls);
     if (drop === 'before') throw new TypeError('Failed to fetch');
     const methodResponses: Array<[string, Record<string, unknown>, string]> = [];
@@ -798,6 +811,64 @@ describe('overQuota on EmailSubmission/set create', () => {
       expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
       expect(server.calls('Email/set')).toContainEqual(expect.objectContaining({
         update: { 'email-x': expect.objectContaining({ mailboxIds: { 'mb-drafts': true }, 'keywords/$draft': true }) },
+      }));
+    });
+
+    // Refused before it ran, the replacement certainly doesn't exist: the
+    // original goes back at its time, or the copy goes back to Drafts.
+    const SEND_NOW = 1000;
+    const LATER = 2 * HOUR;
+    it.each([['Send now', SEND_NOW], ['a reschedule', LATER]])('puts the original back when %s is refused offline before it ran', async (_, inMs) => {
+      let refused = false;
+      const server = fakeStalwart({
+        refuseRequest: calls => {
+          if (refused || !calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create)) return undefined;
+          refused = true;
+          return 'offline';
+        },
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const error = await reschedule(createClient(), new Date(Date.now() + inMs).toISOString()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(RescheduleRestoredError);
+      const restored = server.submissions.get((error as RescheduleRestoredError).restoredSubmissionId)!;
+      expect(restored.queued).toBe(true);
+      expect(Math.abs(Date.parse(restored.sendAt!) - (Date.now() + HOUR))).toBeLessThan(5000);
+      expect(server.calls('EmailSubmission/query')).toEqual([]);
+    });
+
+    it.each([['Send now', SEND_NOW], ['a reschedule', LATER]])('says where the message is when %s is refused with a 429 and the client must wait', async (_, inMs) => {
+      const server = fakeStalwart({
+        refuseRequest: calls => calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create) ? { status: 429, retryAfter: '60' } : undefined,
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const error = await reschedule(createClient(), new Date(Date.now() + inMs).toISOString()).catch((e: unknown) => e);
+
+      // Nothing ran, and the rate limit holds the restore and the move to
+      // Drafts back too: not sent, still in Sent - never "check Sent".
+      expect(error).toBeInstanceOf(RescheduleDroppedError);
+      expect((error as RescheduleDroppedError).inDrafts).toBe(false);
+      expect((error as RescheduleDroppedError).reason).toMatchObject({ name: 'RateLimitError' });
+      expect(server.calls('EmailSubmission/query')).toEqual([]);
+    });
+
+    it('puts the copy back in Drafts when the replacement and the restore are refused before they ran', async () => {
+      const server = fakeStalwart({
+        refuseRequest: calls => calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create) ? 'offline' : undefined,
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const error = await reschedule(createClient(), new Date(Date.now() + SEND_NOW).toISOString()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(RescheduleDroppedError);
+      expect((error as RescheduleDroppedError).inDrafts).toBe(true);
+      // The replacement, then the restore of the original; no read-back.
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(2);
+      expect(server.calls('EmailSubmission/query')).toEqual([]);
+      expect(server.calls('Email/set')).toContainEqual(expect.objectContaining({
+        update: { 'email-x': expect.objectContaining({ mailboxIds: { 'mb-drafts': true } }) },
       }));
     });
 
