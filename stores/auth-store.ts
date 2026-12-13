@@ -96,7 +96,7 @@ export type WebAppHandoffOutcome =
   | { kind: 'expired' }
   | { kind: 'failed' };
 
-interface AuthState {
+export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -197,6 +197,10 @@ interface AuthState {
    */
   reconnectOfflineClients: () => Promise<boolean>;
 }
+
+/** The store's setter, as the modules that make up the store's actions get it. */
+export type AuthSet = (partial: Partial<AuthState> | ((state: AuthState) => Partial<AuthState>)) => void;
+export type AuthGet = () => AuthState;
 
 export interface LogoutOptions {
   /**
@@ -967,12 +971,12 @@ const endingRefused = new Set<string>();
  * Views that hold one of its messages or folders themselves (Pro tabs) look
  * up their login's client again on the revision and show nothing of it.
  */
-function forgetLoginRows(accountId: string, activeClient: IJMAPClient | null): void {
+function forgetLoginRows(set: AuthSet, accountId: string, activeClient: IJMAPClient | null): void {
   forgetAccountRows(accountId, activeClient);
   forgetLoginContacts(accountId);
   forgetLoginCalendars(accountId);
   forgetLoginTasks(accountId);
-  useAuthStore.setState((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
+  set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
 }
 
 /** A client that's connected: what the server said on the way there is over. */
@@ -1010,7 +1014,7 @@ function noteRefusedLogin(accountId: string, certain: boolean, kind: ForcedSignO
  * at once. It has no parsed refusal like `invalid_grant` to go by, and this is the
  * only word a password login ever gets.
  */
-async function endRefusedLogin(accountId: string, get: () => AuthState): Promise<void> {
+async function endRefusedLogin(accountId: string, get: AuthGet): Promise<void> {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account || endingRefused.has(accountId)) return;
   endingRefused.add(accountId);
@@ -1032,8 +1036,8 @@ async function endRefusedLogin(accountId: string, get: () => AuthState): Promise
 
 function bindClientStatusHandlers(
   client: IJMAPClient,
-  set: (state: Partial<AuthState>) => void,
-  get: () => AuthState,
+  set: AuthSet,
+  get: AuthGet,
   accountId?: string,
 ): void {
   client.onCredentialsRefused?.((refusedForMs) => {
@@ -1175,6 +1179,7 @@ function identityFields(): Pick<AuthState, 'identities' | 'primaryIdentity'> {
  * previous one must run this, or later edits are never saved to the server.
  */
 function resumeSettingsSync(
+  set: AuthSet,
   account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>,
   /** Identities still loading alongside: the preferred one can only be applied to them once they are in. */
   identitiesLoaded?: Promise<void>,
@@ -1183,13 +1188,13 @@ function resumeSettingsSync(
     if (!config.settingsSyncEnabled) return;
     useSettingsStore.getState().loadFromServer(account.username, account.serverUrl).finally(() => {
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
-      if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(account.id));
-      else applyPreferredIdentity(account.id);
+      if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
+      else applyPreferredIdentity(set, account.id);
     });
   }).catch(() => {});
 }
 
-export function applyPreferredIdentity(accountId?: string | null): void {
+export function applyPreferredIdentity(set: AuthSet, accountId?: string | null): void {
   const targetId = accountId ?? useAccountStore.getState().activeAccountId;
   if (!targetId) return;
 
@@ -1226,7 +1231,7 @@ export function applyPreferredIdentity(accountId?: string | null): void {
     ids.unshift(p);
     idStore.setIdentities(ids);
   }
-  useAuthStore.setState({ identities: ids, primaryIdentity: ids[0] ?? null });
+  set({ identities: ids, primaryIdentity: ids[0] ?? null });
   syncAccountEmail(targetId, ids[0]);
 }
 
@@ -1248,6 +1253,13 @@ function getLocaleLoginPath(): string {
   const prefix = getPathPrefix();
   const locale = getLocaleFromPath();
   return `${prefix}/${locale}/login`;
+}
+
+/** A session was usable on this page load (see canEnterLoginInPlace). */
+let signedInSincePageLoad = false;
+
+export function noteSignedInThisPage(): void {
+  signedInSincePageLoad = true;
 }
 
 /**
@@ -1408,7 +1420,6 @@ function initializeFeatureStores(client: IJMAPClient): void {
 }
 
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-let refreshPromise: Promise<string | null> | null = null;
 
 // Multi-account state: per-account JMAP clients and refresh timers
 const clients = new Map<string, JMAPClient>();
@@ -1444,7 +1455,22 @@ function snapshotAndClearForSwitch(activeAccountId: string | null): void {
   storesClearedForSwitch = true;
 }
 const refreshTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Renewals in flight, per account; GLOBAL_REFRESH for a session with no account entry. */
 const refreshPromises = new Map<string, Promise<string | null>>();
+const GLOBAL_REFRESH = '__global__';
+
+/** The renewal already running for the account, which a second caller waits for. */
+function refreshInFlight(accountId: string | null | undefined): Promise<string | null> | undefined {
+  return refreshPromises.get(accountId ?? GLOBAL_REFRESH);
+}
+
+function trackRefresh(accountId: string | null | undefined, renewal: Promise<string | null>): void {
+  refreshPromises.set(accountId ?? GLOBAL_REFRESH, renewal);
+}
+
+function refreshDone(accountId: string | null | undefined): void {
+  refreshPromises.delete(accountId ?? GLOBAL_REFRESH);
+}
 
 /** Told when a pop-out's session can't be renewed any more and no main window is left to do it. */
 export const SHARED_SESSION_ENDED_EVENT = 'bulwark:shared-session-ended';
@@ -1561,10 +1587,10 @@ function notifySignInAgain(): void {
 // account. A sign-out during the outage - or while the request was in
 // flight - must end the retry loop instead of keeping it alive with
 // doomed requests (#588).
-function shouldRetryRefresh(slot: number, accountId?: string): boolean {
+function shouldRetryRefresh(get: AuthGet, slot: number, accountId?: string): boolean {
   if (closingSlots.has(slot)) return false;
   if (accountId) return !!useAccountStore.getState().getAccountById(accountId);
-  return useAuthStore.getState().isAuthenticated;
+  return get().isAuthenticated;
 }
 
 function scheduleRefresh(expiresIn: number, refreshFn: () => Promise<string | null>, accountId?: string): void {
@@ -1720,24 +1746,19 @@ function clearRefreshTimer(accountId?: string): void {
       clearTimeout(refreshTimer);
       refreshTimer = null;
     }
-    refreshFailureCounts.delete('__global__');
-    refreshPromise = null;
+    refreshFailureCounts.delete(GLOBAL_REFRESH);
+    refreshPromises.delete(GLOBAL_REFRESH);
   }
 }
 
 function clearAllRefreshTimers(): void {
   if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
-  refreshPromise = null;
   for (const timer of refreshTimers.values()) clearTimeout(timer);
   refreshTimers.clear();
   refreshPromises.clear();
   refreshFailureCounts.clear();
 }
 
-/**
- * Synchronously clears all auth and feature store state.
- * Called during full logout (no remaining accounts).
- */
 /**
  * Drop the calendar subscriptions of a login being signed out: they persist
  * across account switches, and their feed URLs are often secret.
@@ -1773,7 +1794,7 @@ async function readSlotCredential(account: AccountEntry): Promise<{ credential: 
 }
 
 /** A client for a slot's credential. An OAuth one renews its token through its own account. */
-function clientForSlot(get: () => AuthState, account: AccountEntry, credential: SlotCredential): JMAPClient {
+function clientForSlot(get: AuthGet, account: AccountEntry, credential: SlotCredential): JMAPClient {
   return credential.session
     ? clientForSession(credential.session)
     : JMAPClient.withBearer(account.serverUrl, credential.accessToken, account.username, () => get().refreshAccessToken({ accountId: account.id }), credential.expiresIn);
@@ -1785,8 +1806,8 @@ function clientForSlot(get: () => AuthState, account: AccountEntry, credential: 
  * returned only once it connected.
  */
 async function connectSlotClient(
-  set: (state: Partial<AuthState>) => void,
-  get: () => AuthState,
+  set: AuthSet,
+  get: AuthGet,
   account: AccountEntry,
   credential: SlotCredential,
 ): Promise<JMAPClient> {
@@ -1854,11 +1875,20 @@ async function startLocalCopyClient(accountId: string, serverUrl: string, userna
 // While device-only clients get replaced, restoring goes straight to the server.
 let skipLocalCopy = false;
 
+async function withoutLocalCopy(run: () => Promise<void>): Promise<void> {
+  skipLocalCopy = true;
+  try {
+    await run();
+  } finally {
+    skipLocalCopy = false;
+  }
+}
+
 /**
  * Clear a failed session, retaining only its sign-in target. Its local data
  * waits like any evicted account's (lib/offline/device-wipe.ts).
  */
-async function requireAccountSignIn(accountId: string): Promise<void> {
+async function requireAccountSignIn(accountId: string, activeClient: IJMAPClient | null): Promise<void> {
   const accountStore = useAccountStore.getState();
   const account = accountStore.getAccountById(accountId);
   if (!account) return;
@@ -1868,7 +1898,7 @@ async function requireAccountSignIn(accountId: string): Promise<void> {
   try { client?.disconnect(); } catch { /* finish cleanup even if disconnected */ }
   clients.delete(accountId);
   evictAccount(accountId);
-  forgetAccountRows(accountId, useAuthStore.getState().client);
+  forgetAccountRows(accountId, activeClient);
   accountStore.requireSignIn(accountId);
   forgetPrincipals(accountId);
   clearPluginStorageForAccount(accountId);
@@ -1876,7 +1906,7 @@ async function requireAccountSignIn(accountId: string): Promise<void> {
   void clearSlotCredentials(account.cookieSlot, account.authMode === 'oauth');
 }
 
-function performFullLogout(set: (state: Partial<AuthState>) => void, options: SignOutCleanupOptions & { activeAccountId?: string | null } = {}): void {
+function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { activeAccountId?: string | null } = {}): void {
   // A session that ran out comes back with the next sign-in, mostly to the
   // same account: its calendar view waits for it (#1790).
   const keptCalendarView = options.keepLocalStore && options.activeAccountId ? readCalendarView(options.activeAccountId) : null;
@@ -1951,8 +1981,8 @@ function notifySignedIn(state: { activeAccountId: string | null; username: strin
  * rest of a sign-in. Server-side SSO, and the desktop app's sign-in on an instance.
  */
 async function adoptProviderSession(
-  set: (state: Partial<AuthState>) => void,
-  get: () => AuthState,
+  set: AuthSet,
+  get: AuthGet,
   session: {
     serverUrl: string;
     accessToken: string;
@@ -2055,8 +2085,8 @@ interface SessionActivation {
  * waits, so an account removed meanwhile can't come back.
  */
 async function activateSession(
-  set: (state: Partial<AuthState>) => void,
-  get: () => AuthState,
+  set: AuthSet,
+  get: AuthGet,
   session: SessionActivation,
 ): Promise<void> {
   const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
@@ -2136,7 +2166,7 @@ async function activateSession(
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
   }
-  resumeSettingsSync({ id: accountId, username, serverUrl });
+  resumeSettingsSync(set, { id: accountId, username, serverUrl });
   notifySignedIn(get());
 }
 
@@ -2780,18 +2810,14 @@ export const useAuthStore = create<AuthState>()(
         // the active slot on a background account's behalf would hand that
         // client another account's token (#989).
         const accountId = options?.accountId ?? get().activeAccountId;
-        if (accountId) {
-          const inFlight = refreshPromises.get(accountId);
-          if (inFlight) return inFlight;
-        } else if (refreshPromise) {
-          return refreshPromise;
-        }
+        const inFlight = refreshInFlight(accountId);
+        if (inFlight) return inFlight;
 
         // A pop-out is on another window's session: it asks that window first.
         if (isPopoutWindow()) {
           if (!accountId) return null;
-          const renewal = renewSharedToken(accountId).finally(() => refreshPromises.delete(accountId));
-          refreshPromises.set(accountId, renewal);
+          const renewal = renewSharedToken(accountId).finally(() => refreshDone(accountId));
+          trackRefresh(accountId, renewal);
           return renewal;
         }
 
@@ -2830,13 +2856,13 @@ export const useAuthStore = create<AuthState>()(
                 if (accountId && accountId !== get().activeAccountId) {
                   if (forced) noteRefusedLogin(accountId, true, forced);
                   // The worker may be waiting for this auth answer before it can close.
-                  void requireAccountSignIn(accountId).catch((error) => debug.error('Account cleanup failed:', error));
+                  void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
                   return null;
                 }
                 await saveDraftsBeforeExpiry(slot);
                 if (forced && accountId) noteRefusedLogin(accountId, true, forced);
                 if (accountId && accountId !== get().activeAccountId) {
-                  void requireAccountSignIn(accountId).catch((error) => debug.error('Account cleanup failed:', error));
+                  void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
                   return null;
                 }
                 notifyParent('sso:session-expired');
@@ -2853,7 +2879,7 @@ export const useAuthStore = create<AuthState>()(
                 notifyParent('sso:session-expired');
                 markSessionExpired();
                 // removeAccount() on the active account would sign out as if the user asked to.
-                if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId);
+                if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
                 else {
                   await saveDraftsBeforeExpiry(slot);
                   // An outage on our side says nothing against the mail on this device.
@@ -2861,7 +2887,7 @@ export const useAuthStore = create<AuthState>()(
                 }
                 return null;
               }
-              if (shouldRetryRefresh(slot, accountId ?? undefined)) {
+              if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
                 const retryIn = nextRefreshRetrySeconds(accountId ?? undefined);
                 debug.error(`Token refresh unavailable (${res.status}), retrying with backoff`);
                 scheduleRefresh(retryIn, () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
@@ -2901,18 +2927,16 @@ export const useAuthStore = create<AuthState>()(
             // Network failure (offline, Wi-Fi switch, server unreachable) -
             // not a rejection. Keep the session and retry with backoff.
             debug.error('Token refresh failed, retrying with backoff:', error);
-            if (shouldRetryRefresh(slot, accountId ?? undefined)) {
+            if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
               scheduleRefresh(nextRefreshRetrySeconds(accountId ?? undefined), () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
             }
             return null;
           } finally {
-            if (accountId) refreshPromises.delete(accountId);
-            else refreshPromise = null;
+            refreshDone(accountId);
           }
         })();
 
-        if (accountId) refreshPromises.set(accountId, promise);
-        else refreshPromise = promise;
+        trackRefresh(accountId, promise);
 
         return promise;
       },
@@ -3005,7 +3029,7 @@ export const useAuthStore = create<AuthState>()(
 
             // Sync was switched off for the signed-out account above; the
             // account staying signed in needs it back.
-            resumeSettingsSync(nextAccount);
+            resumeSettingsSync(set, nextAccount);
 
             // The provider session is left alone: visiting its logout page
             // would take the user away from the accounts still signed in
@@ -3089,7 +3113,7 @@ export const useAuthStore = create<AuthState>()(
         });
         clients.delete(accountId);
         evictAccount(accountId);
-        forgetLoginRows(accountId, get().client);
+        forgetLoginRows(set, accountId, get().client);
         accountStore.removeAccount(accountId, reason);
         clearDesktopCertificateChoices({ account: accountId });
         forgetPrincipals(accountId);
@@ -3252,7 +3276,7 @@ export const useAuthStore = create<AuthState>()(
           if (targetForced) noteRefusedLogin(accountId, true, targetForced);
           else if (refusedAtConnect.has(accountId)) noteRefusedLogin(accountId, false);
           refusedAtConnect.delete(accountId);
-          await requireAccountSignIn(accountId);
+          await requireAccountSignIn(accountId, get().client);
           if (superseded()) return;
 
           if (backToPrevious(get().error)) return;
@@ -3340,7 +3364,7 @@ export const useAuthStore = create<AuthState>()(
         void syncAccountDisplayName(accountId, targetClient, get().primaryIdentity?.name);
 
         // Sync settings
-        resumeSettingsSync(targetAccount);
+        resumeSettingsSync(set, targetAccount);
       },
 
       checkAuth: async () => {
@@ -3537,7 +3561,7 @@ export const useAuthStore = create<AuthState>()(
               else if (refusedAtConnect.has(account.id)) noteRefusedLogin(account.id, false);
               refusedAtConnect.delete(account.id);
               expiredDuringRestore = true;
-              await requireAccountSignIn(account.id);
+              await requireAccountSignIn(account.id, get().client);
             }
           };
 
@@ -3597,7 +3621,7 @@ export const useAuthStore = create<AuthState>()(
                 if (get().client !== real) return;
                 const { identities, primaryIdentity } = loadIdentities(raw, entry.username);
                 set({ identities, primaryIdentity });
-                applyPreferredIdentity(entry.id);
+                applyPreferredIdentity(set, entry.id);
               })
               .catch((err) => debug.error('Failed to load identities after the local copy:', err));
           };
@@ -3654,7 +3678,7 @@ export const useAuthStore = create<AuthState>()(
             set(signedInState(targetAccount, targetClient));
             if (localCopy && targetEntry) void swapInRealClient(targetEntry, localCopy);
 
-            resumeSettingsSync(targetAccount, identitiesLoaded);
+            resumeSettingsSync(set, targetAccount, identitiesLoaded);
             return;
           }
 
@@ -3667,7 +3691,7 @@ export const useAuthStore = create<AuthState>()(
               initializeFeatureStores(client);
 
               set({ ...signedInState(acc, client), identities, primaryIdentity });
-              resumeSettingsSync(acc);
+              resumeSettingsSync(set, acc);
               return;
             }
           }
@@ -3758,13 +3782,7 @@ export const useAuthStore = create<AuthState>()(
                   activeAccountId: accountId,
                 });
 
-                fetchConfig().then(config => {
-                  if (!config.settingsSyncEnabled) return;
-                  useSettingsStore.getState().loadFromServer(state.username || '', state.serverUrl!).finally(() => {
-                    useSettingsStore.getState().enableSync(state.username || '', state.serverUrl!);
-                    applyPreferredIdentity(accountId);
-                  });
-                }).catch(() => {});
+                resumeSettingsSync(set, { id: accountId, username: state.username || '', serverUrl: state.serverUrl });
                 return;
               }
             } catch (error) {
@@ -3831,13 +3849,7 @@ export const useAuthStore = create<AuthState>()(
                   activeAccountId: accountId,
                 });
 
-                fetchConfig().then(config => {
-                  if (!config.settingsSyncEnabled) return;
-                  useSettingsStore.getState().loadFromServer(username, serverUrl).finally(() => {
-                    useSettingsStore.getState().enableSync(username, serverUrl);
-                    applyPreferredIdentity(accountId);
-                  });
-                }).catch(() => {});
+                resumeSettingsSync(set, { id: accountId, username, serverUrl });
                 return;
               }
             } catch (error) {
@@ -4048,12 +4060,7 @@ export const useAuthStore = create<AuthState>()(
         const offline = [...clients.entries()].filter(([, c]) => c.isOfflineOnly());
         if (offline.length === 0) return true;
         for (const [id] of offline) clients.delete(id);
-        skipLocalCopy = true;
-        try {
-          await get().checkAuth();
-        } finally {
-          skipLocalCopy = false;
-        }
+        await withoutLocalCopy(() => get().checkAuth());
         const swapped = offline.every(([id]) => {
           const client = clients.get(id);
           return !!client && !client.isOfflineOnly();
@@ -4062,7 +4069,7 @@ export const useAuthStore = create<AuthState>()(
         // rows and views go, as when it is removed.
         const { activeAccountId, client: activeClient } = get();
         for (const [id] of offline) {
-          if (!clients.has(id) && id !== activeAccountId) forgetLoginRows(id, activeClient);
+          if (!clients.has(id) && id !== activeAccountId) forgetLoginRows(set, id, activeClient);
         }
         return swapped;
       },
@@ -4160,7 +4167,7 @@ export function applyDesktopServerPolicy(): void {
     useAccountStore.getState().updateAccount(id, { isConnected: false });
     // Its rows and its folder on screen go, as when it is removed: with no
     // client, nothing done to them could reach its server.
-    if (id !== auth.activeAccountId) forgetLoginRows(id, auth.client);
+    if (id !== auth.activeAccountId) forgetLoginRows(useAuthStore.setState, id, auth.client);
   }
   const returned = [...refusedAccounts].filter((id) => !plan.refused.includes(id));
   refusedAccounts = new Set(plan.refused);
@@ -4185,10 +4192,10 @@ if (typeof window !== 'undefined') {
 
 // See canEnterLoginInPlace. A page that starts behind the app lock has shown nothing yet,
 // whatever the stored state says, and a page load here would ask for the PIN again.
-let signedInSincePageLoad = !isAppLockOn() && useAuthStore.getState().isAuthenticated;
+if (!isAppLockOn() && useAuthStore.getState().isAuthenticated) noteSignedInThisPage();
 useAuthStore.subscribe((state) => {
   if (state.isAuthenticated) {
-    signedInSincePageLoad = true;
+    noteSignedInThisPage();
     freshLoginDone();
   }
 });

@@ -35,7 +35,7 @@ describe('applyPreferredIdentity (issue #507)', () => {
   it('reorders the active account so the synced preferred identity is primary', () => {
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-1': 'id-3' } });
 
-    applyPreferredIdentity('acc-1');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-1');
 
     expect(useAuthStore.getState().identities.map((i) => i.id)).toEqual(['id-3', 'id-1', 'id-2']);
     expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-3');
@@ -45,7 +45,7 @@ describe('applyPreferredIdentity (issue #507)', () => {
   it('defaults to the active account when no accountId is passed', () => {
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-1': 'id-2' } });
 
-    applyPreferredIdentity();
+    applyPreferredIdentity(useAuthStore.setState);
 
     expect(useAuthStore.getState().identities[0].id).toBe('id-2');
   });
@@ -53,14 +53,14 @@ describe('applyPreferredIdentity (issue #507)', () => {
   it('is a no-op when the target is not the active account', () => {
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-2': 'id-3' } });
 
-    applyPreferredIdentity('acc-2');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-2');
 
     // active account's live ordering must be untouched
     expect(useAuthStore.getState().identities.map((i) => i.id)).toEqual(['id-1', 'id-2', 'id-3']);
   });
 
   it('is a no-op when the account has no synced default and no local fallback', () => {
-    applyPreferredIdentity('acc-1');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-1');
 
     expect(useAuthStore.getState().identities.map((i) => i.id)).toEqual(['id-1', 'id-2', 'id-3']);
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({});
@@ -70,7 +70,7 @@ describe('applyPreferredIdentity (issue #507)', () => {
     // No synced entry, but a local (identity-storage) preferred primary exists.
     useIdentityStore.setState({ preferredPrimaryId: 'id-2' });
 
-    applyPreferredIdentity('acc-1');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-1');
 
     // adopted, persisted per account, and applied to the live ordering
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ 'acc-1': 'id-2' });
@@ -81,7 +81,7 @@ describe('applyPreferredIdentity (issue #507)', () => {
     useIdentityStore.setState({ preferredPrimaryId: 'id-2' });
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-1': 'id-3' } });
 
-    applyPreferredIdentity('acc-1');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-1');
 
     expect(useAuthStore.getState().identities[0].id).toBe('id-3');
     // the synced value is not overwritten by the migration
@@ -109,21 +109,21 @@ describe('the browser-local default of another account (#1644)', () => {
 
   it('is not taken over by an account it was not chosen for', () => {
     useIdentityStore.setState({ preferredPrimaryId: 'c', preferredPrimaryAccountId: 'acc-a' });
-    applyPreferredIdentity('acc-b');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-b');
     expect(useAuthStore.getState().primaryIdentity?.id).toBe('b');
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({});
   });
 
   it('is not taken over while several logins are in the browser and its account is unknown', () => {
     useIdentityStore.setState({ preferredPrimaryId: 'c', preferredPrimaryAccountId: null });
-    applyPreferredIdentity('acc-b');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-b');
     expect(useAuthStore.getState().primaryIdentity?.id).toBe('b');
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({});
   });
 
   it('is taken over by the account it was chosen for', () => {
     useIdentityStore.setState({ preferredPrimaryId: 'c', preferredPrimaryAccountId: 'acc-b' });
-    applyPreferredIdentity('acc-b');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-b');
     expect(useAuthStore.getState().primaryIdentity?.id).toBe('c');
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ 'acc-b': 'c' });
   });
@@ -148,7 +148,7 @@ describe('the browser-local default of another account (#1644)', () => {
 
   it('puts the new default\'s address on the account, for the account switcher', () => {
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-b': 'c' } });
-    applyPreferredIdentity('acc-b');
+    applyPreferredIdentity(useAuthStore.setState, 'acc-b');
     expect(useAccountStore.getState().getAccountById('acc-b')?.email).toBe('x.cristi@example.com');
 
     useIdentityStore.setState({ identities: [own, alias] });
