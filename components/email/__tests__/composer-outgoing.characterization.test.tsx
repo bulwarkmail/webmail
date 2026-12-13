@@ -843,6 +843,28 @@ describe('draft save timing', () => {
     }));
   });
 
+  // review-composer-3 finding 7.
+  it('saves a custom sender turned on again right before closing', async () => {
+    const save = unsignedDraft();
+    const onClose = vi.fn();
+    const requestCloseRef = { current: null as null | (() => void) };
+    render(<EmailComposer initialData={{
+      ...reopened, fromOverrideEnabled: true, fromOverrideEmail: 'other@example.org', fromOverrideName: 'Other',
+    }} onClose={onClose} requestCloseRef={requestCloseRef} />);
+    fireEvent.click(screen.getByTitle('from_override.toggle_tooltip'));
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][6]).toBe(ME.email);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: '__edit_sender' } });
+    expect(screen.getByLabelText('from_override.email_label')).toHaveValue('other@example.org');
+    act(() => requestCloseRef.current?.());
+    await tick(0);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][6]).toBe('other@example.org');
+    expect(save.mock.calls[1][7]).toBe('draft-new');
+  });
+
   it('reads the latest edit and replacement id when a queued save starts', async () => {
     let finish!: (id: string) => void;
     const save = unsignedDraft().mockReturnValueOnce(new Promise<string>(resolve => { finish = resolve; }));

@@ -3895,6 +3895,8 @@ export function EmailComposer({
   // "Edit sender…": From becomes a name and an address to type, starting
   // from the identity's.
   const startFromOverride = () => {
+    // Turned on again, the fields still hold the earlier address: a new sender.
+    if (!fromOverrideEnabled) markSenderEdited();
     setFromOverrideEnabled(true);
     if (!fromOverrideEmail && currentIdentity?.email) setFromOverrideEmail(currentIdentity.email);
     if (!fromOverrideName && currentIdentity?.name) setFromOverrideName(currentIdentity.name);
