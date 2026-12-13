@@ -12,7 +12,8 @@ import { MAX_SHARED_TAG_LABEL, groupAccountTags, knownSharedTagColor, type Share
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { useSettingsStore, type KeywordDefinition } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey, useSharedTagsStore } from "@/stores/shared-tags-store";
 import { toast } from "@/stores/toast-store";
 import { toUnicodeEmail } from "@/lib/idn";

@@ -1,5 +1,5 @@
 import type { AnniversaryDate, PartialDate } from "@/lib/jmap/types";
-import type { DateLocale } from "@/stores/settings-store";
+import type { DateLocale } from "@/stores/settings-state";
 import { resolveDateLocale } from "@/lib/utils";
 
 /**

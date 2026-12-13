@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Email } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { HoverAction } from "@/stores/settings-store";
+import type { HoverAction } from "@/stores/settings-state";
 import { cn } from "@/lib/utils";
 import { Trash2, Star, Mail, MailOpen, Archive, Inbox, Tag, ShieldAlert, ShieldCheck } from "@/components/icons";
 import { useEmailStore } from "@/stores/email-store";

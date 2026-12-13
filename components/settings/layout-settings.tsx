@@ -3,7 +3,8 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Folder } from '@/components/icons';
-import { useSettingsStore, effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-state';
 import { SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
 import { cn, buildMailboxTree } from '@/lib/utils';

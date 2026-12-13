@@ -2,7 +2,7 @@ import { Mailbox } from "./jmap/types";
 import { debug } from "./debug";
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useSettingsStore } from "@/stores/settings-store";
-import type { DateFormat, DateLocale } from "@/stores/settings-store";
+import type { DateFormat, DateLocale } from "@/stores/settings-state";
 import { getEffectiveTimeZone, getWallClock } from "./timezone";
 
 export { cn } from "./cn";

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
+import { DEFAULT_KEYWORDS } from '../settings-keywords';
 import {
-  DEFAULT_KEYWORDS,
   adminPolicyPatch,
   adminPolicyReleasePatch,
   legacyExplicitSettings,

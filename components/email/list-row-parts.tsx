@@ -6,7 +6,7 @@ import type { AppIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { generateAvatarColor } from "@/lib/account-utils";
 import type { Email } from "@/lib/jmap/types";
-import type { SwipeAction } from "@/stores/settings-store";
+import type { SwipeAction } from "@/stores/settings-state";
 import type { AccountEntry } from "@/stores/account-store";
 import { useSwipeActions } from "@/hooks/use-swipe-actions";
 import { usePluginSender } from "@/hooks/use-plugin-sender";

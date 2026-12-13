@@ -20,7 +20,7 @@ import { getMailboxPath } from "@/lib/utils";
 import { debug } from "@/lib/debug";
 import { clientForLogin } from "@/lib/login-client";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
-import type { InterfaceLayout, MailLayout } from "@/stores/settings-store";
+import type { InterfaceLayout, MailLayout } from "@/stores/settings-state";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";

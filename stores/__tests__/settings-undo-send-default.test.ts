@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { useSettingsStore, migrateSettings, undoSendOptions } from '../settings-store';
+import { useSettingsStore, migrateSettings } from '../settings-store';
+import { undoSendOptions } from '../settings-state';
 
 // Undo send is on by default with 5 seconds; it was off (0) before. Off that
 // the user never picked moves to 5, Off they picked stays.

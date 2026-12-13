@@ -51,7 +51,8 @@ import { favoriteFolderIds, swapFavoriteFolders, toggleFavoriteFolder } from "@/
 import { sidebarFolded, useUIStore } from "@/stores/ui-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { unifiedLoadProgress } from "@/lib/unified-mailbox";
-import { useSettingsStore, getKeywordVisibility } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { getKeywordVisibility } from "@/stores/settings-keywords";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useEmailStore } from "@/stores/email-store";
 import { toast } from "@/stores/toast-store";

@@ -39,11 +39,10 @@ import { useFilterStore } from '@/stores/filter-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import {
   KEYWORD_PALETTE,
-  emailKeywordsChosenPatch,
-  useSettingsStore,
   type KeywordDefinition,
   type KeywordVisibility,
-} from '@/stores/settings-store';
+} from '@/stores/settings-keywords';
+import { emailKeywordsChosenPatch, useSettingsStore } from '@/stores/settings-store';
 import type { MessageListTabsConfig } from '../plugin-types';
 import { apiFetch, getPathPrefix, withBasePath } from '../browser-navigation';
 import { createOAuthState, isPluginSignIn } from '../plugin-oauth';

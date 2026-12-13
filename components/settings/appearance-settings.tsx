@@ -2,7 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useThemeStore } from '@/stores/theme-store';
-import { useSettingsStore, type Density } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { Density } from '@/lib/density';
 import { SettingsSection, SettingItem, RadioGroup } from './settings-section';
 import { Button } from '@/components/ui/button';
 import { ChevronRight } from '@/components/icons';

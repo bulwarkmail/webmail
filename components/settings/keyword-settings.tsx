@@ -5,14 +5,14 @@ import { moveItem, useListReorder, type ListRowDragProps } from "@/hooks/use-lis
 import React, { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import {
-  useSettingsStore,
   KEYWORD_PALETTE,
   KEYWORD_PALETTE_ROWS,
   getKeywordVisibility,
   type KeywordDefinition,
   type KeywordVisibility,
-} from "@/stores/settings-store";
+} from "@/stores/settings-keywords";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useFilterStore } from "@/stores/filter-store";
