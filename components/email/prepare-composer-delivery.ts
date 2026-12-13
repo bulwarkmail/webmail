@@ -43,6 +43,8 @@ interface Delivery {
   priority: MessagePriority;
   sendDelayTime: () => string | undefined;
   confirmProtection: (message: string) => Promise<boolean>;
+  /** Whether the message is still the one checked: false after an edit, or after a save replaced the draft. */
+  unchanged: () => Promise<boolean>;
   t: (key: 'send_guard_failed' | 'send_plugin_failed') => string;
   tSendGuards: (key: 'not_running' | 'stopped_working') => string;
   tClassification: (key: 'encryption_required') => string;
@@ -186,7 +188,9 @@ async function tryTakeover(
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
- * editor open. Only a plugin that submitted the message bypasses the host. */
+ * editor open. Only a plugin that submitted the message bypasses the host.
+ * 'changed': the user edited the message while a check waited, and nothing
+ * was submitted. */
 export async function prepareComposerDelivery(input: Delivery) {
   const {
     context, recipients: recipientsAtCheck, subject, identity: currentIdentity,
@@ -217,6 +221,8 @@ export async function prepareComposerDelivery(input: Delivery) {
     confirm: input.confirmProtection,
   }, acknowledged);
   if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
+  // A crypto plugin submits the message itself: only the one checked.
+  if (!await input.unchanged()) return 'changed' as const;
 
   // Only after the last confirmation does the Undo window start.
   const delayedUntil = input.sendDelayTime();

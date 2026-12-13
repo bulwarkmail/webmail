@@ -12,6 +12,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import en from '@/locales/en/common.json';
 import { usePolicyStore } from '@/stores/policy-store';
+import { registerPreSendCheck, resetSendPipeline, type OutgoingContext } from '@/lib/outgoing/send-pipeline';
 
 vi.unmock('next-intl');
 vi.mock('@/components/email/rich-text-editor', () => ({ RichTextEditor: () => null }));
@@ -394,5 +395,102 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(waits[0].result).toBe('completed'); expect(client.createDraft).toHaveBeenCalledOnce();
     expect(c.closed).toHaveBeenCalledOnce(); expect(c.send).not.toHaveBeenCalled(); expect(c.saved).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// review-composer-3 finding 2: one Send checks and delivers one version of
+// the message. An edit while a check or the draft save waits starts the
+// checks again on the new message, instead of a mix of the two.
+describe('one message per Send', () => {
+  afterEach(() => resetSendPipeline());
+
+  it('checks again and sends the edits made while a pre-send check waited', async () => {
+    const held = deferred();
+    const contexts: OutgoingContext[] = [];
+    registerPreSendCheck('held', 10, async context => {
+      contexts.push(context);
+      if (contexts.length === 1) await held.promise;
+      return true;
+    });
+    const c = await openComposer(false);
+    await c.sendNow();
+    expect(contexts).toHaveLength(1);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Late subject' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Late text' } });
+    fireEvent.change(within(screen.getByTestId('composer-to')).getByRole('combobox'), { target: { value: 'late@external.test' } });
+    await c.add(file('late.txt'));
+    await complete(0);
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(3000);
+    expect(contexts).toHaveLength(2);
+    expect(contexts[1].to).toEqual(['recipient@example.test', 'late@external.test']);
+    expect(c.send).toHaveBeenCalledOnce();
+    const [message, state] = c.send.mock.calls[0];
+    expect(message).toMatchObject({
+      subject: 'Late subject', body: 'Late text',
+      attachments: [expect.objectContaining({ name: 'late.txt', blobId: 'blob-late.txt' })],
+    });
+    expect(message.to).toEqual(['recipient@example.test', 'late@external.test']);
+    expect(state).toMatchObject({ subject: 'Late subject', body: 'Late text' });
+  });
+
+  it('checks once when only the save before sending re-points the files', async () => {
+    const check = vi.fn(async () => true);
+    registerPreSendCheck('once', 10, check);
+    vi.mocked(client.getEmail).mockResolvedValue({
+      id: 'synthetic-saved', attachments: [{ blobId: 'part-A', name: 'A.txt', type: 'text/plain', size: 20 }],
+    } as never);
+    const c = await openComposer(false);
+    await c.add(file('A.txt'));
+    await complete(0);
+    await c.sendNow();
+    await advance(3000);
+    expect(client.createDraft).toHaveBeenCalledOnce();
+    expect(check).toHaveBeenCalledOnce();
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'part-A' })]);
+  });
+
+  it('hands over the draft a save queued behind the send flush left', async () => {
+    const held = deferred();
+    vi.mocked(client.createDraft)
+      .mockImplementationOnce(async () => { await held.promise; return 'draft-1'; })
+      .mockResolvedValueOnce('draft-2');
+    const c = await openComposer(false);
+    await c.sendNow();
+    expect(client.createDraft).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Typed during the save' } });
+    await advance(2500);
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(3000);
+    const saves = vi.mocked(client.createDraft).mock.calls;
+    expect(saves).toHaveLength(2);
+    expect(saves[1][1]).toBe('Typed during the save');
+    expect(saves[1][7]).toBe('draft-1');
+    expect(c.send).toHaveBeenCalledOnce();
+    const [message, state] = c.send.mock.calls[0];
+    expect(message).toMatchObject({ subject: 'Typed during the save', draftId: 'draft-2' });
+    expect(state).toMatchObject({ subject: 'Typed during the save', draftId: 'draft-2' });
+  });
+
+  it('asks about the missing file when the only one is removed while the draft saves', async () => {
+    useSettingsStore.setState({ attachmentReminderEnabled: true, attachmentReminderKeywords: ['attached'] });
+    const held = deferred();
+    vi.mocked(client.createDraft).mockImplementationOnce(async () => { await held.promise; return 'draft-1'; });
+    const c = await openComposer(false);
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'The report is attached' } });
+    await c.add(file('report.txt'));
+    await complete(0);
+    await c.sendNow();
+    expect(client.createDraft).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove report.txt' }));
+    await advance();
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(3000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(screen.getByTestId('send-warnings')).toHaveTextContent('attached');
   });
 });

@@ -532,6 +532,8 @@ export function normalizePluginAttachment(raw: unknown): { name: string; type: s
 
 /** How long after the last caret move the selection goes to the plugin frames. */
 const PLUGIN_SELECTION_DELAY_MS = 150;
+/** How often one Send checks the message again after the user changed it during the checks. */
+const SEND_CHECK_ROUNDS = 5;
 const EMPTY_SELECTION = { text: '', empty: true } as const;
 
 // The formatting toolbar, opened once, stays open on this device: "1"
@@ -3337,9 +3339,27 @@ export function EmailComposer({
     return true;
   };
 
+  // Saves what the server doesn't have yet, also a save queued behind the
+  // one running, and gives the id of the draft they left.
+  const settleDraftBeforeSend = async () => {
+    // A save re-renders the composer, which can arm one more autosave; that
+    // one finds nothing new to write.
+    for (let pass = 0; pass < 3; pass++) {
+      const pendingSave = flushDraftBeforeSend();
+      if (!pendingSave) break;
+      try {
+        await pendingSave;
+      } catch (err) {
+        debug.error('Failed to save draft before send:', err);
+      }
+    }
+    return draftIdRef.current;
+  };
+
   const sendCheckedMessage = async (
-    outgoingContext: OutgoingContext, ccAddresses: Recipient[], bccAddresses: Recipient[], delayedUntil?: string,
-  ) => {
+    outgoingContext: OutgoingContext, ccAddresses: Recipient[], bccAddresses: Recipient[],
+    delayedUntil: string | undefined, changed: () => boolean,
+  ): Promise<SendOutcome> => {
     // Past every "don't send" early return - mark the send in flight so a
     // second click is a no-op until this resolves (reset in the finally below).
     isSendingRef.current = true;
@@ -3347,16 +3367,16 @@ export function EmailComposer({
 
     let handedToHost: ComposerDraftData | null = null;
     try {
-      const pendingSave = flushDraftBeforeSend();
-      if (pendingSave) {
-        try {
-          await pendingSave;
-        } catch (err) {
-          debug.error('Failed to save draft before send:', err);
-        }
-      }
-      const finalDraftId = draftIdRef.current;
+      // The composer stays editable while the draft saves and the checks
+      // below wait. An edit meanwhile makes this another message: the
+      // checks start again on it instead of mixing the two.
+      const finalDraftId = await settleDraftBeforeSend();
+      if (changed()) return 'changed';
+      // A later save replaced the draft this send would hand over, or
+      // re-pointed the files at its parts.
+      const unchanged = async () => await settleDraftBeforeSend() === finalDraftId && !changed();
       if (!await prepareSendBlobs()) return;
+      if (changed()) return 'changed';
 
       const { inlineAttachments, ...bodies } = buildComposerBody({
         body, plainTextMode, inlineImages: inlineImagesRef.current, imageAlt: imageAltText,
@@ -3386,8 +3406,11 @@ export function EmailComposer({
         requestReadReceipt, sendDsn, requireTls, priority, sendDelayTime,
         t, tSendGuards, tClassification,
         confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
+        unchanged,
       });
       if (!delivery) return;
+      if (delivery === 'changed') return 'changed';
+      if (!delivery.handled && !await unchanged()) return 'changed';
       if (delivery.handled) {
         sentRef.current = true;
         if (finalDraftId) {
@@ -3427,7 +3450,27 @@ export function EmailComposer({
     }
   };
 
+  // What one Send checks and delivers, as the user set it: recipients,
+  // subject, body, files, label, sender and options. Not blob ids, which
+  // a draft save or a copy to the sending account re-points, nor upload
+  // progress.
+  // Recipients by what goes out: contact details added to a chip are not an edit.
+  const revisionAddresses = (chips: Recipient[], input: string) => withInput(chips, input).map(r => [r.name ?? '', r.email]);
+  const messageRevision = () => JSON.stringify([
+    revisionAddresses(to, toInput), revisionAddresses(cc, ccInput), revisionAddresses(bcc, bccInput),
+    subject, body, plainTextMode,
+    attachments.map(att => [att.name, att.type, att.size, att.cid ?? null, att.error === true]),
+    classification.choice ?? null, currentIdentity?.id ?? null, sender.fromEmail ?? null, sender.fromName ?? null,
+    subAddressTag, priority, selectedTagIds, requestReadReceipt, sendDsn, requireTls, fileInMailboxId ?? null,
+    autoSignatureEnabled, signatureSeparatorEnabled,
+  ]);
+  const messageRevisionRef = useRef(messageRevision);
+  messageRevisionRef.current = messageRevision;
+
   type SendAttempt = { cancelled: boolean };
+  // The user changed the message while Send waited: the checks start again
+  // on the message as it is now.
+  type SendOutcome = 'changed' | void;
   type SendOptions = {
     /** "Send anyway" in the warnings dialog: don't check those again. */
     warningsConfirmed?: boolean;
@@ -3438,7 +3481,10 @@ export function EmailComposer({
 
   const checkAndSend = async (
     { warningsConfirmed = false, delayedUntil, checkOnly = false }: SendOptions, attempt: SendAttempt,
-  ) => {
+  ): Promise<SendOutcome> => {
+    // Everything below reads this render: the message as it is now.
+    const revision = messageRevision();
+    const changed = () => messageRevisionRef.current() !== revision;
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
     // RFC 8621 Identity.bcc: addresses to Bcc on every message sent with the
     // identity. The server does not add them; only the send carries them, so
@@ -3503,9 +3549,9 @@ export function EmailComposer({
 
     const context = await confirmDelivery(ccAddresses);
     // Closed or discarded while a check asked: nothing goes.
-    if (context && !attempt.cancelled && !isSendingRef.current) {
-      await sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil);
-    }
+    if (!context || attempt.cancelled || isSendingRef.current) return;
+    if (changed()) return 'changed';
+    return sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil, changed);
   };
 
   // The composer stays editable while uploads and policy loading finish.
@@ -3541,16 +3587,23 @@ export function EmailComposer({
       // fails while the policy loads would go missing from a send nobody
       // watches, as in the upload wait.
       const failedAtClick = new Set(attachmentsRef.current.filter(att => att.error).map(att => att.file));
-      await whenPolicySettled();
-      // The composer can have been closed or discarded during the policy
-      // fetch, and a file can have been added.
-      if (isSendingRef.current || attempt.cancelled) return;
-      if (attachmentsRef.current.some(att => att.error && !failedAtClick.has(att.file))) {
-        toast.error(t('validation.attachment_upload_failed'));
-        return;
+      // An edit while the checks wait starts them again on the new message,
+      // a file added meanwhile included. Edits are the user's, so this ends
+      // when they stop; the limit guards against a change nobody made.
+      for (let round = 0; round < SEND_CHECK_ROUNDS; round++) {
+        await whenPolicySettled();
+        // The composer can have been closed or discarded during the policy
+        // fetch, and a file can have been added.
+        if (isSendingRef.current || attempt.cancelled) return;
+        if (attachmentsRef.current.some(att => att.error && !failedAtClick.has(att.file))) {
+          toast.error(t('validation.attachment_upload_failed'));
+          return;
+        }
+        if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
+        if (await checkAndSendRef.current(options, attempt) !== 'changed') return;
       }
-      if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
-      await checkAndSendRef.current(options, attempt);
+      debug.warn('email', 'Send stopped: the message kept changing while it was checked');
+      toast.error(t('send_failed'));
     } finally {
       if (sendAttemptRef.current === attempt) sendAttemptRef.current = null;
     }
