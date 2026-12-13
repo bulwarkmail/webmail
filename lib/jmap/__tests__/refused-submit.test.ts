@@ -127,6 +127,20 @@ describe('answers that belong to another call', () => {
       .resolves.toMatchObject({ emailSubmissionId: 's1' });
   });
 
+  it('takes no refusal of another object for the raw submission', async () => {
+    const { transport } = clientHostOf(client);
+    const send = transport.request.bind(transport);
+    vi.spyOn(transport, 'request').mockImplementation((calls, ...rest) =>
+      calls.some(([method]) => method === 'EmailSubmission/set')
+        ? Promise.resolve({ methodResponses: [
+          ['Email/import', { created: { 'temp-submit': { id: 'imported' } } }, '0'],
+          ['EmailSubmission/set', { created: { 'raw-submit': { id: 's1' } }, notCreated: { other: { type: 'forbidden', description: 'another object' } } }, '1'],
+        ] })
+        : send(calls, ...rest));
+    await expect(client.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test']))
+      .resolves.toMatchObject({ emailSubmissionId: 's1' });
+  });
+
   it('requires each dismissed calendar notification in the answer', async () => {
     const { transport } = clientHostOf(client);
     vi.spyOn(transport, 'request').mockResolvedValue({ methodResponses: [['CalendarEventNotification/set', { destroyed: [] }, '0']] });

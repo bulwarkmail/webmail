@@ -1429,8 +1429,9 @@ export class SubmissionSteps {
     let sendAt: string | undefined;
     for (const [methodName, result, callId] of response.methodResponses ?? []) {
       if (methodName === 'EmailSubmission/set' && callId !== '1') continue;
-      const r = result as { notCreated?: Record<string, JmapErrorInfo> };
-      const firstErr = Object.values(r.notCreated ?? {})[0];
+      // Only the refusals of this send's own import and submission count.
+      const key = methodName === 'EmailSubmission/set' ? 'raw-submit' : methodName === 'Email/import' && importCall ? importCreationId : undefined;
+      const firstErr = key ? (result as { notCreated?: Record<string, JmapErrorInfo> }).notCreated?.[key] : undefined;
       if (firstErr) {
         await this.#discardUnsentCopy(importedId, this.c.accountId);
         this.throwIfHoldTooLong(firstErr);
