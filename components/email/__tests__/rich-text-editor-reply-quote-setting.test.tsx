@@ -2,6 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import React from 'react';
 
+import { buildEmbeddedSignatureHtml, htmlComposeBodyToPlainText, plainComposeBodyToHtml, readQuoteIsland } from '../compose-format';
 import { RichTextEditor } from '../rich-text-editor';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -42,4 +43,18 @@ describe('quoted text in replies', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(container.querySelector('[data-reply-quote-collapsed]')).toBeNull();
   });
+});
+
+it('folds the original after a signed reply switches to plain text and back (#2094)', async () => {
+  const identity = { textSignature: 'Best, Alice' };
+  const options = { separator: true, quoteHeader: 'On Tuesday, C wrote:' };
+  const html = '<p>Answer</p>' + buildEmbeddedSignatureHtml(identity, { ...options, embed: true }) + REPLY;
+  const text = htmlComposeBodyToPlainText(html, identity, options);
+  const island = readQuoteIsland(html)!;
+  const quote = { ...island, text: text.slice(text.indexOf(island.header)) };
+  const content = plainComposeBodyToHtml(text, identity, { ...options, quote });
+  const { container } = render(<RichTextEditor content={content} onChange={() => {}} />);
+  await waitFor(() => expect(container.querySelector('[data-reply-quote-toggle]')).toHaveAttribute('aria-expanded', 'false'));
+  expect(container.querySelector('[data-reply-quote-collapsed]')).not.toBeNull();
+  expect(container.querySelector('[data-signature-block="separator"]')).not.toBeNull();
 });

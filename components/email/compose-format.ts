@@ -261,12 +261,34 @@ export function insertPlainTextSignature(
 export function htmlComposeBodyToPlainText(
   html: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean; imageAlt?: (alt: string) => string },
+  options: { separator: boolean; imageAlt?: (alt: string) => string; quoteHeader?: string },
 ): string {
   const stripped = stripEmbeddedSignature(html);
   const text = htmlToPlainText(stripped.html, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
   if (!stripped.hadSignature) return text;
+  if (options.quoteHeader && text.includes(options.quoteHeader)) {
+    return replacePlainTextSignatureAboveQuote(text, options.quoteHeader, null, identity, options);
+  }
   return appendPlainTextSignature(text, identity, { separator: options.separator });
+}
+
+export interface ConvertedQuote {
+  header: string;
+  text: string;
+  html: string;
+}
+
+// Keep the original island only while its plain rendition is unchanged.
+// Rebuilding an edited quote from the old HTML would discard the edits.
+export function readQuoteIsland(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const marker = Array.from(template.content.children).find(node => node.matches('[data-reply-quote-start], [data-forward-header]'));
+  if (!marker) return;
+  while (template.content.firstChild !== marker) template.content.firstChild?.remove();
+  // The rendered header can differ from the host's plain version.
+  const header = htmlToPlainText(marker.outerHTML, { paragraphSpacing: true, mailMarkup: true }).split('\n')[0].trim();
+  if (header) return { header, html: template.innerHTML };
 }
 
 const QUOTE_LINE = /^>/;
@@ -301,8 +323,21 @@ function plainTextWithQuotesToHtml(text: string): string {
 export function plainComposeBodyToHtml(
   text: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean },
+  options: { separator: boolean; quoteHeader?: string; quote?: ConvertedQuote; forward?: boolean },
 ): string {
+  const { quoteHeader, quote } = options;
+  const at = quoteHeader ? text.indexOf(quoteHeader) : -1;
+  if (at >= 0) {
+    const head = text.slice(0, at).replace(/\n+$/, '');
+    const tail = text.slice(at);
+    const before = plainComposeBodyToHtml(head, identity, { separator: options.separator });
+    if (quote && tail === quote.text) return before + quote.html;
+    // A reply begun in plain text, or a quote edited there. Mark only
+    // the header; the fold plugin requires its quote immediately after it.
+    const marker = options.forward ? 'data-forward-header' : 'data-reply-quote-start';
+    const quoted = plainTextWithQuotesToHtml(tail).replace(/^<p>/, `<p ${marker}="true">`);
+    return before + quoted;
+  }
   const hadSignature = plainTextBodyHasSignature(text, identity);
   const userText = hadSignature ? plainTextBodyWithoutSignature(text, identity) : text;
   const html = plainTextWithQuotesToHtml(userText);

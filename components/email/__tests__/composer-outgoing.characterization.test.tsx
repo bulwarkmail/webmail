@@ -707,3 +707,47 @@ describe('a forward of a message marked as phishing', () => {
     ]);
   });
 });
+
+describe('signature above the quote across format switches (#2094)', () => {
+  beforeEach(() => {
+    sendClient();
+    settings.state.signaturePosition = 'above_quote';
+  });
+
+  function toggle() {
+    if (!screen.queryByTestId('composer-format-toggle')) fireEvent.click(screen.getByTestId('composer-options-menu'));
+    fireEvent.click(screen.getByTestId('composer-format-toggle'));
+  }
+
+  it.each(['replyAll', 'forward'] as const)('keeps the signature before the %s header and restores its marker', async mode => {
+    const onSend = vi.fn();
+    const header = mode === 'forward' ? 'forwarded_separator' : 'reply_line';
+    const marker = mode === 'forward' ? 'data-forward-header' : 'data-reply-quote-start';
+    render(<EmailComposer mode={mode} replyTo={ORIGINAL} prefill={{ to: ['bob@example.com'] }} initialDraftText="Answer" onSend={onSend} />);
+    toggle();
+    const plain = document.querySelector('textarea')!;
+    expect(plain.value).toContain('Answer');
+    expect(plain.value).toContain('Best,');
+    expect(plain.value.indexOf('Best,')).toBeLessThan(plain.value.indexOf(header));
+    fireEvent.change(plain, { target: { value: plain.value.replace('Answer', 'Edited') } });
+    toggle();
+    const html = (await sent(onSend)).htmlBody as string;
+    expect(html).toContain('Edited');
+    expect(html.match(/Best,/g)).toHaveLength(1);
+    expect(html).toContain(marker);
+    expect(html.indexOf('Best,')).toBeLessThan(html.indexOf(marker));
+    expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-quoted-html'));
+  });
+
+  it('marks a plain original for folding without restoring an edited quote', async () => {
+    settings.state.plainTextMode = true;
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} initialDraftText="Answer" onSend={onSend} />);
+    const plain = document.querySelector('textarea')!;
+    fireEvent.change(plain, { target: { value: plain.value.replace('Line one', 'Edited quote') } });
+    toggle();
+    const html = (await sent(onSend)).htmlBody as string;
+    expect(html).toMatch(/Best,[\s\S]*data-reply-quote-start[^>]*>[^]*?<\/p><blockquote>/);
+    expect(html).toContain('Edited quote');
+  });
+});

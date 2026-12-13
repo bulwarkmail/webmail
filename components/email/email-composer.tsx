@@ -92,6 +92,8 @@ import { buildInitialBody, withSignatureEmbedded } from "@/components/email/comp
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
+  readQuoteIsland,
+  type ConvertedQuote,
   insertEmbeddedSignature,
   insertPlainTextSignature,
   plainComposeBodyHasSignature,
@@ -885,8 +887,9 @@ export function EmailComposer({
   // The first line of that header, under the reply area. A signature that
   // arrives after the body was built - From resolves to a matching identity,
   // or the identities load late - goes above it.
+  const [convertedQuote, setConvertedQuote] = useState<ConvertedQuote>();
   const getQuoteHeaderLine = (): string =>
-    getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+    convertedQuote?.header ?? getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
   const getInitialBody = () => {
     // Whether the quoted original may show its remote images in the editor:
@@ -2007,7 +2010,6 @@ export function EmailComposer({
   useEffect(() => {
     if (draftIdRef.current) noteOpenDraft(effectiveSessionKey, { draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
     return () => noteOpenDraft(effectiveSessionKey, null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveSessionKey]);
 
   // The header's close goes to its start when the window's own close is at its end.
@@ -2212,9 +2214,11 @@ export function EmailComposer({
   // text - that is what plain text means - and does not come back on a
   // second switch.
   const togglePlainTextMode = useCallback(() => {
+    const quoteHeader = mode !== "compose" && signaturePosition === "above_quote" ? quoteHeaderLine : undefined;
     const separator = signatureSeparatorEnabled;
     if (plainTextMode) {
-      setBody((prev) => plainComposeBodyToHtml(prev, signatureIdentity, { separator }));
+      setBody((prev) => plainComposeBodyToHtml(prev, signatureIdentity, { separator, quoteHeader, quote: convertedQuote, forward: mode === 'forward' }));
+      setConvertedQuote(undefined);
       setPlainTextMode(false);
       return;
     }
@@ -2224,12 +2228,18 @@ export function EmailComposer({
     const editor = editorRef.current;
     const html = editor && !editor.isDestroyed ? serializeEditorContent(editor) : body;
     editorRef.current = null;
-    setBody(htmlComposeBodyToPlainText(html, signatureIdentity, { separator, imageAlt: imageAltText }));
+    const island = quoteHeader !== undefined ? readQuoteIsland(html) : undefined;
+    const text = htmlComposeBodyToPlainText(html, signatureIdentity, {
+      separator, imageAlt: imageAltText, quoteHeader: island?.header ?? quoteHeader,
+    });
+    const at = island ? text.indexOf(island.header) : -1;
+    setConvertedQuote(island && at >= 0 ? { ...island, text: text.slice(at) } : undefined);
+    setBody(text);
     setPlainTextMode(true);
     // Keyed on the signature fields, not the identity object (see the
     // signature effects above for the same rationale).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plainTextMode, body, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, signatureSeparatorEnabled, imageAltText]);
+  }, [plainTextMode, body, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, signatureSeparatorEnabled, imageAltText, mode, signaturePosition, quoteHeaderLine, convertedQuote]);
 
   // Move a chip from one recipient field to another. `toIndex`, when given,
   // inserts at that position in the destination (drag-and-drop reordering,
