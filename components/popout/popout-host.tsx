@@ -13,6 +13,7 @@ import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compo
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } from "@/lib/popout/discarded-undo";
 import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
+import { holdPopoutReply, cancelPopoutReply } from "@/lib/outgoing/popout-reply";
 import { takeOverMoved } from "@/lib/popout/moved-undo";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { commitReturnedComposer, dropReturnedComposer, offerReturnedComposer } from "@/lib/popout/return-to-main";
@@ -151,6 +152,7 @@ export function PopoutHost() {
       // minutes in the desktop app.
       const holdClient = useAuthStore.getState().client;
       if (notice.releasesAt && notice.heldSubmissionId && holdClient) {
+        holdPopoutReply(notice, holdClient);
         useEmailStore.getState().noteUndoHold(holdClient, notice.heldSubmissionId, notice.releasesAt);
       } else if (notice.releasesAt) refreshScheduledAfter(notice.releasesAt);
       if (notice.filingError) toast.warning(translate("email_composer.send_filing_warning"));
@@ -298,6 +300,7 @@ export function PopoutHost() {
           if (!closing) channel?.post({ type: "main-pong", windowId, accountIds: shareableSessions().map((session) => session.accountId) });
           break;
         case "mail-changed":
+          cancelPopoutReply(message);
           refreshList();
           break;
       }

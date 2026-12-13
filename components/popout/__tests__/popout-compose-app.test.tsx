@@ -754,6 +754,26 @@ describe('a send held for undo', () => {
       act(() => props.onClose());
     }
 
+    it('hands the original and its keyword to the main window before the pop-out can close', async () => {
+      const main = openPopoutChannel(message => {
+        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId });
+      });
+      try {
+        await replyFromWindow(30);
+        const sent = heard.find(message => message.type === 'sent');
+        expect(sent?.notice).toMatchObject({
+          heldSubmissionId: 'sub1', releasesAt: sendAt, sourceEmailId: 'orig-1', keyword: '$answered',
+        });
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+        await waitFor(() => expect(heard).toContainEqual(expect.objectContaining({
+          type: 'mail-changed', cancelledSubmissionId: 'sub1', accountId: 'alice',
+        })));
+      } finally {
+        main?.close();
+      }
+    });
+
     it('flags the original as answered only once the undo time is over', async () => {
       await replyFromWindow(1.2);
       expect(markEmailKeyword).not.toHaveBeenCalled();
