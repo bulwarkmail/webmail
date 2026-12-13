@@ -9,7 +9,7 @@ import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/c
 import { addToWall, compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { participantFieldsToSave } from "@/lib/calendar-participants";
-import { changesWhen, type EditorAttendee } from "@/lib/recurrence-scope-edit";
+import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
 import { generateUUID } from "@/lib/utils";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";

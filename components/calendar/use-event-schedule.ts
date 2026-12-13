@@ -8,7 +8,7 @@ import { zoneWallToDisplay } from "@/lib/event-time-zone";
 import type { ParticipantStatus } from "./participant-input";
 import { useAttendeeAvailability } from "./participant-availability";
 import { useSchedulingAvailable } from "./scheduling-assistant";
-import type { EditorAttendee } from "@/lib/recurrence-scope-edit";
+import type { EditorAttendee } from "@/lib/recurrence-series-changes";
 import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 import { findOverlappingEvents } from "@/lib/calendar-overlaps";
 import { calendarHooks } from "@/lib/plugin-hooks";

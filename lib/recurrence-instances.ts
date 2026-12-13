@@ -56,7 +56,7 @@ export const RECURRENCE_BASE_PROPERTIES = [
  * be modified on a single occurrence."). They describe the stored event, not
  * one of its instances.
  */
-export const OCCURRENCE_REJECTED_KEYS = [
+const OCCURRENCE_REJECTED_KEYS = [
   'baseEventId',
   'calendarIds',
   'isDraft',
@@ -75,7 +75,7 @@ export const OCCURRENCE_REJECTED_KEYS = [
  * id unless they equal the base event's value; 0.16.20 to 0.16.23 drop them
  * there (jmap/src/calendar_event/validate.rs, is_series_property).
  */
-export const SERIES_KEYS = [
+const SERIES_KEYS = [
   '@type',
   'method',
   'organizerCalendarAddress',
@@ -93,7 +93,7 @@ export const SERIES_KEYS = [
 ] as const;
 
 /** Per-event metadata (validate.rs, is_event_metadata): never part of one occurrence. */
-export const EVENT_METADATA_KEYS = ['id', ...OCCURRENCE_REJECTED_KEYS] as const;
+const EVENT_METADATA_KEYS = ['id', ...OCCURRENCE_REJECTED_KEYS] as const;
 
 type EventIdentity = Pick<CalendarEvent, 'id'> & Partial<Pick<CalendarEvent, 'originalId' | 'baseEventId'>>;
 
@@ -278,7 +278,7 @@ export function stableJson(value: unknown): string {
  * without a participation status, which would otherwise show the organizer as
  * not having answered their own meeting.
  */
-export function mergeOverrideParticipants(
+function mergeOverrideParticipants(
   series: CalendarEvent['participants'],
   override: CalendarEvent['participants'],
 ): CalendarEvent['participants'] {

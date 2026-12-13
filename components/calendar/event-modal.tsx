@@ -9,7 +9,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
 import { getEventColor } from "./event-card";
 import { AnswerBars } from "./answer-bars";
-import type { EventEditorState } from "@/lib/recurrence-scope-edit";
+import type { EventEditorState } from "@/lib/recurrence-series-changes";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";

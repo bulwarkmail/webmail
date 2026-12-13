@@ -6,7 +6,8 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { toast, useToastStore } from "@/stores/toast-store";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/lib/recurrence-instances";
-import { deleteOccurrence, movedEvent, saveOccurrenceEdit, whenAfterMove, type EventEditorState } from "@/lib/recurrence-scope-edit";
+import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
+import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
@@ -305,52 +306,30 @@ export function useCalendarMutations(
       }
       return;
     }
-    const { type, event, sendScheduling, fromEditor } = pendingScopeAction;
-    const updates = type === "edit" ? pendingScopeAction.updates : undefined;
-    const editor = type === "edit" ? pendingScopeAction.editor : undefined;
+    const action = pendingScopeAction;
+    const { type, event, sendScheduling, fromEditor } = action;
     setPendingScopeAction(null);
-    // The editor the question came from closes once the change went through.
-    const closeEditor = () => {
-      if (!fromEditor) return;
-      setShowEventModal(false);
-      setEditEvent(null);
-    };
-
-    // false when a plugin stopped the change (it says why): no "updated".
-    let done = true;
     try {
-      if (type === "edit" && updates) {
-        const saved = await saveOccurrenceEdit(scope, {
-          event,
-          updates,
-          editor,
-          sendScheduling,
-          userEmails: userEmailsFor(event),
-          resolveName: resolveContactName,
-        }, { client, updateEvent, createEvent, findMasterEvent });
-        done = saved !== "stopped";
-        if (!saved) {
-          toast.error(t("notifications.event_error"));
-          return;
-        }
-        if (!done) return;
-        closeEditor();
-        toast.success(t("notifications.event_updated"));
-      } else {
-        const deleted = await deleteOccurrence(scope, {
-          event,
-          sendScheduling,
-          userEmails: userEmailsFor(event),
-        }, { client, updateEvent, deleteEvent, findMasterEvent });
-        done = deleted !== "stopped";
-        if (!deleted) {
-          toast.error(t("notifications.event_error"));
-          return;
-        }
-        if (!done) return;
-        closeEditor();
-        toast.success(t("notifications.event_deleted"));
+      const userEmails = userEmailsFor(event);
+      const result = action.type === "edit"
+        ? await saveOccurrenceEdit(scope, {
+            event, updates: action.updates, editor: action.editor, sendScheduling,
+            userEmails, resolveName: resolveContactName,
+          }, { client, updateEvent, createEvent, findMasterEvent })
+        : await deleteOccurrence(scope, {
+            event, sendScheduling, userEmails,
+          }, { client, updateEvent, deleteEvent, findMasterEvent });
+      if (!result) {
+        toast.error(t("notifications.event_error"));
+        return;
       }
+      // A plugin that stops the change explains why. Keep the editor open.
+      if (result === "stopped") return;
+      if (fromEditor) {
+        setShowEventModal(false);
+        setEditEvent(null);
+      }
+      toast.success(t(type === "edit" ? "notifications.event_updated" : "notifications.event_deleted"));
       try {
         // The series' account only: the calendars shared with the user
         // didn't change (#1857).

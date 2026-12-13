@@ -7,7 +7,7 @@ import { useAccountOwner } from "./answer-bars";
 import { eventOrganizer, getUserParticipantId, getParticipantList, getStatusCounts, type OrganizerOnBehalf, userOrganizes } from "@/lib/calendar-participants";
 import { canUserRsvp, getEventEditability } from "@/lib/calendar-editability";
 import { useAuthStore } from "@/stores/auth-store";
-import type { EditorAttendee } from "@/lib/recurrence-scope-edit";
+import type { EditorAttendee } from "@/lib/recurrence-series-changes";
 import { generateUUID, formatFileSize } from "@/lib/utils";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { eventAttachments } from "@/lib/calendar-attachments";

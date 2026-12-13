@@ -4,7 +4,7 @@ import { EventModal } from '../event-modal';
 import { useSettingsStore } from '@/stores/settings-store';
 import { AUTO_TIME_ZONE, fromDisplayDate } from '@/lib/timezone';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-import type { EventEditorState } from '@/lib/recurrence-scope-edit';
+import type { EventEditorState } from '@/lib/recurrence-series-changes';
 
 // pim-2: an edit kept the event's time but moved it into the user's zone
 // (every save wrote timeZone: <user's zone>), and there was no way to put an

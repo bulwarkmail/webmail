@@ -3,7 +3,7 @@
 import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
-import { addMonths, subMonths, addWeeks, subWeeks, addDays, subDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { addMonths, addWeeks, addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { displayNow } from "@/lib/timezone";
@@ -37,32 +37,19 @@ export function useCalendarNavigation(
 ) {
   // The arrows step from what is on screen, which may have been scrolled
   // away from the selected day.
-  const navigatePrev = useCallback(() => {
+  const navigate = useCallback((step: -1 | 1) => {
     const base = visibleDate ?? selectedDate;
-    let next: Date;
     switch (normalizedViewMode) {
-      case "month": next = subMonths(base, 1); break;
-      case "week": next = subWeeks(base, 1); break;
-      case "day": next = subDays(base, 1); break;
+      case "month": return jumpTo(addMonths(base, step));
+      case "week": return jumpTo(addWeeks(base, step));
+      case "day": return jumpTo(addDays(base, step));
       // A phone's agenda pages by the week of its strip.
-      case "agenda": next = isMobile ? subWeeks(base, 1) : subMonths(base, 1); break;
+      case "agenda": return jumpTo(isMobile ? addWeeks(base, step) : addMonths(base, step));
       case "tasks": return;
     }
-    jumpTo(next);
   }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile]);
-
-  const navigateNext = useCallback(() => {
-    const base = visibleDate ?? selectedDate;
-    let next: Date;
-    switch (normalizedViewMode) {
-      case "month": next = addMonths(base, 1); break;
-      case "week": next = addWeeks(base, 1); break;
-      case "day": next = addDays(base, 1); break;
-      case "agenda": next = isMobile ? addWeeks(base, 1) : addMonths(base, 1); break;
-      case "tasks": return;
-    }
-    jumpTo(next);
-  }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile]);
+  const navigatePrev = useCallback(() => navigate(-1), [navigate]);
+  const navigateNext = useCallback(() => navigate(1), [navigate]);
 
   const goToToday = useCallback(() => {
     jumpTo(displayNow());

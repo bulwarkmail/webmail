@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { PendingEventPreview } from "@/components/calendar/event-modal";
-import type { EventEditorState } from "@/lib/recurrence-scope-edit";
+import type { EventEditorState } from "@/lib/recurrence-series-changes";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { displayNow } from "@/lib/timezone";
 import type { QuickCreateDraft } from "@/components/calendar/quick-create-popover";
