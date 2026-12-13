@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { REPLACEMENT_REREAD_MS } from '../jmap/submission';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
 import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/email-submission';
 import { jmapErrorType } from '../jmap/core/errors';
@@ -758,6 +759,17 @@ describe('overQuota on EmailSubmission/set create', () => {
   describe('a reschedule', () => {
     const reschedule = (client: JMAPClient, delayedUntil: string) =>
       client.rescheduleEmailSubmission('original', 'email-x', 'identity-1', delayedUntil, 'account-1');
+    /** Runs `outcome` with the read-back's wait skipped; resolves with its result or error. */
+    async function withTimers<T>(outcome: Promise<T>): Promise<T | unknown> {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const settled = outcome.catch((e: unknown) => e);
+        await vi.advanceTimersByTimeAsync(REPLACEMENT_REREAD_MS + 1000);
+        return await settled;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
 
     it.each([true, false])('never submits twice after losing a replacement answer (visible %s)', async visible => {
       const server = fakeStalwart({
@@ -801,17 +813,41 @@ describe('overQuota on EmailSubmission/set create', () => {
       });
       server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
 
-      const error = await reschedule(createClient(), new Date(Date.now() + 1000).toISOString()).catch((e: unknown) => e);
+      const error = await withTimers(reschedule(createClient(), new Date(Date.now() + 1000).toISOString()));
 
       expect(error).toBeInstanceOf(RescheduleDroppedError);
       expect((error as RescheduleDroppedError).inDrafts).toBe(true);
       expect(server.destroyedIds()).toEqual(['original']);
+      // Read twice, REPLACEMENT_REREAD_MS apart, before believing "none".
+      expect(server.calls('EmailSubmission/query')).toHaveLength(2);
       // No second create: the read-back is not proof that the first one
       // will never land.
       expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
       expect(server.calls('Email/set')).toContainEqual(expect.objectContaining({
         update: { 'email-x': expect.objectContaining({ mailboxIds: { 'mb-drafts': true }, 'keywords/$draft': true }) },
       }));
+    });
+
+    // A slow server can finish the replacement after the first read-back.
+    it('takes a replacement that shows up on the second read-back', async () => {
+      let queries = 0;
+      const server = fakeStalwart({
+        dropConnection: calls => calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create) ? 'before' : undefined,
+        intercept: ([name]) => {
+          if (name === 'EmailSubmission/query' && ++queries === 2) {
+            server.add({ accountId: 'account-1', id: 'late', emailId: 'email-x', sendAt: utcDate(Date.now() + 1000), queued: true });
+          }
+          return undefined;
+        },
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const result = await withTimers(reschedule(createClient(), new Date(Date.now() + 1000).toISOString()));
+
+      expect(result).toMatchObject({ emailSubmissionId: 'late' });
+      expect(queries).toBe(2);
+      expect(server.calls('Email/set')).toEqual([]);
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
     });
 
     // Refused before it ran, the replacement certainly doesn't exist: the

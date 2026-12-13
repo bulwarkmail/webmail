@@ -45,6 +45,9 @@ async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse>
   }
 }
 
+/** How long a reschedule waits before reading back a lost replacement a second time. */
+export const REPLACEMENT_REREAD_MS = 5000;
+
 /** A replacement submission whose answer was lost, and that the server shows no trace of. */
 class ReplacementAbsentError extends Error {
   constructor() {
@@ -1712,8 +1715,15 @@ export class SubmissionSteps {
       if (matches.length !== 1) throw new SendUnconfirmedError();
       return { ...matches[0], sendAt: matches[0].sendAt ?? undefined };
     };
-    const lostAnswer = async (): Promise<Created> => {
-      const found = await readReplacement();
+    // `requestFailed`: the connection failed, not just the answer's content.
+    // A slow server may still be working on that request when the first read
+    // arrives, so "none" is believed only when a second read agrees.
+    const lostAnswer = async (requestFailed: boolean): Promise<Created> => {
+      let found = await readReplacement();
+      if (!found && requestFailed) {
+        await new Promise(resolve => setTimeout(resolve, REPLACEMENT_REREAD_MS));
+        found = await readReplacement();
+      }
       if (!found) throw new ReplacementAbsentError();
       return found;
     };
@@ -1747,11 +1757,11 @@ export class SubmissionSteps {
         return undefined;
       };
       let response = await send().catch(answerOrLost);
-      if (!response) return lostAnswer();
+      if (!response) return lostAnswer(true);
       if (resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.notCreated?.replacement?.type === 'overQuota') {
         await this.#makeRoomForSubmission(submissionAccountId);
         response = await send().catch(answerOrLost);
-        if (!response) return lostAnswer();
+        if (!response) return lostAnswer(true);
       }
       const statusReadBack = takeDeliveryStatus(response);
       // Only the submission call counts: the implied Email/set from
@@ -1769,7 +1779,7 @@ export class SubmissionSteps {
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;
-      if (!id) return lostAnswer();
+      if (!id) return lostAnswer(false);
       return { id, sendAt: result?.created?.replacement?.sendAt, deliveryStatus: statusReadBack.deliveryStatus };
     };
 
