@@ -1,5 +1,6 @@
 "use client";
 
+import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ import {
 import { format, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
-import { parseDuration, getEventColor } from "./event-card";
+import { getEventColor } from "./event-card";
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { eventZonedTimes, zonedTimesText } from "@/lib/event-time-zone";
 import { buildRecurrenceSummary } from "./recurrence-editor";
@@ -272,7 +273,7 @@ export function EventDetailPopover({
 
   const color = paint(getEventColor(event, calendar));
   const startDate = getEventStartDate(event);
-  const durationMinutes = parseDuration(event.duration);
+  const durationMinutes = eventMinutes(event.duration);
   const endDate = getEventEndDate(event);
   const displayEndDate = getEventDisplayEndDate(event);
   const isMultiDay = !isSameDay(startDate, displayEndDate);

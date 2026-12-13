@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTimedDuration } from "@/lib/calendar-duration";
 import { hoverOpens } from "@/lib/open-on-hover";
 import { flagFormat, readStored, usePersistedState, writeStored, type StoredFormat } from "@/hooks/use-persisted-state";
 import { copyWithToast } from "@/lib/clipboard";
@@ -1655,9 +1656,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       return;
     }
     const minutes = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    const duration = `PT${hours > 0 ? `${hours}H` : ""}${rest > 0 ? `${rest}M` : ""}`;
+    const duration = formatTimedDuration(minutes);
     setQuickDraft(null);
     // Grid dates are wall-clock times in the user's zone (#755), the same
     // as the full editor's fields, so they are labelled with that zone.

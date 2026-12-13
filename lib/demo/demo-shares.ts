@@ -4,7 +4,7 @@ import type { AnyRights, ShareKind } from '@/lib/jmap/share-rights';
 import { createDemoPrincipals } from './fixtures/directory';
 import { createDemoBusyBlocks } from './fixtures/availability';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { DemoDomain } from './demo-domain';
 
 export class DemoShares extends DemoDomain {

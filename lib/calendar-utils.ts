@@ -1,7 +1,8 @@
 import { addDays, differenceInCalendarDays, isSameDay, parseISO, startOfDay, subMilliseconds } from "date-fns";
-import { parseDuration } from "@/lib/calendar-event-normalization";
+import { parseDurationSeconds } from "@/lib/calendar-duration";
+import { endInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { fromWallClock, isValidTimeZone, parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
+import { parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
 
 export interface CalendarWeekSegment {
   event: CalendarEvent;
@@ -32,20 +33,9 @@ export interface TimedEventLayout {
 export function getEventStartDate(
   event: Pick<CalendarEvent, 'start' | 'utcStart' | 'showWithoutTime'> & Partial<Pick<CalendarEvent, 'timeZone'>>,
 ): Date {
-  // Prefer utcStart for timed events but fall back to start if utcStart is
-  // missing or unparseable - a malformed utcStart used to surface as an
-  // Invalid Date that crashed downstream format() calls (#316).
-  if (!event.showWithoutTime && event.utcStart) {
-    const utc = parseISO(event.utcStart);
-    if (!isNaN(utc.getTime())) return toDisplayDate(utc);
-  }
-  // CalendarEvent/parse (.ics import, invitations) returns no utcStart: read
-  // `start` as the wall clock in the event's own zone, not the user's (#1252).
-  if (!event.showWithoutTime && event.timeZone && isValidTimeZone(event.timeZone)) {
-    const wall = event.start ? parseLocalDateTime(event.start) : null;
-    if (wall) return toDisplayDate(fromWallClock(wall, event.timeZone));
-  }
-  return parseISO(event.start);
+  // Ignore malformed UTC fields (#316) and leave floating times alone.
+  const instant = eventStartInstant(event);
+  return instant ? toDisplayDate(instant) : parseISO(event.start);
 }
 
 /**
@@ -98,9 +88,17 @@ export function getEventEndDate(event: CalendarEvent): Date {
     if (!isNaN(utc.getTime())) return toDisplayDate(utc);
   }
 
-  const start = getEventStartDate(event);
-  if (!event.duration) return start;
-  return new Date(start.getTime() + parseDuration(event.duration) * 60000);
+  if (!event.duration) return getEventStartDate(event);
+  const instant = eventStartInstant(event);
+  if (instant) return toDisplayDate(endInstant(instant, event.duration, event.timeZone));
+  // Floating and all-day dates advance on the wall clock even when the
+  // device's time zone crosses a DST boundary.
+  const wall = event.start && parseLocalDateTime(event.start);
+  if (wall) {
+    const seconds = parseDurationSeconds(event.duration) ?? 0;
+    return parseISO(formatLocalDateTime(shiftWallClock(wall, 0, seconds)));
+  }
+  return endInstant(getEventStartDate(event), event.duration);
 }
 
 export function getEventDisplayEndDate(event: CalendarEvent): Date {
@@ -161,8 +159,8 @@ export function isTimedEventFullDayOnDate(event: CalendarEvent, day: Date): bool
 
 export function normalizeAllDayDuration(duration: string | undefined): string | undefined {
   if (!duration) return undefined;
-  const totalMinutes = parseDuration(duration);
-  const totalDays = Math.max(1, Math.ceil(totalMinutes / (24 * 60)));
+  const totalSeconds = parseDurationSeconds(duration) ?? 0;
+  const totalDays = Math.max(1, Math.ceil(totalSeconds / 86400));
   return `P${totalDays}D`;
 }
 

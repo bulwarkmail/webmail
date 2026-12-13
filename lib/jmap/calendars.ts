@@ -11,7 +11,8 @@ import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, 
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
-import { normalizeCalendarEventLike, parseDurationSeconds } from "@/lib/calendar-event-normalization";
+import { normalizeCalendarEventLike } from "@/lib/calendar-event-normalization";
+import { parseDurationSeconds } from "@/lib/calendar-duration";
 import { SYNTHETIC_ID_PROBE, RECURRENCE_BASE_PROPERTIES, hydrateRecurrenceInstances, isServerRecurrenceInstance } from "@/lib/recurrence-instances";
 import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-component-detection";
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";

@@ -1,8 +1,10 @@
 import type { Email, Attachment, CalendarEvent, CalendarParticipant, EmailBodyPart } from '@/lib/jmap/types';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 import { authenticationResultsUsable, hasAlignedAuthenticationPass, isImportedMessage } from '@/lib/email-headers';
-import { fromWallClock, getTimeZoneOffsetMs, isValidTimeZone, parseLocalDateTime, type WallClock } from '@/lib/timezone';
+import { getTimeZoneOffsetMs, isValidTimeZone, parseLocalDateTime } from '@/lib/timezone';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
+import { parseDurationParts } from './calendar-duration';
+import { endInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from './calendar-event-time';
 
 export type InvitationMethod =
   | 'publish'
@@ -616,35 +618,6 @@ export function formatEventSummary(event: Partial<CalendarEvent>): EventSummary 
 
 const HAS_UTC_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
-/** Wall-clock arithmetic on plain fields, independent of any zone. */
-function shiftWallClock(w: WallClock, days: number, seconds: number): WallClock {
-  const d = new Date(0);
-  d.setUTCFullYear(w.year, w.month - 1, w.day + days);
-  d.setUTCHours(w.hour, w.minute, w.second + seconds, 0);
-  return {
-    year: d.getUTCFullYear(),
-    month: d.getUTCMonth() + 1,
-    day: d.getUTCDate(),
-    hour: d.getUTCHours(),
-    minute: d.getUTCMinutes(),
-    second: d.getUTCSeconds(),
-  };
-}
-
-function formatLocalDateTime(w: WallClock): string {
-  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
-  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}:${pad(w.second)}`;
-}
-
-/** Days (nominal) and seconds (exact) of an ISO 8601 / JSCalendar duration. */
-function parseDurationParts(duration: string): { days: number; seconds: number } | null {
-  const match = duration.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
-  if (!match) return null;
-  return {
-    days: Number(match[1] || 0) * 7 + Number(match[2] || 0),
-    seconds: Number(match[3] || 0) * 3600 + Number(match[4] || 0) * 60 + Number(match[5] || 0),
-  };
-}
 
 function isValidInstant(value: string | null | undefined): value is string {
   return typeof value === 'string' && HAS_UTC_OFFSET.test(value) && !Number.isNaN(new Date(value).getTime());
@@ -680,39 +653,17 @@ function resolveSummaryTimes(
     return { start: formatLocalDateTime(localStart), end, isFloating: false };
   }
 
-  const addExact = (instant: Date, days: number, seconds: number) =>
-    new Date(instant.getTime() + (days * 86400 + seconds) * 1000).toISOString();
-
-  if (isValidInstant(event.utcStart)) {
+  const start = isValidInstant(event.utcStart) ? event.utcStart
+    : isValidInstant(event.start) ? new Date(event.start).toISOString()
+    : eventStartInstant(event)?.toISOString();
+  if (start) {
     const end = isValidInstant(event.utcEnd)
       ? event.utcEnd
-      : duration ? addExact(new Date(event.utcStart), duration.days, duration.seconds) : null;
-    return { start: event.utcStart, end, isFloating: false };
-  }
-
-  if (isValidInstant(event.start)) {
-    const end = isValidInstant(event.utcEnd)
-      ? event.utcEnd
-      : duration ? addExact(new Date(event.start), duration.days, duration.seconds) : null;
-    return { start: new Date(event.start).toISOString(), end, isFloating: false };
+      : duration ? endInstant(new Date(start), event.duration, event.timeZone).toISOString() : null;
+    return { start, end, isFloating: false };
   }
 
   if (!localStart) return { start: event.start || null, end: null, isFloating: false };
-
-  if (event.timeZone && isValidTimeZone(event.timeZone)) {
-    const timeZone = event.timeZone;
-    const startInstant = fromWallClock(localStart, timeZone);
-    let end: string | null = null;
-    if (isValidInstant(event.utcEnd)) {
-      end = event.utcEnd;
-    } else if (duration) {
-      // Days are nominal (same wall clock N days later in the event's zone),
-      // hours/minutes/seconds are exact.
-      const dayShifted = fromWallClock(shiftWallClock(localStart, duration.days, 0), timeZone);
-      end = addExact(dayShifted, 0, duration.seconds);
-    }
-    return { start: startInstant.toISOString(), end, isFloating: false };
-  }
 
   // Floating time (no zone, or one we can't resolve): same wall clock everywhere.
   const end = duration

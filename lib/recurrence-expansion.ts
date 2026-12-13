@@ -15,7 +15,7 @@
 
 import { parseISO, format, addDays, addWeeks, addMonths, addYears, differenceInCalendarDays } from 'date-fns';
 import type { CalendarEvent, CalendarRecurrenceRule, CalendarNDay } from '@/lib/jmap/types';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { applyOverridePatch, isServerRecurrenceInstance } from '@/lib/recurrence-instances';
 
 const DAY_INDEX: Record<string, number> = { su: 0, mo: 1, tu: 2, we: 3, th: 4, fr: 5, sa: 6 };

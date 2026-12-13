@@ -1,5 +1,6 @@
 "use client";
 
+import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useId } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations, useLocale } from "next-intl";
@@ -20,7 +21,7 @@ import type { CalendarEvent, Calendar, CalendarLink, CalendarParticipant, Calend
 import { AlertListEditor, AlertSummary, formatEventAlertsLabel } from "./alert-list-editor";
 import { alertRowToOffset, describeAlert, getCalendarDefaultAlerts, newAlertRow, withOwnAlertIds, type AlertAction, type AlertRow as EditableAlertRow, type AlertUnit } from "@/lib/calendar-alerts";
 import { RecurrenceEditor, buildRecurrenceSummary, isSimpleRecurrenceRule } from "./recurrence-editor";
-import { parseDuration, getEventColor, sanitizeColor } from "./event-card";
+import { getEventColor, sanitizeColor } from "./event-card";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { buildAllDayDuration, getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { displayNow, fromDisplayDate, fromWallClock, getEffectiveTimeZone, parseLocalDateTime, toZonedDisplayDate } from "@/lib/timezone";
@@ -1427,7 +1428,7 @@ export function EventModal({
   // like the card's.
   if ((mode === "view" || rsvpMode) && event) {
     const startD = getEventStartDate(event);
-    const durMin = parseDuration(event.duration);
+    const durMin = eventMinutes(event.duration);
     const endD = getEventEndDate(event);
     const locationName = primaryLocationName(event) ?? null;
     // Invitations (Teams above all) leave virtualLocations empty and bury the

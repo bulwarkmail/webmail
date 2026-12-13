@@ -9,7 +9,7 @@ import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import {
   getParticipantList,
   hasAnsweredAttendees,

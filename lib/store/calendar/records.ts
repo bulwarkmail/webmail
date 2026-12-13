@@ -2,7 +2,7 @@
 
 import { parseISO } from 'date-fns';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 import { wallClockFieldsAsUtc, zonedWallTimeToUtc } from '@/lib/recurrence-expansion';
 import type { StoreSession } from '../engine/transport';

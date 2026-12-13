@@ -1,10 +1,10 @@
 "use client";
 
+import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useCallback, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent, Calendar } from "@/lib/jmap/types";
-import { parseDuration } from "@/lib/calendar-event-normalization";
 import { format } from "date-fns";
 import { ChevronDown, ChevronUp, MapPin, Users } from "@/components/icons";
 import { primaryLocationName } from "@/lib/event-links";
@@ -186,7 +186,7 @@ export function EventCard({ event, calendar, variant, onClick, onMouseEnter, onM
   const visibleCalendarName = showColorNames && calendarName ? calendarName : null;
   // Where it is, on the tile too (#1686): the first location's name.
   const locationName = primaryLocationName(event);
-  const durationMinutes = parseDuration(event.duration);
+  const durationMinutes = eventMinutes(event.duration);
   const endTime = getEventEndDate(event);
   const safeFormat = (d: Date, fmt: string) => {
     if (isNaN(d.getTime())) return "--:--";
@@ -563,4 +563,4 @@ export function EventCard({ event, calendar, variant, onClick, onMouseEnter, onM
   );
 }
 
-export { parseDuration, getEventColor, sanitizeColor };
+export { getEventColor, sanitizeColor };

@@ -7,7 +7,7 @@ import type {
   Calendar,
   CalendarTask,
 } from '@/lib/jmap/types';
-import { parseDuration } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 
 export interface PendingAlert {
   eventId: string;
@@ -19,21 +19,10 @@ export interface PendingAlert {
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 
-const DURATION_RE = /^(-?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
-
 export function parseAlertOffset(offset: string): number | null {
-  const match = DURATION_RE.exec(offset);
-  if (!match) return null;
-
-  const negative = match[1] === '-';
-  const weeks = parseInt(match[2] || '0', 10);
-  const days = parseInt(match[3] || '0', 10);
-  const hours = parseInt(match[4] || '0', 10);
-  const minutes = parseInt(match[5] || '0', 10);
-  const seconds = parseInt(match[6] || '0', 10);
-
-  const ms = ((weeks * 7 * 24 * 60 * 60) + (days * 24 * 60 * 60) + (hours * 60 * 60) + (minutes * 60) + seconds) * 1000;
-  return negative ? -ms : ms;
+  const negative = offset.startsWith('-');
+  const seconds = parseDurationSeconds(negative ? offset.slice(1) : offset);
+  return seconds === null ? null : seconds * (negative ? -1000 : 1000);
 }
 
 export function computeFireTime(
@@ -48,21 +37,14 @@ export function computeFireTime(
   const offsetMs = parseAlertOffset(trigger.offset);
   if (offsetMs === null) return null;
 
-  let baseTime: number;
+  const start = event.utcStart ? new Date(event.utcStart) : parseISO(event.start);
+  let baseTime = start.getTime();
   if (trigger.relativeTo === 'end') {
-    if (event.utcEnd) {
-      baseTime = new Date(event.utcEnd).getTime();
-    } else {
-      // Compute end from start + duration
-      const startMs = parseISO(event.start).getTime();
-      if (Number.isNaN(startMs)) return null;
-      const durationMin = parseDuration(event.duration);
-      baseTime = startMs + durationMin * 60000;
-    }
-  } else {
-    baseTime = event.utcStart
-      ? new Date(event.utcStart).getTime()
-      : parseISO(event.start).getTime();
+    // The desktop reminder worker has no settings store. Prefer the server's
+    // resolved end and use elapsed time when only a duration is available.
+    baseTime = event.utcEnd
+      ? new Date(event.utcEnd).getTime()
+      : baseTime + (parseDurationSeconds(event.duration) ?? 0) * 1000;
   }
 
   if (Number.isNaN(baseTime)) return null;
