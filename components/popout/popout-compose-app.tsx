@@ -66,6 +66,9 @@ const RESCUE_ANSWER_MS = 2000;
 /** What the plugins are told when the hold runs out gets this long before the window goes. */
 const RELEASE_WAIT_MS = 1000;
 
+/** How long a window without a main window stays open for the answered flag it writes as it goes. */
+const FLAG_WRITE_WAIT_MS = 2000;
+
 type HeldSend = NonNullable<PopoutSentNotice["pendingUndoSend"]>;
 
 /** A draft to open again in this window, after Undo brought the message back to Drafts. */
@@ -482,9 +485,15 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     const settle = heldSettleRef.current;
     heldSettleRef.current = null;
     announceMailChanged(useAuthStore.getState().activeAccountId);
-    closePopoutWindow();
-    // Only a standalone window has no main window to finish this write.
-    void settle?.();
+    if (!settle) {
+      closePopoutWindow();
+      return;
+    }
+    // Only a standalone window has no main window to finish this write, and
+    // closing stops it: the window goes once it is written, or after a while
+    // when the server doesn't answer.
+    const limit = new Promise((resolve) => setTimeout(resolve, FLAG_WRITE_WAIT_MS));
+    void Promise.race([settle().catch(() => {}), limit]).then(closePopoutWindow);
   }, []);
 
   const heldUndone = useCallback((restored: Email | null) => {

@@ -797,6 +797,17 @@ describe('a send held for undo', () => {
       expect(markEmailKeyword).toHaveBeenCalledTimes(1);
     }, 10000);
 
+    // review-composer-2 finding 8: closing stops the write.
+    it('stays open in a standalone window until the keyword write finished', async () => {
+      await replyFromWindow(1.2);
+      let finish!: () => void;
+      markEmailKeyword.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledTimes(1), { timeout: 4000 });
+      expect(closeSelf).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled());
+    }, 10000);
+
     it('flags the original as answered only once the undo time is over', async () => {
       await replyFromWindow(1.2);
       expect(markEmailKeyword).not.toHaveBeenCalled();
