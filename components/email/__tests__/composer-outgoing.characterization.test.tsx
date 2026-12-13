@@ -928,6 +928,19 @@ describe('draft save timing', () => {
     expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ priority: 'normal', unsaved: false }));
   });
 
+  it('hands off the replaced draft id even if the host unmounts immediately on save', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState}
+      ownWindow={{ onDraftSaved: () => view.unmount() }} />);
+    change('Edited');
+    await tick(2000);
+    expect(save).toHaveBeenCalledOnce();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      subject: 'Edited', draftId: 'draft-new', draftLocalAccountId: 'acct-A', unsaved: false,
+    }));
+  });
+
   it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
     const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
     const onSaveState = vi.fn();

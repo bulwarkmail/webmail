@@ -41,7 +41,6 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
   const [draftAccountId, setDraftAccountId] = useState<string | undefined>(initialData?.draftAccountId);
   const draftAccountIdRef = useRef<string | undefined>(initialData?.draftAccountId);
   // The login draftId was saved through (see ComposerDraftData); kept in step with it.
-  const [draftLocalAccountId, setDraftLocalAccountId] = useState<string | undefined>(initialData?.draftLocalAccountId);
   const draftLocalAccountIdRef = useRef<string | undefined>(initialData?.draftLocalAccountId);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   // The last save stayed on this device: the server wasn't there.
@@ -67,7 +66,7 @@ export function useDraftVersion(initialData: ComposerDraftData | null | undefine
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
     inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef, isSendingRef,
     saveCloseAttemptRef, draftId, setDraftId, draftAccountId, setDraftAccountId,
-    draftLocalAccountId, setDraftLocalAccountId, saveStatus, setSaveStatus, savedOnDevice,
+    saveStatus, setSaveStatus, savedOnDevice,
     setSavedOnDevice,
   };
 }
@@ -241,7 +240,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   const {
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, lastSavedDataRef,
     inflightSaveRef, saveFailedRef, saveDraftRef, lastDraftIdRef, rescueRequestRef,
-    saveCloseAttemptRef, setDraftId, setDraftAccountId, setDraftLocalAccountId, setSaveStatus,
+    saveCloseAttemptRef, setDraftId, setDraftAccountId, setSaveStatus,
     setSavedOnDevice,
   } = version;
   const {
@@ -586,7 +585,6 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       noteOpenDraft(effectiveSessionKey, { draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
       setDraftId(savedDraftId);
       setDraftAccountId(draftAccountId);
-      setDraftLocalAccountId(savingLogin);
       lastSavedDataRef.current = currentData;
       savedVersionRef.current = versionAtStart;
 

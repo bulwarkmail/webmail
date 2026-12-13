@@ -959,7 +959,7 @@ export function EmailComposer({
   const {
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
     saveDraftRef, lastDraftIdRef, isSendingRef, saveCloseAttemptRef, draftId, setDraftId,
-    draftAccountId, setDraftAccountId, draftLocalAccountId, setDraftLocalAccountId, saveStatus,
+    draftAccountId, setDraftAccountId, saveStatus,
     setSaveStatus, savedOnDevice,
   } = draftVersion;
   // Where the original message's parts live: the login that holds it and,
@@ -1722,16 +1722,14 @@ export function EmailComposer({
     if (field === 'cc') setShowCc(true);
   }, [setTo, setCc, setShowCc]);
 
-  const snapshotAttachments = (list = attachments) => draftAttachmentRefs(list);
-
   // Keep a ref to current state for the unmount save
-  const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds });
-  stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds };
+  const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode });
+  stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode };
 
   // An empty snapshot: what the unmount save finds once the message was sent,
   // discarded or saved and closed.
   const clearStateSnapshot = () => {
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', plainTextMode };
   };
 
   // Track initial values for dirty detection (captured once on first render)
@@ -1881,8 +1879,11 @@ export function EmailComposer({
   const snapshotStateRef = useRef<() => ComposerDraftData>(() => { throw new Error('Not mounted'); });
   snapshotStateRef.current = () => ({
     ...stateRef.current,
-    attachments: snapshotAttachments(attachmentsRef.current),
+    attachments: draftAttachmentRefs(attachmentsRef.current),
+    // A replacement may have finished before React rendered its new id.
+    draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
+    draftLocalAccountId: draftLocalAccountIdRef.current,
     mode,
     replyTo,
     priority: priorityRef.current,
@@ -3141,7 +3142,6 @@ export function EmailComposer({
     draftLocalAccountIdRef.current = undefined;
     setDraftId(null);
     setDraftAccountId(undefined);
-    setDraftLocalAccountId(undefined);
     setSubAddressTag("");
     setValidationErrors({});
     setShowScheduleDialog(false);
@@ -3305,13 +3305,7 @@ export function EmailComposer({
     // Read when the close is reported: the host tears the composer down
     // while onSend is still running. Reset below if the send fails.
     sentRef.current = true;
-    const handedToHost = {
-      ...snapshotStateRef.current(),
-      // The save before the send may have moved the draft to a new id.
-      draftId: draftIdRef.current,
-      draftAccountId: draftAccountIdRef.current,
-      draftLocalAccountId: draftLocalAccountIdRef.current,
-    };
+    const handedToHost = snapshotStateRef.current();
     remember(handedToHost);
     // A second check may have asked again: the Undo time starts now.
     const effectiveDelayedUntil = sendDelayTime();
