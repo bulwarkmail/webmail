@@ -1776,7 +1776,17 @@ export function EmailComposer({
   // Remember an explicit choice even if the user later switches back to
   // the opening identity after saving with another one.
   const senderEditedRef = useRef(false);
+  // The sender as the user found it, taken at their first change of it.
+  // Picking it again before anything was saved leaves nothing to save.
+  const senderKey = JSON.stringify([
+    currentIdentity?.id ?? null, fromOverrideEnabled,
+    fromOverrideEnabled ? fromOverrideEmail : '', fromOverrideEnabled ? fromOverrideName : '', subAddressTag,
+  ]);
+  const senderKeyRef = useRef(senderKey);
+  senderKeyRef.current = senderKey;
+  const openingSenderRef = useRef<string | null>(null);
   const markSenderEdited = useCallback(() => {
+    if (!senderEditedRef.current) openingSenderRef.current = senderKeyRef.current;
     senderEditedRef.current = true;
     changeVersionRef.current += 1;
     markEdited();
@@ -1796,7 +1806,7 @@ export function EmailComposer({
   if (classification.choice !== initialLabelChoiceRef.current) isDirtyRef.current = true;
   const initialTagsRef = useRef(selectedTagIds);
   if (selectedTagIds !== initialTagsRef.current) isDirtyRef.current = true;
-  if (senderEditedRef.current || attachmentRenamedRef.current) isDirtyRef.current = true;
+  if ((senderEditedRef.current && senderKey !== openingSenderRef.current) || attachmentRenamedRef.current) isDirtyRef.current = true;
   // After a replacement starts, even the opening values can be a new edit.
   // Compare with the last saved content in saveDraftOnce from then on.
   if (draftVersion.lastSavedDataRef.current || draftVersion.inflightSaveRef.current) isDirtyRef.current = true;

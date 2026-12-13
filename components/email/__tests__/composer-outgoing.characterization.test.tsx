@@ -843,6 +843,16 @@ describe('draft save timing', () => {
     }));
   });
 
+  // review-composer-3 finding 8.
+  it('writes nothing when the opening identity is picked again before the first save', async () => {
+    const save = unsignedDraft();
+    render(<EmailComposer initialData={reopened} />);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: ME.id } });
+    await tick(20_000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   // review-composer-3 finding 7.
   it('saves a custom sender turned on again right before closing', async () => {
     const save = unsignedDraft();
