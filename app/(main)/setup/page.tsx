@@ -1739,8 +1739,8 @@ function rowsToCanonical(rows: JmapServerRow[]) {
       const url = r.url.trim();
       if (!id || !url) return null;
       const domains = r.domains
-        .split(',')
-        .map((d) => d.trim())
+        .split(/[,\s]+/)
+        .map((d) => d.trim().toLowerCase())
         .filter(Boolean);
       return {
         id,
