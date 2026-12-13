@@ -1,21 +1,17 @@
 "use client";
 
-import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
+import { EventDateTime } from "./event-date-time";
 import type { useTranslations } from "next-intl";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Users, Clock, MapPin, Video, Repeat, Bell, AlignLeft, Lock } from "@/components/icons";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { ParticipantStatusBadge } from "./rsvp-buttons";
-import { format, isSameDay } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import { buildRecurrenceSummary } from "./recurrence-editor";
-import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { eventZonedTimes, zonedTimesText } from "@/lib/event-time-zone";
 import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
-import { formatDurationDisplay } from "./event-detail-popover";
 import { EventAttachmentsRow } from "./event-attachments";
 import type { EventForm } from "@/components/calendar/event-modal";
 
@@ -26,14 +22,11 @@ function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTransl
 
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;
-  const { t, noThirdParty, tEvent, locale, timeDisplayFmt, formatEventDate, formatDateRangeLabel } = form.display;
+  const { t, noThirdParty, locale } = form.display;
   const { rsvpMode, resolveContactName, organizerInfo } = form.permissions;
   const { eventDescription } = form.when;
   const { attachments, downloadAttachment } = form.files;
   const { eventDetailProps } = form.plugins;
-  const startD = getEventStartDate(event);
-  const durMin = eventMinutes(event.duration);
-  const endD = getEventEndDate(event);
   const locationName = primaryLocationName(event) ?? null;
   // Invitations (Teams above all) leave virtualLocations empty and bury the
   // join URL in the description; it counts as the meeting link anyway.
@@ -45,9 +38,6 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
   const viewParticipants = getParticipantList(event, { resolveName: resolveContactName });
   const recurrenceLabel = getRecurrenceLabel(event, t, locale);
   const alertLabel = formatEventAlertsLabel(event, calendars, t);
-  // An event on another zone's clock shows its own times too (pim-2).
-  const zoned = eventZonedTimes(event, startD, endD);
-  const zonedText = zoned ? zonedTimesText(zoned, startD, endD, timeDisplayFmt, locale) : null;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -58,72 +48,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
         </p>
         )}
 
-        {/* Date & Time */}
-        <div className="flex items-start gap-2.5">
-          <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-          <div className="text-sm">
-            {(() => {
-              const displayEnd = getEventDisplayEndDate(event);
-              const multiDay = !isSameDay(startD, displayEnd);
-              if (multiDay && event.showWithoutTime) {
-                return (
-                  <>
-                    {/* One range as the language writes it (pim-13). */}
-                    <div className="font-medium text-foreground">
-                      {formatDateRangeLabel(startD, displayEnd, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                    </div>
-                    <div className="text-muted-foreground">{t("events.all_day")}</div>
-                  </>
-                );
-              }
-              if (multiDay) {
-                return (
-                  <>
-                    <div className="font-medium text-foreground">
-                      {formatEventDate(startD)}
-                      <span className="ms-1.5 font-normal text-muted-foreground">
-                        {format(startD, timeDisplayFmt)}
-                      </span>
-                    </div>
-                    <div className="font-medium text-foreground">
-                      {formatEventDate(endD)}
-                      <span className="ms-1.5 font-normal text-muted-foreground">
-                        {format(endD, timeDisplayFmt)}
-                      </span>
-                    </div>
-                    <div className="text-muted-foreground text-xs">
-                      ({formatDurationDisplay(durMin, locale)})
-                    </div>
-                    {zoned && zonedText && (
-                      <div className="text-muted-foreground text-xs" data-testid="event-zone-times">
-                        {tEvent("zone_only", { times: zonedText.times, zone: zoned.zone })}
-                      </div>
-                    )}
-                  </>
-                );
-              }
-              return (
-                <>
-                  <span className="font-medium text-foreground">
-                    {formatEventDate(startD)}
-                  </span>
-                  {event.showWithoutTime ? (
-                    <span className="text-muted-foreground ms-1.5">{t("events.all_day")}</span>
-                  ) : zoned && zonedText ? (
-                    <div className="text-muted-foreground" data-testid="event-zone-times">
-                      {tEvent("zone_times", { times: zonedText.times, zone: zoned.zone, local: zonedText.local })}
-                    </div>
-                  ) : (
-                    <div className="text-muted-foreground">
-                      {format(startD, timeDisplayFmt)} – {format(endD, timeDisplayFmt)}
-                      <span className="ms-1.5 text-xs">({formatDurationDisplay(durMin, locale)})</span>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        </div>
+        <EventDateTime event={event} display={form.display} />
 
         {/* Location */}
         {locationName && (

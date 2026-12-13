@@ -145,6 +145,23 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
       .toBe('zone_times:{"times":"10:00–11:00","zone":"New York","local":"16:00–17:00"}');
   });
 
+  it('keeps the summary time range in start-to-end order in a right-to-left layout', () => {
+    const original = useSettingsStore.getState().timeFormat;
+    useSettingsStore.setState({ timeFormat: '24h' });
+    try {
+      const event = { ...newYork, timeZone: 'Europe/Berlin' } as CalendarEvent;
+      const { container } = render(
+        <div dir="rtl">
+          <EventModal event={event} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />
+        </div>,
+      );
+      expect(container.textContent).toContain('16:00 \u2013 17:00');
+      expect(container.querySelector('bdi[dir="ltr"]')?.textContent).toBe('16:00 \u2013 17:00');
+    } finally {
+      useSettingsStore.setState({ timeFormat: original });
+    }
+  });
+
   it('shows no zone line for an event on the user clock', () => {
     render(<EventModal event={{ ...newYork, timeZone: 'Europe/Paris' } as CalendarEvent} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(screen.queryByTestId('event-zone-times')).toBeNull();
