@@ -41,7 +41,39 @@ const card = {
   source: 'https://example.org/anna.vcf',
 } as unknown as ContactCard;
 
+// A group: MEMBER lines go after its notes and before its media.
+const group = {
+  id: 'g1',
+  addressBookIds: {},
+  uid: 'urn:uuid:9f2a',
+  kind: 'group',
+  name: { full: 'Climbing club' },
+  notes: { n0: { note: 'Tuesdays' } },
+  members: { 'urn:uuid:0b6d': true, 'c7e1': true, gone: false },
+  media: { m0: { kind: 'photo', uri: 'data:image/png;base64,iVBO' } },
+} as unknown as ContactCard;
+
 describe('vCard export', () => {
+  it('writes the members of a group between its notes and its media', () => {
+    expect(generateVCard([group]).split('\r\n')).toMatchInlineSnapshot(`
+      [
+        "BEGIN:VCARD",
+        "VERSION:4.0",
+        "PRODID:-//Bulwark Mail//Bulwark Webmail//EN",
+        "UID:urn:uuid:9f2a",
+        "KIND:group",
+        "N:;;;;",
+        "FN:Climbing club",
+        "NOTE:Tuesdays",
+        "MEMBER:urn:uuid:0b6d",
+        "MEMBER:urn:uuid:c7e1",
+        "PHOTO:data:image/png;base64,iVBO",
+        "END:VCARD",
+        "",
+      ]
+    `);
+  });
+
   it('writes every property in a fixed order', () => {
     expect(generateVCard([card]).split('\r\n')).toMatchInlineSnapshot(`
       [
