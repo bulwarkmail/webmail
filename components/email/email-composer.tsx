@@ -53,9 +53,8 @@ import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-men
 import { RecipientChipInput } from "@/components/email/recipient-chip-input";
 import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
 import type { MessagePriority } from "@/lib/message-priority";
-import { registerComposer } from "@/lib/plugin-sandbox/composer-registry";
-import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
-import { plainOwnRange, readOwnContent, readSelection as readEditorSelection, replaceOwnContent, replaceSelection as replaceEditorSelection, replaceInputText, replaceTextareaRange, textToEditorHtml, type OwnTextOptions } from "@/lib/plugin-sandbox/composer-edit";
+import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
+import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
 import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
 import { cn, formatFileSize, generateUUID } from "@/lib/utils";
@@ -69,7 +68,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { sanitizeSignatureHtmlForDisplay, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
-import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
+import { textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
@@ -182,8 +181,7 @@ import {
   plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
-import { composerContextMode, composerMounted, composerUnmounted, deliverLinkParams } from "@/lib/plugin-composer-hooks";
-import { whenPluginsStarted } from "@/stores/plugin-store";
+import { composerContextMode, composerMounted, composerUnmounted } from "@/lib/plugin-composer-hooks";
 import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-size";
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
@@ -532,8 +530,6 @@ export function normalizePluginAttachment(raw: unknown): { name: string; type: s
   return { name, type, size: Math.floor(r.size), blobId: r.blobId };
 }
 
-/** Longest text a plugin may insert into the message at once. */
-const MAX_PLUGIN_INSERT_LENGTH = 100_000;
 /** How long after the last caret move the selection goes to the plugin frames. */
 const PLUGIN_SELECTION_DELAY_MS = 150;
 const EMPTY_SELECTION = { text: '', empty: true } as const;
@@ -2727,163 +2723,11 @@ export function EmailComposer({
     const timer = setTimeout(() => setPluginDraft(draftSnapshotRef.current()), 2000);
     return () => clearTimeout(timer);
   }, [wantsPluginDraft, toStr, ccStr, bccStr, subject, body, plainTextMode, selectedIdentityId, attachments]);
-  // Plugins write into the message through these (slot props, gated by the
-  // catalogue): plain text at the caret, replacing the selection, so a
-  // rewrite of a selected paragraph is one call and Ctrl+Z takes it back in
-  // the rich editor. Stable, so the slot iframes don't get new props.
-  const pluginInsertText = useCallback((value: unknown) => {
-    if (typeof value !== 'string' || value.length === 0 || value.length > MAX_PLUGIN_INSERT_LENGTH) return false;
-    if (plainTextModeRef.current) {
-      const textarea = bodyRef.current;
-      if (!textarea) return false;
-      insertIntoTextarea(textarea, value);
-      return true;
-    }
-    const editor = editorRef.current;
-    if (!editor) return false;
-    const html = value.split(/\r?\n\r?\n/).map((para) => `<p>${escapeHtml(para).replace(/\r?\n/g, '<br>')}</p>`).join('');
-    editor.chain().focus().insertContent(html).run();
-    return true;
-  }, []);
-  const pluginSelectedText = useCallback(() => {
-    if (plainTextModeRef.current) {
-      const textarea = bodyRef.current;
-      if (!textarea) return '';
-      return textarea.value.slice(textarea.selectionStart ?? 0, textarea.selectionEnd ?? 0);
-    }
-    const editor = editorRef.current;
-    if (!editor) return '';
-    const { from, to } = editor.state.selection;
-    return editor.state.doc.textBetween(from, to, '\n\n');
-  }, []);
-  // Plugins read and change this message through api.composer, with the id
-  // this composer hands out in its action clicks and slot props (see
-  // composer-registry.ts). The rich editor is changed only through its own
-  // transactions, so one Ctrl+Z takes an edit back; the user's own text ends
-  // at the signature and the quote (composer-edit.ts).
-  const pluginEditOptsRef = useRef<OwnTextOptions & { signature: string }>({ signature: '' });
-  pluginEditOptsRef.current = {
-    replyLike: mode === 'reply' || mode === 'replyAll' || mode === 'forward',
-    forwardedSeparator: tQuote('forwarded_separator'),
-    signature: getPlainTextSignature(signatureIdentity),
-  };
-  const pluginAttachRef = useRef(handlePluginAttachmentAdd);
-  pluginAttachRef.current = handlePluginAttachmentAdd;
-  const pluginAttachmentIdsRef = useRef(new WeakMap<ComposerAttachment, string>());
-  // Read live draft data without re-registering the composer on every edit.
-  const pluginData = {
-    readMetadata: () => {
-      const draft = draftSnapshotRef.current();
-      return {
-        subject: draft.subject, to: draft.to, cc: draft.cc, bcc: draft.bcc,
-        accountKey: composerAccountId ?? '', identityId: draft.identityId,
-        pending: attachmentsRef.current.some(att => att.uploading || att.error || !att.blobId),
-        attachments: attachmentsRef.current.flatMap(att => {
-          if (!att.blobId || att.uploading || att.error) return [];
-          const id = pluginAttachmentIdsRef.current.get(att) ?? generateUUID();
-          pluginAttachmentIdsRef.current.set(att, id);
-          return [{ id, name: att.name, type: att.type || 'application/octet-stream', size: att.size }];
-        }),
-      };
-    },
-    readAttachment: async (attachmentId: string) => {
-      const file = attachmentsRef.current.find(att => pluginAttachmentIdsRef.current.get(att) === attachmentId && !att.uploading && !att.error);
-      if (!file?.blobId) throw new Error('attachment_unavailable');
-      let owner = composerClient;
-      if (file.sourceAccountId && file.sourceAccountId !== composerAccountId) owner = useAuthStore.getState().getClientForAccount(file.sourceAccountId) ?? null;
-      if (!owner) throw new Error('attachment_unavailable');
-      const blob = await owner.fetchBlob(file.blobId, file.name, file.type);
-      if (blob.size > MAX_PLUGIN_FETCH_BYTES) throw new Error('composer.readAttachment: attachment exceeds 25 MiB');
-      return { name: file.name, type: file.type || blob.type, size: blob.size, data: await blob.arrayBuffer() };
-    },
-  };
-  const pluginDataRef = useRef(pluginData);
-  pluginDataRef.current = pluginData;
-  useEffect(() => {
-    const plainRange = (value: string) => plainOwnRange(value, pluginEditOptsRef.current);
-    const { id, unregister } = registerComposer({
-      readMetadata: () => pluginDataRef.current.readMetadata(),
-      readAttachment: (attachmentId) => pluginDataRef.current.readAttachment(attachmentId),
-      readBody: () => {
-        if (plainTextModeRef.current) {
-          const value = bodyRef.current?.value ?? '';
-          const { from, to } = plainRange(value);
-          const text = value.slice(from, to);
-          return { text, html: textToEditorHtml(text) };
-        }
-        const editor = editorRef.current;
-        return editor ? readOwnContent(editor, pluginEditOptsRef.current) : { html: '', text: '' };
-      },
-      readSelection: () => {
-        if (plainTextModeRef.current) {
-          const textarea = bodyRef.current;
-          const text = textarea ? textarea.value.slice(textarea.selectionStart ?? 0, textarea.selectionEnd ?? 0) : '';
-          return { text, html: textToEditorHtml(text), empty: text.length === 0 };
-        }
-        const editor = editorRef.current;
-        return editor ? readEditorSelection(editor) : { html: '', text: '', empty: true };
-      },
-      replaceBody: (html, text) => {
-        if (plainTextModeRef.current) {
-          const textarea = bodyRef.current;
-          if (!textarea) return false;
-          const { from, to } = plainRange(textarea.value);
-          return replaceTextareaRange(textarea, from, to, text);
-        }
-        const editor = editorRef.current;
-        return !!editor && replaceOwnContent(editor, html, pluginEditOptsRef.current);
-      },
-      replaceSelection: (html, text, { below }) => {
-        if (plainTextModeRef.current) {
-          const textarea = bodyRef.current;
-          if (!textarea) return false;
-          const start = textarea.selectionStart ?? textarea.value.length;
-          const end = textarea.selectionEnd ?? start;
-          return below
-            ? replaceTextareaRange(textarea, end, end, `\n\n${text}`)
-            : replaceTextareaRange(textarea, start, end, text);
-        }
-        const editor = editorRef.current;
-        return !!editor && replaceEditorSelection(editor, html, { below });
-      },
-      setSubject: (text) => {
-        // Typed into the field, so Ctrl+Z there takes it back; the subject
-        // state follows through the field's input event, and the draft saves
-        // as after typing. The body keeps focus and caret when it had them.
-        const editor = editorRef.current;
-        const editorFocused = !plainTextModeRef.current && !!editor && !editor.isDestroyed && editor.isFocused;
-        const textarea = plainTextModeRef.current ? bodyRef.current : null;
-        const textareaFocused = !!textarea && document.activeElement === textarea;
-        const caret = textarea ? [textarea.selectionStart ?? 0, textarea.selectionEnd ?? 0] as const : null;
-        const input = subjectInputRef.current;
-        if (!input || !replaceInputText(input, text)) {
-          // No subject line on screen (a docked reply): the value only.
-          setSubject(text);
-          return true;
-        }
-        if (editorFocused) editor.commands.focus();
-        else if (textareaFocused && textarea && caret) {
-          textarea.focus({ preventScroll: true });
-          textarea.setSelectionRange(caret[0], caret[1]);
-        }
-        return true;
-      },
-      attach: (file) => pluginAttachRef.current(file as PluginAttachmentUpload),
-      attachFile: ({ sourceAccountId, ...file }) => pluginAttachRef.current(file as PluginAttachmentUpload, sourceAccountId),
-    });
-    setPluginComposerId(id);
-    return unregister;
-  }, []);
-
-  // Parameters for plugins from the link this message came from, once per
-  // composer, when the plugins have started.
-  const linkParamsRef = useRef(initialData?.linkParams);
-  useEffect(() => {
-    const params = linkParamsRef.current;
-    if (!pluginComposerId || !params) return;
-    linkParamsRef.current = undefined;
-    void deliverLinkParams(pluginComposerId, params, whenPluginsStarted);
-  }, [pluginComposerId]);
+  const { pluginInsertText, pluginSelectedText, pluginEditOptsRef } = useComposerPluginBridge({
+    mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
+    setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
+    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject,
+  });
 
   // The selected text of the message, for the plugin frames around it and
   // the panels beside it (an assistant works on what the user highlights).
