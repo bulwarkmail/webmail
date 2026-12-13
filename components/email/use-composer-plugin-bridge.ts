@@ -54,17 +54,19 @@ export function useComposerPluginBridge({
   // the rich editor. Stable, so the slot iframes don't get new props.
   const pluginInsertText = useCallback((value: unknown) => {
     if (typeof value !== 'string' || value.length === 0 || value.length > MAX_PLUGIN_INSERT_LENGTH) return false;
-    if (plainTextModeRef.current) {
-      const textarea = bodyRef.current;
-      if (!textarea) return false;
-      insertIntoTextarea(textarea, value);
+    return asPluginWrite(() => {
+      if (plainTextModeRef.current) {
+        const textarea = bodyRef.current;
+        if (!textarea) return false;
+        insertIntoTextarea(textarea, value);
+        return true;
+      }
+      const editor = editorRef.current;
+      if (!editor) return false;
+      const html = value.split(/\r?\n\r?\n/).map((para) => `<p>${escapeHtml(para).replace(/\r?\n/g, '<br>')}</p>`).join('');
+      editor.chain().focus().insertContent(html).run();
       return true;
-    }
-    const editor = editorRef.current;
-    if (!editor) return false;
-    const html = value.split(/\r?\n\r?\n/).map((para) => `<p>${escapeHtml(para).replace(/\r?\n/g, '<br>')}</p>`).join('');
-    editor.chain().focus().insertContent(html).run();
-    return true;
+    });
   // The bridge keeps its first handlers and reads live values from refs.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

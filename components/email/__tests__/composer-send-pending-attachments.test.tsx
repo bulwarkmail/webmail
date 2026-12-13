@@ -13,9 +13,15 @@ import { useToastStore } from '@/stores/toast-store';
 import en from '@/locales/en/common.json';
 import { usePolicyStore } from '@/stores/policy-store';
 import { registerPreSendCheck, resetSendPipeline, type OutgoingContext } from '@/lib/outgoing/send-pipeline';
+import { emailHooks } from '@/lib/plugin-hooks';
 
 vi.unmock('next-intl');
-vi.mock('@/components/email/rich-text-editor', () => ({ RichTextEditor: () => null }));
+// The rich editor draws nothing here; a test changes the body through the
+// handler the composer gave it, as the editor does after its own edits.
+const richEditor = vi.hoisted(() => ({ rich: false, onChange: null as null | ((html: string) => void) }));
+vi.mock('@/components/email/rich-text-editor', () => ({
+  RichTextEditor: ({ onChange }: { onChange: (html: string) => void }) => { richEditor.onChange = onChange; return null; },
+}));
 vi.mock('@/components/email/tag-picker', () => ({
   TagPicker: ({ onToggle }: { onToggle: (id: string) => void }) =>
     <button type="button" onClick={() => onToggle('red')}>Red tag</button>,
@@ -138,7 +144,7 @@ type Props = React.ComponentProps<typeof EmailComposer>;
 const data = (name: string): ComposerDraftData => ({
   to: 'recipient@example.test', cc: '', bcc: '', subject: `${name} subject`, body: `${name} text`,
   showCc: false, showBcc: false, selectedIdentityId: 'me', subAddressTag: '', mode: 'compose',
-  draftId: null, plainTextMode: true,
+  draftId: null, plainTextMode: !richEditor.rich,
 });
 async function openComposer(strict: boolean) {
   const saved = vi.fn(); const closed = vi.fn(); const discarded = vi.fn(); const failed = vi.fn();
@@ -476,6 +482,9 @@ describe('one message per Send', () => {
         const handle = handles.filter(candidate => candidate.setSubject).at(-1)!;
         written.push(handle.setSubject!(`Rewritten ${runs}`));
         field.removeEventListener('input', inputs);
+        // review-composer-5 finding 3: the field tells of the change once
+        // more when the focus moves on, after the plugin's write is over.
+        field.dispatchEvent(new Event('change', { bubbles: true }));
         return true;
       });
       const c = await openComposer(false);
@@ -491,11 +500,51 @@ describe('one message per Send', () => {
     }
   });
 
+  // review-composer-5 finding 1: an image goes into the rich text when its
+  // upload ends. The editor puts it in by itself, with no event in the page.
+  it('sends the body the editor changed by itself while Send waited', async () => {
+    richEditor.rich = true;
+    try {
+      const held = deferred();
+      vi.mocked(client.createDraft).mockImplementationOnce(async () => { await held.promise; return 'draft-1'; });
+      const c = await openComposer(false);
+      await c.sendNow();
+      expect(client.createDraft).toHaveBeenCalledOnce();
+      act(() => richEditor.onChange!('<p>A text</p><p>late picture</p>'));
+      await act(async () => held.resolve());
+      await advance(150);
+      await advance(3000);
+      expect(c.send).toHaveBeenCalledOnce();
+      expect(c.send.mock.calls[0][0].htmlBody).toContain('late picture');
+    } finally {
+      richEditor.rich = false;
+    }
+  });
+
+  // review-composer-5 finding 2: opened and sent again, the draft left
+  // behind would reach the recipient a second time.
+  it('removes the draft of a message a plugin sent while the composer was closed', async () => {
+    const held = deferred();
+    const takeOver = vi.spyOn(emailHooks.onComposeSend, 'takeOver')
+      .mockImplementation(async () => { await held.promise; return 'handled'; });
+    const removed = vi.spyOn(client, 'deleteEmail').mockResolvedValue(undefined as never);
+    const c = await openComposer(false);
+    await c.sendNow();
+    await advance(1000);
+    expect(takeOver).toHaveBeenCalledOnce();
+    await c.close();
+    removed.mockClear();
+    await act(async () => held.resolve());
+    await advance(3000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(removed.mock.calls.map(call => call[0])).toContain('synthetic-saved');
+  });
+
   it('says why when the user keeps changing the message while Send waits', async () => {
     let runs = 0;
     registerPreSendCheck('typing', 10, async () => {
       runs += 1;
-      fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: `Typed ${runs}` } });
+      fireEvent.input(screen.getByTestId('composer-subject'), { target: { value: `Typed ${runs}` } });
       return true;
     });
     const c = await openComposer(false);
@@ -532,7 +581,8 @@ describe('one message per Send', () => {
     const c = await openComposer(false);
     await c.sendNow();
     expect(client.createDraft).toHaveBeenCalledOnce();
-    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Typed during the save' } });
+    // Typing fires `input`; `change` comes only when the field loses focus.
+    fireEvent.input(screen.getByTestId('composer-subject'), { target: { value: 'Typed during the save' } });
     await advance(2500);
     await act(async () => held.resolve());
     await advance(150);

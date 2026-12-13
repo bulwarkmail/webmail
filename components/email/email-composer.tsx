@@ -536,20 +536,25 @@ const PLUGIN_SELECTION_DELAY_MS = 150;
 /** How often one Send checks the message again after the user changed it during the checks. */
 const SEND_CHECK_ROUNDS = 5;
 
-// keydown too: the editor handles Enter and Backspace itself, with no input event.
-const USER_EDIT_EVENTS = ['input', 'change', 'click', 'keydown', 'drop', 'paste', 'cut'] as const;
+// keydown too: the editor handles Enter and Backspace itself, with no input
+// event. mousedown: a suggestion list picks on it and is gone before the click.
+const USER_EDIT_EVENTS = ['input', 'change', 'click', 'mousedown', 'keydown', 'drop', 'paste', 'cut'] as const;
 
 /**
  * Calls `onEdit` for what the user does in the composer, or in one of its
  * menus that open outside it, until the returned function is called. Not
  * for dialogs: answering one changes nothing in the message. Not for a
- * plugin's write either, which fires `input` in the field like typing.
+ * plugin's write either, which fires `input` in the field like typing, and
+ * `change` once the field loses focus: typing is heard through `input`, so
+ * `change` counts only where it is the one event (a select, a box, files).
  */
 function watchUserEdits(root: HTMLElement | null, onEdit: () => void): () => void {
   if (typeof document === 'undefined') return () => {};
   const listener = (event: Event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || pluginWriteRunning()) return;
+    if (event.type === 'change' && (target instanceof HTMLTextAreaElement
+      || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'file'].includes(target.type)))) return;
     if (root?.contains(target) || target.closest('[role="menu"], [role="listbox"]')) onEdit();
   };
   for (const type of USER_EDIT_EVENTS) document.addEventListener(type, listener, true);
@@ -3465,7 +3470,9 @@ export function EmailComposer({
         confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
         unchanged,
       });
-      if (!delivery || attempt.cancelled) return;
+      if (!delivery) return;
+      // A plugin that sent it has sent it, closed or not: its draft goes.
+      if (attempt.cancelled && (delivery === 'changed' || !delivery.handled)) return;
       if (delivery === 'changed') return 'changed';
       if (!delivery.handled && !await unchanged()) return attempt.cancelled ? undefined : 'changed';
       if (delivery.handled) {
@@ -3482,6 +3489,8 @@ export function EmailComposer({
       )) {
         return;
       }
+      // Closed or discarded meanwhile: there is no composer left to reset.
+      if (attempt.cancelled) return;
 
       resetAfterSend();
       // The host closes the composer from onSend or onScheduledSendCreated;
@@ -4912,6 +4921,11 @@ export function EmailComposer({
                 // Only edits made in the editor get here: toolbar commands,
                 // a pasted or dropped image, typing; and the signature swap.
                 if (!signatureSwapRef.current) markEdited();
+                // An image goes in when its upload ends, with no event in
+                // the page: a Send that waits has to see it all the same.
+                if (!signatureSwapRef.current && !pluginWriteRunning() && sendAttemptRef.current) {
+                  sendAttemptRef.current.userEdits += 1;
+                }
                 if (validationErrors.body) setValidationErrors(prev => ({ ...prev, body: false }));
               }}
               onImageUpload={handleImageUpload}
