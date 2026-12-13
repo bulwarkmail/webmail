@@ -17,7 +17,7 @@ import type { useDraftSession, useDraftVersion } from './use-draft-saving';
 interface CloseOptions extends Pick<EmailComposerProps,
   'onClose' | 'onDiscardDraft' | 'onRestoreDiscarded' | 'onDiscardStarted' | 'requestCloseRef'> {
   attachmentsRef: RefObject<ComposerAttachment[]>;
-  cancelSendUploadWait: () => void;
+  cancelSendAttempt: () => void;
   clearStateSnapshot: () => void;
   finishEdits: () => void;
   hasDraftContent: () => boolean;
@@ -28,7 +28,7 @@ export function useComposerClose(
 ) {
   const {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef, attachmentsRef,
-    cancelSendUploadWait, clearStateSnapshot, finishEdits, hasDraftContent,
+    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent,
   } = options;
   const {
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
@@ -78,10 +78,11 @@ export function useComposerClose(
   };
 
   const cleanClose = () => {
-    cancelSendUploadWait();
+    cancelSendAttempt();
     explicitCloseRef.current = true;
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
     }
     clearStateSnapshot();
     emitClose();
@@ -123,7 +124,7 @@ export function useComposerClose(
     if (saveCloseAttemptRef.current) return;
     const attempt = { cancelled: false, saving: false };
     saveCloseAttemptRef.current = attempt;
-    cancelSendUploadWait();
+    cancelSendAttempt();
     setIsSavingAndClosing(true);
     setShowCloseDialog(false);
     if (saveTimeoutRef.current) {
@@ -177,7 +178,7 @@ export function useComposerClose(
   // over, not here.
   const handleDiscardAndClose = ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
     cancelSaveAndClose();
-    cancelSendUploadWait();
+    cancelSendAttempt();
     explicitCloseRef.current = true;
     // Discard owns the whole pending batch. Abort queued controllers too so
     // the serial upload loop skips them after the active upload settles.
@@ -188,6 +189,7 @@ export function useComposerClose(
     finishEdits();
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
     }
     // Through the login the draft was saved with, not the one the current
     // From belongs to: switching From doesn't move the draft until it is

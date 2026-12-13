@@ -2993,15 +2993,18 @@ export function EmailComposer({
     attachmentsRef.current = attachments;
   }, [attachments]);
   const [isWaitingForUploads, setIsWaitingForUploads] = useState(false);
-  // Cancellation belongs to this attempt: resuming editing or starting a
-  // later Send must never revive an older wait. Teardown cancels only Send,
-  // leaving background uploads and the unmount recovery snapshot alone.
-  const sendUploadWaitRef = useRef<{ cancelled: boolean } | null>(null);
-  const cancelSendUploadWait = () => {
-    if (sendUploadWaitRef.current) sendUploadWaitRef.current.cancelled = true;
+  // One token per Send click, alive until every wait and question before the
+  // send is over (uploads, the policy fetch, the checks). Close, discard, a
+  // pop-out and teardown cancel it, so a wait that ends afterwards sends
+  // nothing, and a later Send never revives an older one. Teardown cancels
+  // only Send, leaving background uploads and the unmount recovery snapshot
+  // alone.
+  const sendAttemptRef = useRef<SendAttempt | null>(null);
+  const cancelSendAttempt = () => {
+    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
   };
   useEffect(() => () => {
-    if (sendUploadWaitRef.current) sendUploadWaitRef.current.cancelled = true;
+    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
   }, []);
   const confirmingSendRef = useRef(false);
   // The user confirmed sending without a subject for this message.
@@ -3150,9 +3153,7 @@ export function EmailComposer({
     clearStateSnapshot();
   };
 
-  const waitForSendUploads = async () => {
-    const attempt = { cancelled: false };
-    sendUploadWaitRef.current = attempt;
+  const waitForSendUploads = async (attempt: SendAttempt) => {
     isSendingRef.current = true;
     setIsSending(true);
     setIsWaitingForUploads(true);
@@ -3163,7 +3164,6 @@ export function EmailComposer({
     setIsWaitingForUploads(false);
     isSendingRef.current = false;
     setIsSending(false);
-    sendUploadWaitRef.current = null;
     // Teardown or close may follow the helper's last poll but precede this
     // continuation. Never submit the abandoned attempt in that gap.
     if (attempt.cancelled || uploadResult === 'cancelled') return false;
@@ -3427,6 +3427,7 @@ export function EmailComposer({
     }
   };
 
+  type SendAttempt = { cancelled: boolean };
   type SendOptions = {
     /** "Send anyway" in the warnings dialog: don't check those again. */
     warningsConfirmed?: boolean;
@@ -3435,7 +3436,9 @@ export function EmailComposer({
     checkOnly?: boolean;
   };
 
-  const checkAndSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: SendOptions) => {
+  const checkAndSend = async (
+    { warningsConfirmed = false, delayedUntil, checkOnly = false }: SendOptions, attempt: SendAttempt,
+  ) => {
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
     // RFC 8621 Identity.bcc: addresses to Bcc on every message sent with the
     // identity. The server does not add them; only the send carries them, so
@@ -3499,7 +3502,10 @@ export function EmailComposer({
     }
 
     const context = await confirmDelivery(ccAddresses);
-    if (context && !isSendingRef.current) await sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil);
+    // Closed or discarded while a check asked: nothing goes.
+    if (context && !attempt.cancelled && !isSendingRef.current) {
+      await sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil);
+    }
   };
 
   // The composer stays editable while uploads and policy loading finish.
@@ -3509,29 +3515,37 @@ export function EmailComposer({
   checkAndSendRef.current = checkAndSend;
   const handleSend = async (options: SendOptions = {}) => {
     if (isSendingRef.current) return;
-
-    // Saved in another program and not on this message yet: not silently the older one.
-    // The wait lets a second click in, so that one goes no further.
-    if (composerEdits.holdsEdits()) {
-      if (confirmingSendRef.current) return;
-      confirmingSendRef.current = true;
-      try {
-        if (!(await composerEdits.confirmSend())) return;
-      } finally {
-        confirmingSendRef.current = false;
+    // A click while an earlier one still waits or asks does nothing.
+    if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
+    const attempt: SendAttempt = { cancelled: false };
+    sendAttemptRef.current = attempt;
+    try {
+      // Saved in another program and not on this message yet: not silently the older one.
+      // After a cancelled attempt a second click gets in, so that one goes no further.
+      if (composerEdits.holdsEdits()) {
+        if (confirmingSendRef.current) return;
+        confirmingSendRef.current = true;
+        try {
+          if (!(await composerEdits.confirmSend())) return;
+        } finally {
+          confirmingSendRef.current = false;
+        }
+        if (isSendingRef.current || attempt.cancelled) return;
       }
-      if (isSendingRef.current) return;
-    }
 
-    if (attachmentsRef.current.some(att => att.uploading)) {
-      if (!await waitForSendUploads()) return;
-    }
+      if (attachmentsRef.current.some(att => att.uploading)) {
+        if (!await waitForSendUploads(attempt)) return;
+      }
 
-    await whenPolicySettled();
-    // A file can have been added during the policy fetch.
-    if (isSendingRef.current) return;
-    if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads()) return;
-    await checkAndSendRef.current(options);
+      await whenPolicySettled();
+      // The composer can have been closed or discarded during the policy
+      // fetch, and a file can have been added.
+      if (isSendingRef.current || attempt.cancelled) return;
+      if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
+      await checkAndSendRef.current(options, attempt);
+    } finally {
+      if (sendAttemptRef.current === attempt) sendAttemptRef.current = null;
+    }
   };
 
   checkThenScheduleRef.current = () => void handleSend({ checkOnly: true });
@@ -3541,7 +3555,7 @@ export function EmailComposer({
     isSavingAndClosing, saveFailureDialog, uploadWait,
   } = useComposerClose(draftVersion, draftSession, {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef,
-    attachmentsRef, cancelSendUploadWait, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
+    attachmentsRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
     hasDraftContent: () => draftHasContent(draftRecipients().toAddresses),
   });
 
@@ -3588,7 +3602,7 @@ export function EmailComposer({
         return;
       }
       explicitCloseRef.current = true;
-      cancelSendUploadWait();
+      cancelSendAttempt();
       emitClose();
     } finally {
       poppingOutRef.current = false;

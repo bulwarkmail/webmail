@@ -259,6 +259,33 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
+  it.each(['discard', 'close', 'unmount'] as const)('sends nothing after %s while policy is loading', async how => {
+    const c = await openComposer(strict);
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    await c.sendNow();
+    if (how === 'discard') await c.discard(); else if (how === 'close') await c.close(); else await c.hide();
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance(10_000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(c.failed).not.toHaveBeenCalled();
+    if (how !== 'unmount') expect(c.closed).toHaveBeenCalledOnce();
+  });
+
+  it('sends on the next click after a close that failed cancelled the first', async () => {
+    const c = await openComposer(strict);
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    await c.sendNow();
+    vi.mocked(client.createDraft).mockRejectedValueOnce(new Error('offline'));
+    await c.close();
+    expect(c.closed).not.toHaveBeenCalled();
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance();
+    expect(c.send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await c.sendNow();
+    expect(c.send).toHaveBeenCalledOnce();
+  });
+
   it('establishes the no-Send timer baseline and preserves implicit recovery', async () => {
     const c = await openComposer(strict); await c.add(file('A.txt')); await c.hide();
     await complete(0); await advance(10_000);
