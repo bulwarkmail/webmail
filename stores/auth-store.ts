@@ -1163,12 +1163,17 @@ function identityFields(): Pick<AuthState, 'identities' | 'primaryIdentity'> {
  * path that makes an account active after sync was switched off for the
  * previous one must run this, or later edits are never saved to the server.
  */
-function resumeSettingsSync(account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>): void {
+function resumeSettingsSync(
+  account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>,
+  /** Identities still loading alongside: the preferred one can only be applied to them once they are in. */
+  identitiesLoaded?: Promise<void>,
+): void {
   fetchConfig().then(config => {
     if (!config.settingsSyncEnabled) return;
     useSettingsStore.getState().loadFromServer(account.username, account.serverUrl).finally(() => {
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
-      applyPreferredIdentity(account.id);
+      if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(account.id));
+      else applyPreferredIdentity(account.id);
     });
   }).catch(() => {});
 }
@@ -2126,20 +2131,10 @@ async function activateSession(
   void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
 
   set({
-    isAuthenticated: true,
-    isLoading: false,
-    serverUrl,
-    username,
-    client,
-    ...getClientRateLimitState(client),
+    ...signedInState({ id: accountId, serverUrl, username, authMode, rememberMe }, client),
     ...identityFields(),
-    authMode,
-    rememberMe,
     accessToken: token?.accessToken ?? null,
     tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
-    connectionLost: false,
-    error: null,
-    activeAccountId: accountId,
   });
 
   if (token) {
@@ -3015,10 +3010,8 @@ export const useAuthStore = create<AuthState>()(
             const restored = restoreAccount(nextAccount.id);
             accountStore.setActiveAccount(nextAccount.id);
 
-            set({
-              ...signedInState(nextAccount, nextClient),
-              ...(restored ? identityFields() : { identities: [], primaryIdentity: null }),
-            });
+            // Without a snapshot the stores were cleared, and they load below.
+            set({ ...signedInState(nextAccount, nextClient), ...identityFields() });
 
             if (!restored) {
               initializeFeatureStores(nextClient);
@@ -3194,6 +3187,19 @@ export const useAuthStore = create<AuthState>()(
         const accountStore = useAccountStore.getState();
         const targetAccount = accountStore.getAccountById(accountId);
         if (!targetAccount || accountRefusedByDesktopPolicy(targetAccount)) return;
+        /** Back to the account the switch started from, while it is still connected. */
+        const backToPrevious = (error: string | null): boolean => {
+          const previousId = state.activeAccountId;
+          if (!previousId || previousId === accountId) return false;
+          const prevClient = clients.get(previousId);
+          const prevAccount = accountStore.getAccountById(previousId);
+          if (!prevClient || !prevAccount) return false;
+          restoreAccount(previousId);
+          storesClearedForSwitch = false;
+          accountStore.setActiveAccount(previousId);
+          set({ ...signedInState(prevAccount, prevClient), error });
+          return true;
+        };
         // Restored from the account list backup and never signed in here:
         // there is no session to resume, so ask for the password instead.
         if (targetAccount.awaitingSignIn && !clients.has(accountId)) {
@@ -3255,29 +3261,7 @@ export const useAuthStore = create<AuthState>()(
 
         if (!targetClient) {
           if (targetRestoreRateLimited || targetRestoreTransient) {
-            if (state.activeAccountId && state.activeAccountId !== accountId) {
-              const prevClient = clients.get(state.activeAccountId);
-              const prevAccount = accountStore.getAccountById(state.activeAccountId);
-              if (prevClient && prevAccount) {
-                restoreAccount(state.activeAccountId);
-                storesClearedForSwitch = false;
-                accountStore.setActiveAccount(state.activeAccountId);
-                set({
-                  isLoading: false,
-                  serverUrl: prevAccount.serverUrl,
-                  username: prevAccount.username,
-                  client: prevClient,
-                  ...getClientRateLimitState(prevClient),
-                  authMode: prevAccount.authMode,
-                  rememberMe: prevAccount.rememberMe,
-                  connectionLost: false,
-                  error: 'connection_failed',
-                  activeAccountId: state.activeAccountId,
-                });
-                return;
-              }
-            }
-
+            if (backToPrevious('connection_failed')) return;
             set({ isLoading: false, error: 'connection_failed', isRateLimited: false, rateLimitUntil: null });
             return;
           }
@@ -3289,28 +3273,7 @@ export const useAuthStore = create<AuthState>()(
           await requireAccountSignIn(accountId);
           if (superseded()) return;
 
-          // Restore the previous account if still available
-          if (state.activeAccountId && state.activeAccountId !== accountId) {
-            const prevClient = clients.get(state.activeAccountId);
-            const prevAccount = accountStore.getAccountById(state.activeAccountId);
-            if (prevClient && prevAccount) {
-              restoreAccount(state.activeAccountId);
-              storesClearedForSwitch = false;
-              accountStore.setActiveAccount(state.activeAccountId);
-              set({
-                isLoading: false,
-                serverUrl: prevAccount.serverUrl,
-                username: prevAccount.username,
-                client: prevClient,
-                ...getClientRateLimitState(prevClient),
-                authMode: prevAccount.authMode,
-                rememberMe: prevAccount.rememberMe,
-                connectionLost: false,
-                activeAccountId: state.activeAccountId,
-              });
-              return;
-            }
-          }
+          if (backToPrevious(get().error)) return;
 
           set({ isLoading: false });
           // Redirect to login so the user can re-authenticate
@@ -3375,25 +3338,9 @@ export const useAuthStore = create<AuthState>()(
         accountStore.setActiveAccount(accountId);
         accountStore.updateAccount(accountId, { isConnected: true, hasError: false, errorMessage: undefined });
 
-        // Build identity state up front so the name updates atomically
-        const restoredIdentities = restored ? useIdentityStore.getState().identities : [];
-        const restoredPrimary = restoredIdentities[0] ?? null;
-
-        set({
-          isAuthenticated: true,
-          isLoading: false,
-          serverUrl: targetAccount.serverUrl,
-          username: targetAccount.username,
-          client: targetClient,
-          ...getClientRateLimitState(targetClient),
-          authMode: targetAccount.authMode,
-          rememberMe: targetAccount.rememberMe,
-          connectionLost: false,
-          error: null,
-          activeAccountId: accountId,
-          identities: restoredIdentities,
-          primaryIdentity: restoredPrimary,
-        });
+        // The identities in the same update, so the name changes at once.
+        // Without a snapshot the stores were cleared, and they load below.
+        set({ ...signedInState(targetAccount, targetClient), ...identityFields() });
 
         if (!restored) {
           // Fetch fresh data
@@ -3722,30 +3669,10 @@ export const useAuthStore = create<AuthState>()(
               })
               .catch((err) => debug.error('Failed to load identities during restore:', err));
 
-            set({
-              isAuthenticated: true,
-              isLoading: false,
-              serverUrl: targetAccount.serverUrl,
-              username: targetAccount.username,
-              client: targetClient,
-              ...getClientRateLimitState(targetClient),
-              authMode: targetAccount.authMode,
-              rememberMe: targetAccount.rememberMe,
-              connectionLost: false,
-              error: null,
-              activeAccountId: targetId,
-            });
+            set(signedInState(targetAccount, targetClient));
             if (localCopy && targetEntry) void swapInRealClient(targetEntry, localCopy);
 
-            fetchConfig().then(config => {
-              if (!config.settingsSyncEnabled) return;
-              useSettingsStore.getState().loadFromServer(targetAccount.username, targetAccount.serverUrl).finally(() => {
-                useSettingsStore.getState().enableSync(targetAccount.username, targetAccount.serverUrl);
-                // The preferred identity can only be applied once identities
-                // are known; both loads run concurrently, so join here.
-                identitiesLoaded.then(() => applyPreferredIdentity(targetAccount.id));
-              });
-            }).catch(() => {});
+            resumeSettingsSync(targetAccount, identitiesLoaded);
             return;
           }
 
@@ -3757,21 +3684,7 @@ export const useAuthStore = create<AuthState>()(
               const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username);
               initializeFeatureStores(client);
 
-              set({
-                isAuthenticated: true,
-                isLoading: false,
-                serverUrl: acc.serverUrl,
-                username: acc.username,
-                client,
-                ...getClientRateLimitState(client),
-                identities,
-                primaryIdentity,
-                authMode: acc.authMode,
-                rememberMe: acc.rememberMe,
-                connectionLost: false,
-                error: null,
-                activeAccountId: id,
-              });
+              set({ ...signedInState(acc, client), identities, primaryIdentity });
               return;
             }
           }
@@ -4136,21 +4049,7 @@ export const useAuthStore = create<AuthState>()(
         } catch (error) {
           debug.error('Failed to load identities in a pop-out:', error);
         }
-        set({
-          isAuthenticated: true,
-          isLoading: false,
-          serverUrl: account.serverUrl,
-          username: account.username,
-          client,
-          ...getClientRateLimitState(client),
-          identities: loaded.identities,
-          primaryIdentity: loaded.primaryIdentity,
-          authMode: account.authMode,
-          rememberMe: account.rememberMe,
-          connectionLost: false,
-          error: null,
-          activeAccountId: account.id,
-        });
+        set({ ...signedInState(account, client), identities: loaded.identities, primaryIdentity: loaded.primaryIdentity });
         return 'ready';
       },
 
