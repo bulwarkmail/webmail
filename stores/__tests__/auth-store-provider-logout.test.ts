@@ -1,12 +1,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
 import * as iframeBridge from '@/lib/iframe-bridge';
-import {
-  useAuthStore,
-  pickEndSessionSlot,
-  redirectToLogin,
-  saveRedirectAfterLogin,
-} from '../auth-store';
+import { useAuthStore } from '../auth-store';
+import { pickEndSessionSlot } from '../auth/slot-credentials';
+import { redirectToLogin, saveRedirectAfterLogin } from '../auth/login-redirect';
 import { useAccountStore, type AccountEntry } from '../account-store';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
 

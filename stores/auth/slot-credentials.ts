@@ -1,0 +1,605 @@
+import { JMAPClient } from '@/lib/jmap/client';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
+import { fetchConfig, getCachedConfig } from '@/hooks/use-config';
+import { debug } from '@/lib/debug';
+import { setServerAuthIssue } from '@/lib/server-auth-status';
+import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { apiFetch } from '@/lib/browser-navigation';
+import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { onConnectionsReset } from '@/lib/desktop/connections-reset';
+import { DESKTOP_CLIENT_ID_KEY } from '@/lib/desktop/browser-sign-in';
+import { isEmbedded } from '@/lib/iframe-bridge';
+import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-out-reason';
+import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
+import { IS_LITE } from '@/lib/lite';
+import { withTokenLock } from '@/lib/auth/token-lock';
+import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
+import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
+
+/** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
+
+/** config.json `oauthRevokeOnSignOut`: whether Lite revokes refresh tokens it lets go of. */
+export const liteRevokesTokens = () => getCachedConfig()?.oauthRevokeOnSignOut !== false;
+
+/*
+ * Sign-out ordering (#905).
+ *
+ * A token renewal or Stalwart context sync still in flight when the user signs
+ * out would write its cookies back after sign-out cleared them, reviving the
+ * session. Such requests are tracked per slot. Sign-out marks the slot closing
+ * (no new ones start), lets the pending ones settle - aborting any that take
+ * too long, which drops their response and its cookies - and only then clears
+ * the slot's credentials. That cleanup is awaited with a timeout, so its
+ * result (the provider's logout URL) is known before the page navigates, and
+ * failures are reported instead of dropped.
+ */
+
+/** How long sign-out waits for a token renewal already in flight. */
+const SESSION_WRITE_SETTLE_TIMEOUT_MS = 3000;
+
+/** How long sign-out waits for the server to revoke and clear a slot's credentials. */
+const CREDENTIAL_CLEANUP_TIMEOUT_MS = 8000;
+
+interface SessionWrite {
+  slot: number;
+  settled: Promise<unknown>;
+  abort: () => void;
+}
+
+const sessionWrites = new Set<SessionWrite>();
+
+// Slots being signed out: nothing may write their session cookies anymore.
+export const closingSlots = new Set<number>();
+
+/** Run a request that may write `slot`'s session cookies, so sign-out can wait for it. */
+function trackSessionWrite<T>(slot: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const request = run(controller.signal);
+  const entry: SessionWrite = { slot, settled: request.catch(() => {}), abort: () => controller.abort() };
+  sessionWrites.add(entry);
+  void entry.settled.then(() => sessionWrites.delete(entry));
+  return request;
+}
+
+/** It holds the token lock, for every window: a request that never answers can't be left to hold it. */
+const TOKEN_RENEWAL_TIMEOUT_MS = 30_000;
+
+function renewalSignal(outer: AbortSignal): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  if (outer.aborted) stop();
+  else outer.addEventListener('abort', stop, { once: true });
+  const timer = setTimeout(stop, TOKEN_RENEWAL_TIMEOUT_MS);
+  const stopWatching = onConnectionsReset(stop);
+  return {
+    signal: controller.signal,
+    done: () => {
+      clearTimeout(timer);
+      outer.removeEventListener('abort', stop);
+      stopWatching?.();
+    },
+  };
+}
+
+const TIMED_OUT = Symbol('timed out');
+
+// A sign-out may stop waiting, but a new sign-in must wait for its actual DELETEs.
+const credentialCleanups = new Map<number, Promise<string | null>>();
+
+export async function waitForCredentialCleanup(slot: number): Promise<void> {
+  while (credentialCleanups.has(slot)) {
+    await credentialCleanups.get(slot);
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMED_OUT), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Wait for the session writes of closing `slots` to finish, aborting stragglers. */
+async function settleSessionWrites(slots: ReadonlySet<number>): Promise<void> {
+  const pending = [...sessionWrites].filter((write) => slots.has(write.slot));
+  if (pending.length === 0) return;
+  const result = await withTimeout(Promise.all(pending.map((write) => write.settled)), SESSION_WRITE_SETTLE_TIMEOUT_MS);
+  if (result === TIMED_OUT) {
+    debug.warn('auth', 'A token renewal was still running at sign-out; cancelling it');
+    for (const write of pending) write.abort();
+  }
+}
+
+export async function syncStalwartAuthContext(
+  serverUrl: string,
+  username: string,
+  authHeader: string,
+  slot: number,
+): Promise<void> {
+  // The passthrough context lives on the server; Lite has none. A slot being
+  // signed out must not get its context back.
+  if (IS_LITE || closingSlots.has(slot)) return;
+  try {
+    const response = await trackSessionWrite(slot, (signal) => apiFetch('/api/auth/stalwart-context', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverUrl, username, authHeader, slot }),
+      signal,
+    }));
+
+    const data = await response.json().catch(() => ({})) as { error?: string; hint?: string; warning?: string };
+    if (!response.ok) {
+      // Not debug-gated: without the context every server-side helper
+      // answers 401, and this is the only place the browser learns why (#1073).
+      const reason = data.hint || data.error || `HTTP ${response.status}`;
+      setServerAuthIssue(reason);
+      console.warn(`[auth] The server could not store the sign-in context (${response.status}): ${reason}`);
+    } else {
+      setServerAuthIssue(data.warning ?? null);
+      if (data.warning) console.warn(`[auth] ${data.warning}`);
+    }
+  } catch (error) {
+    debug.warn('auth', 'Failed to sync Stalwart auth context:', error);
+  }
+}
+
+/*
+ * Per-slot credential endpoints.
+ *
+ * The regular build keeps refresh tokens and remembered passwords in encrypted
+ * per-slot cookies behind /api/auth/*. The static Lite build has no server and
+ * keeps them in web storage instead (lib/auth/lite-tokens.ts). The Lite
+ * variants below answer with the same Response shapes the routes do, so every
+ * caller's status handling (401 = rejected, 5xx/network = outage) is shared.
+ */
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+function liteErrorStatus(err: LiteLoginError): number {
+  switch (err.code) {
+    case 'endpoint_missing':
+      return 404;
+    case 'totp_required':
+    case 'invalid_credentials':
+    case 'refresh_rejected':
+      return 401;
+    default:
+      return err.status && err.status >= 500 ? err.status : 502;
+  }
+}
+
+/** POST /api/auth/totp-token-exchange - password (+ optional TOTP) to bearer tokens for `slot`. */
+export async function exchangePasswordForTokens(params: {
+  serverUrl: string;
+  username: string;
+  password: string;
+  totp?: string;
+  slot: number;
+  redirectUri: string;
+  rememberMe: boolean;
+}): Promise<Response> {
+  const { serverUrl, username, password, totp, slot, redirectUri, rememberMe } = params;
+  if (!IS_LITE) {
+    return apiFetch('/api/auth/totp-token-exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // server_id isn't passed - the route looks up the server entry by
+      // serverUrl, so per-server OAuth still applies for password+TOTP.
+      body: JSON.stringify({ serverUrl, username, password, totp, slot, redirectUri, rememberMe }),
+    }).then((res) => noteSessionAnswer(res, slot));
+  }
+  try {
+    const tokens = await liteTokenLogin({ serverUrl, username, password, totp, redirectUri });
+    // "Remember me" keeps the refresh token across browser restarts
+    // (localStorage); otherwise it lives with the tab (sessionStorage).
+    // Signing in again to an account replaces its slot's token: that one is revoked (#1571).
+    if (tokens.refreshToken) {
+      void replaceLiteRefreshToken(slot, { serverUrl, username, refreshToken: tokens.refreshToken, clientId: tokens.clientId ?? getLiteClientId() }, rememberMe, liteRevokesTokens());
+    } else {
+      void retireLiteRefreshToken(slot, liteRevokesTokens());
+    }
+    saveLiteAccessToken(slot, tokens.accessToken, tokens.expiresIn, rememberMe);
+    return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn, has_refresh_token: !!tokens.refreshToken });
+  } catch (err) {
+    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
+    throw err;
+  }
+}
+
+/** POST /api/auth/token?slot=N - redeem an OAuth authorization code for `slot`. */
+export async function exchangeOAuthCode(params: {
+  serverUrl: string;
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  slot: number;
+  serverId?: string;
+  remember: boolean;
+  iss?: string;
+}): Promise<Response> {
+  const { serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss } = params;
+  if (!IS_LITE) {
+    return apiFetch(`/api/auth/token?slot=${slot}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code,
+        code_verifier: codeVerifier,
+        redirect_uri: redirectUri,
+        slot,
+        ...(serverId ? { server_id: serverId } : {}),
+        ...(iss ? { iss } : {}),
+        remember,
+        // The desktop app signs in to a server only it knows about.
+        ...(IS_DESKTOP_BUILD ? { custom_server_url: serverUrl, client_id: sessionStorage.getItem(DESKTOP_CLIENT_ID_KEY) } : {}),
+      }),
+    }).then((res) => noteSessionAnswer(res, slot));
+  }
+  // The login page parked where and as whom to redeem the code
+  // (lib/auth/lite-oauth.ts); without it this is not a flow we started. A
+  // code is good for one attempt, so the flow goes either way.
+  const flow = readLiteOAuthFlow();
+  clearLiteOAuthFlow();
+  if (!flow) return jsonResponse({ error: 'missing_flow' }, 400);
+  try {
+    const tokens = await liteExchangeAuthorizationCode({
+      tokenEndpoint: flow.tokenEndpoint,
+      code,
+      codeVerifier,
+      redirectUri: flow.redirectUri,
+      clientId: flow.clientId,
+    });
+    // The username is filled in once the session names the account
+    // (nameLiteRefreshToken in loginWithOAuth).
+    if (tokens.refreshToken) {
+      void replaceLiteRefreshToken(slot, {
+        serverUrl,
+        username: '',
+        refreshToken: tokens.refreshToken,
+        clientId: flow.clientId,
+        tokenEndpoint: flow.tokenEndpoint,
+        revocationEndpoint: flow.revocationEndpoint,
+      }, flow.persistent, liteRevokesTokens());
+    } else {
+      void retireLiteRefreshToken(slot, liteRevokesTokens());
+    }
+    saveLiteAccessToken(slot, tokens.accessToken, tokens.expiresIn, flow.persistent);
+    return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn });
+  } catch (err) {
+    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
+    throw err;
+  }
+}
+
+/**
+ * Credentials a remembered session signs back in with: the password (Basic
+ * auth), or the access token of a token login (Bearer auth).
+ */
+type RememberedSession = (
+  | { serverUrl: string; username: string; password: string; token?: undefined }
+  | { serverUrl: string; username: string; token: string; password?: undefined }
+) & {
+  /** The session an impersonation handoff opened (set by the server). */
+  impersonated?: boolean;
+};
+
+/** A client for remembered credentials. */
+export function clientForSession(session: RememberedSession): JMAPClient {
+  return session.token !== undefined
+    ? JMAPClient.withBearer(session.serverUrl, session.token, session.username)
+    : new JMAPClient(session.serverUrl, session.username, session.password);
+}
+
+/**
+ * Whether a sign-in made with "Remember me" unticked lasts until the browser
+ * closes (BROWSER_SESSION_SIGN_IN; the server turns it on only with a
+ * SESSION_SECRET). Its cookies then have no expiry, and a reload or a new tab
+ * restores it from them. Lite keeps such a sign-in with the tab instead.
+ * For a sign-in, which happens on a page that has the config already.
+ */
+export function keepsUntickedSignInNow(): boolean {
+  return !IS_LITE && getCachedConfig()?.browserSessionSignIn === true;
+}
+
+/** {@link keepsUntickedSignInNow} at start-up, when the config may still be on its way. */
+export async function keepsUntickedSignIn(): Promise<boolean> {
+  if (IS_LITE) return false;
+  if (getCachedConfig()) return keepsUntickedSignInNow();
+  try {
+    return (await fetchConfig()).browserSessionSignIn === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A restore the server refused because the slot has no cookie at all. For a
+ * sign-in kept until the browser closes, that means the browser was closed:
+ * the sign-in ended as the user chose, not because anything went wrong.
+ */
+export async function slotCookieGone(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
+  try {
+    const { error } = await res.clone().json() as { error?: unknown };
+    return error === 'No session' || error === 'No refresh token';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * POST /api/auth/session?slot=N - keep a password or access token for `slot`:
+ * for 30 days when `remember`, until the browser closes otherwise.
+ */
+export async function persistSession(slot: number, session: RememberedSession, remember = true): Promise<void> {
+  if (IS_LITE) {
+    // Only reached for a password when the server has no token login: keep
+    // the credentials with this tab so a reload does not sign the user out.
+    saveLiteBasicSession(slot, session);
+    return;
+  }
+  // A slot being signed out must not get its cookie back; sign-out waits for
+  // a write still running (login doesn't wait for it, see there).
+  if (closingSlots.has(slot)) return;
+  try {
+    const res = await trackSessionWrite(slot, (signal) => apiFetch(`/api/auth/session?slot=${slot}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...session, slot, ...(remember ? {} : { remember: false }) }),
+      signal,
+    })).then((answer) => noteSessionAnswer(answer, slot));
+    if (!res.ok) debug.error('Failed to store session: server returned', res.status);
+  } catch (err) {
+    debug.error('Failed to store session:', err);
+  }
+}
+
+/**
+ * When the server says each cookie slot signed in, from the sign-in and
+ * restore answers. The organisation's maximum session length counts from
+ * the server's time in the browser too, so the server never refuses a
+ * session before the browser warned (lib/auth/session-age.ts).
+ */
+const serverSignedInAt = new Map<number, number>();
+
+/**
+ * The server's sign-in time for a sign-in to `slot` that just happened, or
+ * the browser's clock. An older answer belongs to an earlier sign-in.
+ */
+export function signedInAtForSlot(slot: number | undefined): number {
+  const now = Date.now();
+  const server = slot !== undefined ? serverSignedInAt.get(slot) : undefined;
+  return server !== undefined && Math.abs(now - server) < 10 * 60 * 1000 ? server : now;
+}
+
+/**
+ * Reads what a sign-in, restore or renewal answer says about the session:
+ * the server's sign-in time, or that it refused the session because it
+ * reached the organisation's maximum length. The login page says so only
+ * when no other account stays signed in here; a later successful restore
+ * takes the reason back.
+ */
+export async function noteSessionAnswer(res: Response, slot: number | undefined): Promise<Response> {
+  if (typeof res.clone !== 'function' || (!res.ok && res.status !== 401)) return res;
+  try {
+    const data = await res.clone().json() as { error?: unknown; maxHours?: unknown; signedInAt?: unknown; signed_in_at?: unknown };
+    if (res.ok) {
+      clearSessionEnd();
+      const at = typeof data?.signedInAt === 'number' ? data.signedInAt : data?.signed_in_at;
+      if (typeof at === 'number' && Number.isFinite(at) && slot !== undefined) {
+        serverSignedInAt.set(slot, at);
+        const account = useAccountStore.getState().accounts.find((a) => a.cookieSlot === slot);
+        if (account && account.signedInAt !== at) useAccountStore.getState().updateAccount(account.id, { signedInAt: at });
+      }
+    } else if (data?.error === SESSION_TOO_OLD && typeof data.maxHours === 'number') {
+      const othersSignedIn = useAccountStore.getState().accounts.some((a) => a.cookieSlot !== slot && a.isConnected);
+      if (!othersSignedIn) rememberSessionEnd({ kind: 'max', hours: data.maxHours });
+    }
+  } catch {
+    /* not JSON */
+  }
+  return res;
+}
+
+/**
+ * PUT /api/auth/token?slot=N - renew (or, unless `force`, reuse) the slot's
+ * access token. `remember: false` keeps a rotated refresh token in a cookie
+ * that ends with the browser session.
+ */
+export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: boolean } = {}): Promise<Response> {
+  // Renewing would write the tokens of a slot being signed out back.
+  if (closingSlots.has(slot)) return Promise.resolve(jsonResponse({ error: 'signed_out' }, 401));
+  // Tracked from before the wait, so a sign-out can call off a renewal still
+  // queued on the lock.
+  return trackSessionWrite(slot, (signal) => withTokenLock(slot, async ({ contended }) => {
+    // The slot may have started closing during the wait.
+    if (closingSlots.has(slot)) return jsonResponse({ error: 'signed_out' }, 401);
+    // One at a time across windows: each must send the refresh token the last
+    // answer wrote (lib/auth/token-lock.ts). After waiting for another window,
+    // what it renewed is what this one wanted: forcing a second renewal this
+    // soon can be refused (Rauthy `nbf`, #552).
+    const force = opts.force && !contended;
+    if (!IS_LITE) {
+      const query = `${force ? '&force=true' : ''}${opts.remember === false ? '&remember=false' : ''}`;
+      const renewal = renewalSignal(signal);
+      return apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', signal: renewal.signal })
+        .then((res) => noteSessionAnswer(res, slot))
+        .finally(renewal.done);
+    }
+    // Like the route's cookie cache: a restore resumes with the token it had,
+    // since a renewal before the refresh token's `nbf` is refused (#552).
+    if (!force) {
+      const cached = readLiteAccessToken(slot);
+      if (cached) return jsonResponse({ access_token: cached.accessToken, expires_in: cached.expiresIn });
+    }
+    try {
+      const tokens = await liteRefreshTokens(slot);
+      return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn });
+    } catch (err) {
+      if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
+      throw err; // network failure - callers treat it as an outage, not a rejection
+    }
+  }, { signal }));
+}
+
+/** PUT /api/auth/session[?slot=N] - the slot's remembered password or access token. */
+export async function fetchSlotSession(slot?: number): Promise<Response> {
+  if (!IS_LITE) {
+    return apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' })
+      .then((res) => noteSessionAnswer(res, slot ?? 0));
+  }
+  const stored = readLiteBasicSession(slot ?? 0);
+  return stored ? jsonResponse(stored) : jsonResponse({ error: 'no_session' }, 401);
+}
+
+/**
+ * DELETE one of the credential endpoints. Resolves to the JSON body, or null
+ * when the server could not clear it - reported, since those credentials may
+ * then still resume the session. keepalive lets a request that outlives the
+ * cleanup timeout finish after the page has navigated away.
+ */
+async function deleteCredentials(path: string): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await apiFetch(path, { method: 'DELETE', keepalive: true });
+    if (!res.ok) {
+      console.warn(`[auth] Sign-out could not clear ${path}: HTTP ${res.status}`);
+      return null;
+    }
+    return await res.json().catch(() => ({}));
+  } catch (err) {
+    console.warn(`[auth] Sign-out could not reach ${path}:`, err);
+    return null;
+  }
+}
+
+/** The provider logout URL from a token DELETE answer, when it is one a browser may be sent to. */
+function readEndSessionUrl(body: Record<string, unknown> | null): string | null {
+  const url = body?.end_session_url;
+  if (typeof url !== 'string') return null;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Clear credentials for the closing `slots` once their in-flight session
+ * writes have settled, then reopen the slots. `requests` issues the DELETEs
+ * and picks the provider logout URL out of the answers.
+ */
+async function clearClosingSlots(
+  slots: ReadonlySet<number>,
+  requests: () => Promise<string | null>,
+): Promise<string | null> {
+  const previous = [...new Set([...slots].map((slot) => credentialCleanups.get(slot)).filter((work) => work !== undefined))];
+  const settled = settleSessionWrites(slots);
+  const currentCleanup = settled.then(requests);
+  const cleanup = Promise.all([...previous, currentCleanup]).then((answers) => answers[answers.length - 1]);
+  for (const slot of slots) credentialCleanups.set(slot, cleanup);
+  void cleanup.finally(() => {
+    for (const slot of slots) if (credentialCleanups.get(slot) === cleanup) credentialCleanups.delete(slot);
+  }).catch(() => {});
+  try {
+    await settled;
+    const result = await withTimeout(currentCleanup, CREDENTIAL_CLEANUP_TIMEOUT_MS);
+    if (result === TIMED_OUT) {
+      console.warn('[auth] Sign-out cleanup is taking long; finishing it in the background');
+      return null;
+    }
+    return result;
+  } finally {
+    for (const slot of slots) closingSlots.delete(slot);
+  }
+}
+
+/**
+ * Revoke and clear a slot's credentials: the remembered session and, with
+ * `includeToken`, the refresh token. With `endSession`, resolves to the URL
+ * that ends the identity provider's session, when there is one.
+ */
+export function clearSlotCredentials(slot: number, includeToken: boolean, endSession = false): Promise<string | null> {
+  closingSlots.add(slot);
+  return clearClosingSlots(new Set([slot]), async () => {
+    if (IS_LITE) {
+      await revokeLiteSlot(slot, getCachedConfig()?.oauthRevokeOnSignOut !== false);
+      return null;
+    }
+    const [, token] = await Promise.all([
+      deleteCredentials(`/api/auth/session?slot=${slot}`),
+      includeToken ? deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}`) : null,
+    ]);
+    return readEndSessionUrl(token);
+  });
+}
+
+/**
+ * Revoke and clear every slot's credentials. With `endSessionSlot`, resolves
+ * to the URL that ends that slot's identity provider session, when there is one.
+ */
+export function clearAllCredentials(endSessionSlot: number | null): Promise<string | null> {
+  const slots = new Set(Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i));
+  for (const slot of slots) closingSlots.add(slot);
+  return clearClosingSlots(slots, async () => {
+    if (IS_LITE) {
+      await revokeAllLiteSessions(getCachedConfig()?.oauthRevokeOnSignOut !== false);
+      return null;
+    }
+    const endSession = endSessionSlot === null ? '' : `&end_session_slot=${endSessionSlot}`;
+    const [, token] = await Promise.all([
+      deleteCredentials('/api/auth/session?all=true'),
+      deleteCredentials(`/api/auth/token?all=true${endSession}`),
+    ]);
+    return readEndSessionUrl(token);
+  });
+}
+
+/**
+ * Whether signing `account` out should also end its identity provider
+ * session: only for a sign-in through the provider's own login (OAuth code or
+ * SSO flow - a password login leaves no provider session to end), only when
+ * the page can navigate the whole window (an embedding portal owns SSO and is
+ * told through the iframe bridge instead), and not in Lite, which has no
+ * server to build the logout request.
+ */
+export function shouldEndProviderSession(account: AccountEntry | null | undefined): boolean {
+  return !!account?.providerSession && !IS_LITE && !isEmbedded();
+}
+
+/**
+ * The account whose provider session "Sign out of all accounts" ends. A page
+ * can make one top-level navigation, so one provider can be visited: the
+ * active account's, when it signed in through one, else the first such account
+ * in the list. Accounts on that same provider share its browser session and
+ * are signed out of it together. Accounts on other providers are signed out of
+ * Bulwark and their tokens revoked, but those providers' sessions stay open.
+ */
+export function pickEndSessionSlot(accounts: AccountEntry[], activeAccountId: string | null): number | null {
+  const eligible = accounts.filter((account) => shouldEndProviderSession(account));
+  const target = eligible.find((account) => account.id === activeAccountId) ?? eligible[0];
+  return target ? target.cookieSlot : null;
+}
+
+/** What a slot's cookies give back for a login left signed in. */
+export type SlotCredential =
+  | { accessToken: string; expiresIn: number; session?: undefined }
+  | { session: RememberedSession; accessToken?: undefined; expiresIn?: undefined };
+
+/**
+ * The slot's credential: an access token for an OAuth login (the cached one
+ * while it lasts), the remembered password or token otherwise. Without one,
+ * the server's answer, for the caller to tell an outage from a refusal.
+ */
+export async function readSlotCredential(account: AccountEntry): Promise<{ credential: SlotCredential } | { credential: null; answer: Response }> {
+  if (account.authMode === 'oauth') {
+    const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    if (!answer.ok) return { credential: null, answer };
+    const { access_token, expires_in } = await answer.json();
+    return { credential: { accessToken: access_token, expiresIn: expires_in } };
+  }
+  const answer = await fetchSlotSession(account.cookieSlot);
+  if (!answer.ok) return { credential: null, answer };
+  return { credential: { session: await answer.json() } };
+}

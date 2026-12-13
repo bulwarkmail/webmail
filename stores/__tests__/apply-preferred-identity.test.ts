@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { applyPreferredIdentity, useAuthStore } from '../auth-store';
+import { useAuthStore } from '../auth-store';
+import { applyPreferredIdentity } from '../auth/identities';
 import { useIdentityStore } from '../identity-store';
 import { useAccountStore } from '../account-store';
 import { useSettingsStore } from '../settings-store';

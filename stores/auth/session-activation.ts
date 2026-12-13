@@ -1,0 +1,303 @@
+import { JMAPClient } from '@/lib/jmap/client';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { useContactStore } from '@/stores/contact-store';
+import { useVacationStore } from '@/stores/vacation-store';
+import { restoreCalendarViewSetAside, useCalendarStore } from '@/stores/calendar-store';
+import { useFilterStore } from '@/stores/filter-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
+import { debug } from '@/lib/debug';
+import { generateAccountId } from '@/lib/account-utils';
+import { notifyParent } from '@/lib/iframe-bridge';
+import { snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
+import type { Identity } from '@/lib/jmap/types';
+import { authHooks } from '@/lib/plugin-hooks';
+import { checkStoreOwner } from '@/lib/offline/state';
+import { toAsciiEmail } from '@/lib/idn';
+import { readSignInTarget } from '@/lib/auth/parked-sign-in';
+import type { AuthState, AuthSet, AuthGet } from './types';
+import { waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
+import { holdClient } from './connected-clients';
+import { bindClientStatusHandlers } from './client-events';
+import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
+import { scheduleRefresh } from './refresh-schedule';
+import { buildServerIdentifiers, signInTarget, verifySignInTarget } from './session-ownership';
+
+/** The rest of every sign-in once its client is connected. */
+
+export function getClientRateLimitState(client: IJMAPClient | null): Pick<AuthState, 'isRateLimited' | 'rateLimitUntil'> {
+  if (!client) {
+    return { isRateLimited: false, rateLimitUntil: null };
+  }
+
+  const remainingMs = client.getRateLimitRemainingMs();
+  if (remainingMs <= 0) {
+    return { isRateLimited: false, rateLimitUntil: null };
+  }
+
+  return {
+    isRateLimited: true,
+    rateLimitUntil: Date.now() + remainingMs,
+  };
+}
+
+/** The auth state that shows `account` as the one in use, through `client`. */
+export function signedInState(
+  account: Pick<AccountEntry, 'id' | 'serverUrl' | 'username' | 'authMode' | 'rememberMe'>,
+  client: IJMAPClient,
+): Partial<AuthState> {
+  return {
+    isAuthenticated: true,
+    isLoading: false,
+    serverUrl: account.serverUrl,
+    username: account.username,
+    client,
+    ...getClientRateLimitState(client),
+    authMode: account.authMode,
+    rememberMe: account.rememberMe,
+    connectionLost: false,
+    error: null,
+    activeAccountId: account.id,
+  };
+}
+
+export function initializeFeatureStores(client: IJMAPClient): void {
+  if (client.supportsContacts()) {
+    const contactStore = useContactStore.getState();
+    contactStore.setSupportsSync(true);
+    contactStore.fetchAddressBooks(client).catch((err) => debug.error('Failed to fetch address books:', err));
+    contactStore.fetchContacts(client).catch((err) => debug.error('Failed to fetch contacts:', err));
+  } else {
+    useContactStore.getState().setSupportsSync(false);
+  }
+
+  // Directory (RFC 9670 principals) is independent of contacts support and only
+  // works when the server allows directory queries; populates recipient
+  // autocomplete with other users on the server.
+  if (client.supportsPrincipals()) {
+    useContactStore.getState().fetchDirectory(client).catch((err) => debug.error('Failed to fetch directory:', err));
+  }
+
+  const vacationStore = useVacationStore.getState();
+  if (client.supportsVacationResponse()) {
+    vacationStore.setSupported(true);
+    vacationStore.fetchVacationResponse(client).catch((err) => debug.error('Failed to fetch vacation response:', err));
+  } else {
+    vacationStore.setSupported(false);
+  }
+
+  if (client.supportsCalendars()) {
+    const calendarStore = useCalendarStore.getState();
+    calendarStore.setSupported(true);
+    calendarStore.fetchCalendars(client).catch((err) => debug.error('Failed to fetch calendars:', err));
+  }
+
+  if (client.supportsSieve()) {
+    const filterStore = useFilterStore.getState();
+    filterStore.setSupported(true);
+    filterStore.fetchFilters(client).catch((err) => debug.error('Failed to fetch filters:', err));
+  }
+}
+
+export function notifySignedIn(state: { activeAccountId: string | null; username: string | null }): void {
+  if (!state.activeAccountId) return;
+  restoreCalendarViewSetAside(state.activeAccountId);
+  // The organisation's maximum session length counts from a sign-in, never
+  // from a restore, and from the server's time when it said.
+  const slot = useAccountStore.getState().getAccountById(state.activeAccountId)?.cookieSlot;
+  useAccountStore.getState().updateAccount(state.activeAccountId, { signedInAt: signedInAtForSlot(slot) });
+  void authHooks.onLogin.emit({ accountId: state.activeAccountId, username: state.username ?? '' });
+}
+
+/**
+ * A provider's tokens are in, with the refresh token already in the slot's cookie: the
+ * rest of a sign-in. Server-side SSO, and the desktop app's sign-in on an instance.
+ */
+export async function adoptProviderSession(
+  set: AuthSet,
+  get: AuthGet,
+  session: {
+    serverUrl: string;
+    accessToken: string;
+    expiresIn: number;
+    remember: boolean | undefined;
+    slot: number;
+    /**
+     * Tokens from a typed password, not a provider's page: the account the user knows, under
+     * the name they typed. It has the same id as any other password sign-in with that name, so
+     * what its last sign-out kept comes back, and its password settings stay (#1432).
+     */
+    typedUsername?: string;
+  },
+): Promise<void> {
+  const { serverUrl, accessToken, expiresIn, remember, slot } = session;
+  const emailStore = startEmailStoreLoad();
+  const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
+  let boundAccountId: string | undefined;
+  const target = signInTarget(serverUrl, readSignInTarget());
+  await waitForCredentialCleanup(slot);
+  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expiresIn);
+  await client.connect();
+
+  const jmapUsername = client.getUsername();
+  await verifySignInTarget(client, target);
+  const identities = orderIdentities(await client.getIdentities(), typed || jmapUsername);
+  // For SSO/OIDC, the JMAP session account name may be the
+  // preferred_username claim rather than the real email address.
+  // Prefer the email from the primary identity when available.
+  const username = target?.username || typed || identities.primaryIdentity?.email || jmapUsername;
+  const accountId = generateAccountId(username, serverUrl);
+  boundAccountId = accountId;
+
+  await activateSession(set, get, {
+    client,
+    serverUrl,
+    username,
+    accountId,
+    // The refresh-token cookie was written to `slot` by the route that redeemed the code.
+    cookieSlot: slot,
+    authMode: 'oauth',
+    rememberMe: remember !== false,
+    providerSession: !typed,
+    target,
+    identities,
+    token: { accessToken, expiresIn },
+    emailStore,
+  });
+  notifyParent('sso:auth-success', { username });
+}
+
+type EmailStoreModule = typeof import('@/stores/email-store');
+
+interface EmailStoreLoad {
+  loaded: () => EmailStoreModule | null;
+  load: Promise<EmailStoreModule>;
+}
+
+/**
+ * The email store, loaded from the start of a sign-in so it is at hand by the
+ * time the first mail requests go out. It comes by dynamic import: a static
+ * one would close an import cycle.
+ */
+export function startEmailStoreLoad(): EmailStoreLoad {
+  let module: EmailStoreModule | null = null;
+  const load = import('@/stores/email-store').then((m) => (module = m));
+  load.catch(() => {});
+  return { loaded: () => module, load };
+}
+
+interface SessionActivation {
+  /** Connected, and checked against the sign-in target. */
+  client: JMAPClient;
+  serverUrl: string;
+  username: string;
+  accountId: string;
+  /** The slot the sign-in's cookies were written to: the entry follows it. */
+  cookieSlot: number;
+  authMode: AuthState['authMode'];
+  rememberMe: boolean;
+  /**
+   * Signed in on the identity provider's own page, so signing out can end that
+   * session too (#905). The other sign-ins record what the server says the
+   * account is called instead, for the account switch's check.
+   */
+  providerSession: boolean;
+  /** The account a "sign in again" asked for. */
+  target: AccountEntry | undefined;
+  /** Already ordered when the account's name came from them, still on the way otherwise. */
+  identities: OrderedIdentities | Promise<Identity[]>;
+  /** The access token of a sign-in that renews it. */
+  token: { accessToken: string; expiresIn: number } | null;
+  emailStore: EmailStoreLoad;
+}
+
+/**
+ * The rest of every sign-in once its client is connected: set the previous
+ * account aside, register the new one, make it active and start its loads.
+ * Between the last check of the sign-in target and the state update nothing
+ * waits, so an account removed meanwhile can't come back.
+ */
+export async function activateSession(
+  set: AuthSet,
+  get: AuthGet,
+  session: SessionActivation,
+): Promise<void> {
+  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
+  const accountStore = useAccountStore.getState();
+
+  // Before anything is loaded for the new account, or it would be snapshotted
+  // as the previous account's.
+  const prevAccountId = get().activeAccountId;
+  if (prevAccountId && prevAccountId !== accountId) {
+    snapshotAccount(prevAccountId);
+    clearAllStores();
+  }
+
+  // The server-side helpers the mail view calls next need the context, so it
+  // is waited for. It never throws.
+  const [identities] = await Promise.all([
+    session.identities instanceof Promise
+      ? session.identities.then((raw) => orderIdentities(raw, username))
+      : session.identities,
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
+  ]);
+  const { primaryIdentity } = storeIdentities(identities);
+
+  await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
+  await verifySignInTarget(client, target);
+  holdClient(accountId, client);
+  bindClientStatusHandlers(client, set, get, accountId);
+
+  // Mailboxes, quota and the folder's first page first: the first rows wait
+  // for them, and nothing else here does. Asked for before the other stores'
+  // first requests and before the sign-in flips the app to signed in (below,
+  // in this same task, so the auth and account stores never disagree).
+  const prefetch = (m: EmailStoreModule) => m.useEmailStore.getState().prefetchInitialData(client).catch((err) => {
+    debug.error('Initial data prefetch failed:', err);
+  });
+  const emailStore = session.emailStore.loaded();
+  if (emailStore) void prefetch(emailStore);
+  else session.emailStore.load.then(prefetch).catch(() => {});
+  // After the clear above, which would otherwise reset the new account's
+  // feature flags and drop the loads just started (#1618).
+  initializeFeatureStores(client);
+
+  // addAccount updates an existing entry's sign-in fields and keeps its slot.
+  accountStore.addAccount({
+    label: primaryIdentity?.name || username,
+    serverUrl,
+    username,
+    authMode,
+    rememberMe,
+    displayName: primaryIdentity?.name || username,
+    email: primaryIdentity?.email || username,
+    lastLoginAt: Date.now(),
+    isConnected: true,
+    hasError: false,
+    isDefault: accountStore.accounts.length === 0,
+  });
+  // The cookies' slot is the source of truth: a new entry's slot may disagree
+  // if another tab claimed one mid-flow. Capture the server-confirmed identity
+  // so a later account switch recognizes this session even when `username` is
+  // a short login name the server canonicalizes to a different address.
+  const serverIdentifiers = providerSession ? [] : buildServerIdentifiers(client.getSessionUsername(), primaryIdentity?.email, serverUrl);
+  accountStore.updateAccount(accountId, {
+    cookieSlot,
+    providerSession,
+    ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
+  });
+  accountStore.setActiveAccount(accountId);
+  void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
+
+  set({
+    ...signedInState({ id: accountId, serverUrl, username, authMode, rememberMe }, client),
+    ...identityFields(),
+    accessToken: token?.accessToken ?? null,
+    tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
+  });
+
+  if (token) {
+    scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
+  }
+  resumeSettingsSync(set, { id: accountId, username, serverUrl });
+  notifySignedIn(get());
+}

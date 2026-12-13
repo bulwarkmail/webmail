@@ -1,0 +1,217 @@
+import { useAccountStore } from '@/stores/account-store';
+import { debug } from '@/lib/debug';
+import { notifyParent } from '@/lib/iframe-bridge';
+import { authHooks } from '@/lib/plugin-hooks';
+import { requestWindowSession } from '@/lib/popout/channel';
+import { isPopoutWindow } from '@/lib/popout/window-role';
+import type { AuthState, AuthSet, AuthGet } from './types';
+import { forcedSignOutOf } from './login-errors';
+import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken } from './slot-credentials';
+import { clients } from './connected-clients';
+import { noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
+import { requireAccountSignIn } from './account-eviction';
+import { markSessionExpired } from './login-redirect';
+import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh } from './refresh-schedule';
+import { signInGenerations } from './session-ownership';
+
+/** Renewing an account's access token. */
+
+/** Told when a pop-out's session can't be renewed any more and no main window is left to do it. */
+export const SHARED_SESSION_ENDED_EVENT = 'bulwark:shared-session-ended';
+
+function bearerToken(header: string): string | null {
+  return header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
+}
+
+/**
+ * A new token for a pop-out, whose credential the server just refused. It asks
+ * the main window first: that one owns the renewal, and usually already has
+ * the next token. Only with no main window left does the pop-out renew, under
+ * the same lock (fetchSlotAccessToken), and it never signs anyone out.
+ */
+async function renewSharedToken(accountId: string): Promise<string | null> {
+  const client = clients.get(accountId);
+  const account = useAccountStore.getState().getAccountById(accountId);
+  if (!client || !account) return null;
+  const rejected = client.getAuthHeader();
+  try {
+    const answer = await requestWindowSession({ accountId, rejectedAuthHeader: rejected });
+    const shared = answer?.sessions.find((session) => session.accountId === accountId);
+    if (shared) return shared.authHeader === rejected ? null : bearerToken(shared.authHeader);
+
+    let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    if (res.ok) {
+      let { access_token } = await res.json();
+      // The cached token is the one the server refused.
+      if (`Bearer ${access_token}` === rejected) {
+        res = await fetchSlotAccessToken(account.cookieSlot, { force: true, remember: account.rememberMe });
+        if (res.ok) ({ access_token } = await res.json());
+      }
+      if (res.ok) {
+        await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${access_token}`, account.cookieSlot);
+        return access_token;
+      }
+    }
+    if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
+    return null;
+  } catch (error) {
+    debug.error('Token renewal in a pop-out failed:', error);
+    return null;
+  }
+}
+
+export function notifySignInAgain(): void {
+  void import('@/stores/toast-store').then(({ toast }) => {
+    toast.error('Your session could not be renewed', 'Sign in again to continue.');
+  }).catch(() => {});
+}
+
+// Only re-arm a failed refresh while someone is still signed in to that
+// account. A sign-out during the outage - or while the request was in
+// flight - must end the retry loop instead of keeping it alive with
+// doomed requests (#588).
+function shouldRetryRefresh(get: AuthGet, slot: number, accountId?: string): boolean {
+  if (closingSlots.has(slot)) return false;
+  if (accountId) return !!useAccountStore.getState().getAccountById(accountId);
+  return get().isAuthenticated;
+}
+
+export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'refreshAccessToken'> {
+  return {
+    refreshAccessToken: async (options) => {
+      // Every multi-account client and timer passes its own account: renewing
+      // the active slot on a background account's behalf would hand that
+      // client another account's token (#989).
+      const accountId = options?.accountId ?? get().activeAccountId;
+      const inFlight = refreshInFlight(accountId);
+      if (inFlight) return inFlight;
+
+      // A pop-out is on another window's session: it asks that window first.
+      if (isPopoutWindow()) {
+        if (!accountId) return null;
+        const renewal = renewSharedToken(accountId).finally(() => refreshDone(accountId));
+        trackRefresh(accountId, renewal);
+        return renewal;
+      }
+
+      const account = accountId ? useAccountStore.getState().getAccountById(accountId) : null;
+      if (account?.awaitingSignIn) return null;
+      const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
+      const slot = account?.cookieSlot ?? 0;
+      // The account is being signed out: a renewal now would only undo that.
+      if (closingSlots.has(slot)) return null;
+
+      const promise = (async () => {
+        try {
+          // Default to forcing a genuine refresh: the usual caller was told
+          // the current token is unusable (rejected by JMAP, or due for
+          // scheduled renewal), so the server-side cache must be skipped.
+          // Session restore passes allowCached to reuse a still-valid token.
+          const res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe });
+
+          // Possibly a long wait for another window's renewal. A slot closing
+          // or an account gone by now says nothing about any session, and a
+          // refusal mustn't sign out whichever account is active by now.
+          const current = account ? useAccountStore.getState().getAccountById(account.id) : null;
+          if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn
+            || (signInGenerations.get(account.id) ?? 0) !== accountGeneration))) return null;
+          const isActive = !accountId || accountId === get().activeAccountId;
+
+          if (!res.ok) {
+            // Only a definitive 401 ends the session. Anything else (5xx
+            // while the server restarts, proxy errors) is an outage - keep
+            // the session and retry shortly so "stay signed in" survives
+            // maintenance windows and offline spells.
+            if (res.status === 401) {
+              resetRefreshBackoff(accountId ?? undefined);
+              const forced = await forcedSignOutOf(res);
+              // Only this login's refresh token was refused.
+              if (accountId && accountId !== get().activeAccountId) {
+                if (forced) noteRefusedLogin(accountId, true, forced);
+                // The worker may be waiting for this auth answer before it can close.
+                void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+                return null;
+              }
+              await saveDraftsBeforeExpiry(slot);
+              if (forced && accountId) noteRefusedLogin(accountId, true, forced);
+              if (accountId && accountId !== get().activeAccountId) {
+                void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+                return null;
+              }
+              notifyParent('sso:session-expired');
+              markSessionExpired();
+              get().logout({ endProviderSession: false, keepLocalData: true });
+              return null;
+            }
+            // A Bulwark-side failure (500/502) that keeps repeating will not
+            // heal by waiting: stop retrying and ask for a fresh sign-in. (#972)
+            if (recordPermanentRefreshFailure(res.status, accountId ?? undefined)) {
+              debug.error(`Token refresh failed permanently (${res.status}) ${MAX_PERMANENT_REFRESH_FAILURES} times - signing out`);
+              resetRefreshBackoff(accountId ?? undefined);
+              notifySignInAgain();
+              notifyParent('sso:session-expired');
+              markSessionExpired();
+              // removeAccount() on the active account would sign out as if the user asked to.
+              if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
+              else {
+                await saveDraftsBeforeExpiry(slot);
+                // An outage on our side says nothing against the mail on this device.
+                get().logout({ endProviderSession: false, keepLocalData: true });
+              }
+              return null;
+            }
+            if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
+              const retryIn = nextRefreshRetrySeconds(accountId ?? undefined);
+              debug.error(`Token refresh unavailable (${res.status}), retrying with backoff`);
+              scheduleRefresh(retryIn, () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
+            }
+            return null;
+          }
+
+          const { access_token, expires_in } = await res.json();
+
+          // Signed out while the renewal was in flight: nothing to keep alive.
+          if (closingSlots.has(slot)) return null;
+
+          const owner = (accountId ? clients.get(accountId) : undefined) ?? (isActive ? get().client : null);
+          owner?.updateAccessToken(access_token, expires_in);
+
+          if (account) {
+            await syncStalwartAuthContext(
+              account.serverUrl,
+              account.username,
+              `Bearer ${access_token}`,
+              slot,
+            );
+          }
+
+          if (isActive) {
+            set({
+              accessToken: access_token,
+              tokenExpiresAt: Date.now() + expires_in * 1000,
+            });
+          }
+
+          resetRefreshBackoff(accountId ?? undefined);
+          scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
+          if (accountId) void authHooks.onTokenRefresh.emit({ accountId });
+          return access_token;
+        } catch (error) {
+          // Network failure (offline, Wi-Fi switch, server unreachable) -
+          // not a rejection. Keep the session and retry with backoff.
+          debug.error('Token refresh failed, retrying with backoff:', error);
+          if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
+            scheduleRefresh(nextRefreshRetrySeconds(accountId ?? undefined), () => get().refreshAccessToken({ accountId: accountId ?? undefined }), accountId ?? undefined);
+          }
+          return null;
+        } finally {
+          refreshDone(accountId);
+        }
+      })();
+
+      trackRefresh(accountId, promise);
+
+      return promise;
+    },
+  };
+}

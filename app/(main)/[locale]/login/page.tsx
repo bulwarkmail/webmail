@@ -1150,7 +1150,7 @@ function LoginPageContent() {
     const oauthServerUrl = reauthenticateAccount?.serverUrl || server?.url
       || (allowCustomJmapEndpoint ? customServer || configuredServerUrl : configuredServerUrl);
 
-    // Read back by loginWithOAuth (stores/auth-store.ts) for the code
+    // Read back by loginWithOAuth (stores/auth/sign-in.ts) for the code
     // exchange: "Remember me", and the cookie slot the refresh token goes to
     // (the lowest unused one for a new account).
     parkClientOAuthFlow({

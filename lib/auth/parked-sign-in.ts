@@ -98,7 +98,7 @@ export function clearParkedSlotAndRemember(): void {
 
 /**
  * The account a "sign in again" is for, or none: the sign-in may then only
- * bring that account back (stores/auth-store.ts signInTarget).
+ * bring that account back (stores/auth/session-ownership.ts signInTarget).
  */
 export function parkSignInTarget(accountId: string | null | undefined): void {
   if (accountId) sessionStorage.setItem(SIGN_IN_TARGET_KEY, accountId);
