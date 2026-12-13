@@ -61,21 +61,23 @@ export function ReaderLinkStatus({ frame }: { frame: WiredFrame }) {
     };
   }, [doc, iframe, mode]);
 
-  if (!address) return null;
-  const { authority, path, tail } = splitFrameWebAddress(address);
+  const parts = address && splitFrameWebAddress(address);
   const pane = iframe.closest("[data-reader-pane]");
+  // Mount an empty live region before the first link receives focus.
   return createPortal(
-    <div className={`pointer-events-none inset-x-0 bottom-0 z-30 flex items-center bg-background text-foreground border-t border-border px-2 py-1 text-xs print:hidden ${pane ? "absolute" : "fixed"}`}>
+    <div className={address ? `pointer-events-none inset-x-0 bottom-0 z-30 flex items-center bg-background text-foreground border-t border-border px-2 py-1 text-xs print:hidden ${pane ? "absolute" : "fixed"}` : "sr-only"}>
       <span role="status" dir="ltr" className="flex flex-1 min-w-0 font-mono">
-        {/* Clip the host from the left so its domain stays visible. Only
-            the clipping box is RTL. The address itself reads left to right. */}
-        <span dir="rtl" className="truncate shrink-0 max-w-full"><bdi dir="ltr">{authority}</bdi></span>
-        <span className="flex min-w-0 flex-1 overflow-hidden">
-          <span className="truncate">{path}</span>
-          <span className="flex justify-end shrink-0 max-w-[30%] overflow-hidden"><span className="shrink-0">{tail}</span></span>
-        </span>
+        {parts && <>
+          {/* Clip the host from the left so its domain stays visible. Only
+              the clipping box is RTL. The address itself reads left to right. */}
+          <span dir="rtl" className="truncate shrink-0 max-w-full"><bdi dir="ltr">{parts.authority}</bdi></span>
+          <span className="flex min-w-0 flex-1 overflow-hidden">
+            <span className="truncate">{parts.path}</span>
+            <span className="flex justify-end shrink-0 max-w-[30%] overflow-hidden"><span className="shrink-0">{parts.tail}</span></span>
+          </span>
+        </>}
       </span>
-      {mode === "routed" && <button type="button" ref={copy} className="pointer-events-auto ms-2 max-w-[40%] break-words text-primary" onClick={() =>
+      {address && mode === "routed" && <button type="button" ref={copy} className="pointer-events-auto ms-2 max-w-[40%] break-words text-primary" onClick={() =>
         void copyWithToast(address, { copied: tLink("copied"), failed: tLink("copy_failed") })
       }>{t("copy_link_address")}</button>}
     </div>,

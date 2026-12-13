@@ -101,6 +101,26 @@ describe('a link check that registers after the frame was wired', () => {
     expect(screen.getByRole('status')).toHaveTextContent(host + '/login');
   });
 
+  it('updates the same empty live region on first focus, switching links and leaving', () => {
+    const doc = wired();
+    const web = doc.getElementById('web')!;
+    const other = doc.createElement('a');
+    other.href = 'https://other.example/b';
+    doc.body.appendChild(other);
+    actRegister();
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    act(() => web.focus());
+    expect(status).toHaveTextContent('https://site.example/a');
+    expect(doc.activeElement).toBe(web);
+    act(() => other.focus());
+    expect(status).toHaveTextContent('https://other.example/b');
+    expect(doc.activeElement).toBe(other);
+    act(() => other.blur());
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+  });
+
   it('shows the destination outside the mail on hover and focus, and copies it from the menu', () => {
     const doc = wired();
     actRegister();
@@ -111,11 +131,11 @@ describe('a link check that registers after the frame was wired', () => {
     fireEvent.mouseOver(web.firstChild!);
     expect(screen.getByRole('status')).toHaveTextContent('https://site.example/a');
     fireEvent.mouseOut(web.firstChild!);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     fireEvent.focusIn(web);
     expect(screen.getByRole('status')).toHaveTextContent('https://site.example/a');
     fireEvent.focusOut(web);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
