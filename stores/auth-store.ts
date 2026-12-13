@@ -3165,15 +3165,16 @@ export const useAuthStore = create<AuthState>()(
               if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Token refresh failed', res.status);
               if (res.ok) {
                 const { access_token, expires_in } = await res.json();
-                targetClient = JMAPClient.withBearer(targetAccount.serverUrl, access_token, targetAccount.username, () => get().refreshAccessToken({ accountId }), expires_in);
-                bindClientStatusHandlers(targetClient, set, get, accountId);
-                await targetClient.connect();
-                holdClient(accountId, targetClient);
+                const client = JMAPClient.withBearer(targetAccount.serverUrl, access_token, targetAccount.username, () => get().refreshAccessToken({ accountId }), expires_in);
+                bindClientStatusHandlers(client, set, get, accountId);
+                await client.connect();
+                targetClient = client;
+                holdClient(accountId, client);
                 scheduleRefresh(expires_in, () => get().refreshAccessToken({ accountId }), accountId);
                 await syncStalwartAuthContext(
                   targetAccount.serverUrl,
                   targetAccount.username,
-                  targetClient.getAuthHeader(),
+                  client.getAuthHeader(),
                   targetAccount.cookieSlot,
                 );
               }
@@ -3183,11 +3184,12 @@ export const useAuthStore = create<AuthState>()(
               if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Session restore failed', res.status);
               if (res.ok) {
                 const session: RememberedSession = await res.json();
-                targetClient = clientForSession(session);
-                bindClientStatusHandlers(targetClient, set, get, accountId);
-                await targetClient.connect();
-                holdClient(accountId, targetClient);
-                await syncStalwartAuthContext(session.serverUrl, session.username, targetClient.getAuthHeader(), targetAccount.cookieSlot);
+                const client = clientForSession(session);
+                bindClientStatusHandlers(client, set, get, accountId);
+                await client.connect();
+                targetClient = client;
+                holdClient(accountId, client);
+                await syncStalwartAuthContext(session.serverUrl, session.username, client.getAuthHeader(), targetAccount.cookieSlot);
               }
             }
           } catch (err) {
