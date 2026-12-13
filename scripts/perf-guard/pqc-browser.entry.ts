@@ -9,7 +9,7 @@ import { loadXWing, nativeXWing, nobleXWing } from '@/lib/pqc/xwing';
 import { sealerFor } from '@/lib/pqc/seal';
 import { compositeForKnownAnswers, loadCompositeHalves, nativeEd25519, nativeMlDsa65, nobleEd25519, nobleMlDsa65 } from '@/lib/pqc/signature';
 import * as popout from '@/lib/popout/sealed';
-import * as popoutBefore from '@/lib/popout/__tests__/fixtures/sealed-before-xwing';
+import * as popoutBefore from './fixtures/sealed-before-xwing';
 import * as vault from '@/lib/app-lock/vault';
 import { preloadSealing } from '@/lib/app-lock/sealing-code';
 import { withVaultLock, withVaultLockIfFree } from '@/lib/app-lock/vault-lock';

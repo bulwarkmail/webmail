@@ -1,11 +1,12 @@
 /**
  * Credentials between windows: X-Wing when both windows have it, P-256 when
- * one of them runs the build from before (fixtures/sealed-before-xwing.ts is
- * that code, unchanged), in both directions.
+ * one of them runs the build from before
+ * (scripts/perf-guard/fixtures/sealed-before-xwing.ts is that code,
+ * unchanged), in both directions.
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import * as before from './fixtures/sealed-before-xwing';
+import * as before from '@/scripts/perf-guard/fixtures/sealed-before-xwing';
 import { createSessionOpener, sealFor, type SealedAnswer, type SessionRequestKey } from '../sealed';
 
 const CREDENTIALS = { activeAccountId: 'alice', sessions: [{ accountId: 'alice', authHeader: 'Bearer very-secret-token' }] };

@@ -89,7 +89,7 @@
  * it, and every way an older build, a lock in another tab, a stop halfway or a missing chunk could
  * lose a row, keep it readable or seal to a key nobody can open. "Older build" is the code as it
  * was before X-Wing, unchanged: fixtures/vault-before-xwing.ts and
- * lib/popout/__tests__/fixtures/sealed-before-xwing.ts. "Earlier beta" is a vault whose wrap holds
+ * scripts/perf-guard/fixtures/sealed-before-xwing.ts. "Earlier beta" is a vault whose wrap holds
  * retired keys (`bret`), which an earlier beta build wrote at a PIN change.
  */
 

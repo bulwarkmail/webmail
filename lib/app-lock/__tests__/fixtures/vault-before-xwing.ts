@@ -23,7 +23,7 @@
 import { VAULT_DB } from '../../state';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall } from '../../shell';
-import { sealFor, createSessionOpener, type SealedAnswer } from '@/lib/popout/__tests__/fixtures/sealed-before-xwing';
+import { sealFor, createSessionOpener, type SealedAnswer } from '@/scripts/perf-guard/fixtures/sealed-before-xwing';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from '../../crypto';
 
 export { VAULT_DB };
