@@ -21,6 +21,12 @@ import { createEventsSlice } from '@/stores/calendar/slices/events';
 import { importEventsUnhooked } from '@/stores/calendar/event-import';
 import { createSubscriptionsSlice } from '@/stores/calendar/slices/subscriptions';
 
+// Feed URLs entered as webcal or webcals need HTTPS for the server fetcher.
+// Keep this conversion at the store boundary for both adds and edits (#903).
+function subscriptionFeedUrl(url: string): string {
+  return url.replace(/^webcals?:\/\//i, 'https://');
+}
+
 const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'tasks'];
 
 export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
@@ -70,7 +76,7 @@ export const useCalendarStore = create<CalendarStore>()(
       ...createEventRangeSlice(set, get),
       ...createCalendarsSlice(set, get),
       ...createEventsSlice(set, get),
-      ...createSubscriptionsSlice(set, get),
+      ...createSubscriptionsSlice(set, get, subscriptionFeedUrl),
 
       importEvents: async (client, events, calendarId, options) => {
         if (!(await calendarHooks.onBeforeEventsImport.intercept({ calendarId, count: events.length }))) return null;

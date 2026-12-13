@@ -155,7 +155,11 @@ async function syncSubscription(
   noteRefreshed(subscriptionId, refreshedAt.getTime(), get().icalSubscriptions.map((s) => s.id));
 }
 
-export function createSubscriptionsSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
+export function createSubscriptionsSlice(
+  set: CalendarStoreSet,
+  get: () => CalendarStore,
+  subscriptionFeedUrl: (url: string) => string,
+): Pick<CalendarStore,
   'isSubscriptionCalendar' | 'addICalSubscription' | 'updateICalSubscription' | 'removeICalSubscription' | 'applySyncedState' | 'refreshICalSubscription' | 'refreshAllSubscriptions' | 'forgetICalSubscriptions' | 'clearICalSubscriptions'
 > {
   return {
@@ -178,9 +182,7 @@ export function createSubscriptionsSlice(set: CalendarStoreSet, get: () => Calen
     },
 
     addICalSubscription: async (client, url, name, color, refreshInterval = 60) => {
-      // Normalize webcal(s):// → https:// so the server-side fetcher
-      // (which only accepts http/https) doesn't reject every refresh.
-      const normalizedUrl = url.replace(/^webcals?:\/\//i, 'https://');
+      const normalizedUrl = subscriptionFeedUrl(url);
 
       let calendar: Calendar | null = null;
       try {
@@ -258,9 +260,8 @@ export function createSubscriptionsSlice(set: CalendarStoreSet, get: () => Calen
         return;
       }
 
-      // Normalize webcal(s):// in the new URL so refreshes don't break.
       const normalizedUpdates: typeof updates = updates.url
-        ? { ...updates, url: updates.url.replace(/^webcals?:\/\//i, 'https://') }
+        ? { ...updates, url: subscriptionFeedUrl(updates.url) }
         : updates;
 
       // Update the calendar on the server if name or color changed
