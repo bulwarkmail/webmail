@@ -17,7 +17,7 @@ import { createRecurrenceRule } from "@/lib/recurrence-rule";
 import { displayNow } from "@/lib/timezone";
 
 import type { CalendarTask, Calendar, CalendarEventAlert, CalendarRecurrenceRule } from "@/lib/jmap/types";
-import { withOwnAlertIds } from "@/lib/calendar-alerts";
+import { offsetToAlertUnit, withOwnAlertIds } from "@/lib/calendar-alerts";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { taskToView } from "@/lib/plugin-projection";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -166,15 +166,12 @@ export function TaskModal({
     if (!task?.alerts) return "none";
     const first = Object.values(task.alerts)[0];
     if (!first || first.trigger["@type"] !== "OffsetTrigger") return "none";
-    const offset = first.trigger.offset;
-    if (offset === "PT0S") return "at_time";
-    const m = offset.match(/-?PT?(\d+)M$/);
-    if (m) return m[1] as AlertOption;
-    const h = offset.match(/-?PT?(\d+)H$/);
-    if (h) return String(parseInt(h[1]) * 60) as AlertOption;
-    const d = offset.match(/-?P(\d+)D/);
-    if (d) return String(parseInt(d[1]) * 1440) as AlertOption;
-    return "none";
+    // Only the simple, non-positive offsets the control can represent.
+    const parsed = offsetToAlertUnit(first.trigger.offset);
+    if (!parsed) return "none";
+    if (parsed.unit === "at_time") return "at_time";
+    const minutes = parsed.value * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[parsed.unit];
+    return [5, 15, 30, 60, 1440].includes(minutes) ? String(minutes) as AlertOption : "none";
   });
   // The control only shows the first alert (and only simple offset triggers),
   // so writing `alerts` back on every save silently dropped the others. Track
