@@ -804,7 +804,7 @@ export class SubmissionSteps {
       await this.#makeRoomForSubmission(targetAccountId, { automatic: params.automatic });
       response = await submit();
     }
-    const [name, result] = answerAt(response) ?? [];
+    const [name, result] = answerFor(response, '0') ?? [];
     const error: JmapErrorInfo | undefined = name === 'error' ? result : result?.notCreated?.[subId];
     if (error) {
       // Nothing went out: take the receipt back out of Sent, where it would
@@ -813,7 +813,7 @@ export class SubmissionSteps {
       if (name === 'EmailSubmission/set' && error.type === 'overQuota') throw this.#submissionQuotaError(error.description, targetAccountId);
       throw jmapError(`MDN submission failed: ${error.description || error.type || 'unknown'}`, error);
     }
-    if (name !== 'EmailSubmission/set') throw new SendUnconfirmedError();
+    if (name !== 'EmailSubmission/set' || !result?.created?.[subId]?.id) throw new SendUnconfirmedError();
     await this.#destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
   }
   getMaxDelayedSend(accountId?: string): number {
@@ -1403,7 +1403,8 @@ export class SubmissionSteps {
     }
     let submissionId: string | undefined;
     let sendAt: string | undefined;
-    for (const [methodName, result] of response.methodResponses ?? []) {
+    for (const [methodName, result, callId] of response.methodResponses ?? []) {
+      if (methodName === 'EmailSubmission/set' && callId !== '1') continue;
       const r = result as { notCreated?: Record<string, JmapErrorInfo> };
       const firstErr = Object.values(r.notCreated ?? {})[0];
       if (firstErr) {
@@ -1618,9 +1619,10 @@ export class SubmissionSteps {
     // Destroyed in a request of its own, and only once the cancel is
     // confirmed: had the two gone together and the cancel failed, the mail
     // would still be queued with no record left to cancel it through.
-    if (result?.updated && submissionId in result.updated) {
-      await this.destroyEmailSubmissions([submissionId], submissionAccountId);
+    if (!Object.hasOwn(result?.updated ?? {}, submissionId)) {
+      throw new Error('Failed to cancel scheduled send: no response');
     }
+    await this.destroyEmailSubmissions([submissionId], submissionAccountId);
   }
   async rescheduleEmailSubmission(submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string): Promise<SendEmailResult> {
     // Keep the replacement in the same account as the original: a shared
@@ -1805,6 +1807,9 @@ export class SubmissionSteps {
     const error = result?.notUpdated?.[emailId];
     if (error) {
       throw jmapSetError(error.description || error.type || 'Failed to restore email to drafts', error);
+    }
+    if (!Object.hasOwn(result?.updated ?? {}, emailId)) {
+      throw new Error('Failed to restore email to drafts: no response');
     }
   }
   // ── EmailSubmission records ───────────────────────────────────────

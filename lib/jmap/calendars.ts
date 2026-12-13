@@ -118,7 +118,7 @@ export class CalendarSteps {
       const response = await sendBatch(this.c.transport, [
         call("CalendarEventNotification/set", { accountId, destroy: batch }),
       ], this.calendarUsing());
-      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications");
+      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
     }
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────

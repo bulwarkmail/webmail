@@ -55,12 +55,40 @@ describe('unanswered writes', () => {
     await expect(client.restoreEmailToDraft('e1', 'drafts')).rejects.toThrow('Failed to restore email to drafts');
   });
 
-  it.each(['raw mail', 'iMIP reply', 'read receipt'])('keeps %s unconfirmed when the submission answer is absent', async (kind) => {
+  it.each([true, false])('requires the requested update key even for a null value (present %s)', async present => {
+    const { transport } = clientHostOf(client);
+    vi.spyOn(transport, 'request').mockImplementation(async ([[method, args, id]]) => {
+      const updated = present ? { [Object.keys(args.update ?? {})[0]]: null } : { unrelated: null };
+      return { methodResponses: [[method, { updated }, id]] };
+    });
+    const cancel = client.cancelEmailSubmission('s1', 'a1');
+    if (present) await expect(cancel).resolves.toBeUndefined();
+    else await expect(cancel).rejects.toThrow('Failed to cancel');
+    const restore = client.restoreEmailToDraft('e1', 'drafts');
+    if (present) await expect(restore).resolves.toBeUndefined();
+    else await expect(restore).rejects.toThrow('Failed to restore');
+  });
+
+  it('requires every dismissal to be acknowledged or already gone', async () => {
+    const { transport } = clientHostOf(client);
+    vi.spyOn(transport, 'request').mockResolvedValueOnce({ methodResponses: [
+      ['ShareNotification/set', { destroyed: ['one'], notDestroyed: { two: { type: 'notFound' } } }, '0'],
+    ] }).mockResolvedValueOnce({ methodResponses: [['ShareNotification/set', { destroyed: ['one'] }, '0']] });
+    await expect(client.destroyShareNotifications(['one', 'two'])).resolves.toBeUndefined();
+    await expect(client.destroyShareNotifications(['one', 'two'])).rejects.toThrow('Failed to dismiss');
+  });
+
+  it.each([
+    ['raw mail', 'absent'], ['iMIP reply', 'absent'], ['read receipt', 'absent'],
+    ['iMIP reply', 'incomplete'], ['read receipt', 'incomplete'],
+  ])('keeps %s unconfirmed when the submission answer is %s', async (kind, shape) => {
     const { transport } = clientHostOf(client);
     const send = transport.request.bind(transport);
     vi.spyOn(transport, 'request').mockImplementation((calls, ...rest) =>
       calls.some(([method]) => method === 'EmailSubmission/set')
-        ? Promise.resolve({ methodResponses: [] })
+        ? Promise.resolve({ methodResponses: shape === 'absent' ? [] : [
+          ['EmailSubmission/set', { created: { other: { id: 's1' } }, notCreated: {} }, kind === 'iMIP reply' ? '1' : '0'],
+        ] })
         : send(calls, ...rest));
     const sending = kind === 'raw mail'
       ? client.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test'])

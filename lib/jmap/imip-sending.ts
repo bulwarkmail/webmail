@@ -186,7 +186,8 @@ export class ImipSteps {
         throw new Error(firstError.description || firstError.type || `Failed to send iMIP ${message.kind}`);
       }
     }
-    if (!response.methodResponses?.some(([name]) => name === 'EmailSubmission/set')) throw new SendUnconfirmedError();
+    const submission = response.methodResponses?.find(([name, , id]) => name === 'EmailSubmission/set' && id === '1');
+    if (submission?.[0] !== 'EmailSubmission/set' || !submission[1].created?.['sub-1']?.id) throw new SendUnconfirmedError();
   }
   /**
    * Send an iMIP (RFC 6047) REQUEST email to all participants of a calendar event.

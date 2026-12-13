@@ -57,7 +57,7 @@ export class ShareSteps {
       const response = await sendBatch(this.c.transport, [
         call("ShareNotification/set", { accountId: this.c.accountId, destroy: batch }),
       ], usingCapabilities(PRINCIPALS_CAPABILITY));
-      confirmDismissal(response, "ShareNotification", "Failed to dismiss share notifications");
+      confirmDismissal(response, "ShareNotification", "Failed to dismiss share notifications", batch);
     }
   }
   /**
