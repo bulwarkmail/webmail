@@ -9,6 +9,9 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
+import { RescheduleDroppedError } from '@/lib/jmap/reschedule-error';
+import { heldSend, holdSend, resetHeldSends } from '@/lib/outgoing/held-registry';
 
 // The Undo send toast outlived the send-delay window: hovering paused it, and
 // a click after the release failed without a word.
@@ -145,6 +148,32 @@ describe('undo send toast', () => {
     const toast = useToastStore.getState().toasts.find((t) => t.title === 'compose_send.scheduled_for')!;
     expect(toast.action?.label).toBe('cancel');
     expect(toast.secondaryAction?.label).toBe('email_viewer.send_now');
+  });
+
+  // "Send now" cancels the original and creates a replacement. When nothing
+  // is known of the replacement, or the server shows none, the held send
+  // must not later flag, archive or announce the message as sent.
+  it.each([
+    ['unconfirmed', () => new SendUnconfirmedError(), 'warning', 'send_timeout'],
+    ['not replaced', () => new RescheduleDroppedError('lost', true), 'error', 'no_longer_scheduled'],
+  ] as const)('drops the held send when Send now ends %s', async (_, outcome, type, title) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.rescheduleEmailSubmission = vi.fn().mockRejectedValue(outcome());
+    const answer = vi.fn(async () => {});
+    render(<MailApp />);
+    sendDelayedBy(3 * 86_400_000);
+    const pending = useEmailStore.getState().pendingUndoSend!;
+    holdSend(client as never, { scheduled: true, emailSubmissionId: pending.submissionId, sendAt: new Date(Date.now() + 60_000).toISOString() } as never, { answer });
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.secondaryAction?.label === 'email_viewer.send_now')).toBe(true));
+
+    act(() => { useToastStore.getState().toasts.find((t) => t.secondaryAction?.label === 'email_viewer.send_now')!.secondaryAction!.onClick(); });
+
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === type && t.title === title)).toBe(true));
+    expect(heldSend(client as never, pending)).toBeUndefined();
+    expect(useEmailStore.getState().pendingUndoSend).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+    resetHeldSends();
   });
 
   it('says so when the undo comes too late', async () => {
