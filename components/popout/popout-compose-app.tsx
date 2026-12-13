@@ -115,10 +115,10 @@ function SendingWithUndo({ held, onUndone, onGone }: {
   // Too late to undo: the plugins hear of the send now, and the window goes.
   useEffect(() => {
     if (!over || busy || stopped) return;
-    releaseAnnouncedSend(held.submissionId);
+    releaseAnnouncedSend(held.submissionId, held.submissionAccountId);
     const timer = setTimeout(onGone, RELEASE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [over, busy, stopped, held.submissionId, onGone]);
+  }, [over, busy, stopped, held.submissionId, held.submissionAccountId, onGone]);
 
   const undo = async () => {
     // Never another login: the submission id names another submission there.
@@ -140,7 +140,7 @@ function SendingWithUndo({ held, onUndone, onGone }: {
       const { title, message } = undoFailureToast(error, tViewer, tViewer("undo_send_failed"));
       toast.error(title, message ? { message } : undefined);
       if (error instanceof SendCancelledCleanupError || error instanceof UnconfirmedCancellation) {
-        cancelAnnouncedSend(held.submissionId);
+        cancelAnnouncedSend(held.submissionId, held.submissionAccountId);
         announceUndoneHold(login, held);
         setStopped(title);
       } else {
@@ -150,7 +150,7 @@ function SendingWithUndo({ held, onUndone, onGone }: {
       return;
     }
     // Never left the server: plugins don't hear about it.
-    cancelAnnouncedSend(held.submissionId);
+    cancelAnnouncedSend(held.submissionId, held.submissionAccountId);
     onUndone(held.isSmime ? null : restored);
   };
 

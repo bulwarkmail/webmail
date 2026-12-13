@@ -35,22 +35,22 @@ async function readStatus(client: IJMAPClient, id: string, accountId?: string) {
 export async function cancelHeldSubmission(client: IJMAPClient, submissionId: string, submissionAccountId?: string) {
   const send = { submissionId, submissionAccountId };
   pauseHeldSend(client, send, true);
-  pauseAnnouncedSend(submissionId, true);
+  pauseAnnouncedSend(submissionId, true, submissionAccountId);
   try {
     await client.cancelEmailSubmission(submissionId, submissionAccountId);
   } catch (error) {
     const status = jmapErrorType(error) ? 'refused' : await readStatus(client, submissionId, submissionAccountId);
     if (status === 'refused' || status === 'pending' || status === 'final') {
       pauseHeldSend(client, send, false);
-      pauseAnnouncedSend(submissionId, false);
+      pauseAnnouncedSend(submissionId, false, submissionAccountId);
       throw error;
     }
     if (status !== 'canceled') {
       takeHeldSend(client, send);
-      cancelAnnouncedSend(submissionId);
+      cancelAnnouncedSend(submissionId, submissionAccountId);
       throw new UnconfirmedCancellation(error instanceof Error ? error.message : undefined, { cause: error });
     }
   }
   takeHeldSend(client, send);
-  cancelAnnouncedSend(submissionId);
+  cancelAnnouncedSend(submissionId, submissionAccountId);
 }

@@ -315,7 +315,7 @@ export function useOutgoingMail({
                   // The recipients are checked again for the release.
                   const refused = partlyRefusedWarning(result, tComposer);
                   if (refused) toast.warning(refused);
-                  releaseAnnouncedSend(pending.submissionId);
+                  releaseAnnouncedSend(pending.submissionId, pending.submissionAccountId);
                   if (isScheduledView) await fetchScheduledEmails(client);
                 } catch (error) {
                   console.error('Failed to send now:', error);
@@ -344,7 +344,7 @@ export function useOutgoingMail({
             const finishUndo = () => {
               takeHeldSend(undoClient, pending);
               dropEcho(pending.emailId);
-              cancelAnnouncedSend(pending.submissionId);
+              cancelAnnouncedSend(pending.submissionId, pending.submissionAccountId);
             };
             let restored: Awaited<ReturnType<typeof cancelUndoSend>>;
             try {
