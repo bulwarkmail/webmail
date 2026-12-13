@@ -74,6 +74,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
+import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, emailLinkSource, moveFoldersFor } from "@/stores/email/routing";
 import { annotateScheduledEmails, annotateScheduledEmail } from "@/stores/email/scheduled";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
@@ -358,6 +359,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const timer = setInterval(updateCountdown, 1000);
     return () => clearInterval(timer);
   }, [isRateLimited, rateLimitUntil]);
+
+  const reloadCurrentList = useCallback((opts?: { background?: boolean }) => {
+    if (client) reloadCurrentEmailList(client, opts);
+  }, [client]);
+
+  const rateLimitStateRef = useRef<{ client: typeof client; isRateLimited: boolean }>({
+    client,
+    isRateLimited,
+  });
+
+  // When a 429 cooldown finishes on the active client, reload the open folder
+  // so a list that failed to load during the pause recovers automatically (#2104).
+  useEffect(() => {
+    const prev = rateLimitStateRef.current;
+    rateLimitStateRef.current = { client, isRateLimited };
+    if (!isAuthenticated || !client) return;
+    if (prev.client !== client || !prev.isRateLimited || isRateLimited) return;
+    const state = useEmailStore.getState();
+    const hasVisibleEmails = (state.isScheduledView ? state.scheduledEmails : state.emails).length > 0;
+    reloadCurrentList(hasVisibleEmails ? { background: true } : undefined);
+  }, [client, isAuthenticated, isRateLimited, reloadCurrentList]);
 
   // Window, selection and navigation events for plugins are fired app-wide
   // by components/providers/plugin-app-events.tsx.
@@ -3247,6 +3269,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 hasMore={activeHasMore}
                 isLoadingMoreItems={isScheduledView ? isLoadingScheduled && activeEmails.length > 0 : undefined}
                 isScheduledView={isScheduledView}
+                onRetry={() => reloadCurrentList()}
                 onLoadMoreScheduled={() => client && loadMoreScheduledEmails(client)}
                 onCancelScheduledForEdit={async (email) => {
                   if (!client) return;

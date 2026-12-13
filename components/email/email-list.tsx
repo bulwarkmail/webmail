@@ -42,6 +42,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useEmailStore } from "@/stores/email-store";
+import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
@@ -125,6 +126,8 @@ interface EmailListProps {
   onClearSearch?: () => void;
   /** The empty Drafts folder's "Compose". */
   onCompose?: () => void;
+  /** Retries loading the message list after a load error. */
+  onRetry?: () => void;
   /** A row was ticked or unticked by hand (checkbox, Ctrl/Shift+click, a click in selection mode). */
   onRowTick?: (email: Email) => void;
   /** `conversation`: every message of a conversation row, which the change covers. */
@@ -230,6 +233,7 @@ export function EmailList({
   onBatchForwardAsAttachment,
   onClearSearch,
   onCompose,
+  onRetry,
   onRowTick,
   onMarkAsRead,
   onToggleStar,
@@ -258,6 +262,7 @@ export function EmailList({
   const tSidebar = useTranslations('sidebar');
   const tListExtra = useTranslations('mail_list_extra');
   const tRoot = useTranslations();
+  const tNotifications = useTranslations('notifications');
   const tUnread = useTranslations('account_unread');
   const mountainViewList = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
   const isEmbeddedList = useIsEmbedded();
@@ -289,6 +294,7 @@ export function EmailList({
     searchQuery,
     isUnifiedView,
     unifiedRole,
+    listError,
   } = useEmailStore(useShallow((state) => ({
     selectedEmailKeys: state.selectedEmailKeys,
     selectAllEmails: state.selectAllEmails,
@@ -315,7 +321,16 @@ export function EmailList({
     searchQuery: state.searchQuery,
     isUnifiedView: state.isUnifiedView,
     unifiedRole: state.unifiedRole,
+    listError: state.listError,
   })));
+
+  const handleRetry = useCallback(() => {
+    if (onRetry) {
+      onRetry();
+      return;
+    }
+    if (client) reloadCurrentEmailList(client, { isScheduledView });
+  }, [onRetry, client, isScheduledView]);
 
   // In aggregate role-views (e.g. "All Junk") the selected mailbox is virtual, so
   // there is no concrete mailbox to read the role from. Fall back to the unified
@@ -1511,6 +1526,27 @@ export function EmailList({
         <ListColumnsHeader density={density} selecting={hasSelection} showRecipient={showRecipientColumn} />
       )}
 
+      {listError && emails.length > 0 && !isLoading && (
+        <div
+          role="alert"
+          data-testid="email-list-error-banner"
+          className="px-4 py-2 border-b border-destructive/30 bg-destructive/10 text-destructive flex items-center justify-between gap-2 text-sm"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span className="truncate">{tNotifications('error_loading')}</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetry}
+            className="shrink-0 whitespace-nowrap text-xs"
+          >
+            {tRoot('errors.retry')}
+          </Button>
+        </div>
+      )}
+
       {/* Email List */}
       <div
         ref={parentRef}
@@ -1545,22 +1581,35 @@ export function EmailList({
             />
           </div>
         ) : emails.length === 0 && !isLoading ? (
-          <div className="flex flex-col items-center justify-center h-full">
-            {/* R9: an empty search offers Clear search; Drafts, which the
-                user fills, offers Compose. An empty folder says so once,
-                not as "No messages found" over "This mailbox is empty". */}
-            <EmptyState
-              icon={isScheduledView ? CalendarClock : isSearching ? SearchX : MailX}
-              title={isScheduledView ? t('no_scheduled_emails') : isSearching ? t('no_search_results') : listNarrowed ? t('no_emails') : t('no_emails_description')}
-              description={isScheduledView ? t('no_scheduled_emails_description') : isSearching ? t('no_search_results_description') : undefined}
-              actions={!isScheduledView && isSearching && onClearSearch ? (
-                <Button size="sm" variant="outline" onClick={onClearSearch}>{tSidebar('clear_search')}</Button>
-              ) : !isScheduledView && !isSearching && effectiveMailboxRole === 'drafts' && onCompose ? (
-                <Button size="sm" onClick={onCompose}>{tSidebar('compose')}</Button>
-              ) : undefined}
-            />
-            <PluginSlot name="message-list-empty" className="mt-4 w-full max-w-md px-4" extraProps={emptySlotProps} />
-          </div>
+          listError ? (
+            <div className="flex flex-col items-center justify-center h-full" role="alert" data-testid="email-list-error">
+              <EmptyState
+                icon={AlertTriangle}
+                title={tNotifications('error_loading')}
+                description={listError}
+                actions={(
+                  <Button size="sm" variant="outline" onClick={handleRetry}>{tRoot('errors.retry')}</Button>
+                )}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full">
+              {/* R9: an empty search offers Clear search; Drafts, which the
+                  user fills, offers Compose. An empty folder says so once,
+                  not as "No messages found" over "This mailbox is empty". */}
+              <EmptyState
+                icon={isScheduledView ? CalendarClock : isSearching ? SearchX : MailX}
+                title={isScheduledView ? t('no_scheduled_emails') : isSearching ? t('no_search_results') : listNarrowed ? t('no_emails') : t('no_emails_description')}
+                description={isScheduledView ? t('no_scheduled_emails_description') : isSearching ? t('no_search_results_description') : undefined}
+                actions={!isScheduledView && isSearching && onClearSearch ? (
+                  <Button size="sm" variant="outline" onClick={onClearSearch}>{tSidebar('clear_search')}</Button>
+                ) : !isScheduledView && !isSearching && effectiveMailboxRole === 'drafts' && onCompose ? (
+                  <Button size="sm" onClick={onCompose}>{tSidebar('compose')}</Button>
+                ) : undefined}
+              />
+              <PluginSlot name="message-list-empty" className="mt-4 w-full max-w-md px-4" extraProps={emptySlotProps} />
+            </div>
+          )
         ) : (
           paged ? (
             <>

@@ -170,6 +170,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           mailboxId,
         ),
       isLoadingMore: false,
+      listError: null,
       selectedEmail: null,
       selectedEmailKeys: new Set(),
       selectedKeyword: null,
@@ -233,6 +234,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           ? { searchMailboxId: mailboxId }
           : scopeIsDefault ? { searchMailboxId: currentSearchScopeDefault(mailboxes, mailboxId) } : {}),
         isLoadingMore: false,
+        listError: null,
         selectedEmail: null,
         selectedEmailKeys: new Set(),
         selectedKeyword: null,
@@ -262,7 +264,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // not flash the list's loading state, which hides the results-count bar
       // and dims the list while folders re-fetch.
       const isInitialLoad = get().mailboxes.length === 0;
-      if (isInitialLoad) set({ isLoading: true, error: null });
+      if (isInitialLoad) set({ isLoading: true, error: null, listError: null });
       try {
         // Prefer the state-reporting variant so a later Mailbox push can be
         // resolved as a delta (applyMailboxDelta) instead of this full refetch.
@@ -329,9 +331,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (stale()) return;
         // The existing folder list is deliberately left untouched: a failed
         // background refresh must never blank the sidebar (#780).
+        const message = error instanceof Error ? error.message : "Failed to fetch mailboxes";
         set({
-          error: error instanceof Error ? error.message : "Failed to fetch mailboxes",
-          ...(isInitialLoad ? { isLoading: false } : {})
+          error: message,
+          ...(isInitialLoad ? { isLoading: false, listError: message } : {})
         });
       }
     }),

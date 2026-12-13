@@ -556,6 +556,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       selectedKeyword: keyword,
       selectedKeywordAccountId: keyword ? accountId : null,
       isLoadingMore: false,
+      listError: null,
       selectedEmail: null,
       selectedEmailKeys: new Set(),
       expandedThreadIds: new Set(),
@@ -657,7 +658,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       // drop the unread/starred retain set and the held row.
       set({
         ...cancelledSearch, isLoading: !progress.background, isLoadingMore: false,
-        error: null, retainedInViewIds: new Set(), listHold: null,
+        error: null, listError: null, retainedInViewIds: new Set(), listHold: null,
       }); // Keep previous emails visible during transition
       try {
         const targetMailboxId = mailboxId || get().selectedMailbox;
@@ -682,11 +683,13 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         console.error('Failed to fetch emails:', error);
         // A failed background refresh must not wipe the list it was refreshing -
         // keep the restored/prefetched emails visible and just surface the error.
+        const message = error instanceof Error ? error.message : "Failed to fetch emails";
         if (progress.background) {
-          set({ error: error instanceof Error ? error.message : "Failed to fetch emails" });
+          set({ error: message, listError: message });
         } else {
           set({
-            error: error instanceof Error ? error.message : "Failed to fetch emails",
+            error: message,
+            listError: message,
             isLoading: false,
             emails: [],
             hasMoreEmails: false,

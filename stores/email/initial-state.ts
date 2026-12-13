@@ -23,6 +23,7 @@ export function initialEmailState(): EmailStoreData {
     isLoadingEmail: false,
     isLoadingMore: false,
     error: null,
+    listError: null,
     searchQuery: "",
     quota: null,
     processingReadStatus: new Set(),
