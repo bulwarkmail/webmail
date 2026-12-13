@@ -3,12 +3,12 @@ import * as browserNavigation from '@/lib/browser-navigation';
 import * as iframeBridge from '@/lib/iframe-bridge';
 import {
   useAuthStore,
-  consumeSignedOut,
   pickEndSessionSlot,
   redirectToLogin,
   saveRedirectAfterLogin,
 } from '../auth-store';
 import { useAccountStore, type AccountEntry } from '../account-store';
+import { consumeSignedOut } from '@/lib/auto-sso-guards';
 
 // Sign-out ordering and RP-initiated logout (#905).
 

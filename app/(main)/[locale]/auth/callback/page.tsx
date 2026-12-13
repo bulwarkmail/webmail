@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { apiFetch, getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { LITE_OAUTH_AVAILABLE, getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
+import { clearClientOAuthFlow, parkSignInTarget, readClientOAuthFlow, readClientOAuthState, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
 import { IS_LITE } from "@/lib/lite";
 import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -142,22 +143,14 @@ function OAuthCallbackInner() {
             setWebAppCode(data.web_app_code);
             return;
           }
-          if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
+          if (waiting.accountId) parkSignInTarget(waiting.accountId);
           const outcome = await loginWithWebAppHandoff(state, data.web_app_code, waiting.verifier);
           clearWebAppSignIn();
           if (outcome.kind !== "ok") {
             setError("token_exchange_failed");
             return;
           }
-          let redirectTo = `${getPathPrefix(params.locale as string)}/${params.locale}`;
-          try {
-            const saved = sessionStorage.getItem("redirect_after_login");
-            if (saved) {
-              sessionStorage.removeItem("redirect_after_login");
-              redirectTo = saved;
-            }
-          } catch { /* sessionStorage may be unavailable */ }
-          router.replace(toRouterPath(redirectTo));
+          router.replace(toRouterPath(takeRedirectAfterLogin(`${getPathPrefix(params.locale as string)}/${params.locale}`)));
         } catch {
           setError("token_exchange_failed");
         }
@@ -165,7 +158,7 @@ function OAuthCallbackInner() {
       return;
     }
 
-    const savedState = sessionStorage.getItem("oauth_state");
+    const savedState = readClientOAuthState();
 
     // Back from the app lands here again, with the code the sign-in already
     // spent. Lite has no server-side flow to try it with: while that sign-in
@@ -182,9 +175,7 @@ function OAuthCallbackInner() {
         return;
       }
 
-      const codeVerifier = sessionStorage.getItem("oauth_code_verifier");
-      const serverUrl = sessionStorage.getItem("oauth_server_url");
-      const serverId = sessionStorage.getItem("oauth_server_id") || undefined;
+      const { codeVerifier, serverUrl, serverId } = readClientOAuthFlow();
 
       if (!codeVerifier || !serverUrl) {
         setError("missing_params");
@@ -201,22 +192,10 @@ function OAuthCallbackInner() {
       loginWithOAuth(serverUrl, code, codeVerifier, redirectUri, serverId, iss ?? undefined)
         .then((success) => {
           if (success) {
-            sessionStorage.removeItem("oauth_state");
-            sessionStorage.removeItem("oauth_code_verifier");
-            sessionStorage.removeItem("oauth_server_url");
-            sessionStorage.removeItem("oauth_server_id");
-            sessionStorage.removeItem("oauth_add_account_mode");
-            let redirectTo = `${prefix}/${params.locale}`;
-            try {
-              const saved = sessionStorage.getItem('redirect_after_login');
-              if (saved) {
-                sessionStorage.removeItem('redirect_after_login');
-                redirectTo = saved;
-              }
-            } catch { /* sessionStorage may be unavailable */ }
+            clearClientOAuthFlow();
             // The code is spent: the callback address leaves the history, so
             // Back does not come here to try it again.
-            router.replace(toRouterPath(redirectTo));
+            router.replace(toRouterPath(takeRedirectAfterLogin(`${prefix}/${params.locale}`)));
           } else {
             setError("token_exchange_failed");
           }
@@ -326,15 +305,7 @@ function OAuthCallbackInner() {
       loginWithServerSso(code, state, iss ?? undefined)
         .then((success) => {
           if (success) {
-            let redirectTo = `${ssoPrefix}/${params.locale}`;
-            try {
-              const saved = sessionStorage.getItem('redirect_after_login');
-              if (saved) {
-                sessionStorage.removeItem('redirect_after_login');
-                redirectTo = saved;
-              }
-            } catch { /* sessionStorage may be unavailable */ }
-            router.replace(toRouterPath(redirectTo));
+            router.replace(toRouterPath(takeRedirectAfterLogin(`${ssoPrefix}/${params.locale}`)));
           } else {
             setError("token_exchange_failed");
           }

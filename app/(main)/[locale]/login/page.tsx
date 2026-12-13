@@ -16,7 +16,9 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { useAuthStore, consumeSignedOut, SESSION_EXPIRED_DRAFTS_UNSAVED_KEY } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { consumeSignedOut } from "@/lib/auto-sso-guards";
+import { hasRedirectAfterLogin, parkClientOAuthFlow, parkSignInTarget, takeRedirectAfterLogin, takeSessionExpiry } from "@/lib/auth/parked-sign-in";
 import { claimAutoSsoAttempt } from "@/lib/auto-sso-guards";
 import { consumeLost } from "@/lib/offline/lost";
 import { consumeWipeNote, onRefusedLoginsChanged, refusedWaits, type RefusedWait, type WipeNote } from "@/lib/devices/wipe-state";
@@ -520,17 +522,10 @@ function LoginPageContent() {
   }, [jmapServerAutoPickByDomain, hasServerList, jmapServers, formData.username, selectedServerId]);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem('session_expired') === 'true') {
-        setSessionExpired(true);
-        sessionStorage.removeItem('session_expired');
-      }
-      // The expired session tried to save the open messages first (auth store).
-      if (sessionStorage.getItem(SESSION_EXPIRED_DRAFTS_UNSAVED_KEY) === 'true') {
-        setExpiredDraftsUnsaved(true);
-        sessionStorage.removeItem(SESSION_EXPIRED_DRAFTS_UNSAVED_KEY);
-      }
-    } catch { /* sessionStorage unavailable */ }
+    // The expired session tried to save the open messages first (auth store).
+    const expiry = takeSessionExpiry();
+    if (expiry.expired) setSessionExpired(true);
+    if (expiry.draftsUnsaved) setExpiredDraftsUnsaved(true);
     const ended = consumeSessionEnd();
     if (ended) {
       setSessionEnd(ended);
@@ -647,15 +642,7 @@ function LoginPageContent() {
     if (action === "mailbox") {
       // The page is about to go: nothing the app behind it needs waits now.
       endSignInHold();
-      let redirectTo = '/';
-      try {
-        const saved = sessionStorage.getItem('redirect_after_login');
-        if (saved) {
-          sessionStorage.removeItem('redirect_after_login');
-          redirectTo = saved;
-        }
-      } catch { /* ignore */ }
-      router.push(toRouterPath(redirectTo));
+      router.push(toRouterPath(takeRedirectAfterLogin('/')));
     }
   }, [isAuthenticated, router, isAddAccountMode, isMobileHandoff, offerMobileHandoff, loginHint]);
 
@@ -759,8 +746,7 @@ function LoginPageContent() {
           sessionStorage.setItem("mobile_state", mobileState);
         } catch { /* sessionStorage unavailable */ }
       }
-      if (reauthenticateAccount) sessionStorage.setItem("oauth_reauthenticate_account", reauthenticateAccount.id);
-      else sessionStorage.removeItem("oauth_reauthenticate_account");
+      parkSignInTarget(reauthenticateAccount?.id);
       const res = await apiFetch('/api/auth/sso/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1066,16 +1052,14 @@ function LoginPageContent() {
     const redirectUri = getLiteOAuthRedirectUri();
     const clientId = getLiteClientId();
 
-    sessionStorage.setItem("oauth_code_verifier", verifier);
-    sessionStorage.setItem("oauth_state", state);
-    sessionStorage.setItem("oauth_server_url", liteServerUrl);
-    sessionStorage.removeItem("oauth_server_id");
-    if (isAddAccountMode) {
-      sessionStorage.setItem("oauth_add_account_mode", "true");
-    }
-    if (reauthenticateAccount) sessionStorage.setItem("oauth_reauthenticate_account", reauthenticateAccount.id);
-    else sessionStorage.removeItem("oauth_reauthenticate_account");
-    sessionStorage.setItem("oauth_cookie_slot", (reauthenticateAccount?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot()).toString());
+    parkClientOAuthFlow({
+      codeVerifier: verifier,
+      state,
+      serverUrl: liteServerUrl,
+      addAccount: isAddAccountMode,
+      cookieSlot: reauthenticateAccount?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot(),
+    });
+    parkSignInTarget(reauthenticateAccount?.id);
     saveLiteOAuthFlow({
       tokenEndpoint: discovery.metadata.token_endpoint,
       clientId,
@@ -1166,31 +1150,19 @@ function LoginPageContent() {
     const oauthServerUrl = reauthenticateAccount?.serverUrl || server?.url
       || (allowCustomJmapEndpoint ? customServer || configuredServerUrl : configuredServerUrl);
 
-    sessionStorage.setItem("oauth_code_verifier", verifier);
-    sessionStorage.setItem("oauth_state", state);
-    sessionStorage.setItem("oauth_server_url", oauthServerUrl!);
-    if (server?.id) {
-      sessionStorage.setItem("oauth_server_id", server.id);
-    } else {
-      sessionStorage.removeItem("oauth_server_id");
-    }
-    if (isAddAccountMode) {
-      sessionStorage.setItem("oauth_add_account_mode", "true");
-    }
-    // Read back by loginWithOAuth (stores/auth-store.ts) for the code exchange.
-    sessionStorage.setItem("oauth_remember", String(persistProviderSession));
-
-    // Persist the next-free cookie slot so loginWithOAuth (in stores/auth-store.ts)
-    // writes the refresh token to the correct per-account jmap_rt_<slot> cookie.
-    // loginWithOAuth reads this key but it was previously never written, so every
-    // OAuth account collapsed onto slot 0 and clobbered earlier accounts' refresh
-    // tokens. getNextCookieSlot() returns 0 when no accounts exist (correct for
-    // first sign-in) and the lowest unused slot otherwise (correct for "+ Add
-    // Account").
-    if (reauthenticateAccount) sessionStorage.setItem("oauth_reauthenticate_account", reauthenticateAccount.id);
-    else sessionStorage.removeItem("oauth_reauthenticate_account");
-    const nextSlot = reauthenticateAccount?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
-    sessionStorage.setItem("oauth_cookie_slot", nextSlot.toString());
+    // Read back by loginWithOAuth (stores/auth-store.ts) for the code
+    // exchange: "Remember me", and the cookie slot the refresh token goes to
+    // (the lowest unused one for a new account).
+    parkClientOAuthFlow({
+      codeVerifier: verifier,
+      state,
+      serverUrl: oauthServerUrl!,
+      serverId: server?.id,
+      addAccount: isAddAccountMode,
+      remember: persistProviderSession,
+      cookieSlot: reauthenticateAccount?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot(),
+    });
+    parkSignInTarget(reauthenticateAccount?.id);
 
     const authUrl = new URL(metadata.authorization_endpoint);
     authUrl.searchParams.set("response_type", "code");
@@ -1231,8 +1203,7 @@ function LoginPageContent() {
 
   /** The server's or the instance's own sign-in page in the system browser. */
   const handleBrowserSignIn = async () => {
-    if (reauthenticateAccount) sessionStorage.setItem("oauth_reauthenticate_account", reauthenticateAccount.id);
-    else sessionStorage.removeItem("oauth_reauthenticate_account");
+    parkSignInTarget(reauthenticateAccount?.id);
     setDesktopNotice(null);
     setDesktopPolicyNotice(null);
     // Spelled out, not IS_DESKTOP_BUILD: only this form keeps the route out of other
@@ -1401,9 +1372,7 @@ function LoginPageContent() {
     if (!isMobileHandoff) warmMailView();
     // A link that brought the user here opens next (a message draws the
     // reader): the rest of the catalog comes now (lib/sign-in-hold.ts).
-    try {
-      if (sessionStorage.getItem('redirect_after_login')) endSignInHold();
-    } catch { /* sessionStorage unavailable */ }
+    if (hasRedirectAfterLogin()) endSignInHold();
     if (signInWithToken) {
       if (await loginWithToken(effectiveServerUrl, accessToken, persistSession, ...(reauthenticateAccount ? [reauthenticateAccount.id] as const : []))) {
         router.push('/');
@@ -1471,17 +1440,7 @@ function LoginPageContent() {
     // through the same cookie path production remember-me/OAuth users take,
     // instead of bouncing to the login page.
     const success = await login(serverUrl, "dev@localhost", "dev", undefined, rememberMeEnabled);
-    if (success) {
-      let redirectTo = '/';
-      try {
-        const saved = sessionStorage.getItem('redirect_after_login');
-        if (saved) {
-          sessionStorage.removeItem('redirect_after_login');
-          redirectTo = saved;
-        }
-      } catch { /* ignore */ }
-      router.push(toRouterPath(redirectTo));
-    }
+    if (success) router.push(toRouterPath(takeRedirectAfterLogin('/')));
   };
 
   const handleDemoLogin = async () => {
@@ -1719,7 +1678,7 @@ function LoginPageContent() {
       <LoginFrame before={cornerControls} footer={loginFooter} footerNarrowOnly={!hasFooter}>
         <WebAppCodeEntry
           onSubmit={async (code) => {
-            if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
+            if (waiting.accountId) parkSignInTarget(waiting.accountId);
             const outcome = await useAuthStore.getState().loginWithWebAppHandoff(waiting.state, code, waiting.verifier);
             if (outcome.kind === "ok" || outcome.kind === "expired") clearWebAppSignIn();
             if (outcome.kind === "ok") {

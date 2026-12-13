@@ -70,7 +70,18 @@ import {
   saveLiteBasicSession,
 } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { consumeSignedOut, markSignedOut } from '@/lib/auto-sso-guards';
+import { markSignedOut } from '@/lib/auto-sso-guards';
+import {
+  clearParkedSlotAndRemember,
+  clearSignInTarget,
+  forgetRedirectAfterLogin,
+  parkExpiredDraftsUnsaved,
+  parkRedirectAfterLogin,
+  parkSessionExpired,
+  readParkedCookieSlot,
+  readParkedRemember,
+  readSignInTarget,
+} from '@/lib/auth/parked-sign-in';
 
 /** config.json `oauthRevokeOnSignOut`: whether Lite revokes refresh tokens it lets go of. */
 const liteRevokesTokens = () => getCachedConfig()?.oauthRevokeOnSignOut !== false;
@@ -1263,12 +1274,12 @@ export function saveRedirectAfterLogin(): void {
     // which prefixes the locale again (/en/en) and races the first.
     const home = `${getPathPrefix()}/${getLocaleFromPath()}`;
     if (currentPath === home || currentPath === `${home}/`) {
-      sessionStorage.removeItem('redirect_after_login');
+      forgetRedirectAfterLogin();
       return;
     }
 
     if (currentPath !== loginPath) {
-      sessionStorage.setItem('redirect_after_login', currentPath);
+      parkRedirectAfterLogin(currentPath);
     }
   } catch {
     /* noop */
@@ -1311,8 +1322,6 @@ function navigateToLogin(): void {
 
 /** How long an expired session waits for the open composers to save. */
 const EXPIRY_DRAFT_FLUSH_MS = 3000;
-/** Set when an expired session couldn't save every open message; the login page says so. */
-export const SESSION_EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsaved';
 
 /**
  * The server refused to renew the session. The access token in hand usually
@@ -1327,29 +1336,16 @@ async function saveDraftsBeforeExpiry(slot: number): Promise<void> {
   closingSlots.add(slot);
   try {
     const result = await flushComposers(EXPIRY_DRAFT_FLUSH_MS);
-    if (result.failed > 0 || result.timedOut) {
-      try {
-        sessionStorage.setItem(SESSION_EXPIRED_DRAFTS_UNSAVED_KEY, 'true');
-      } catch {
-        /* noop */
-      }
-    }
+    if (result.failed > 0 || result.timedOut) parkExpiredDraftsUnsaved();
   } catch {
     /* the sign-out goes on */
   }
 }
 
 function markSessionExpired(): void {
-  try {
-    sessionStorage.setItem('session_expired', 'true');
-  } catch {
-    /* noop */
-  }
-
+  parkSessionExpired();
   saveRedirectAfterLogin();
 }
-
-export { consumeSignedOut };
 
 /**
  * Leave the app after a full sign-out: through the identity provider's logout
@@ -1975,7 +1971,7 @@ async function adoptProviderSession(
   const emailStore = startEmailStoreLoad();
   const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
   let boundAccountId: string | undefined;
-  const target = signInTarget(serverUrl, sessionStorage.getItem('oauth_reauthenticate_account'));
+  const target = signInTarget(serverUrl, readSignInTarget());
   await waitForCredentialCleanup(slot);
   const client = JMAPClient.withBearer(serverUrl, accessToken, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expiresIn);
   await client.connect();
@@ -2526,24 +2522,13 @@ export const useAuthStore = create<AuthState>()(
         let unnamedLiteSlot: number | null = null;
 
         try {
-          // Determine slot for this account (use slot from sessionStorage if re-adding).
-          // Note: `parseInt(getItem(...) || '0')` collapses "no value set" and
-          // "value is 0" into the same case, so the fallback to getNextCookieSlot()
-          // never fired for the common "+ Add Account" path - every OAuth account
-          // ended up on slot 0 and overwrote earlier accounts' refresh-token cookies.
-          // Distinguishing rawSlot === null from a parsed 0 fixes that. The page
-          // also writes oauth_cookie_slot before redirecting to the IdP.
+          // The slot the login page parked before leaving for the provider,
+          // or the next free one.
           const accountStore = useAccountStore.getState();
-          const target = signInTarget(serverUrl, sessionStorage.getItem('oauth_reauthenticate_account'));
-          const rawSlot = typeof window !== 'undefined'
-            ? sessionStorage.getItem('oauth_cookie_slot')
-            : null;
-          const pendingSlot = rawSlot !== null ? parseInt(rawSlot, 10) : NaN;
-          const slot = target?.cookieSlot ?? (!isNaN(pendingSlot) && pendingSlot >= 0 && pendingSlot < MAX_ACCOUNT_SLOTS
-            ? pendingSlot
-            : accountStore.getNextCookieSlot());
-          // The login page parks "Remember me" here when the box is offered.
-          const remember = typeof window === 'undefined' || sessionStorage.getItem('oauth_remember') !== 'false';
+          const target = signInTarget(serverUrl, readSignInTarget());
+          const slot = target?.cookieSlot ?? readParkedCookieSlot(MAX_ACCOUNT_SLOTS) ?? accountStore.getNextCookieSlot();
+          // The login page parks "Remember me" when the box is offered.
+          const remember = readParkedRemember();
           await waitForCredentialCleanup(slot);
 
           const tokenRes = await exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss });
@@ -2604,10 +2589,7 @@ export const useAuthStore = create<AuthState>()(
           }
           notifyParent('sso:auth-success', { username });
 
-          if (typeof window !== 'undefined') {
-            sessionStorage.removeItem('oauth_cookie_slot');
-            sessionStorage.removeItem('oauth_remember');
-          }
+          clearParkedSlotAndRemember();
 
           return true;
         } catch (error) {
@@ -2627,7 +2609,7 @@ export const useAuthStore = create<AuthState>()(
           });
           return false;
         } finally {
-          sessionStorage.removeItem('oauth_reauthenticate_account');
+          clearSignInTarget();
         }
       },
 
@@ -2641,7 +2623,7 @@ export const useAuthStore = create<AuthState>()(
           // route hardcoded slot 0, which broke "+ Add Account" by overwriting the
           // first account's refresh-token cookie.
           const accountStore = useAccountStore.getState();
-          const targetId = sessionStorage.getItem('oauth_reauthenticate_account');
+          const targetId = readSignInTarget();
           const target = targetId ? accountStore.getAccountById(targetId) : undefined;
           if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
           const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
@@ -2689,7 +2671,7 @@ export const useAuthStore = create<AuthState>()(
           });
           return false;
         } finally {
-          sessionStorage.removeItem('oauth_reauthenticate_account');
+          clearSignInTarget();
         }
       },
 
@@ -2697,7 +2679,7 @@ export const useAuthStore = create<AuthState>()(
         if (IS_LITE) return 'failed';
         set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
         try {
-          const targetId = sessionStorage.getItem('oauth_reauthenticate_account');
+          const targetId = readSignInTarget();
           const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
           if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
           const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
@@ -2738,7 +2720,7 @@ export const useAuthStore = create<AuthState>()(
           });
           return 'failed';
         } finally {
-          sessionStorage.removeItem('oauth_reauthenticate_account');
+          clearSignInTarget();
         }
       },
 
@@ -2746,7 +2728,7 @@ export const useAuthStore = create<AuthState>()(
         if (IS_LITE) return { kind: 'failed' };
         set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
         try {
-          const targetId = sessionStorage.getItem('oauth_reauthenticate_account');
+          const targetId = readSignInTarget();
           const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
           if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
           const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
@@ -2789,7 +2771,7 @@ export const useAuthStore = create<AuthState>()(
           });
           return { kind: 'failed' };
         } finally {
-          sessionStorage.removeItem('oauth_reauthenticate_account');
+          clearSignInTarget();
         }
       },
 
