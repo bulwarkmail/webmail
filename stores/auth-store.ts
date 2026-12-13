@@ -3513,7 +3513,7 @@ export const useAuthStore = create<AuthState>()(
                   void syncAccountDisplayName(account.id, client);
                 } else if (!account.rememberMe && !IS_LITE && await slotCookieGone(res)) {
                   forgetAccount(account);
-                } else if (res.status >= 500 && !recordPermanentRefreshFailure(res.status, account.id)) {
+                } else if (res.status === 429 || (res.status >= 500 && !recordPermanentRefreshFailure(res.status, account.id))) {
                   throw new TransientAuthError('Token refresh failed', res.status);
                 } else {
                   // Repeated 500/502 (see recordPermanentRefreshFailure) falls
