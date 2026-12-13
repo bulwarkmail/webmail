@@ -5,6 +5,7 @@
 // settings (review R2). They are a comment in the head now.
 import { describe, expect, it } from 'vitest';
 import { buildEmailFrameDocument, frameKeyComment } from '@/lib/email-frame-document';
+import { emailIframeCsp, sanitizeEmailBodyForIframe } from '@/lib/email-sanitization';
 
 const frame = (over: Partial<Parameters<typeof buildEmailFrameDocument>[0]> = {}) => buildEmailFrameDocument({
   html: '<p>hi</p>', hasStyleTag: false, csp: "default-src 'none'", lang: 'de', readingKey: '1.25/12/p',
@@ -13,6 +14,26 @@ const frame = (over: Partial<Parameters<typeof buildEmailFrameDocument>[0]> = {}
 });
 
 describe('the frame root', () => {
+  it.each([true, false])('keeps conditional images off the network while blocked (dark=%s)', (dark) => {
+    const raw = [
+      '<picture><source media="(prefers-color-scheme: dark)" srcset="https://images.example/dark"><img src="https://images.example/light"></picture>',
+      '<style>html.bulwark-dark-pending p{background:url(https://images.example/pending)}',
+      '@media(min-width:300px){p{background:url(https://images.example/wide)}}',
+      '@container(min-width:100px){p{background:url(https://images.example/card)}}</style><p>Text</p>',
+    ].join('');
+    for (const blocked of [true, false]) {
+      const { html } = sanitizeEmailBodyForIframe(raw, blocked);
+      const markup = frame({ html, hasStyleTag: true, recolorDark: dark, csp: emailIframeCsp(blocked) });
+      const doc = new DOMParser().parseFromString(markup, 'text/html');
+      const css = doc.body.querySelector('style')!.textContent ?? '';
+      expect(css).toContain('@media');
+      expect(css.includes('images.example')).toBe(!blocked);
+      expect(doc.querySelector('source')!.hasAttribute('srcset')).toBe(!blocked);
+      expect(doc.querySelector('img')!.src.includes('images.example')).toBe(!blocked);
+      if (blocked) expect(markup).toContain('img-src data: blob:;');
+    }
+  });
+
   it('carries nothing about the app a mail\'s CSS could select', () => {
     const root = /<html[^>]*>/.exec(frame())![0];
     expect(root).not.toMatch(/\sdata-/);
