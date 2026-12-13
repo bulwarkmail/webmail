@@ -1,4 +1,5 @@
 import { sanitizeEmailHtml } from "@/lib/email-sanitization";
+import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
@@ -106,8 +107,11 @@ export function buildInitialBody({
   // so its data-cid markers aren't dropped by the sanitizer's
   // ALLOW_DATA_ATTR:false.
   if (replyTo.htmlBody) {
+    // The editor renders in the app document. Remove app-host resources
+    // before rewriting cid: parts or parking the sender's remote images.
+    const original = withoutAppOriginResources(sanitizeEmailHtml(replyTo.htmlBody));
     const island = buildQuotedHtmlBlock(
-      rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
+      rewriteCidImagesForEditor(original),
       { remoteAllowed: quoteRemoteAllowed(), showQuoteBorder: quoteHeader.wrapInBlockquote !== false },
     );
     return `${head}<br>${replyHeader(quoteHeader.html)}${island}`;
