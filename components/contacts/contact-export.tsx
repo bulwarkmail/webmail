@@ -7,6 +7,7 @@ import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
+import { exportFileStem } from "@/lib/export-filename";
 
 // On Stalwart 1.0 an export first downloads every photo, which takes a while
 // for a large address book; a second click meanwhile would start it all over.
@@ -49,7 +50,7 @@ async function runExport(contacts: ContactCard[], filename: string): Promise<boo
 
 export function exportContact(contact: ContactCard): Promise<boolean> {
   const name = getContactDisplayName(contact) || "contact";
-  return runExport([contact], `${sanitizeFilename(name)}.vcf`);
+  return runExport([contact], `${exportFileStem(name, "contact")}.vcf`);
 }
 
 export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
@@ -60,12 +61,3 @@ function downloadVcf(content: string, filename: string) {
   downloadBlob(new Blob([content], { type: "text/vcard;charset=utf-8" }), filename);
 }
 
-// Letters of any script stay ("Jürgen_Müller.vcf"); only what file systems
-// refuse or treat specially becomes "_".
-export function sanitizeFilename(name: string): string {
-  const safe = Array.from(name.normalize("NFC"), (ch) => (ch.charCodeAt(0) < 32 || '\\/:*?"<>|.'.includes(ch) || /\s/.test(ch) ? "_" : ch))
-    .join("")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "");
-  return safe.substring(0, 50) || "contact";
-}
