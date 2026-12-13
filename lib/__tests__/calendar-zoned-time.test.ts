@@ -22,4 +22,16 @@ describe('time zone formatters for calendar arithmetic', () => {
     expect(zonedWallTimeToUtc(new Date(2026, 2, 29, 12), 'Not/A_Zone')).toBeNull();
     expect(construct).toHaveBeenCalledOnce();
   });
+
+  // Zone names come from event data, invitations included.
+  it('forgets the oldest zone once it holds 500, however many names arrive', () => {
+    const noon = new Date(2026, 2, 29, 12);
+    zonedWallTimeToUtc(noon, 'Bogus/First');
+    for (let i = 0; i < 500; i++) zonedWallTimeToUtc(noon, `Bogus/Zone_${i}`);
+    const construct = vi.spyOn(Intl, 'DateTimeFormat');
+    zonedWallTimeToUtc(noon, 'Bogus/Zone_499');
+    expect(construct).not.toHaveBeenCalled();
+    zonedWallTimeToUtc(noon, 'Bogus/First');
+    expect(construct).toHaveBeenCalledOnce();
+  });
 });

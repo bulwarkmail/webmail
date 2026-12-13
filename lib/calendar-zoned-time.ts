@@ -10,7 +10,9 @@ export function wallClockFieldsAsUtc(wall: Date): number {
 
 // Cache Intl formatters per IANA timezone id - constructing them is expensive
 // and recurrence expansion, the store and the views call this for every event.
-// `null` marks ids the runtime rejected so we don't retry them.
+// `null` marks ids the runtime rejected so we don't retry them. The ids come
+// from event data, invitations included, so the oldest entry goes at the cap.
+const TZ_FORMATTER_CACHE_MAX = 500;
 const tzFormatterCache = new Map<string, Intl.DateTimeFormat | null>();
 
 function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
@@ -29,6 +31,9 @@ function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
       });
     } catch {
       formatter = null;
+    }
+    if (tzFormatterCache.size >= TZ_FORMATTER_CACHE_MAX) {
+      tzFormatterCache.delete(tzFormatterCache.keys().next().value as string);
     }
     tzFormatterCache.set(timeZone, formatter);
   }
