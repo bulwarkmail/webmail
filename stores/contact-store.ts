@@ -11,12 +11,14 @@ import { useSettingsStore } from './settings-store';
 import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import { scopedId, scopedKeys, splitScopedId } from '@/lib/jmap/scoped-ids';
 import { usePolicyStore } from './policy-store';
-import { sanitizeDisplayName, splitMailbox } from '@/lib/rfc5322-mailbox';
+import { MAX_SUGGESTIONS, matchRank, normalizeSuggestions, type RecipientSuggestion } from '@/lib/contacts/recipient-suggestions';
+import { recipientsOf, sentMailboxOf, sharedSentMailboxOf } from '@/lib/contacts/sent-recipients';
+import { collectContactEmails, consolidateTrustedSenderBooks, mergeLocalTrustedSenders } from '@/lib/contacts/trusted-senders-book';
 import { inlineContactMedia, writeContactWithNewPhoto, type ContactSaveOptions } from '@/lib/contact-media';
 import { contactToView } from '@/lib/plugin-projection';
 import { PrincipalsRequestError } from '@/lib/jmap/principals-error';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
-import type { Email, Principal } from '@/lib/jmap/types';
+import type { Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
 import { planRelatedToCleanup } from '@/lib/contact-related';
@@ -53,68 +55,6 @@ function sameIdSet(a: Set<string>, b: Set<string>): boolean {
   if (a.size !== b.size) return false;
   for (const id of a) if (!b.has(id)) return false;
   return true;
-}
-
-/** One compose-autocomplete suggestion: a person, or a contact group. */
-type RecipientSuggestion = { name: string; email: string; group?: { id: string; memberCount: number } };
-
-/** How many suggestions the compose autocomplete offers. */
-const MAX_SUGGESTIONS = 10;
-
-/**
- * How well `query` (lowercase) matches any of `texts`: 0 at the start of a
- * word ("an" in "Anna" or "an@x"), 1 inside a word ("an" in "Daniel"),
- * -1 not at all. Word starts come first in the suggestions.
- */
-function matchRank(query: string, ...texts: (string | undefined)[]): number {
-  let rank = -1;
-  for (const text of texts) {
-    if (!text) continue;
-    const lower = text.toLowerCase();
-    for (let at = lower.indexOf(query); at !== -1; at = lower.indexOf(query, at + 1)) {
-      if (at === 0 || !/[\p{L}\p{N}]/u.test(lower[at - 1])) return 0;
-      rank = 1;
-    }
-  }
-  return rank;
-}
-
-/**
- * Reduces every suggestion to a clean display name plus a bare address and
- * collapses the ones that resolve to the same address.
- *
- * Contacts whose stored name is really a whole mailbox ("Jane <j@x.com>", the
- * usual result of a flattened vCard import) otherwise show up next to the
- * properly parsed card as a second, raw-looking suggestion, and picking that
- * one composes a malformed recipient the receiving server rejects (#672).
- * Groups carry no address and pass through untouched.
- */
-function normalizeSuggestions(results: RecipientSuggestion[]): RecipientSuggestion[] {
-  const out: RecipientSuggestion[] = [];
-  const indexByEmail = new Map<string, number>();
-  for (const r of results) {
-    if (r.group) {
-      out.push(r);
-      continue;
-    }
-    const mailbox = splitMailbox(r.email);
-    if (!mailbox.email) continue;
-    // The name loses any address it carries; when that leaves nothing, the one
-    // the address field itself carried ("Jane <j@x.com>" stored as the address)
-    // stands in.
-    const name = sanitizeDisplayName(r.name) || mailbox.name || '';
-    const suggestion = { name: name === mailbox.email ? '' : name, email: mailbox.email };
-    const key = mailbox.email.toLowerCase();
-    const seenAt = indexByEmail.get(key);
-    if (seenAt === undefined) {
-      indexByEmail.set(key, out.length);
-      out.push(suggestion);
-    } else if (!out[seenAt].name && suggestion.name) {
-      // Keep the first hit's position but take a display name it was missing.
-      out[seenAt].name = suggestion.name;
-    }
-  }
-  return out;
 }
 
 /** One connected JMAP account for contact multi-account aggregation. */
@@ -447,174 +387,6 @@ let trustedSendersLoadPromise: Promise<void> | null = null;
 // means nothing (the Gmail bridge rejects it: "Invalid Gmail object id"), so
 // such a client looks its own Sent folder up once.
 let sentMailboxOwner: IJMAPClient | null = null;
-const sentMailboxByClient = new WeakMap<IJMAPClient, Promise<string | null>>();
-
-// A shared account's Sent folder, for a message sent from that account's
-// address: the raw JMAP id, or null when it has none or can't be read.
-const sharedSentMailboxByClient = new WeakMap<IJMAPClient, Map<string, Promise<string | null>>>();
-
-function sharedSentMailboxOf(client: IJMAPClient, accountId: string): Promise<string | null> {
-  let byAccount = sharedSentMailboxByClient.get(client);
-  if (!byAccount) {
-    byAccount = new Map();
-    sharedSentMailboxByClient.set(client, byAccount);
-  }
-  let pending = byAccount.get(accountId);
-  if (!pending) {
-    pending = client.getMailboxes(accountId).then((mailboxes) => {
-      const sent = mailboxes.find((m) => m.role === 'sent' && m.isShared && m.accountId === accountId);
-      return sent ? sent.originalId || sent.id : null;
-    });
-    const cache = byAccount;
-    pending.catch(() => cache.delete(accountId));
-    byAccount.set(accountId, pending);
-  }
-  return pending;
-}
-
-/** The people written to in these messages (To and Cc), newest first, one per address. */
-function recipientsOf(emails: Array<Pick<Email, 'to' | 'cc'>>) {
-  // getEmails sorts receivedAt desc, so keeping the first occurrence per
-  // address yields the most recent one plus its display name.
-  const byEmail = new Map<string, { name: string; email: string }>();
-  for (const email of emails) {
-    for (const r of [...(email.to || []), ...(email.cc || [])]) {
-      if (!r.email) continue;
-      const key = r.email.toLowerCase().trim();
-      if (!key || byEmail.has(key)) continue;
-      byEmail.set(key, { name: (r.name || '').trim(), email: r.email });
-    }
-  }
-  return Array.from(byEmail.values());
-}
-
-function sentMailboxOf(client: IJMAPClient): Promise<string | null> {
-  let pending = sentMailboxByClient.get(client);
-  if (!pending) {
-    pending = client.getMailboxes().then(
-      (mailboxes) => mailboxes.find((m) => m.role === 'sent' && !m.isShared)?.id ?? null,
-    );
-    // A failed lookup is retried on the next search instead of sticking.
-    pending.catch(() => sentMailboxByClient.delete(client));
-    sentMailboxByClient.set(client, pending);
-  }
-  return pending;
-}
-
-/** Every e-mail address held by the given contacts, lowercased and de-duplicated. */
-export function collectContactEmails(contacts: ContactCard[]): string[] {
-  const seen = new Set<string>();
-  for (const contact of contacts) {
-    if (!contact.emails) continue;
-    for (const entry of Object.values(contact.emails)) {
-      const address = entry.address?.toLowerCase().trim();
-      if (address) seen.add(address);
-    }
-  }
-  return Array.from(seen);
-}
-
-/**
- * Fold duplicate "Trusted Senders" books into the canonical one and delete the
- * emptied leftovers (#730).  Contacts that already exist in the canonical book
- * are dropped rather than copied, so merging never produces two cards for the
- * same address.  A duplicate is only destroyed once every one of its contacts
- * has been moved or removed - if any step fails the book is left untouched so
- * no trusted sender is lost.
- */
-export async function consolidateTrustedSenderBooks(
-  client: IJMAPClient,
-  canonicalBookId: string,
-  duplicates: AddressBook[],
-  knownEmails: string[]
-): Promise<string[]> {
-  const emails = new Set(knownEmails);
-
-  for (const duplicate of duplicates) {
-    try {
-      const contacts = await client.getContacts(duplicate.id, { throwOnError: true });
-      for (const contact of contacts) {
-        const addresses = collectContactEmails([contact]);
-        // Cards filed in other books too must never be destroyed - only unfiled
-        // from the duplicate.
-        const otherBookIds = Object.keys(contact.addressBookIds || {}).filter(id => id !== duplicate.id);
-        const addressBookIds: Record<string, boolean> = {};
-        for (const id of otherBookIds) addressBookIds[id] = true;
-
-        if (addresses.some(address => !emails.has(address))) {
-          addressBookIds[canonicalBookId] = true;
-          await client.updateContact(contact.id, { addressBookIds });
-          addresses.forEach(address => emails.add(address));
-        } else if (otherBookIds.length > 0) {
-          await client.updateContact(contact.id, { addressBookIds });
-        } else {
-          await client.deleteContact(contact.id);
-        }
-      }
-      await client.deleteAddressBook(duplicate.id);
-      debug.log('contacts', 'Merged duplicate trusted senders book:', duplicate.id);
-    } catch (error) {
-      debug.error('Failed to merge duplicate trusted senders book:', duplicate.id, error);
-    }
-  }
-
-  return Array.from(emails);
-}
-
-/**
- * Moves the trusted senders kept on this device into the trusted senders
- * book: an address the book lacks becomes a card there. Runs on every load
- * while the book is in use, so turning the book on (by the user, by
- * default or by the v14 settings migration) files the device's list once
- * and a later run finds nothing to do. Two devices filing the same list at
- * the same moment can both create a card for one address; the next load
- * deletes the copy with the later id, the same one on every device, unless
- * that card is filed in another book too. `known` holds addresses already
- * in the book that `contacts` doesn't list (moved there from a duplicate
- * book). Returns the book's addresses and the device's addresses that could
- * not be filed (kept on the device).
- */
-export async function mergeLocalTrustedSenders(
-  client: IJMAPClient,
-  bookId: string,
-  contacts: ContactCard[],
-  known: string[],
-  local: string[],
-): Promise<{ emails: string[]; unfiled: string[] }> {
-  const emails = new Set<string>();
-  for (const contact of [...contacts].sort((a, b) => a.id.localeCompare(b.id))) {
-    const addresses = collectContactEmails([contact]);
-    const onlyHere = Object.keys(contact.addressBookIds || {}).every((id) => id === bookId);
-    if (addresses.length > 0 && onlyHere && addresses.every((address) => emails.has(address))) {
-      try {
-        await client.deleteContact(contact.id);
-        debug.log('contacts', 'Removed a second trusted sender card for', addresses.join(', '));
-      } catch (error) {
-        debug.error('Failed to remove a duplicate trusted sender card:', contact.id, error);
-      }
-      continue;
-    }
-    addresses.forEach((address) => emails.add(address));
-  }
-  known.forEach((address) => emails.add(address));
-
-  const unfiled: string[] = [];
-  for (const entry of local) {
-    const address = entry.toLowerCase().trim();
-    if (!address || emails.has(address)) continue;
-    try {
-      await client.createContact({
-        addressBookIds: { [bookId]: true },
-        emails: { email: { address } },
-      });
-      emails.add(address);
-    } catch (error) {
-      debug.error('Failed to file a trusted sender in the address book:', address, error);
-      unfiled.push(address);
-    }
-  }
-  return { emails: Array.from(emails), unfiled };
-}
 
 /**
  * Whether trusted senders live in the address book right now: the setting
