@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarEmail } from '@/lib/calendar-address';
 import { useMemo } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -83,8 +84,8 @@ export function useCalendarIdentity(
   const participantIdentities = useCalendarStore((s) => s.participantIdentities);
   const currentUserEmails = useMemo(
     () => collectUserCalendarAddresses(
-      participantIdentities.filter(i => i.isDefault).map(i => i.calendarAddress.replace(/^mailto:/i, '')),
-      participantIdentities.map(i => i.calendarAddress.replace(/^mailto:/i, '')),
+      participantIdentities.filter(i => i.isDefault).map(i => calendarEmail(i.calendarAddress)),
+      participantIdentities.map(i => calendarEmail(i.calendarAddress)),
       identities.map(id => id.email),
       accountEmails,
     ),

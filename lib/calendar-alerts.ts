@@ -10,7 +10,7 @@ import type {
 } from '@/lib/jmap/types';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
 
-export interface PendingAlert {
+interface PendingAlert {
   eventId: string;
   alertId: string;
   fireTimeMs: number;
@@ -305,7 +305,7 @@ export function getNextAlertFireTime(
   return fireTimes.length > 0 ? fireTimes.reduce((a, b) => Math.min(a, b)) : null;
 }
 
-export interface PendingTaskAlert {
+interface PendingTaskAlert {
   taskId: string;
   alertId: string;
   fireTimeMs: number;

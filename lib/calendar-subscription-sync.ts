@@ -30,7 +30,7 @@ function isParseableUrl(value: string): boolean {
   }
 }
 
-export interface SyncedSubscriptionState {
+interface SyncedSubscriptionState {
   icalSubscriptions: ICalSubscription[];
   /** Subscription id -> ISO time it was deleted. */
   deletedSubscriptionIds: Record<string, string>;

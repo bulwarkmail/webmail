@@ -44,7 +44,7 @@ export interface CalendarAccountClient {
   client: IJMAPClient;
 }
 
-export interface FetchEventsOptions {
+interface FetchEventsOptions {
   /** Reload without flipping `isLoadingEvents` (background refresh after a mutation). */
   silent?: boolean;
   /**

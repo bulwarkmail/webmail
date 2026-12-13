@@ -1,3 +1,4 @@
+import { calendarEmail } from '@/lib/calendar-address';
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { downloadBlob } from "@/lib/download-blob";
 import { descriptionAsText } from "@/lib/calendar-description";
@@ -97,7 +98,7 @@ function pushAlerts(lines: string[], event: CalendarEvent): void {
 // calendarAddress, older data in email or sendTo.
 function participantAddress(p: CalendarParticipant): string {
   const address = p.email || p.calendarAddress || p.sendTo?.imip || "";
-  return address.replace(/^mailto:/i, "").trim();
+  return calendarEmail(address).trim();
 }
 
 // The days taken out of a series (RFC 5545 EXDATE), in the form of DTSTART.
@@ -172,7 +173,7 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
     const owner = Object.values(event.participants).find((p) => p.roles?.owner && participantAddress(p));
     const organizerEmail = owner
       ? participantAddress(owner)
-      : (event.organizerCalendarAddress || "").replace(/^mailto:/i, "").trim();
+      : calendarEmail(event.organizerCalendarAddress || "").trim();
     const organizer = owner ?? Object.values(event.participants).find(
       (p) => organizerEmail && participantAddress(p).toLowerCase() === organizerEmail.toLowerCase(),
     );

@@ -19,7 +19,7 @@ function isMidnightValue(value: string): boolean {
   return match[1] === '00' && match[2] === '00' && (match[3] ?? '00') === '00';
 }
 
-export function normalizeAllDayDurationValue(duration: string | undefined): string | undefined {
+function normalizeAllDayDurationValue(duration: string | undefined): string | undefined {
   const totalSeconds = parseDurationSeconds(duration);
   if (totalSeconds === null || totalSeconds < 86400 || totalSeconds % 86400 !== 0) {
     return duration;

@@ -1,3 +1,4 @@
+import { calendarEmail, matchingParticipant, participantMatchesEmail } from './calendar-address';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/utils';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
@@ -32,30 +33,11 @@ export function participantLimitOf(error: unknown): number | null {
   return match ? Number(match[1]) : null;
 }
 
-/**
- * Check if a participant matches any of the given email addresses.
- * Checks p.email, p.calendarAddress (mailto:...), and p.sendTo values.
- */
-function participantMatchesEmail(p: CalendarParticipant, lowerEmails: string[]): boolean {
-  if (p.email && lowerEmails.includes(p.email.toLowerCase())) return true;
-  if (p.calendarAddress) {
-    const addr = p.calendarAddress.replace(/^mailto:/i, '').toLowerCase();
-    if (addr && lowerEmails.includes(addr)) return true;
-  }
-  if (p.sendTo) {
-    for (const addr of Object.values(p.sendTo)) {
-      const normalized = addr.replace(/^mailto:/i, '').toLowerCase();
-      if (normalized && lowerEmails.includes(normalized)) return true;
-    }
-  }
-  return false;
-}
-
 /** Best-effort scheduling address for a participant, without the mailto: scheme. */
 function getParticipantEmail(p: CalendarParticipant): string {
   if (p.email) return p.email;
-  if (p.calendarAddress) return p.calendarAddress.replace(/^mailto:/i, '');
-  if (p.sendTo?.imip) return p.sendTo.imip.replace(/^mailto:/i, '');
+  if (p.calendarAddress) return calendarEmail(p.calendarAddress);
+  if (p.sendTo?.imip) return calendarEmail(p.sendTo.imip);
   return '';
 }
 
@@ -68,11 +50,11 @@ function getParticipantEmail(p: CalendarParticipant): string {
 export function getEventOrganizerEmails(event: CalendarEvent): string[] {
   const emails: string[] = [];
   if (event.organizerCalendarAddress) {
-    emails.push(event.organizerCalendarAddress.replace(/^mailto:/i, '').toLowerCase());
+    emails.push(calendarEmail(event.organizerCalendarAddress).toLowerCase());
   }
   if (event.replyTo) {
     for (const addr of Object.values(event.replyTo)) {
-      emails.push(addr.replace(/^mailto:/i, '').toLowerCase());
+      emails.push(calendarEmail(addr).toLowerCase());
     }
   }
   return emails.filter(Boolean);
@@ -119,24 +101,15 @@ export function isOrganizer(event: CalendarEvent, userEmails: string[]): boolean
 }
 
 export function getUserParticipantId(event: CalendarEvent, userEmails: string[]): string | null {
-  if (!event.participants) return null;
-  const lower = userEmails.map(e => e.toLowerCase());
-  for (const [id, p] of Object.entries(event.participants)) {
-    if (participantMatchesEmail(p, lower)) return id;
-  }
-  return null;
+  return matchingParticipant(event, userEmails)?.id ?? null;
 }
 
 export function getUserStatus(
   event: CalendarEvent,
   userEmails: string[]
 ): CalendarParticipant['participationStatus'] | null {
-  if (!event.participants) return null;
-  const lower = userEmails.map(e => e.toLowerCase());
-  for (const p of Object.values(event.participants)) {
-    if (participantMatchesEmail(p, lower)) return p.participationStatus;
-  }
-  return null;
+  const match = matchingParticipant(event, userEmails);
+  return match ? match.participant.participationStatus : null;
 }
 
 /**
