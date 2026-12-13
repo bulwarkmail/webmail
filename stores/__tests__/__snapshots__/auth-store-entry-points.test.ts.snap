@@ -51,7 +51,10 @@ exports[`add account > OAuth while another account is active 1`] = `
     "a@example.com@mail.example.com",
     "b@example.com@mail.example.com",
   ],
-  "identityStore": [],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
   "localStorage": [
     "account-registry",
     "auth-storage",

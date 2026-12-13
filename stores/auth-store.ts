@@ -1070,7 +1070,19 @@ function localPreferredIdentityBelongsTo(owns: (account: Pick<AccountEntry, 'id'
   return accounts.every(owns);
 }
 
-function loadIdentities(rawIdentities: Identity[], username: string): { identities: Identity[]; primaryIdentity: Identity | null } {
+interface OrderedIdentities {
+  identities: Identity[];
+  primaryIdentity: Identity | null;
+  /** The browser-local default sender belongs to another account and goes. */
+  dropLocalPreferred: boolean;
+}
+
+/**
+ * The account's identities in the order the composer offers them, without
+ * touching the identity store: a sign-in that replaces another account works
+ * out its name from them before that account's state is set aside.
+ */
+function orderIdentities(rawIdentities: Identity[], username: string): OrderedIdentities {
   // The synced per-account default sender identity (#507) is keyed by
   // AccountEntry.id and re-applied by applyPreferredIdentity() once
   // loadFromServer resolves (the accountId isn't known here). At load time we
@@ -1079,10 +1091,8 @@ function loadIdentities(rawIdentities: Identity[], username: string): { identiti
   // only for the account it was chosen for, and dropped for any other.
   const login = username.trim().toLowerCase();
   let preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
-  if (preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.username.trim().toLowerCase() === login)) {
-    preferredPrimaryId = null;
-    useIdentityStore.getState().setPreferredPrimary(null);
-  }
+  const dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.username.trim().toLowerCase() === login);
+  if (dropLocalPreferred) preferredPrimaryId = null;
 
   const identities = sortIdentities(rawIdentities, username);
 
@@ -1095,9 +1105,18 @@ function loadIdentities(rawIdentities: Identity[], username: string): { identiti
     }
   }
 
-  const primaryIdentity = identities[0] ?? null;
+  return { identities, primaryIdentity: identities[0] ?? null, dropLocalPreferred };
+}
+
+/** Put ordered identities into the identity store, the composer's source. */
+function storeIdentities({ identities, primaryIdentity, dropLocalPreferred }: OrderedIdentities): { identities: Identity[]; primaryIdentity: Identity | null } {
+  if (dropLocalPreferred) useIdentityStore.getState().setPreferredPrimary(null);
   useIdentityStore.getState().setIdentities(identities);
   return { identities, primaryIdentity };
+}
+
+function loadIdentities(rawIdentities: Identity[], username: string): { identities: Identity[]; primaryIdentity: Identity | null } {
+  return storeIdentities(orderIdentities(rawIdentities, username));
 }
 
 /**
@@ -1877,11 +1896,11 @@ async function adoptProviderSession(
 
   const jmapUsername = client.getUsername();
   await verifySignInTarget(client, target);
-  const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), typed || jmapUsername);
+  const ordered = orderIdentities(await client.getIdentities(), typed || jmapUsername);
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const username = target?.username || typed || primaryIdentity?.email || jmapUsername;
+  const username = target?.username || typed || ordered.primaryIdentity?.email || jmapUsername;
 
   const accountId = generateAccountId(username, ssoServerUrl);
   boundAccountId = accountId;
@@ -1891,6 +1910,7 @@ async function adoptProviderSession(
     snapshotAccount(prevAccountId);
     clearAllStores();
   }
+  const { identities, primaryIdentity } = storeIdentities(ordered);
   // After the clear, which would otherwise reset the new account's feature
   // flags and drop the loads just started (#1618).
   initializeFeatureStores(client);
@@ -2535,11 +2555,11 @@ export const useAuthStore = create<AuthState>()(
 
           const jmapUsername = client.getUsername();
           await verifySignInTarget(client, target);
-          const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), jmapUsername);
+          const ordered = orderIdentities(await client.getIdentities(), jmapUsername);
           // For OAuth/OIDC, the JMAP session account name may be the
           // preferred_username claim rather than the real email address.
           // Prefer the email from the primary identity when available.
-          const username = target?.username || primaryIdentity?.email || jmapUsername;
+          const username = target?.username || ordered.primaryIdentity?.email || jmapUsername;
           if (IS_LITE) {
             nameLiteRefreshToken(slot, username);
             unnamedLiteSlot = null;
@@ -2556,6 +2576,7 @@ export const useAuthStore = create<AuthState>()(
             snapshotAccount(prevAccountId);
             clearAllStores();
           }
+          const { identities, primaryIdentity } = storeIdentities(ordered);
           // After the clear, which would otherwise reset the new account's
           // feature flags and drop the loads just started (#1618).
           initializeFeatureStores(client);
