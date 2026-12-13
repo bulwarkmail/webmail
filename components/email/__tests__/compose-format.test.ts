@@ -15,6 +15,8 @@ import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, containsEmbeddedSignatu
 import { plainTextBodyHasSignature } from '@/lib/signature-utils';
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
 import { buildQuotedHtmlBlock } from '../quoted-html';
+import { buildInitialBody } from '../compose-initial-body';
+import { REPLY_QUOTE_START_ATTRIBUTE } from '../reply-quote-collapse';
 
 const identity = { htmlSignature: '<b>Alice</b><br>Acme', textSignature: 'Alice\nAcme' };
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
@@ -293,5 +295,46 @@ describe('inserting the signature by hand', () => {
       expect(plainComposeBodyHasSignature(`Hi\n\n${quote}`, identity, header)).toBe(false);
       expect(insertPlainTextSignature(signed, identity, { separator: false, position: 'above_quote', quoteHeader: header })).toBe(signed);
     });
+  });
+});
+
+describe('switching format keeps an above-quote signature above the quote (#2094)', () => {
+  const quoteHeader = { text: 'On Monday Bob wrote:', html: '<div>On Monday Bob wrote:</div>' };
+  const header = 'On Monday Bob wrote:';
+  const reply = () => buildInitialBody({
+    mode: 'replyAll',
+    plainTextMode: false,
+    draftText: 'Answer',
+    replyTo: { htmlBody: '<p>Original</p>' },
+    quoteHeader,
+    quoteRemoteAllowed: () => false,
+    signature: { identity, separator: true, inNewMail: false, aboveQuote: true },
+  });
+
+  it('puts the plain-text signature above the quote header', () => {
+    const text = htmlComposeBodyToPlainText(reply(), identity, { separator: true, quoteHeader: header });
+    expect(text).toBe('Answer\n\n-- \nAlice\nAcme\n\nOn Monday Bob wrote:\n\n> Original');
+  });
+
+  it('brings the signature back above the folding quote', () => {
+    const text = htmlComposeBodyToPlainText(reply(), identity, { separator: true, quoteHeader: header });
+    const back = plainComposeBodyToHtml(text, identity, { separator: true, quoteHeader: header, replyQuote: true });
+    const doc = new DOMParser().parseFromString(back, 'text/html');
+    const signature = doc.querySelector(`[${SIGNATURE_RANGE_MARKER}="separator"]`)!;
+    const start = doc.querySelector(`[${REPLY_QUOTE_START_ATTRIBUTE}="true"]`)!;
+    expect(start?.textContent).toBe(header);
+    expect(start.nextElementSibling?.tagName).toBe('BLOCKQUOTE');
+    expect(signature.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(count(back, `${SIGNATURE_RANGE_MARKER}="separator"`)).toBe(1);
+    expect(htmlComposeBodyToPlainText(back, identity, { separator: true, quoteHeader: header })).toBe(text);
+  });
+
+  it('keeps a below-quote signature at the end', () => {
+    const start = `<p>Answer</p><br><p ${REPLY_QUOTE_START_ATTRIBUTE}="true">${header}</p><blockquote><p>Original</p></blockquote>${buildEmbeddedSignatureHtml(identity, { embed: true, separator: true })}`;
+    const text = htmlComposeBodyToPlainText(start, identity, { separator: true, quoteHeader: header });
+    expect(text).toBe('Answer\n\nOn Monday Bob wrote:\n\n> Original\n\n-- \nAlice\nAcme');
+    const back = plainComposeBodyToHtml(text, identity, { separator: true, quoteHeader: header, replyQuote: true });
+    expect(back.endsWith(`${SIGNATURE_RANGE_MARKER}="end"></p>`)).toBe(true);
+    expect(back).toContain(`${REPLY_QUOTE_START_ATTRIBUTE}="true"`);
   });
 });

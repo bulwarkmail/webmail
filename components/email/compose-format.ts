@@ -8,6 +8,7 @@ import {
 } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
+import { FORWARD_HEADER_ATTRIBUTE, REPLY_QUOTE_START_ATTRIBUTE } from "@/components/email/reply-quote-collapse";
 
 /**
  * Helpers for the composer's per-message HTML <-> plain-text switch (#1022).
@@ -260,12 +261,28 @@ export function insertPlainTextSignature(
 export function htmlComposeBodyToPlainText(
   html: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean; imageAlt?: (alt: string) => string },
+  options: { separator: boolean; imageAlt?: (alt: string) => string; quoteHeader?: string },
 ): string {
   const stripped = stripEmbeddedSignature(html);
   const text = htmlToPlainText(stripped.html, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
   if (!stripped.hadSignature) return text;
+  // A signature above the quote of a reply or forward stays above its header.
+  if (signatureAboveQuote(html) && plainTextHeadAboveQuote(text, options.quoteHeader ?? '') !== null) {
+    return replacePlainTextSignatureAboveQuote(text, options.quoteHeader!, null, identity, { separator: options.separator });
+  }
   return appendPlainTextSignature(text, identity, { separator: options.separator });
+}
+
+/** Whether the body's embedded signature range comes before its quote. */
+function signatureAboveQuote(html: string): boolean {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const start = doc.querySelector(
+    `[${SIGNATURE_RANGE_MARKER}="separator"], [${SIGNATURE_RANGE_MARKER}="start"]`
+  );
+  const quote = doc.querySelector(
+    `[${REPLY_QUOTE_START_ATTRIBUTE}], [${FORWARD_HEADER_ATTRIBUTE}], blockquote, [data-quoted-html]`
+  );
+  return !!start && !!quote && !!(start.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 const QUOTE_LINE = /^>/;
@@ -292,20 +309,43 @@ function plainTextWithQuotesToHtml(text: string): string {
 
 /**
  * Convert a plain-text body to editor HTML: paragraphs per blank line, <br>
- * per newline, "> " lines as a quote. A trailing plain-text signature is
- * swapped for the embedded (marker-bracketed) HTML signature so identity
+ * per newline, "> " lines as a quote. A plain-text signature, at the end or
+ * above the quote header (`quoteHeader`, its first line), is swapped for the
+ * embedded (marker-bracketed) HTML signature in the same place, so identity
  * switches and the send path keep working as in a body that started out as
- * HTML.
+ * HTML. A reply's header right above its quote gets the quote start marker
+ * back (`replyQuote`), so the quote folds again.
  */
 export function plainComposeBodyToHtml(
   text: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean },
+  options: { separator: boolean; quoteHeader?: string; replyQuote?: boolean },
 ): string {
-  const hadSignature = plainTextBodyHasSignature(text, identity);
-  const userText = hadSignature ? plainTextBodyWithoutSignature(text, identity) : text;
-  const html = plainTextWithQuotesToHtml(userText);
-  if (!hadSignature) return html;
-  const embedded = buildEmbeddedSignatureHtml(identity, { embed: true, separator: options.separator });
-  return `${html || '<p></p>'}${embedded}`;
+  const quoteHeader = options.quoteHeader ?? '';
+  const embedded = () => buildEmbeddedSignatureHtml(identity, { embed: true, separator: options.separator });
+  let html: string;
+  if (plainTextBodyHasSignature(text, identity)) {
+    html = `${plainTextWithQuotesToHtml(plainTextBodyWithoutSignature(text, identity)) || '<p></p>'}${embedded()}`;
+  } else {
+    const head = plainTextHeadAboveQuote(text, quoteHeader);
+    if (head !== null && plainTextBodyHasSignature(head, identity)) {
+      const above = plainTextWithQuotesToHtml(plainTextBodyWithoutSignature(head, identity));
+      html = `${above || '<p></p>'}${embedded()}<br>${plainTextWithQuotesToHtml(text.slice(text.indexOf(quoteHeader)))}`;
+    } else {
+      html = plainTextWithQuotesToHtml(text);
+    }
+  }
+  return options.replyQuote && quoteHeader ? markReplyQuoteStart(html, quoteHeader) : html;
+}
+
+/** Mark the paragraph holding the quote header when the quote follows it. */
+function markReplyQuoteStart(html: string, quoteHeader: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const header = Array.from(doc.body.children).find((el) =>
+    el.tagName === 'P'
+    && el.textContent?.includes(quoteHeader)
+    && el.nextElementSibling?.tagName === 'BLOCKQUOTE');
+  if (!header || header.hasAttribute(REPLY_QUOTE_START_ATTRIBUTE)) return html;
+  header.setAttribute(REPLY_QUOTE_START_ATTRIBUTE, 'true');
+  return doc.body.innerHTML;
 }
