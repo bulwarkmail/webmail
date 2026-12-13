@@ -5,7 +5,8 @@
 //   scheduledFor: the server accepted it, even though it goes out later.
 // - A send held back for undo ("Sending in 10 s") is reported only when the
 //   hold runs out or the user picks "Send now". Undo drops it: that message
-//   never leaves.
+//   never leaves. Moved to a time after the Undo window, it is reported then,
+//   as a scheduled send.
 // A failed send never gets here; the callers only report a resolved send.
 //
 // `accountId` names the account the sent message lies in (ids repeat across
@@ -67,7 +68,8 @@ export function announceSent(result: SendEmailResult, message: SentMessage, clie
     emit({ ...payload, scheduledFor: result.sendAt ?? message.delayedUntil });
     return;
   }
-  if (!holdSend(client, result, { announce: submissionId => emit({ ...payload, submissionId }) })) emit(payload);
+  const announce = (submissionId: string, scheduledFor?: string) => emit({ ...payload, submissionId, scheduledFor: scheduledFor ?? null });
+  if (!holdSend(client, result, { announce })) emit(payload);
 }
 
 /** Drop every held send (tests). */

@@ -10,7 +10,8 @@ import { isUndoWindow } from '@/lib/held-send';
 export type HeldSendExtras = {
   /** Marks the answered message; runs once the message really goes. */
   answer?: () => Promise<void>;
-  announce?: (submissionId: string) => void;
+  /** Tells plugins the send went; `scheduledFor` when it goes later instead. */
+  announce?: (submissionId: string, scheduledFor?: string) => void;
   origin?:
     | { kind: 'quick-reply'; emailId: string; text: string }
     | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
@@ -85,7 +86,15 @@ function schedule(send: Submission, sendAt: string, extras: HeldSendExtras) {
 
 export function replaceHeldSend(client: IJMAPClient, send: Submission, submissionId: string, sendAt: string) {
   const extras = takeHeldSend(client, send);
-  if (extras) schedule({ ...send, localAccountId: send.localAccountId ?? sendingLogin(client), submissionId }, sendAt, extras);
+  if (!extras) return;
+  // Moved past the Undo window it is a scheduled send: flagged and reported
+  // at once, with its time, as one sent for later is (#985).
+  if (!isUndoWindow(sendAt)) {
+    void extras.answer?.();
+    extras.announce?.(submissionId, sendAt);
+    return;
+  }
+  schedule({ ...send, localAccountId: send.localAccountId ?? sendingLogin(client), submissionId }, sendAt, extras);
 }
 
 export function holdSend(client: IJMAPClient | undefined, result: SendEmailResult, extras: HeldSendExtras): boolean {
