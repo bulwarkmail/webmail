@@ -3685,6 +3685,7 @@ export const useAuthStore = create<AuthState>()(
               initializeFeatureStores(client);
 
               set({ ...signedInState(acc, client), identities, primaryIdentity });
+              resumeSettingsSync(acc);
               return;
             }
           }
