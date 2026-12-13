@@ -500,6 +500,48 @@ export const useContactStore = create<ContactStore>()(
           : updateLocalContact(id, { keywords });
       }
 
+      // Takes a deleted card out of the list, its groups and the related
+      // contacts of the others (on the server through `client`, if given),
+      // and tells plugins and the birthday calendar.
+      async function forgetDeletedContact(client: IJMAPClient | null, id: string): Promise<void> {
+        const before = get().contacts;
+        const removedIds = new Set([id]);
+        set((state) => {
+          const cleaned = cleanGroupMembers(state.contacts, removedIds);
+          return {
+            contacts: cleaned.filter(c => c.id !== id),
+            selectedContactId: state.selectedContactId === id ? null : state.selectedContactId,
+          };
+        });
+        await cleanRelatedTo(client, before, removedIds);
+        void contactHooks.onAfterContactDelete.emit({ contactIds: [id] });
+        notifyBirthdayCalendarIfEnabled();
+      }
+
+      // A group's new member list, saved on the server when there is one;
+      // `added` and `removed` (card ids) go to plugins when either is non-empty.
+      async function saveGroupMembers(
+        client: IJMAPClient | null,
+        group: ContactCard,
+        members: Record<string, boolean>,
+        added: string[],
+        removed: string[],
+      ): Promise<void> {
+        const groupId = group.id;
+        if (client && get().supportsSync) {
+          const owner = serverRef(client, group, groupId);
+          await owner.client.updateContact(owner.id, { members }, owner.accountId);
+        }
+        set((state) => ({
+          contacts: state.contacts.map(c =>
+            c.id === groupId ? { ...c, members } : c
+          ),
+        }));
+        if (added.length > 0 || removed.length > 0) {
+          void contactHooks.onContactGroupMemberChange.emit({ groupId, added, removed });
+        }
+      }
+
       // Clean group member references when contacts are removed
       function cleanGroupMembers(contacts: ContactCard[], removedIds: Set<string>): ContactCard[] {
         // Collect uid/id variants of removed contacts for matching
@@ -832,18 +874,7 @@ export const useContactStore = create<ContactStore>()(
           const owner = serverRef(client, contact, id);
           client = owner.client;
           await client.deleteContact(owner.id, owner.accountId);
-          const before = get().contacts;
-          const removedIds = new Set([id]);
-          set((state) => {
-            const cleaned = cleanGroupMembers(state.contacts, removedIds);
-            return {
-              contacts: cleaned.filter(c => c.id !== id),
-              selectedContactId: state.selectedContactId === id ? null : state.selectedContactId,
-            };
-          });
-          await cleanRelatedTo(client, before, removedIds);
-          void contactHooks.onAfterContactDelete.emit({ contactIds: [id] });
-          notifyBirthdayCalendarIfEnabled();
+          await forgetDeletedContact(client, id);
           return true;
         } catch (error) {
           const msg = error instanceof Error ? error.message : 'Failed to delete contact';
@@ -875,18 +906,7 @@ export const useContactStore = create<ContactStore>()(
 
       deleteLocalContact: async (id) => {
         if (!(await contactHooks.onBeforeContactDelete.intercept({ contactIds: [id] }))) return false;
-        const before = get().contacts;
-        const removedIds = new Set([id]);
-        set((state) => {
-          const cleaned = cleanGroupMembers(state.contacts, removedIds);
-          return {
-            contacts: cleaned.filter(c => c.id !== id),
-            selectedContactId: state.selectedContactId === id ? null : state.selectedContactId,
-          };
-        });
-        await cleanRelatedTo(null, before, removedIds);
-        void contactHooks.onAfterContactDelete.emit({ contactIds: [id] });
-        notifyBirthdayCalendarIfEnabled();
+        await forgetDeletedContact(null, id);
         return true;
       },
 
@@ -1144,19 +1164,7 @@ export const useContactStore = create<ContactStore>()(
           newMembers[key] = true;
         });
 
-        const updates: Partial<ContactCard> = { members: newMembers };
-        if (client && get().supportsSync) {
-          const owner = serverRef(client, group, groupId);
-          await owner.client.updateContact(owner.id, updates, owner.accountId);
-        }
-        set((state) => ({
-          contacts: state.contacts.map(c =>
-            c.id === groupId ? { ...c, members: newMembers } : c
-          ),
-        }));
-        if (added.length > 0) {
-          void contactHooks.onContactGroupMemberChange.emit({ groupId, added, removed: [] });
-        }
+        await saveGroupMembers(client, group, newMembers, added, []);
       },
 
       removeMembersFromGroup: async (client, groupId, memberIds) => {
@@ -1192,19 +1200,7 @@ export const useContactStore = create<ContactStore>()(
           }
         });
 
-        const updates: Partial<ContactCard> = { members: newMembers };
-        if (client && get().supportsSync) {
-          const owner = serverRef(client, group, groupId);
-          await owner.client.updateContact(owner.id, updates, owner.accountId);
-        }
-        set((state) => ({
-          contacts: state.contacts.map(c =>
-            c.id === groupId ? { ...c, members: newMembers } : c
-          ),
-        }));
-        if (removed.length > 0) {
-          void contactHooks.onContactGroupMemberChange.emit({ groupId, added: [], removed });
-        }
+        await saveGroupMembers(client, group, newMembers, [], removed);
       },
 
       deleteGroup: async (client, groupId) => {
