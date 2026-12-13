@@ -259,6 +259,22 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
+  it('does not send without a file whose upload failed while policy was loading', async () => {
+    const c = await openComposer(strict);
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    await c.sendNow();
+    await c.add(file('A.txt'));
+    act(() => UploadXHR.instances[0].error()); await advance();
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance(10_000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(c.closed).not.toHaveBeenCalled();
+    // The failed file is the user's to see now: the next click sends without it.
+    await c.sendNow();
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].attachments ?? []).toEqual([]);
+  });
+
   it.each(['discard', 'close', 'unmount'] as const)('sends nothing after %s while policy is loading', async how => {
     const c = await openComposer(strict);
     act(() => usePolicyStore.setState({ loaded: false, fetching: true }));

@@ -3537,10 +3537,18 @@ export function EmailComposer({
         if (!await waitForSendUploads(attempt)) return;
       }
 
+      // A file that failed before the click is the user's to see. One that
+      // fails while the policy loads would go missing from a send nobody
+      // watches, as in the upload wait.
+      const failedAtClick = new Set(attachmentsRef.current.filter(att => att.error).map(att => att.file));
       await whenPolicySettled();
       // The composer can have been closed or discarded during the policy
       // fetch, and a file can have been added.
       if (isSendingRef.current || attempt.cancelled) return;
+      if (attachmentsRef.current.some(att => att.error && !failedAtClick.has(att.file))) {
+        toast.error(t('validation.attachment_upload_failed'));
+        return;
+      }
       if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
       await checkAndSendRef.current(options, attempt);
     } finally {
