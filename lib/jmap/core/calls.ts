@@ -56,8 +56,9 @@ export function requireResult(response: JmapResponse, method: string, fallback: 
  * as an empty list, a refused calendar get or query used to show an empty
  * calendar instead of a failure.
  */
-export function methodResult(response: JmapResponse, callId: string, what: string): JmapResult {
-  const entry = answerFor(response, callId);
+export function methodResult(response: JmapResponse, callId: string, method: string, what = method): JmapResult {
+  // A set can emit an additional implicit response with the same id.
+  const entry = response.methodResponses?.find(([name, , id]) => id === callId && (name === method || name === 'error'));
   if (!entry) throw new Error(`${what} failed: no response`);
   const error = methodErrorOf(entry);
   if (error) throw jmapError(`${what} failed: ${error.description || error.type || 'unknown error'}`, error);
@@ -116,7 +117,7 @@ export type ErrorPolicy<T> =
 
 /** The result of the answer at `index` when it is `method`'s; otherwise what `policy` says. */
 export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0, callId = String(index)): T {
-  if (policy.onError === 'fail') return methodResult(response, callId, policy.what) as T;
+  if (policy.onError === 'fail') return methodResult(response, callId, method, policy.what) as T;
   const answer = answerAt(response, index);
   const result = resultOf(answer, method);
   if (result) return result as T;

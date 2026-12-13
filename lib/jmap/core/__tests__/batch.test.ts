@@ -25,6 +25,15 @@ describe('typed calls in a request', () => {
     expect(methodErrorOf(answerFor(result, 'g'))?.type).toBe('forbidden');
   });
 
+  it('rejects another method with the right call id, but permits implicit replies', async () => {
+    const query = call('Email/query', { accountId: 'owner' });
+    const policy = { onError: 'fail' as const, what: 'query' };
+    const wrong = fakeTransport(answering('Email/get', { list: [] }));
+    await expect(invoke(wrong.transport, query, policy)).rejects.toThrow('query failed: no response');
+    const extra = fakeTransport(() => [['Email/set', {}, '0'], ['Email/query', { ids: ['one'] }, '0']]);
+    await expect(invoke(extra.transport, query, policy)).resolves.toEqual({ ids: ['one'] });
+  });
+
   it('looks up a failing call by its own id, even with an implicit answer before it', async () => {
     const { transport } = fakeTransport(() => [
       ['Email/set', {}, '0'],
