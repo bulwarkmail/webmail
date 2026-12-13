@@ -14,7 +14,8 @@ import {
   differenceInCalendarDays, format, parseISO, startOfWeek,
 } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
-import { isCalendarViewMode, type CalendarViewMode } from "@/stores/calendar-store";
+import { isCalendarViewMode } from "@/stores/calendar-store";
+import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useAuthStore } from '@/stores/auth-store';
 import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from "@/stores/email-store";

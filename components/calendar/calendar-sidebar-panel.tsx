@@ -10,7 +10,8 @@ import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, Refresh
 import { cn, formatDateTime } from "@/lib/utils";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
-import { useCalendarStore, type CalendarViewMode } from "@/stores/calendar-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 import { useAccountStore } from "@/stores/account-store";

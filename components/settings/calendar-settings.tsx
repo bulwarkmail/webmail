@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { useCalendarStore, CalendarViewMode } from '@/stores/calendar-store';
+import { useCalendarStore } from '@/stores/calendar-store';
+import type { CalendarViewMode } from '@/stores/calendar/types';
 import { useSettingsStore, type MonthTimedEventStyle } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';

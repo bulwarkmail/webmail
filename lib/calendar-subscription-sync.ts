@@ -1,4 +1,4 @@
-import type { ICalSubscription } from '@/stores/calendar-store';
+import type { ICalSubscription } from '@/stores/calendar/types';
 
 /**
  * Tombstones older than this are pruned from the synced blob. A device that

@@ -27,7 +27,7 @@ import {
   CROSS_VIEW_BY_ID,
   type Mailbox,
 } from '@/lib/jmap/types';
-import type { CalendarViewMode } from '@/stores/calendar-store';
+import type { CalendarViewMode } from '@/stores/calendar/types';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
 
 /** Sentinel mailbox id for the virtual "Scheduled" view (see the mail page). */
