@@ -188,6 +188,27 @@ describe('undo send toast', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === 'error' && t.title === 'email_viewer.undo_send_failed')).toBe(true));
   });
 
+  // review-composer-2 finding 6: the same submission id under another JMAP
+  // owner is another send, with an Undo of its own.
+  it('offers Undo for a second send whose submission id repeats under another owner', async () => {
+    render(<MailApp />);
+    const held = (owner: string) => act(() => {
+      useEmailStore.setState({
+        pendingUndoSend: {
+          submissionId: 'sub-1', emailId: 'email-1', identityId: 'id-1', submissionAccountId: owner,
+          sendAt: new Date(Date.now() + 10_000).toISOString(), isSmime: false,
+        },
+      } as never);
+    });
+    held('acc');
+    await waitFor(() => expect(undoToast()).toBeDefined());
+    held('team');
+    const undoToasts = () => useToastStore.getState().toasts.filter((t) => t.action?.label === 'email_viewer.undo_send');
+    await waitFor(() => expect(undoToasts()).toHaveLength(2));
+    act(() => { undoToasts()[1].action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ submissionAccountId: 'team' })));
+  });
+
   // Sent through login B, which is signed out before Undo is clicked. The
   // submission id names another submission in the active login.
   describe('of a login that is gone', () => {

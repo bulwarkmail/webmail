@@ -12,7 +12,7 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { heldSendKey, markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
@@ -98,7 +98,7 @@ export function useOutgoingMail({
   const tComposer = useTranslations('email_composer');
   const tViewer = useTranslations('email_viewer');
   const settleReply = useReplySettlement();
-  const lastUndoToastSubmissionRef = useRef<string | null>(null);
+  const lastUndoToastKeyRef = useRef<string | null>(null);
   const {
     selectEmail, sendEmail, refreshScheduledMetadata, fetchScheduledEmails, refreshCurrentMailbox,
     rescheduleScheduledEmail, cancelScheduledEmailForEdit, cancelUndoSend, clearPendingUndoSend,
@@ -256,12 +256,17 @@ export function useOutgoingMail({
     return true;
   };
 
+  const pendingUndoKey = pendingUndoSend ? heldSendKey(pendingUndoSend) : null;
   useEffect(() => {
     if (!pendingUndoSend || !client) return;
-    if (lastUndoToastSubmissionRef.current === pendingUndoSend.submissionId) return;
+    if (lastUndoToastKeyRef.current === pendingUndoKey) return;
 
-    lastUndoToastSubmissionRef.current = pendingUndoSend.submissionId;
+    lastUndoToastKeyRef.current = pendingUndoKey;
     const pending = pendingUndoSend;
+    const stillPending = () => {
+      const current = useEmailStore.getState().pendingUndoSend;
+      return current && heldSendKey(current) === pendingUndoKey ? current : null;
+    };
     // The submission lives on the account that owns the sending identity,
     // which is not always the active one in the multi-account shell (#461).
     // Never another login, also not once that one is gone: the submission id
@@ -324,13 +329,13 @@ export function useOutgoingMail({
                   // toast again for that one so Undo still cancels it.
                   if (error instanceof RescheduleRestoredError) {
                     replaceHeldSend(undoClient, pending, error.restoredSubmissionId, error.restoredSendAt || pending.sendAt);
-                    const current = useEmailStore.getState().pendingUndoSend;
-                    if (current?.submissionId === pending.submissionId) {
+                    const current = stillPending();
+                    if (current) {
                       useEmailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
                     }
                   } else if (error instanceof SendUnconfirmedError) {
                     takeHeldSend(undoClient, pending);
-                    if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                    if (stillPending()) clearPendingUndoSend();
                     toast.warning(tComposer('send_timeout'));
                     return;
                   } else if (error instanceof RescheduleDroppedError) {
@@ -404,10 +409,7 @@ export function useOutgoingMail({
     }
 
     const timer = setTimeout(() => {
-      const current = useEmailStore.getState().pendingUndoSend;
-      if (current?.submissionId === pending.submissionId) {
-        clearPendingUndoSend();
-      }
+      if (stillPending()) clearPendingUndoSend();
     }, undoDurationMs);
     // Not scheduled mail: Scheduled leaves it out, and asks again once the
     // server let it go (compose-p3-9). Not undone with the effect: clearing
@@ -418,7 +420,7 @@ export function useOutgoingMail({
 
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
+  }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoKey, sendDelaySeconds, t, tComposer, tViewer]);
 
   const handleEmailSend = async (data: ComposerMessage, composerState?: ComposerDraftData) => {
     // Nothing is sent: the composer keeps what only goes once the mail is out.

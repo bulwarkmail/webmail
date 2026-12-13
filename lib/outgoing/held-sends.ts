@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { EmailWriteSource } from '@/stores/email/types';
+import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
 import { holdSend, type HeldSendExtras } from './held-registry';
 import { runArchiveAfterReply, type ArchiveAfterReply } from '@/lib/archive-after-reply';
 import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
@@ -11,6 +11,14 @@ import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { toast } from '@/stores/toast-store';
+
+/**
+ * Which held send a pending Undo is: the same submission id can stand for
+ * another send under another login or JMAP owner.
+ */
+export function heldSendKey({ localAccountId, submissionAccountId, submissionId }: Pick<PendingUndoSend, 'localAccountId' | 'submissionAccountId' | 'submissionId'>) {
+  return JSON.stringify([localAccountId ?? null, submissionAccountId ?? null, submissionId]);
+}
 
 export function replyKeyword(mode: string) {
   if (mode === 'reply' || mode === 'replyAll') return '$answered';
