@@ -16,18 +16,21 @@ export interface HeldReplyNotice extends PopoutSentNotice {
   submissionAccountId?: string;
 }
 
-// The main window that acknowledged this send owns the flag. The pop-out
-// still owns the countdown and may disappear without any further notice.
-export function holdPopoutReply(notice: HeldReplyNotice, active: IJMAPClient) {
+// The main window that took the flag on owns it. The pop-out still owns
+// the countdown and may disappear without any further notice. False when
+// this window has no client for the sending or the reading login: the
+// pop-out then writes the flag itself.
+export function holdPopoutReply(notice: HeldReplyNotice, active: IJMAPClient): boolean {
   const { sourceEmailId, sourceEmailSource, keyword } = notice;
-  if (!sourceEmailId || (keyword !== '$answered' && keyword !== '$forwarded')) return;
+  if (!sourceEmailId || (keyword !== '$answered' && keyword !== '$forwarded')) return false;
   const sender = clientForLogin(notice.accountId, active);
   const reader = clientForLogin(notice.sourceLogin ?? notice.accountId, active);
-  if (!sender || !reader) return;
+  if (!sender || !reader) return false;
   holdSend(sender, {
     scheduled: true, emailSubmissionId: notice.heldSubmissionId,
     submissionAccountId: notice.submissionAccountId, sendAt: notice.releasesAt,
   }, { answer: () => markOriginal(reader, sourceEmailId, keyword, sourceEmailSource) });
+  return true;
 }
 
 type UndoNotice = Extract<PopoutMessage, { type: 'mail-changed' }> & {

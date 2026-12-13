@@ -436,9 +436,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
         sourceLogin: useAuthStore.getState().activeAccountId,
       } : {}),
     };
-    const taken = await announceSentToMainWindow(notice);
-    // Standalone quick compose may be the only window.
-    if (keepHere && !taken) heldSettleRef.current = flag;
+    const { taken, flagged } = await announceSentToMainWindow(notice);
+    // Standalone quick compose may be the only window, and a main window
+    // without the logins of this send can't write the flag.
+    if (keepHere && !flagged) heldSettleRef.current = flag;
     // No main window to say so, and this is the only notice these get (#1123).
     if (!taken && (result.filingError || rejectedRecipients)) {
       if (result.filingError) toast.warning(t("email_composer.send_filing_warning"));

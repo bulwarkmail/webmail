@@ -757,7 +757,7 @@ describe('a send held for undo', () => {
 
     it('hands the original and its keyword to the main window before the pop-out can close', async () => {
       const main = openPopoutChannel(message => {
-        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId });
+        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId, flagged: true });
       });
       try {
         await replyFromWindow(30);
@@ -795,6 +795,20 @@ describe('a send held for undo', () => {
       markEmailKeyword.mockImplementation(() => new Promise(() => {}));
       await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 5000 });
       expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+    }, 10000);
+
+    // review-composer-2 finding 3.
+    it('writes the flag itself when the main window that answered could not take it on', async () => {
+      const main = openPopoutChannel(message => {
+        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId, flagged: false });
+      });
+      try {
+        await replyFromWindow(1.2);
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined), { timeout: 4000 });
+      } finally {
+        main?.close();
+      }
     }, 10000);
 
     // review-composer-2 finding 8: closing stops the write.
