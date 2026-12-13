@@ -279,6 +279,26 @@ describe('viewer send failures', () => {
       expect(sendReadReceipt).not.toHaveBeenCalled();
     });
 
+    it('only retries an unconfirmed receipt by hand, scoped to the message account', async () => {
+      const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
+      sendReadReceipt.mockRejectedValue(new SendUnconfirmedError());
+      const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
+      const viewer = (accountId: string) => <EmailViewer email={makeEmail({ headers: MDN_HEADERS })}
+        blobSource={{ client: useAuthStore.getState().client, accountId, clientAccountId: 'login-a' }} {...props} />;
+      const first = render(viewer('group'));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledOnce());
+      first.unmount();
+      const second = render(viewer('group'));
+      await act(async () => {});
+      expect(sendReadReceipt).toHaveBeenCalledOnce();
+      fireEvent.click(await screen.findByRole('button', { name: 'send' }));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenLastCalledWith(expect.objectContaining({ automatic: false })));
+      expect(toastError).not.toHaveBeenCalled();
+      second.unmount();
+      render(viewer('other'));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledTimes(3));
+    });
+
     it('tries once per opening, not once per refresh, when the quota is full on Stalwart 1.0', async () => {
       const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
       const { rerender } = render(<EmailViewer email={makeEmail({ headers: MDN_HEADERS })} {...props} />);
