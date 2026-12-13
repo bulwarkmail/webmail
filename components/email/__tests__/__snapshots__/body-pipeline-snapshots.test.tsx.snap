@@ -58,7 +58,7 @@ exports[`dark theme > conversation: hostile html with cid parts 1`] = `
   
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
-      html.bulwark-dark-pending { background-color: transparent !important; }
+      html.bulwark-dark-pending, html.bulwark-dark-pending body { background: transparent !important; }
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
@@ -151,7 +151,7 @@ exports[`dark theme > conversation: word html with its own dark styles 1`] = `
     
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
-      html.bulwark-dark-pending { background-color: transparent !important; }
+      html.bulwark-dark-pending, html.bulwark-dark-pending body { background: transparent !important; }
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
@@ -217,7 +217,7 @@ exports[`dark theme > reader: hostile html with cid parts 1`] = `
   
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
-      html.bulwark-dark-pending { background-color: transparent !important; }
+      html.bulwark-dark-pending, html.bulwark-dark-pending body { background: transparent !important; }
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
@@ -310,7 +310,7 @@ exports[`dark theme > reader: word html with its own dark styles 1`] = `
     
   
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
-      html.bulwark-dark-pending { background-color: transparent !important; }
+      html.bulwark-dark-pending, html.bulwark-dark-pending body { background: transparent !important; }
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
