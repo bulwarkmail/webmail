@@ -760,3 +760,69 @@ it('keeps the signature next to its delimiter in the text part without changing 
   expect(message.body).toContain('Hello\n\n-- \n\nKeep this gap');
   expect(message.body).toContain('Keep this gap\n\n-- \nBest,');
 });
+
+describe('draft save timing', () => {
+  const change = (value: string) => fireEvent.change(screen.getByTestId('composer-subject'), { target: { value } });
+  const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
+    const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer onSaveState={onSaveState} />);
+    change('one');
+    await tick(1900);
+    change('two');
+    await tick(1999);
+    expect(save).not.toHaveBeenCalled();
+    await tick(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toBe('two');
+    change('three');
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][7]).toBe('first');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ draftId: 'second', subject: 'three' }));
+  });
+
+  it('hands pending edits to the next host on unmount and cancels the server timer', async () => {
+    const save = draftClient();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer onSaveState={onSaveState} />);
+    change('pending');
+    await tick(1999);
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ subject: 'pending', unsaved: true }));
+    await tick(3000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('flushes a pending save on page unload', async () => {
+    const save = draftClient();
+    render(<EmailComposer />);
+    change('last edit');
+    await tick(100);
+    fireEvent(window, new Event('beforeunload', { cancelable: true }));
+    await tick(0);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toBe('last edit');
+  });
+
+  it('hands off the unsaved pop-out draft with its latest id before unload', async () => {
+    const save = draftClient();
+    const rescueDraft = vi.fn(() => true);
+    const view = render(<EmailComposer ownWindow={{ rescueDraft }} />);
+    change('save');
+    await tick(2000);
+    change('rescue');
+    const event = new Event('beforeunload', { cancelable: true });
+    fireEvent(window, event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(rescueDraft).toHaveBeenCalledWith(expect.objectContaining({ subject: 'rescue', draftId: 'draft-new' }));
+    view.unmount();
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
