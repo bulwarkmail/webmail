@@ -314,9 +314,11 @@ export function AddressBookManagementSettings() {
   const handleRenameKeyword = async (oldKw: string, newKw: string) => {
     setIsLoading(true);
     try {
-      await renameKeyword(supportsSync && client ? client : null, oldKw, newKw);
+      const { notRenamed } = await renameKeyword(supportsSync && client ? client : null, oldKw, newKw);
       setEditingKeyword(null);
-      toast.success(tContacts("category_renamed"));
+      // Some contacts keep the old name: both categories stay listed.
+      if (notRenamed.length > 0) toast.error(tContacts("category_rename_failed"));
+      else toast.success(tContacts("category_renamed"));
     } catch {
       toast.error(tContacts("category_rename_failed"));
     } finally {

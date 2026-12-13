@@ -417,7 +417,12 @@ interface ContactStore {
   setDefaultAddressBook: (client: IJMAPClient, addressBook: AddressBook) => Promise<void>;
   removeAddressBook: (client: IJMAPClient, addressBook: AddressBook) => Promise<void>;
   shareAddressBook: (client: IJMAPClient, addressBook: AddressBook, principalId: string, rights: AddressBookRights | null) => Promise<void>;
-  renameKeyword: (client: IJMAPClient | null, oldKeyword: string, newKeyword: string) => Promise<void>;
+  /**
+   * Rename a category on every contact that has it. `notRenamed` lists the
+   * contacts that keep the old name: a plugin stopped the change, or their
+   * login is signed out or the server refused it.
+   */
+  renameKeyword: (client: IJMAPClient | null, oldKeyword: string, newKeyword: string) => Promise<{ renamed: string[]; notRenamed: string[] }>;
   /** Take a category off every contact; returns the ids of the contacts that had it, for undo. */
   removeKeyword: (client: IJMAPClient | null, keyword: string) => Promise<string[]>;
   /** Put a category on contacts, e.g. to undo removing it. */
@@ -1466,23 +1471,26 @@ export const useContactStore = create<ContactStore>()(
         set({ error: null });
         const oldKw = oldKeyword.trim();
         const newKw = newKeyword.trim();
-        if (!oldKw || !newKw || oldKw === newKw) return;
+        const renamed: string[] = [];
+        const notRenamed: string[] = [];
+        if (!oldKw || !newKw || oldKw === newKw) return { renamed, notRenamed };
 
         const affected = get().contacts.filter(c => c.keywords?.[oldKw]);
-        let firstError: unknown = null;
         for (const contact of affected) {
           const { [oldKw]: _old, ...rest } = contact.keywords || {};
           void _old;
           // Through the normal update, like removing a category: plugins see
           // it and each contact goes to its own login. A card that fails (its
           // login signed out) doesn't hold up the others.
+          let saved = false;
           try {
-            await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
+            saved = await saveContactKeywords(client, contact.id, { ...rest, [newKw]: true });
           } catch (error) {
-            firstError ??= error;
+            console.error(`Failed to rename the category of ${contact.id}:`, error);
           }
+          (saved ? renamed : notRenamed).push(contact.id);
         }
-        if (firstError) throw firstError;
+        return { renamed, notRenamed };
       },
 
       removeKeyword: async (client, keyword) => {

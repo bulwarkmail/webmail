@@ -1726,7 +1726,12 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
           if (keyword === null || newName === keyword) return;
           void (async () => {
             try {
-              await renameKeyword(supportsSync && client ? client : null, keyword, newName);
+              const { notRenamed } = await renameKeyword(supportsSync && client ? client : null, keyword, newName);
+              // Some contacts keep the old name: both categories stay listed.
+              if (notRenamed.length > 0) {
+                toast.error(t("category_rename_failed"));
+                return;
+              }
               toast.success(t("category_renamed"));
               if (typeof activeCategory === "object" && "keyword" in activeCategory && activeCategory.keyword === keyword) {
                 setActiveCategory({ keyword: newName });
