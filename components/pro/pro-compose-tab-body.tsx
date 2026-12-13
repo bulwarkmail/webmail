@@ -10,6 +10,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
+import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
@@ -101,10 +102,26 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       }
       announceSent(result, sendData);
 
-      const keyword = replyKeyword(data.mode);
+      const mode = data.initialData?.mode ?? data.mode;
+      const keyword = replyKeyword(mode);
       const original = data.sourceEmailId;
       if (original && keyword) {
-        await settleReply(sendClient, result, () => markOriginal(client, original, keyword, data.sourceEmailSource ?? undefined), null);
+        const source = data.sourceEmailSource ?? undefined;
+        const archive = planArchiveAfterReply({
+          mode,
+          email: null,
+          emailId: original,
+          client: clientForLogin(source?.clientAccountId, client),
+          accountId: source?.accountId,
+        });
+        await settleReply(sendClient, result, () => markOriginal(client, original, keyword, source),
+          archive && (async () => {
+            // The tab can outlive the original row. Resolve its conversation
+            // only after Undo, in the account the message came from.
+            const [row] = await archive.client.getEmailFields([original], ['id', 'threadId', 'keywords']);
+            if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
+            return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
+          }));
       }
 
       if (result.scheduled) {
@@ -127,7 +144,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       if (!submitted) throw error;
       toast.error(t('notifications.error_sending'));
     }
-  }, [client, sendEmail, closeTab, data.sourceEmailId, data.sourceEmailSource, data.mode, settleReply, t, handleScheduledSendCreated, refreshCurrentMailbox]);
+  }, [client, sendEmail, closeTab, data.sourceEmailId, data.sourceEmailSource, data.mode, data.initialData?.mode, settleReply, t, handleScheduledSendCreated, refreshCurrentMailbox]);
 
   const handleClose = useCallback(() => {
     closeTab(tabIdRef.current);

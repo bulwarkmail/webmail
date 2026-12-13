@@ -78,8 +78,11 @@ export function useReplySettlement() {
   // No "Confirm before archiving": the user asked for it with the setting,
   // and after an Undo window the dialog would come up in the middle of
   // whatever they do by then.
-  const archiveAfterReply = async (plan: ArchiveAfterReply) => {
+  type ArchivePlan = ArchiveAfterReply | (() => Promise<ArchiveAfterReply | null>);
+  const archiveAfterReply = async (archive: ArchivePlan) => {
     try {
+      const plan = typeof archive === 'function' ? await archive() : archive;
+      if (!plan) return;
       const restore = await runArchiveAfterReply(plan, useAuthStore.getState().client);
       if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(plan.client, restore, undo));
     } catch (error) {
@@ -94,7 +97,7 @@ export function useReplySettlement() {
     client: IJMAPClient,
     result: SendEmailResult,
     answer: () => Promise<void>,
-    archivePlan: ArchiveAfterReply | null,
+    archivePlan: ArchivePlan | null,
     origin?: HeldSendExtras['origin'],
   ) {
     // Kept in the offline outbox: the reply hasn't gone, so the original stays.

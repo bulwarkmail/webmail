@@ -21,6 +21,7 @@ vi.mock('@/components/error', () => ({
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
+import { useSettingsStore } from '@/stores/settings-store';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -91,4 +92,24 @@ describe('the conversation refreshed after a reply from a Pro compose tab', () =
     expect(client.getThreadEmails).toHaveBeenCalledWith(THREAD, 'ee');
     expect(useEmailStore.getState().threadEmailsCache.get(threadKeyFor(ownRow))?.[0]?.subject).toBe('thread of ee');
   });
+});
+
+it('archives the original Inbox conversation even after the Mail tab has left it', async () => {
+  const before = useSettingsStore.getState().archiveAfterReply;
+  useSettingsStore.setState({ archiveAfterReply: true });
+  const batchArchive = vi.fn(async () => true);
+  Object.assign(client, {
+    getMailboxes: async () => [folder('a', 'ee')],
+    getThread: async () => ({ emailIds: [ID, 'second'] }),
+    getEmailFields: async (ids: string[]) => ids.map(id => row({ id })),
+  });
+  useEmailStore.setState({ emails: [], selectedEmail: null, batchArchive } as never);
+  try {
+    await reply();
+    await waitFor(() => expect(batchArchive).toHaveBeenCalledWith(client, expect.objectContaining({
+      emailIds: [ID, 'second'], client, userArchive: true,
+    })));
+  } finally {
+    useSettingsStore.setState({ archiveAfterReply: before });
+  }
 });
