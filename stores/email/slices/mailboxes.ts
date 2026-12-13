@@ -139,7 +139,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
   // even when a background read fails too.
   async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string) {
     const current = captureEmailListView();
-    const { selectedMailbox, viewingAccountId } = get();
+    const { selectedMailbox, selectedKeyword, isUnifiedView, viewingAccountId } = get();
+    // The folder itself, or another view (a tag, the unified inbox, another
+    // folder) that may show the same messages.
+    const showsFolder = !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
     try {
       return await write();
     } catch (error) {
@@ -151,8 +154,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         await Promise.allSettled([
           refresh(),
           get().fetchTagCounts(client),
-          selectedMailbox && (!mailboxId || selectedMailbox === mailboxId)
-            ? get().fetchEmails(client, selectedMailbox, { background: true }) : undefined,
+          showsFolder
+            ? get().fetchEmails(client, selectedMailbox, { background: true }) : get().refreshCurrentMailbox(client),
         ]);
         if (current()) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
       }

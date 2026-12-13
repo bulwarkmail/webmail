@@ -4,6 +4,7 @@ import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 
 // Sidebar tag badges render from `tagCounts`, which is fetched from the server
 // (`fetchTagCounts` -> `client.getTagCounts`) rather than derived from
@@ -213,6 +214,40 @@ describe('email-store tag counts stay in step with read state', () => {
         for (const refresh of Object.values(reload)) expect(refresh).toHaveBeenCalledTimes(switched ? 0 : 1);
         expect(useEmailStore.getState().error).toBe(switched ? null : 'second page refused');
       } finally {
+        useEmailStore.setState({ fetchMailboxes, fetchEmails, fetchTagCounts });
+      }
+    });
+
+    // A tag view, the unified inbox or a search shows the folder's messages
+    // too: it has to follow the pages that were written.
+    it('refreshes the view on screen when it is not the folder itself', async () => {
+      const { fetchMailboxes, fetchEmails, fetchTagCounts, refreshCurrentMailbox } = useEmailStore.getState();
+      const reload = { fetchMailboxes: vi.fn(), fetchEmails: vi.fn(), fetchTagCounts: vi.fn(), refreshCurrentMailbox: vi.fn() };
+      useEmailStore.setState({ ...reload, selectedMailbox: 'inbox', selectedKeyword: 'work', error: null });
+      vi.mocked(client.markMailboxAsRead).mockRejectedValueOnce(new Error('second page refused'));
+      try {
+        await expect(useEmailStore.getState().markMailboxAsRead(client, 'inbox')).rejects.toThrow('second page refused');
+        expect(reload.refreshCurrentMailbox).toHaveBeenCalledTimes(1);
+        expect(reload.fetchEmails).not.toHaveBeenCalled();
+      } finally {
+        useEmailStore.setState({ fetchMailboxes, fetchEmails, fetchTagCounts, refreshCurrentMailbox, selectedKeyword: null });
+      }
+    });
+
+    it('tells read-state plugins about the messages that were marked before the failure', async () => {
+      const { fetchMailboxes, fetchEmails, fetchTagCounts } = useEmailStore.getState();
+      useEmailStore.setState({ fetchMailboxes: vi.fn(), fetchEmails: vi.fn(), fetchTagCounts: vi.fn(), selectedMailbox: 'inbox' });
+      const told = vi.fn();
+      emailHooks.onEmailReadStateChange.register('reader', told);
+      Object.assign(client, {
+        queryEmailFields: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }]),
+        batchMarkAsRead: vi.fn().mockRejectedValue(Object.assign(new Error('second page refused'), { jmapFailedIds: ['c'] })),
+      });
+      try {
+        await expect(useEmailStore.getState().markMailboxAsRead(client, 'inbox')).rejects.toThrow('second page refused');
+        await vi.waitFor(() => expect(told).toHaveBeenCalledWith({ emailIds: ['a', 'b'], read: true }));
+      } finally {
+        clearAllHooks();
         useEmailStore.setState({ fetchMailboxes, fetchEmails, fetchTagCounts });
       }
     });
