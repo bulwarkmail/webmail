@@ -201,7 +201,7 @@ export function replacePlainTextSignature(
  * replacePlainTextSignature for a plain-text reply or forward with the
  * signature above the quote: the signature ends the part before the quote
  * header (`quoteHeader`, its first line). A body whose header can't be found
- * is returned unchanged.
+ * is returned unchanged, unless the signature ends it.
  */
 export function replacePlainTextSignatureAboveQuote(
   body: string,
@@ -211,7 +211,8 @@ export function replacePlainTextSignatureAboveQuote(
   options: { separator: boolean; quote?: ConvertedQuote },
 ): string {
   const at = plainQuoteStart(body, quoteHeader, options.quote);
-  if (at < 0) return body;
+  // With the quote gone, a signature that ends the message is still the one to swap.
+  if (at < 0) return plainTextBodyHasSignature(body, previous) ? replacePlainTextSignature(body, previous, next, options) : body;
   const head = body.slice(0, at).replace(/\n+$/, '');
   return `${replacePlainTextSignature(head, previous, next, options)}\n\n${body.slice(at)}`;
 }
@@ -339,6 +340,14 @@ function plainQuoteStart(body: string, header?: string, quote?: ConvertedQuote):
       at = offset;
     }
     offset += line.length + 1;
+  }
+  // The quote this composer converted is gone, its header with it: a copy of
+  // the header left in the author's text is no quote.
+  // An edited quote still has some of its lines after the header.
+  const quoted = quote?.text.split('\n').slice(1).filter(line => line.trim()) ?? [];
+  if (at >= 0 && quoted.length) {
+    const after = new Set(body.slice(at).split('\n').slice(1));
+    if (!quoted.some(line => after.has(line))) return -1;
   }
   return at;
 }
