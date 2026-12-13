@@ -3433,33 +3433,15 @@ export function EmailComposer({
     }
   };
 
-
-  const handleSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: {
+  type SendOptions = {
     /** "Send anyway" in the warnings dialog: don't check those again. */
     warningsConfirmed?: boolean;
     delayedUntil?: string;
     /** Only the checks, then the schedule dialog instead of a send. */
     checkOnly?: boolean;
-  } = {}) => {
-    if (isSendingRef.current) return;
+  };
 
-    // Saved in another program and not on this message yet: not silently the older one.
-    // The wait lets a second click in, so that one goes no further.
-    if (composerEdits.holdsEdits()) {
-      if (confirmingSendRef.current) return;
-      confirmingSendRef.current = true;
-      try {
-        if (!(await composerEdits.confirmSend())) return;
-      } finally {
-        confirmingSendRef.current = false;
-      }
-      if (isSendingRef.current) return;
-    }
-
-    if (attachmentsRef.current.some(att => att.uploading)) {
-      if (!await waitForSendUploads()) return;
-    }
-
+  const checkAndSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: SendOptions) => {
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
     // RFC 8621 Identity.bcc: addresses to Bcc on every message sent with the
     // identity. The server does not add them; only the send carries them, so
@@ -3482,7 +3464,6 @@ export function EmailComposer({
     // A required classification label (enterprise pack), read from the
     // policy once it has loaded: no label, no send. Not a pre-send check,
     // which would be skipped when it throws.
-    await whenPolicySettled();
     {
       const labelSender = { email: currentIdentity?.email, accountId: composingAccountId };
       const labelPolicy = labelsPolicyFor(labelSender);
@@ -3525,6 +3506,38 @@ export function EmailComposer({
 
     const context = await confirmDelivery(ccAddresses);
     if (context && !isSendingRef.current) await sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil);
+  };
+
+  // The composer stays editable while uploads and policy loading finish.
+  // Read the latest message here, then check and submit the same recipients,
+  // body and delivery options.
+  const checkAndSendRef = useRef(checkAndSend);
+  checkAndSendRef.current = checkAndSend;
+  const handleSend = async (options: SendOptions = {}) => {
+    if (isSendingRef.current) return;
+
+    // Saved in another program and not on this message yet: not silently the older one.
+    // The wait lets a second click in, so that one goes no further.
+    if (composerEdits.holdsEdits()) {
+      if (confirmingSendRef.current) return;
+      confirmingSendRef.current = true;
+      try {
+        if (!(await composerEdits.confirmSend())) return;
+      } finally {
+        confirmingSendRef.current = false;
+      }
+      if (isSendingRef.current) return;
+    }
+
+    if (attachmentsRef.current.some(att => att.uploading)) {
+      if (!await waitForSendUploads()) return;
+    }
+
+    await whenPolicySettled();
+    // A file can have been added during the policy fetch.
+    if (isSendingRef.current) return;
+    if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads()) return;
+    await checkAndSendRef.current(options);
   };
 
   checkThenScheduleRef.current = () => void handleSend({ checkOnly: true });

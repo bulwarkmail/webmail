@@ -15,6 +15,10 @@ import { usePolicyStore } from '@/stores/policy-store';
 
 vi.unmock('next-intl');
 vi.mock('@/components/email/rich-text-editor', () => ({ RichTextEditor: () => null }));
+vi.mock('@/components/email/tag-picker', () => ({
+  TagPicker: ({ onToggle }: { onToggle: (id: string) => void }) =>
+    <button type="button" onClick={() => onToggle('red')}>Red tag</button>,
+}));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: () => null }));
 vi.mock('@/components/templates/template-picker', () => ({ TemplatePicker: () => null }));
@@ -197,6 +201,62 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(saves).toHaveLength(2);
     expect(saves[1][7]).toBe('synthetic-saved');
     expect(saves[1][8]).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
+  });
+
+  it('checks and sends edits made while waiting for an upload', async () => {
+    vi.spyOn(client, 'supportsSubmissionExtension').mockReturnValue(true);
+    useSettingsStore.setState({ showAdvancedSettings: true });
+    const c = await openComposer(strict);
+    await c.add(file('A.txt'));
+    await c.sendNow();
+    expect(c.send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Latest subject' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Latest body' } });
+    for (const id of ['priority-high', 'read-receipt-toggle', 'dsn-toggle', 'require-tls-toggle']) {
+      if (!screen.queryByTestId('composer-' + id)) fireEvent.click(screen.getByTestId('composer-options-menu'));
+      fireEvent.click(screen.getByTestId('composer-' + id));
+    }
+    fireEvent.click(screen.getByTestId('composer-tags-menu'));
+    fireEvent.click(screen.getByText('Red tag'));
+    await complete(0);
+    await advance(150);
+    expect(c.send).toHaveBeenCalledOnce();
+    const [message, state] = c.send.mock.calls[0];
+    const latest = {
+      subject: 'Latest subject', body: 'Latest body', draftId: 'synthetic-saved', priority: 'high',
+      requestReadReceipt: true, requestDsn: true, requireTls: true,
+    };
+    expect(state).toMatchObject({ ...latest, tags: ['red'] });
+    expect(message).toMatchObject({
+      ...latest, keywords: ['$label:red'],
+      attachments: [expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })],
+    });
+  });
+
+  it('checks the latest subject when policy loading delays the send', async () => {
+    const c = await openComposer(strict);
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    await c.sendNow();
+    expect(c.send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'While loading' } });
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance();
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].subject).toBe('While loading');
+  });
+
+  it('waits for a file added while policy is loading', async () => {
+    const c = await openComposer(strict);
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    await c.sendNow();
+    await c.add(file('A.txt'));
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance();
+    expect(c.send).not.toHaveBeenCalled();
+    await complete(0);
+    await advance(150);
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);
   });
 
   it('establishes the no-Send timer baseline and preserves implicit recovery', async () => {
