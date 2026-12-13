@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { frameWebAddress, HELD_LINKS } from "@/lib/email-frame-links";
+import { frameWebAddress, HELD_LINKS, splitFrameWebAddress } from "@/lib/email-frame-links";
 import { copyWithToast } from "@/lib/clipboard";
 
 export interface WiredFrame {
@@ -62,18 +62,20 @@ export function ReaderLinkStatus({ frame }: { frame: WiredFrame }) {
   }, [doc, iframe, mode]);
 
   if (!address) return null;
-  // Keep the host ahead of any long path. User info can resemble a host
-  // and push the destination off screen. Copy still uses the full URL.
-  const display = address.replace(/^(https?:\/\/)[^/]*@/, "$1…@");
-  const tail = Math.min(16, Math.floor(display.length / 3));
+  const { authority, path, tail } = splitFrameWebAddress(address);
   const pane = iframe.closest("[data-reader-pane]");
   return createPortal(
     <div className={`pointer-events-none inset-x-0 bottom-0 z-30 flex items-center bg-background text-foreground border-t border-border px-2 py-1 text-xs print:hidden ${pane ? "absolute" : "fixed"}`}>
       <span role="status" dir="ltr" className="flex flex-1 min-w-0 font-mono">
-        <span className="truncate">{display.slice(0, -tail)}</span>
-        <span className="flex justify-end shrink-0 max-w-[30%] overflow-hidden"><span className="shrink-0">{display.slice(-tail)}</span></span>
+        {/* Clip the host from the left so its domain stays visible. Only
+            the clipping box is RTL. The address itself reads left to right. */}
+        <span dir="rtl" className="truncate shrink-0 max-w-full"><bdi dir="ltr">{authority}</bdi></span>
+        <span className="flex min-w-0 flex-1 overflow-hidden">
+          <span className="truncate">{path}</span>
+          <span className="flex justify-end shrink-0 max-w-[30%] overflow-hidden"><span className="shrink-0">{tail}</span></span>
+        </span>
       </span>
-      {mode === "routed" && <button type="button" ref={copy} className="pointer-events-auto ms-2 text-primary" onClick={() =>
+      {mode === "routed" && <button type="button" ref={copy} className="pointer-events-auto ms-2 max-w-[40%] break-words text-primary" onClick={() =>
         void copyWithToast(address, { copied: tLink("copied"), failed: tLink("copy_failed") })
       }>{t("copy_link_address")}</button>}
     </div>,

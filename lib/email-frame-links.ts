@@ -99,6 +99,18 @@ export function frameWebAddress(link: Element | null | undefined): string | null
   return isHttpLinkHref(href) ? resolveLikeBrowser(href, window.location.href)?.href ?? null : null;
 }
 
+/** Split a web address for display only. Copy always takes the full URL. */
+export function splitFrameWebAddress(address: string) {
+  const url = new URL(address);
+  const userInfo = url.username || url.password ? '…@' : '';
+  const authority = `${url.protocol}//${userInfo}${url.host}`;
+  // The serialized URL always has a slash after the host. Keep even
+  // empty query and fragment delimiters in the displayed address.
+  const rest = url.href.slice(url.href.indexOf('/', url.protocol.length + 2));
+  const split = rest.length - Math.min(16, Math.floor(rest.length / 3));
+  return { authority, path: rest.slice(0, split), tail: rest.slice(split) };
+}
+
 /**
  * Route the links of a wired frame again, after the rules changed (a link
  * check came or went): every link is held as in the frame's HTML and

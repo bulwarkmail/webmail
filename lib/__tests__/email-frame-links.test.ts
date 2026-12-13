@@ -2,7 +2,7 @@
 // and where the browser skips the gate's listener (WebKit, no allow-scripts)
 // the links go through the open-link page or get no href at all.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HELD_HREF_ATTR, frameListenersRun, holdFrameLinks, releaseFrameLinks } from '@/lib/email-frame-links';
+import { HELD_HREF_ATTR, frameListenersRun, holdFrameLinks, releaseFrameLinks, splitFrameWebAddress } from '@/lib/email-frame-links';
 import { gateMessageLink, resetLinkGateHolder } from '@/lib/link-gate-holder';
 import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
 
@@ -33,6 +33,29 @@ function asWebKit(doc: Document): Document {
 afterEach(() => {
   vi.restoreAllMocks();
   resetLinkGateHolder();
+});
+
+describe('splitFrameWebAddress', () => {
+  const longHost = 'accounts.example.com.' + 'a'.repeat(60) + '.attacker.test';
+  it.each([
+    [`https://${longHost}/login`, `https://${longHost}`, '/login'],
+    ['https://accounts.example:pass@real.test/a@b', 'https://…@real.test', '/a@b'],
+    ['https://xn--bcher-kva.example/catalog', 'https://xn--bcher-kva.example', '/catalog'],
+    ['http://[2001:db8::1]:8080/a?b#c', 'http://[2001:db8::1]:8080', '/a?b#c'],
+    ['https://x.co/a', 'https://x.co', '/a'],
+  ])('keeps the authority separate for %s', (url, authority, rest) => {
+    const parts = splitFrameWebAddress(url);
+    expect(parts.authority).toBe(authority);
+    expect(parts.path + parts.tail).toBe(rest);
+  });
+
+  it('reserves the end of a long path without borrowing from the host', () => {
+    const path = '/' + 'x'.repeat(150) + '?last=123#anchor';
+    const parts = splitFrameWebAddress('https://x.co' + path);
+    expect(parts.authority).toBe('https://x.co');
+    expect(parts.path + parts.tail).toBe(path);
+    expect(parts.tail).toBe('?last=123#anchor');
+  });
 });
 
 describe('holdFrameLinks', () => {

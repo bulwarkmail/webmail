@@ -87,6 +87,20 @@ describe('a link check that registers after the frame was wired', () => {
     expect(fireEvent.contextMenu(web)).toBe(true);
   });
 
+  it('clips a long host from its start independently of the path', () => {
+    const doc = wired();
+    const web = doc.getElementById('web')!;
+    const host = 'https://accounts.example.com.' + 'a'.repeat(60) + '.attacker.test';
+    web.setAttribute('href', host + '/login');
+    actRegister();
+    fireEvent.mouseOver(web);
+    const authority = screen.getByText(host);
+    expect(authority).toHaveAttribute('dir', 'ltr');
+    expect(authority.parentElement).toHaveAttribute('dir', 'rtl');
+    expect(authority.parentElement).toHaveClass('truncate', 'shrink-0');
+    expect(screen.getByRole('status')).toHaveTextContent(host + '/login');
+  });
+
   it('shows the destination outside the mail on hover and focus, and copies it from the menu', () => {
     const doc = wired();
     actRegister();
