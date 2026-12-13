@@ -1216,19 +1216,26 @@ describe('CalendarApp sidebar drawer', () => {
   });
 });
 
-it('uses the selected grid hours in the display zone when saving a quick event', async () => {
+// Two zones that change their clocks on different nights: a machine set to
+// one of them reads the other's two grid hours as two hours of its own.
+it.each([
+  ['Europe/Berlin', 29],
+  ['America/New_York', 8],
+])('uses the selected grid hours in the display zone when saving a quick event (%s)', async (zone, day) => {
   const { timeZone, defaultEventLength, calendarLimitHours } = useSettingsStore.getState();
-  useSettingsStore.setState({ timeZone: 'Europe/Berlin', defaultEventLength: 120, calendarLimitHours: false });
-  useCalendarStore.setState({ selectedDate: new Date(2026, 2, 29), viewMode: 'day' });
+  useSettingsStore.setState({ timeZone: zone, defaultEventLength: 120, calendarLimitHours: false });
+  useCalendarStore.setState({ selectedDate: new Date(2026, 2, day), viewMode: 'day' });
+  store.createEvent.mockClear();
   const app = renderApp();
+  const date = `2026-03-${String(day).padStart(2, '0')}`;
   try {
-    const column = document.querySelector('[data-time-column="2026-03-29"]')!;
+    const column = document.querySelector(`[data-time-column="${date}"]`)!;
     fireEvent.doubleClick(column.querySelectorAll('[data-slot]')[1]);
     const quick = await screen.findByRole('dialog', { name: 'quick_create.aria_label' });
     fireEvent.click(within(quick).getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(store.createEvent).toHaveBeenCalledOnce());
     expect(store.createEvent.mock.calls[0][1]).toMatchObject({
-      start: '2026-03-29T01:00:00', timeZone: 'Europe/Berlin', duration: 'PT1H',
+      start: `${date}T01:00:00`, timeZone: zone, duration: 'PT1H',
     });
   } finally {
     app.unmount();
