@@ -223,7 +223,7 @@ interface DraftFields {
   priority: MessagePriority;
   selectedTagIds: string[];
   replyThreadingHeaders: ReplyThreadingHeaders | null;
-  classification: () => string | null | undefined;
+  classification: string | null | undefined;
   attachments: ComposerAttachment[];
   attachmentsRef: RefObject<ComposerAttachment[]>;
   setAttachments: Dispatch<SetStateAction<ComposerAttachment[]>>;
@@ -250,7 +250,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   const {
     client: composerClient, sender, draftRecipients, draftHasContent, currentIdentityRawId, selectedIdentityId,
     subAddressTag, subject, body, plainTextMode, signature: signatureIdentity, signatureSeparatorEnabled,
-    imageAltText, priority, selectedTagIds, replyThreadingHeaders, attachments, attachmentsRef, setAttachments,
+    imageAltText, priority, selectedTagIds, classification, replyThreadingHeaders, attachments, attachmentsRef, setAttachments,
     rehomeForeignBlobs, removeDraftVersion, toStr, ccStr, bccStr, firstEditSeen, onDraftChange,
   } = fields;
 
@@ -293,6 +293,12 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     return { uploadedAttachments: draftAttachments(attachmentSources), draftHtmlBody, draftTextBody };
   };
 
+  const draftOptions = () => ({
+    priority,
+    classification,
+    ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}),
+  });
+
   // The save below, for another window to make as this one closes. Null with nothing to save.
   rescueRequestRef.current = () => {
     const { toAddresses, ccAddresses, bccAddresses } = draftRecipients();
@@ -319,9 +325,8 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       inReplyTo: replyThreadingHeaders?.inReplyTo,
       references: replyThreadingHeaders?.references,
       options: {
-        priority,
+        ...draftOptions(),
         previousDraftAccountId: replaces ? draftAccountIdRef.current : undefined,
-        classification: fields.classification(),
       },
       state: snapshotStateRef.current(),
     };
@@ -404,7 +409,11 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       savedDraft.htmlBody,
       replyThreadingHeaders?.inReplyTo,
       replyThreadingHeaders?.references,
-      { priority, accountId: draftAccountId, previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId, classification: fields.classification(), ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}) },
+      {
+        ...draftOptions(),
+        accountId: draftAccountId,
+        previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId,
+      },
     );
     if (replacedElsewhere) {
       if (isStandInId(savedDraftId) && savingLogin) {
@@ -531,7 +540,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     const currentData = JSON.stringify({
       to: toAddresses, cc: ccAddresses, bcc: bccAddresses, subject, body: draftHtmlBody ?? draftTextBody,
       attachments: uploadedAttachments.map(({ name, type, size, cid }) => ({ name, type, size, cid })),
-      identityId: selectedIdentityId, fromEmail, fromName, subAddressTag, priority, tags: [...selectedTagIds].sort(),
+      identityId: selectedIdentityId, fromEmail, fromName, subAddressTag, priority, classification, tags: [...selectedTagIds].sort(),
     });
 
     // Only save if data has changed
@@ -693,7 +702,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       }
     };
   }, [
-    toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen,
+    toStr, ccStr, bccStr, subject, body, attachments, priority, selectedTagIds, classification, firstEditSeen,
     selectedIdentityId, subAddressTag, sender.fromEmail, sender.fromName,
     onDraftChange, isDirtyRef, saveCloseAttemptRef, saveTimeoutRef, saveDraftRef,
   ]);

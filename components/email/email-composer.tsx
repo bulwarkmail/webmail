@@ -1814,10 +1814,10 @@ export function EmailComposer({
     const start = initialValuesRef.current;
     if (toStr !== start.to || ccStr !== start.cc || bccStr !== start.bcc || subject !== start.subject
       || attachments.length !== start.attachmentCount || priority !== initialPriorityRef.current
-      || selectedTagIds !== initialTagsRef.current) {
+      || classification.choice !== initialLabelChoiceRef.current || selectedTagIds !== initialTagsRef.current) {
       markEdited();
     }
-  }, [toStr, ccStr, bccStr, subject, attachments.length, priority, selectedTagIds, markEdited]);
+  }, [toStr, ccStr, bccStr, subject, attachments.length, priority, classification.choice, selectedTagIds, markEdited]);
   const firstLabelRunRef = useRef(true);
   useEffect(() => {
     if (firstLabelRunRef.current) {
@@ -2913,7 +2913,7 @@ export function EmailComposer({
     currentIdentityRawId, selectedIdentityId, subAddressTag, subject, body, plainTextMode,
     signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
     signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
-    classification: () => classificationRef.current.draftChoice,
+    classification: classification.draftChoice,
     attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
     toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange,
   });

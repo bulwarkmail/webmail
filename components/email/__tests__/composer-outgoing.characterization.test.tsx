@@ -3,6 +3,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import React from 'react';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
+import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { buildQuoteHeader } from '@/lib/quote-header';
 import type { EmailTemplate } from '@/lib/template-types';
@@ -19,6 +23,10 @@ import type { EmailTemplate } from '@/lib/template-types';
 vi.mock('@/components/email/rich-text-editor', () => ({
   RichTextEditor: ({ content }: { content: string }) =>
     React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-html': content }),
+}));
+vi.mock('@/components/email/tag-picker', () => ({
+  TagPicker: ({ onToggle }: { onToggle: (id: string) => void }) =>
+    <button type="button" onClick={() => onToggle('red')}>Red tag</button>,
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: () => null }));
@@ -856,6 +864,53 @@ describe('draft save timing', () => {
     expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
       subject: 'Latest', selectedIdentityId: TEAM.id, draftId: 'draft-new', unsaved: false,
     }));
+  });
+
+  function pickOption(id: string) {
+    if (!screen.queryByTestId(id)) fireEvent.click(screen.getByTestId('composer-options-menu'));
+    fireEvent.click(screen.getByTestId(id));
+  }
+
+  it('saves a tag picked after autosave and sends the same keywords for rescue', async () => {
+    const save = unsignedDraft();
+    const rescueDraft = vi.fn(() => true);
+    render(<EmailComposer initialData={reopened} ownWindow={{ rescueDraft }} />);
+    change('Edited');
+    await tick(2000);
+    fireEvent.click(screen.getByTestId('composer-tags-menu'));
+    fireEvent.click(screen.getByText('Red tag'));
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[13]?.keywords).toEqual(['$label:red']);
+    change('Unsaved');
+    fireEvent(window, new Event('beforeunload', { cancelable: true }));
+    expect(rescueDraft).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ keywords: ['$label:red'] }),
+      state: expect.objectContaining({ tags: ['red'] }),
+    }));
+  });
+
+  it('saves just a classification change after an earlier save', async () => {
+    const save = unsignedDraft();
+    const previous = usePolicyStore.getState();
+    const labels = { ...DEFAULT_ORGANISATION_POLICY.labels, list: LABEL_PRESETS[0].list, defaultId: 'public' };
+    usePolicyStore.setState({
+      loaded: true,
+      policy: { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, labels } },
+    });
+    try {
+      const view = render(<EmailComposer initialData={reopened} />);
+      change('Edited');
+      await tick(2000);
+      expect(save.mock.calls[0][13].classification).toBe('public');
+      pickOption('composer-options-label-confidential');
+      await tick(2000);
+      expect.soft(save).toHaveBeenCalledTimes(2);
+      expect(save.mock.calls[1]?.[13].classification).toBe('confidential');
+      view.unmount();
+    } finally {
+      usePolicyStore.setState(previous);
+    }
   });
 
   it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
