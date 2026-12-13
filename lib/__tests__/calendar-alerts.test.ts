@@ -594,3 +594,92 @@ describe('computeTaskFireTime (#1328)', () => {
     expect(computeTaskFireTime(task(null, null), offset('start'))).toBeNull();
   });
 });
+
+describe('computeTaskFireTime time zones', () => {
+  const trigger = {
+    '@type': 'OffsetTrigger' as const,
+    offset: 'PT0S',
+    relativeTo: 'end' as const,
+  };
+
+  it.each([
+    ['2027-01-15T14:00:00', 'Etc/UTC', '2027-01-15T14:00:00Z'],
+    ['2027-07-15T13:00:00', 'Etc/UTC', '2027-07-15T13:00:00Z'],
+    ['2027-01-15T15:00:00', 'Europe/Berlin', '2027-01-15T14:00:00Z'],
+    ['2027-07-15T15:00:00', 'Europe/Berlin', '2027-07-15T13:00:00Z'],
+    ['2027-01-15T15:00:00', null, '2027-01-15T14:00:00Z'],
+    ['2027-07-15T15:00:00', null, '2027-07-15T13:00:00Z'],
+    ['2027-07-15T13:00:00Z', null, '2027-07-15T13:00:00Z'],
+    ['2027-07-15T15:00:00+02:00', null, '2027-07-15T13:00:00Z'],
+  ])('resolves %s in %s to the correct instant', (due, timeZone, expected) => {
+    const task = {
+      due,
+      timeZone,
+      start: null,
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, trigger, 'Europe/Berlin'))
+      .toBe(Date.parse(expected));
+  });
+
+  it('applies the alert offset to the absolute due time', () => {
+    const task = {
+      due: '2027-07-15T13:00:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      ...trigger,
+      offset: '-PT15M',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T12:45:00Z'));
+  });
+
+  it('resolves start-relative alerts in the task time zone', () => {
+    const task = {
+      start: '2027-07-15T14:00:00',
+      due: '2027-07-15T15:00:00',
+      timeZone: 'Europe/Berlin',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      ...trigger,
+      relativeTo: 'start',
+      offset: '-PT15M',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T11:45:00Z'));
+  });
+
+  it('does not convert an absolute trigger', () => {
+    const task = {
+      due: '2027-07-15T15:00:00',
+      timeZone: 'Europe/Berlin',
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      '@type': 'AbsoluteTrigger',
+      when: '2027-07-15T10:00:00Z',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T10:00:00Z'));
+  });
+});
+
+describe('task alerts across browser DST transitions', () => {
+  it('preserves UTC wall-clock fields during a browser DST gap', () => {
+    const task = {
+      due: '2027-03-28T02:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      '@type': 'OffsetTrigger',
+      offset: 'PT0S',
+      relativeTo: 'end',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-03-28T02:30:00Z'));
+  });
+});

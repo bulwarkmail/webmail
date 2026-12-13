@@ -1,5 +1,7 @@
 "use client";
 
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
@@ -379,21 +381,24 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {pending.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{tCal("tasks.no_tasks")}</p>}
-        {pending.map((task) => (
-          <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="">
-            <button
-              type="button"
-              onClick={() => client && void toggleTaskComplete(client, task)}
-              className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
-              aria-label={tCal("tasks.mark_complete")}
-              title={tCal("tasks.mark_complete")}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
-              {task.due && <div className="text-xs text-muted-foreground">{format(new Date(task.due), "PP")}</div>}
+        {pending.map((task) => {
+          const due = taskDueDisplayDate(task);
+          return (
+            <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="">
+              <button
+                type="button"
+                onClick={() => client && void toggleTaskComplete(client, task)}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
+                aria-label={tCal("tasks.mark_complete")}
+                title={tCal("tasks.mark_complete")}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
+                {due && <div className="text-xs text-muted-foreground">{format(due, "PP")}</div>}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );
