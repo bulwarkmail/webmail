@@ -1,3 +1,4 @@
+import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { plainTextToComposerBody } from "@/lib/email-composer-utils";
 import {
@@ -37,7 +38,7 @@ export function buildEmbeddedSignatureHtml(
   options: { embed: boolean; separator: boolean }
 ): string {
   if (!options.embed) return '';
-  const source = signatureHtmlSource(identity);
+  const source = signatureHtmlSource(withSignatureContent(identity));
   if (!source) return '';
   const startMarker = wantsSignatureSeparator(options.separator, identity)
     ? `<p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`
@@ -166,7 +167,7 @@ export function replacePlainTextSignature(
   options: { separator: boolean },
 ): string {
   const hadSignature = plainTextBodyHasSignature(body, previous);
-  if (!hadSignature && (previous?.htmlSignature || previous?.textSignature)) return body;
+  if (!hadSignature && hasSignature(previous)) return body;
   const bare = hadSignature ? plainTextBodyWithoutSignature(body, previous) : body;
   return appendPlainTextSignature(bare, next, options);
 }

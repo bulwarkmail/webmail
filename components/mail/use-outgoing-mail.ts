@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
@@ -625,9 +626,7 @@ export function useOutgoingMail({
     // so fall back to the primary's - the composer does the same
     // (`signatureIdentity`). Without it, quick-replying from a shared mailbox
     // silently drops the user's signature.
-    const signatureIdentity = (sendingIdentity?.htmlSignature || sendingIdentity?.textSignature)
-      ? sendingIdentity
-      : primaryIdentity;
+    const signatureIdentity = withSignatureContent(hasSignature(sendingIdentity) ? sendingIdentity : primaryIdentity);
     // The classification label (enterprise pack): the original's, else the
     // default. A required label with neither: the full composer, with the
     // typed text, to pick one. Nothing is asked or sent before that.

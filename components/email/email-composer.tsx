@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
@@ -785,15 +786,16 @@ export function EmailComposer({
     ? identities.find((i) => i.id === initialData.selectedIdentityId) || primaryIdentity
     : primaryIdentity;
   // The organisation signature applies here as below (hooks/use-org-signature.ts).
-  const initialSignatureIdentity = useOrgSignatureIdentity(
-    (initialCurrentIdentityForSig?.htmlSignature || initialCurrentIdentityForSig?.textSignature)
+  const initialOrgSignature = useOrgSignatureIdentity(
+    hasSignature(initialCurrentIdentityForSig)
       ? initialCurrentIdentityForSig
       : primaryIdentity,
     initialCurrentIdentityForSig,
     (initialCurrentIdentityForSig?.id && stripCrossAccountIdentityPrefix(initialCurrentIdentityForSig.id).localAccountId)
       || composerAccountIdRef.current,
   );
-  const hasInitialSignature = !!(initialSignatureIdentity?.htmlSignature || initialSignatureIdentity?.textSignature);
+  const initialSignatureIdentity = useMemo(() => withSignatureContent(initialOrgSignature), [initialOrgSignature]);
+  const hasInitialSignature = !!(initialSignatureIdentity?.htmlSignature || initialSignatureIdentity?.textSignature?.trim());
   const shouldEmbedSignatureAboveQuote =
     (mode === 'reply' || mode === 'replyAll' || mode === 'forward') &&
     signaturePosition === 'above_quote' &&
@@ -1362,16 +1364,18 @@ export function EmailComposer({
   // populate the user's signature. An identity the user picked by hand keeps
   // its own, also an empty one: switching to a team address without a
   // signature sent the team mail with the personal signature.
-  const ownSignatureIdentity = identityPickedByUser || currentIdentity?.htmlSignature || currentIdentity?.textSignature
+  const ownSignatureIdentity = identityPickedByUser || hasSignature(currentIdentity)
     ? currentIdentity
     : primaryIdentity;
   // Then the organisation signature: the default for an identity without
   // one, or in place of every signature when the admin locked it. Plugins
   // may rewrite the result (onSignatureRender), except a locked one.
   const orgSignature = useOrgSignature(ownSignatureIdentity, currentIdentity, composingAccountId);
-  const { identity: signatureIdentity, revision: pluginSignatureRevision } = usePluginSignature(orgSignature.identity, {
+  const { identity: renderedSignature, revision: pluginSignatureRevision } = usePluginSignature(orgSignature.identity, {
     locked: orgSignature.enforced,
   });
+
+  const signatureIdentity = useMemo(() => withSignatureContent(renderedSignature), [renderedSignature]);
 
   // Hold the TipTap editor instance so we can swap the embedded signature
   // when the user switches identity in "above quote" mode without rebuilding
@@ -1420,7 +1424,7 @@ export function EmailComposer({
     if (!identityChanged && !separatorChanged && !pluginSignatureChanged && !contentChanged) return;
     // A signature that arrives where there was none comes into the body like
     // a new identity's; one the user removed stays removed.
-    const hadSignature = !!(previousIdentity?.htmlSignature || previousIdentity?.textSignature);
+    const hadSignature = hasSignature(previousIdentity);
     const bringsSignature = identityChanged || (contentChanged && !hadSignature);
     // Replies/forwards only embed when configured for "above quote". Compose
     // always embeds (see buildInitialBody), so swap on identity change there too.
@@ -1727,7 +1731,7 @@ export function EmailComposer({
   // gets none when it is sent: automatic signatures are off, or it was
   // deleted from the text. It goes where the signature setting puts it.
   const canInsertSignature =
-    !!(signatureIdentity?.htmlSignature || signatureIdentity?.textSignature)
+    !!signatureKind
     && !bodyCarriesSignature
     && (signatureAlreadyInBody || !autoSignatureEnabled);
   const insertSignature = () => {

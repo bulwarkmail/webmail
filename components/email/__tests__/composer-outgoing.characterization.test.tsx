@@ -602,6 +602,23 @@ describe('an identity whose HTML signature is blank', () => {
     identities.list = [BLANK_HTML];
   });
 
+  it.each([' <br> ', '<p></p>', '<div>&nbsp;</div>'])('uses text when %s is all the HTML contains', async (htmlSignature) => {
+    identities.list = [{ ...BLANK_HTML, htmlSignature }];
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toMatch(/<br><br>-- <br>Plain &lt;sig&gt;$/);
+  });
+
+  it('does not embed a delimiter for an empty paragraph', async () => {
+    identities.list = [{ ...ME, htmlSignature: '<p><br></p>', textSignature: '' }];
+    const onSend = vi.fn();
+    render(<EmailComposer onSend={onSend} prefill={{ to: ['bob@example.com'] }} initialDraftText="Hi" />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).not.toContain('data-signature-block');
+    expect(message.body).toBe('Hi');
+  });
+
   it('signs a reply with its text signature at send, as the plain-text part does', async () => {
     const onSend = vi.fn();
     render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
