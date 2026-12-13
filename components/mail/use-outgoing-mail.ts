@@ -11,15 +11,14 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { isUndoWindow } from "@/lib/held-send";
-import { planArchiveAfterReply, runArchiveAfterReply, type ArchiveAfterReply } from "@/lib/archive-after-reply";
+import { markOriginal, releaseHeldSend, replyKeyword, takeHeldSend, useReplySettlement, type HeldSendExtras } from "@/lib/outgoing/held-sends";
+import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
-import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
@@ -45,16 +44,6 @@ import { useOfflineStore } from "@/lib/offline/state";
 import { emailWriteSource } from "@/stores/email/routing";
 import type { EmailWriteSource, PendingUndoSend } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
-
-/** What waits with a send in its Undo window (mail-p2-8). */
-type HeldSendExtras = {
-  emailId?: string;
-  /** Marks the answered message; runs once the message really goes. */
-  answer?: () => Promise<void>;
-  origin?:
-    | { kind: 'quick-reply'; emailId: string; text: string }
-    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
-};
 
 interface OutgoingMailOptions {
   client: IJMAPClient | null;
@@ -105,7 +94,7 @@ export function useOutgoingMail({
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
   const tViewer = useTranslations('email_viewer');
-  const undo = undoLabels(useTranslations('notifications'));
+  const settleReply = useReplySettlement();
   const lastUndoToastSubmissionRef = useRef<string | null>(null);
   const {
     selectEmail, sendEmail, refreshScheduledMetadata, fetchScheduledEmails, refreshCurrentMailbox,
@@ -213,64 +202,6 @@ export function useOutgoingMail({
     });
   };
 
-  // A send in its Undo window (mail-p2-8): what waits until it really goes
-  // (the answered flag), and where Undo puts it back. Keyed by submission.
-  const heldSendsRef = useRef(new Map<string, HeldSendExtras>());
-  const releaseHeldSend = (submissionId: string) => {
-    const held = heldSendsRef.current.get(submissionId);
-    if (!held) return;
-    heldSendsRef.current.delete(submissionId);
-    void held.answer?.();
-  };
-  // "Archive after replying", once the reply has gone, with Undo in its toast.
-  // No "Confirm before archiving": the user asked for it with the setting,
-  // and after an Undo window the dialog would come up in the middle of
-  // whatever they do by then.
-  const archiveAfterReply = async (plan: ArchiveAfterReply) => {
-    try {
-      const restore = await runArchiveAfterReply(plan, useAuthStore.getState().client);
-      if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(plan.client, restore, undo));
-    } catch (error) {
-      debug.error('Archive after replying failed:', error);
-      toast.error(t('notifications.error_archiving'), error instanceof Error ? error.message : undefined);
-    }
-  };
-  /** True when the send waits in its Undo window; `extras` then wait with it. */
-  const holdSend = (result: SendEmailResult, extras: Omit<HeldSendExtras, 'emailId'>): boolean => {
-    if (!result.scheduled || !result.emailSubmissionId || !isUndoWindow(result.sendAt)) return false;
-    const submissionId = result.emailSubmissionId;
-    heldSendsRef.current.set(submissionId, { ...extras, emailId: result.emailId });
-    const remainingMs = Math.max(Date.parse(result.sendAt!) - Date.now(), 0);
-    setTimeout(() => releaseHeldSend(submissionId), remainingMs);
-    return true;
-  };
-  // Flags the message a reply or forward answered, in that message's own
-  // account, so the flag lands on shared and group mail too (#281).
-  const markOriginal = async (emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined) => {
-    if (!client) return;
-    try {
-      await useEmailStore.getState().markEmailKeyword(client, emailId, keyword, source);
-    } catch (e) {
-      debug.error(`Failed to set ${keyword} keyword:`, e);
-    }
-  };
-  // What waits for a reply to really go (mail-p2-8): `answer` (the flag),
-  // then "Archive after replying". Before the scheduled return, so a delayed
-  // send is flagged too (#985); in its Undo window it waits with the send.
-  const settleReply = async (
-    result: SendEmailResult,
-    answer: () => Promise<void>,
-    archivePlan: ArchiveAfterReply | null,
-    origin: HeldSendExtras['origin'],
-  ) => {
-    // Kept in the offline outbox: the reply hasn't gone, so the original stays.
-    if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
-    const settle = async () => {
-      await answer();
-      if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
-    };
-    if (!holdSend(result, { answer: settle, origin })) await settle();
-  };
   // The answered message's own conversation, read again by the login and
   // account the reply was written to (refreshRepliedThread), so it shows the reply.
   const refreshAnsweredConversation = async (emailId: string | undefined, source: EmailWriteSource | undefined) => {
@@ -376,7 +307,7 @@ export function useOutgoingMail({
                     pending.submissionAccountId,
                   );
                   clearPendingUndoSend();
-                  releaseHeldSend(pending.submissionId);
+                  releaseHeldSend(undoClient, pending);
                   // The recipients are checked again for the release.
                   const refused = partlyRefusedWarning(result, tComposer);
                   if (refused) toast.warning(refused);
@@ -414,8 +345,7 @@ export function useOutgoingMail({
             }
             // The send is undone; opening the draft or refreshing the list
             // failing is no reason to say otherwise.
-            const held = heldSendsRef.current.get(pending.submissionId);
-            heldSendsRef.current.delete(pending.submissionId);
+            const held = takeHeldSend(undoClient, pending);
             dropEcho(pending.emailId);
             try {
               // Never left the server: plugins don't hear about it.
@@ -561,10 +491,7 @@ export function useOutgoingMail({
       // In the Undo window the flag waits until the message really goes, and
       // Undo brings the composer back as it was, where it was (mail-p2-8).
       const answeredSource = answeredEmailSource;
-      const markAnswered = async () => {
-        if (!originalEmailId || !(effectiveMode === 'reply' || effectiveMode === 'replyAll' || effectiveMode === 'forward')) return;
-        await markOriginal(originalEmailId, effectiveMode === 'forward' ? '$forwarded' : '$answered', answeredSource);
-      };
+      const keyword = replyKeyword(effectiveMode);
       // "File in folder": the reply goes into the folder too, and the
       // original moves there. Like the flag, only once the message has gone.
       const fileFolder = data.fileInMailboxId ? composerFileTargets?.find(m => m.id === data.fileInMailboxId) : undefined;
@@ -612,8 +539,8 @@ export function useOutgoingMail({
         client: clientForLogin(answeredSource?.clientAccountId, client),
         accountId: answeredSource?.accountId,
       });
-      await settleReply(result, async () => {
-        await markAnswered();
+      await settleReply(sendClient, result, async () => {
+        if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource);
         await fileWithOriginal();
       }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
@@ -864,7 +791,7 @@ export function useOutgoingMail({
       client: clientForLogin(originalSource.clientAccountId, client),
       accountId: originalSource.accountId,
     });
-    await settleReply(result, () => markOriginal(originalEmailId, '$answered', originalSource), archivePlan,
+    await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource), archivePlan,
       { kind: 'quick-reply', emailId: originalEmailId, text: body });
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,
