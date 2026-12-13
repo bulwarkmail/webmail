@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useSettingsStore, migrateSettings } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
 
 describe('settings-store per-account preferredIdentityIds (issue #507)', () => {
   beforeEach(() => {

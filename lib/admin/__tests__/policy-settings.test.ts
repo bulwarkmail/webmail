@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch: vi.fn() }));
 
-import { adminPolicyPatch, useSettingsStore } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
+import { useSettingsStore } from '@/stores/settings-store';
 import { ACCESSIBILITY_ALLOWED, ACCESSIBILITY_KEYS, UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
 import { RESTRICTION_KEYS, restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import {

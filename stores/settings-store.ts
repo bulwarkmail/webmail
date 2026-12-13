@@ -4,7 +4,6 @@ import { persist } from 'zustand/middleware';
 import { syncedThemePick, useThemeStore } from './theme-store';
 import { useLocaleStore } from './locale-store';
 import { usePolicyStore } from './policy-store';
-import type { SettingsPolicy, SettingRestriction } from '@/lib/admin/types';
 import type { EmailTemplate } from '@/lib/template-types';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -14,7 +13,7 @@ import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 import { generateAccountId } from '@/lib/account-utils';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
-import { DEFAULT_EVENT_LENGTH, isEventLength } from '@/lib/calendar-event-length';
+import { isEventLength } from '@/lib/calendar-event-length';
 import { normalizeFilesSettings } from '@/lib/files-settings';
 import { orderForMailbox, sanitizeSortLevels, type SortLevel } from '@/lib/message-list-order';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
@@ -23,9 +22,7 @@ import { sanitizeSignatureDetails } from '@/lib/org-signature';
 import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import {
   ACCESSIBILITY_KEYS,
-  UNLOCKABLE_SETTING_KEYS,
   isAllowedAccessibilityValue,
-  toastDurationAtLeast,
 } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
 import {
@@ -42,15 +39,10 @@ import { nextStamp } from '@/lib/settings-metadata-sync';
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
-import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '@/lib/keyword-nesting';
 import {
-  ALL_HOVER_ACTIONS,
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
-  GERMAN_ATTACHMENT_KEYWORDS_1672,
-  MESSAGE_DOUBLE_CLICK,
-  MONTH_TIMED_EVENT_STYLES,
   PER_ACCOUNT_MAP_KEYS,
   booleanRecord,
   builtInDefault,
@@ -60,12 +52,12 @@ import {
   isSendDelaySeconds,
   isWritingLanguage,
   type InterfaceLayout,
-  type MessageDoubleClick,
-  type MonthTimedEventStyle,
   type SettingsState,
   type SidebarApp,
 } from './settings-state';
-import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
+import type { KeywordDefinition } from './settings-keywords';
+import { migrateImportedSettings, migrateSettings, normalizeStoredSettings } from './settings-migrations';
+import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch, legacyExplicitSettings } from './settings-policy';
 import { ACCESSIBILITY_DOM_KEYS, applyAccessibility, applyDensity, applyInterfaceLayout } from './settings-dom';
 
 // Use console directly to avoid circular dependency with lib/debug.ts
@@ -567,295 +559,6 @@ function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: stri
 
 
 
-const HOVER_ACTION_IDS: readonly unknown[] = ALL_HOVER_ACTIONS.map((action) => action.id);
-
-/**
- * The list settings a policy may set too (#1564, #1672), each with the check
- * its entries must pass (the ones the settings pages and lib/settings-schema
- * hold them to). Every list also has each entry once. The tag list has its
- * own check (policyKeywordList). Other lists and maps (folder icons,
- * per-account maps) stay the user's own.
- */
-const POLICY_LIST_SETTINGS: Record<string, (value: unknown[]) => boolean> = {
-  // Known actions only; an empty list is a choice too.
-  hoverActions: (value) => value.every((entry) => HOVER_ACTION_IDS.includes(entry)),
-  // Up to 50 lowercase words, each at most 40 characters on one line.
-  attachmentReminderKeywords: (value) => value.length <= 50 && value.every((word) =>
-    typeof word === 'string' && word.length >= 1 && word.length <= 40
-    && word === word.trim() && word === word.toLowerCase() && !/\p{Cc}/u.test(word)),
-  // Days as Date.getDay() numbers, at least one.
-  calendarWorkingDays: (value) => value.length >= 1 && value.every((day) =>
-    typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6),
-};
-
-/** Settings a policy may give a default but never lock (#1612). */
-const POLICY_DEFAULT_ONLY_KEYS = new Set<string>(['emailKeywords']);
-
-/** The most tags a `defaults.emailKeywords` list may hold. */
-const MAX_POLICY_KEYWORDS = 50;
-
-/**
- * A `defaults.emailKeywords` value (#1612), reduced to the id, label and
- * colour of each tag, or null when it isn't one: at most 50 tags, each with
- * a valid label id (unique without case, as servers fold keywords), a name
- * and a palette colour. An empty list is valid.
- */
-function policyKeywordList(value: unknown): KeywordDefinition[] | null {
-  if (!Array.isArray(value) || value.length > MAX_POLICY_KEYWORDS) return null;
-  const seen = new Set<string>();
-  const out: KeywordDefinition[] = [];
-  for (const entry of value) {
-    if (!isPlainRecord(entry)) return null;
-    const { id, label, color } = entry;
-    if (typeof id !== 'string' || !isValidKeywordDefinitionId(id) || seen.has(id.toLowerCase())) return null;
-    if (typeof label !== 'string' || label.trim().length === 0 || label.length > MAX_KEYWORD_LABEL_LENGTH) return null;
-    if (typeof color !== 'string' || !hasOwn(KEYWORD_PALETTE, color)) return null;
-    seen.add(id.toLowerCase());
-    out.push({ id, label: label.trim(), color });
-  }
-  return out;
-}
-
-/**
- * A policy value as it is applied: a tag list without the fields it can't
- * set, the attachment reminder's words trimmed and in lowercase (they match
- * without case, and policy.json is written by hand).
- */
-function policyValueFor(key: string, value: unknown): unknown {
-  if (key === 'emailKeywords') return policyKeywordList(value) ?? value;
-  if (key === 'attachmentReminderKeywords' && Array.isArray(value)) {
-    return value.map((word) => (typeof word === 'string' ? word.trim().toLowerCase() : word));
-  }
-  return value;
-}
-
-/** Same tag: id, name and colour. */
-function sameKeywordEntry(a: unknown, b: unknown): boolean {
-  return isPlainRecord(a) && isPlainRecord(b) && a.id === b.id && a.label === b.label && a.color === b.color;
-}
-
-/** Equal values, lists compared entry by entry (tags by id, name and colour). */
-export function sameSettingValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  return Array.isArray(a) && Array.isArray(b) && a.length === b.length
-    && a.every((entry, i) => entry === b[i] || sameKeywordEntry(entry, b[i]));
-}
-
-/**
- * Settings an admin policy may set (#1248): plain values (boolean, number,
- * string), the lists in POLICY_LIST_SETTINGS, and the tag list.
- */
-function isPolicySettingKey(key: string): boolean {
-  if (key === 'explicitSettings' || key === 'emailKeywordsChoiceTracked' || !hasOwn(DEFAULT_SETTINGS, key)) return false;
-  if (hasOwn(POLICY_LIST_SETTINGS, key) || key === 'emailKeywords') return true;
-  const type = typeof builtInDefault(key);
-  return type === 'boolean' || type === 'number' || type === 'string';
-}
-
-/**
- * policy.json is written by hand, so a value only applies when it has the
- * build default's type, passes the checks an import makes, and stays within
- * the restriction's allowed values and bounds.
- */
-function isAllowedPolicyValue(key: string, value: unknown, restriction?: SettingRestriction): boolean {
-  if (!isPolicySettingKey(key)) return false;
-  if (key === 'emailKeywords') return policyKeywordList(value) !== null;
-  if (hasOwn(POLICY_LIST_SETTINGS, key)) {
-    return Array.isArray(value) && POLICY_LIST_SETTINGS[key](value) && new Set(value).size === value.length;
-  }
-  if (typeof value !== typeof builtInDefault(key)) return false;
-  if (typeof value === 'number' && !Number.isFinite(value)) return false;
-  if (key === 'sendDelaySeconds' && !isSendDelaySeconds(value)) return false;
-  if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(value as string)) return false;
-  if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return false;
-  if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return false;
-  if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return false;
-  if (key === 'messageDoubleClick' && !MESSAGE_DOUBLE_CLICK.includes(value as MessageDoubleClick)) return false;
-  if (key === 'density' && !isDensity(value)) return false;
-  if (key === 'calendarMonthTimedEvents' && !MONTH_TIMED_EVENT_STYLES.includes(value as MonthTimedEventStyle)) return false;
-  if (key === 'defaultEventLength' && !isEventLength(value)) return false;
-  if (!isAllowedAccessibilityValue(key, value)) return false;
-  if (restriction && typeof restriction === 'object') {
-    if (Array.isArray(restriction.allowedValues) && !restriction.allowedValues.includes(value)) return false;
-    // 0 keeps toasts until they're closed, which meets any minimum.
-    if (key === 'toastDuration' && typeof restriction.min === 'number') {
-      return toastDurationAtLeast(value as number, restriction.min);
-    }
-    if (typeof value === 'number') {
-      if (typeof restriction.min === 'number' && value < restriction.min) return false;
-      if (typeof restriction.max === 'number' && value > restriction.max) return false;
-    }
-  }
-  return true;
-}
-
-/** The built-in default of a setting, before any admin policy. */
-export function builtInSettingDefault(key: string): unknown {
-  return key === 'theme' ? 'system' : builtInDefault(key);
-}
-
-/** A sidebar app list from elsewhere, or null when it isn't one: http(s) links only. */
-function syncedSidebarApps(value: unknown): SidebarApp[] | null {
-  if (!Array.isArray(value)) return null;
-  const apps: SidebarApp[] = [];
-  for (const raw of value) {
-    if (!isPlainRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || typeof raw.url !== 'string') return null;
-    try {
-      if (!['http:', 'https:'].includes(new URL(raw.url).protocol)) return null;
-    } catch {
-      return null;
-    }
-    apps.push({
-      id: raw.id,
-      name: raw.name,
-      url: raw.url,
-      icon: typeof raw.icon === 'string' && raw.icon ? raw.icon : 'Globe',
-      openMode: raw.openMode === 'inline' ? 'inline' : 'tab',
-      showOnMobile: raw.showOnMobile !== false,
-    });
-  }
-  return apps;
-}
-
-/**
- * A value another client (the mobile app) keeps in the account's metadata
- * for `key`, as this browser would store it, or undefined when it can't use
- * it: the wrong type, or one the admin policy doesn't allow here. The values
- * the settings pages offer are checked by the caller (lib/settings-schema,
- * kept out of the first script); `checked` says it did for this setting.
- */
-export function acceptMetadataSettingValue(key: string, value: unknown, checked: boolean): unknown {
-  if (key === 'theme') return value === 'light' || value === 'dark' || value === 'system' ? value : undefined;
-  if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings' || DEVICE_LOCAL_SETTING_KEYS.has(key)) return undefined;
-  if (key === 'sidebarApps') return syncedSidebarApps(value) ?? undefined;
-  if (isPolicySettingKey(key)) {
-    const restriction = usePolicyStore.getState().policy.restrictions?.[key];
-    return isAllowedPolicyValue(key, value, restriction) ? value : undefined;
-  }
-  return checked ? value : undefined;
-}
-
-/**
- * A policy.json written for builds before Reduce motion (v9) presets or
- * locks `animationsEnabled`; it now means the same `reduceMotion` value.
- */
-function withLegacyPolicyKeys<T>(record: Record<string, T>): Record<string, T> {
-  if (!hasOwn(record, 'animationsEnabled') || hasOwn(record, 'reduceMotion')) return record;
-  const { animationsEnabled: legacy, ...rest } = record as Record<string, unknown>;
-  const toMotion = (v: unknown) => (v === false ? 'on' : v === true ? 'system' : v);
-  const mapped = isPlainRecord(legacy)
-    ? { ...legacy, ...(hasOwn(legacy, 'value') ? { value: toMotion(legacy.value) } : {}) }
-    : toMotion(legacy);
-  return { ...rest, reduceMotion: mapped } as Record<string, T>;
-}
-
-/**
- * Local state and server blobs from before #1248 carry no explicitSettings.
- * There, a value that differs from the build default can only have come from
- * the user, so it counts as their choice. One that matches it is taken as
- * never chosen and picks up the operator's default.
- */
-export function legacyExplicitSettings(source: Record<string, unknown>): string[] {
-  return Object.keys(source).filter(
-    (key) => isPolicySettingKey(key) && !sameSettingValue(source[key], builtInDefault(key)),
-  );
-}
-
-const warnedDefaults = new Set<string>();
-
-/**
- * Say once per key why a policy default had no effect (#1564): policy.json
- * is written by hand, and a skipped key otherwise just looks ignored.
- */
-function warnSkippedDefault(key: string): void {
-  if (warnedDefaults.has(key)) return;
-  warnedDefaults.add(key);
-  console.warn(`[policy] defaults.${key} skipped: not a setting a policy may set, or a value it can't take`);
-}
-
-/**
- * What the admin policy changes in `state` (#1248): each `policy.defaults`
- * value for a setting the user has not chosen, then each locked
- * restriction's value (`value`, or the default when it has none) whatever
- * the user chose. Exported for tests.
- */
-export function adminPolicyPatch(
-  state: Record<string, unknown>,
-  policy: Partial<Pick<SettingsPolicy, 'defaults' | 'restrictions'>>,
-): Record<string, unknown> {
-  const explicit = new Set(Array.isArray(state.explicitSettings) ? (state.explicitSettings as string[]) : []);
-  const defaults = withLegacyPolicyKeys(isPlainRecord(policy.defaults) ? policy.defaults : {});
-  const restrictions = withLegacyPolicyKeys<SettingRestriction>(isPlainRecord(policy.restrictions) ? policy.restrictions : {});
-  const restrictionFor = (key: string) =>
-    (hasOwn(restrictions, key) && !POLICY_DEFAULT_ONLY_KEYS.has(key) ? restrictions[key] : undefined);
-  const patch: Record<string, unknown> = {};
-  for (const [key, raw] of Object.entries(defaults)) {
-    if (explicit.has(key)) continue;
-    const value = policyValueFor(key, raw);
-    if (!isAllowedPolicyValue(key, value, restrictionFor(key))) {
-      warnSkippedDefault(key);
-      continue;
-    }
-    if (!sameSettingValue(state[key], value)) patch[key] = value;
-  }
-  for (const [key, restriction] of Object.entries(restrictions)) {
-    if (!isPlainRecord(restriction) || restriction.locked !== true) continue;
-    if (POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
-    const value = policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined);
-    if (!isAllowedPolicyValue(key, value, restriction)) continue;
-    // Text size, contrast, motion and the other reading aids can't be
-    // locked: a lock on one of them works as a default the user may change.
-    if (UNLOCKABLE_SETTING_KEYS.has(key) && explicit.has(key)) continue;
-    if (!sameSettingValue(state[key], value)) patch[key] = value;
-    else delete patch[key];
-  }
-  return patch;
-}
-
-/**
- * What goes back to the built-in default when a policy stops applying a
- * value: a default or lock that the previous policy had and the next one
- * doesn't (another account's scopes, or the admin removed it). Only for
- * settings the user hasn't chosen and that still hold the imposed value.
- * Exported for tests.
- */
-export function adminPolicyReleasePatch(
-  state: Record<string, unknown>,
-  previous: Partial<Pick<SettingsPolicy, 'defaults' | 'restrictions'>>,
-  next: Partial<Pick<SettingsPolicy, 'defaults' | 'restrictions'>>,
-): Record<string, unknown> {
-  const explicit = new Set(Array.isArray(state.explicitSettings) ? (state.explicitSettings as string[]) : []);
-  const imposed = (policy: typeof previous) => {
-    const out = new Map<string, unknown>();
-    const defaults = isPlainRecord(policy.defaults) ? policy.defaults : {};
-    const restrictions = isPlainRecord(policy.restrictions) ? (policy.restrictions as Record<string, SettingRestriction>) : {};
-    for (const [key, value] of Object.entries(defaults)) out.set(key, policyValueFor(key, value));
-    for (const [key, restriction] of Object.entries(restrictions)) {
-      if (!isPlainRecord(restriction) || restriction.locked !== true || POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
-      out.set(key, policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined));
-    }
-    return out;
-  };
-  const before = imposed(previous);
-  const after = imposed(next);
-  const patch: Record<string, unknown> = {};
-  for (const [key, value] of before) {
-    if (after.has(key) || explicit.has(key) || !isPolicySettingKey(key)) continue;
-    if (sameSettingValue(state[key], value) && !sameSettingValue(value, builtInDefault(key))) patch[key] = builtInDefault(key);
-  }
-  return patch;
-}
-
-/**
- * What marks the tag list as the user's choice (#1612), to go into the same
- * write as the change to it. Plugins' keywords.* writes use it too.
- */
-export function emailKeywordsChosenPatch(state: Pick<SettingsState, 'explicitSettings'>): Partial<SettingsState> {
-  return state.explicitSettings.includes('emailKeywords')
-    ? {}
-    : { explicitSettings: [...state.explicitSettings, 'emailKeywords'] };
-}
-
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => {
@@ -1255,19 +958,7 @@ export const useSettingsStore = create<SettingsState>()(
             return false;
           }
 
-          if (typeof settings.protocolOpenMode !== 'string' && typeof settings.protocolMailtoOpenMode === 'string') {
-            settings.protocolOpenMode = settings.protocolMailtoOpenMode;
-          }
-          migrateAnimationsSetting(settings);
-          migrateNotificationSoundDefault(settings);
-          migrateTintListRowsDefault(settings);
-          migrateCalendarTasksDefault(settings);
-          migrateAttachmentKeywordsDefault(settings);
-          migrateUndoSendDefault(settings);
-          migrateTrustedSendersBookDefault(settings);
-          migrateFocusOutlineDefault(settings);
-          dropAttachmentPosition(settings);
-          migrateUntrackedKeywords(settings);
+          migrateImportedSettings(settings);
 
           // A server copy doesn't replace a setting changed here after that
           // copy was written, whose push never got through (a reload inside
@@ -1795,53 +1486,7 @@ export const useSettingsStore = create<SettingsState>()(
       onRehydrateStorage: () => {
         return (state) => {
           if (state) {
-            // Defensive: a legacy global array or any non-record value (e.g.
-            // synced from an older client) is coerced to an empty map so
-            // per-account consumers never see a non-record.
-            if (!isPlainRecord(state.allMailFolderIds)) {
-              state.allMailFolderIds = {};
-            }
-            if (!isPlainRecord(state.preferredIdentityIds)) {
-              state.preferredIdentityIds = {};
-            }
-            state.proofreadingPlugins = booleanRecord(state.proofreadingPlugins);
-            state.proofreadingNoticeSeen = booleanRecord(state.proofreadingNoticeSeen);
-            if (!isWritingLanguage(state.writingLanguage)) state.writingLanguage = 'auto';
-            if (!isEventLength(state.defaultEventLength)) state.defaultEventLength = DEFAULT_EVENT_LENGTH;
-            if (!isPlainRecord(state.hiddenSharedMailAccounts)) {
-              state.hiddenSharedMailAccounts = {};
-            }
-            if (!isPlainRecord(state.sharedMailAccountOrder)) {
-              state.sharedMailAccountOrder = {};
-            }
-            state.favoriteFolders = sanitizeFavoriteFolders(state.favoriteFolders);
-            state.calendarVisibility = sanitizeVisibilityChoices(state.calendarVisibility);
-            state.savedSearches = sanitizeSavedSearches(state.savedSearches);
-            if (!isPlainRecord(state.unifiedExcludedSharedAccounts)) {
-              state.unifiedExcludedSharedAccounts = {};
-            }
-            if (!isPlainRecord(state.signatureSources)) {
-              state.signatureSources = {};
-            }
-            if (!isPlainRecord(state.replyOnlyIdentities)) {
-              state.replyOnlyIdentities = {};
-            }
-            if (!Array.isArray(state.explicitSettings)) {
-              state.explicitSettings = [];
-            }
-            // Stored before tasks were on by default; no version step of its own.
-            migrateCalendarTasksDefault(state as unknown as Record<string, unknown>);
-            migrateAttachmentKeywordsDefault(state as unknown as Record<string, unknown>);
-            state.notificationMutes = normalizeNotificationMutes(state.notificationMutes);
-            state.messageListOrder = sanitizeSortLevels(state.messageListOrder);
-            if (state.messageListOrderScope !== 'inbox' && state.messageListOrderScope !== 'all') {
-              state.messageListOrderScope = 'inbox';
-            }
-            // Left behind by a newer build (a downgrade) or a newer synced copy.
-            if (!isDensity(state.density)) state.density = 'regular';
-            if (!isSearchDefaultScope(state.searchDefaultScope)) {
-              state.searchDefaultScope = 'all';
-            }
+            normalizeStoredSettings(state);
             applyAccessibility(state);
             applyDensity(state.density, state.interfaceLayout);
             applyInterfaceLayout(state.interfaceLayout, state.density);
@@ -1851,239 +1496,6 @@ export const useSettingsStore = create<SettingsState>()(
     }
   )
 );
-
-/**
- * Versioned migration for persisted settings. Exported for tests. Mutates and
- * returns the persisted record so each bump only needs to handle its own delta.
- */
-export function migrateSettings(persisted: unknown, version: number): SettingsState {
-  const state = persisted as Record<string, unknown>;
-        if (version < 2 && state.listDensity) {
-          state.density = state.listDensity;
-          delete state.listDensity;
-        }
-        if (!isSendDelaySeconds(state.sendDelaySeconds)) {
-          state.sendDelaySeconds = 0;
-        }
-        if (version < 3 && typeof state.protocolOpenMode !== 'string' && typeof state.protocolMailtoOpenMode === 'string') {
-          state.protocolOpenMode = state.protocolMailtoOpenMode;
-        }
-        delete state.protocolMailtoOpenMode;
-        // Plain wording became the only wording: the switch is gone.
-        delete state.plainLanguage;
-        // Never read: drafts save 2 s after the last change.
-        delete state.autoSaveDraftInterval;
-        // v4: `dateFormat` was repurposed from 'regional'|'iso'|'custom' to
-        // 'smart'|'relative'|'full'. The old setting was never read anywhere,
-        // so every persisted value maps to the new default.
-        if (version < 4) {
-          state.dateFormat = 'smart';
-        }
-        // v5: allMailFolderIds went from a global `string[] | null` to a
-        // per-account `Record<accountId, string[]>`. The legacy global list
-        // can't be attributed to a specific account here (the active account
-        // isn't known at migrate time), so it's dropped - each account starts
-        // "not configured" (defaults to all no-role folders).
-        if (version < 5 || !isPlainRecord(state.allMailFolderIds)) {
-          state.allMailFolderIds = {};
-        }
-        // "All accounts" was reworked into the account-bounded "Unified
-        // Mailbox". The standalone __all_mail__ view (`enableAllMailView`) was
-        // folded into the unified "All mail" entry (`enableCrossAllView`), and a
-        // `unifiedCrossAccount` toggle now governs whether the views span every
-        // logged-in account. Existing users keep their current behaviour:
-        //  - if any cross view was on, they were already cross-account -> keep it on
-        //  - else if only standalone All Mail was on, enable the account-bounded
-        //    unified "All mail" entry (folder selection carries over via allMailFolderIds)
-        // Guarded at <7 (not <6) so users who stopped at main's interim v6
-        // identity-map bump - which shipped without this rework - still receive it.
-        if (version < 7) {
-          const hadCross = !!(state.enableCrossUnreadView || state.enableCrossStarredView || state.enableCrossAllView);
-          if (hadCross) {
-            state.unifiedCrossAccount = true;
-          } else if (state.enableAllMailView) {
-            state.enableUnifiedMailbox = true;
-            state.enableCrossAllView = true;
-            state.unifiedCrossAccount = false;
-          }
-          delete state.enableAllMailView;
-          if (typeof state.unifiedCrossAccount !== 'boolean') state.unifiedCrossAccount = false;
-          // The reworked unified mailbox spans the account's own folders plus its
-          // shared/group folders, so enable shared inclusion for every migrated
-          // configuration (matches the new-install default).
-          state.includeGroupInUnified = true;
-        }
-        // Per-account default-identity map (issue #507). Coerce any
-        // missing/legacy value to an empty record. Guarded at <6 so users who
-        // already received it via main's v6 bump keep their populated map.
-        if (version < 6 || !isPlainRecord(state.preferredIdentityIds)) {
-          state.preferredIdentityIds = {};
-        }
-        // Before the v8 step: a beep or a tinted list from before
-        // explicitSettings existed was the default then, and must not be
-        // taken as chosen below.
-        migrateNotificationSoundDefault(state);
-        migrateTintListRowsDefault(state);
-        migrateCalendarTasksDefault(state);
-        migrateAttachmentKeywordsDefault(state);
-        migrateUndoSendDefault(state);
-        migrateTrustedSendersBookDefault(state);
-        migrateFocusOutlineDefault(state);
-        // v15: attachments always sit under the header; the setting is gone.
-        dropAttachmentPosition(state);
-        // v8: admin policy defaults (#1248) skip settings the user chose.
-        // Earlier builds did not record that, so a setting that differs from
-        // the build default is taken as chosen.
-        if (version < 8 || !Array.isArray(state.explicitSettings)) {
-          state.explicitSettings = legacyExplicitSettings(state);
-        }
-        // v17: an admin may set the tags new users start with (#1612). A tag
-        // list stored before is the user's, even the untouched seven.
-        if (version < 17) {
-          if (Array.isArray(state.emailKeywords)) {
-            state.explicitSettings = [...new Set([...(state.explicitSettings as string[]), 'emailKeywords'])];
-          }
-          state.emailKeywordsChoiceTracked = true;
-        }
-        migrateAnimationsSetting(state);
-        return state as unknown as SettingsState;
-}
-
-/**
- * An admin may set the tags new users start with (#1612). A server copy or
- * export from an earlier build holds the tags that account had, even the
- * untouched seven, so its list counts as chosen and no admin default
- * replaces it. A copy from before explicitSettings existed gets the list the
- * import would work out for it, plus the tags.
- */
-export function migrateUntrackedKeywords(state: Record<string, unknown>): void {
-  if (!Array.isArray(state.emailKeywords) || state.emailKeywordsChoiceTracked === true) return;
-  const explicit = Array.isArray(state.explicitSettings)
-    ? (state.explicitSettings as unknown[])
-    : legacyExplicitSettings(state);
-  state.explicitSettings = [...new Set([...explicit, 'emailKeywords'])];
-  state.emailKeywordsChoiceTracked = true;
-}
-
-/**
- * v15: attachments always show under the message header, so the Attachment
- * position setting is gone. A stored value ('below-message', or the older
- * 'beside-sender') and its "chosen" mark are dropped, so nothing keeps it
- * around and writes it back. Imports and server copies from older builds
- * still carry it and go through this too.
- */
-export function dropAttachmentPosition(state: Record<string, unknown>): void {
-  delete state.attachmentPosition;
-  if (Array.isArray(state.explicitSettings)) {
-    state.explicitSettings = (state.explicitSettings as unknown[]).filter((key) => key !== 'attachmentPosition');
-  }
-}
-
-/**
- * v9: the Animations on/off switch became Reduce motion (System / On /
- * Off). Off meant "no animations"; On let the OS setting decide, which is
- * what System does now. Imports and server copies from older builds still
- * carry the old key and go through this too.
- */
-export function migrateAnimationsSetting(state: Record<string, unknown>): void {
-  if (typeof state.animationsEnabled === 'boolean') {
-    if (state.reduceMotion === undefined) state.reduceMotion = state.animationsEnabled ? 'system' : 'on';
-    delete state.animationsEnabled;
-  }
-  if (Array.isArray(state.explicitSettings)) {
-    state.explicitSettings = (state.explicitSettings as unknown[]).map((key) => (key === 'animationsEnabled' ? 'reduceMotion' : key));
-  }
-}
-
-/**
- * v10: the new mail sound defaults to Involved instead of the beep. A beep
- * the user never picked was only the old default and moves to Involved; one
- * they picked stays. Imports and server copies from older builds still
- * carry the beep and go through this too.
- */
-export function migrateNotificationSoundDefault(state: Record<string, unknown>): void {
-  if (state.notificationSoundChoice !== 'default') return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('notificationSoundChoice');
-  if (!chosen) state.notificationSoundChoice = 'involved';
-}
-
-/**
- * v11: list rows no longer take their first tag's color by default. A tint
- * the user never switched on was only the old default and goes; one they
- * switched on stays. Imports and server copies from older builds still
- * carry the tint and go through this too.
- */
-export function migrateTintListRowsDefault(state: Record<string, unknown>): void {
-  if (state.tintListRowsByTag !== true) return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('tintListRowsByTag');
-  if (!chosen) state.tintListRowsByTag = false;
-}
-
-/**
- * v13: undo send is on by default, with 5 seconds. Off (0) that the user
- * never picked was only the old default and moves to 5; Off they picked
- * stays. Imports and server copies from older builds still carry the 0 and
- * go through this too.
- */
-export function migrateUndoSendDefault(state: Record<string, unknown>): void {
-  if (state.sendDelaySeconds !== 0) return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('sendDelaySeconds');
-  if (!chosen) state.sendDelaySeconds = 5;
-}
-
-/**
- * v16: the focus outline is off by default. Normal that the user never
- * picked was only the old default and turns off; Normal they picked stays,
- * and so do Thick and Extra thick. Someone who switched on Always show focus
- * wants an outline, so theirs stays too. Imports and server copies from
- * older builds still carry the old default and go through this too.
- */
-export function migrateFocusOutlineDefault(state: Record<string, unknown>): void {
-  if (state.focusRing !== 'normal' || state.focusAlwaysVisible === true) return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('focusRing');
-  if (!chosen) state.focusRing = 'off';
-}
-
-/**
- * Tasks are on by default (pim-8). Off that the user never chose was only
- * the old default and turns on; off they chose stays off. Imports and
- * server copies from older builds still carry the old default and go
- * through this too.
- */
-export function migrateCalendarTasksDefault(state: Record<string, unknown>): void {
-  if (state.enableCalendarTasks !== false) return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('enableCalendarTasks');
-  if (!chosen) state.enableCalendarTasks = true;
-}
-
-/**
- * The attachment reminder's words, stored as the built-in list from before
- * #1672 by a user who never changed them, become the current built-in list.
- * A list the user changed stays as it is. No version step of its own.
- */
-export function migrateAttachmentKeywordsDefault(state: Record<string, unknown>): void {
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('attachmentReminderKeywords');
-  if (chosen) return;
-  const before = DEFAULT_SETTINGS.attachmentReminderKeywords.filter((k) => !GERMAN_ATTACHMENT_KEYWORDS_1672.includes(k));
-  if (sameSettingValue(state.attachmentReminderKeywords, before)) {
-    state.attachmentReminderKeywords = [...DEFAULT_SETTINGS.attachmentReminderKeywords];
-  }
-}
-
-/**
- * v14: trusted senders are kept in their own address book by default. Off
- * (false, the default before 2026-07) or "not decided yet" (null, the
- * default since) that the user never picked turns on; off they picked
- * stays. A choice made before explicitSettings existed (v8) was never
- * recorded for this key, so it turns on too. Imports and server copies
- * from older builds go through this as well, so an older device's copy
- * doesn't switch it back off.
- */
-export function migrateTrustedSendersBookDefault(state: Record<string, unknown>): void {
-  if (!('trustedSendersAddressBook' in state) || state.trustedSendersAddressBook === true) return;
-  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('trustedSendersAddressBook');
-  if (!chosen || typeof state.trustedSendersAddressBook !== 'boolean') state.trustedSendersAddressBook = true;
-}
 
 // Tag definitions change from the settings editor, from plugins (host-api
 // writes the store directly) and from imports and server loads. Watching the

@@ -35,10 +35,9 @@ import {
 import { useAccountStore } from './account-store';
 import { useAuthStore } from './auth-store';
 import { usePolicyStore } from './policy-store';
+import { acceptMetadataSettingValue, builtInSettingDefault } from './settings-policy';
 import {
-  acceptMetadataSettingValue,
   adoptSettingStamps,
-  builtInSettingDefault,
   noteSeenSettingStamps,
   readLocalSettingStamps,
   registerMetadataSyncHooks,

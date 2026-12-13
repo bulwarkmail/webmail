@@ -26,7 +26,7 @@ import {
 import { presettableSetting } from './policy-settings';
 import { summarizePolicyChange } from './policy-diff';
 import { UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
-import { adminPolicyPatch } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const ADDRESS_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;

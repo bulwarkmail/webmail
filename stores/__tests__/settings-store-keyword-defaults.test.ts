@@ -8,11 +8,10 @@ import {
   adminPolicyPatch,
   adminPolicyReleasePatch,
   legacyExplicitSettings,
-  migrateSettings,
-  migrateUntrackedKeywords,
   sameSettingValue,
-  useSettingsStore,
-} from '../settings-store';
+} from '../settings-policy';
+import { migrateSettings, migrateUntrackedKeywords } from '../settings-migrations';
+import { useSettingsStore } from '../settings-store';
 import { usePolicyStore } from '../policy-store';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 

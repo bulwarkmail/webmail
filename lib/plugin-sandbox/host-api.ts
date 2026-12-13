@@ -42,7 +42,8 @@ import {
   type KeywordDefinition,
   type KeywordVisibility,
 } from '@/stores/settings-keywords';
-import { emailKeywordsChosenPatch, useSettingsStore } from '@/stores/settings-store';
+import { emailKeywordsChosenPatch } from '@/stores/settings-policy';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { MessageListTabsConfig } from '../plugin-types';
 import { apiFetch, getPathPrefix, withBasePath } from '../browser-navigation';
 import { createOAuthState, isPluginSignIn } from '../plugin-oauth';
