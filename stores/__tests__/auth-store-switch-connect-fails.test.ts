@@ -34,8 +34,11 @@ import * as nav from '@/lib/browser-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 
 const SERVER = 'https://mail.example.com';
+/** Whose settings sync is on, as the settings store was told. */
+let syncTarget: string | null = null;
 
 beforeEach(() => {
   unreachable.clear();
@@ -45,6 +48,13 @@ beforeEach(() => {
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
   useEmailStore.setState({ prefetchInitialData: async () => {} } as never);
+  syncTarget = null;
+  useSettingsStore.setState({
+    loadFromServer: async () => {},
+    enableSync: (username: string) => { syncTarget = username; },
+    disableSync: () => { syncTarget = null; },
+    flushSync: async () => {},
+  } as never);
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
@@ -54,7 +64,7 @@ beforeEach(() => {
     if (url.startsWith('/api/auth/session') && init?.method === 'PUT') {
       return new Response(JSON.stringify({ serverUrl: SERVER, username: 'b@example.com', password: 'fake-password' }), { status: 200 });
     }
-    if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
+    if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig({ settingsSyncEnabled: true })), { status: 200 });
     return new Response('{}', { status: 200 });
   }));
 });
@@ -63,6 +73,7 @@ it.each(['oauth', 'basic'] as const)('stays on the current account when a %s acc
   expect(await useAuthStore.getState().login(SERVER, 'a@example.com', 'fake-password', undefined, true)).toBe(true);
   const accountA = useAuthStore.getState().activeAccountId!;
   const clientA = useAuthStore.getState().client;
+  await vi.waitFor(() => expect(syncTarget).toBe('a@example.com'));
   const accountB = useAccountStore.getState().addAccount({
     label: 'B', serverUrl: SERVER, username: 'b@example.com', authMode, rememberMe: true,
     displayName: 'B', email: 'b@example.com', lastLoginAt: 1, isConnected: false, hasError: false, isDefault: false,
@@ -75,4 +86,6 @@ it.each(['oauth', 'basic'] as const)('stays on the current account when a %s acc
   expect(useAuthStore.getState().client).toBe(clientA);
   expect(useAuthStore.getState().error).toBe('connection_failed');
   expect(useAuthStore.getState().getClientForAccount(accountB)).toBeUndefined();
+  // A comes back as it was, its settings sync included.
+  await vi.waitFor(() => expect(syncTarget).toBe('a@example.com'));
 });

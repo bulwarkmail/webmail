@@ -151,6 +151,9 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
         storesClearedForSwitch = false;
         accountStore.setActiveAccount(previousId);
         set({ ...signedInState(prevAccount, prevClient), error });
+        // Only a switch that had to restore its target comes back here, and
+        // that one switched the settings sync off before it went out.
+        resumeSettingsSync(set, prevAccount);
         return true;
       };
       // Restored from the account list backup and never signed in here:
