@@ -9,7 +9,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-import { emailState } from "@/stores/email/store-handle";
+import { emailState, emailStoreIfCreated } from "@/stores/email/store-handle";
 import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
 
 /**
@@ -132,18 +132,20 @@ export function resolveEmailBlobContext(
   email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null,
   passedClient: IJMAPClient | null,
 ): EmailBlobContext {
-  const state = emailState();
+  // The reader's parts are also shown where no mail view has created the
+  // store. There is then no browsed login, folder or search to go by.
+  const state = emailStoreIfCreated()?.getState();
   const auth = useAuthStore.getState();
-  const clientAccountId = email?.sourceClientAccountId ?? state.viewingAccountId ?? undefined;
+  const clientAccountId = email?.sourceClientAccountId ?? state?.viewingAccountId ?? undefined;
   // A stamped login must never fall back to another account: blob ids can collide.
   const client = clientAccountId
     ? auth.getClientForAccount(clientAccountId) ?? null
     : passedClient;
   const accountId = email?.sourceAccountId ?? resolveUnstampedEmailAccountId({
-    mailboxes: mailboxesInView(state),
-    selectedMailbox: state.selectedMailbox,
-    searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
-    searchMailboxId: state.searchMailboxId,
+    mailboxes: state ? mailboxesInView(state) : [],
+    selectedMailbox: state?.selectedMailbox,
+    searchActive: !!state && (!!state.searchQuery || !isFilterEmpty(state.searchFilters)),
+    searchMailboxId: state?.searchMailboxId ?? '',
   });
   return {
     client,
