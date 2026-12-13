@@ -46,7 +46,7 @@ import {
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
-import { KEYWORD_PREFIX, getEmailTagIds } from "@/lib/thread-utils";
+import { getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
 import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
 import { ComposerPluginMenuItems, ComposerPluginToolbarButtons, ComposerToolbarButton, ComposerToolbarMenu, ComposerToolbarMenuItem, ComposerToolbarMenuCheckItem } from "@/components/email/composer-toolbar-menu";
@@ -83,6 +83,8 @@ import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
 import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
+import type { RescuedDraft } from "@/lib/popout/channel";
+import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { buildComposerBody, buildComposerMessage } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
@@ -94,7 +96,6 @@ import { containsEmbeddedSignature } from "@/components/email/signature-markers"
 import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
 import {
   buildEmbeddedSignatureHtml,
-  composerTextPart,
   htmlComposeBodyToPlainText,
   readQuoteIsland,
   type ConvertedQuote,
@@ -108,7 +109,7 @@ import {
 } from "@/components/email/compose-format";
 import { emailHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
 import { onUploadProgress } from "@/lib/upload-progress";
-import type { AlmostSavedDraft, PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
+import type { PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
@@ -127,8 +128,6 @@ import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
 import type { DirectoryEntry } from "@/stores/contact-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { isStandInId } from "@/lib/jmap/stand-in-ids";
-import { noteDraftReplacedElsewhere } from "@/lib/offline/queue";
 import { offlineActive, offlineAllowed } from "@/lib/offline/offline-mode";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
@@ -188,7 +187,7 @@ import {
   plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
-import { composerContextMode, composerMounted, composerUnmounted, deliverLinkParams, draftSaved } from "@/lib/plugin-composer-hooks";
+import { composerContextMode, composerMounted, composerUnmounted, deliverLinkParams } from "@/lib/plugin-composer-hooks";
 import { whenPluginsStarted } from "@/stores/plugin-store";
 import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-size";
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
@@ -207,8 +206,6 @@ import type { Editor } from "@tiptap/react";
 import { htmlToPlainText as htmlToPlainTextShared } from "@/lib/html-to-text";
 import { fileStorage } from "@/lib/plugin-storage";
 import { usePolicyStore } from "@/stores/policy-store";
-import { isAppLockedNow } from "@/lib/app-lock/state";
-import { registerComposeFlush, registerComposeSnapshot } from "@/lib/compose-flush-registry";
 import { getDesktopBridge, isDesktopApp } from "@/lib/desktop/bridge";
 import { askInWindow } from "@/lib/desktop/dialog-window";
 import { readRecentFile, RECENT_FILE_MAX_BYTES, useRecentFilesOffered } from "@/lib/desktop/recent-files";
@@ -216,8 +213,6 @@ import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
-import { noteOpenDraft } from "@/lib/desktop/window-restore";
-import type { RescuedDraft } from "@/lib/popout/channel";
 import { toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
@@ -229,9 +224,6 @@ import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
  * <p> blocks are separated by a blank line, matching their visual rendering (#421).
  * Quotes get "> " and list items their markers, like any plain-text mail.
  */
-/** How often an automatic sign-out looks whether a send in flight has finished. */
-const SEND_WAIT_POLL_MS = 100;
-
 function htmlToPlainText(html: string, imageAlt?: (alt: string) => string): string {
   return htmlToPlainTextShared(html, { paragraphSpacing: true, mailMarkup: true, imageAlt });
 }
@@ -345,7 +337,7 @@ export interface ComposerPopOut {
   notShownMessage?: () => string;
 }
 
-interface EmailComposerProps {
+export interface EmailComposerProps {
   /**
    * Submits the message. Resolves `false` when the host sent nothing (it has
    * no connection): a draft version that only goes once the message is out
@@ -546,9 +538,6 @@ export function normalizePluginAttachment(raw: unknown): { name: string; type: s
   const type = typeof r.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(r.type) ? r.type : 'application/octet-stream';
   return { name, type, size: Math.floor(r.size), blobId: r.blobId };
 }
-
-/** How long a plugin may take over onBeforeDraftAutoSave before the save goes on without it. */
-const DRAFT_HOOK_TIMEOUT_MS = 5000;
 
 /** Longest text a plugin may insert into the message at once. */
 const MAX_PLUGIN_INSERT_LENGTH = 100_000;
@@ -980,22 +969,13 @@ export function EmailComposer({
   const [priority, setPriority] = useState<MessagePriority>(initialData?.priority ?? 'normal');
   const priorityRef = useRef(priority);
   priorityRef.current = priority;
-  const [draftId, setDraftId] = useState<string | null>(initialData?.draftId ?? null);
-  // Mirror of draftId for synchronous reads inside chained saves; React's
-  // setDraftId is async, so a queued saveDraft would otherwise see the old
-  // value and try to destroy a draft that was just replaced.
-  const draftIdRef = useRef<string | null>(initialData?.draftId ?? null);
-  // Where draftId lives, when not in the own account; kept in step with it.
-  const [draftAccountId, setDraftAccountId] = useState<string | undefined>(initialData?.draftAccountId);
-  const draftAccountIdRef = useRef<string | undefined>(initialData?.draftAccountId);
-  // The login draftId was saved through (see ComposerDraftData); kept in step with it.
-  const [draftLocalAccountId, setDraftLocalAccountId] = useState<string | undefined>(initialData?.draftLocalAccountId);
-  const draftLocalAccountIdRef = useRef<string | undefined>(initialData?.draftLocalAccountId);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  // The last save stayed on this device: the server wasn't there.
-  const [savedOnDevice, setSavedOnDevice] = useState(false);
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const saveCloseAttemptRef = useRef<{ cancelled: boolean; saving: boolean } | null>(null);
+  const draftVersion = useDraftVersion(initialData);
+  const {
+    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveTimeoutRef, saveFailedRef,
+    saveDraftRef, lastDraftIdRef, isSendingRef, saveCloseAttemptRef, draftId, setDraftId,
+    draftAccountId, setDraftAccountId, draftLocalAccountId, setDraftLocalAccountId, saveStatus,
+    setSaveStatus, savedOnDevice,
+  } = draftVersion;
   const [isSavingAndClosing, setIsSavingAndClosing] = useState(false);
   const [isWaitingToSave, setIsWaitingToSave] = useState(false);
   // Only the close attempt is cancelled here; uploads keep their existing
@@ -1003,15 +983,6 @@ export function EmailComposer({
   useEffect(() => () => {
     if (saveCloseAttemptRef.current) saveCloseAttemptRef.current.cancelled = true;
   }, []);
-  const lastSavedDataRef = useRef<string>("");
-  // Tracks the currently-running saveDraft so concurrent callers (autosave
-  // timer + send button) serialize instead of issuing parallel destroy/create
-  // requests with the same draftId. See bug #303.
-  const inflightSaveRef = useRef<Promise<string | null> | null>(null);
-  // Whether the most recent save attempt failed. saveDraftOnce swallows its
-  // errors and returns null - the same value it returns for an empty draft -
-  // so this is the only way to distinguish the two.
-  const saveFailedRef = useRef(false);
   // Where the original message's parts live: the login that holds it and,
   // within that login, the JMAP account that owns it (a shared mailbox's
   // owner). Forwarded attachments and quoted inline images both read from it.
@@ -1043,6 +1014,7 @@ export function EmailComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationErrors, setValidationErrors] = useState<{ to?: boolean; body?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
+  const attachmentsRef = useRef<ComposerAttachment[]>(attachments);
   const [selectedIdentityId, setSelectedIdentityId] = useState<string | null>(initialData?.selectedIdentityId ?? null);
   // Set once the user picks From by hand. Their pick then brings its own
   // signature, also when it has none (see ownSignatureIdentity).
@@ -1883,9 +1855,6 @@ export function EmailComposer({
     changeVersionRef.current += 1;
   }, [priority]);
 
-  // Ref to latest saveDraft for use in event handlers with stale closures
-  const saveDraftRef = useRef<(opts?: { auto?: boolean; announce?: boolean }) => Promise<string | null>>(() => Promise.resolve(null));
-
   // Set by the explicit close paths (clean close, save-and-close, discard) so
   // the unmount auto-save below doesn't fire and stash a stale pendingDraft
   // on the parent (#329 D). Without this, "Reply → Discard → New mail" would
@@ -1902,7 +1871,6 @@ export function EmailComposer({
   const effectiveSessionKey = sessionKey ?? fallbackSessionKeyRef.current ?? 'composer';
   // Whether this session ended in a send, and the draft it ended with.
   const sentRef = useRef(false);
-  const lastDraftIdRef = useRef<string | null>(initialData?.draftId ?? null);
   useEffect(() => {
     composerMounted(effectiveSessionKey, {
       mode: composerContextMode(mode),
@@ -1917,7 +1885,6 @@ export function EmailComposer({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveSessionKey]);
 
-  const rescueRequestRef = useRef<() => RescuedDraft | null>(() => null);
   const closedRef = useRef(false);
 
   // The composer as a host needs it to bring it back: after a remount, in
@@ -1951,82 +1918,15 @@ export function EmailComposer({
     onSubjectChange?.(subject);
   }, [onSubjectChange, subject]);
 
-  // Auto-save state on unmount (when user navigates away without explicitly closing)
-  useEffect(() => {
-    return () => {
-      if (explicitCloseRef.current) return;
-      // Kept in the host's memory across a remount, handed-in or not. Only the
-      // server stays out of it. Only what the host has no copy of: an edit, or a
-      // draft saved under a new id.
-      if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
-        onSaveState(snapshotStateRef.current());
-      }
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // A composer that comes back with the app: a draft it opened on counts from the start.
-  // Gone with the composer: sent, discarded or closed.
-  useEffect(() => {
-    if (draftIdRef.current) noteOpenDraft(effectiveSessionKey, { draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
-    return () => noteOpenDraft(effectiveSessionKey, null);
-  }, [effectiveSessionKey]);
+  const draftSession = useDraftSession(draftVersion, {
+    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
+  });
+  const { ownWindowRef } = draftSession;
 
   // The header's close goes to its start when the window's own close is at its end.
   const [composerHeader, setComposerHeader] = useState<HTMLDivElement | null>(null);
   const closeBesideControls = useCloseBesideControls(composerHeader);
-
-  // Auto-save draft to server on page close (best-effort)
-  const ownWindowRef = useRef(ownWindow);
-  ownWindowRef.current = ownWindow;
-  useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      // The lock saved what it could and is on its way to the lock screen: no prompt, and no copy of the text.
-      if (isAppLockedNow()) return;
-      const own = ownWindowRef.current;
-      if (!own) {
-        if (isDirtyRef.current) {
-          saveDraftRef.current();
-        }
-        return;
-      }
-      // This composer closed itself: nothing left to keep.
-      if (closedRef.current) return;
-      // Closing now could stop a send halfway.
-      if (isSendingRef.current) {
-        event.preventDefault();
-        return;
-      }
-      // Sent, discarded or saved and closed.
-      if (explicitCloseRef.current || sentRef.current) return;
-      if (!isDirtyRef.current) return;
-      const state = snapshotStateRef.current();
-      own.onUnloadState?.(state);
-      if (!state.unsaved) return;
-      // A request started while a window closes is dropped, so another window
-      // saves it, but not when:
-      // - a plugin may change or stop what is saved, as it only runs here (and
-      //   rescueDraft says no while plugins haven't started);
-      // - the last save failed or the browser is offline, so that window's
-      //   would likely fail too, with nobody looking;
-      // - a save is running: its new id is unknown, and two saves make two drafts.
-      const canHandOver = own.rescueDraft
-        && emailHooks.onBeforeDraftAutoSave.size === 0
-        && !saveFailedRef.current
-        && navigator.onLine !== false
-        && !inflightSaveRef.current;
-      if (canHandOver) {
-        const draft = rescueRequestRef.current();
-        if (!draft || own.rescueDraft?.(draft)) return;
-      }
-      // Nobody can take it. The prompt keeps the window open: "stay" lets the
-      // save run, and "leave" is the user's own choice.
-      saveDraftRef.current();
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, []);
 
   // The first focus waits a moment for the fields to render. If the user has already
   // clicked somewhere in this composer by then (Attach, Subject, a menu), it stays there.
@@ -2850,358 +2750,6 @@ export function EmailComposer({
   const draftHasContent = (toAddresses: string[]) =>
     !!toAddresses.length || !!subject || !!(plainTextMode ? body.trim() : htmlToPlainText(body).trim());
 
-  const draftAttachmentSources = () => attachmentsRef.current
-    .filter((att): att is ComposerAttachment & { blobId: string } => !!att.blobId && !att.uploading);
-
-  // cid/disposition keep restored inline parts matched to the body's references.
-  const draftAttachments = (sources = draftAttachmentSources()) => sources
-    .map(att => ({
-      blobId: att.blobId,
-      name: att.name,
-      type: att.type,
-      size: att.size,
-      ...(att.cid ? { cid: att.cid } : {}),
-      ...(att.disposition ? { disposition: att.disposition } : {}),
-    }));
-
-  // What a saved draft holds, as of now. No awaits: a closing window has none to spare.
-  const draftContent = (attachmentSources = draftAttachmentSources()) => {
-    // A draft has to carry the signature just like a sent mail does. It is
-    // otherwise only appended at send time, so every body the signature was
-    // never embedded into - a reply/forward with the default "below quote"
-    // position, or an identity whose signature the composer only previewed
-    // below the editor - was saved without it (#823). Embed the *marked-up*
-    // form so re-opening the draft round-trips the signature as one block and
-    // signatureAlreadyInBody sees it instead of appending a second copy.
-    const draftSignatureHtml = signatureAlreadyInBody || !autoSignatureEnabled
-      ? ''
-      : buildEmbeddedSignatureHtml(signatureIdentity, {
-          embed: true,
-          separator: signatureSeparatorEnabled,
-        });
-    const draftHtmlBody = plainTextMode ? undefined : `${body}${draftSignatureHtml}`;
-    const draftTextBody = plainTextMode
-      ? (signatureAlreadyInBody || !autoSignatureEnabled
-          ? body
-          : appendPlainTextSignature(body, signatureIdentity, { separator: signatureSeparatorEnabled }))
-      : composerTextPart(draftHtmlBody!, imageAltText);
-
-    return { uploadedAttachments: draftAttachments(attachmentSources), draftHtmlBody, draftTextBody };
-  };
-
-  // The save below, for another window to make as this one closes. Null with nothing to save.
-  rescueRequestRef.current = () => {
-    const { toAddresses, ccAddresses, bccAddresses } = draftRecipients();
-    if (!draftHasContent(toAddresses)) return null;
-    const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent();
-    const { fromEmail, fromName } = sender;
-    const login = loginFor(currentIdentityParts.localAccountId);
-    const previousLogin = draftLocalAccountIdRef.current;
-    // A version saved through another login can't be replaced from this one.
-    const replaces = !previousLogin || previousLogin === login;
-    return {
-      localAccountId: login,
-      to: toAddresses,
-      subject,
-      body: draftTextBody,
-      cc: ccAddresses,
-      bcc: bccAddresses,
-      identityId: currentIdentityRawId,
-      fromEmail,
-      draftId: replaces ? draftIdRef.current || undefined : undefined,
-      attachments: uploadedAttachments,
-      fromName,
-      htmlBody: draftHtmlBody,
-      inReplyTo: replyThreadingHeaders?.inReplyTo,
-      references: replyThreadingHeaders?.references,
-      options: {
-        priority,
-        previousDraftAccountId: replaces ? draftAccountIdRef.current : undefined,
-        classification: classificationRef.current.draftChoice,
-      },
-      state: snapshotStateRef.current(),
-    };
-  };
-
-  // `auto`: the debounced save while typing. Only that one may be skipped
-  // by a plugin; saves on close and before send always run, or the text
-  // would be lost.
-  const saveDraftOnce = async (auto = false): Promise<string | null> => {
-    if (!client || !composerClient) return null;
-    const versionAtStart = changeVersionRef.current;
-
-    const { toAddresses, ccAddresses, bccAddresses } = draftRecipients();
-
-    if (!draftHasContent(toAddresses)) {
-      return null;
-    }
-
-    const attachmentSources = draftAttachmentSources();
-    const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent(attachmentSources);
-    const { fromEmail, fromName } = sender;
-
-    // Create a hash of current data to compare with last saved. Hashing the
-    // composed bodies (not the raw editor body) means a signature that changed
-    // under an unchanged body - switching identity, toggling the separator -
-    // still triggers a re-save.
-    // blobIds are deliberately left out of the attachment hash: after every
-    // save, draft-part blobIds are re-resolved against the newly created
-    // draft version (below), and hashing them would mark each save dirty
-    // again - an endless save loop. Name+type+size identifies an attachment
-    // for change detection.
-    const currentData = JSON.stringify({ to: toAddresses, cc: ccAddresses, bcc: bccAddresses, subject, body: draftHtmlBody ?? draftTextBody, attachments: uploadedAttachments.map(({ name, type, size, cid }) => ({ name, type, size, cid })), identityId: selectedIdentityId, fromEmail, subAddressTag, priority, tags: [...selectedTagIds].sort() });
-
-    // Only save if data has changed
-    if (currentData === lastSavedDataRef.current) {
-      if (draftIdRef.current) savedVersionRef.current = versionAtStart;
-      return draftIdRef.current;
-    }
-
-    setSaveStatus('saving');
-
-    try {
-      const previousDraftId = draftIdRef.current;
-      const previousDraftAccountId = draftAccountIdRef.current;
-      const previousDraftLogin = draftLocalAccountIdRef.current;
-      const savingLogin = loginFor(currentIdentityParts.localAccountId);
-      const hookAttachmentSources = emailHooks.onBeforeDraftAutoSave.size > 0
-        ? new Map<string, ComposerAttachment>()
-        : undefined;
-      let savedDraft : AlmostSavedDraft = {
-       to: toAddresses,
-        // Save an empty subject as empty. A "(No Subject)" placeholder here
-        // came back as a real subject on reopen, and Send then skipped the
-        // empty-subject warning (#1189).
-        subject,
-        body: draftTextBody,
-        cc: ccAddresses,
-        bcc: bccAddresses,
-        identityId: currentIdentityRawId,
-        fromEmail,
-        draftId: previousDraftId || undefined,
-        attachments: hookAttachmentSources
-          ? uploadedAttachments.map((att, index) => {
-              const draftAttachmentId = generateUUID();
-              hookAttachmentSources.set(draftAttachmentId, attachmentSources[index]);
-              return { ...att, draftAttachmentId };
-            })
-          : uploadedAttachments,
-        fromName,
-        htmlBody: draftHtmlBody
-      }
-      if (hookAttachmentSources) {
-        const outcome = await emailHooks.onBeforeDraftAutoSave.interceptWithValue(
-          savedDraft,
-          (result) => (result && typeof result === 'object' ? result as typeof savedDraft : undefined),
-          { timeoutMs: DRAFT_HOOK_TIMEOUT_MS },
-        );
-        if (!outcome.allowed && auto) {
-          // Skipped: leave lastSavedDataRef alone so the next save retries.
-          setSaveStatus('idle');
-          return draftIdRef.current;
-        }
-        if (outcome.allowed) savedDraft = outcome.value;
-      }
-      // The previous version was saved through another login - From has been
-      // switched to another account's identity since. The saving login would
-      // destroy whatever has its id on its own server, so that version goes
-      // through its own login, once the new one exists.
-      const replacedElsewhere = !!savedDraft.draftId && !!previousDraftLogin && previousDraftLogin !== savingLogin;
-
-      // Use the JMAP client and raw identity id for the *owning* account
-      // - falls back to active client for single-account / same-account
-      // identities. See `composerClient` derivation above. Within that login
-      // the draft goes to the account owning the From identity (a group's own
-      // Drafts), and the replaced version is destroyed where it lives (#1090).
-      const draftAccountId = composerClient.resolveSendAccountId
-        ? await composerClient.resolveSendAccountId(savedDraft.fromEmail)
-        : undefined;
-      const copiedBlobIds = hookAttachmentSources ? new Map<string, string>() : undefined;
-      try {
-        await rehomeForeignBlobs(draftAccountId ?? composerClient.getAccountId?.(), undefined, copiedBlobIds);
-      } catch (error) {
-        // The save below then fails with blobNotFound and reports it.
-        debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
-      }
-      const savedAttachments = hookAttachmentSources && copiedBlobIds
-        ? savedDraft.attachments?.map(({ draftAttachmentId, ...att }) => {
-            if (!copiedBlobIds.size) return att;
-            const source = draftAttachmentId ? hookAttachmentSources.get(draftAttachmentId) : undefined;
-            if (source) {
-              const copied = source.blobId === att.blobId ? copiedBlobIds.get(attachmentBlobKey(source)) : undefined;
-              return copied ? { ...att, blobId: copied } : att;
-            }
-
-            // Older hooks may rebuild the attachment without its ID. Only
-            // use the raw blob ID if the possible sources agree on the result.
-            const resolvedBlobIds = new Set(attachmentSources
-              .filter(part => part.blobId === att.blobId)
-              .map(part => copiedBlobIds.get(attachmentBlobKey(part)) ?? part.blobId));
-            if (resolvedBlobIds.size > 1) {
-              throw new Error('Draft hooks must preserve draftAttachmentId for attachments with the same blob ID across accounts');
-            }
-            const [blobId = att.blobId] = resolvedBlobIds;
-            return { ...att, blobId };
-          })
-        : draftAttachments();
-      const savedDraftId = await composerClient.createDraft(
-        savedDraft.to,
-        savedDraft.subject,
-        savedDraft.body,
-        savedDraft.cc,
-        savedDraft.bcc,
-        savedDraft.identityId,
-        savedDraft.fromEmail,
-        replacedElsewhere ? undefined : savedDraft.draftId,
-        savedAttachments,
-        savedDraft.fromName,
-        savedDraft.htmlBody,
-        replyThreadingHeaders?.inReplyTo,
-        replyThreadingHeaders?.references,
-        { priority, accountId: draftAccountId, previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId, classification: classificationRef.current.draftChoice, ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}) },
-      );
-      if (replacedElsewhere) {
-        if (isStandInId(savedDraftId) && savingLogin) {
-          // The new version is only on this device: the old one stays until it's up.
-          await noteDraftReplacedElsewhere(savingLogin, savedDraftId, { login: previousDraftLogin!, jmap: previousDraftAccountId, id: savedDraft.draftId! });
-        } else {
-          await removeDraftVersion(savedDraft.draftId!, previousDraftLogin, previousDraftAccountId);
-        }
-      }
-
-      // Update the ref synchronously so a queued save sees the new id and
-      // doesn't try to destroy the just-replaced draft. The new version is in
-      // the account owning the From identity, through the saving login.
-      draftIdRef.current = savedDraftId;
-      draftAccountIdRef.current = draftAccountId;
-      draftLocalAccountIdRef.current = savingLogin;
-      // Before a save's promise settles: quitting waits for it, then keeps this list.
-      noteOpenDraft(effectiveSessionKey, { draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
-      setDraftId(savedDraftId);
-      setDraftAccountId(draftAccountId);
-      setDraftLocalAccountId(savingLogin);
-      lastSavedDataRef.current = currentData;
-      savedVersionRef.current = versionAtStart;
-
-      // Re-point every saved attachment at the matching part (by name+size)
-      // of the version just created. Parts hydrated from a previous draft
-      // version died when that version was destroyed (#849), and an upload's
-      // own blobId expires after the server's upload TTL (RFC 8620 §6.1), so
-      // a message written for longer failed to save or send with
-      // blobNotFound (#1243).
-      // A part lives as long as its draft version does.
-      // The name each part was saved under: a chip renamed while the save ran
-      // still matches its part.
-      const savedNames = new Map(savedAttachments?.map(att => [att.blobId, att.name]));
-      if (savedNames.size) {
-        try {
-          const freshDraft = await composerClient.getEmail(savedDraftId, draftAccountId);
-          const freshParts = (freshDraft?.attachments ?? []).filter(p => !!p.blobId);
-          if (freshParts.length) {
-            const remap = (list: ComposerAttachment[]): ComposerAttachment[] => {
-              const claimed = new Set<number>();
-              return list.map(att => {
-                // Uploads that finished during the save are not in this version.
-                if (!att.blobId || att.uploading || !savedNames.has(att.blobId)) return att;
-                const savedName = savedNames.get(att.blobId) ?? att.name;
-                const idx = freshParts.findIndex((p, i) =>
-                  !claimed.has(i) && (p.name || unnamedAttachmentName(p.type)) === savedName && p.size === att.size);
-                if (idx === -1) return att;
-                claimed.add(idx);
-                return { ...att, blobId: freshParts[idx].blobId, fromDraftPart: true };
-              });
-            };
-            // Ref first, synchronously: a send that awaited this save reads
-            // attachmentsRef immediately, before React re-renders.
-            attachmentsRef.current = remap(attachmentsRef.current);
-            setAttachments(remap);
-          }
-        } catch (err) {
-          // Keep the old blobIds: with create-before-destroy the next save
-          // fails loudly instead of losing the draft.
-          debug.warn('email', 'Failed to re-resolve draft attachment blobs:', err);
-        }
-      }
-
-      setSavedOnDevice(isStandInId(savedDraftId));
-      setSaveStatus('saved');
-      saveFailedRef.current = false;
-      lastDraftIdRef.current = savedDraftId;
-      draftSaved(savedDraftId, savedDraft.subject);
-
-      // Reset status after 2 seconds
-      setTimeout(() => setSaveStatus('idle'), 2000);
-
-      return savedDraftId;
-    } catch (error) {
-      console.error('Failed to save draft:', error);
-      // A null return means both "nothing worth saving" and "the save broke",
-      // so the outcome is recorded here for callers that have to tell them
-      // apart - closing the composer on a failed save is worth a warning.
-      saveFailedRef.current = true;
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 3000);
-      return null;
-    }
-  };
-
-  // Serialize saves: each call waits for the previous in-flight save before
-  // running. This prevents the autosave timer and the send button from
-  // racing two `Email/set { destroy, create }` requests against the same
-  // draftId, which left orphan drafts and (when EmailSubmission failed)
-  // looked like "send didn't happen" (#303).
-  const saveDraft = (opts: { auto?: boolean; announce?: boolean } = {}): Promise<string | null> => {
-    const previous = inflightSaveRef.current;
-    const promise = (async (): Promise<string | null> => {
-      if (previous) {
-        try { await previous; } catch { /* prior failure already reported */ }
-      }
-      const id = await saveDraftOnce(!!opts.auto);
-      // Only the save the user asked for is read out: autosave would say it
-      // every minute, and the save before sending is followed by "Sent".
-      if (opts.announce && id && !saveFailedRef.current) announceStatus(t('draft_saved'));
-      if (id && !saveFailedRef.current) ownWindowRef.current?.onDraftSaved?.(id, { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current });
-      return id;
-    })();
-    inflightSaveRef.current = promise;
-    promise.finally(() => {
-      if (inflightSaveRef.current === promise) {
-        inflightSaveRef.current = null;
-      }
-    });
-    return promise;
-  };
-
-  // Keep saveDraftRef pointing to latest saveDraft
-  saveDraftRef.current = saveDraft;
-
-  // An automatic sign-out saves what the server doesn't have yet, with the
-  // same save the close and send paths use. A send in flight goes first:
-  // the sign-out waits for it (within its own time limit), and a message
-  // that went out needs no draft. A save the server refused throws, so the
-  // login page can say a draft wasn't saved.
-  useEffect(() => registerComposeFlush(async () => {
-    while (isSendingRef.current) await new Promise((resolve) => setTimeout(resolve, SEND_WAIT_POLL_MS));
-    if (sentRef.current || uneditedRef.current) return;
-    const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
-    if (!unsaved) return;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-    await saveDraftRef.current();
-    if (saveFailedRef.current) throw new Error('The draft was not saved');
-  }), []);
-
-  // Where this composer's text is, for the app lock.
-  useEffect(() => registerComposeSnapshot({
-    ownWindow: !!ownWindowRef.current,
-    state: () => (sentRef.current || uneditedRef.current ? null : snapshotStateRef.current()),
-    draft: () => (draftIdRef.current && !sentRef.current
-      ? { draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current, ownerAccountId: draftAccountIdRef.current }
-      : null),
-  }), []);
-
   // The draft as plugins see it: onDraftChange, the frames above and below
   // the body, and clicks on plugin entries in the Send menu.
   const draftSnapshot = () => ({
@@ -3563,41 +3111,16 @@ export function EmailComposer({
   const composerActionContext = useCallback(() => ({ composerId: pluginComposerIdRef.current }), []);
   const formatToolbarActions = useFormatToolbarActions('composer-format-actions', composerActionContext);
 
-  // Trigger auto-save when content changes (only if user modified something)
-  useEffect(() => {
-    // Clear existing timeout
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    // Save and close owns the final save while it waits for uploads.
-    // Upload progress and completion must not schedule a competing autosave.
-    if (saveCloseAttemptRef.current) return;
-
-    // Don't auto-save if nothing has changed from initial state
-    if (!isDirtyRef.current) {
-      return;
-    }
-
-    // Set new timeout for auto-save (2 seconds after last change)
-    saveTimeoutRef.current = setTimeout(() => {
-      // Clear the ref so handleSend can distinguish "save scheduled" from
-      // "save in flight" - the former still needs flushing, the latter is
-      // tracked via inflightSaveRef.
-      saveTimeoutRef.current = null;
-      // Plugin observers (AI assist, grammar, …) get a debounced snapshot here.
-      emailHooks.onDraftChange.emit(draftSnapshot());
-      saveDraft({ auto: true });
-    }, 2000);
-
-    // Cleanup on unmount
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- saveDraft reads current state when called, not when effect is set up
-  }, [toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen]);
+  const { saveDraft, flushDraftBeforeSend } = useDraftSaving(draftVersion, draftSession, {
+    client: client ? composerClient : null,
+    sender, draftRecipients, draftHasContent, login: loginFor(currentIdentityParts.localAccountId),
+    currentIdentityRawId, selectedIdentityId, subAddressTag, subject, body, plainTextMode,
+    signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+    signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
+    classification: () => classificationRef.current.draftChoice,
+    attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
+    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: () => emailHooks.onDraftChange.emit(draftSnapshot()),
+  });
 
   // Groups expand here so validation and every outgoing payload see the
   // actual member addresses.
@@ -3653,7 +3176,6 @@ export function EmailComposer({
   // a synchronous re-entry guard - state updates are async and wouldn't block a
   // second click in the same tick - and isSending drives button disabling.
   const [isSending, setIsSending] = useState(false);
-  const isSendingRef = useRef(false);
   // A pre-send check is waiting for the user (send-pipeline).
   const preSendCheckingRef = useRef(false);
 
@@ -3663,7 +3185,6 @@ export function EmailComposer({
   // freshest attachment state after waiting on in-flight uploads, since the
   // `attachments` closure captured at click time won't reflect uploads that
   // finish during that wait.
-  const attachmentsRef = useRef<ComposerAttachment[]>(attachments);
   useEffect(() => {
     attachmentsRef.current = attachments;
   }, [attachments]);
@@ -3904,25 +3425,6 @@ export function EmailComposer({
     }
 
     return outgoingContext;
-  };
-
-  const flushDraftBeforeSend = () => {
-    // Resolve the freshest draftId we can. A scheduled autosave is cancelled
-    // before anything is awaited and flushed behind the save in flight
-    // (saveDraft queues), so one wait covers both. Left armed, the timer
-    // could fire while the send waits and save beside it: the send then
-    // destroys a version that save already replaced, and the version it
-    // created stays in Drafts. On a slow server - seconds per save - this
-    // hit most sends typed up to the last moment.
-    // Read draftIdRef (not the React state) afterwards: the saves update it
-    // synchronously, before React re-renders.
-    let pendingSave = inflightSaveRef.current;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-      pendingSave = saveDraft();
-    }
-    return pendingSave;
   };
 
   const prepareSendBlobs = async () => {
