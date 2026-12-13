@@ -321,6 +321,26 @@ function getClientRateLimitState(client: IJMAPClient | null): Pick<AuthState, 'i
   };
 }
 
+/** The auth state that shows `account` as the one in use, through `client`. */
+function signedInState(
+  account: Pick<AccountEntry, 'id' | 'serverUrl' | 'username' | 'authMode' | 'rememberMe'>,
+  client: IJMAPClient,
+): Partial<AuthState> {
+  return {
+    isAuthenticated: true,
+    isLoading: false,
+    serverUrl: account.serverUrl,
+    username: account.username,
+    client,
+    ...getClientRateLimitState(client),
+    authMode: account.authMode,
+    rememberMe: account.rememberMe,
+    connectionLost: false,
+    error: null,
+    activeAccountId: account.id,
+  };
+}
+
 /**
  * Refresh the account registry's cached `displayName` from the server (#900).
  *
@@ -2995,22 +3015,9 @@ export const useAuthStore = create<AuthState>()(
             const restored = restoreAccount(nextAccount.id);
             accountStore.setActiveAccount(nextAccount.id);
 
-            const restoredIdentities = restored ? useIdentityStore.getState().identities : [];
-            const restoredPrimary = restoredIdentities[0] ?? null;
-
             set({
-              isAuthenticated: true,
-              isLoading: false,
-              serverUrl: nextAccount.serverUrl,
-              username: nextAccount.username,
-              client: nextClient,
-              authMode: nextAccount.authMode,
-              rememberMe: nextAccount.rememberMe,
-              connectionLost: false,
-              error: null,
-              activeAccountId: nextAccount.id,
-              identities: restoredIdentities,
-              primaryIdentity: restoredPrimary,
+              ...signedInState(nextAccount, nextClient),
+              ...(restored ? identityFields() : { identities: [], primaryIdentity: null }),
             });
 
             if (!restored) {
