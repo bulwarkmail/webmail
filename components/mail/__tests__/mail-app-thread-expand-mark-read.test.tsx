@@ -95,9 +95,11 @@ beforeEach(() => {
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
   } as never);
 });
-afterEach(() => {
+afterEach(async () => {
   useEmailStore.getState().collapseAllThreads();
   vi.useRealTimers();
+  // The mail page preloads the conversation and file preview when idle.
+  await vi.dynamicImportSettled();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

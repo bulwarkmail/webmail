@@ -154,7 +154,9 @@ function setUp({ sendDelaySeconds = 0, archiveAfterReply = true } = {}) {
   } as never);
 }
 
-afterEach(() => {
+afterEach(async () => {
+  // The mail page preloads the conversation and file preview when idle.
+  await vi.dynamicImportSettled();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
