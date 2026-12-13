@@ -1,6 +1,6 @@
 import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
 import { RequestTimeoutError } from '@/lib/jmap/core/errors';
-import { RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
+import { RescheduleDroppedError, RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
 import type { RejectedRecipient } from '@/lib/jmap/types';
 
 type Translate = (key: string, values?: Record<string, string>) => string;
@@ -69,6 +69,15 @@ export function rescheduleFailureToast(
 ): { title: string; message?: string } {
   if (error instanceof NoLongerScheduledError) {
     return { title: tViewer(error.sent ? 'already_sent' : 'no_longer_scheduled') };
+  }
+  // The original was canceled and nothing replaced it: not sent, and back in
+  // Drafts unless that move failed too.
+  if (error instanceof RescheduleDroppedError) {
+    if (!error.inDrafts) return { title: tViewer('send_cancelled_restore_failed') };
+    const reason = error.reason instanceof SubmissionQuotaError || error.reason instanceof RecipientsRejectedError
+      ? sendFailureMessage(error.reason, tComposer)
+      : undefined;
+    return { title: tViewer('no_longer_scheduled'), ...(reason ? { message: reason } : {}) };
   }
   const stillScheduled = scheduledAt ? tViewer('still_scheduled_at', { date: scheduledAt }) : tViewer('still_scheduled');
   if (error instanceof SubmissionQuotaError) {

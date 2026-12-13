@@ -15,7 +15,7 @@ import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import { sanitizeDisplayName, splitMailbox } from "@/lib/rfc5322-mailbox";
 import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
-import { RescheduleRestoredError } from "./reschedule-error";
+import { RescheduleDroppedError, RescheduleRestoredError } from "./reschedule-error";
 import { isStandInId } from "./stand-in-ids";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
@@ -35,6 +35,14 @@ import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+
+/** A replacement submission whose answer was lost, and that the server shows no trace of. */
+class ReplacementAbsentError extends Error {
+  constructor() {
+    super('The server has no replacement submission');
+    this.name = 'ReplacementAbsentError';
+  }
+}
 
 export class SubmissionSteps {
   constructor(private readonly c: ClientHost) {}
@@ -1663,10 +1671,12 @@ export class SubmissionSteps {
     const fromEmail = identity?.email || this.c.username;
 
     type Created = { id: string; sendAt?: string; deliveryStatus?: Record<string, DeliveryStatus> };
-    // `until`: when the submission goes out (ms); absent, at once.
-    const readReplacement = async (): Promise<Created> => {
-      // A server can apply the write and lose only its answer. Query the
-      // owner, and check the returned email too (some servers ignore filters).
+    // A server can apply the write and lose only its answer. Query the owner,
+    // and check the returned email too (some servers ignore filters). The
+    // replacement may be pending or, after "Send now" (held for a second),
+    // gone out already. Null: the server answered and has none. A read that
+    // fails or doesn't add up leaves it open.
+    const readReplacement = async (): Promise<Created | null> => {
       const response = await sendBatch(this.c.transport, [
         call('EmailSubmission/query', { accountId: submissionAccountId, filter: { emailIds: [emailId] }, calculateTotal: true }),
         call('EmailSubmission/get', {
@@ -1677,12 +1687,20 @@ export class SubmissionSteps {
       ], undefined, { networkOnly: true }).catch(() => undefined);
       const query = resultOf(answerFor(response, '0'), 'EmailSubmission/query');
       const list = resultOf(answerFor(response, '1'), 'EmailSubmission/get')?.list as EmailSubmission[] | undefined;
-      const matches = list?.filter(item => item.id && item.id !== submissionId && item.emailId === emailId
-        && item.identityId === submissionIdentityId && item.undoStatus === 'pending' && item.sendAt);
-      if (!query?.ids || query.ids.length !== list?.length || (query.total != null && query.total !== list?.length)
-        || matches?.length !== 1 || !query.ids.includes(matches[0].id)) throw new SendUnconfirmedError();
+      if (!query?.ids || !list || query.ids.length !== list.length || (query.total != null && query.total !== list.length)
+        || list.some(item => !query.ids.includes(item.id))) throw new SendUnconfirmedError();
+      const matches = list.filter(item => item.id && item.id !== submissionId && item.emailId === emailId
+        && item.identityId === submissionIdentityId && (item.undoStatus === 'pending' || item.undoStatus === 'final') && item.sendAt);
+      if (matches.length === 0) return null;
+      if (matches.length !== 1) throw new SendUnconfirmedError();
       return { ...matches[0], sendAt: matches[0].sendAt ?? undefined };
     };
+    const lostAnswer = async (): Promise<Created> => {
+      const found = await readReplacement();
+      if (!found) throw new ReplacementAbsentError();
+      return found;
+    };
+    // `until`: when the submission goes out (ms); absent, at once.
     const createSubmission = async (until: number | undefined): Promise<Created> => {
       // HOLDFOR counts from when the server takes the request, so a retry
       // after making room takes the time spent off it.
@@ -1706,11 +1724,11 @@ export class SubmissionSteps {
         ]);
       };
       let response = await send().catch(() => undefined);
-      if (!response) return readReplacement();
+      if (!response) return lostAnswer();
       if (resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.notCreated?.replacement?.type === 'overQuota') {
         await this.#makeRoomForSubmission(submissionAccountId);
         response = await send().catch(() => undefined);
-        if (!response) return readReplacement();
+        if (!response) return lostAnswer();
       }
       const statusReadBack = takeDeliveryStatus(response);
       // Only the submission call counts: the implied Email/set from
@@ -1728,7 +1746,7 @@ export class SubmissionSteps {
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;
-      if (!id) return readReplacement();
+      if (!id) return lostAnswer();
       return { id, sendAt: result?.created?.replacement?.sendAt, deliveryStatus: statusReadBack.deliveryStatus };
     };
 
@@ -1772,28 +1790,34 @@ export class SubmissionSteps {
       // Put the original back at its old time. HOLDFOR with the seconds that
       // are left, not HOLDUNTIL: servers disagree on the HOLDUNTIL value format
       // (RFC 3339 vs Unix seconds), every FUTURERELEASE server takes HOLDFOR.
+      // Not after a replacement whose answer was lost: that the server shows
+      // none does not prove the request will never land, and a restore next to
+      // it would send the message twice.
       const originalTime = original?.sendAt ? new Date(original.sendAt).getTime() : NaN;
       let restored: Created | undefined;
-      try {
-        restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
-      } catch (restoreError) {
-        if (restoreError instanceof SendUnconfirmedError) throw restoreError;
-        console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
+      if (!(error instanceof ReplacementAbsentError)) {
+        try {
+          restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
+        } catch (restoreError) {
+          if (restoreError instanceof SendUnconfirmedError) throw restoreError;
+          console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
+        }
       }
       if (restored && !(await withdrawIfDead(restored).catch(() => null))) {
         throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original?.sendAt, error);
       }
       // Neither went through: the message is not scheduled any more. Make sure
       // it sits in Drafts rather than in Sent looking like it went out.
+      let inDrafts = false;
       if (draftsMailbox) {
         try {
           await this.restoreEmailToDraft(emailId, draftsMailbox.id, sentMailbox?.id, submissionAccountId);
+          inDrafts = true;
         } catch (draftError) {
           console.error('Failed to move the message back to Drafts after reschedule failure:', draftError);
         }
       }
-      if (error instanceof RecipientsRejectedError || error instanceof SubmissionQuotaError) throw error;
-      throw new Error(`Reschedule failed and the message is no longer scheduled: ${message}`);
+      throw new RescheduleDroppedError(message, inDrafts, error);
     }
     const rejected = rejectedRecipients(replacement.deliveryStatus).rejected;
     const finalSendAt = replacement.sendAt || await this.#getEmailSubmissionSendAt(replacement.id, submissionAccountId);

@@ -1,6 +1,6 @@
 import { isClientOnScreen } from "@/stores/email/routing";
 import { setForThisLogin } from "@/stores/email/list-requests";
-import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
+import { RescheduleDroppedError, RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
@@ -270,7 +270,9 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
             set({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
           }
-        } else if (error instanceof SendUnconfirmedError) {
+        } else if (error instanceof SendUnconfirmedError || error instanceof RescheduleDroppedError) {
+          // Nothing is held any more, or nobody knows what is: no flag, archive
+          // or "sent" notice may follow.
           takeHeldSend(client, send);
           const pending = get().pendingUndoSend;
           if (pending?.submissionId === submissionId && inAccount(pending.submissionAccountId)) set({ pendingUndoSend: null });

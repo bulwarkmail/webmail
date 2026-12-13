@@ -20,7 +20,7 @@ import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/u
 import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
-import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
+import { RescheduleDroppedError, RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
 import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -333,6 +333,9 @@ export function useOutgoingMail({
                     if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
                     toast.warning(tComposer('send_timeout'));
                     return;
+                  } else if (error instanceof RescheduleDroppedError) {
+                    takeHeldSend(undoClient, pending);
+                    if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { RescheduleRestoredError } from '../jmap/reschedule-error';
+import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
 import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/email-submission';
 import { jmapErrorType } from '../jmap/core/errors';
 import { undoDelayUntil } from '../outgoing/undo-delay';
@@ -69,6 +69,11 @@ interface FakeOptions {
   intercept?: (call: MethodCall) => Array<[string, Record<string, unknown>, string]> | undefined;
   /** The SMTP reply the RCPT stage refuses a recipient with; undefined takes it. */
   refuseRecipient?: (email: string) => string | undefined;
+  /**
+   * The connection fails on this request with "Failed to fetch": `before` the
+   * server saw it, or `after` it ran it and only the answer was lost.
+   */
+  dropConnection?: (calls: MethodCall[]) => 'before' | 'after' | undefined;
 }
 
 function fakeStalwart(options: FakeOptions = {}) {
@@ -318,8 +323,11 @@ function fakeStalwart(options: FakeOptions = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body = JSON.parse((init as { body: string }).body) as { methodCalls: MethodCall[] };
     requests.push(body.methodCalls);
+    const drop = options.dropConnection?.(body.methodCalls);
+    if (drop === 'before') throw new TypeError('Failed to fetch');
     const methodResponses: Array<[string, Record<string, unknown>, string]> = [];
     for (const call of body.methodCalls) methodResponses.push(...handle(call, methodResponses));
+    if (drop === 'after') throw new TypeError('Failed to fetch');
     const payload = { methodResponses };
     return {
       ok: true,
@@ -750,7 +758,60 @@ describe('overQuota on EmailSubmission/set create', () => {
       const outcome = await reschedule(createClient(), new Date(Date.now() + 2 * HOUR).toISOString()).catch((e: unknown) => e);
       expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
       expect(server.calls('EmailSubmission/query')).toContainEqual(expect.objectContaining({ accountId: 'account-1', filter: { emailIds: ['email-x'] } }));
-      expect(outcome).toMatchObject(visible ? { emailSubmissionId: 'accepted' } : { name: 'SendUnconfirmedError' });
+      expect(outcome).toMatchObject(visible ? { emailSubmissionId: 'accepted' } : { name: 'RescheduleDroppedError' });
+    });
+
+    // "Send now" holds the replacement for one second: by the time the
+    // answer is read back it has usually gone out.
+    it('takes a replacement that went out already when the answer was lost', async () => {
+      const server = fakeStalwart({
+        intercept: ([name, args, callId]) => {
+          if (name !== 'EmailSubmission/set' || !args.create) return;
+          server.add({ accountId: 'account-1', id: 'accepted', emailId: 'email-x', sendAt: utcDate(Date.now()), queued: false });
+          return [[name, { created: null }, callId]];
+        },
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const result = await reschedule(createClient(), new Date(Date.now() + 1000).toISOString());
+
+      expect(result).toMatchObject({ emailSubmissionId: 'accepted' });
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
+      expect(server.calls('Email/set')).toEqual([]);
+    });
+
+    it.each(['before', 'after'] as const)('puts the message back in Drafts when the connection dropped %s the replacement and the server has none', async when => {
+      const server = fakeStalwart({
+        dropConnection: calls => calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create) ? when : undefined,
+        // `after`: the server ran the request, and refused the replacement.
+        createAnswer: () => ({ type: 'forbidden' }),
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const error = await reschedule(createClient(), new Date(Date.now() + 1000).toISOString()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(RescheduleDroppedError);
+      expect((error as RescheduleDroppedError).inDrafts).toBe(true);
+      expect(server.destroyedIds()).toEqual(['original']);
+      // No second create: the read-back is not proof that the first one
+      // will never land.
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
+      expect(server.calls('Email/set')).toContainEqual(expect.objectContaining({
+        update: { 'email-x': expect.objectContaining({ mailboxIds: { 'mb-drafts': true }, 'keywords/$draft': true }) },
+      }));
+    });
+
+    it('reports a reschedule as unconfirmed when the replacement and its read-back both lost their answers', async () => {
+      const server = fakeStalwart({
+        dropConnection: calls => calls.some(([name, args]) => (name === 'EmailSubmission/set' && args.create) || name === 'EmailSubmission/query') ? 'after' : undefined,
+      });
+      server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
+
+      const error = await reschedule(createClient(), new Date(Date.now() + 1000).toISOString()).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ name: 'SendUnconfirmedError' });
+      expect(server.calls('EmailSubmission/set').filter(args => args.create)).toHaveLength(1);
+      expect(server.calls('Email/set')).toEqual([]);
     });
 
     // The original is canceled, and its record destroyed, before the
@@ -768,6 +829,7 @@ describe('overQuota on EmailSubmission/set create', () => {
       expect([...server.submissions.keys()].sort()).toEqual(['held', result.emailSubmissionId].sort());
     });
 
+    // The original is canceled by then: the message is no longer scheduled.
     it('throws SubmissionQuotaError when no room can be made, on Stalwart 1.0', async () => {
       // Over the limit already, as after the administrator lowered it.
       const server = fakeStalwart({ version: '1.0', quota: 2 });
@@ -777,7 +839,9 @@ describe('overQuota on EmailSubmission/set create', () => {
 
       const error = await reschedule(createClient(), new Date(Date.now() + 2 * HOUR).toISOString()).catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(SubmissionQuotaError);
+      expect(error).toBeInstanceOf(RescheduleDroppedError);
+      expect((error as RescheduleDroppedError).reason).toBeInstanceOf(SubmissionQuotaError);
+      expect((error as RescheduleDroppedError).inDrafts).toBe(true);
       expect(original.canceled).toBe(true);
       // The replacement and the restore of the original, each tried again after the prune.
       expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(4);
@@ -1275,7 +1339,8 @@ describe('recipients the server refuses', () => {
       .rescheduleEmailSubmission('original', 'email-x', 'identity-1', new Date(Date.now() + 1000).toISOString(), 'account-1')
       .catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(RecipientsRejectedError);
+    expect(error).toBeInstanceOf(RescheduleDroppedError);
+    expect((error as RescheduleDroppedError).reason).toBeInstanceOf(RecipientsRejectedError);
     // The restore of the original is refused the same way; neither record stays.
     expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(2);
     expect(server.submissions.size).toBe(0);
