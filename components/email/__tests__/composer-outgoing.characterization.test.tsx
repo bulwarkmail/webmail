@@ -913,6 +913,21 @@ describe('draft save timing', () => {
     }
   });
 
+  it('saves priority when it returns to the opening value after a replacement', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    pickOption('composer-priority-high');
+    await tick(2000);
+    expect(save.mock.calls[0][13].priority).toBe('high');
+    pickOption('composer-priority-normal');
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[13].priority).toBe('normal');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ priority: 'normal', unsaved: false }));
+  });
+
   it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
     const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
     const onSaveState = vi.fn();

@@ -1797,6 +1797,9 @@ export function EmailComposer({
   const initialTagsRef = useRef(selectedTagIds);
   if (selectedTagIds !== initialTagsRef.current) isDirtyRef.current = true;
   if (senderEditedRef.current || attachmentRenamedRef.current) isDirtyRef.current = true;
+  // After a replacement starts, even the opening values can be a new edit.
+  // Compare with the last saved content in saveDraftOnce from then on.
+  if (draftVersion.lastSavedDataRef.current || draftVersion.inflightSaveRef.current) isDirtyRef.current = true;
   // Text the host handed in is no edit to hand back: it has its own copy, and a
   // stand-in mounted before the edits arrived must not overwrite them.
   const hasEditsRef = useRef(false);
