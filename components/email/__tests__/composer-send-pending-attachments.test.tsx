@@ -546,3 +546,40 @@ describe('Send anyway', () => {
     expect(screen.getByTestId('send-warnings')).toBeVisible();
   });
 });
+
+// review-composer-3 finding 6: a file put in the place of another with the
+// same name, type and size is a change the draft has to save.
+describe('replaced attachment', () => {
+  it('saves a replacement with the same name, type and size on close', async () => {
+    const c = await openComposer(false);
+    await c.add(file('same.txt'));
+    await complete(0);
+    await advance(2000);
+    const saves = vi.mocked(client.createDraft).mock.calls;
+    expect(saves).toHaveLength(1);
+    expect(saves[0][8]).toEqual([expect.objectContaining({ name: 'same.txt', blobId: 'blob-same.txt' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove same.txt' }));
+    await advance();
+    await c.add(new File(['different contents!!'], 'same.txt', { type: 'text/plain' }));
+    act(() => UploadXHR.instances[1].load(201, JSON.stringify({ blobId: 'blob-replacement', size: 20, type: 'text/plain' })));
+    await advance();
+    await c.close();
+    expect(c.closed).toHaveBeenCalledOnce();
+    expect(saves).toHaveLength(2);
+    expect(saves[1][8]).toEqual([expect.objectContaining({ name: 'same.txt', blobId: 'blob-replacement' })]);
+  });
+
+  it('does not save again when only the saved parts were re-pointed', async () => {
+    vi.mocked(client.getEmail).mockResolvedValue({
+      id: 'synthetic-saved', attachments: [{ blobId: 'part-same', name: 'same.txt', type: 'text/plain', size: 20 }],
+    } as never);
+    const c = await openComposer(false);
+    await c.add(file('same.txt'));
+    await complete(0);
+    await advance(2000);
+    await advance(20_000);
+    await c.close();
+    expect(c.closed).toHaveBeenCalledOnce();
+    expect(client.createDraft).toHaveBeenCalledOnce();
+  });
+});

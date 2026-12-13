@@ -21,7 +21,7 @@ import type { AlmostSavedDraft } from '@/lib/plugin-types';
 import type { RescuedDraft } from '@/lib/popout/channel';
 import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { MessagePriority } from '@/lib/message-priority';
-import { attachmentBlobKey, type ComposerAttachment } from './composer-attachments';
+import { attachmentBlobKey, attachmentIdentity, type ComposerAttachment } from './composer-attachments';
 import { buildEmbeddedSignatureHtml, composerTextPart, type SignatureIdentityLike } from './compose-format';
 import type { ComposerDraftData, EmailComposerProps } from './email-composer';
 
@@ -524,7 +524,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
     const attachmentSources = draftAttachmentSources();
     const content = draftContent(attachmentSources);
-    const { uploadedAttachments, draftHtmlBody, draftTextBody } = content;
+    const { draftHtmlBody, draftTextBody } = content;
     const { fromEmail, fromName } = sender;
 
     // Create a hash of current data to compare with last saved. Hashing the
@@ -534,11 +534,10 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     // blobIds are deliberately left out of the attachment hash: after every
     // save, draft-part blobIds are re-resolved against the newly created
     // draft version (below), and hashing them would mark each save dirty
-    // again - an endless save loop. Name+type+size identifies an attachment
-    // for change detection.
+    // again - an endless save loop. attachmentIdentity tells files apart.
     const currentData = JSON.stringify({
       to: toAddresses, cc: ccAddresses, bcc: bccAddresses, subject, body: draftHtmlBody ?? draftTextBody,
-      attachments: uploadedAttachments.map(({ name, type, size, cid }) => ({ name, type, size, cid })),
+      attachments: attachmentSources.map(attachmentIdentity),
       identityId: selectedIdentityId, fromEmail, fromName, subAddressTag, priority, classification, tags: [...selectedTagIds].sort(),
     });
 

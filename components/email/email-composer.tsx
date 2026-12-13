@@ -73,7 +73,7 @@ import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
-import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
+import { attachmentBlobKey, attachmentIdentity, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
 import type { RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
@@ -2325,6 +2325,7 @@ export function EmailComposer({
     const newAttachments: ComposerAttachment[] = files.map(file => {
       const controller = new AbortController();
       return {
+        key: generateUUID(),
         file,
         name: file.name,
         type: file.type || 'application/octet-stream',
@@ -2579,7 +2580,8 @@ export function EmailComposer({
       toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
       return false;
     }
-    setAttachments(prev => [...prev, sourceAccountId ? { ...upload, sourceAccountId } : upload]);
+    const added: ComposerAttachment = { ...upload, key: generateUUID(), ...(sourceAccountId ? { sourceAccountId } : {}) };
+    setAttachments(prev => [...prev, added]);
     return true;
   }, [composerClient, t]);
   // Stable props, so a re-render of the composer doesn't post them to the
@@ -2680,6 +2682,7 @@ export function EmailComposer({
     setAttachments(prev => [
       ...prev,
       ...picked.map((node): ComposerAttachment => ({
+        key: generateUUID(),
         name: node.name,
         type: node.type || 'application/octet-stream',
         size: node.size,
@@ -3461,7 +3464,7 @@ export function EmailComposer({
   const messageRevision = () => JSON.stringify([
     revisionAddresses(to, toInput), revisionAddresses(cc, ccInput), revisionAddresses(bcc, bccInput),
     subject, body, plainTextMode,
-    attachments.map(att => [att.name, att.type, att.size, att.cid ?? null, att.error === true]),
+    attachments.map(att => [attachmentIdentity(att), att.error === true]),
     classification.choice ?? null, currentIdentity?.id ?? null, sender.fromEmail ?? null, sender.fromName ?? null,
     subAddressTag, priority, selectedTagIds, requestReadReceipt, sendDsn, requireTls, fileInMailboxId ?? null,
     autoSignatureEnabled, signatureSeparatorEnabled,
