@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { NoLongerScheduledError, SubmissionQuotaError } from '@/lib/jmap/client';
+import { NoLongerScheduledError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
 import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';

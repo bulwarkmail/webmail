@@ -1,4 +1,5 @@
-import { emailIframeCsp, escapeHtml } from "@/lib/email-sanitization";
+import { emailIframeCsp } from "@/lib/email-sanitization";
+import { escapeHtml } from "@/lib/html-escape";
 import { watermarkForPrint } from "@/lib/watermark";
 import { activePrintTheme } from "@/lib/print/active-print-theme";
 import { printPageMargin, printThemeVarsCss, readPrintThemeVars } from "@/lib/print/print-theme";

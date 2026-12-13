@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import type { FilterRule, SieveCapabilities } from '@/lib/jmap/sieve-types';
+import type { FilterRule } from '@/lib/jmap/sieve-types';
+import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
 import { getBrowserTimeZone } from '@/lib/timezone';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';

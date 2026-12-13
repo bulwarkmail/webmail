@@ -140,7 +140,7 @@ describe('when a login leaves the list', () => {
     const main = openPopoutChannel((message) => {
       if (message.type !== 'session-request') return;
       void sealFor(message.publicKey, { activeAccountId: 'alice', sessions: [{ accountId: 'alice' }] })
-        .then((sealed) => main.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+        .then((sealed) => main.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
     })!;
     await mount('message');
     main.post({ type: 'account-removed', accountId: 'alice' });

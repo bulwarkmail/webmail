@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { generateVCard } from "@/lib/vcard";
+import { downloadBlob } from "@/lib/download-blob";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
@@ -56,15 +57,7 @@ export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
 }
 
 function downloadVcf(content: string, filename: string) {
-  const blob = new Blob([content], { type: "text/vcard;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([content], { type: "text/vcard;charset=utf-8" }), filename);
 }
 
 // Letters of any script stay ("Jürgen_Müller.vcf"); only what file systems

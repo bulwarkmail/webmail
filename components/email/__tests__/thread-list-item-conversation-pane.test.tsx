@@ -18,7 +18,7 @@ vi.mock('@/stores/auth-store', () => {
   const state = { identities: [], username: null, client: null, activeAccountId: null, getClientForAccount: () => undefined };
   const useAuthStore = Object.assign(
     (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
-    { getState: () => state },
+    { subscribe: () => () => {}, getState: () => state },
   );
   return { useAuthStore };
 });

@@ -5,7 +5,7 @@
  * sometimes put a path in a part's name ("/images/banner.jpg"). Percent-
  * encoded, its slashes become %2F, which Apache (without AllowEncodedSlashes
  * NoDecode), Traefik and nginx proxy_pass with a URI reject or decode, so the
- * download failed and inline cid: images showed as blank (#1371). Keep the
+ * download failed and inline cid: images showed as blank. Keep the
  * last path component instead.
  */
 export function downloadNameSegment(name: string | undefined): string {

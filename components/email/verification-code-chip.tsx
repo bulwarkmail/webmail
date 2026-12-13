@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Key } from "@/components/icons";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import type { Email } from "@/lib/jmap/types";
 import { listVerificationCode } from "@/lib/verification-code";
@@ -29,22 +30,11 @@ interface VerificationCodeChipProps {
 /** The one-time code of a sign-in mail (lib/verification-code.ts); a click copies it. */
 export function VerificationCodeChip({ code, variant = "default", className }: VerificationCodeChipProps) {
   const t = useTranslations("email_viewer.verification_code");
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { copied, copy: copyText } = useCopyToClipboard();
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      toast.success(t("copied"));
-    } catch {
-      toast.error(t("copy_failed"));
-    }
+    if (await copyText(code)) toast.success(t("copied"));
+    else toast.error(t("copy_failed"));
   };
 
   const Icon = copied ? Check : Key;

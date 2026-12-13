@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Check, CheckCircle2, AlertTriangle, AlertCircle, ChevronDown, Copy } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
@@ -949,28 +950,24 @@ function RedirectUris() {
 function RedirectUriLine({ uri }: { uri: string }) {
   const t = useTranslations('setup');
   const textRef = useRef<HTMLElement>(null);
-  const [status, setStatus] = useState<'copied' | 'failed' | null>(null);
-  useEffect(() => {
-    if (status !== 'copied') return;
-    const timer = setTimeout(() => setStatus(null), 2000);
-    return () => clearTimeout(timer);
-  }, [status]);
+  const { copied, copy: copyText } = useCopyToClipboard();
+  const [failed, setFailed] = useState(false);
+  const status = copied ? 'copied' : failed ? 'failed' : null;
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(uri);
-      setStatus('copied');
-    } catch {
-      // No clipboard over plain HTTP: select the line so Ctrl+C copies it.
-      const node = textRef.current;
-      const selection = window.getSelection();
-      if (node && selection) {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-      setStatus('failed');
+    if (await copyText(uri)) {
+      setFailed(false);
+      return;
     }
+    // No clipboard over plain HTTP: select the line so Ctrl+C copies it.
+    const node = textRef.current;
+    const selection = window.getSelection();
+    if (node && selection) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    setFailed(true);
   }
   const Icon = status === 'copied' ? Check : Copy;
   return (

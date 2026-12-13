@@ -1,24 +1,5 @@
-import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'node:crypto';
 import { logger } from '@/lib/logger';
-import { getSessionSecret } from '@/lib/auth/session-secret';
-
-const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 12;
-const TAG_LENGTH = 16;
-
-const MIN_SECRET_LENGTH = 32;
-
-function getKey(): Buffer {
-  const secret = getSessionSecret();
-  if (!secret) throw new Error('SESSION_SECRET not configured');
-  if (secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(
-      `SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters (got ${secret.length}). ` +
-      `Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-    );
-  }
-  return createHash('sha256').update(secret).digest();
-}
+import { ENVELOPE_MIN_LENGTH, openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
 
 /**
  * A remembered sign-in: the account's password (Basic auth), or the access
@@ -52,35 +33,21 @@ export function encryptSession(
   accountName?: string,
   remember?: boolean,
 ): string {
-  const key = getKey();
-  const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
-
+  const key = sessionKey();
   const credential = typeof secret === 'string' ? { password: secret } : { token: secret.token };
   const account = accountName ? { accountName } : {};
   const remembered = remember !== undefined ? { remember } : {};
   const payload = JSON.stringify({ v: 1, serverUrl, username, ...credential, signedInAt, ...account, ...remembered });
-  const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-
-  return Buffer.concat([iv, tag, encrypted]).toString('base64');
+  return sealEnvelope(key, payload).toString('base64');
 }
 
 export function decryptSession(token: string): SessionCredentials | null {
   try {
-    const key = getKey();
+    const key = sessionKey();
     const data = Buffer.from(token, 'base64');
-    if (data.length < IV_LENGTH + TAG_LENGTH) return null;
+    if (data.length < ENVELOPE_MIN_LENGTH) return null;
 
-    const iv = data.subarray(0, IV_LENGTH);
-    const tag = data.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
-    const encrypted = data.subarray(IV_LENGTH + TAG_LENGTH);
-
-    const decipher = createDecipheriv(ALGORITHM, key, iv);
-    decipher.setAuthTag(tag);
-
-    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-    const parsed = JSON.parse(decrypted.toString('utf8'));
+    const parsed = JSON.parse(openEnvelope(key, data));
 
     if (parsed.v !== 1 || !parsed.serverUrl || !parsed.username) return null;
     const signedInAt = typeof parsed.signedInAt === 'number' && Number.isFinite(parsed.signedInAt) && parsed.signedInAt > 0
@@ -174,36 +141,20 @@ const LEGACY_PAYLOAD_MARKERS: Record<PayloadPurpose, (payload: Record<string, un
 };
 
 export function encryptPayload(payload: Record<string, unknown>, purpose: PayloadPurpose): string {
-  const key = getKey();
-  const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
-  cipher.setAAD(Buffer.from(purpose, 'utf8'));
-
+  const key = sessionKey();
   // `p` restates the bound purpose in the plaintext. The GCM tag is what
   // actually confines the blob; this is the readable copy, checked on the way
   // back out so a mismatch surfaces even if a future caller opens the
   // envelope by hand.
   const json = JSON.stringify({ ...payload, p: purpose });
-  const encrypted = Buffer.concat([cipher.update(json, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-
-  return Buffer.concat([iv, tag, encrypted]).toString('base64');
+  return sealEnvelope(key, json, Buffer.from(purpose, 'utf8')).toString('base64');
 }
 
-function openEnvelope(data: Buffer, aad: PayloadPurpose | null): Record<string, unknown> | null {
-  if (data.length < IV_LENGTH + TAG_LENGTH) return null;
+function openPayload(data: Buffer, aad: PayloadPurpose | null): Record<string, unknown> | null {
+  if (data.length < ENVELOPE_MIN_LENGTH) return null;
 
-  const key = getKey();
-  const iv = data.subarray(0, IV_LENGTH);
-  const tag = data.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
-  const encrypted = data.subarray(IV_LENGTH + TAG_LENGTH);
-
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  if (aad !== null) decipher.setAAD(Buffer.from(aad, 'utf8'));
-  decipher.setAuthTag(tag);
-
-  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-  const parsed: unknown = JSON.parse(decrypted.toString('utf8'));
+  const key = sessionKey();
+  const parsed: unknown = JSON.parse(openEnvelope(key, data, aad === null ? undefined : Buffer.from(aad, 'utf8')));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   return parsed as Record<string, unknown>;
 }
@@ -216,7 +167,7 @@ export function decryptPayload(token: string, purpose: PayloadPurpose): Record<s
   const data = Buffer.from(token, 'base64');
 
   try {
-    const bound = openEnvelope(data, purpose);
+    const bound = openPayload(data, purpose);
     if (bound) return bound.p === purpose ? bound : null;
   } catch {
     // Not a blob bound to this purpose: either it belongs to another purpose,
@@ -225,7 +176,7 @@ export function decryptPayload(token: string, purpose: PayloadPurpose): Record<s
   }
 
   try {
-    const legacy = openEnvelope(data, null);
+    const legacy = openPayload(data, null);
     if (legacy && legacy.p === undefined && LEGACY_PAYLOAD_MARKERS[purpose](legacy)) {
       return legacy;
     }

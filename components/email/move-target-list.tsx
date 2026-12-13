@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, Folder, FolderSearch, Inbox, Search, Send, Trash2, Users, type AppIcon, FilePen, ShieldAlert, History } from "@/components/icons";
+import { Folder, FolderSearch, History, Search, Users, type AppIcon } from "@/components/icons";
+import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -20,15 +21,7 @@ import { cn } from "@/lib/utils";
 
 /** A folder's icon in a Move list, the sidebar's for the folders with a role. */
 export function moveMailboxIcon(role?: string | null): AppIcon {
-  switch (role) {
-    case "inbox": return Inbox;
-    case "sent": return Send;
-    case "drafts": return FilePen;
-    case "trash": return Trash2;
-    case "junk": return ShieldAlert;
-    case "archive": return Archive;
-    default: return Folder;
-  }
+  return standardRoleIcon(role) ?? Folder;
 }
 
 type MoveMenuEmails = Array<Pick<Email, "mailboxIds" | "sourceAccountId">>;

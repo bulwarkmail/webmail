@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { iconForName, Puzzle, X, type AppIcon } from '@/components/icons';
+import { usePersistedState, widthFormat } from '@/hooks/use-persisted-state';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
@@ -30,12 +31,7 @@ export const SIDE_PANEL_DEFAULT_WIDTH = 300;
 
 const clampWidth = (n: number) => Math.max(APP_SIDE_PANEL_MIN_WIDTH, Math.min(APP_SIDE_PANEL_MAX_WIDTH, Math.round(n)));
 
-function readWidth(): number {
-  try {
-    const n = parseInt(localStorage.getItem(SIDE_PANEL_WIDTH_KEY) ?? '', 10);
-    return Number.isFinite(n) ? clampWidth(n) : SIDE_PANEL_DEFAULT_WIDTH;
-  } catch { return SIDE_PANEL_DEFAULT_WIDTH; }
-}
+const WIDTH_FORMAT = widthFormat(APP_SIDE_PANEL_MIN_WIDTH, APP_SIDE_PANEL_MAX_WIDTH);
 
 /**
  * The side panel's width, remembered in this browser, and the handle that
@@ -44,13 +40,9 @@ function readWidth(): number {
  * RTL). A double-click puts back the default.
  */
 export function useSidePanelWidth() {
-  const [width, setWidth] = useState<number>(readWidth);
+  const [width, setWidth] = usePersistedState(SIDE_PANEL_WIDTH_KEY, SIDE_PANEL_DEFAULT_WIDTH, WIDTH_FORMAT);
   const atStart = useRef(width);
-  const save = useCallback((n: number) => {
-    const next = clampWidth(n);
-    setWidth(next);
-    try { localStorage.setItem(SIDE_PANEL_WIDTH_KEY, String(next)); } catch { /* storage blocked: the width lasts this visit */ }
-  }, []);
+  const save = useCallback((n: number) => setWidth(clampWidth(n)), [setWidth]);
   const handle = (
     <ResizeHandle
       pane="sidePanel"

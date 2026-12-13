@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -488,23 +489,8 @@ export function CalendarManagementSettings() {
   };
 
   // Close color picker on click outside
-  useEffect(() => {
-    if (!colorPickerId) return;
-    const handleClick = (e: MouseEvent) => {
-      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
-        setColorPickerId(null);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setColorPickerId(null);
-    };
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [colorPickerId]);
+  useOutsidePress(!!colorPickerId, [colorPickerRef], () => setColorPickerId(null));
+  useEscapeKey(!!colorPickerId, () => setColorPickerId(null));
 
   const handleCreate = async (data: { name: string; color: string; components?: CalendarComponentType[] }) => {
     if (!client) return;

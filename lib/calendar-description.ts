@@ -1,5 +1,5 @@
 import { htmlToPlainText } from '@/lib/html-to-text';
-import { escapeHtml } from '@/lib/email-sanitization';
+import { escapeHtml } from '@/lib/html-escape';
 
 interface DescribedEvent {
   description?: string | null;

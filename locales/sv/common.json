@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Uppskatta antalet berörda konton",
+    "description": "Ange ett konto per rad följt av adresserna till kontots grupper. Skilj adresserna åt med mellanslag eller kommatecken. Du kan ange högst 5 000 rader och 512 KiB text. Bulwark kontrollerar bara det här urvalet i din webbläsare. Urvalet rensas när du stänger avsnittet.",
+    "sample": "Konto- och gruppadresser",
+    "estimate": "Uppskatta påverkan",
+    "clear": "Rensa urvalet",
+    "cancel": "Avbryt",
+    "failed": "Det gick inte att beräkna påverkan. Kontrollera urvalet och försök igen.",
+    "limit": "Ange högst 5 000 rader och 512 KiB text.",
+    "duplicate": "Kontot på rad {line} förekommer flera gånger. Samla kontots grupper på en rad.",
+    "invalid": "Kontrollera adresserna på rad {line}. Varje rad måste innehålla en kontoadress och får innehålla högst 4 096 tecken.",
+    "empty": "Ange minst ett konto.",
+    "result": "De gällande inställningarna skulle ändras för {affected} av {total} konton i urvalet."
+  },
+  "guest_schedule": {
+    "loading": "Läser in…",
+    "duration": "{minutes} min. Tiderna visas i tidszonen {zone}.",
+    "poll": "Omröstning om mötestid",
+    "closed": "Omröstningen är avslutad.",
+    "unavailable": "Omröstningen är inte tillgänglig. Kontrollera din inbjudan eller försök igen senare.",
+    "deadline": "Sista tid att rösta: {date}",
+    "saved": "Din röst har sparats. Du kan ändra den tills omröstningen avslutas.",
+    "failed": "Det gick inte att spara din röst. Kontrollera om omröstningen fortfarande är öppen.",
+    "yes": "Kan delta",
+    "prefer": "Föredrar den här tiden",
+    "no": "Kan inte delta",
+    "save": "Spara röst",
+    "booking": "Bokningsförfrågan",
+    "inactive": "Förfrågan är inte längre aktiv. Använd den ursprungliga länken eller kontakta arrangören.",
+    "limit": "Gränsen för antalet förfrågningar har nåtts. Försök igen senare.",
+    "conflict": "Tiden eller förfrågan har ändrats. Uppdatera sidan för att se de senaste alternativen.",
+    "invalid": "Kontrollera din e-postadress och tiden.",
+    "paused": "Sidan eller förfrågan är inte tillgänglig. Spara länken och be arrangören att uppdatera sina bokningssidor.",
+    "withdrawn": "Förfrågan har dragits tillbaka.",
+    "offline": "Det gick inte att läsa in din förfrågan. Kontrollera länken och försök igen.",
+    "approved": "Godkänd av arrangören",
+    "pending": "Väntar på godkännande",
+    "receipt": "Spara adressen till den här privata sidan så att du kan följa din förfrågan. Alla som har länken kan hantera en förfrågan som väntar på godkännande.",
+    "wait": "Vänta på kalenderinbjudan. Svara på inbjudan för att ändra eller avboka tiden.",
+    "another": "Välj en annan tid",
+    "choose": "Välj den tid du vill boka",
+    "email": "E-postadress för inbjudan",
+    "approval": "Arrangören måste godkänna din förfrågan innan en inbjudan skickas.",
+    "change": "Ändra förfrågan",
+    "request": "Skicka bokningsförfrågan",
+    "empty": "Det finns inga andra lediga tider.",
+    "confirm": "Bekräfta att du vill dra tillbaka förfrågan",
+    "withdraw": "Dra tillbaka förfrågan",
+    "refresh": "Uppdatera"
+  },
   "meta_description": "Självhostad webbmail för e-post, kalender, kontakter och filer, byggd på JMAP",
   "login": {
     "title": "Webmail",
@@ -519,6 +569,7 @@
     "save_pending": "Inte sparat ännu. Bulwark försöker igen när servern svarar."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiera länkadress",
     "read_receipt": {
       "prompt": "Avsändaren vill få en bekräftelse när du öppnar det här meddelandet.",
       "send": "Skicka läskvitto",
@@ -1067,6 +1118,7 @@
     "pick_required": "Välj en etikett",
     "required_hint": "Din organisation kräver en etikett.",
     "required_toast": "Välj en klassificeringsetikett innan du skickar.",
+    "encryption_required": "Den här etiketten kräver kryptering. Aktivera S/MIME eller OpenPGP när du skriver meddelandet.",
     "quick_reply_needs_label": "Det här svaret kräver en klassificeringsetikett. Välj en här och skicka sedan.",
     "forward_needs_label": "En klassificeringsetikett krävs. Vidarebefordra meddelandet från skrivfönstret.",
     "received_hint": "Anges av avsändarens e-postprogram. Vem som helst kan ange en etikett, så den bevisar ingenting."
@@ -5389,6 +5441,11 @@
       "add_title": "Lägg till titel",
       "more_options": "Fler alternativ"
     },
+    "resources": {
+      "title": "Rum och resurser",
+      "capacity": "Kapacitet",
+      "note": "Skicka inbjudan. Bokningen bekräftas när resursen accepterar."
+    },
     "nav_prev": "Föregående",
     "nav_next": "Nästa",
     "nav_open_menu": "Öppna meny",
@@ -7996,6 +8053,11 @@
     "failed": "Windows Hello låste inte upp appen. Ange din PIN-kod.",
     "gone": "Windows Hello låser inte längre upp appen på den här datorn. Ange din PIN-kod."
   },
+  "appLockSealing": {
+    "classical_notice": "Vissa objekt låstes med äldre kryptering eftersom en del av appen inte kunde laddas. De är öppna igen nu.",
+    "pin_change_code_missing": "PIN-koden ändrades inte eftersom en del av appen inte kunde laddas. Kontrollera anslutningen och försök igen.",
+    "vault_busy": "Ett annat fönster använder applåset. Försök igen om en stund."
+  },
   "uxs_general": {
     "time_zone_common": "Vanliga tidszoner",
     "time_zone_all": "Alla tidszoner",
@@ -8710,6 +8772,15 @@
     "help": "Superanvändare på den här servern loggar in på adminpanelen utan adminlösenordet, precis som på huvud-JMAP-servern. Slå bara på detta för en server som du själv kör."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegerad åtkomst",
+      "title": "Administratörssessioner",
+      "scope": "Endast valda sessioner i Bulwarks kontrollpanel avslutas. Sessioner på e-postservern och hos identitetsleverantören förblir öppna.",
+      "retry": "Uppdatera för att se öppna sessioner.",
+      "ended": "Utloggad",
+      "current": "Den här sessionen",
+      "active": "Senast aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Användare",
@@ -8795,7 +8866,8 @@
           "push-relays": "Pushreläer",
           "recipient-directory": "Mottagarkatalog",
           "sidebar-apps": "Standardappar i sidofältet",
-          "restrictions": "Låsta inställningar"
+          "restrictions": "Låsta inställningar",
+          "simulation": "Policysimulering"
         },
         "organisation": {
           "scopes": "Domäner och grupper",
@@ -8834,6 +8906,7 @@
         },
         "org-calendars": {
           "company-calendars": "Företagskalendrar",
+          "resources": "Rum och resurser",
           "free-busy": "Delning av ledig/upptagen",
           "out-of-office": "Frånvaro"
         },

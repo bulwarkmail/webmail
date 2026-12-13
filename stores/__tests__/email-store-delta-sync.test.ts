@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
-import type { Email, Mailbox, CollectionChanges, StateChange } from '@/lib/jmap/types';
+import type { Email, Mailbox, CollectionChanges } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * A push (StateChange) for the plain folder list is resolved with
@@ -77,11 +79,11 @@ function makeClient(overrides: Partial<ClientMocks> = {}): IJMAPClient & ClientM
     getTagCounts: vi.fn(async () => ({})),
     ...overrides,
   };
-  return {
+  return makeClientDouble({
     ...mocks,
     getAccountId: () => 'acc',
     getThreadEmails: vi.fn(async () => []),
-  } as unknown as IJMAPClient & ClientMocks;
+  }) as unknown as IJMAPClient & ClientMocks;
 }
 
 const push = (changed: StateChange['changed']): StateChange => ({ '@type': 'StateChange', changed });

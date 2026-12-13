@@ -12,9 +12,11 @@ import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { debug } from "@/lib/debug";
 import { refreshRepliedThread } from "@/lib/replied-thread";
-import { formatRejectedRecipients } from "@/lib/jmap/client";
+import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
-import { composerSendOptions } from "@/lib/outgoing/composer-send-options";
+import { sendComposerMessage } from "@/lib/outgoing/send-composer-message";
+import { clientForLogin } from "@/lib/login-client";
+import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 
@@ -67,10 +69,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
     // valid on its own server, and submitting on the active account's session
     // makes the server sign with the wrong DKIM key (#461). The draft was
     // already saved against the same account by the composer.
-    const auth = useAuthStore.getState();
-    const sendClient = sendData.localAccountId
-      ? auth.getClientForAccount(sendData.localAccountId) ?? (sendData.localAccountId === auth.activeAccountId ? client : undefined)
-      : client;
+    const sendClient = clientForLogin(sendData.localAccountId, client);
     // That login has no client: nothing leaves through another login, which
     // would send it as its own user. The composer keeps the message.
     if (!sendClient) {
@@ -82,34 +81,22 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
     // failure has to propagate rather than be logged away (#702).
     let submitted = false;
     try {
-      const result = await sendEmail(
-        sendClient,
-        sendData.to,
-        sendData.subject,
-        sendData.body,
-        sendData.cc,
-        sendData.bcc,
-        sendData.identityId,
-        sendData.fromEmail,
-        sendData.draftId,
-        sendData.fromName,
-        sendData.htmlBody,
-        sendData.attachments,
-        sendData.inReplyTo,
-        sendData.references,
-        sendData.delayedUntil,
-        sendData.envelopeMailFrom,
-        // The composer's whole options, as the mail page passes them: the
-        // tab used to send without priority, read receipt, DSN, REQUIRETLS,
-        // plugin headers and the classification label.
-        composerSendOptions(sendData),
-      );
+      // The composer's whole options, as the mail page passes them: the tab
+      // used to send without priority, read receipt, DSN, REQUIRETLS, plugin
+      // headers and the classification label.
+      const result = await sendComposerMessage(sendEmail, sendClient, sendData);
       submitted = true;
+      if (result.filingError) {
+        // The mail went out, but filing it to Sent or removing the old draft
+        // was refused: a stale draft row is no failed send to send again (#592).
+        toast.warning(t('email_composer.send_filing_warning'));
+      }
       if (result.rejectedRecipients?.length) {
-        // As in the inline composer: nothing else would say who never gets it.
-        toast.warning(t('email_composer.recipients_partly_refused', {
-          recipients: formatRejectedRecipients(result.rejectedRecipients),
-        }));
+        // As in the inline composer: nothing else would say who never gets it (#1123).
+        toast.warning(t('email_composer.send_some_recipients_rejected'), {
+          message: formatRejectedRecipients(result.rejectedRecipients),
+          duration: 15000,
+        });
       }
       announceSent(result, sendData);
 
@@ -173,21 +160,8 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
 
   const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
     if (!client) return;
-    // Same routing as the inline composer's discard: the login the draft was
-    // saved with, and the account it lives in (see ComposerDraftData), never
-    // another login once that one is gone.
-    const draftClient = draft?.localAccountId
-      ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-      : client;
-    if (!draftClient) {
-      toast.error(t('email_composer.discard_signed_out'));
-      return;
-    }
-    try {
-      await draftClient.deleteEmail(draftId, draft?.accountId);
-    } catch (error) {
-      console.error('Failed to discard draft:', error);
-    }
+    // As the mail page's discard: through the login the draft was saved with.
+    await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
   }, [client, t]);
 
   const handleSaveState = useCallback((state: ComposerDraftData) => {

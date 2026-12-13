@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccountStore } from "@/stores/account-store";
+import { accountDisplayLabel } from "@/lib/account-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import type { Identity } from "@/lib/jmap/types";
@@ -154,14 +155,14 @@ export function useProMultiAccountIdentities(): {
     const out: AccountIdentityGroup[] = [];
     if (activeAccountId) {
       const active = accounts.find((a) => a.id === activeAccountId);
-      const label = active?.label || active?.email || active?.username || activeAccountId;
+      const label = (active && accountDisplayLabel(active)) || activeAccountId;
       out.push(group(activeAccountId, activeIdentities, label));
     }
     for (const account of accounts) {
       if (!account.isConnected || account.id === activeAccountId) continue;
       const list = remoteIdentities[account.id];
       if (!list || list.length === 0) continue;
-      const label = account.label || account.email || account.username;
+      const label = accountDisplayLabel(account);
       out.push(group(account.id, list, label));
     }
     return out;

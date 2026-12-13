@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { exportContact, exportContacts, useContactExportBusy } from '../contact-export';
 import { useAuthStore } from '@/stores/auth-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
-import type { BlobBatch } from '@/lib/jmap/client-interface';
+import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { ContactCard } from '@/lib/jmap/types';
 
 const card = (id: string, media: ContactCard['media']): ContactCard => ({
@@ -122,6 +122,17 @@ describe('vCard export of contact photos', () => {
     expect(getBlobsAsBase64).toHaveBeenCalledTimes(1);
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(await exported!.text()).toContain('FN:Contact 1');
+  });
+
+  it('keeps the file URL until the browser has taken the download', async () => {
+    // Firefox starts the download from a task the click queues and loses it
+    // when the URL is revoked in the click's own task.
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; rv:130.0) Gecko/20100101 Firefox/130.0');
+    expect(await exportContact(card('1', undefined))).toBe(true);
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:vcf');
   });
 });
 

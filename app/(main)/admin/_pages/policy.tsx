@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
+import { putPolicy } from './put-policy';
 import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
@@ -26,6 +27,8 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { InheritLine, LockedSettingsSection, PolicyDefaultsSection, ScopePicker, useScopeId } from '@/components/admin/policy/user-settings-policy';
+import { PolicySimulator } from '@/components/admin/policy/policy-simulator';
+import { PolicyHistory } from '@/components/admin/policy/policy-history';
 import { EVERYONE_SCOPE, featureAt, sidebarAppsAt, withFeatureAt, withSidebarAppsAt } from '@/lib/admin/policy-settings';
 import { GLOBAL_ONLY_FEATURES } from '@/lib/admin/policy-scopes';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -62,6 +65,9 @@ const FEATURE_GATE_LABELS: Partial<Record<keyof FeatureGates, { label: string; d
   structuredMailEnabled: { label: 'Booking and parcel cards', description: 'Show a card above booking, shipping and order mails that carry schema.org markup (flights, trains, buses, hotels, rental cars, events, restaurants, parcels, orders), with copy buttons, links and "Add to calendar". Cards appear only for mail whose sender passed SPF or DKIM for the From domain, and nothing is added to a calendar without a click. Everything is read in the browser; no request goes to airlines or carriers. Turn this off if mail content should not be turned into calendar entries, or if you don\'t trust the Authentication-Results your mail server writes.' },
 };
 
+const FEATURE_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(FEATURE_GATE_LABELS).map(([key, meta]) => [key, meta!.label]),
+);
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
@@ -230,27 +236,18 @@ export function PolicyPage() {
     setMessage(null);
 
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-
-      if (res.ok) {
-        policyETag.current = res.headers.get('ETag');
-        // The server sanitises; continue from what it stored.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) {
-          setPolicy(stored);
-          setSavedPolicy(stored);
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        if (result.stored) {
+          setPolicy(result.stored);
+          setSavedPolicy(result.stored);
         } else {
           setSavedPolicy(policy);
         }
         setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
         setDirty(false);
       } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Could not save the policy' });
+        setMessage({ type: 'error', text: result.error || 'Could not save the policy' });
       }
     } catch {
       setMessage({ type: 'error', text: 'Could not save the policy' });
@@ -634,6 +631,15 @@ export function PolicyPage() {
           <LockedSettingsSection policy={policy} onChange={changePolicy} />
 
           <PolicyDefaultsSection policy={policy} onChange={changePolicy} />
+
+          <SettingsSection
+            id="simulation"
+            title={nav.section('policy', 'simulation')}
+            description="What a user, the users of a domain or the members of groups get, which entry sets each value, and what your unsaved changes would change for them. Nothing is saved here."
+          >
+            <PolicyHistory current={savedPolicy} dirty={dirty} onRestore={snapshot => changePolicy(() => snapshot)} />
+            <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={FEATURE_NAMES} />
+          </SettingsSection>
         </div>
       )}
 

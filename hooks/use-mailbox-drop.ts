@@ -3,7 +3,10 @@
 import { useCallback, useState, DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Mailbox, Email } from "@/lib/jmap/types";
-import { useEmailStore, isAggregateListView, mailboxesInView, restoreBatchesFor, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { isAggregateListView, mailboxesInView } from "@/stores/email/routing";
+import { restoreBatchesFor } from "@/stores/email/restore-points";
+import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useShallow } from "zustand/react/shallow";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";

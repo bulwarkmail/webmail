@@ -3,6 +3,9 @@
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Users, UsersGroup, Building2, User, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
+import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
+import { usePersistedState } from "@/hooks/use-persisted-state";
+import { accountDisplayLabel } from "@/lib/account-utils";
 import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
@@ -53,46 +56,7 @@ interface ContactsSidebarProps {
   multiAccountMode?: boolean;
 }
 
-type AddressBookAccountSplit = {
-  owned: AddressBook[];
-  sharedGroups: { label: string; books: AddressBook[] }[];
-};
-
-function splitAccountBooks(list: AddressBook[]): AddressBookAccountSplit {
-  const owned: AddressBook[] = [];
-  const sharedBuckets = new Map<string, { label: string; books: AddressBook[] }>();
-  for (const book of list) {
-    if (book.isShared) {
-      const key = book.accountId || book.accountName || book.id;
-      const bucket = sharedBuckets.get(key);
-      if (bucket) {
-        bucket.books.push(book);
-      } else {
-        sharedBuckets.set(key, { label: book.accountName || key, books: [book] });
-      }
-    } else {
-      owned.push(book);
-    }
-  }
-  return { owned, sharedGroups: Array.from(sharedBuckets.values()) };
-}
-
 const COLLAPSED_KEY = "contacts-sidebar-collapsed";
-
-function loadCollapsed(): Record<string, boolean> {
-  try {
-    const v = localStorage.getItem(COLLAPSED_KEY);
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveCollapsed(state: Record<string, boolean>) {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(state));
-  } catch { /* ignore */ }
-}
 
 /**
  * The app's own "Trusted Senders" book: the senders whose images load, kept
@@ -145,16 +109,12 @@ export function ContactsSidebar({
     menuLabel: t("row_actions", { name: shownName.addressBook(book) }),
   } : {};
 
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const newMenu = useContextMenu<null>();
 
   const toggleSection = useCallback((key: string) => {
-    setCollapsed(prev => {
-      const next = { ...prev, [key]: !prev[key] };
-      saveCollapsed(next);
-      return next;
-    });
-  }, []);
+    setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
+  }, [setCollapsed]);
 
   const sortedGroups = useMemo(() => {
     return [...groups].sort((a, b) =>
@@ -200,13 +160,13 @@ export function ContactsSidebar({
       list.push(book);
       byAccount.set(key, list);
     }
-    const ordered: { key: string; label: string; split: AddressBookAccountSplit }[] = [];
+    const ordered: { key: string; label: string; split: OwnedAndShared<AddressBook> }[] = [];
     if (activeLocalAccountId && byAccount.has(activeLocalAccountId)) {
       const acct = localAccounts.find(a => a.id === activeLocalAccountId);
       ordered.push({
         key: activeLocalAccountId,
-        label: acct?.label || acct?.email || acct?.username || activeLocalAccountId,
-        split: splitAccountBooks(byAccount.get(activeLocalAccountId)!),
+        label: (acct && accountDisplayLabel(acct)) || activeLocalAccountId,
+        split: splitOwnedAndShared(byAccount.get(activeLocalAccountId)!),
       });
       byAccount.delete(activeLocalAccountId);
     }
@@ -214,8 +174,8 @@ export function ContactsSidebar({
       if (!byAccount.has(acct.id)) continue;
       ordered.push({
         key: acct.id,
-        label: acct.label || acct.email || acct.username,
-        split: splitAccountBooks(byAccount.get(acct.id)!),
+        label: accountDisplayLabel(acct),
+        split: splitOwnedAndShared(byAccount.get(acct.id)!),
       });
       byAccount.delete(acct.id);
     }
@@ -223,7 +183,7 @@ export function ContactsSidebar({
       const fallback = key === '__other__'
         ? t('address_books.title')
         : list[0]?.accountName || key;
-      ordered.push({ key, label: fallback, split: splitAccountBooks(list) });
+      ordered.push({ key, label: fallback, split: splitOwnedAndShared(list) });
     }
     return ordered;
   }, [multiAccountMode, addressBooks, localAccounts, activeLocalAccountId, t]);
@@ -400,7 +360,7 @@ export function ContactsSidebar({
                           <Share className="w-3 h-3" />
                           {sg.label}
                         </div>
-                        {sg.books.map((book) => (
+                        {sg.items.map((book) => (
                           <AddressBookItem
                             key={book.id}
                             book={book}

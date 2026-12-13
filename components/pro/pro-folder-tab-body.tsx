@@ -12,7 +12,12 @@ import { EmailViewer } from "@/components/email/email-viewer";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
 import { RetentionNotice } from "@/components/email/retention-notice";
 import { useAuthStore } from "@/stores/auth-store";
-import { bulkDeleteIsPermanent, captureListedMove, emailRestorePoint, ensureArchiveMailbox, findArchiveMailbox, findTrashMailbox, TrashMailboxNotFoundError, useEmailStore, type EmailRestoreBatch } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { bulkDeleteIsPermanent, findTrashMailbox, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { captureListedMove } from "@/stores/email/moves";
+import { emailRestorePoint } from "@/stores/email/restore-points";
+import { ensureArchiveMailbox, findArchiveMailbox } from "@/stores/email/archive";
+import { type EmailRestoreBatch } from "@/stores/email/types";
 import { getMessageListOrderFor, useSettingsStore } from "@/stores/settings-store";
 import { useProTabStore, type ProFolderTabData } from "@/stores/pro-tab-store";
 import { useTabLogin } from "@/components/pro/pro-tab-login";
@@ -446,10 +451,12 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
       offerUndo(t('mail_list_extra.archived'), restore);
     } catch (error) {
       console.error('Archive failed:', error);
+      // The row stays where it is; say why nothing happened.
+      if (isCurrent()) toast.error(tNotifications('error_archiving'));
     } finally {
       rowReads.archiving.delete(email.id);
     }
-  }, [client, clientLogin, mailbox, folderMailboxes, jmapAccountId, rowReads, loginFolders, loginHoldsClient, refreshLoginFolders, confirm, tRemove, t, isFiling, offerUndo, restorePoint]);
+  }, [client, clientLogin, mailbox, folderMailboxes, jmapAccountId, rowReads, loginFolders, loginHoldsClient, refreshLoginFolders, confirm, tRemove, tNotifications, t, isFiling, offerUndo, restorePoint]);
 
   // Only this login's folders in the message's owning JMAP account. The
   // reader's default mailbox list belongs to Mail, not necessarily this tab.
@@ -496,10 +503,11 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
       offerUndo(t('notifications.email_moved'), restore);
     } catch (error) {
       console.error('Move failed:', error);
+      if (isCurrent()) toast.error(tNotifications('move_failed'));
     } finally {
       rowReads.moving.delete(email.id);
     }
-  }, [client, clientLogin, mailbox, moveMailboxes, jmapAccountId, rowReads, loginFolders, loginHoldsClient, t, isFiling, offerUndo, restorePoint]);
+  }, [client, clientLogin, mailbox, moveMailboxes, jmapAccountId, rowReads, loginFolders, loginHoldsClient, tNotifications, t, isFiling, offerUndo, restorePoint]);
 
   // In Archive the filing action brings the message back to the Inbox
   // (mail-p3-4), from the keyboard and the Message menu too.

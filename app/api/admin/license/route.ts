@@ -29,6 +29,7 @@ import {
 import { MAX_LICENSE_LENGTH } from '@/lib/license/key';
 import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
 import type { LicenseAdminStatus } from '@/lib/license/types';
+import { readJsonBody } from '@/lib/api/json-body';
 
 // The licence page of the admin panel. A licence is a support subscription:
 // nothing here switches a feature on or off. The licence text never leaves
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
     if ('error' in auth) return auth.error;
     const ip = getClientIP(request);
 
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
     if (!body || typeof body !== 'object' || typeof body.action !== 'string') {
       return fail('action required', 400);
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { isAppLockedNow } from "@/lib/app-lock/state";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -25,6 +26,8 @@ import { collectOrganizationNames } from "@/lib/contacts/organization-names";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
 import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
+import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
+import { profileKey } from "@/lib/contacts/employee-directory";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { exportContacts, useContactExportBusy } from "@/components/contacts/contact-export";
 import { ContactSelectionView, contactAsPerson, selectionRecipients } from "@/components/contacts/contact-selection-view";
@@ -41,7 +44,8 @@ import { inlineContactMedia, type ContactSaveOptions } from "@/lib/contact-media
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { formatRecipient, formatRecipientEntry, type Recipient } from "@/lib/email-composer-utils";
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from "@/stores/email-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
@@ -127,9 +131,8 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   useDocumentTitle(tSidebar("contacts"));
   useDesktopWindowName(tSidebar("contacts"), { withAccount: true });
   const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
-  const { client, isAuthenticated, logout, checkAuth, isLoading: authLoading } = useAuthStore();
+  const { client, isAuthenticated, logout } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
   const { quota, isPushConnected } = useEmailStore();
   const {
     contacts,
@@ -207,6 +210,9 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   }, [hasDirectorySelection]);
   const [openDirectoryKey, setOpenDirectoryKey] = useState<string | null>(null);
   const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
+  const [department, setDepartment] = useState("");
+  const selectedPrincipal = directoryPrincipals.find(e => directoryKey(e) === openDirectoryKey);
+  const profiles = useDirectoryProfiles(selectedPrincipal ? directoryPrincipals : null);
   const directoryStatus = useContactStore((s) => s.directoryStatus);
   const showContactsDirectory = useSettingsStore((s) => s.showContactsDirectory);
   // Hidden when the user turned it off, and when the server refuses to list
@@ -308,39 +314,12 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
   };
 
   // Panel resize state - sidebar (categories)
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem("contacts-sidebar-width"); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isSidebarResizing, setIsSidebarResizing] = useState(false);
-  const sidebarDragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth("contacts-sidebar-width", { initial: 256, min: 180, max: 400 });
 
   // Panel resize state - contact list
-  const [listWidth, setListWidth] = useState(() => {
-    try { const v = localStorage.getItem("contacts-list-width"); return v ? Number(v) : 384; } catch { return 384; }
-  });
-  const [isListResizing, setIsListResizing] = useState(false);
-  const listDragStartWidth = useRef(384);
+  const listPane = usePaneWidth("contacts-list-width", { initial: 384, min: 220, max: 500 });
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
-
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading]);
+  useAuthGate();
 
   // Pro shell only: aggregate contacts and address books from every
   // connected account so the sidebar lists them all. The hook is a no-op
@@ -1178,7 +1157,15 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
       }
       return (
         <DirectoryEntryDetail
-          entry={directoryPrincipals.find((e) => directoryKey(e) === openDirectoryKey) ?? null}
+          entry={selectedPrincipal ?? null}
+          profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
+            ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
+          onBrowseDepartment={key => {
+            setDepartment(key);
+            setDirectorySelection(new Set());
+            setOpenDirectoryKey(null);
+            setView("list");
+          }}
           onPrint={printOff ? undefined : (entry) => { void requestPrint({ kind: "directory-entry", entry }); }}
           onCompose={(entry) => handleComposeDirectory([entry])}
           onAddToContacts={guard(handleAddDirectoryEntryToContacts)}
@@ -1529,24 +1516,15 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 data-pane="sidebar"
                 className={cn(
                   "border-e border-border flex flex-col flex-shrink-0 bg-background",
-                  !isSidebarResizing && "transition-[width] duration-300",
+                  !sidebarPane.isResizing && "transition-[width] duration-300",
                 )}
-                style={{ width: `${sidebarWidth}px` }}
+                style={{ width: `${sidebarPane.width}px` }}
               >
                 {contactsSidebar}
               </div>
               <ResizeHandle
                 pane="sidebar"
-                value={sidebarWidth}
-                min={180}
-                max={400}
-                onResizeStart={() => { sidebarDragStartWidth.current = sidebarWidth; setIsSidebarResizing(true); }}
-                onResize={(delta) => setSidebarWidth(Math.max(180, Math.min(400, sidebarDragStartWidth.current + delta)))}
-                onResizeEnd={() => {
-                  setIsSidebarResizing(false);
-                  localStorage.setItem("contacts-sidebar-width", String(sidebarWidth));
-                }}
-                onDoubleClick={() => { setSidebarWidth(256); localStorage.setItem("contacts-sidebar-width", "256"); }}
+                {...sidebarPane.handleProps}
               />
             </>
           )}
@@ -1565,13 +1543,15 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
                 className={cn(
                   "relative border-e border-border bg-background flex flex-col flex-shrink-0",
                   isMobile ? "w-full" : "",
-                  !isListResizing && !isMobile && "transition-[width] duration-300"
+                  !listPane.isResizing && !isMobile && "transition-[width] duration-300"
                 )}
-                style={!isMobile ? { width: `${listWidth}px` } : undefined}
+                style={!isMobile ? { width: `${listPane.width}px` } : undefined}
               >
                 {activeCategory === "directory" ? (
                   <>
                     <DirectoryBrowser
+                      department={department}
+                      onDepartmentChange={setDepartment}
                       client={client}
                       selected={directorySelection}
                       onSelectedChange={setDirectorySelection}
@@ -1676,16 +1656,7 @@ function ContactsAppContent({ linkSegments: routeSegments }: ContactsAppProps = 
               {!isMobile && (
                 <ResizeHandle
                   pane="contactList"
-                  value={listWidth}
-                  min={220}
-                  max={500}
-                  onResizeStart={() => { listDragStartWidth.current = listWidth; setIsListResizing(true); }}
-                  onResize={(delta) => setListWidth(Math.max(220, Math.min(500, listDragStartWidth.current + delta)))}
-                  onResizeEnd={() => {
-                    setIsListResizing(false);
-                    localStorage.setItem("contacts-list-width", String(listWidth));
-                  }}
-                  onDoubleClick={() => { setListWidth(384); localStorage.setItem("contacts-list-width", "384"); }}
+                  {...listPane.handleProps}
                 />
               )}
             </>

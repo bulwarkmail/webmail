@@ -10,6 +10,7 @@ import {
   Server, RotateCcw, Power, FolderPlus, FolderOpen, ListCheck, LayoutBottombar, PanelRightClose, ChevronLeft, Users, AppWindow, HelpCircle, PenSquare, FilePen, Columns1, Columns3, LayoutGrid, LayoutList, CalendarDot, ArrowUpCircle, X, Folder,
 } from "@/components/icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { MENU_BAR_ATTRIBUTE, cachedMenuBarPinned, menuKeyText, rememberMenuBarPinned } from "@/lib/desktop/menu-bar";
 import type { DesktopMenuBarEntry, DesktopMenuBarItem, DesktopMenuBarMenu } from "@/lib/desktop/types";
@@ -250,15 +251,7 @@ export function WindowMenuBar() {
   });
 
   // A click anywhere else puts it all away.
-  useEffect(() => {
-    if (!active && open === null) return;
-    const onDown = (event: PointerEvent) => {
-      if (barRef.current?.contains(event.target as Node)) return;
-      deactivate();
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [active, open, deactivate]);
+  useOutsidePress(active || open !== null, [barRef], deactivate, { event: "pointerdown", capture: true });
 
   const openMenu = useCallback((index: number, focus: "line" | "panel") => {
     if (!drawsMenus) {

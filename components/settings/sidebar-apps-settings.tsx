@@ -1,7 +1,8 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
-import { useState, useCallback, useRef } from "react";
+import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
+import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical, Lock } from "@/components/icons";
 import { iconForName } from "@/components/icons";
@@ -231,8 +232,6 @@ export function SidebarAppsSettings() {
   const [editingApp, setEditingApp] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const draggedIndexRef = useRef<number | null>(null);
 
   const handleAdd = useCallback((data: SidebarAppFormData) => {
     const id = `app-${generateUUID()}`;
@@ -256,39 +255,9 @@ export function SidebarAppsSettings() {
     removeSidebarApp(app.id);
   }, [confirmDialog, tApps, removeSidebarApp]);
 
-  const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
-    draggedIndexRef.current = index;
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(index));
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    setDragOverIndex(index);
-  }, []);
-
-  // Dragging and the Move up / Move down buttons both end here.
-  const moveApp = useCallback((fromIndex: number, dropIndex: number) => {
-    if (fromIndex === dropIndex || dropIndex < 0 || dropIndex >= sidebarApps.length) return;
-    const newApps = [...sidebarApps];
-    const [moved] = newApps.splice(fromIndex, 1);
-    newApps.splice(dropIndex, 0, moved);
-    reorderSidebarApps(newApps);
-  }, [sidebarApps, reorderSidebarApps]);
-
-  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    setDragOverIndex(null);
-    const fromIndex = draggedIndexRef.current;
-    if (fromIndex === null) return;
-    moveApp(fromIndex, dropIndex);
-  }, [moveApp]);
-
-  const handleDragEnd = useCallback(() => {
-    draggedIndexRef.current = null;
-    setDragOverIndex(null);
-  }, []);
+  const reorder = useListReorder(sidebarApps.length, useCallback((from: number, to: number) => {
+    reorderSidebarApps(moveItem(sidebarApps, from, to));
+  }, [sidebarApps, reorderSidebarApps]));
 
   return (
     <>
@@ -314,14 +283,10 @@ export function SidebarAppsSettings() {
             return (
               <div
                 key={app.id}
-                draggable
-                onDragStart={(e) => handleDragStart(e, index)}
-                onDragOver={(e) => handleDragOver(e, index)}
-                onDrop={(e) => handleDrop(e, index)}
-                onDragEnd={handleDragEnd}
+                {...reorder.rowProps(index)}
                 className={cn(
                   "flex items-center gap-3 px-2 py-2 min-h-14 rounded-md transition-colors",
-                  dragOverIndex === index ? "bg-primary/10" : "hover:bg-muted/50"
+                  reorder.dragOverIndex === index ? "bg-primary/10" : "hover:bg-muted/50"
                 )}
               >
                 <div className="cursor-grab active:cursor-grabbing text-muted-foreground/50 hover:text-muted-foreground flex-shrink-0">
@@ -335,7 +300,7 @@ export function SidebarAppsSettings() {
                 <span className="text-xs text-muted-foreground whitespace-nowrap">
                   {app.openMode === "inline" ? tApps("open_inline") : tApps("open_new_tab")}
                 </span>
-                <MoveButtons index={index} count={sidebarApps.length} name={app.name} onMove={moveApp} />
+                <MoveButtons index={index} count={sidebarApps.length} name={app.name} onMove={reorder.move} />
                 <IconButton label={tApps("edit_app")} onClick={() => setEditingApp(app.id)} className="text-muted-foreground">
                   <Pencil />
                 </IconButton>

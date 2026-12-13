@@ -2,8 +2,12 @@ import type { ShareChange, ShareChangeResult, ShareTarget } from "./share-batch"
 import type { ShareKind } from "./share-rights";
 import type { DownloadKind } from "@/lib/download-guard";
 import type { ArchiveListResult, ArchiveQueryPage, RestoreResult } from "@/lib/recovery/archived-items";
-import type { Attachment, Email, Mailbox, MailboxRights, StateChange, AccountStates, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CreateCalendarOptions, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, PushSubscription, EmailPushConfig, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
-import type { SieveScript, SieveCapabilities } from "./sieve-types";
+import type { Attachment, Email, Mailbox, MailboxRights, CollectionChanges, ShareNotification, BusyPeriod, CalendarParticipantIdentity, CalendarEventNotification, Thread, Identity, EmailAddress, ContactCard, AddressBook, AddressBookRights, VacationResponse, Calendar, CreateCalendarOptions, CalendarRights, CalendarEvent, CalendarEventFilter, CalendarTask, FileNode, FileNodeRights, Principal, PrincipalAvailability, PrincipalListing, ScheduledEmail, SendEmailResult, SharedAccount } from "./types";
+import type { StateChange, AccountStates } from "./core/protocol";
+import type { PushSubscription, EmailPushConfig } from "./core/push-subscriptions";
+import type { JmapMethodCall, JmapResponse } from "./core/protocol";
+import type { BlobBatch } from "./core/blobs";
+import type { SieveScript, SieveCapabilities } from "./core/sieve";
 import type { FileNameRules } from "@/lib/file-name-rules";
 import type { SortLevel } from "@/lib/message-list-order";
 import type { AccountInfo } from "./types";
@@ -55,14 +59,6 @@ export interface UploadedEmailImport {
 }
 
 export type UploadedEmailImportResult = { id: string } | { error: string; type?: string };
-
-/** What `getBlobsAsBase64` brought back. */
-export interface BlobBatch {
-  /** Contents as base64 by blobId, for every blob the server returned. */
-  data: Map<string, string>;
-  /** Blobs left unfetched because a request failed; they can still be downloaded one by one. */
-  failed: string[];
-}
 
 /**
  * Interface defining the public JMAP client contract.
@@ -117,6 +113,17 @@ export interface SearchEmailsResult {
   snippets?: Promise<SearchSnippetResult[] | undefined>;
 }
 
+/** What stands behind a client (IJMAPClient.getClientKind). */
+export type ClientKind = 'server' | 'demo';
+
+/**
+ * What a client may not offer (IJMAPClient.hasClientFeature):
+ * - emailChanges: Email/changes deltas (getEmailChanges);
+ * - listAttachments: attachment chips for list rows (getEmailAttachments);
+ * - parseEmailBlob: opening a message from a file (parseEmailBlob).
+ */
+export type ClientFeature = 'emailChanges' | 'listAttachments' | 'parseEmailBlob';
+
 export interface IJMAPClient {
   // ── Connection lifecycle ──────────────────────────────────────
   connect(): Promise<void>;
@@ -133,32 +140,55 @@ export interface IJMAPClient {
   updateBasicAuth(newPassword: string): void;
   getAccountId(): string;
   getUsername(): string;
+  /**
+   * What stands behind the client: a JMAP server, or the demo's data in this
+   * page (no session to keep, nothing to send to a network).
+   */
+  getClientKind(): ClientKind;
+  /** Whether the client offers `feature`; without it the member answers as if there were nothing. */
+  hasClientFeature(feature: ClientFeature): boolean;
+  /** The password of a plain Basic session, or null (bearer, or a password that expires). */
+  getBasicPassword(): string | null;
+  /** Started from the session kept with the offline data, answering from this device only (#523). */
+  isOfflineOnly(): boolean;
+  /** The session resource, for offline mode to keep; null without one. */
+  getSessionSnapshot(): unknown;
+  /** A request only the server may answer (the outbox, which must see outages as outages). */
+  requestNetworkOnly(methodCalls: JmapMethodCall[], using?: string[]): Promise<JmapResponse>;
+  /** The account that holds the submissions of mail in `accountId`. */
+  submissionAccountFor(accountId?: string): string;
+  /** Whether the server reads keyword sort the other way; null until probed. */
+  keywordSortInverted(accountId?: string): boolean | null;
+  /** The login the server confirmed in the session (Session.username), if it named one. */
+  getSessionUsername(): string | undefined;
+  /** Whether the server expands recurrences with synthetic occurrence ids (probed once). */
+  supportsSyntheticCalendarIds(): Promise<boolean>;
 
   // ── Capabilities ──────────────────────────────────────────────
   getCapabilities(): Record<string, unknown>;
+  /** Whether the session advertises `capability`. */
+  hasCapability(capability: string): boolean;
   /** Account-scoped session capability data; primary account by default. */
-  getAccountCapability?(capability: string, accountId?: string): unknown;
+  getAccountCapability(capability: string, accountId?: string): unknown;
   hasAccountCapability(capability: string, accountId?: string): boolean;
   /** How the session describes an account; null when it doesn't list the id. */
   getAccountInfo(accountId: string): AccountInfo | null;
   /** Whether sender and subject sorted lists of the account keep the server's order (Stalwart 1.0). */
-  keepsServerTextOrder?(accountId?: string): boolean;
-  /** The value of an account capability (primary account by default). */
-  getAccountCapability?(capability: string, accountId?: string): unknown;
+  keepsServerTextOrder(accountId?: string): boolean;
   /** FileNode naming rules the server publishes (Stalwart 0.16.6+), if any. */
-  getFileNameRules?(accountId?: string): FileNameRules | null;
+  getFileNameRules(accountId?: string): FileNameRules | null;
   /** How deep a FileNode may sit (Stalwart 1.0: 64), or null for no limit. */
-  getMaxFileNodeDepth?(accountId?: string): number | null;
+  getMaxFileNodeDepth(accountId?: string): number | null;
   getMaxSizeUpload(): number;
   /** RFC 8621 maxSizeAttachmentsPerEmail of the mail account (0 = unknown). */
-  getMaxSizeAttachmentsPerEmail?(): number;
+  getMaxSizeAttachmentsPerEmail(): number;
   /** Calendars capability maxParticipantsPerEvent of the account (null = not advertised). */
-  getMaxParticipantsPerEvent?(accountId?: string): number | null;
+  getMaxParticipantsPerEvent(accountId?: string): number | null;
   getMaxCallsInRequest(): number;
   getMaxObjectsInGet(): number;
   getMaxObjectsInSet(): number;
   /** RFC 8620 maxConcurrentRequests: API calls and downloads the server runs at once for the user. */
-  getMaxConcurrentRequests?(): number;
+  getMaxConcurrentRequests(): number;
   getMaxDelayedSend(accountId?: string): number;
   hasDelayedSend(accountId?: string): boolean;
   getEventSourceUrl(): string | null;
@@ -167,8 +197,8 @@ export interface IJMAPClient {
   supportsVacationResponse(): boolean;
   /** Whether the user may use a capability's methods with an account (its accountCapabilities). */
   accountSupports(accountId: string, capability: string): boolean;
-  supportsContacts(): boolean;
-  supportsCalendars(): boolean;
+  supportsContacts(accountId?: string): boolean;
+  supportsCalendars(accountId?: string): boolean;
   supportsSieve(): boolean;
   supportsFiles(accountId?: string): boolean;
 
@@ -184,13 +214,13 @@ export interface IJMAPClient {
    * `refusedForMs` since it first did with no good answer in between. Not called
    * for an outage, a proxy's page or a token renewal that failed.
    */
-  onCredentialsRefused?(callback: (refusedForMs: number) => void): void;
+  onCredentialsRefused(callback: (refusedForMs: number) => void): void;
   /**
    * The mail server answered 403 for the session or the API itself, as Stalwart
    * does for an account deleted while signed in. The client sends nothing more.
    */
-  onAccessRefused?(callback: () => void): void;
-  isAccessRefused?(): boolean;
+  onAccessRefused(callback: () => void): void;
+  isAccessRefused(): boolean;
   isRateLimited(): boolean;
   getRateLimitRemainingMs(): number;
   onStateChange(callback: (change: StateChange) => void): void;
@@ -238,28 +268,28 @@ export interface IJMAPClient {
    * (default: the primary account), for queries without a folder. Known once
    * the account's folders were fetched.
    */
-  hiddenMailboxIds?(accountId?: string): string[];
+  hiddenMailboxIds(accountId?: string): string[];
 
   // ── Team notes (lib/team-mailboxes); never answered from the device ──
-  queryTeamNotes?(accountId: string, filter: Record<string, unknown>, options: { limit: number; position?: number; properties: readonly string[] }): Promise<{ ids: string[]; list: Array<Record<string, unknown>>; total?: number; state?: string }>;
-  getTeamNotes?(accountId: string, ids: readonly string[], properties: readonly string[], options?: { text?: boolean }): Promise<{ list: Array<Record<string, unknown>>; state?: string; notFound: string[] }>;
-  createTeamNote?(accountId: string, email: Record<string, unknown>): Promise<{ id: string; threadId?: string }>;
-  destroyTeamNote?(accountId: string, id: string): Promise<void>;
-  createTeamNotesFolder?(accountId: string, name: string, shareWith: Record<string, MailboxRights> | null): Promise<string>;
-  setMailboxShareWith?(mailboxId: string, shareWith: Record<string, MailboxRights>, accountId?: string): Promise<void>;
+  queryTeamNotes(accountId: string, filter: Record<string, unknown>, options: { limit: number; position?: number; properties: readonly string[] }): Promise<{ ids: string[]; list: Array<Record<string, unknown>>; total?: number; state?: string }>;
+  getTeamNotes(accountId: string, ids: readonly string[], properties: readonly string[], options?: { text?: boolean }): Promise<{ list: Array<Record<string, unknown>>; state?: string; notFound: string[] }>;
+  createTeamNote(accountId: string, email: Record<string, unknown>): Promise<{ id: string; threadId?: string }>;
+  destroyTeamNote(accountId: string, id: string): Promise<void>;
+  createTeamNotesFolder(accountId: string, name: string, shareWith: Record<string, MailboxRights> | null): Promise<string>;
+  setMailboxShareWith(mailboxId: string, shareWith: Record<string, MailboxRights>, accountId?: string): Promise<void>;
   /**
    * getAllMailboxes plus the Mailbox collection state per account, so the
    * store can resolve a later push with Mailbox/changes (RFC 8620 §5.2)
    * instead of re-fetching every folder tree. Optional: clients without it
    * (demo) always take the full-refresh path.
    */
-  getAllMailboxesWithState?(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }>;
+  getAllMailboxesWithState(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }>;
   /** Mailbox/get restricted to `ids`, mapped like getAllMailboxes (delta patching). */
-  getMailboxesByIds?(ids: string[], accountId?: string): Promise<Mailbox[]>;
+  getMailboxesByIds(ids: string[], accountId?: string): Promise<Mailbox[]>;
   /** Mailbox/changes since `sinceState`; null when the server cannot compute the delta. */
-  getMailboxChanges?(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
+  getMailboxChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
   /** Email/changes since `sinceState`; null when the server cannot compute the delta. */
-  getEmailChanges?(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
+  getEmailChanges(sinceState: string, accountId?: string, maxChanges?: number): Promise<CollectionChanges | null>;
   createMailbox(name: string, parentId?: string, accountId?: string, options?: { role?: string }): Promise<Mailbox>;
   updateMailbox(mailboxId: string, changes: { name?: string; parentId?: string | null; role?: string | null; sortOrder?: number; isSubscribed?: boolean }, accountId?: string): Promise<void>;
   // Many folder updates in as few Mailbox/set calls as the server allows.
@@ -270,33 +300,33 @@ export interface IJMAPClient {
   deleteMailbox(mailboxId: string, accountId?: string, options?: { removeEmails?: boolean }): Promise<void>;
   // CalendarEventNotification (draft-ietf-jmap-calendars §7): invitations,
   // updates and cancellations made by other participants. Optional.
-  getCalendarEventNotifications?(): Promise<CalendarEventNotification[]>;
-  destroyCalendarEventNotifications?(ids: string[]): Promise<void>;
+  getCalendarEventNotifications(): Promise<CalendarEventNotification[]>;
+  destroyCalendarEventNotifications(ids: string[]): Promise<void>;
   // ParticipantIdentity (draft-ietf-jmap-calendars §6): the addresses the
   // user organises events as. Optional.
-  getParticipantIdentities?(): Promise<CalendarParticipantIdentity[]>;
-  setDefaultParticipantIdentity?(id: string): Promise<void>;
+  getParticipantIdentities(): Promise<CalendarParticipantIdentity[]>;
+  setDefaultParticipantIdentity(id: string): Promise<void>;
   // Free/busy (Principal/getAvailability, principals:availability). Optional.
-  supportsAvailability?(): boolean;
-  mayGetAvailability?(): Promise<boolean>;
-  getPrincipalAvailability?(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]>;
-  getPrincipalsAvailability?(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>>;
+  supportsAvailability(): boolean;
+  mayGetAvailability(): Promise<boolean>;
+  getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]>;
+  getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>>;
   // ShareNotification (RFC 9670 §3): who shared what with this user. Optional
   // (demo client).
-  supportsShareNotifications?(): boolean;
-  getShareNotifications?(): Promise<ShareNotification[]>;
-  destroyShareNotifications?(ids: string[]): Promise<void>;
+  supportsShareNotifications(): boolean;
+  getShareNotifications(): Promise<ShareNotification[]>;
+  destroyShareNotifications(ids: string[]): Promise<void>;
   // Mailbox sharing (urn:ietf:params:jmap:mail:share). Optional: the demo
   // client has no principals to share with.
-  supportsMailboxSharing?(accountId?: string): boolean;
-  getMailboxShareWith?(mailboxId: string, accountId?: string): Promise<Record<string, MailboxRights> | null>;
-  setMailboxShare?(mailboxId: string, principalId: string, rights: MailboxRights | null, accountId?: string): Promise<void>;
+  supportsMailboxSharing(accountId?: string): boolean;
+  getMailboxShareWith(mailboxId: string, accountId?: string): Promise<Record<string, MailboxRights> | null>;
+  setMailboxShare(mailboxId: string, principalId: string, rights: MailboxRights | null, accountId?: string): Promise<void>;
   // Many items at once, for the Delegates page (lib/jmap/share-batch.ts). Optional (demo client).
-  getShareTargets?(include?: { calendars?: boolean; contacts?: boolean; files?: boolean }): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }>;
+  getShareTargets(include?: { calendars?: boolean; contacts?: boolean; files?: boolean }): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }>;
   /** The server keeps "mark as read" and keywords as one folder right (Stalwart 1.0). */
-  sharesSeenWithKeywords?(accountId?: string): boolean;
-  applyShareChanges?(changes: ShareChange[]): Promise<ShareChangeResult[]>;
-  findPrincipalByEmail?(email: string): Promise<{ principal: Principal | null; status: "ok" | "forbidden" | "error"; directoryQueriesOff?: boolean }>;
+  sharesSeenWithKeywords(accountId?: string): boolean;
+  applyShareChanges(changes: ShareChange[]): Promise<ShareChangeResult[]>;
+  findPrincipalByEmail(email: string): Promise<{ principal: Principal | null; status: "ok" | "forbidden" | "error"; directoryQueriesOff?: boolean }>;
 
   // ── Emails ────────────────────────────────────────────────────
   // `pinnedFirst` sorts emails carrying the $pinned keyword to the top
@@ -313,14 +343,14 @@ export interface IJMAPClient {
    */
   getEmails(mailboxId?: string, accountId?: string, limit?: number, position?: number, hasKeyword?: string, pinnedFirst?: boolean, extraFilter?: Record<string, unknown>, order?: SortLevel[]): Promise<{ emails: Email[]; hasMore: boolean; total: number; state?: string; threadCounts?: Record<string, number>; draftThreads?: Record<string, string> }>;
   /** Draft id -> thread id for the account's drafts (#1798). */
-  getDraftThreads?(accountId?: string): Promise<Record<string, string> | undefined>;
+  getDraftThreads(accountId?: string): Promise<Record<string, string> | undefined>;
   /**
    * Sort properties the account's server advertises for Email/query
    * (`emailQuerySortOptions` in the mail capability, RFC 8621 §1.3), or null
    * when the server does not say. Used to grey out keyword-based ordering
    * criteria the server cannot honour.
    */
-  getEmailQuerySortOptions?(accountId?: string): string[] | null;
+  getEmailQuerySortOptions(accountId?: string): string[] | null;
   getEmailsInMailbox(mailboxId: string): Promise<Email[]>;
   getEmail(emailId: string, accountId?: string): Promise<Email | null>;
   /**
@@ -328,14 +358,14 @@ export interface IJMAPClient {
    * folder: its id is the blobId, and it has no folders or keywords. Null when
    * the blob isn't a message. Throws when the server can't be asked.
    */
-  parseEmailBlob?(blobId: string, accountId?: string): Promise<Email | null>;
+  parseEmailBlob(blobId: string, accountId?: string): Promise<Email | null>;
   getSomeEmails(emailsId: string[], accountId?: string): Promise<Email[]>
   /**
    * Attachment parts per email id for list-row chips, fetched lazily because
    * the server reads each full raw message to answer it (#1089). Optional:
    * clients whose list emails already carry `attachments` need not implement it.
    */
-  getEmailAttachments?(emailIds: string[], accountId?: string): Promise<Map<string, Attachment[]>>;
+  getEmailAttachments(emailIds: string[], accountId?: string): Promise<Map<string, Attachment[]>>;
   /**
    * Total / unread message counts per tag id. `accountId` scopes the count to
    * a group/shared account reached through this client (defaults to the
@@ -499,7 +529,7 @@ export interface IJMAPClient {
    * primary account (#1090). Optional: without it drafts stay in the primary
    * account.
    */
-  resolveSendAccountId?(fromEmail?: string): Promise<string>;
+  resolveSendAccountId(fromEmail?: string): Promise<string>;
 
   sendEmail(
     to: string[],
@@ -529,7 +559,7 @@ export interface IJMAPClient {
     options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; draftAccountId?: string; noSentCopy?: boolean; labelHeaders?: Record<string, string>; keywords?: string[] },
   ): Promise<SendEmailResult>;
   /** Whether the submission account advertises an SMTP extension ("DSN", "REQUIRETLS", …). */
-  supportsSubmissionExtension?(extension: string, accountId?: string): boolean;
+  supportsSubmissionExtension(extension: string, accountId?: string): boolean;
 
   importEmail(
     blobId: string,
@@ -617,13 +647,13 @@ export interface IJMAPClient {
    * Many blobs at once through Blob/get (RFC 9404), for exports; null when
    * the session doesn't advertise the blob capability.
    */
-  getBlobsAsBase64?(blobIds: string[], accountId?: string, options?: { sized?: boolean }): Promise<BlobBatch | null>;
+  getBlobsAsBase64(blobIds: string[], accountId?: string, options?: { sized?: boolean }): Promise<BlobBatch | null>;
   /**
    * One blob for a mail export, outside the client-wide rate limit: a 429
    * throws RateLimitError for the export to wait on, instead of pausing
    * every other request.
    */
-  fetchBlobForTransfer?(blobId: string, accountId: string | undefined, signal?: AbortSignal): Promise<Uint8Array>;
+  fetchBlobForTransfer(blobId: string, accountId: string | undefined, signal?: AbortSignal): Promise<Uint8Array>;
   /** Saves a blob as a download, unless the account's device policy forbids `kind` (default `attachment`). */
   downloadBlob(blobId: string, name?: string, type?: string, accountId?: string, options?: { kind?: DownloadKind }): Promise<void>;
 
@@ -668,15 +698,15 @@ export interface IJMAPClient {
   updateContact(contactId: string, updates: Partial<ContactCard>, targetAccountId?: string): Promise<void>;
   deleteContact(contactId: string, targetAccountId?: string): Promise<void>;
   /** Whether ContactCard/set in the account takes media entries that carry a blobId (Stalwart 1.0). */
-  supportsContactBlobMedia?(accountId?: string): boolean;
+  supportsContactBlobMedia(accountId?: string): boolean;
   /** The account refused a blobId in media: supportsContactBlobMedia answers false from now on. */
-  rejectContactBlobMedia?(accountId?: string): void;
+  rejectContactBlobMedia(accountId?: string): void;
   searchContacts(query: string): Promise<ContactCard[]>;
 
   // ── Calendars ─────────────────────────────────────────────────
   getCalendarsAccountId(): string;
   /** Whether CalendarEvent/set in the account keeps links that carry a blobId, so files can be attached (Stalwart 1.0). */
-  supportsCalendarBlobLinks?(accountId?: string): boolean;
+  supportsCalendarBlobLinks(accountId?: string): boolean;
   getCalendars(): Promise<Calendar[]>;
   getAllCalendars(): Promise<Calendar[]>;
   getAllCalendarsWithFailures(): Promise<{ calendars: Calendar[]; failedAccountIds: string[] }>;
@@ -697,7 +727,7 @@ export interface IJMAPClient {
   ): Promise<void>;
   deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void>;
   /** Whether the last request was answered from this device instead of the server. */
-  answeredFromDevice?(): boolean;
+  answeredFromDevice(): boolean;
   batchDeleteCalendarEvents(eventIds: string[], targetAccountId?: string): Promise<{ destroyed: string[]; notDestroyed: Record<string, { type?: string; description?: string }> }>;
   queryCalendarEvents(filter: CalendarEventFilter, sort?: Array<{ property: string; isAscending: boolean }>, limit?: number, targetAccountId?: string, options?: CalendarQueryOptions): Promise<CalendarEvent[]>;
   queryAllCalendarEvents(filter: CalendarEventFilter, sort?: Array<{ property: string; isAscending: boolean }>, limit?: number, options?: CalendarQueryOptions): Promise<CalendarEvent[]>;
@@ -705,7 +735,7 @@ export interface IJMAPClient {
 
   // ── Calendar Tasks ────────────────────────────────────────────
   getCalendarTasks(calendarIds?: string[], targetAccountId?: string): Promise<CalendarTask[]>;
-  getCalendarTask?(taskId: string, targetAccountId?: string): Promise<CalendarTask | null>;
+  getCalendarTask(taskId: string, targetAccountId?: string): Promise<CalendarTask | null>;
   createCalendarTask(task: Partial<CalendarTask>, targetAccountId?: string): Promise<CalendarTask>;
   /** Resolves to the task's id afterwards; it changes when the task moves to another account. */
   updateCalendarTask(taskId: string, updates: Partial<CalendarTask>, targetAccountId?: string): Promise<string>;
@@ -716,19 +746,19 @@ export interface IJMAPClient {
   /** Errors are logged and yield [] unless `throwOnError` (PrincipalsRequestError). */
   getPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<Principal[]>;
   // The same list with how complete it is. Optional (demo client).
-  listPrincipals?(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<PrincipalListing>;
+  listPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<PrincipalListing>;
   /** Principal type by id ("individual", "group"); null when unknown. Optional (demo client). */
-  getPrincipalTypes?(ids: string[]): Promise<Record<string, string> | null>;
+  getPrincipalTypes(ids: string[]): Promise<Record<string, string> | null>;
   /** The principals behind accounts (who owns a shared calendar); missing ids are left out. Optional (demo client). */
-  getAccountOwners?(ids: string[]): Promise<Record<string, Principal>>;
+  getAccountOwners(ids: string[]): Promise<Record<string, Principal>>;
   // Bulwark data in Inbox metadata (lib/jmap/bulwark-metadata.ts). Optional (demo client).
-  supportsBulwarkMetadata?(accountId?: string): boolean;
-  getBulwarkMetadata?(accountId?: string, options?: { private?: boolean }): Promise<Record<string, unknown> | null>;
-  setBulwarkMetadata?(accountId: string | undefined, key: string, value: unknown, options?: { private?: boolean }): Promise<void>;
-  advertisesBulwarkMetadata?(accountId?: string): boolean;
-  patchBulwarkMetadata?(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }>;
-  advertisesPrivateBulwarkMetadata?(accountId?: string): boolean;
-  updateBulwarkMetadata?(accountId: string | undefined, changes: Array<{ key: string; member?: string; value: unknown }>, options?: { private?: boolean }): Promise<{ newState?: string }>;
+  supportsBulwarkMetadata(accountId?: string): boolean;
+  getBulwarkMetadata(accountId?: string, options?: { private?: boolean }): Promise<Record<string, unknown> | null>;
+  setBulwarkMetadata(accountId: string | undefined, key: string, value: unknown, options?: { private?: boolean }): Promise<void>;
+  advertisesBulwarkMetadata(accountId?: string): boolean;
+  patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }>;
+  advertisesPrivateBulwarkMetadata(accountId?: string): boolean;
+  updateBulwarkMetadata(accountId: string | undefined, changes: Array<{ key: string; member?: string; value: unknown }>, options?: { private?: boolean }): Promise<{ newState?: string }>;
   setCalendarShare(calendarId: string, principalId: string, rights: CalendarRights | null, targetAccountId?: string): Promise<void>;
   setAddressBookShare(addressBookId: string, principalId: string, rights: AddressBookRights | null, targetAccountId?: string): Promise<void>;
   setFileNodeShare(fileNodeId: string, principalId: string, rights: FileNodeRights | null, targetAccountId?: string): Promise<void>;
@@ -787,7 +817,7 @@ export interface IJMAPClient {
    * Email/import of several uploaded messages in one request (the mail
    * import). One result per entry, in order: the new id or the server's error.
    */
-  importUploadedEmails?(entries: UploadedEmailImport[], accountId?: string): Promise<UploadedEmailImportResult[]>;
+  importUploadedEmails(entries: UploadedEmailImport[], accountId?: string): Promise<UploadedEmailImportResult[]>;
   submitEmail(emailId: string, identityId: string): Promise<void>;
   /**
    * Server-side move of one email across accounts reachable through THIS client
@@ -801,13 +831,13 @@ export interface IJMAPClient {
 
   // Recover deleted items: Stalwart Enterprise's archive (lib/recovery/archived-items.ts). Optional (demo client).
   /** Whether the account is on Stalwart at all; says nothing about the license. */
-  advertisesArchivedItems?(accountId?: string): boolean;
+  advertisesArchivedItems(accountId?: string): boolean;
   /** One page of x:ArchivedItem/query (newest first) in a request of its own; throws with the JMAP error type (`forbidden` without a license). */
-  queryArchivedItemIds?(accountId?: string, options?: { position?: number; limit?: number; calculateTotal?: boolean }): Promise<ArchiveQueryPage>;
+  queryArchivedItemIds(accountId?: string, options?: { position?: number; limit?: number; calculateTotal?: boolean }): Promise<ArchiveQueryPage>;
   /** The account's deleted messages inside the days window, in pages, with where "Show older" goes on. Throws like queryArchivedItemIds. */
-  listArchivedEmails?(accountId?: string, options?: { days?: number; startPosition?: number }): Promise<ArchiveListResult>;
+  listArchivedEmails(accountId?: string, options?: { days?: number; startPosition?: number }): Promise<ArchiveListResult>;
   /** Whether at least one deleted message is inside the days window (the Trash link). Throws like queryArchivedItemIds. */
-  hasArchivedEmail?(accountId?: string, options?: { days?: number }): Promise<boolean>;
+  hasArchivedEmail(accountId?: string, options?: { days?: number }): Promise<boolean>;
   /** Asks the server to put these messages back in the Inbox; every id gets a result, nothing throws. */
-  restoreArchivedItems?(ids: string[], accountId?: string): Promise<RestoreResult[]>;
+  restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]>;
 }

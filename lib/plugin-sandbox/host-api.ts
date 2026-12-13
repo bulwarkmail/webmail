@@ -30,7 +30,8 @@ import { isPopoutWindow } from '@/lib/popout/window-role';
 import { claimLegacyPluginStorage, pluginStoragePrefix } from './storage-scope';
 import { isSyncedStorageKey, stampSyncedStorage, stampSyncedStorageRemoved } from './synced-prefs';
 import { useIdentityStore } from '@/stores/identity-store';
-import { resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { keywordPointer } from '../jmap/patch-pointer';
 import { useFilterStore } from '@/stores/filter-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
@@ -46,7 +47,7 @@ import { apiFetch, getPathPrefix, withBasePath } from '../browser-navigation';
 import { createOAuthState, isPluginSignIn } from '../plugin-oauth';
 import { openPluginSignInInApp } from '../desktop/browser-sign-in';
 import { reportUploadProgress } from '../upload-progress';
-import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/client';
+import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/email-list';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
@@ -949,14 +950,15 @@ async function doJmapSendRaw(
   copy.set(view);
   // The classification label goes into the top-level header block, outside
   // what the plugin signed or encrypted (lib/outgoing/classification-raw.ts).
-  const labelled = labelRawSend(copy, identityId, opts?.labelToken);
+  let submitted: (() => void) | undefined;
+  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
   // So do the Reply-To, read receipt and priority of the composer send this
   // completes: the plugin isn't told about them (lib/outgoing/takeover-headers.ts).
   const takeover = composeTakeoverOptions(pluginId, identityId);
   const complete = withTakeoverHeaders(labelled, takeover);
   const submission = takeoverSubmission(takeover);
   const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
-  return useEmailStore.getState().sendRawEmail(
+  const result = await useEmailStore.getState().sendRawEmail(
     client,
     blob,
     identityId,
@@ -966,6 +968,8 @@ async function doJmapSendRaw(
     // delivery notifications and required TLS go to the server with it.
     { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
   );
+  submitted?.();
+  return result;
 }
 
 
@@ -993,7 +997,8 @@ async function doJmapSubmitRaw(
   
   const copy = new Uint8Array(view.byteLength);
   copy.set(view);
-  const labelled = labelRawSend(copy, identityId, opts?.labelToken);
+  let submitted: (() => void) | undefined;
+  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
   const takeover = composeTakeoverOptions(pluginId, identityId);
   const complete = withTakeoverHeaders(labelled, takeover);
   const submission = takeoverSubmission(takeover);
@@ -1002,10 +1007,12 @@ async function doJmapSubmitRaw(
   // Completing the composer's send while offline: kept in the outbox (#523).
   const outbox = completesComposeTakeover(pluginId, identityId) ? getOutboxHooks() : null;
   if (outbox?.shouldQueue(client)) {
-    return outbox.queueRaw(client, blob, { identityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
+    const queued = await outbox.queueRaw(client, blob, { identityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
+    submitted?.();
+    return queued;
   }
 
-  return client.submitRawEmail(
+  const result = await client.submitRawEmail(
     blob,
     identityId,
     opts?.delayedUntil,
@@ -1013,6 +1020,8 @@ async function doJmapSubmitRaw(
     undefined,
     submission,
   );
+  submitted?.();
+  return result;
 }
 
 interface JmapImportRawOptions {

@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Estimar quantas contas seriam afetadas",
+    "description": "Digite uma conta por linha, seguida dos endereços dos grupos a que ela pertence. Separe os endereços com espaços ou vírgulas. O limite é de 5.000 linhas e 512 KiB de texto. O Bulwark analisa apenas essa amostra no seu navegador. Ao fechar esta seção, a amostra é apagada.",
+    "sample": "Endereços de contas e grupos",
+    "estimate": "Estimar impacto",
+    "clear": "Limpar amostra",
+    "cancel": "Cancelar",
+    "failed": "Não foi possível calcular o impacto. Verifique a amostra e tente novamente.",
+    "limit": "Use no máximo 5.000 linhas e 512 KiB de texto.",
+    "duplicate": "Conta duplicada na linha {line}. Reúna os grupos dessa conta em uma única linha.",
+    "invalid": "Verifique os endereços na linha {line}. Cada linha deve incluir o endereço de uma conta e pode conter até 4.096 caracteres.",
+    "empty": "Digite pelo menos uma conta.",
+    "result": "As configurações efetivas mudariam para {affected} das {total} contas desta amostra."
+  },
+  "guest_schedule": {
+    "loading": "Carregando…",
+    "duration": "{minutes} min. Horários exibidos no fuso horário {zone}.",
+    "poll": "Enquete para agendar uma reunião",
+    "closed": "A votação foi encerrada.",
+    "unavailable": "Enquete indisponível. Verifique seu convite ou tente novamente mais tarde.",
+    "deadline": "Prazo para votar: {date}",
+    "saved": "Voto salvo. Você pode alterá-lo até o fim da votação.",
+    "failed": "Não foi possível salvar seu voto. Verifique se a enquete ainda está aberta.",
+    "yes": "Disponível",
+    "prefer": "Preferencial",
+    "no": "Indisponível",
+    "save": "Salvar voto",
+    "booking": "Solicitação de agendamento",
+    "inactive": "Esta solicitação não está mais ativa. Use o link original ou entre em contato com o organizador.",
+    "limit": "Limite de solicitações atingido. Tente novamente mais tarde.",
+    "conflict": "O horário ou a solicitação mudou. Atualize a página para ver as opções mais recentes.",
+    "invalid": "Verifique seu endereço de e-mail e o horário.",
+    "paused": "Página ou solicitação indisponível. Guarde este link e peça ao organizador que atualize as páginas de agendamento.",
+    "withdrawn": "Solicitação retirada.",
+    "offline": "Não foi possível carregar sua solicitação. Verifique o link e tente novamente.",
+    "approved": "Aprovada pelo organizador",
+    "pending": "Aguardando aprovação",
+    "receipt": "Salve o endereço desta página privada para acompanhar sua solicitação. Qualquer pessoa com o link pode gerenciar uma solicitação pendente.",
+    "wait": "Aguarde o convite do calendário. Para alterar ou cancelar o agendamento, responda ao convite.",
+    "another": "Escolher outro horário",
+    "choose": "Escolha o horário que deseja solicitar",
+    "email": "E-mail para receber o convite",
+    "approval": "O organizador precisa aprovar sua solicitação antes de enviar o convite.",
+    "change": "Alterar solicitação",
+    "request": "Solicitar agendamento",
+    "empty": "Não há outros horários disponíveis.",
+    "confirm": "Confirmar retirada",
+    "withdraw": "Retirar solicitação",
+    "refresh": "Atualizar"
+  },
   "meta_description": "Webmail auto-hospedado para e-mail, calendário, contatos e arquivos, baseado em JMAP",
   "login": {
     "title": "Webmail",
@@ -519,6 +569,7 @@
     "save_pending": "Ainda não salvo. O Bulwark tentará de novo quando o servidor responder."
   },
   "email_viewer": {
+    "copy_link_address": "Copiar endereço do link",
     "read_receipt": {
       "prompt": "O remetente pediu para ser notificado quando você abrir esta mensagem.",
       "send": "Enviar confirmação",
@@ -1067,6 +1118,7 @@
     "pick_required": "Escolha uma classificação",
     "required_hint": "Sua organização exige uma classificação.",
     "required_toast": "Escolha uma classificação antes de enviar.",
+    "encryption_required": "Esta etiqueta requer encriptação. Ative a encriptação S/MIME ou OpenPGP ao escrever a mensagem.",
     "quick_reply_needs_label": "Esta resposta precisa de uma classificação. Escolha uma aqui e depois envie.",
     "forward_needs_label": "É obrigatória uma classificação. Encaminhe a mensagem pelo editor.",
     "received_hint": "Definida pelo programa de e-mail do remetente. Qualquer pessoa pode definir uma classificação, então ela não prova nada."
@@ -5374,6 +5426,11 @@
       "add_title": "Adicionar título",
       "more_options": "Mais opções"
     },
+    "resources": {
+      "title": "Salas e recursos",
+      "capacity": "Capacidade",
+      "note": "Envie um convite. A reserva é confirmada quando o recurso aceitar."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Próximo",
     "import": {
@@ -7981,6 +8038,11 @@
     "failed": "O Windows Hello não desbloqueou o app. Digite seu PIN.",
     "gone": "O Windows Hello não desbloqueia mais o app neste computador. Digite seu PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Alguns itens foram bloqueados com uma criptografia mais antiga porque parte do app não pôde ser carregada. Agora estão abertos de novo.",
+    "pin_change_code_missing": "O PIN não foi alterado porque parte do app não pôde ser carregada. Verifique sua conexão e tente novamente.",
+    "vault_busy": "Outra janela está usando o bloqueio do app. Tente novamente daqui a pouco."
+  },
   "uxs_general": {
     "time_zone_common": "Fusos horários comuns",
     "time_zone_all": "Todos os fusos horários",
@@ -8695,6 +8757,15 @@
     "help": "Os superusuários deste servidor entram no painel de administração sem a senha de administrador, assim como os do servidor JMAP principal. Ative esta opção somente para um servidor que você mesmo administra."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Acesso delegado",
+      "title": "Sessões de administração",
+      "scope": "Apenas as sessões selecionadas do painel Bulwark serão encerradas. As sessões de e-mail e do provedor de identidade continuarão abertas.",
+      "retry": "Atualize a lista para verificar as sessões abertas.",
+      "ended": "Sessões encerradas",
+      "current": "Esta sessão",
+      "active": "Última atividade"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuários",
@@ -8780,7 +8851,8 @@
           "push-relays": "Relays de push",
           "recipient-directory": "Diretório de destinatários",
           "sidebar-apps": "Apps padrão da barra lateral",
-          "restrictions": "Configurações bloqueadas"
+          "restrictions": "Configurações bloqueadas",
+          "simulation": "Simulação de política"
         },
         "organisation": {
           "scopes": "Domínios e grupos",
@@ -8819,6 +8891,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendários da empresa",
+          "resources": "Salas e recursos",
           "free-busy": "Compartilhamento de disponibilidade",
           "out-of-office": "Ausência"
         },

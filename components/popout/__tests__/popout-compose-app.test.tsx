@@ -738,6 +738,43 @@ describe('a send held for undo', () => {
     expect(new URLSearchParams(window.location.search).get('draft')).toBe('e1');
   });
 
+  // The mail page flags the answered message only once the reply has gone (mail-p2-8).
+  describe('a reply sent from the window', () => {
+    let markEmailKeyword: ReturnType<typeof vi.fn>;
+    async function replyFromWindow(seconds: number) {
+      sendAt = new Date(Date.now() + seconds * 1000).toISOString();
+      markEmailKeyword = vi.fn(async () => {});
+      useEmailStore.setState({ markEmailKeyword } as never);
+      // A reload's payload: the window takes it up without the opening window.
+      rememberComposePayload('reply-1', { mode: 'reply', sourceEmailId: 'orig-1', initialData: { subject: 'Re: Hi', mode: 'reply' } as never });
+      openAt('reply-1');
+      await waitFor(() => expect(screen.getByTestId('composer').textContent).toBe('Re: Hi'), { timeout: 4000 });
+      const props = composer as unknown as Sending;
+      await act(async () => { await props.onSend(DATA); });
+      act(() => props.onClose());
+    }
+
+    it('flags the original as answered only once the undo time is over', async () => {
+      await replyFromWindow(1.2);
+      expect(markEmailKeyword).not.toHaveBeenCalled();
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 4000 });
+      expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined);
+    }, 15_000);
+
+    it('leaves the original unflagged when the send is undone', async () => {
+      await replyFromWindow(30);
+      fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+      await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
+      await settle();
+      expect(markEmailKeyword).not.toHaveBeenCalled();
+    }, 15_000);
+
+    it('flags it at once for a message scheduled for later', async () => {
+      await replyFromWindow(3600);
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined));
+    }, 15_000);
+  });
+
   it('a message scheduled for later still goes to the main window, and the window closes', async () => {
     await sendFromWindow(3600);
     // "Sending…" may still show as the window goes, but no Undo here.

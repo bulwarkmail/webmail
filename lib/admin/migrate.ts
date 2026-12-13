@@ -1,4 +1,5 @@
 import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
+import { writeJsonAtomic } from '@/lib/fs/atomic-json';
 import { existsSync } from 'node:fs';
 import { logger } from '@/lib/logger';
 import {
@@ -102,9 +103,7 @@ export async function migratePolicyUnifiedMailbox(): Promise<void> {
         );
         if (hadCrossAccount && features.unifiedCrossAccountEnabled !== true) {
           features.unifiedCrossAccountEnabled = true;
-          const tmp = policyPath + '.tmp';
-          await writeFile(tmp, JSON.stringify(parsed, null, 2), 'utf-8');
-          await rename(tmp, policyPath);
+          await writeJsonAtomic(policyPath, parsed);
           logger.info('Migrated policy: enabled unifiedCrossAccountEnabled (cross-account views were active)');
         }
       }
@@ -167,14 +166,10 @@ async function migrateAdminJson(): Promise<boolean> {
   // migration may have succeeded and recorded fresh login timestamps that
   // we'd otherwise stomp. The legacy admin.json data is older by definition.
   if (!existsSync(statePath)) {
-    const stateTmp = statePath + '.tmp';
-    await writeFile(stateTmp, JSON.stringify(stateData, null, 2), 'utf-8');
-    await rename(stateTmp, statePath);
+    await writeJsonAtomic(statePath, stateData);
   }
 
-  const configTmp = adminJsonPath + '.tmp';
-  await writeFile(configTmp, JSON.stringify(configData, null, 2), 'utf-8');
-  await rename(configTmp, adminJsonPath);
+  await writeJsonAtomic(adminJsonPath, configData);
 
   logger.info('Migrated admin.json: split timestamps into admin-state.json');
   return true;

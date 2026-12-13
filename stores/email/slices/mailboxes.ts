@@ -1,0 +1,881 @@
+import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
+import { setForThisLogin } from "@/stores/email/list-requests";
+import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
+import type { Email, Mailbox} from "@/lib/jmap/types";
+import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useSettingsStore } from "@/stores/settings-store";
+import { emailHooks } from "@/lib/plugin-hooks";
+import { mailboxToView } from "@/lib/plugin-mail-hooks";
+import { emailInMailbox } from "@/lib/move-targets";
+import { emailKeyFor } from "@/lib/thread-utils";
+import { jmapIdOf } from "@/lib/unified-mailbox";
+import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
+import { useAuthStore } from "@/stores/auth-store";
+import { currentStoreEpoch } from "@/lib/store-epoch";
+import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
+import { markReadAskingPlugins } from "@/stores/email/batch-writes";
+import { patchViewedFolders } from "@/stores/email/counters";
+import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
+import { captureEmailListView } from "@/stores/email/list-requests";
+import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
+import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
+import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
+import { cancelEmailSearch } from "@/stores/email/search-results";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+/** Writes `update` to the folder list of `browsed`, the login browsed when the action started, or of the active login. */
+function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Mailbox, set: StoreSet, get: StoreGet): void {
+  if (browsed) {
+    set((state) => ({
+      accountMailboxes: {
+        ...state.accountMailboxes,
+        [browsed]: (state.accountMailboxes[browsed] ?? []).map(update),
+      },
+    }));
+  } else {
+    set({ mailboxes: get().mailboxes.map(update) });
+  }
+}
+
+/**
+ * Where emptying a folder takes its mail: the account's Trash, unless the
+ * folder is Trash or Junk or the user deletes permanently (no Trash then).
+ * Throws when it goes to a Trash the account doesn't have: the user asked to
+ * move to trash, not permanently delete.
+ */
+function emptyTarget(mailbox: Mailbox | undefined, mailboxes: Mailbox[], accountId: string | undefined): { trashMailbox?: Mailbox; markAsRead: boolean } {
+  if (!mailbox || !emptyFolderMovesToTrash(mailbox)) return { markAsRead: false };
+  const trashMailbox = findTrashMailbox(mailboxes, { accountId });
+  if (!trashMailbox) throw new Error('Trash mailbox not found - cannot move emails to trash');
+  return { trashMailbox, markAsRead: useSettingsStore.getState().deleteAction === 'trash-and-read' };
+}
+
+/** The list without the rows a partly failed empty destroyed; a refused or unacknowledged destroy leaves its message accessible. */
+function withoutDestroyedFolderRows(state: EmailStore, wasDestroyed: (email: Email) => boolean): Partial<EmailStore> {
+  const selectedEmailKeys = new Set(state.selectedEmailKeys);
+  const keep = (email: Email) => {
+    if (!wasDestroyed(email)) return true;
+    selectedEmailKeys.delete(emailKeyFor(email));
+    return false;
+  };
+  const emails = state.emails.filter(keep);
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  for (const [key, members] of state.threadEmailsCache) {
+    const remaining = members.filter(keep);
+    if (remaining.length !== members.length) threadEmailsCache.set(key, remaining);
+  }
+  return {
+    emails,
+    selectedEmailKeys,
+    threadEmailsCache,
+    selectedEmail: state.selectedEmail && wasDestroyed(state.selectedEmail) ? null : state.selectedEmail,
+    totalEmails: Math.max(emails.length, state.totalEmails - (state.emails.length - emails.length)),
+  };
+}
+
+/** The counters once the folder is empty: none in it, and its messages in the Trash when they went there. */
+function emptiedCounters(mailboxId: string, mailbox: Mailbox | undefined, trashMailbox: Mailbox | undefined, markAsRead: boolean): (mb: Mailbox) => Mailbox {
+  return (mb) => {
+    if (mb.id === mailboxId) {
+      return { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 };
+    }
+    if (mailbox && mb.id === trashMailbox?.id) {
+      return {
+        ...mb,
+        totalEmails: mb.totalEmails + mailbox.totalEmails,
+        unreadEmails: mb.unreadEmails + (markAsRead ? 0 : mailbox.unreadEmails),
+        totalThreads: mb.totalThreads + mailbox.totalThreads,
+        unreadThreads: mb.unreadThreads + (markAsRead ? 0 : mailbox.unreadThreads),
+      };
+    }
+    return mb;
+  };
+}
+
+/** An empty of one folder, as it started. */
+interface FolderEmpty {
+  client: IJMAPClient;
+  actionClient: IJMAPClient;
+  mailboxId: string;
+  mailbox: Mailbox;
+  trashMailbox: Mailbox | undefined;
+  accountId: string | undefined;
+  browsed: string | null;
+  isCurrentView: () => boolean;
+  /** Whether the folder counters on screen are still this empty's login's. */
+  ownsCounters: () => boolean;
+}
+
+/**
+ * Part of the folder went (destroyed, or moved to the trash) before the
+ * server refused the rest (#1773, #1785): those rows leave the list, and the
+ * sidebar gets the owning account's counts, also after folder navigation.
+ */
+async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteError, set: StoreSet, get: StoreGet): Promise<void> {
+  const { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters } = empty;
+  if (isCurrentView() && get().selectedMailbox === mailboxId) {
+    const destroyed = new Set(error.destroyedIds);
+    const wasDestroyed = (email: Email) => destroyed.has(email.id) && emailInMailbox(email, mailbox);
+    set((state) => withoutDestroyedFolderRows(state, wasDestroyed));
+    if (!get().emails.length && get().hasMoreEmails) await get().refreshCurrentMailbox(client);
+  }
+  if (!ownsCounters()) return;
+  const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
+  if (!ownsCounters()) return;
+  for (const changed of [mailbox, trashMailbox]) {
+    const counts = changed && fresh.find(mb => mb.id === (jmapIdOf(changed)));
+    if (!changed || !counts) continue;
+    const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
+    patchBrowsedFolders(browsed, mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb, set, get);
+  }
+}
+
+export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setMailboxes' | 'setAccountMailboxes' | 'clearAccountMailboxes' | 'setViewingAccount' | 'selectAccountMailbox' | 'fetchAccountMailboxes' | 'selectMailbox' | 'fetchMailboxes' | 'applyMailboxDelta' | 'createMailbox' | 'renameMailbox' | 'deleteMailbox' | 'setMailboxSubscribed' | 'setMailboxRole' | 'reorderMailboxes' | 'moveMailbox' | 'moveMailboxes' | 'emptyMailbox' | 'markAllMailboxesAsRead' | 'markMailboxAsRead' | 'setQuota' | 'fetchQuota'> {
+  return {
+    setMailboxes: (mailboxes) => set({ mailboxes }),
+
+    setAccountMailboxes: (accountId, mailboxes) => set((state) => ({
+      accountMailboxes: { ...state.accountMailboxes, [accountId]: mailboxes },
+    })),
+
+    clearAccountMailboxes: () => set({ accountMailboxes: {} }),
+
+    setViewingAccount: (accountId) => set(state => ({
+      viewingAccountId: accountId,
+      ...(accountId !== state.viewingAccountId ? {
+        ...cancelEmailSearch(state), viewToken: state.viewToken + 1,
+      } : {}),
+    })),
+
+    selectAccountMailbox: (accountId, mailboxId) => set(state => ({
+      ...cancelEmailSearch(state),
+      viewingAccountId: accountId,
+      selectedMailbox: mailboxId,
+      // The search panel's folder scope names a folder of the account we are
+      // leaving. It resolves against `resolveActionMailboxes()`, which now
+      // returns the NEW account's list, so the id no longer matches: the search
+      // would query that foreign folder id against the wrong account and come
+      // back empty, while the dropdown (which renders no matching option) reads
+      // "All folders". Reset it so the scope matches what is shown. (#1082)
+      // Only the new account's own list names its Spam/Trash: another
+      // account's mailbox ids can collide with them. A scope that follows
+      // the open folder moves to the new one.
+      searchMailboxId: state.searchScopeFollowsFolder
+        ? mailboxId
+        : currentSearchScopeDefault(
+          accountId ? state.accountMailboxes[accountId] ?? [] : state.mailboxes,
+          mailboxId,
+        ),
+      isLoadingMore: false,
+      selectedEmail: null,
+      selectedEmailKeys: new Set(),
+      selectedKeyword: null,
+      selectedKeywordAccountId: null,
+      expandedThreadIds: new Set(),
+      threadEmailsCache: new Map(),
+      threadEmailCounts: new Map(),
+      draftThreads: new Map(),
+      isLoadingThread: null,
+      // Account folders are always real folders; like selectMailbox, leave any
+      // unified view so a pending unified fetch or refresh can't take it over (#1102).
+      viewToken: state.viewToken + 1,
+      isUnifiedView: false,
+      unifiedRole: null,
+      crossView: null,
+      // Leave the Scheduled view: its list would stay over the folder (#1944).
+      isScheduledView: false,
+      scheduledAccountScope: null,
+    })),
+
+    fetchAccountMailboxes: async (client, accountId, clientAccountId) => {
+      try {
+        // `accountId` is overloaded across callers:
+        //  - a real login (AccountEntry.id, e.g. per-account sidebar / cross-account
+        //    move) → `client` is that account's own login; getMailboxes() returns the
+        //    right list.
+        //  - a JMAP account id with no own login (a shared/group owner, used by the
+        //    unified archive refresh) → must fetch by that JMAP id through the
+        //    delegating client, else we'd cache the delegating account's own folders
+        //    under the owner key.
+        // Distinguish by whether a directly-logged-in client exists for the id.
+        const hasOwnLogin = !!useAuthStore.getState().getClientForAccount(accountId);
+        const mailboxes = hasOwnLogin
+          ? await client.getMailboxes()
+          : await client.getMailboxes(accountId);
+        // Re-check the cache after the await to avoid stomping a more recent
+        // fetch that finished while this one was in flight.
+        set((state) => ({
+          accountMailboxes: {
+            ...state.accountMailboxes,
+            [accountId]: mailboxes,
+            ...(clientAccountId ? { [sourceMailboxesKey(clientAccountId, accountId)]: mailboxes } : {}),
+          },
+        }));
+      } catch (error) {
+        console.error(`Failed to fetch mailboxes for account ${accountId}:`, error);
+      }
+    },
+
+    selectMailbox: (mailboxId) => set(state => {
+      const mailboxes = mailboxesInView(state);
+      // The folder's default search scope follows it (Spam and Trash search
+      // themselves); a scope the user picked in the dropdown stays. The
+      // unread badge's scope follows any real folder.
+      const scopeIsDefault = state.searchMailboxId === currentSearchScopeDefault(mailboxes, state.selectedMailbox);
+      const scopeFollows = state.searchScopeFollowsFolder && mailboxes.some(m => m.id === mailboxId);
+      return {
+        ...cancelEmailSearch(state),
+        selectedMailbox: mailboxId,
+        ...(scopeFollows
+          ? { searchMailboxId: mailboxId }
+          : scopeIsDefault ? { searchMailboxId: currentSearchScopeDefault(mailboxes, mailboxId) } : {}),
+        isLoadingMore: false,
+        selectedEmail: null,
+        selectedEmailKeys: new Set(),
+        selectedKeyword: null,
+        selectedKeywordAccountId: null,
+        expandedThreadIds: new Set(),
+        threadEmailsCache: new Map(),
+        threadEmailCounts: new Map(),
+        draftThreads: new Map(),
+        isLoadingThread: null,
+        viewToken: state.viewToken + 1,
+        isUnifiedView: false,
+        unifiedRole: null,
+        crossView: null,
+      };
+    }),
+
+    // JMAP operations
+    fetchMailboxes: (client) => coalesceRefresh(client, 'mailboxes', async () => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
+      // An account switch while this is in flight empties the stores for the
+      // next account; this account's folders must not land in them.
+      const epoch = currentStoreEpoch();
+      const stale = () => currentStoreEpoch() !== epoch;
+      // Only toggle the email list's isLoading on the initial load. Background
+      // refreshes (after a move/archive that may have created new folders) must
+      // not flash the list's loading state, which hides the results-count bar
+      // and dims the list while folders re-fetch.
+      const isInitialLoad = get().mailboxes.length === 0;
+      if (isInitialLoad) set({ isLoading: true, error: null });
+      try {
+        // Prefer the state-reporting variant so a later Mailbox push can be
+        // resolved as a delta (applyMailboxDelta) instead of this full refetch.
+        const fetched = client.getAllMailboxesWithState
+          ? await client.getAllMailboxesWithState()
+          : { mailboxes: await client.getAllMailboxes(), states: {} };
+        if (stale()) return;
+        const mailboxes = fetched.mailboxes;
+
+        // Guard against a transient fetch returning an empty list (e.g. a server
+        // concurrent-request limit hit during a burst of deletes). Replacing a
+        // populated folder list with [] leaves the sidebar stuck on "Loading
+        // mailboxes..." until the next successful refetch. Keep what we have.
+        if (mailboxes.length === 0 && !isInitialLoad) {
+          return;
+        }
+
+        // Publish the existing mailbox-refresh extension hook after a successful
+        // fetch. This is also emitted for Mailbox-only state changes (for example
+        // an empty provider label), where no Email fetch follows.
+        if (emailHooks.onMailboxesRefresh.size > 0) await emailHooks.onMailboxesRefresh.emit(mailboxes.map(mailboxToView));
+        if (stale()) return;
+
+        // Auto-select inbox if no mailbox is selected or the current selection
+        // doesn't exist in the fetched list (e.g. after an account switch)
+        const currentSelectedMailbox = get().selectedMailbox;
+        const selectionValid = currentSelectedMailbox === VIRTUAL_SCHEDULED_MAILBOX_ID
+          // Unified per-role views (All Inbox/Drafts/Junk/…) and cross-account views
+          // (All unread/starred/all) use a virtual id not present in the fetched
+          // list. A background refresh after a delete must not clobber it and jump
+          // the user back to the inbox.
+          || isUnifiedMailboxId(currentSelectedMailbox)
+          || isCrossViewId(currentSelectedMailbox)
+          || (currentSelectedMailbox && mailboxes.some(m => m.id === currentSelectedMailbox));
+        // A first load with folders leaves isLoading on: the first page is
+        // fetched next and turns it off. Dropping it here showed "No emails"
+        // between the two, and a new skeleton after it.
+        const loadingPatch = isInitialLoad && mailboxes.length === 0
+          ? { isLoading: false, mailboxSyncStates: fetched.states }
+          : { mailboxSyncStates: fetched.states };
+        // Find inbox from PRIMARY account (not shared accounts)
+        const inboxMailbox = mailboxes.find(m => m.role === 'inbox' && !m.isShared);
+        const nextSelected = selectionValid ? currentSelectedMailbox : inboxMailbox?.id ?? '';
+        // A default search scope moves to the default of the folder now open:
+        // a folder opened before the list arrived, or the inbox picked here,
+        // only gets its scope once it is in the list (#1485). A scope naming a
+        // folder that is gone (e.g. the Spam/Trash the default scope followed)
+        // falls back to the default as well.
+        const { searchMailboxId: scope, searchScopeFollowsFolder } = get();
+        const nextInView = mailboxesInView({ ...get(), mailboxes });
+        const nextDefault = currentSearchScopeDefault(nextInView, nextSelected);
+        const scopeGone = !isAllFoldersSearchScope(scope) && !nextInView.some(m => m.id === scope);
+        const scopeWasDefault = !searchScopeFollowsFolder
+          && scope === currentSearchScopeDefault(mailboxesInView(get()), currentSelectedMailbox);
+        const scopePatch = (scopeGone || scopeWasDefault) && scope !== nextDefault
+          ? { searchMailboxId: nextDefault }
+          : {};
+        if (!selectionValid) {
+          set({ mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch });
+        } else {
+          set({ mailboxes, ...scopePatch, ...loadingPatch });
+        }
+      } catch (error) {
+        if (stale()) return;
+        // The existing folder list is deliberately left untouched: a failed
+        // background refresh must never blank the sidebar (#780).
+        set({
+          error: error instanceof Error ? error.message : "Failed to fetch mailboxes",
+          ...(isInitialLoad ? { isLoading: false } : {})
+        });
+      }
+    }),
+
+    applyMailboxDelta: async (client, changed) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return false;
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      if (!client.getMailboxChanges || !client.getMailboxesByIds) return false;
+      const states = { ...get().mailboxSyncStates };
+      let mailboxes = get().mailboxes;
+      if (mailboxes.length === 0) return false;
+      let patched = false;
+
+      for (const [acct, types] of Object.entries(changed)) {
+        const pushedState = types?.Mailbox;
+        if (!pushedState) continue;
+        const since = states[acct];
+        // Unknown baseline for this account (e.g. it appeared after the last
+        // full fetch) - the delta cannot be trusted, refetch everything.
+        if (!since) return false;
+        if (since === pushedState) continue;
+
+        const delta = await client.getMailboxChanges(since, acct);
+        if (!delta) return false;
+        // The team notes folder isn't in the list (lib/team-mailboxes/
+        // hidden-folders.ts). Every note written changes its counters; without
+        // this each note would look like an unknown folder and refetch every
+        // folder tree.
+        const hidden = new Set(client.hiddenMailboxIds?.(acct) ?? []);
+        const updated = delta.updated.filter((id) => !hidden.has(id));
+        const destroyed = delta.destroyed.filter((id) => !hidden.has(id));
+        // Folders created or destroyed change the tree shape (parents,
+        // selection validity, auto-created role folders) - let fetchMailboxes
+        // handle that path as before.
+        if (delta.hasMoreChanges || delta.created.length > 0 || destroyed.length > 0) {
+          return false;
+        }
+        if (updated.length > 0) {
+          const fresh = await client.getMailboxesByIds(updated, acct);
+          const freshById = new Map(fresh.map((mb) => [jmapIdOf(mb), mb]));
+          // An updated folder we don't have (or that vanished between the two
+          // calls) means the local list is out of step - fall back.
+          for (const id of updated) {
+            const known = mailboxes.some((mb) => mb.accountId === acct && (jmapIdOf(mb)) === id);
+            if (!known || !freshById.has(id)) return false;
+          }
+          mailboxes = mailboxes.map((mb) =>
+            mb.accountId === acct ? (freshById.get(jmapIdOf(mb)) ?? mb) : mb,
+          );
+          patched = true;
+        }
+        states[acct] = delta.newState;
+      }
+
+      setHere({ mailboxes, mailboxSyncStates: states });
+      if (patched) {
+        // Same extension hook a full refresh publishes, so plugins that mirror
+        // folder counters see delta updates too.
+        if (emailHooks.onMailboxesRefresh.size > 0) await emailHooks.onMailboxesRefresh.emit(mailboxes.map(mailboxToView));
+      }
+      return true;
+    },
+
+    // Mailbox management
+    createMailbox: async (client, name, parentId, accountId): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      try {
+        // Root creation is personal unless its UI caller explicitly supplies a
+        // shared/group account (the account header's context menu). Never infer
+        // a root target merely from whichever mailbox happens to be selected.
+        const target = parentId
+          ? resolveMailboxMutationContext(client, parentId)
+          : { ...resolveMailboxAccountTarget(client, accountId), mailboxId: undefined };
+        if (emailHooks.onBeforeMailboxCreate.size > 0
+          && !(await emailHooks.onBeforeMailboxCreate.intercept({ name, parentId: parentId ?? null }))) {
+          return false;
+        }
+        const created = await target.client.createMailbox(name, target.mailboxId, target.accountId);
+        void emailHooks.onMailboxCreate.emit({ mailboxId: created?.id ?? null, name, parentId: parentId ?? null });
+        if (get().viewingAccountId) {
+          await refreshMailboxesForViewingAccount(client);
+        } else {
+          await get().fetchMailboxes(client);
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to create folder' });
+        throw error;
+      }
+      return true;
+    },
+
+    renameMailbox: async (client, mailboxId, name): Promise<boolean> => {
+      // Resolution errors are synchronous; after dispatch, only the captured
+      // login/client and mailbox owner may receive success or failure state.
+      let isCurrentContext = () => true;
+      try {
+        const target = resolveMailboxMutationContext(client, mailboxId);
+        const epoch = currentStoreEpoch();
+        const auth = useAuthStore.getState();
+        const viewingId = get().viewingAccountId;
+        const actionClient = resolveActionClient(client);
+        const actionAccountId = actionClient.getAccountId();
+        const ownerAccountId = target.ownerAccountId ?? actionAccountId;
+        const previousName = resolveActionMailboxes().find(mb => mb.id === mailboxId)?.name ?? null;
+        isCurrentContext = () => {
+          const currentAuth = useAuthStore.getState();
+          if (currentStoreEpoch() !== epoch
+            || currentAuth.activeAccountId !== auth.activeAccountId
+            || currentAuth.client !== auth.client
+            || get().viewingAccountId !== viewingId
+            || resolveActionClient(client) !== actionClient
+            || actionClient.getAccountId() !== actionAccountId) return false;
+          const currentTarget = resolveMailboxAccountTarget(client, target.ownerAccountId);
+          const currentMailbox = resolveActionMailboxes().find(mb => mb.id === mailboxId);
+          return currentTarget.client === target.client && currentTarget.accountId === target.accountId
+            && (!currentMailbox || (currentMailbox.accountId ?? actionAccountId) === ownerAccountId);
+        };
+        if (emailHooks.onBeforeMailboxRename.size > 0
+          && !(await emailHooks.onBeforeMailboxRename.intercept({ mailboxId, name }))) {
+          return false;
+        }
+        await target.client.updateMailbox(target.mailboxId, { name }, target.accountId);
+        void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName });
+        // The server succeeded even if an account switch made its view stale.
+        // The epoch also rejects A -> B -> A, without rejecting folder navigation.
+        if (!isCurrentContext()) return true;
+        if (viewingId) {
+          set((state) => ({
+            accountMailboxes: {
+              ...state.accountMailboxes,
+              [viewingId]: (state.accountMailboxes[viewingId] ?? []).map(mb =>
+                mb.id === mailboxId ? { ...mb, name } : mb
+              ),
+            },
+          }));
+        } else {
+          set({
+            mailboxes: get().mailboxes.map(mb =>
+              mb.id === mailboxId ? { ...mb, name } : mb
+            ),
+          });
+        }
+      } catch (error) {
+        if (isCurrentContext()) set({ error: error instanceof Error ? error.message : 'Failed to rename folder' });
+        throw error;
+      }
+      return true;
+    },
+
+    deleteMailbox: async (client, mailboxId, options): Promise<boolean> => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      try {
+        const target = resolveMailboxMutationContext(client, mailboxId);
+        const deletedName = resolveActionMailboxes().find(mb => mb.id === mailboxId)?.name ?? null;
+        if (emailHooks.onBeforeMailboxDelete.size > 0
+          && !(await emailHooks.onBeforeMailboxDelete.intercept({ mailboxId, name: deletedName }))) {
+          return false;
+        }
+        // Only pass the options when set: the plain call keeps the two-argument
+        // shape other client implementations (demo, plugins) expect.
+        if (options?.removeEmails) {
+          await target.client.deleteMailbox(target.mailboxId, target.accountId, options);
+        } else {
+          await target.client.deleteMailbox(target.mailboxId, target.accountId);
+        }
+        void emailHooks.onMailboxDelete.emit({ mailboxId, name: deletedName });
+        const { selectedMailbox, viewingAccountId: viewingId } = get();
+        if (viewingId) {
+          const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
+          const patch: Partial<EmailStore> = {
+            accountMailboxes: { ...get().accountMailboxes, [viewingId]: updatedList },
+          };
+          if (selectedMailbox === mailboxId) {
+            const inbox = updatedList.find(mb => mb.role === 'inbox' && !mb.isShared);
+            if (inbox) patch.selectedMailbox = inbox.id;
+          }
+          setHere(patch);
+        } else {
+          const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
+          const updates: Partial<EmailStore> = { mailboxes: newMailboxes };
+          if (selectedMailbox === mailboxId) {
+            const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
+            if (inbox) updates.selectedMailbox = inbox.id;
+          }
+          setHere(updates);
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to delete folder' });
+        throw error;
+      }
+      return true;
+    },
+
+    setMailboxSubscribed: async (client, mailboxId, isSubscribed) => {
+      const target = resolveMailboxMutationContext(client, mailboxId);
+      const viewingId = get().viewingAccountId;
+      const apply = (value: boolean) => {
+        const patch = (list: Mailbox[]) => list.map(mb => mb.id === mailboxId ? { ...mb, isSubscribed: value } : mb);
+        if (viewingId) {
+          set((state) => ({
+            accountMailboxes: { ...state.accountMailboxes, [viewingId]: patch(state.accountMailboxes[viewingId] ?? []) },
+          }));
+        } else {
+          set((state) => ({ mailboxes: patch(state.mailboxes) }));
+        }
+      };
+      const previous = resolveActionMailboxes().find(mb => mb.id === mailboxId)?.isSubscribed ?? true;
+      apply(isSubscribed);
+      try {
+        await target.client.updateMailbox(target.mailboxId, { isSubscribed }, target.accountId);
+      } catch (error) {
+        apply(previous);
+        throw error;
+      }
+    },
+
+    setMailboxRole: async (client, mailboxId, role) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      try {
+        const target = resolveMailboxMutationContext(client, mailboxId);
+        // If assigning a role, first clear that role from every other mailbox in
+        // the SAME owning account. Never clear the active user's role while
+        // changing a shared/group mailbox (or vice versa).
+        if (role) {
+          const existingMailboxes = resolveActionMailboxes().filter((mb) =>
+            mb.role === role
+            && mb.id !== mailboxId
+            && (target.ownerAccountId ? mb.accountId === target.ownerAccountId : !mb.isShared)
+          );
+          for (const existing of existingMailboxes) {
+            const existingTarget = resolveMailboxMutationContext(client, existing.id);
+            await existingTarget.client.updateMailbox(existingTarget.mailboxId, { role: null }, existingTarget.accountId);
+          }
+        }
+        await target.client.updateMailbox(target.mailboxId, { role }, target.accountId);
+        if (get().viewingAccountId) {
+          await refreshMailboxesForViewingAccount(client);
+        } else {
+          await get().fetchMailboxes(client);
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to update folder role' });
+        // The role may already be off its old folder: show what the server has.
+        try {
+          if (get().viewingAccountId) {
+            await refreshMailboxesForViewingAccount(client);
+          } else {
+            await get().fetchMailboxes(client);
+          }
+        } catch { /* the role error is the one to report */ }
+        throw error;
+      }
+    },
+
+    reorderMailboxes: async (client, orderedIds) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      // Assign a 1-based sortOrder to the given sibling group in its new order.
+      // sortOrder is the primary sort key (see buildMailboxTree), so this pins
+      // the folders' arrangement in the sidebar and settings.
+      const updates = orderedIds.map((id, idx) => ({ id, sortOrder: idx + 1 }));
+      const applyLocal = (list: Mailbox[]) =>
+        list.map(mb => {
+          const u = updates.find(x => x.id === mb.id);
+          return u ? { ...mb, sortOrder: u.sortOrder } : mb;
+        });
+      // Optimistic local update so the reorder is reflected immediately.
+      const viewingId = get().viewingAccountId;
+      if (viewingId) {
+        set((state) => ({
+          accountMailboxes: {
+            ...state.accountMailboxes,
+            [viewingId]: applyLocal(state.accountMailboxes[viewingId] ?? []),
+          },
+        }));
+      } else {
+        set({ mailboxes: applyLocal(get().mailboxes) });
+      }
+      try {
+        for (const u of updates) {
+          const target = resolveMailboxMutationContext(client, u.id);
+          await target.client.updateMailbox(target.mailboxId, { sortOrder: u.sortOrder }, target.accountId);
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to reorder folders' });
+        // Re-sync from server so local state doesn't drift from persisted order.
+        if (viewingId) {
+          await refreshMailboxesForViewingAccount(client);
+        } else {
+          await get().fetchMailboxes(client);
+        }
+        throw error;
+      }
+    },
+
+    moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      const target = resolveMailboxMutationContext(client, mailboxId);
+      // The new parent may itself be a namespaced shared id; the server needs
+      // the owner's bare id. Cross-account moves are not supported by JMAP.
+      const parentTarget = newParentId ? resolveMailboxMutationContext(client, newParentId) : null;
+      const sortUpdates = (orderedSiblingIds ?? []).map((id, idx) => ({ id, sortOrder: idx + 1 }));
+      const movedSort = sortUpdates.find(u => u.id === mailboxId);
+
+      // Optimistic local update so the folder appears under its new parent
+      // immediately; the fetch below re-syncs with the server's view.
+      const applyLocal = (list: Mailbox[]) =>
+        list.map(mb => {
+          const patch: Partial<Mailbox> = {};
+          if (mb.id === mailboxId) patch.parentId = newParentId ?? undefined;
+          const u = sortUpdates.find(x => x.id === mb.id);
+          if (u) patch.sortOrder = u.sortOrder;
+          return Object.keys(patch).length > 0 ? { ...mb, ...patch } : mb;
+        });
+      const viewingId = get().viewingAccountId;
+      if (viewingId) {
+        set((state) => ({
+          accountMailboxes: {
+            ...state.accountMailboxes,
+            [viewingId]: applyLocal(state.accountMailboxes[viewingId] ?? []),
+          },
+        }));
+      } else {
+        set({ mailboxes: applyLocal(get().mailboxes) });
+      }
+
+      try {
+        await target.client.updateMailbox(
+          target.mailboxId,
+          { parentId: parentTarget ? parentTarget.mailboxId : null, ...(movedSort ? { sortOrder: movedSort.sortOrder } : {}) },
+          target.accountId,
+        );
+        for (const u of sortUpdates) {
+          if (u.id === mailboxId) continue;
+          const siblingTarget = resolveMailboxMutationContext(client, u.id);
+          await siblingTarget.client.updateMailbox(siblingTarget.mailboxId, { sortOrder: u.sortOrder }, siblingTarget.accountId);
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to move folder' });
+        // Re-sync from server so local state doesn't drift from the real hierarchy.
+        if (viewingId) {
+          await refreshMailboxesForViewingAccount(client);
+        } else {
+          await get().fetchMailboxes(client);
+        }
+        throw error;
+      }
+      // Reparenting changes the hierarchy, so always confirm against the server
+      // rather than trusting the optimistic patch (GitHub #855).
+      if (viewingId) {
+        await refreshMailboxesForViewingAccount(client);
+      } else {
+        await get().fetchMailboxes(client);
+      }
+    },
+
+    moveMailboxes: async (client, mailboxIds, newParentId) => {
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      // One Mailbox/set per owning account instead of one request per folder,
+      // so moving a hundred folders under a new parent stays quick (#1173).
+      const parentTarget = newParentId ? resolveMailboxMutationContext(client, newParentId) : null;
+      const groups: Array<{
+        client: IJMAPClient;
+        accountId: string | undefined;
+        updates: Record<string, { parentId: string | null }>;
+        storeIds: Record<string, string>;
+      }> = [];
+      for (const id of mailboxIds) {
+        const target = resolveMailboxMutationContext(client, id);
+        let group = groups.find(g => g.client === target.client && g.accountId === target.accountId);
+        if (!group) {
+          group = { client: target.client, accountId: target.accountId, updates: {}, storeIds: {} };
+          groups.push(group);
+        }
+        group.updates[target.mailboxId] = { parentId: parentTarget ? parentTarget.mailboxId : null };
+        group.storeIds[target.mailboxId] = id;
+      }
+
+      const moving = new Set(mailboxIds);
+      const applyLocal = (list: Mailbox[]) =>
+        list.map(mb => (moving.has(mb.id) ? { ...mb, parentId: newParentId ?? undefined } : mb));
+      const viewingId = get().viewingAccountId;
+      if (viewingId) {
+        set((state) => ({
+          accountMailboxes: {
+            ...state.accountMailboxes,
+            [viewingId]: applyLocal(state.accountMailboxes[viewingId] ?? []),
+          },
+        }));
+      } else {
+        set({ mailboxes: applyLocal(get().mailboxes) });
+      }
+
+      const failed: string[] = [];
+      try {
+        for (const group of groups) {
+          const refused = await group.client.updateMailboxes(group.updates, group.accountId);
+          for (const bareId of Object.keys(refused)) {
+            failed.push(group.storeIds[bareId] ?? bareId);
+          }
+        }
+      } catch (error) {
+        setHere({ error: error instanceof Error ? error.message : 'Failed to move folders' });
+        throw error;
+      } finally {
+        // Refused folders kept their old parent, so the optimistic patch is
+        // wrong for them; re-sync in every case.
+        if (viewingId) {
+          await refreshMailboxesForViewingAccount(client);
+        } else {
+          await get().fetchMailboxes(client);
+        }
+      }
+      return failed;
+    },
+
+    emptyMailbox: async (client, mailboxId): Promise<boolean> => {
+      const epoch = currentStoreEpoch();
+      const emptied = resolveActionMailboxes().find(mb => mb.id === mailboxId);
+      if (emailHooks.onBeforeMailboxEmpty.size > 0
+        && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
+        return false;
+      }
+      if (currentStoreEpoch() !== epoch) return false;
+      try {
+        set({ isLoading: true, error: null });
+        const mailboxes = resolveActionMailboxes();
+        const mailbox = mailboxes.find(mb => mb.id === mailboxId);
+        const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
+        const jmapMailboxId = mailbox?.originalId || mailboxId;
+        // The folder list of the login browsed now: the server answers after
+        // the user may have browsed another login, whose folders the ids name too.
+        const browsed = get().viewingAccountId;
+        const { trashMailbox, markAsRead } = emptyTarget(mailbox, mailboxes, accountId);
+        const actionClient = resolveActionClient(client);
+        const isCurrentView = captureEmailListView();
+        const authClient = useAuthStore.getState().client;
+        const ownsCounters = () => currentStoreEpoch() === epoch
+          && get().viewingAccountId === browsed
+          && useAuthStore.getState().client === authClient
+          && viewedClient(client) === actionClient;
+        try {
+          if (trashMailbox) {
+            await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
+          } else {
+            await actionClient.emptyMailbox(jmapMailboxId, accountId);
+          }
+        } catch (error) {
+          if (error instanceof IncompleteDeleteError && mailbox) {
+            const empty = { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters };
+            await settlePartialEmpty(empty, error, set, get);
+          }
+          throw error;
+        }
+
+        if (currentStoreEpoch() !== epoch) return false;
+
+        // Clear emails from local state if we're viewing this mailbox, in the
+        // list the empty started in: another login's folder can have its id.
+        if (isCurrentView() && get().selectedMailbox === mailboxId) {
+          set({ emails: [], selectedEmail: null });
+        }
+
+        patchBrowsedFolders(browsed, emptiedCounters(mailboxId, mailbox, trashMailbox, markAsRead), set, get);
+        set({ isLoading: false });
+        void emailHooks.onMailboxEmpty.emit({ mailboxId, role: mailbox?.role ?? null, count: mailbox?.totalEmails ?? 0 });
+      } catch (error) {
+        if (currentStoreEpoch() === epoch) {
+          set({
+            error: error instanceof Error ? error.message : 'Failed to empty folder',
+            isLoading: false,
+          });
+        }
+        throw error;
+      }
+      return true;
+    },
+
+    markAllMailboxesAsRead: async (client) => {
+      return markReadAskingPlugins(client, {}, undefined, (actionClient) => actionClient.markAllAsRead());
+    },
+
+    markMailboxAsRead: async (client, mailboxId) => {
+      try {
+        const mailbox = resolveActionMailboxes().find(mb => mb.id === mailboxId);
+        const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
+        const jmapMailboxId = mailbox?.originalId || mailboxId;
+        // The login and list on screen now: the server answers after the user
+        // may have browsed another login, whose folders the ids name too.
+        const viewing = get().viewingAccountId;
+        const epoch = currentStoreEpoch();
+        const isSameList = captureEmailListView();
+
+        const count = await markReadAskingPlugins(
+          resolveActionClient(client), { inMailbox: jmapMailboxId }, accountId,
+          (actionClient) => actionClient.markMailboxAsRead(jmapMailboxId, accountId),
+        );
+        if (count === null) return null;
+        // Another login's stores now: nothing on screen is this folder.
+        if (currentStoreEpoch() !== epoch) return count;
+
+        // Update local state: mark all emails currently visible in this mailbox as read,
+        // and zero-out the mailbox unread counter.
+        set((state) => ({
+          ...(isSameList() ? withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword(KEYWORD_SEEN, true)) : {}),
+          // In the folder list of the login the folder is from.
+          ...patchViewedFolders(state, viewing, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
+        }));
+
+        // Tag counts are refetched here rather than adjusted with a local delta
+        // (as markAsRead/batchMarkAsRead do). This is a server-side bulk operation
+        // over the *whole* mailbox, so it also marks emails that were never loaded
+        // into `state.emails` - a local delta would only see the loaded page and
+        // would leave the tag counts drifting high. Fire-and-forget: the folder
+        // counters above already update instantly.
+        void get().fetchTagCounts(client);
+
+        return count;
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
+        throw error;
+      }
+    },
+
+    setQuota: (quota) => set({ quota }),
+
+    fetchQuota: async (client) => {
+      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
+      if (!isClientOnScreen(client)) return;
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
+      try {
+        const quota = await resolveActionClient(client).getQuota();
+        setHere({ quota });
+      } catch {
+        // Don't set error state as quota is optional
+      }
+    },
+  };
+}

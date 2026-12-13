@@ -1,0 +1,405 @@
+import React, { Suspense, lazy } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Email, Mailbox } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { usePluginStore } from '@/stores/plugin-store';
+import { useThemeStore } from '@/stores/theme-store';
+import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
+import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { clearAllHooks } from '@/lib/plugin-hooks';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+
+// Which pane shows on a phone, a compact desktop and a computer after each
+// way of moving around the mail page, and what the single keys do.
+
+const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false } }));
+const seen = vi.hoisted(() => ({
+  viewer: null as Record<string, unknown> | null,
+  list: null as Record<string, unknown> | null,
+  composerMode: null as string | null,
+}));
+
+vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
+  const Component = lazy(async () => ({ default: await load() }));
+  return function Dynamic(props: Record<string, unknown>) {
+    return <Suspense fallback={null}><Component {...props} /></Suspense>;
+  };
+} }));
+vi.mock('@/components/email/email-composer', () => ({
+  EmailComposer: (props: Record<string, unknown>) => {
+    seen.composerMode = String(props.mode);
+    return <div data-testid="composer" />;
+  },
+}));
+vi.mock('@/components/email/email-viewer', () => ({
+  EmailViewer: (props: Record<string, unknown>) => {
+    seen.viewer = props;
+    return <div data-testid="reader">{(props.email as Email | null)?.id ?? 'empty'}</div>;
+  },
+}));
+vi.mock('@/components/email/email-list', () => ({
+  EmailList: (props: Record<string, unknown>) => {
+    seen.list = props;
+    return <div>message list</div>;
+  },
+}));
+vi.mock('@/components/layout/sidebar', () => ({
+  Sidebar: (props: {
+    onMailboxSelect: (id: string) => void;
+    onTagSelect: (id: string | null) => void;
+    onAccountMailboxSelect: (account: string | null, id: string) => void;
+    onOpenSavedSearch: (search: { id: string; name: string; query: string; mailboxId: string; filters: object }) => void;
+  }) => (
+    <div>
+      <button onClick={() => props.onMailboxSelect('archive')}>stub folder</button>
+      <button onClick={() => props.onTagSelect('red')}>stub tag</button>
+      <button onClick={() => props.onAccountMailboxSelect(null, 'archive')}>stub account folder</button>
+      <button onClick={() => props.onOpenSavedSearch({ id: 's1', name: 'Invoices', query: 'invoice', mailboxId: '', filters: { ...DEFAULT_SEARCH_FILTERS } })}>stub saved search</button>
+    </div>
+  ),
+}));
+vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
+vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: ({ title }: { title: string }) => <div data-testid="phone-title">{title}</div> }));
+vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
+vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
+vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
+vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
+vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
+vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
+vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
+vi.mock('@/hooks/use-media-query', () => ({
+  useDeviceDetection: () => ({ ...device.current, isTablet: false, isDesktop: !device.current.isMobile }),
+  useMediaQuery: () => false,
+  useIsDesktop: () => !device.current.isMobile,
+  atLeast: (px: number) => `(min-width: ${px}px)`,
+  PHONE_BELOW: 768,
+}));
+vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
+
+const { MailApp } = await import('../mail-app');
+
+const folder = (id: string, role: string) => ({ id, name: id, role, totalEmails: 3, unreadEmails: 1 }) as Mailbox;
+const folders = [folder('inbox', 'inbox'), folder('archive', 'archive'), folder('trash', 'trash')];
+const message = (id: string, minute: number, seen = true): Email => ({
+  id, threadId: `t-${id}`, subject: id, size: 1,
+  receivedAt: new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString(),
+  from: [{ email: 'ann@example.org' }], keywords: seen ? { $seen: true } : {}, mailboxIds: { inbox: true },
+} as unknown as Email);
+
+let client: Record<string, unknown>;
+let toggleStar: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  useToastStore.setState({ toasts: [] });
+  clearAllHooks();
+  forgetEmailPrefetches();
+  device.current = { isMobile: false, isCompact: false };
+  seen.viewer = null;
+  seen.list = null;
+  seen.composerMode = null;
+  client = {
+    getAccountId: () => 'acc', getUsername: () => 'me@example.org',
+    getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
+    getEmail: vi.fn(async (id: string) => ({ ...message(id, 0), bodyValues: {} })),
+    markAsRead: vi.fn().mockResolvedValue(undefined),
+  };
+  useAuthStore.setState({
+    isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login', identities: [],
+    getClientForAccount: () => client as never,
+    getAllConnectedClients: () => new Map([['login', client]]) as never,
+  });
+  useSettingsStore.setState({
+    enableUnifiedMailbox: false, interfaceLayout: 'default', mailLayout: 'split', disableThreading: true,
+    singleKeyShortcuts: true, markAsReadDelay: -1, clearSearchOnFolderChange: false, proInterface: false,
+  } as never);
+  useUIStore.setState({ activeView: 'list', sidebarOpen: false });
+  toggleStar = vi.fn().mockResolvedValue(true);
+  useEmailStore.setState({
+    emails: [message('m1', 30), message('m2', 20, false), message('m3', 10, false)],
+    listRows: null, selectedEmail: null, selectedMailbox: 'inbox', mailboxes: folders,
+    viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
+    isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
+    searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', selectedKeyword: null,
+    selectedEmailKeys: new Set(),
+    fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
+    fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
+    refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
+    fetchEmailContent: vi.fn().mockResolvedValue(undefined),
+    toggleStar,
+  } as never);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const ready = () => screen.findByText('message list', {}, { timeout: 5000 });
+const open = async (id: string) => {
+  const email = useEmailStore.getState().emails.find((e) => e.id === id)!;
+  await act(async () => { await (seen.list!.onEmailSelect as (e: Email) => Promise<unknown>)(email); });
+};
+const press = async (key: string, init: Partial<KeyboardEventInit> = {}) =>
+  act(async () => { fireEvent.keyDown(window, { key, ...init }); });
+const openId = () => useEmailStore.getState().selectedEmail?.id ?? null;
+const pane = () => useUIStore.getState().activeView;
+
+describe('panes on a phone', () => {
+  beforeEach(() => { device.current = { isMobile: true, isCompact: false }; });
+
+  it('shows the reader for a picked message, and the list again on Back', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m2');
+    expect(openId()).toBe('m2');
+    expect(pane()).toBe('viewer');
+    act(() => { (seen.viewer!.onBack as () => void)(); });
+    expect(openId()).toBeNull();
+    expect(pane()).toBe('list');
+  });
+
+  it.each([
+    ['a folder', 'stub folder'],
+    ['a tag', 'stub tag'],
+    ['an account folder', 'stub account folder'],
+  ])('closes the drawer and shows the list after picking %s', async (_what, button) => {
+    useUIStore.setState({ activeView: 'viewer', sidebarOpen: true });
+    useEmailStore.setState({ selectedEmail: useEmailStore.getState().emails[0] } as never);
+    render(<MailApp />);
+    await ready();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: button })); });
+    expect(useUIStore.getState().sidebarOpen).toBe(false);
+    expect(pane()).toBe('list');
+  });
+
+  it('closes the message and shows the list on Escape', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    expect(pane()).toBe('viewer');
+    await press('Escape');
+    expect(openId()).toBeNull();
+    expect(pane()).toBe('list');
+  });
+});
+
+describe("the phone header's folder name", () => {
+  it('names a folder the list no longer has in the language of the page', async () => {
+    device.current = { isMobile: true, isCompact: false };
+    useEmailStore.setState({ selectedMailbox: 'gone' } as never);
+    render(<MailApp />);
+    await ready();
+    expect(screen.getByTestId('phone-title')).toHaveTextContent('sidebar.mailboxes.inbox');
+  });
+});
+
+describe('a saved search', () => {
+  it.each([
+    ['a phone', true],
+    ['a computer', false],
+  ])('runs its query in the open folder on %s, and shows the list on a phone', async (_width, isMobile) => {
+    device.current = { isMobile, isCompact: false };
+    const searchEmails = vi.fn().mockResolvedValue(undefined);
+    useEmailStore.setState({ searchEmails } as never);
+    useUIStore.setState({ activeView: 'viewer', sidebarOpen: true });
+    render(<MailApp />);
+    await ready();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'stub saved search' })); });
+    expect(useEmailStore.getState().searchQuery).toBe('invoice');
+    expect(searchEmails).toHaveBeenCalledWith(client, 'invoice');
+    expect(useUIStore.getState().sidebarOpen).toBe(!isMobile);
+    expect(pane()).toBe(isMobile ? 'list' : 'viewer');
+  });
+});
+
+describe.each([
+  ['a compact desktop', true],
+  ['a computer', false],
+])('panes on %s', (_width, isCompact) => {
+  beforeEach(() => { device.current = { isMobile: false, isCompact }; });
+
+  it('leaves the pane and the drawer alone when a folder is picked', async () => {
+    useUIStore.setState({ activeView: 'viewer', sidebarOpen: true });
+    render(<MailApp />);
+    await ready();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'stub folder' })); });
+    expect(useEmailStore.getState().selectedMailbox).toBe('archive');
+    expect(pane()).toBe('viewer');
+    expect(useUIStore.getState().sidebarOpen).toBe(true);
+  });
+
+  it('opens a picked message without changing the pane', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m2');
+    expect(openId()).toBe('m2');
+    expect(pane()).toBe('list');
+  });
+});
+
+describe('narrowing to a phone', () => {
+  it('keeps an open message on screen', async () => {
+    useEmailStore.setState({ selectedEmail: { ...message('m1', 30), bodyValues: {} } } as never);
+    const { rerender } = render(<MailApp />);
+    await ready();
+    device.current = { isMobile: true, isCompact: false };
+    rerender(<MailApp />);
+    await waitFor(() => expect(pane()).toBe('viewer'));
+  });
+
+  it('shows the list when nothing is open', async () => {
+    useUIStore.setState({ activeView: 'viewer' });
+    const { rerender } = render(<MailApp />);
+    await ready();
+    device.current = { isMobile: true, isCompact: false };
+    rerender(<MailApp />);
+    await waitFor(() => expect(pane()).toBe('list'));
+  });
+});
+
+describe('next and previous', () => {
+  it('j and k open the next and the previous message', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press('j');
+    expect(openId()).toBe('m2');
+    await press('j');
+    expect(openId()).toBe('m3');
+    await press('j');
+    expect(openId()).toBe('m3');
+    await press('k');
+    expect(openId()).toBe('m2');
+  });
+
+  it("the reader's Next and Previous open the neighbours, and are left out at the ends", async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
+    expect(seen.viewer?.onNavigatePrev).toBeUndefined();
+    await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m2');
+    await waitFor(() => expect(seen.viewer?.onNavigatePrev).toBeTypeOf('function'));
+    await act(async () => { await (seen.viewer!.onNavigatePrev as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m1');
+    await open('m3');
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
+  });
+
+  it("the reader's Next and Previous step by the list's rows, as j and k do (#1904)", async () => {
+    // m1 and its older reply m0 are one conversation, drawn as m1's row.
+    useSettingsStore.setState({ disableThreading: false } as never);
+    const m0 = { ...message('m0', 25), threadId: 't-m1' } as Email;
+    useEmailStore.setState({
+      emails: [message('m1', 30), m0, message('m2', 20)],
+      listRows: [{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }],
+    } as never);
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
+    await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m2');
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
+    await act(async () => { await (seen.viewer!.onNavigatePrev as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m1');
+  });
+
+  it("the reader's Next and Previous follow rows the list publishes after the message opened", async () => {
+    // The list draws its rows after the page and publishes them then: a new
+    // message, or a conversation unfolded with the reader open, changes the
+    // rows without the page drawing again.
+    useSettingsStore.setState({ disableThreading: false } as never);
+    const m0 = { ...message('m0', 25), threadId: 't-m1' } as Email;
+    useEmailStore.setState({ emails: [message('m1', 30), m0, message('m2', 20)], listRows: null } as never);
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    act(() => {
+      useEmailStore.getState().setListRows([{ key: 'm1', members: ['m1', 'm0'] }, { key: 'm2', members: ['m2'] }], useEmailStore.getState().emails);
+    });
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeTypeOf('function'));
+    await act(async () => { await (seen.viewer!.onNavigateNext as () => Promise<unknown>)(); });
+    expect(openId()).toBe('m2');
+    // At the end of the list, Next is left out again.
+    await waitFor(() => expect(seen.viewer?.onNavigateNext).toBeUndefined());
+    // m1's row folded away under a header: m2 has no row above it, and Previous goes too.
+    act(() => {
+      useEmailStore.getState().setListRows([{ key: 'm2', members: ['m2'] }], useEmailStore.getState().emails);
+    });
+    await waitFor(() => expect(seen.viewer?.onNavigatePrev).toBeUndefined());
+  });
+
+  it('n opens the next unread message, and says so when none is left', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press('n');
+    expect(openId()).toBe('m2');
+    await open('m3');
+    await press('n');
+    expect(openId()).toBe('m3');
+    expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('shortcuts.navigation.no_more_unread');
+  });
+});
+
+describe('single keys', () => {
+  it.each([
+    ['r', 'reply'],
+    ['a', 'replyAll'],
+    ['f', 'forward'],
+    ['c', 'compose'],
+  ])('%s opens the composer as %s', async (key, mode) => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press(key);
+    await screen.findByTestId('composer', {}, { timeout: 5000 });
+    expect(seen.composerMode).toBe(mode);
+  });
+
+  it('s stars the open message', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press('s');
+    await waitFor(() => expect(toggleStar).toHaveBeenCalledWith(client, 'm1', expect.any(String)));
+  });
+
+  it('Escape closes the open message on a computer and keeps the pane', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press('Escape');
+    expect(openId()).toBeNull();
+    expect(pane()).toBe('list');
+  });
+
+  it('keys do nothing while the composer is open', async () => {
+    render(<MailApp />);
+    await ready();
+    await open('m1');
+    await press('c');
+    await screen.findByTestId('composer', {}, { timeout: 5000 });
+    await press('j');
+    expect(openId()).toBe('m1');
+  });
+});

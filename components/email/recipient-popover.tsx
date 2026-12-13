@@ -4,11 +4,12 @@ import { useState, useRef, useEffect, useLayoutEffect, type ReactNode, type RefO
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Mail, Phone, Building, Copy, UserPlus, User } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
+import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { useContactStore, findContactByAddress, getContactNameOnly } from "@/stores/contact-store";
-import { toast } from "@/stores/toast-store";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import type { ContactCard } from "@/lib/jmap/types";
 import { useAddressContextMenu } from "./address-context-menu";
@@ -56,14 +57,7 @@ export function RecipientCard({ name, email, onViewContact, onClose, children, a
     onClose?.();
   };
 
-  const handleCopyEmail = async (addr: string) => {
-    try {
-      await navigator.clipboard.writeText(addr);
-      toast.success(t("copied"));
-    } catch {
-      toast.error(t("copy_failed"));
-    }
-  };
+  const handleCopyEmail = (addr: string) => copyWithToast(addr, { copied: t("copied"), failed: t("copy_failed") });
 
   return (
     <>
@@ -201,29 +195,19 @@ export function RecipientCardPopover({ anchor, onClose, ignoreRef, ...card }: Re
     setPosition(placeCard(anchor, popoverRef.current?.offsetHeight ?? 250));
   }, [anchor]);
 
+  useOutsidePress(true, [popoverRef, ignoreRef], () => onCloseRef.current());
+  useEscapeKey(true, () => onCloseRef.current());
   useEffect(() => {
     const close = () => onCloseRef.current();
-    const onPress = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (popoverRef.current?.contains(target) || ignoreRef?.current?.contains(target)) return;
-      close();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("mousedown", onPress);
-    document.addEventListener("keydown", onKey);
     document.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
     return () => {
-      document.removeEventListener("mousedown", onPress);
-      document.removeEventListener("keydown", onKey);
       document.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
     };
-  }, [ignoreRef]);
+  }, []);
 
   return createPortal(
     <div

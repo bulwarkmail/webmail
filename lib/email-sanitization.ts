@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
-import { proxiedResourceUrl } from './remote-content-proxy';
+import { applyNewTabToAnchor } from './email-links';
+import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, decodeCssEscapes, proxyExternalResourcesOnNode, styleElementText } from './email-external-resources';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -175,7 +176,14 @@ export function sanitizeEmailBodyForIframe(
     : EMAIL_IFRAME_SANITIZE_CONFIG;
 
   let blockedExternalContent = false;
+  const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    // The frame's policy CSS stays out of the mail's reach. First: it may
+    // rewrite a style (comments out), and the passes below judge the result.
+    restrictPolicyCssOnNode(node);
+    // Nothing loads from the webmail's own origin, in any mode; first, so
+    // the proxy's own addresses written below stay.
+    blockAppOriginResourcesOnNode(node, appOrigin);
     if (blockExternal) {
       // Blocks every external-resource vector (img src incl. whitespace/newline
       // tricks, srcset, <source>, <video poster>, media src, background attr,
@@ -395,19 +403,6 @@ export function sanitizePlainTextRenderedHtml(html: string): string {
 }
 
 /**
- * 1x1 transparent GIF used to replace a blocked external <img> so the layout
- * doesn't reflow to a broken-image icon. The real URL is stashed in
- * `data-blocked-src` for restore.
- *
- * Deliberately a raster GIF, not an SVG: `restrictDataUriResourcesOnNode`
- * removes every non-raster data: URI from media elements, and it runs in the
- * same afterSanitizeAttributes pass as the external-content blocking above.
- * An SVG placeholder would depend on which of the two happens to run first.
- */
-export const TRANSPARENT_BLOCKED_PIXEL =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-
-/**
  * Media elements where DOMPurify waves any `data:` URI through. Its attribute
  * check short-circuits on `DATA_URI_TAGS` *before* ALLOWED_URI_REGEXP is
  * consulted, and the set can only be extended via config (ADD_DATA_URI_TAGS),
@@ -475,552 +470,32 @@ export function restrictDataUriResourcesOnNode(node: Element): void {
   }
 }
 
-/**
- * True if a resource URL would trigger an external (network) fetch once the
- * browser normalizes it. The URL parser removes ASCII tab/newline characters
- * anywhere in the string and trims leading/trailing C0-control + space before
- * resolving, so `"\n\nhttps://t"` and `"h\ttps://t"` are both external even
- * though they don't literally start with "https://" (the `imgNewlineSrc`
- * tracking bypass). Protocol-relative `//host` is external too. data:, blob:,
- * and cid: are inline/local and never count as external.
- *
- * The parser also reads `\` as `/` in http(s) URLs and needs no slashes
- * after the scheme, so `/\host`, `https:\\host` and `https:host` all load
- * from another host.
- */
-export function isExternalResourceUrl(value: string | null | undefined): boolean {
-  if (!value) return false;
-  // Mirror the URL parser: drop every ASCII C0-control and space char it
-  // ignores (leading/trailing trim plus tab/newline/CR removed anywhere).
-  // eslint-disable-next-line no-control-regex
-  const normalized = value.replace(/[\u0000-\u0020]+/g, '').replace(/\\/g, '/');
-  return /^(?:https?:|\/\/)/i.test(normalized);
-}
-
+/** Properties the frame's "No downloads" rules set (NO_SAVE_MEDIA_CSS). */
+const POLICY_PROPERTIES = /(^|;)\s*(?:-webkit-user-drag|user-drag|-webkit-touch-callout)\s*:[^;]*/gi;
 
 /**
- * True for external web links (http/https or protocol-relative `//host`) that
- * should open in a new tab — unlike `mailto:`/`tel:`/`#fragments`, which navigate
- * in place or hand off to the OS handler. Strips C0 controls first so obfuscated
- * schemes (`"h\ttps://x"`) don't slip through.
+ * Keep a mail's CSS from lifting the frame's device-policy rules
+ * (buildEmailFrameDocument's policy layer). A mail's @layer rules are taken
+ * out of its <style>, so none of its rules joins or precedes that layer, and
+ * the properties those rules set are taken out of its inline styles, which
+ * beat any layer.
  */
-export function isHttpLinkHref(href: string | null | undefined): boolean {
-  if (!href) return false;
-  // eslint-disable-next-line no-control-regex
-  const normalized = href.replace(/[\u0000-\u0020]+/g, '');
-  return /^(?:https?:\/\/|\/\/)/i.test(normalized);
-}
-
-/**
- * Whether a clicked message-body link may be handed to window.open(). Web links
- * and links to external protocol handlers (tel:, sms:, ...) are fine. Anything
- * that resolves inside our own origin is not: blob: URLs (a cid: part re-typed
- * by the sender, GHSA-xvjh-v9c6-qcvc), data:, and bare relative paths, which
- * would open a webmail route of the sender's choosing in a new tab.
- */
-export function isOpenableLinkHref(href: string | null | undefined): boolean {
-  if (!href) return false;
-  if (isHttpLinkHref(href)) return true;
-  // eslint-disable-next-line no-control-regex
-  const normalized = href.replace(/[\u0000-\u0020]+/g, '');
-  return /^(?:ftps?|tel|sms|callto|xmpp):/i.test(normalized);
-}
-
-/**
- * Give one `<a>` the new-tab treatment uniformly across the iframe render paths
- * (the DOMPurify hook and the post-render DOM walk in email-viewer): http(s)
- * links get target=_blank + rel; other schemes have them stripped so they don't
- * spawn a blank tab. (The plaintext path relies on ADD_URI_SAFE_ATTR instead.)
- */
-export function applyNewTabToAnchor(node: Element): void {
-  // <area> in an image map is a link too; left alone it kept whatever
-  // target/rel the sender wrote (rel=opener: reverse tabnabbing).
-  if (node.tagName !== 'A' && node.tagName !== 'AREA') return;
-  if (isHttpLinkHref(node.getAttribute('href'))) {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  } else {
-    node.removeAttribute('target');
-    node.removeAttribute('rel');
-  }
-}
-
-/**
- * Decode CSS escape sequences so escaped tracking URLs can be recognised.
- * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
- * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
- * followed by one whitespace) and a backslash before any other character.
- */
-export function decodeCssEscapes(value: string): string {
-  return value.replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_full, hex, char) => {
-    if (hex) {
-      const code = parseInt(hex, 16);
-      return code ? String.fromCodePoint(code) : '';
-    }
-    return char ?? '';
-  });
-}
-
-/**
- * CSS as a <style> element's text after decodeCssEscapes: every `<` is
- * written as its escape again. A style element's text is serialized as it
- * is, so a decoded `</style>` would end the element and what follows would
- * reach the frame as markup the sanitizer never saw.
- */
-function styleElementText(css: string): string {
-  return css.replace(/</g, '\\3c ');
-}
-
-// A url() token also ends at the end of the declaration list: a style
-// attribute's last `url(https://t` needs no closing parenthesis.
-const CSS_URL_PATTERN = /url\(\s*(['"]?)([^)]*?)\1\s*(?:\)|$)/gi;
-// image-set() takes plain strings as well as url()s.
-const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi;
-const CSS_STRING_PATTERN = /(['"])(.*?)\1/g;
-
-function imageSetHasExternalUrl(args: string): boolean {
-  let found = false;
-  args.replace(CSS_STRING_PATTERN, (full, _q, inner: string) => {
-    if (isExternalResourceUrl(inner)) found = true;
-    return full;
-  });
-  return found || styleHasExternalCssUrl(args);
-}
-
-function styleHasExternalCssUrl(css: string): boolean {
-  let found = false;
-  css.replace(CSS_URL_PATTERN, (full, _q, inner: string) => {
-    if (isExternalResourceUrl(inner)) found = true;
-    return full;
-  });
-  return found;
-}
-
-/**
- * True if any `url(...)` or `image-set(...)` in a CSS string resolves to an
- * external resource. Escapes are decoded first: `\75 rl(` is `url(`.
- */
-export function styleHasExternalUrl(style: string): boolean {
-  const decoded = decodeCssEscapes(style);
-  if (styleHasExternalCssUrl(decoded)) return true;
-  let found = false;
-  decoded.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-    if (imageSetHasExternalUrl(args)) found = true;
-    return full;
-  });
-  return found;
-}
-
-/**
- * Replace every external `url(...)` in a CSS string with an empty `url()`
- * and drop an `image-set(...)` that names one. Returns the input unchanged
- * when nothing external is present; otherwise the escape-decoded CSS, since
- * an escaped `url` keyword can only be found and removed once decoded.
- */
-export function stripExternalCssUrls(style: string): string {
-  if (!styleHasExternalUrl(style)) return style;
-  return decodeCssEscapes(style)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => (imageSetHasExternalUrl(args) ? 'none' : full))
-    .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (isExternalResourceUrl(inner) ? 'url()' : full));
-}
-
-/**
- * Neutralise external references in a full stylesheet (a kept `<style>` block).
- * The iframe sanitiser keeps `<style>`, so its CSS can auto-load remote
- * resources (background `url()`, `@font-face`, `@import`) that the per-node
- * attribute walk in `blockExternalResourcesOnNode` never sees. The strict
- * iframe CSP already blocks those fetches at the network level; this strips the
- * references from the CSS text itself as defence-in-depth.
- *
- * Escapes are decoded on the WHOLE block first because the "css escape" tracker
- * escapes the `url` keyword itself (`\75\72\6C(` -> `url(`) - a literal `url(`
- * match would miss it. Returns the original (escapes intact) when nothing
- * external is present, so callers can detect a change by identity. (#457)
- */
-export function stripExternalStyleSheetCss(css: string): string {
-  if (!css) return css;
-  const decoded = decodeCssEscapes(css);
-  if (!/url\(|@import|image-set\(/i.test(decoded)) return css;
-  let changed = false;
-  // External url(...) anywhere in the sheet (also covers `@import url(...)`).
-  let result = decoded.replace(CSS_URL_PATTERN, (full, _q, inner: string) => {
-    if (isExternalResourceUrl(inner)) {
-      changed = true;
-      return 'url()';
-    }
-    return full;
-  });
-  result = result.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-    if (imageSetHasExternalUrl(args)) {
-      changed = true;
-      return 'none';
-    }
-    return full;
-  });
-  // Bare-string remote import: `@import "http://…"` / `@import '//…'`.
-  result = result.replace(
-    /@import\s+(['"])\s*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
-    () => {
-      changed = true;
-      return '';
-    },
-  );
-  return changed ? result : css;
-}
-
-/** True if a srcset attribute lists at least one external candidate URL. */
-function srcsetHasExternalUrl(srcset: string): boolean {
-  return srcset
-    .split(',')
-    .some((candidate) => isExternalResourceUrl(candidate.trim().split(/\s+/)[0]));
-}
-
-/**
- * Neutralise every external-resource vector on a single sanitized element,
- * stashing the original value in a `data-blocked-*` attribute for later
- * restore. Covers the vectors Email Privacy Tester exercises beyond a bare
- * `<img src>`: whitespace/newline in src, `<picture><source srcset>`,
- * `<video poster>`/media src, the legacy `background` attribute, and inline
- * `style` url() (including CSS-escaped URLs).
- *
- * This is the first line of defence (it drives the "external content blocked"
- * banner and placeholder swap); the iframe's strict img-src/media-src/font-src
- * CSP is the guaranteed network-level backstop for anything expressed in ways
- * the DOM walk can't see (e.g. `<style>`-tag rules).
- *
- * @returns true if anything on the node was blocked.
- */
-export function blockExternalResourcesOnNode(node: Element): boolean {
-  let blocked = false;
-  const tag = node.tagName;
-
-  if (tag === 'IMG') {
-    const src = node.getAttribute('src');
-    if (isExternalResourceUrl(src)) {
-      node.setAttribute('data-blocked-src', src!.trim());
-      node.setAttribute('src', TRANSPARENT_BLOCKED_PIXEL);
-      node.setAttribute('alt', '');
-      (node as HTMLElement).style.display = 'none';
-      blocked = true;
-    }
-  }
-
-  // Responsive images: <img srcset> and <picture><source srcset>.
-  if (tag === 'IMG' || tag === 'SOURCE') {
-    const srcset = node.getAttribute('srcset');
-    if (srcset && srcsetHasExternalUrl(srcset)) {
-      node.setAttribute('data-blocked-srcset', srcset);
-      node.removeAttribute('srcset');
-      blocked = true;
-    }
-  }
-
-  // <source src> for <video>/<audio> (and rare <picture> src).
-  if (tag === 'SOURCE') {
-    const src = node.getAttribute('src');
-    if (isExternalResourceUrl(src)) {
-      node.setAttribute('data-blocked-src', src!.trim());
-      node.removeAttribute('src');
-      blocked = true;
-    }
-  }
-
-  // <video poster> and direct <video>/<audio> src.
-  if (tag === 'VIDEO' || tag === 'AUDIO') {
-    const poster = node.getAttribute('poster');
-    if (isExternalResourceUrl(poster)) {
-      node.setAttribute('data-blocked-poster', poster!.trim());
-      node.removeAttribute('poster');
-      blocked = true;
-    }
-    const src = node.getAttribute('src');
-    if (isExternalResourceUrl(src)) {
-      node.setAttribute('data-blocked-src', src!.trim());
-      node.removeAttribute('src');
-      blocked = true;
-    }
-  }
-
-  // Legacy table/cell background attribute.
-  const bgAttr = node.getAttribute('background');
-  if (isExternalResourceUrl(bgAttr)) {
-    node.setAttribute('data-blocked-background', bgAttr!.trim());
-    node.removeAttribute('background');
-    blocked = true;
-  }
-
-  // Inline style url() — read the raw attribute so CSS escapes survive for
-  // decoding, then strip only the external urls.
-  const styleAttr = node.getAttribute('style');
-  if (styleAttr && styleHasExternalUrl(styleAttr)) {
-    node.setAttribute('data-blocked-style', styleAttr);
-    node.setAttribute('style', stripExternalCssUrls(styleAttr));
-    blocked = true;
-  }
-
-  // <style> block CSS: the iframe sanitiser keeps these, so url()/@font-face/
-  // @import inside them can auto-load remote resources the attribute walk above
-  // never sees. Strip external refs from the stylesheet text (the strict iframe
-  // CSP is the network backstop; this is defence-in-depth). (#457)
-  if (tag === 'STYLE') {
+export function restrictPolicyCssOnNode(node: Element): void {
+  if (node.tagName === 'STYLE') {
     const css = node.textContent || '';
-    const cleaned = stripExternalStyleSheetCss(css);
-    if (cleaned !== css) {
-      node.textContent = styleElementText(cleaned);
-      blocked = true;
+    const decoded = css.includes('\\') ? decodeCssEscapes(css) : css;
+    if (/@layer\b/i.test(decoded)) {
+      // An unknown at-rule: the browser drops it with its block.
+      node.textContent = styleElementText(decoded.replace(/@layer\b/gi, '@bulwark-removed-layer'));
     }
   }
-
-  return blocked;
-}
-
-/** Each external url() and image-set() string in CSS pointed at the proxy; unproxiable ones emptied. */
-function proxyCssUrls(css: string, proxyBase: string): string {
-  if (!styleHasExternalUrl(css)) return css;
-  const proxied = (inner: string) => proxiedResourceUrl(inner, proxyBase);
-  return decodeCssEscapes(css)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-      if (!imageSetHasExternalUrl(args)) return full;
-      const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => {
-        if (!isExternalResourceUrl(inner)) return str;
-        const url = proxied(inner);
-        return url ? `${q}${url}${q}` : `${q}${q}`;
-      });
-      return full.replace(args, rewritten);
-    })
-    .replace(CSS_URL_PATTERN, (full, _q, inner: string) => {
-      if (!isExternalResourceUrl(inner) || inner.startsWith(proxyBase)) return full;
-      const url = proxied(inner);
-      return url ? `url("${url}")` : 'url()';
-    });
-}
-
-/** A srcset with its external candidates proxied, unproxiable ones left out; null when none is left. */
-function proxySrcset(srcset: string, proxyBase: string): string | null {
-  // A data: URI holds commas, so such a list can't be split safely.
-  if (/data:/i.test(srcset)) return null;
-  const candidates: string[] = [];
-  for (const part of srcset.split(',')) {
-    const [url, ...descriptors] = part.trim().split(/\s+/);
-    if (!url) continue;
-    if (!isExternalResourceUrl(url)) {
-      candidates.push(part.trim());
-      continue;
-    }
-    const proxied = proxiedResourceUrl(url, proxyBase);
-    if (proxied) candidates.push([proxied, ...descriptors].join(' '));
+  const style = node.getAttribute('style');
+  if (style) {
+    const decoded = style.includes('\\') ? decodeCssEscapes(style) : style;
+    // Comments out too (an unclosed one runs to the end): `/**/-webkit-user-drag`
+    // is the property as the browser reads it.
+    const plain = decoded.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
+    const next = plain.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
+    if (next !== plain) node.setAttribute('style', next);
   }
-  return candidates.length > 0 ? candidates.join(', ') : null;
-}
-
-/**
- * Load-through-the-server counterpart of {@link blockExternalResourcesOnNode}
- * for a message whose remote content is allowed while the admin's
- * `remoteContentProxyEnabled` gate is on (#1021). Every remote picture
- * (img src and srcset, picture sources, video posters, background
- * attributes, url() and image-set() in styles and <style> blocks) is pointed
- * at /api/remote-content on this server. What the route doesn't serve
- * (audio and video sources, tracks, @import) is dropped, and the frame's CSP
- * (emailIframeCsp with the same proxyBase) refuses anything else remote.
- */
-export function proxyExternalResourcesOnNode(node: Element, proxyBase: string): void {
-  const tag = node.tagName;
-  const proxyAttr = (attr: string, keepUnproxied = false) => {
-    const value = node.getAttribute(attr);
-    if (!isExternalResourceUrl(value) || value!.startsWith(proxyBase)) return;
-    const url = proxiedResourceUrl(value, proxyBase);
-    if (url) node.setAttribute(attr, url);
-    else if (keepUnproxied) node.setAttribute(attr, TRANSPARENT_BLOCKED_PIXEL);
-    else node.removeAttribute(attr);
-  };
-
-  if (tag === 'IMG') proxyAttr('src', true);
-  if (tag === 'IMG' || tag === 'SOURCE') {
-    const srcset = node.getAttribute('srcset');
-    if (srcset && srcsetHasExternalUrl(srcset)) {
-      const next = proxySrcset(srcset, proxyBase);
-      if (next) node.setAttribute('srcset', next);
-      else node.removeAttribute('srcset');
-    }
-  }
-  if (tag === 'VIDEO') proxyAttr('poster');
-  // Audio and video are not proxied.
-  if (tag === 'SOURCE' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'TRACK') {
-    if (isExternalResourceUrl(node.getAttribute('src'))) node.removeAttribute('src');
-  }
-  proxyAttr('background');
-
-  const styleAttr = node.getAttribute('style');
-  if (styleAttr && styleHasExternalUrl(styleAttr)) {
-    node.setAttribute('style', proxyCssUrls(styleAttr, proxyBase));
-  }
-
-  if (tag === 'STYLE') {
-    const css = node.textContent || '';
-    const decoded = decodeCssEscapes(css);
-    if (/url\(|@import|image-set\(/i.test(decoded)) {
-      // A remote sheet is never fetched; its pictures would not be ours to check.
-      const withoutImports = decoded.replace(/@import\s+(?:url\([^)]*\)|(['"]).*?\1)[^;]*;?/gi, '');
-      const next = proxyCssUrls(withoutImports, proxyBase);
-      if (next !== css) node.textContent = styleElementText(next);
-    }
-  }
-}
-
-const PARKED_ATTR_PREFIX = 'data-bulwark-remote-';
-const PARKABLE_URL_ATTRS = ['src', 'poster', 'background'] as const;
-
-/**
- * Display-only counterpart of {@link blockExternalResourcesOnNode} for HTML
- * that is rendered in the app document itself (the quoted original in the
- * composer) and still has to be sent as written. Every external resource
- * reference is parked in a `data-bulwark-remote-*` attribute so nothing
- * loads, and {@link restoreRemoteResources} puts it back exactly. Parsing
- * happens in an inert DOMParser document, which fetches nothing.
- *
- * With `proxyBase` (remote content allowed while the admin's
- * `remoteContentProxyEnabled` gate is on, #1872) the parked pictures show
- * through this server instead, as {@link proxyExternalResourcesOnNode} points
- * them in the viewer; the originals stay parked for the way back.
- */
-export function parkRemoteResources(html: string, proxyBase?: string | null): { html: string; parked: boolean } {
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  let parked = false;
-  for (const el of Array.from(doc.body.querySelectorAll('*'))) {
-    const originals: [string, string][] = [];
-    for (const attr of PARKABLE_URL_ATTRS) {
-      const value = el.getAttribute(attr);
-      if (isExternalResourceUrl(value)) {
-        el.setAttribute(PARKED_ATTR_PREFIX + attr, value!);
-        el.removeAttribute(attr);
-        originals.push([attr, value!]);
-        parked = true;
-      }
-    }
-    const srcset = el.getAttribute('srcset');
-    if (srcset && srcsetHasExternalUrl(srcset)) {
-      el.setAttribute(PARKED_ATTR_PREFIX + 'srcset', srcset);
-      el.removeAttribute('srcset');
-      originals.push(['srcset', srcset]);
-      parked = true;
-    }
-    const style = el.getAttribute('style');
-    if (style && styleHasExternalUrl(style)) {
-      el.setAttribute(PARKED_ATTR_PREFIX + 'style', style);
-      el.setAttribute('style', stripExternalCssUrls(style));
-      originals.push(['style', style]);
-      parked = true;
-    }
-    // A <style> sheet's text is not parked, so it couldn't be put back.
-    if (proxyBase && originals.length > 0 && el.tagName !== 'STYLE') {
-      for (const [attr, value] of originals) el.setAttribute(attr, value);
-      proxyExternalResourcesOnNode(el, proxyBase);
-    }
-  }
-  return { html: parked ? doc.body.innerHTML : html, parked };
-}
-
-/** Undo {@link parkRemoteResources} so the HTML carries its original references again. */
-export function restoreRemoteResources(html: string): string {
-  if (!html.includes(PARKED_ATTR_PREFIX)) return html;
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  for (const el of Array.from(doc.body.querySelectorAll('*'))) {
-    for (const attr of Array.from(el.attributes)) {
-      if (!attr.name.startsWith(PARKED_ATTR_PREFIX)) continue;
-      el.setAttribute(attr.name.slice(PARKED_ATTR_PREFIX.length), attr.value);
-      el.removeAttribute(attr.name);
-    }
-  }
-  return doc.body.innerHTML;
-}
-
-/**
- * Safe HTML parsing without execution
- * Use instead of innerHTML for detection/parsing
- */
-export function parseHtmlSafely(html: string): Document {
-  const parser = new DOMParser();
-  return parser.parseFromString(html, 'text/html');
-}
-
-/**
- * Detect if HTML content has rich formatting
- * Safe alternative to innerHTML parsing
- */
-export function hasRichFormatting(html: string): boolean {
-  const doc = parseHtmlSafely(html);
-  return !!doc.querySelector(
-    'table, img, style, b, strong, i, em, u, font, ' +
-    'div[style], span[style], p[style], ' +
-    'h1, h2, h3, h4, h5, h6, ul, ol, blockquote'
-  );
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-export function escapeHtml(str: string): string {
-  return str.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
-}
-
-/**
- * Render a plain-text email body as HTML, HTML-escaping all content and
- * linkifying http(s) URLs. URLs terminate at whitespace or any character that
- * would break an attribute (`"`, `'`, `<`, `>`), so attribute-escaping is
- * enforced even if escaping has bugs.
- */
-export function plainTextToSafeHtml(text: string, linkClass = ''): string {
-  const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
-  const classAttr = linkClass ? ` class="${escapeHtml(linkClass)}"` : '';
-  let result = '';
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = urlRegex.exec(text)) !== null) {
-    result += escapeHtml(text.slice(lastIndex, match.index));
-    const url = escapeHtml(match[0]);
-    result += `<a href="${url}" target="_blank" rel="noopener noreferrer"${classAttr}>${url}</a>`;
-    lastIndex = match.index + match[0].length;
-  }
-  result += escapeHtml(text.slice(lastIndex));
-  return result;
-}
-
-/**
- * Collapse empty containers left behind when external images are blocked.
- * Walks up from each blocked img to find the nearest table cell or wrapper div
- * and hides it if it contains no meaningful visible content.
- */
-export function collapseBlockedImageContainers(html: string): string {
-  // Wrapped in <body> so a leading <style> stays in the body instead of being
-  // hoisted into <head>, where body.innerHTML below would drop it.
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  const blockedImages = doc.querySelectorAll('img[data-blocked-src]');
-
-  blockedImages.forEach((img) => {
-    let el: HTMLElement | null = img.parentElement;
-    while (el && el !== doc.body) {
-      if (el.tagName === 'TD' || el.tagName === 'TH' || (el.tagName === 'DIV' && el.parentElement?.tagName === 'TD')) {
-        const hasVisibleText = el.textContent?.replace(/[\s\u00A0]+/g, '').trim();
-        const hasVisibleMedia = el.querySelector('img:not([data-blocked-src]), video, canvas');
-        const hasLinks = el.querySelector('a[href]');
-        if (!hasVisibleText && !hasVisibleMedia && !hasLinks) {
-          el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
-          el.style.display = 'none';
-          el.style.height = '0';
-          el.style.padding = '0';
-          el.style.overflow = 'hidden';
-        }
-        break;
-      }
-      if (el.tagName === 'TABLE' || el.tagName === 'TR') break;
-      el = el.parentElement;
-    }
-  });
-
-  return doc.body.innerHTML;
 }

@@ -1,8 +1,10 @@
 import type { Email } from "@/lib/jmap/types";
-import type { EmailBlobContext } from "@/stores/email-store";
+import type { EmailBlobContext } from "@/stores/email/types";
 import { collectReferencedCids, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
-import { plainTextToSafeHtml, sanitizeEmailBodyForIframe, TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-sanitization";
+import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
+import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
+import { plainTextToSafeHtml } from "@/lib/email-text";
 import { imageDataUrl } from "@/lib/file-preview";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";

@@ -24,6 +24,7 @@
 
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { desktopJmapBase } from '@/lib/desktop/jmap-route';
 import { devicesForAccount, devicesForNoOne, signedInAccountIds } from '@/lib/device-policy';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
@@ -43,8 +44,11 @@ import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore, whenPolicySettled } from '@/stores/policy-store';
 import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
-import { generateMessageId } from '@/lib/jmap/client';
-import { isNetworkFailure, SendNotStartedError, setOfflineHooks, type OfflineClientRef, type OfflineHooks, type OfflineMethodCall, type OfflineResponse } from '@/lib/jmap/offline-hooks';
+import { generateMessageId } from '@/lib/jmap/email-submission';
+import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
+import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
+import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
+import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -179,8 +183,8 @@ function onlineClientFor(account: string) {
 }
 
 /** The demo's client: no JMAP session behind it, so nothing to keep a copy of. */
-function withoutSession(client: object): boolean {
-  return typeof (client as { getSessionSnapshot?: unknown }).getSessionSnapshot !== 'function';
+function withoutSession(client: IJMAPClient): boolean {
+  return client.getClientKind() === 'demo';
 }
 
 // ---- The store's way to this tab ----

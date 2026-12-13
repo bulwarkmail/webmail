@@ -10,7 +10,9 @@ import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useEmailExport } from "@/hooks/use-message-file-actions";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
-import { resolveEmailBlobContext, useEmailStore, type EmailBlobContext } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { type EmailBlobContext } from "@/stores/email/types";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { cn } from "@/lib/utils";
 

@@ -1,4 +1,5 @@
-import { escapeHtml, sanitizeEmailHtml } from './email-sanitization';
+import { sanitizeEmailHtml } from './email-sanitization';
+import { escapeHtml } from './html-escape';
 import type { EmailTemplate } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
 import { generateUUID } from './utils';

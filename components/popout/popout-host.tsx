@@ -108,6 +108,8 @@ export function PopoutHost() {
       const sessions = shareableSessions();
       if (sessions.length === 0 || isAppLockedNow()) return;
       const sealed = await sealFor(message.publicKey, { activeAccountId: useAuthStore.getState().activeAccountId, sessions });
+      // A request whose key seals nothing gets no answer.
+      if (!sealed) return;
       channel?.post({ type: "session-answer", requestId: message.requestId, sealed });
     };
 

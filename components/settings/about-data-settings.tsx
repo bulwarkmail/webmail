@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
+import { downloadBlob } from '@/lib/download-blob';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { Button } from '@/components/ui/button';
@@ -180,15 +181,7 @@ export function AboutDataSettings() {
   const { isFeatureEnabled } = usePolicyStore();
   const handleExport = () => {
     const settingsJson = exportSettings();
-    const blob = new Blob([settingsJson], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `webmail-settings-${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([settingsJson], { type: 'application/json' }), `webmail-settings-${new Date().toISOString().split('T')[0]}.json`);
   };
 
   const handleImport = () => {

@@ -315,7 +315,7 @@ describe('Signature in the composer bar', () => {
 
     fireEvent.click(button()!);
 
-    expect(textarea.value).toBe('Hello Bob\n\nCheers, Me\n\nreply_line\n> Original message');
+    expect(textarea.value).toBe('Hello Bob\n\nCheers, Me\n\nreply_line\n\n> Original message');
     expect(button()).toBeNull();
   });
 });

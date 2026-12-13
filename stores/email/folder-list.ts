@@ -1,0 +1,237 @@
+import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useSettingsStore } from "@/stores/settings-store";
+import { isMailboxMuted } from "@/lib/notification-mutes";
+import { orderKeywords } from "@/lib/message-list-order";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
+import { threadKeyFor } from "@/lib/thread-utils";
+import { jmapIdOf } from "@/lib/unified-mailbox";
+import { activeTeamFilterCondition, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
+import { teamFor } from "@/lib/team-mailboxes/team";
+import { usePolicyStore } from "@/stores/policy-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { type FolderList } from "@/lib/folder-list-cache";
+import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
+import { activeListFilterCondition, activeListFilterKeywords, listFilters, type ListFilterFolder } from "@/lib/plugin-sandbox/list-filters";
+import { mailAccountKind } from "@/lib/plugin-sandbox/account-kind";
+import { isOnlyInMailboxes } from "@/lib/reply-drafts";
+import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
+import { resolveActionClient, resolveActionMailboxes, viewedClient } from "@/stores/email/routing";
+import { prepareFetchedRows } from "@/stores/email/scheduled";
+import { emailState } from "@/stores/email/store-handle";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+/**
+ * The list row an email is shown in: its thread, or the email itself when the
+ * list is not threaded - the same key EmailList groups by.
+ */
+export function listRowKey(email: Email, isScheduledView: boolean): string {
+  return useSettingsStore.getState().disableThreading || isScheduledView ? email.id : threadKeyFor(email);
+}
+
+/** Whether this folder view is Mountain View's "Unread first" inbox. */
+export function unreadFirstFor(
+  mailbox: Mailbox | undefined,
+  s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
+): boolean {
+  const { interfaceLayout, mvInboxType } = useSettingsStore.getState();
+  return isUnreadFirstView({
+    interfaceLayout,
+    mvInboxType,
+    mailboxRole: mailbox?.role,
+    otherView: !!s.selectedKeyword || !!s.searchQuery || !isFilterEmpty(s.searchFilters) || s.isUnifiedView,
+  });
+}
+
+/**
+ * The keyword filters plugins offer for the list (api.ui.setListFilters)
+ * that the user turned on and that apply to this folder.
+ */
+function pluginListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+  if (!mailbox || listFilters().length === 0) return null;
+  return activeListFilterCondition(pluginFilterFolder(mailbox));
+}
+
+/**
+ * The team mailbox filter (Open, Assigned to me, Mentions me, With notes,
+ * lib/team-mailboxes/list-filter.ts) picked in this folder's team, if any.
+ */
+function teamListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+  if (!mailbox?.isShared || !mailbox.accountId || !useTeamListFilter.getState().active) return null;
+  const auth = useAuthStore.getState();
+  const loginId = emailState().viewingAccountId ?? auth.activeAccountId;
+  // Ids repeat across logins: never fall back to another login's client.
+  const client = loginId ? auth.getClientForAccount(loginId) ?? (loginId === auth.activeAccountId ? auth.client : null) : auth.client;
+  const ref = teamFor(client, loginId, mailbox.accountId, usePolicyStore.getState().rawPolicy);
+  return ref && client ? activeTeamFilterCondition(ref.key, client.getAccountId().toLowerCase()) : null;
+}
+
+/** A folder as the plugins' list filters see it: its role and its account's kind. */
+function pluginFilterFolder(mailbox: Mailbox): ListFilterFolder {
+  const auth = useAuthStore.getState();
+  const viewing = emailState().viewingAccountId;
+  const client = viewing ? auth.getClientForAccount(viewing) : auth.client;
+  return {
+    role: mailbox.role ?? null,
+    accountKind: client ? mailAccountKind(client, mailbox.isShared ? mailbox.accountId : undefined) : null,
+  };
+}
+
+/**
+ * What a folder's query ANDs in: the open category tab's filter, the
+ * plugins' list filters the user turned on, and read mail only in the
+ * "Unread first" inbox, whose unread mail is the section's.
+ */
+export function folderListFilter(
+  mailbox: Mailbox | undefined,
+  s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
+): Record<string, unknown> | null {
+  const categoryFilter = useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
+  const withPlugins = andFilters(andFilters(categoryFilter, pluginListFilter(mailbox)), teamListFilter(mailbox));
+  return andFilters(withPlugins, unreadFirstFor(mailbox, s) ? READ_FILTER : null);
+}
+
+interface LoadedUnreadSection { emails: Email[]; total: number; position: number }
+
+/**
+ * The folder's unread mail for the "Unread first" inbox: the newest page, or
+ * the page from `position` on when the user paged to older unread mail.
+ */
+export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: StoreGet, position = 0): Promise<LoadedUnreadSection> {
+  const effectiveClient = resolveActionClient(client);
+  const accountId = mailbox.isShared ? mailbox.accountId : undefined;
+  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(mailbox));
+  const load = (from: number) => effectiveClient.getEmails(
+    jmapIdOf(mailbox),
+    accountId,
+    unreadSectionSize(useSettingsStore.getState().mvUnreadSectionSize),
+    from,
+    undefined,
+    true,
+    andFilters(categoryFilter, UNREAD_FILTER) ?? undefined,
+    [],
+  );
+  let result = await load(position);
+  // Read or moved mail can leave an older page empty: show the last one there is.
+  if (position > 0 && result.emails.length === 0) {
+    position = clampUnreadSectionPosition(position, result.total, unreadSectionSize(useSettingsStore.getState().mvUnreadSectionSize));
+    result = await load(position);
+  }
+  return { emails: await prepareFetchedRows(result.emails, get), total: result.total, position };
+}
+
+export function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email: Email, get: StoreGet) {
+  // A muted Inbox (or account) stays quiet in the app too (#1169).
+  const accountId = mailbox.accountId || viewedClient(client)?.getAccountId();
+  if (!accountId) return;
+  const muted = isMailboxMuted(
+    useSettingsStore.getState().notificationMutes, accountId, jmapIdOf(mailbox),
+  );
+  if (!muted) get().handleNewEmailNotification(email);
+}
+
+export function applyUnreadSection(get: StoreGet, set: StoreSet, mailboxId: string, loaded: LoadedUnreadSection) {
+  const { emails, unreadSection, selectedEmail } = get();
+  const merged = mergeUnreadSection(emails, unreadSection, loaded.emails, selectedEmail ? threadKeyFor(selectedEmail) : null);
+  set({ emails: merged.emails, unreadSection: { mailboxId, ids: merged.ids, total: loaded.total, position: loaded.position } });
+}
+
+/**
+ * After a local read/star/tag change: re-query a folder list sorted on one of
+ * the changed keywords (#718). The change moves the row at once, possibly past
+ * the end of what is loaded, but nothing moves the rows from beyond it up -
+ * reading the top unread mail over and over ran out of unread mail after the
+ * first page while more waited on the server. The same for a keyword a
+ * plugin's list filter tests: a message marked done leaves an "Open" list.
+ */
+export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, changed: Iterable<string>): void {
+  const s = get();
+  if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
+  const sortKeywords = orderKeywords(s.listOrder);
+  const mailbox = listFilters().length > 0 ? resolveActionMailboxes().find((mb) => mb.id === s.selectedMailbox) : undefined;
+  const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(mailbox)) : null;
+  if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
+  void s.refreshCurrentMailbox(client);
+}
+
+/**
+ * The initial data load login() started for this client (prefetchInitialData):
+ * the promise while it runs, 'done' (once) after it loaded the mailboxes and a page.
+ * The mail view's own bootstrap joins or skips it rather than sending the
+ * same Mailbox/get, folder page and tag counts a second time.
+ */
+export function pendingInitialData(client: IJMAPClient): Promise<void> | 'done' | undefined {
+  const target = client as IJMAPClient & { __prefetchPromise?: Promise<void>; __initialDataLoaded?: boolean };
+  if (target.__prefetchPromise) return target.__prefetchPromise;
+  // Good for the one bootstrap that follows the login; any later one (an
+  // account switch back to this client) refreshes as before.
+  if (!target.__initialDataLoaded) return undefined;
+  delete target.__initialDataLoaded;
+  return 'done';
+}
+
+/** What a folder's list is remembered as (see lib/folder-list-cache). */
+export function folderListState(s: EmailStore): FolderList {
+  return {
+    emails: s.emails,
+    totalEmails: s.totalEmails,
+    hasMoreEmails: s.hasMoreEmails,
+    sync: s.emailListSync,
+    threadEmailCounts: s.threadEmailCounts,
+    draftThreads: s.draftThreads,
+  };
+}
+
+/**
+ * The per-thread message counts to store once a page arrived: the counts that
+ * page brought along (Thread/get chained onto its query) under the keys the
+ * list groups threads by, merged over `current`. Empty when it brought none,
+ * so the caller knows to ask for them separately.
+ */
+export function threadCountsPatch(
+  emails: Email[],
+  counts: Record<string, number> | undefined,
+  current: Map<string, number>,
+): { threadEmailCounts: Map<string, number> } | Record<string, never> {
+  if (!counts) return {};
+  const merged = new Map(current);
+  for (const email of emails) {
+    if (!email.threadId) continue;
+    const count = counts[email.threadId];
+    if (count !== undefined) merged.set(threadKeyFor(email), count);
+  }
+  return { threadEmailCounts: merged };
+}
+
+/** The drafts' conversations a page brought along (#1798); nothing when it brought none. */
+export function draftThreadsPatch(
+  draftThreads: Record<string, string> | undefined,
+): { draftThreads: Map<string, string> } | Record<string, never> {
+  return draftThreads ? { draftThreads: new Map(Object.entries(draftThreads)) } : {};
+}
+
+/**
+ * `current` after an Email/changes delta (#1798): `seen` are the changed
+ * messages as read now, `destroyed` the ids gone. Null when no draft came,
+ * went or moved to another conversation. A draft moved to Trash (`trashIds`)
+ * keeps $draft there, and is gone as a draft (#1950).
+ */
+export function withDraftChanges(
+  current: ReadonlyMap<string, string>,
+  seen: readonly Pick<Email, 'id' | 'threadId' | 'keywords' | 'mailboxIds'>[],
+  destroyed: readonly string[],
+  trashIds: ReadonlySet<string> = new Set(),
+): Map<string, string> | null {
+  let next: Map<string, string> | null = null;
+  const edit = () => (next ??= new Map(current));
+  for (const id of destroyed) if (current.has(id)) edit().delete(id);
+  for (const email of seen) {
+    if (email.keywords?.[KEYWORD_DRAFT] && email.threadId && !isOnlyInMailboxes(email.mailboxIds, trashIds)) {
+      if (current.get(email.id) !== email.threadId) edit().set(email.id, email.threadId);
+    } else if (current.has(email.id)) {
+      edit().delete(email.id);
+    }
+  }
+  return next;
+}

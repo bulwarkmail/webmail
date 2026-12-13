@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Upload, Loader2, Puzzle, Lock, Store, Power, AlertTriangle } from '@/components/icons';
+import { putPolicy } from './put-policy';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -90,25 +91,17 @@ export function PluginsPage() {
   /** Stores the policy; returns the error text, or null. */
   async function savePolicy(): Promise<string | null> {
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-      if (res.ok) {
-        policyETag.current = res.headers.get('ETag');
-        // The server sanitises; continue from what it stored.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) {
-          setPolicy(stored);
-          setSavedPolicy(stored);
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        if (result.stored) {
+          setPolicy(result.stored);
+          setSavedPolicy(result.stored);
         } else {
           setSavedPolicy(policy);
         }
         return null;
       }
-      const data = await res.json().catch(() => ({}));
-      return data.error || 'Could not save the plugin policy';
+      return result.error || 'Could not save the plugin policy';
     } catch {
       return 'Could not save the plugin policy';
     }

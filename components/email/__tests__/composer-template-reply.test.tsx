@@ -283,7 +283,7 @@ describe('applying a template to a reply (#911)', () => {
 
     await applyTemplate();
 
-    expect(textarea.value).toBe('Hello Mr. XDear reader\n\nCheers, Me\n\nreply_line\n> Original message');
+    expect(textarea.value).toBe('Hello Mr. XDear reader\n\nCheers, Me\n\nreply_line\n\n> Original message');
   });
 
   // An HTML template goes into a plain text draft as its text (#1506).

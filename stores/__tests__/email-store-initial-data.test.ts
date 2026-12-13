@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pendingInitialData, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { pendingInitialData } from '@/stores/email/folder-list';
 import { useSettingsStore } from '../settings-store';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { ComposePrefill } from '@/lib/plugin-compose-gate';
-import type { EmailWriteSource } from '@/stores/email-store';
+import type { EmailWriteSource } from '@/stores/email/types';
 import type { SearchScope } from '@/lib/global-search/query-parser';
 import { useOfflineStore } from '@/lib/offline/state';
 import { openComposerInWindow } from '@/lib/popout/compose-in-window';

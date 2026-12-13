@@ -14,7 +14,8 @@ const { EmailHoverActions } = await import('../email-hover-actions');
 const { MvListToolbar } = await import('../mv-list-toolbar');
 const { KeyboardShortcutsModal } = await import('@/components/keyboard-shortcuts-modal');
 const { usePolicyStore } = await import('@/stores/policy-store');
-const { useEmailStore, ensureArchiveMailbox } = await import('@/stores/email-store');
+const { useEmailStore } = await import('@/stores/email-store');
+const { ensureArchiveMailbox } = await import('@/stores/email/archive');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 

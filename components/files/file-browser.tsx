@@ -8,6 +8,8 @@ import {
   RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
+import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
@@ -317,25 +319,9 @@ export function FileBrowser({
     setNarrowSidebarOpen(false);
     return action(...args);
   };
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = Number(localStorage.getItem("files-sidebar-width"));
-      if (saved) return Math.max(180, Math.min(400, saved));
-    }
-    return SIDEBAR_DEFAULT_WIDTH;
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(SIDEBAR_DEFAULT_WIDTH);
-  const [showDetails, setShowDetails] = useState(() => {
-    try { return localStorage.getItem("files-show-details") === "1"; } catch { return false; }
-  });
-  const toggleDetails = useCallback((open?: boolean) => {
-    setShowDetails((v) => {
-      const next = open ?? !v;
-      try { localStorage.setItem("files-show-details", next ? "1" : "0"); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+  const sidebarPane = usePaneWidth("files-sidebar-width", { initial: SIDEBAR_DEFAULT_WIDTH, min: 180, max: 400 });
+  const [showDetails, setShowDetails] = usePersistedState("files-show-details", false, flagFormat);
+  const toggleDetails = useCallback((open?: boolean) => setShowDetails((v) => open ?? !v), [setShowDetails]);
 
   // ---- Dialogs and transient UI ---------------------------------------------
   const [showNewFolder, setShowNewFolder] = useState(false);
@@ -1411,23 +1397,14 @@ export function FileBrowser({
         <>
           <div
             data-pane="sidebar"
-            className={cn("border-e border-border flex-shrink-0", !isResizing && "transition-[width] duration-300")}
-            style={{ width: `${sidebarWidth}px` }}
+            className={cn("border-e border-border flex-shrink-0", !sidebarPane.isResizing && "transition-[width] duration-300")}
+            style={{ width: `${sidebarPane.width}px` }}
           >
             {sidebar}
           </div>
           <ResizeHandle
             pane="sidebar"
-            value={sidebarWidth}
-            min={180}
-            max={400}
-            onResizeStart={() => { dragStartWidth.current = sidebarWidth; setIsResizing(true); }}
-            onResize={(delta) => setSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-            onResizeEnd={() => {
-              setIsResizing(false);
-              localStorage.setItem("files-sidebar-width", String(sidebarWidth));
-            }}
-            onDoubleClick={() => { setSidebarWidth(SIDEBAR_DEFAULT_WIDTH); localStorage.setItem("files-sidebar-width", String(SIDEBAR_DEFAULT_WIDTH)); }}
+            {...sidebarPane.handleProps}
           />
         </>
       ))}

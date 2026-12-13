@@ -1,6 +1,9 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
+import { flagFormat, readStored, usePersistedState, writeStored, type StoredFormat } from "@/hooks/use-persisted-state";
+import { copyWithToast } from "@/lib/clipboard";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useState, useEffect, useCallback, useRef, useMemo, type TouchEvent as ReactTouchEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -11,7 +14,8 @@ import {
 } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { isCalendarViewMode, type CalendarViewMode } from "@/stores/calendar-store";
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -25,6 +29,7 @@ import { CalendarSkeleton, CalendarSkeletonBody, CalendarViewSkeleton, calendarS
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import dynamic from "next/dynamic";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
 import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
@@ -127,6 +132,7 @@ import {
   type ScrollWindowState, type ScrollWindowViewProps,
 } from "@/lib/calendar-scroll-window";
 import { useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
+import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { IS_LITE } from "@/lib/lite";
 import { findMeetingLink } from "@/lib/event-links";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -150,6 +156,13 @@ import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { requestPrint, usePrintStore } from "@/stores/print-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { isRecurringTask, executeTaskScopeAction, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
+
+// Keep the build flag at the import boundary. Hiding the menu alone still
+// ships server-only request handlers in the static calendar chunk.
+const BookingPages = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
+  dynamic(() => import("@/components/calendar/booking-pages").then(module => module.BookingPages));
+const MeetingPolls = process.env.NEXT_PUBLIC_BULWARK_LITE === "1" ? null :
+  dynamic(() => import("@/components/calendar/meeting-polls").then(module => module.MeetingPolls));
 
 // `fromEditor`: asked on the way out of the event or task editor, which stays
 // open until a scope is picked, so Cancel goes back to it with the changes.
@@ -225,19 +238,16 @@ export interface CalendarAppProps {
 /** Where a phone keeps the view picked on it (this device only). */
 export const PHONE_VIEW_KEY = "calendar-phone-view";
 
+/** A view name as stored; anything else reads as nothing stored. */
+const phoneViewFormat: StoredFormat<CalendarViewMode | null> = {
+  parse: (raw) => (isCalendarViewMode(raw) ? raw : undefined),
+  serialize: (mode) => mode,
+};
+
 /** The view a phone opens on: the one last picked there, else Agenda. */
 export function readPhoneView(tasksAppOn: boolean): CalendarViewMode {
-  try {
-    const stored = localStorage.getItem(PHONE_VIEW_KEY);
-    if (stored && isCalendarViewMode(stored) && !(stored === "tasks" && tasksAppOn)) return stored;
-  } catch { /* storage blocked: the default */ }
-  return "agenda";
-}
-
-function writePhoneView(mode: CalendarViewMode): void {
-  try {
-    localStorage.setItem(PHONE_VIEW_KEY, mode);
-  } catch { /* storage blocked: the phone opens on Agenda next time */ }
+  const stored = readStored(PHONE_VIEW_KEY, null, phoneViewFormat);
+  return stored && !(stored === "tasks" && tasksAppOn) ? stored : "agenda";
 }
 
 export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" }: CalendarAppProps = {}) {
@@ -259,7 +269,10 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   useDocumentTitle(appName);
   useDesktopWindowName(appName, { withAccount: true });
   const skeletonLabels = useSkeletonLabels();
-  const { demoMode } = useConfig();
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const { demoMode, meetingPollsEnabled, bookingPagesEnabled } = useConfig();
+  const [pollsOpen, setPollsOpen] = useState(false);
+  const pollSlot = useAccountStore(s => s.accounts.find(a => a.id === s.activeAccountId)?.cookieSlot);
   // Subscriptions fetch the feed through /api/fetch-ical, which the demo has no
   // mail server for and the Lite static build does not have at all.
   const canSubscribe = !demoMode && !IS_LITE;
@@ -280,8 +293,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const closeNarrowSidebar = useCallback(() => setNarrowSidebarOpen(false), []);
   useEffect(() => { if (!isNarrow) setNarrowSidebarOpen(false); }, [isNarrow]);
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const { client, isAuthenticated, logout, checkAuth, switchAccount, activeAccountId, isLoading: authLoading } = useAuthStore();
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
+  const { client, isAuthenticated, logout, switchAccount, activeAccountId, isLoading: authLoading } = useAuthStore();
   // A .ics opened from the OS (lib/launch-handoff.ts). The standard page that
   // renders while the Pro shell takes over leaves it for the Pro one. A demo
   // has no import.
@@ -337,7 +349,7 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
     // A phone keeps its own view, on this device: the desktop's stays.
     if (isMobile) {
-      writePhoneView(mode);
+      writeStored(PHONE_VIEW_KEY, mode, phoneViewFormat);
       showViewMode(mode);
       return;
     }
@@ -467,23 +479,11 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   const hasFetched = useRef(false);
 
   // Sidebar resize state
-  const [calSidebarWidth, setCalSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem("calendar-sidebar-width"); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth("calendar-sidebar-width", { initial: 256, min: 180, max: 400 });
   // The burger in the toolbar hides the sidebar on wide screens, like
   // Google Calendar's main menu button; remembered across visits.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("calendar-sidebar-collapsed") === "1"; } catch { return false; }
-  });
-  const toggleSidebarCollapsed = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("calendar-sidebar-collapsed", next ? "1" : "0"); } catch { /* storage unavailable */ }
-      return next;
-    });
-  }, []);
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState("calendar-sidebar-collapsed", false, flagFormat);
+  const toggleSidebarCollapsed = useCallback(() => setSidebarCollapsed((prev) => !prev), [setSidebarCollapsed]);
 
   // Swipe navigation ref (handlers defined after navigatePrev/navigateNext)
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -498,25 +498,12 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     }
   }, [events, detailEvent]);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
+  const initialCheckDone = useAuthGate();
 
   useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    } else if (client && !calendarEnabled) {
+    // Signed out: the gate above goes to the login.
+    if (initialCheckDone && !isAuthenticated && !authLoading) return;
+    if (client && !calendarEnabled) {
       // Calendar disabled by admin policy - send the user back to mail.
       router.push("/");
     } else if (client && tasksSurface && !(enableCalendarTasks && tasksPolicyEnabled)) {
@@ -2024,23 +2011,13 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
   }, [t]);
 
   const handleCopyTitle = useCallback(async (event: CalendarEvent) => {
-    try {
-      await navigator.clipboard.writeText(event.title || "");
-      toast.success(t("notifications.title_copied"));
-    } catch {
-      toast.error(t("notifications.event_error"));
-    }
+    await copyWithToast(event.title || "", { copied: t("notifications.title_copied"), failed: t("notifications.event_error") });
   }, [t]);
 
   const handleCopyMeetingLink = useCallback(async (event: CalendarEvent) => {
     const uri = findMeetingLink(event)?.uri;
     if (!uri) return;
-    try {
-      await navigator.clipboard.writeText(uri);
-      toast.success(t("notifications.link_copied"));
-    } catch {
-      toast.error(t("notifications.event_error"));
-    }
+    await copyWithToast(uri, { copied: t("notifications.link_copied"), failed: t("notifications.event_error") });
   }, [t]);
 
   const handleDeleteContextMenu = useCallback((event: CalendarEvent) => {
@@ -2681,6 +2658,8 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
       onViewModeChange={(mode) => { setMobileReturnToMonth(false); leaveSearch(); setViewMode(mode); }}
       onCreateEvent={openCreateForView}
       createLabel={createLabel}
+      onBookings={bookingPagesEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setBookingOpen(true) : undefined}
+      onPolls={meetingPollsEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setPollsOpen(true) : undefined}
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
       onRefresh={() => { void refreshCalendar(); }}
@@ -2831,6 +2810,10 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
     <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
+      {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
+        client={client} slot={pollSlot} onClose={() => setBookingOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
+      {MeetingPolls && !IS_DESKTOP_BUILD && pollsOpen && meetingPollsEnabled && pollSlot !== undefined && <MeetingPolls key={activeLocalAccountId}
+        client={client} calendars={calendars} slot={pollSlot} onClose={() => setPollsOpen(false)} schedule={draft => handleDuplicateEvent(draft as CalendarEvent)} />}
       {refreshIndicator}
       {mvShell && (
         <MvTopBar
@@ -2886,24 +2869,15 @@ export function CalendarApp({ linkSegments: routeSegments, surface = "calendar" 
             data-pane="sidebar"
             className={cn(
               "border-e border-border bg-secondary flex flex-col overflow-hidden flex-shrink-0",
-              !isResizing && "transition-[width] duration-300",
+              !sidebarPane.isResizing && "transition-[width] duration-300",
             )}
-            style={{ width: `${calSidebarWidth}px` }}
+            style={{ width: `${sidebarPane.width}px` }}
           >
             {calendarSidebar}
           </div>
           <ResizeHandle
             pane="sidebar"
-            value={calSidebarWidth}
-            min={180}
-            max={400}
-            onResizeStart={() => { dragStartWidth.current = calSidebarWidth; setIsResizing(true); }}
-            onResize={(delta) => setCalSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-            onResizeEnd={() => {
-              setIsResizing(false);
-              localStorage.setItem("calendar-sidebar-width", String(calSidebarWidth));
-            }}
-            onDoubleClick={() => { setCalSidebarWidth(256); localStorage.setItem("calendar-sidebar-width", "256"); }}
+            {...sidebarPane.handleProps}
           />
         </>
       )}

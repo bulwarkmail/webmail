@@ -23,6 +23,8 @@ export interface ConfigData {
   oauthScopes: string;
   oauthResource: string;
   rememberMeEnabled: boolean;
+  bookingPagesEnabled?: boolean;
+  meetingPollsEnabled?: boolean;
   settingsSyncEnabled: boolean;
   stalwartFeaturesEnabled: boolean;
   stalwartJmapPassthroughEnabled: boolean;
@@ -201,6 +203,8 @@ function configState(data: ConfigData): AppConfig {
       oauthScopes: data.oauthScopes,
       oauthResource: data.oauthResource,
       rememberMeEnabled: data.rememberMeEnabled,
+      bookingPagesEnabled: data.bookingPagesEnabled === true,
+      meetingPollsEnabled: data.meetingPollsEnabled === true,
       settingsSyncEnabled: data.settingsSyncEnabled,
       stalwartFeaturesEnabled: data.stalwartFeaturesEnabled,
       stalwartJmapPassthroughEnabled: data.stalwartJmapPassthroughEnabled,
@@ -271,6 +275,8 @@ export function useConfig(): AppConfig {
     oauthScopes: configCache?.oauthScopes || '',
     oauthResource: configCache?.oauthResource || '',
     rememberMeEnabled: configCache?.rememberMeEnabled || false,
+    bookingPagesEnabled: configCache?.bookingPagesEnabled === true,
+    meetingPollsEnabled: configCache?.meetingPollsEnabled === true,
     settingsSyncEnabled: configCache?.settingsSyncEnabled || false,
     stalwartFeaturesEnabled: configCache?.stalwartFeaturesEnabled ?? true,
     stalwartJmapPassthroughEnabled: configCache?.stalwartJmapPassthroughEnabled ?? true,

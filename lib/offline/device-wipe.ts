@@ -116,7 +116,11 @@ const DATABASE_BUDGET_MS = 2_000;
 const WIPE_CHANNEL = 'bulwark-device-wipe';
 const WIPE_LOCK = 'bulwark-device-wipe';
 
-/** The webmail's own databases. Any other on this origin was made by a privileged plugin. */
+/**
+ * The webmail's own databases a wipe handles one by one. Any other on this origin is deleted whole
+ * by deletePluginDatabases: those privileged plugins made, and the app lock's X-Wing rows
+ * (`bulwark-app-lock-xwing`, lib/app-lock/vault.ts), which a wipe takes with everything else.
+ */
 const APP_DATABASES = new Set([
   'bulwark-store',
   'bulwark-plugins',
@@ -177,7 +181,8 @@ function deleteDatabase(name: string): Promise<boolean> {
 }
 
 /**
- * Plugin-owned databases. S/MIME and OpenPGP keys aren't kept per account, so a
+ * Every database not in APP_DATABASES: plugin-owned ones, and the app lock's X-Wing rows (sealed
+ * text can't be told apart by account either). S/MIME and OpenPGP keys aren't kept per account, so a
  * wipe of one account takes everyone's: keeping them would leave a wiped user's
  * private key behind. They're encrypted and come back from the user's own backup.
  * One a running frame holds open stays on the list, and the wipe isn't reported

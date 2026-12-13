@@ -44,6 +44,7 @@ import {
 import { debug } from '@/lib/debug';
 
 export interface EditorAttendee {
+  kind?: 'resource' | 'location';
   name: string;
   email: string;
   /** Not required to attend (JSCalendar role `optional`). */

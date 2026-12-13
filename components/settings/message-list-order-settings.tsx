@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from '@/components/icons';
+import { moveItem, useListReorder } from '@/hooks/use-list-reorder';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -61,7 +62,6 @@ export function MessageListOrderSettings() {
 
   const preset = detectPreset(messageListOrder);
   const [advanced, setAdvanced] = useState(preset === 'custom');
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   // A server that lists its sort options without hasKeyword cannot order by
   // read state, stars or tags; say so rather than silently showing a
@@ -69,6 +69,8 @@ export function MessageListOrderSettings() {
   const sortOptions = client?.getEmailQuerySortOptions?.() ?? null;
   const keywordSortUnsupported = sortOptions !== null && !sortOptions.includes('hasKeyword');
 
+  // Above the early return, as hooks must be; `apply` is only read once a row moves.
+  const reorder = useListReorder(messageListOrder.length, (from, to) => apply(moveItem(messageListOrder, from, to)));
   if (isSettingHidden('messageListOrder')) return null;
   const locked = isSettingLocked('messageListOrder');
 
@@ -99,13 +101,6 @@ export function MessageListOrderSettings() {
     }));
   };
 
-  const moveLevel = (from: number, to: number) => {
-    if (to < 0 || to >= messageListOrder.length || from === to) return;
-    const next = [...messageListOrder];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    apply(next);
-  };
 
   const removeLevel = (index: number) => apply(messageListOrder.filter((_, i) => i !== index));
 
@@ -173,14 +168,11 @@ export function MessageListOrderSettings() {
             {messageListOrder.map((level, index) => (
               <li
                 key={`${level.criterion}-${level.tagId ?? ''}-${index}`}
+                {...reorder.rowProps(index)}
                 draggable={!locked}
-                onDragStart={(e) => { setDragIndex(index); e.dataTransfer.effectAllowed = 'move'; }}
-                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-                onDrop={(e) => { e.preventDefault(); if (dragIndex !== null) moveLevel(dragIndex, index); setDragIndex(null); }}
-                onDragEnd={() => setDragIndex(null)}
                 className={cn(
                   'flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-2 py-1.5',
-                  dragIndex === index && 'opacity-50',
+                  reorder.dragIndex === index && 'opacity-50',
                 )}
                 data-testid={`message-list-order-level-${index}`}
               >
@@ -214,7 +206,7 @@ export function MessageListOrderSettings() {
                 <span className="flex items-center gap-0.5 ms-auto">
                   <button
                     type="button"
-                    onClick={() => moveLevel(index, index - 1)}
+                    onClick={() => reorder.move(index, index - 1)}
                     disabled={locked || index === 0}
                     className="p-1 rounded hover:bg-muted disabled:opacity-40"
                     aria-label={t('move_up')}
@@ -224,7 +216,7 @@ export function MessageListOrderSettings() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => moveLevel(index, index + 1)}
+                    onClick={() => reorder.move(index, index + 1)}
                     disabled={locked || index === messageListOrder.length - 1}
                     className="p-1 rounded hover:bg-muted disabled:opacity-40"
                     aria-label={t('move_down')}

@@ -16,7 +16,7 @@ import { withStorableId } from '@/lib/templates/metadata-templates';
 import { templateHooks } from '@/lib/plugin-hooks';
 import { templateToView } from '@/lib/plugin-projection';
 import { htmlToPlainText } from '@/lib/html-to-text';
-import { escapeHtml } from '@/lib/email-sanitization';
+import { escapeHtml } from '@/lib/html-escape';
 
 const MAX_RECENT = 5;
 

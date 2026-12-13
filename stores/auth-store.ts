@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { JMAPClient, RateLimitError, RequestTimeoutError } from '@/lib/jmap/client';
+import { JMAPClient } from '@/lib/jmap/client';
+import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useIdentityStore } from './identity-store';
 import { setClientLookup } from './client-registry';

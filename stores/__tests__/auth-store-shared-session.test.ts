@@ -52,8 +52,7 @@ vi.mock('@/lib/jmap/client', () => {
     getAccountId() { return 'acct'; }
     isOfflineOnly() { return false; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -79,7 +78,7 @@ function startMainWindow(answer: (request: { accountId?: string; rejectedFingerp
     if (message.type !== 'session-request') return;
     requests.push({ accountId: message.accountId, rejectedFingerprint: message.rejectedFingerprint });
     const result = answer(message);
-    if (result) void sealFor(message.publicKey, result).then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+    if (result) void sealFor(message.publicKey, result).then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
   });
 }
 

@@ -6,7 +6,7 @@
 
 import { uiHooks, type HookBus } from './plugin-hooks';
 import type { ExternalLinkContext } from './plugin-types';
-import { isOpenableLinkHref } from './email-sanitization';
+import { isOpenableLinkHref } from './email-links';
 
 export type InterceptResult<V> = { allowed: false } | { allowed: true; value: V };
 

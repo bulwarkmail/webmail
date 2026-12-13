@@ -1,17 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
-import { isServerOutage } from "@/lib/jmap/offline-hooks";
-import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
 import {
   X,
@@ -19,12 +19,10 @@ import {
   Send,
   Save,
   Check,
-  Loader2,
   AlertCircle,
   CalendarClock,
   ChevronDown,
-  Search,
-  Users, UsersGroup,
+  Users,
   SlidersHorizontal,
   LayoutTemplate,
   Upload,
@@ -42,7 +40,6 @@ import {
   CloudOff,
   Pencil,
   Eye,
-  ArrowLeftRight,
   UserPlus,
   Tag, WindowMinimize, CursorText, Folder, Signature,
 } from "@/components/icons";
@@ -57,35 +54,40 @@ import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolba
 import { ComposerFileInMenu } from "@/components/email/composer-file-in-menu";
 import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses, useBarLabelsFit } from "@/components/email/composer-bar-labels";
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
+import { RecipientChipInput } from "@/components/email/recipient-chip-input";
+import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
 import type { MessagePriority } from "@/lib/message-priority";
 import { registerComposer } from "@/lib/plugin-sandbox/composer-registry";
 import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
 import { plainOwnRange, readOwnContent, readSelection as readEditorSelection, replaceOwnContent, replaceSelection as replaceEditorSelection, replaceInputText, replaceTextareaRange, textToEditorHtml, type OwnTextOptions } from "@/lib/plugin-sandbox/composer-edit";
 import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
-import { cn, formatFileSize, formatDateTime, generateUUID } from "@/lib/utils";
-import { forwardRecipientLines } from "@/lib/quote-header";
+import { cn, formatFileSize, generateUUID } from "@/lib/utils";
+import { defaultQuoteHeader } from "@/lib/quote-header";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
 import { SendWarningsDialog, type SendWarning } from "./send-warnings-dialog";
 import { QuickSaveTemplateDialog } from "@/components/templates/quick-save-template-dialog";
 import { debug } from "@/lib/debug";
 import { toast } from "@/stores/toast-store";
-import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
-import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useContextMenu } from "@/hooks/use-context-menu";
+import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay, sanitizeEmailHtml, escapeHtml, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { sanitizeSignatureHtmlForDisplay, sanitizePluginBodyHtml } from "@/lib/email-sanitization";
+import { escapeHtml, textToHtmlLines } from "@/lib/html-escape";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { saveBlobAs } from "@/lib/download-guard";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
-import { markForwardHeader, markReplyQuoteHeader, userTextEnd } from "@/components/email/reply-quote-collapse";
-import { attachmentIcon } from "@/components/email/attachment-chips";
-import { attachmentsForDisplay } from "@/lib/compose/attachment-order";
+import { userTextEnd } from "@/components/email/reply-quote-collapse";
+import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
+import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
+import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
-import { buildQuotedHtmlBlock, serializeEditorContent } from "@/components/email/quoted-html";
+import { serializeEditorContent } from "@/components/email/quoted-html";
 import { containsEmbeddedSignature } from "@/components/email/signature-markers";
+import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
@@ -97,9 +99,9 @@ import {
   replacePlainTextSignature,
   replacePlainTextSignatureAboveQuote,
 } from "@/components/email/compose-format";
-import { emailHooks, contactHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
+import { emailHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
 import { onUploadProgress } from "@/lib/upload-progress";
-import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, RecipientSuggestion } from "@/lib/plugin-types";
+import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
@@ -108,13 +110,11 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useThemeStore } from "@/stores/theme-store";
 import { ComposerPanelButton, ComposerPanelHead, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
-import { dragKindFromTypes } from "@/components/pro/pro-shell-drop";
-import { useIsPaneScoped } from "@/hooks/use-pane-context";
+import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
-import { Avatar } from "@/components/ui/avatar";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
@@ -129,7 +129,7 @@ import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
 import { replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
 import { accountRowText } from "@/lib/account-utils";
 import { useContactStore } from "@/stores/contact-store";
-import { renderTemplateWithPlugins, notifyTemplateApplied } from "@/stores/template-store";
+import { notifyTemplateApplied } from "@/stores/template-store";
 import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
 import { notifyIdentitySelected } from "@/stores/identity-store";
@@ -141,17 +141,18 @@ import { OrgDisclaimerPreview } from "@/components/email/org-disclaimer-preview"
 import "@/lib/org/outgoing";
 import { SubAddressHelper } from "@/components/identity/sub-address-helper";
 import { generateSubAddress } from "@/lib/sub-addressing";
-import { substitutePlaceholders, spliceTemplateAboveSignature, composeBodyHasUserContent, embedTemplateImages } from "@/lib/template-utils";
+import { spliceTemplateAboveSignature, composeBodyHasUserContent } from "@/lib/template-utils";
+import { templateContent } from "@/components/email/compose-template";
 import { findUnfilledPlaceholders, stripEmbeddedSignatureHtml } from "@/lib/placeholder-check";
 import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature } from "@/lib/signature-utils";
+import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { classifyOutgoing, isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
-import { beginLabelTakeover, endLabelTakeover } from "@/lib/outgoing/classification-raw";
+import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from "@/lib/outgoing/classification-raw";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { beginComposeTakeover, endComposeTakeover } from "@/lib/outgoing/compose-takeover";
 import { cleanOutgoingKeywords } from "@/lib/outgoing/outgoing-keywords";
@@ -160,15 +161,15 @@ import { externalRecipientsFor, inspectAttachments, sniffFile } from "@/lib/outg
 import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
-import { findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, resolveReplyFrom } from "@/lib/reply-identity";
+import { ComposerMailTips } from "./composer-mailtips";
+import { checkProtection } from "@/lib/outgoing/data-protection";
+import { pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
-import { buildReplyRecipients, isSelfSent, ownReplyAddresses } from "@/lib/reply-recipients";
+import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
-import { sendFailureMessage } from "@/lib/send-failure-message";
-import { RecipientsRejectedError, RequestTimeoutError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/client";
+import { composerSendErrorToast } from "@/components/email/composer-send-error";
 import {
-  rewriteCidImagesForEditor,
   replaceInlineImagePlaceholders,
   collectInlineImageCids,
   inlineImageDataUrl,
@@ -177,25 +178,21 @@ import {
   parseRecipientList,
   formatRecipientList,
   expandRecipients,
-  splitPastedRecipients,
   invalidRecipientAddresses,
-  defaultSuggestionIndex,
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
   enrichChipsWithColorsAndIcons,
-  ICON_MAP,
   plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import { composerContextMode, composerMounted, composerUnmounted, deliverLinkParams, draftSaved } from "@/lib/plugin-composer-hooks";
 import { whenPluginsStarted } from "@/stores/plugin-store";
-import { isValidEmail } from "@/lib/validation";
 import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-size";
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
-import { describeRecipientChanges, recipientDisplayName, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
+import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
-import { isReportPart, normalizeCid } from "@/lib/attachment-visibility";
+import { normalizeCid } from "@/lib/attachment-visibility";
 import { unnamedAttachmentName } from "@/lib/attachment-name";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
@@ -224,15 +221,6 @@ import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 
-// A Pro tab, message or folder dragged across a composer tab is on its way to
-// the pane or the split edge: those drags belong to the shell. There is no shell
-// outside Pro, and the composer stops them like any other drag: a message row
-// carries its subject as text, which To and Subject would take.
-function useIsShellDrag() {
-  const isPaneScoped = useIsPaneScoped();
-  return useCallback((e: React.DragEvent) => isPaneScoped && dragKindFromTypes(e.dataTransfer.types) !== null, [isPaneScoped]);
-}
-
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
  * line structure from block elements and <br> tags. Paragraph spacing is on so
@@ -245,38 +233,6 @@ const SEND_WAIT_POLL_MS = 100;
 function htmlToPlainText(html: string, imageAlt?: (alt: string) => string): string {
   return htmlToPlainTextShared(html, { paragraphSpacing: true, mailMarkup: true, imageAlt });
 }
-
-/**
- * Build a floating drag image showing the recipient's address, mirroring the
- * email-list drag preview so dragging a chip feels consistent. The element is
- * positioned off-screen; the browser snapshots it for the drag cursor.
- */
-function createChipDragPreview(label: string): HTMLElement {
-  const preview = document.createElement("div");
-  preview.className = "drag-preview";
-  preview.style.cssText = `
-    position: fixed;
-    top: -9999px;
-    left: 0;
-    padding: 4px 12px;
-    background-color: var(--color-primary, #3b82f6);
-    color: var(--color-primary-foreground, #ffffff);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-size: 13px;
-    font-weight: 500;
-    z-index: 9999;
-    white-space: nowrap;
-    pointer-events: none;
-  `;
-  preview.textContent = label;
-  document.body.appendChild(preview);
-  return preview;
-}
-
-// An autocomplete entry: a person, or a contact group (empty email) that
-// inserts as a single chip and expands into its members on send.
-type SuggestionItem = { name: string; email: string; group?: { id: string; memberCount: number } };
 
 /** The From list's entries that aren't identities. */
 const FROM_SUB_ADDRESS = '__sub_address';
@@ -331,7 +287,7 @@ export interface ComposerDraftData {
    * File). Without these the composer starts with zero attachments and the
    * next save/send rebuilds the draft without them - silent data loss (#849).
    */
-  attachments?: Array<{ blobId: string; name?: string; type?: string; size: number; cid?: string; disposition?: string; sourceAccountId?: string; sourceJmapAccountId?: string; editBlocked?: boolean }>;
+  attachments?: DraftAttachmentRef[];
   /** The send options picked so far; absent, the defaults. Carried to another window. */
   requestReadReceipt?: boolean;
   requestDsn?: boolean;
@@ -607,49 +563,6 @@ interface EmailComposerProps {
   };
 }
 
-type ComposerAttachment = {
-  file?: File;
-  // The desktop app's Edit: which session's file this is. See useComposerEdits.
-  editSessionId?: string;
-  // Login whose server holds `blobId`, set for parts of the original message
-  // on a forward - the message may go out through another account, which
-  // cannot resolve them. See rehomeForeignBlobs.
-  sourceAccountId?: string;
-  // JMAP owner of a forwarded part within that login.
-  sourceJmapAccountId?: string;
-  // From a message marked as phishing: stays out of the desktop app's Edit.
-  editBlocked?: boolean;
-  name: string;
-  type: string;
-  size: number;
-  blobId?: string;
-  uploading?: boolean;
-  /**
-   * Transferred share of the upload, 0-100. Set while `uploading` when the
-   * transport reports byte progress: the stock path via the JMAP client's
-   * `onProgress`, a plugin offload via the staged-file-id registry
-   * (`lib/upload-progress.ts`). Absent when nothing has reported yet, in
-   * which case the chip falls back to its indeterminate bar.
-   */
-  progress?: number;
-  error?: boolean;
-  abortController?: AbortController;
-  // Carried through for parts hydrated from an existing draft so inline
-  // (cid-referenced) parts survive a save/send round-trip intact.
-  cid?: string;
-  disposition?: 'attachment' | 'inline';
-  // blobId points at a MIME part of the current server draft rather than a
-  // stable upload blob. Part blobs die with the draft version that owns them,
-  // so these must be re-resolved against the new version after every save -
-  // otherwise the next save references dead blobs and fails (#849).
-  fromDraftPart?: boolean;
-};
-
-// Inline image uploads younger than this are sent as they are. RFC 8620 §6.1
-// asks servers to keep an upload for an hour, but Stalwart's uploadTtl can be
-// set much lower (a minute on the server in #1243).
-const INLINE_UPLOAD_REFRESH_MS = 30 * 1000;
-
 // Height the body area (formatting toolbar included) must keep below the
 // pinned From/To/Cc/Bcc/Subject fields. Below it the fields scroll away with
 // the body instead (#1114).
@@ -680,25 +593,13 @@ const MAX_PLUGIN_INSERT_LENGTH = 100_000;
 const PLUGIN_SELECTION_DELAY_MS = 150;
 const EMPTY_SELECTION = { text: '', empty: true } as const;
 
-/** Offline mode's refusals to keep a send (#523) and the text that explains each. */
-const OFFLINE_SEND_ERRORS: Record<string, string> = {
-  OfflinePluginsDownError: 'errors.plugins_down',
-  OfflineFileMissingError: 'errors.file_missing',
-  OfflineUnavailableError: 'errors.unavailable',
-  SendNotStartedError: 'errors.unavailable',
-};
-
-// The formatting toolbar, opened once, stays open on this device.
+// The formatting toolbar, opened once, stays open on this device: "1"
+// while it is, nothing stored once it is closed again.
 const FORMATTING_BAR_KEY = 'composer-formatting-bar';
-function readFormattingBarOpen(): boolean {
-  try { return localStorage.getItem(FORMATTING_BAR_KEY) === '1'; } catch { return false; }
-}
-function rememberFormattingBarOpen(open: boolean): void {
-  try {
-    if (open) localStorage.setItem(FORMATTING_BAR_KEY, '1');
-    else localStorage.removeItem(FORMATTING_BAR_KEY);
-  } catch { /* private mode: for this composer only */ }
-}
+const formattingBarFormat: StoredFormat<boolean> = {
+  parse: (raw) => raw === '1',
+  serialize: (open) => (open ? '1' : null),
+};
 
 export function EmailComposer({
   onSend,
@@ -901,7 +802,7 @@ export function EmailComposer({
   // New-mail composes always embed the signature into the editor body so it's
   // editable/removable (the previous read-only preview below the editor was
   // never spec-correct - see #329). Compose mode also ignores any leftover
-  // `replyTo` from a still-selected email; getInitialBody short-circuits below.
+  // `replyTo` from a still-selected email; buildInitialBody short-circuits.
   const shouldEmbedSignatureInNewMail = mode === 'compose' && signatureNewMailEnabled && hasInitialSignature;
 
   // Format a single EmailAddress for display in the composer input
@@ -949,205 +850,62 @@ export function EmailComposer({
     return "";
   };
 
-  // The first line of the quote header getInitialBody writes under the reply
-  // area ("On ... wrote:", the forwarded-message line, or a plugin's header).
-  // A signature that arrives after the body was built - From resolves to a
-  // matching identity, or the identities load late - goes above it.
-  const getQuoteHeaderLine = (): string => {
-    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return '';
-    if (!replyTo?.body && !replyTo?.htmlBody) return '';
-    const pluginHeader = replyTo.quoteHeaderText
-      ?? (replyTo.quoteHeaderHtml !== undefined ? htmlToPlainText(replyTo.quoteHeaderHtml) : undefined);
-    if (pluginHeader !== undefined) {
-      return pluginHeader.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+  // The header above the quoted original of a reply or forward: the one the
+  // host built (the mail page runs plugins' onBuildQuoteHeader over it), else
+  // the default lib/quote-header.ts builds for the mail page too.
+  const getQuoteHeader = (): QuoteHeader | null => {
+    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return null;
+    if (!replyTo?.body && !replyTo?.htmlBody) return null;
+    if (replyTo.quoteHeaderHtml !== undefined) {
+      return {
+        html: replyTo.quoteHeaderHtml,
+        text: replyTo.quoteHeaderText ?? htmlToPlainText(replyTo.quoteHeaderHtml),
+        wrapInBlockquote: replyTo.quoteWrapInBlockquote !== false,
+      };
     }
-    if (mode === 'forward') return tQuote('forwarded_separator');
-    const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
-    const from = replyTo.from?.[0];
-    const fromStrFull = from
-      ? (from.name && from.email && from.name !== from.email
-          ? `${from.name} <${from.email}>`
-          : (from.email || from.name || tCommon('unknown')))
-      : tCommon('unknown');
-    return tQuote('reply_line', { date, from: fromStrFull });
+    return defaultQuoteHeader({
+      mode,
+      email: replyTo,
+      timeFormat,
+      unknownLabel: tCommon('unknown'),
+      labels: {
+        formatReplyLine: (vars) => tQuote('reply_line', vars),
+        forwardedSeparator: tQuote('forwarded_separator'),
+        fromLabel: tQuote('from_label'),
+        dateLabel: tQuote('date_label'),
+        subjectLabel: tQuote('subject_label'),
+        toLabel: tWords('forward_to_label'),
+        ccLabel: tWords('forward_cc_label'),
+      },
+    });
   };
+
+  // The first line of that header, under the reply area. A signature that
+  // arrives after the body was built - From resolves to a matching identity,
+  // or the identities load late - goes above it.
+  const getQuoteHeaderLine = (): string =>
+    getQuoteHeader()?.text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
   const getInitialBody = () => {
-    if (plainTextMode) {
-      // Plain text mode: produce plain text body with no HTML
-      const prefix = initialDraftText || "";
-      // Compose mode: ignore any leftover replyTo (e.g. a selected mail in the
-      // viewer) and embed the signature directly into the body so it's
-      // editable. Fixes #329 (A,B).
-      if (mode === 'compose') {
-        if (!shouldEmbedSignatureInNewMail) return prefix;
-        const sep = wantsSignatureSeparator(signatureSeparatorEnabled, initialSignatureIdentity) ? '\n\n-- \n' : '\n\n';
-        return `${prefix}${sep}${getPlainTextSignature(initialSignatureIdentity)}`;
-      }
-      if (!replyTo?.body && !replyTo?.htmlBody) return prefix;
-
-      const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
-      const from = replyTo.from?.[0];
-      // Forward "From:" and the reply "On … wrote:" line both show the full
-      // sender incl. address ("Name <email>"), like Gmail/Outlook (#482).
-      const fromStrFull = from
-        ? (from.name && from.email && from.name !== from.email
-            ? `${from.name} <${from.email}>`
-            : (from.email || from.name || tCommon('unknown')))
-        : tCommon('unknown');
-      const forwardLines = forwardRecipientLines(replyTo, { toLabel: tWords('forward_to_label'), ccLabel: tWords('forward_cc_label') });
-
-      const originalText = replyTo.body || (replyTo.htmlBody ? htmlToPlainText(replyTo.htmlBody) : '');
-      const quotedText = originalText.split('\n').map(line => `> ${line}`).join('\n');
-
-      // When "above quote" is configured, splice signature between the user's
-      // drafting area and the quoted content so it reads naturally as a
-      // closing for the reply body. Send-time append is skipped - see
-      // shouldEmbedSignatureAboveQuote.
-      const plainSep = wantsSignatureSeparator(signatureSeparatorEnabled, initialSignatureIdentity) ? '\n\n-- \n' : '\n\n';
-      const signatureBlock = shouldEmbedSignatureAboveQuote
-        ? `${plainSep}${getPlainTextSignature(initialSignatureIdentity)}`
-        : '';
-
-      // Plugin override (resolved at composer open via onBuildQuoteHeader).
-      if (replyTo.quoteHeaderText !== undefined && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-        const body = mode === 'forward' ? originalText : quotedText;
-        return `${prefix}${signatureBlock}\n\n${replyTo.quoteHeaderText}\n${body}`;
-      }
-
-      if (mode === 'forward') {
-        return `${prefix}${signatureBlock}\n\n${tQuote('forwarded_separator')}\n${tQuote('from_label')}: ${fromStrFull}\n${tQuote('date_label')}: ${date}\n${tQuote('subject_label')}: ${replyTo.subject || ''}${forwardLines.map((line) => `\n${line.label}: ${line.value}`).join('')}\n\n${originalText}`;
-      } else if (mode === 'reply' || mode === 'replyAll') {
-        return `${prefix}${signatureBlock}\n\n${tQuote('reply_line', { date, from: fromStrFull })}\n${quotedText}`;
-      }
-      return prefix;
-    }
-
-    const prefix = initialDraftText ? `<p>${initialDraftText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>` : "";
-    // Compose mode: ignore any leftover replyTo and embed the signature
-    // directly into the body so the user can edit/delete it. The leading
-    // empty paragraph gives the cursor a place to land above the signature.
-    if (mode === 'compose') {
-      if (!shouldEmbedSignatureInNewMail) return prefix;
-      const composePrefix = prefix || '<p></p>';
-      const embedded = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-        embed: true,
-        separator: signatureSeparatorEnabled,
-      });
-      return `${composePrefix}${embedded}`;
-    }
-    if (!replyTo?.body && !replyTo?.htmlBody) return prefix;
-
-    const date = replyTo.receivedAt ? formatDateTime(replyTo.receivedAt, timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "";
-    const from = replyTo.from?.[0];
-    // Forward and reply quote lines both show the full "Name <email>" sender (#482).
-    const fromStrFull = from
-      ? (from.name && from.email && from.name !== from.email
-          ? `${from.name} <${from.email}>`
-          : (from.email || from.name || tCommon('unknown')))
-      : tCommon('unknown');
-    const forwardLinesHtml = forwardRecipientLines(replyTo, { toLabel: tWords('forward_to_label'), ccLabel: tWords('forward_cc_label') })
-      .map((line) => `${line.label}: ${escapeHtml(line.value)}<br>`).join('');
-
-    // Like a new mail, an empty line above the signature gives the cursor a
-    // place for the reply. Without it the reply started on the "-- " line (#1503).
-    const signatureBlock = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-      embed: shouldEmbedSignatureAboveQuote,
-      separator: signatureSeparatorEnabled,
-    });
-    const head = `${prefix || (signatureBlock ? '<p></p>' : '')}${signatureBlock}`;
-
     // Whether the quoted original may show its remote images in the editor:
     // the viewer's rule, minus the per-message "load" click it doesn't know.
-    const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
     // The original's own account decides (replyTo.accountId), and the
     // active one, which the composer may send from.
-    const quoteRemoteAllowed = !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
-      && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
-
-    // A reply's attribution folds with the quote (data-reply-quote-start); a
-    // forward's header only gets a marker (data-forward-header) so whoever
-    // reads the sent message can tell where the forwarded part starts.
-    const replyHeader = (html: string) => mode === 'reply' || mode === 'replyAll'
-      ? markReplyQuoteHeader(html)
-      : mode === 'forward' ? markForwardHeader(html) : html;
-
-    // Plugin override (resolved at composer open via onBuildQuoteHeader).
-    if (replyTo.quoteHeaderHtml !== undefined && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-      if (replyTo.htmlBody) {
-        // Layout-heavy original: embed verbatim as a QuotedHtml island so
-        // nested tables / MJML survive 1:1 (sanitize strips scripts/styles
-        // first; cid rewrite runs after so its data-cid markers survive).
-        const island = buildQuotedHtmlBlock(
-          rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-          { remoteAllowed: quoteRemoteAllowed, showQuoteBorder: replyTo.quoteWrapInBlockquote !== false },
-        );
-        return `${head}<br>${replyHeader(replyTo.quoteHeaderHtml)}${island}`;
-      }
-      const escaped = replyTo.body
-        ? replyTo.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
-        : '';
-      const wrap = replyTo.quoteWrapInBlockquote !== false;
-      const bodyHtml = wrap
-        ? `<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escaped}</blockquote>`
-        : escaped;
-      return `${head}<br>${replyHeader(replyTo.quoteHeaderHtml)}${bodyHtml}`;
-    }
-
-    // Build quoted content as HTML
-    if (replyTo.htmlBody && (mode === 'reply' || mode === 'replyAll' || mode === 'forward')) {
-      // HTML-escape user-controlled values: an unescaped sender "Name <email>"
-      // has its "<email>" eaten as a bogus HTML tag by the rich-text editor (#482).
-      const quoteHeader = mode === 'forward'
-        ? `${tQuote('forwarded_separator')}<br>${tQuote('from_label')}: ${escapeHtml(fromStrFull)}<br>${tQuote('date_label')}: ${escapeHtml(date)}<br>${tQuote('subject_label')}: ${escapeHtml(replyTo.subject || '')}<br>${forwardLinesHtml}<br>`
-        : `${tQuote('reply_line', { date: escapeHtml(date), from: escapeHtml(fromStrFull) })}<br>`;
-      // Embed the original as a QuotedHtml island (verbatim, schema-free) so
-      // its layout survives the editor round-trip. Sanitize first to strip
-      // scripts/styles/head; cid rewrite afterwards so data-cid markers
-      // aren't dropped by the sanitizer's ALLOW_DATA_ATTR:false.
-      const island = buildQuotedHtmlBlock(
-        rewriteCidImagesForEditor(sanitizeEmailHtml(replyTo.htmlBody)),
-        { remoteAllowed: quoteRemoteAllowed },
-      );
-      return `${head}<br>${replyHeader(`<div>${quoteHeader}</div>`)}${island}`;
-    }
-
-    if (replyTo.body) {
-      const escapedOriginal = replyTo.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-      if (mode === 'forward') {
-        return `${head}<br><br>${replyHeader(`<p>${tQuote('forwarded_separator')}<br>${tQuote('from_label')}: ${escapeHtml(fromStrFull)}<br>${tQuote('date_label')}: ${escapeHtml(date)}<br>${tQuote('subject_label')}: ${escapeHtml(replyTo.subject || '')}<br>${forwardLinesHtml}</p>`)}${escapedOriginal}`;
-      } else if (mode === 'reply' || mode === 'replyAll') {
-        return `${head}<br><br>${replyHeader(`<p>${tQuote('reply_line', { date: escapeHtml(date), from: escapeHtml(fromStrFull) })}<br></p>`)}<blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">${escapedOriginal}</blockquote>`;
-      }
-    }
-    return prefix;
-  };
-
-  // A body handed in through `initialData` - a re-opened draft, a mailto:
-  // link, a restored composer stash - is mounted in `compose` mode like a new
-  // mail, but unlike one it was never built by getInitialBody, so nothing
-  // embedded the signature. The send/draft/preview paths still treated every
-  // compose body as carrying it, so such a body went out without any
-  // signature and without a hint in the UI (#848): every "below quote" reply
-  // draft saved before #823, drafts written by other clients, mailto bodies.
-  // Embed it here, where the body is actually built, so the assumption holds
-  // and the signature stays editable/removable in the editor (#329). A body
-  // that already carries it (a #823 draft, the stash of a compose in
-  // progress) is left alone.
-  const withSignatureEmbedded = (provided: string): string => {
-    if (!shouldEmbedSignatureInNewMail) return provided;
-    if (plainTextMode) {
-      if (plainTextBodyHasSignature(provided, initialSignatureIdentity)) return provided;
-      return appendPlainTextSignature(provided, initialSignatureIdentity, {
-        separator: signatureSeparatorEnabled,
-      });
-    }
-    if (containsEmbeddedSignature(provided)) return provided;
-    const embedded = buildEmbeddedSignatureHtml(initialSignatureIdentity, {
-      embed: true,
-      separator: signatureSeparatorEnabled,
+    const quoteRemoteAllowed = () => {
+      const from = replyTo?.from?.[0];
+      const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
+      return !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
+        && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
+    };
+    return buildInitialBody({
+      mode,
+      plainTextMode,
+      draftText: initialDraftText,
+      replyTo,
+      quoteHeader: getQuoteHeader(),
+      quoteRemoteAllowed,
+      signature: { identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail, aboveQuote: shouldEmbedSignatureAboveQuote },
     });
-    return `${provided || '<p></p>'}${embedded}`;
   };
 
   // Committed recipients are structured arrays; the in-progress text the user
@@ -1196,7 +954,9 @@ export function EmailComposer({
   }, [to, cc, bcc, t, announce]);
   const [subject, setSubject] = useState(() => initialData?.subject ?? prefill?.subject ?? getInitialSubject());
   const [body, setBody] = useState(() =>
-    initialData?.body != null ? withSignatureEmbedded(initialData.body) : getInitialBody()
+    initialData?.body != null
+      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail })
+      : getInitialBody()
   );
   const [showCc, setShowCc] = useState(() => initialData?.showCc
     ?? (prefill?.cc ? prefill.cc.length > 0 : getInitialCc().length > 0));
@@ -1300,68 +1060,21 @@ export function EmailComposer({
     return { login, owner: loginClient?.getAccountId?.() };
   };
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(() => {
-    // A re-opened draft (or a compose tab restored from saved state) brings
-    // its existing server-side attachments along as blobId references. They
-    // are all treated as draft-part blobs and re-resolved after the first
-    // save (see saveDraftOnce) - part blobs die with the draft version that
-    // owns them. Inline (cid) parts are kept, cid and all, rather than
-    // filtered: dropping them would strip the parts the body's cid: refs
-    // point at on the next save (#849).
-    if (initialData?.attachments?.length) {
-      return initialData.attachments
-        .filter(att => !!att.blobId)
-        .map(att => ({
-          name: att.name || unnamedAttachmentName(att.type),
-          type: att.type || 'application/octet-stream',
-          size: att.size,
-          blobId: att.blobId,
-          ...(att.cid ? { cid: att.cid } : {}),
-          ...(att.disposition === 'inline' ? { disposition: 'inline' as const } : {}),
-          // A forward stashed before its first save still holds the original
-          // account's blobs: keep the tag so they are copied before saving.
-          ...(att.sourceAccountId ? { sourceAccountId: att.sourceAccountId } : {}),
-          ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
-          ...(att.editBlocked ? { editBlocked: true } : {}),
-          fromDraftPart: true,
-        }));
-    }
+    if (initialData?.attachments?.length) return attachmentsFromDraft(initialData.attachments);
     if (mode === 'forward' && replyTo?.attachments?.length) {
-      // cids the quoted body renders as <img>; those parts are re-attached
-      // inline by the send path, so listing them here would duplicate them.
-      // Covers parts the type/disposition test below misses - Foxmail embeds
-      // inline images as octet-stream with no inline disposition (#543).
-      const embeddedCids = collectInlineImageCids(body);
-      const { login: sourceLogin, owner: sourceOwner } = quotedPartsSource();
-      return replyTo.attachments
-        // Skip inline cid-referenced images - they're embedded in the forwarded HTML body
-        // (matches the viewer's hideInlineImageAttachments logic). att.cid may still
-        // carry angle brackets while embeddedCids (parsed from the body) never does.
-        .filter(att => !(att.cid && (
-          embeddedCids.has(normalizeCid(att.cid)) ||
-          (att.disposition === 'inline' && (att.type || '').startsWith('image/'))
-        )))
-        // A bounce's delivery status or a receipt's disposition is no file
-        // anyone attached; the reader does not list it, so it stays behind.
-        .filter(att => !isReportPart(att.type))
-        // A part without a name goes out under the one the reader showed
-        // ("Email.eml" for the original message of a bounce).
-        .map(att => ({
-          name: att.name || unnamedAttachmentName(att.type),
-          type: att.type || 'application/octet-stream',
-          size: att.size,
-          blobId: att.blobId,
-          sourceAccountId: att.sourceAccountId ?? sourceLogin,
-          sourceJmapAccountId: !att.sourceAccountId || att.sourceAccountId === sourceLogin
-            ? sourceOwner
-            : undefined,
-          ...(replyTo.phishingMarked ? { editBlocked: true } : {}),
-        }));
+      const { login, owner } = quotedPartsSource();
+      return attachmentsFromForward(replyTo.attachments, {
+        embeddedCids: collectInlineImageCids(body),
+        login,
+        owner,
+        phishingMarked: !!replyTo.phishingMarked,
+      });
     }
     return [];
   });
   // uploadedAt is set for images uploaded from this composer, whose blobId
   // expires (see refreshStaleInlineUploads).
-  const inlineImagesRef = useRef<Array<{ cid: string; blobId: string; type: string; name: string; size: number; dataUrl: string; sourceAccountId?: string; sourceJmapAccountId?: string; uploadedAt?: number }>>([]);
+  const inlineImagesRef = useRef<InlineImage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationErrors, setValidationErrors] = useState<{ to?: boolean; body?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
@@ -1398,11 +1111,7 @@ export function EmailComposer({
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   // The formatting toolbar is folded away behind Formatting, with a small bar
   // over selected text instead; opened, it stays open on this device.
-  const [showFormatting, setShowFormatting] = useState(readFormattingBarOpen);
-  const setFormattingBar = (open: boolean) => {
-    setShowFormatting(open);
-    rememberFormattingBarOpen(open);
-  };
+  const [showFormatting, setFormattingBar] = usePersistedState(FORMATTING_BAR_KEY, false, formattingBarFormat);
   // Inside Mountain View's compose window the composer draws Gmail's chrome:
   // the window's title bar, and a bottom bar led by Send with the formatting
   // bar folded away behind "Aa" until asked for.
@@ -1599,80 +1308,34 @@ export function EmailComposer({
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
 
-  const attachmentBlobKey = ({ sourceAccountId, sourceJmapAccountId, blobId }: ComposerAttachment) =>
-    JSON.stringify([sourceAccountId, sourceJmapAccountId, blobId]);
-
-  // The original message's blobs are scoped to its login and JMAP owner.
-  // Copy into the destination before Email/set and remember where the copy lives.
-  // Quoted inline images are only used at send time, so they are copied only
-  // when `inlineCids` names the ones the body still shows.
+  // Forwarded parts and quoted inline images still on the account that holds
+  // the original are copied to the sending one before Email/set
+  // (copyForeignBlobs). Quoted images only when `inlineCids` names the ones
+  // the body still shows. Each copied attachment is recorded at once, ref
+  // first: callers read attachmentsRef right after.
   const rehomeForeignBlobs = async (
     targetAccountId?: string,
     inlineCids?: ReadonlySet<string>,
     copiedBlobIds?: Map<string, string>,
   ): Promise<void> => {
-    const target = composerClient;
-    if (!target || !composerAccountId) return;
-    const isForeign = (login?: string) => !!login && login !== composerAccountId;
-    const copyBlob = async (part: { blobId: string; name: string; type: string; sourceAccountId?: string; sourceJmapAccountId?: string }) => {
-      const source = isForeign(part.sourceAccountId)
-        ? useAuthStore.getState().getClientForAccount(part.sourceAccountId!)
-        : target;
-      if (!source) throw new Error(`No connected client for account ${part.sourceAccountId}`);
-      const owner = part.sourceJmapAccountId;
-      const buffer = owner
-        ? await source.fetchBlobArrayBuffer(part.blobId, part.name, part.type, owner)
-        : await source.fetchBlobArrayBuffer(part.blobId, part.name, part.type);
-      const file = new File([buffer], part.name, { type: part.type });
-      const { blobId } = owner && targetAccountId
-        ? await target.uploadBlob(file, targetAccountId)
-        : await target.uploadBlob(file);
-      return blobId;
-    };
-
-    for (const att of [...attachmentsRef.current]) {
-      if (!att.blobId || att.uploading) continue;
-      const owner = att.sourceJmapAccountId;
-      if (!isForeign(att.sourceAccountId) && (!owner || owner === targetAccountId)) continue;
-      const blobId = await copyBlob({ ...att, blobId: att.blobId });
-      const copied = { ...att, blobId, sourceAccountId: composerAccountId, sourceJmapAccountId: owner ? targetAccountId : undefined };
-      copiedBlobIds?.set(attachmentBlobKey(att), blobId);
-      // Recorded part by part, so a failure further on does not copy this one
-      // again on the retry. Ref first, synchronously: callers read
-      // attachmentsRef right after.
-      const swap = (list: ComposerAttachment[]) => list.map(a => (a === att ? copied : a));
-      attachmentsRef.current = swap(attachmentsRef.current);
-      setAttachments(swap);
-    }
-
-    if (!inlineCids?.size) return;
-    for (const entry of inlineImagesRef.current) {
-      if (!inlineCids.has(entry.cid)) continue;
-      const owner = entry.sourceJmapAccountId;
-      if (!isForeign(entry.sourceAccountId) && (!owner || owner === targetAccountId)) continue;
-      entry.blobId = await copyBlob(entry);
-      entry.sourceAccountId = composerAccountId;
-      entry.sourceJmapAccountId = owner ? targetAccountId : undefined;
-    }
+    if (!composerClient || !composerAccountId) return;
+    await copyForeignBlobs({
+      target: composerClient,
+      login: composerAccountId,
+      targetAccountId,
+      attachments: [...attachmentsRef.current],
+      inlineImages: inlineImagesRef.current,
+      inlineCids,
+      onCopied: (att, copied) => {
+        copiedBlobIds?.set(attachmentBlobKey(att), copied.blobId!);
+        const swap = (list: ComposerAttachment[]) => list.map(a => (a === att ? copied : a));
+        attachmentsRef.current = swap(attachmentsRef.current);
+        setAttachments(swap);
+      },
+    });
   };
-
-  // An uploaded blob is only kept for a while when nothing references it
-  // (RFC 8620 §6.1). Attachments are re-pointed at the saved draft's parts
-  // after each save, but images dropped into the body are saved as data: URLs
-  // and only go out as parts at send time, so unless they were uploaded just
-  // now they are uploaded again from the copy in memory (#1243).
-  const refreshStaleInlineUploads = async (inlineCids: ReadonlySet<string>): Promise<void> => {
-    const target = composerClient;
-    if (!target) return;
-    for (const entry of inlineImagesRef.current) {
-      if (!inlineCids.has(entry.cid) || !entry.uploadedAt || !entry.dataUrl) continue;
-      if (Date.now() - entry.uploadedAt < INLINE_UPLOAD_REFRESH_MS) continue;
-      const bytes = Uint8Array.from(atob(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1)), c => c.charCodeAt(0));
-      const { blobId } = await target.uploadBlob(new File([bytes], entry.name, { type: entry.type }));
-      entry.blobId = blobId;
-      entry.uploadedAt = Date.now();
-    }
-  };
+  const refreshStaleInlineUploads = (inlineCids: ReadonlySet<string>): Promise<void> =>
+    composerClient ? refreshInlineUploads(composerClient, inlineImagesRef.current, inlineCids) : Promise.resolve();
   // RFC 5322 §3.6.4 threading for this message: computed from the original
   // on a reply (not a forward), carried over from a re-opened reply draft.
   // Drafts store it too, so a reply stays in its thread when re-opened or
@@ -1760,7 +1423,7 @@ export function EmailComposer({
     const hadSignature = !!(previousIdentity?.htmlSignature || previousIdentity?.textSignature);
     const bringsSignature = identityChanged || (contentChanged && !hadSignature);
     // Replies/forwards only embed when configured for "above quote". Compose
-    // always embeds (see getInitialBody), so swap on identity change there too.
+    // always embeds (see buildInitialBody), so swap on identity change there too.
     const isReplyLike = mode === 'reply' || mode === 'replyAll' || mode === 'forward';
     if (!isReplyLike && mode !== 'compose') return;
     if (isReplyLike && signaturePosition !== 'above_quote') return;
@@ -1824,11 +1487,7 @@ export function EmailComposer({
     checkThenScheduleRef.current();
   }, [closeSendMenu]);
 
-  // `autoSelectReplyIdentity` fused two behaviours: matching one of the user's
-  // OWN identities, which never rewrites `From:`, and the domain catch-all,
-  // which puts an address they have not configured into `From:`. Only the
-  // first is safe for everyone, so it is unconditional here; the rewrite stays
-  // behind the setting, which is what the setting's description promises.
+  // The From the composer picks by itself (pickAutoFrom), until one is picked.
   useEffect(() => {
     if (selectedIdentityId || initialData?.selectedIdentityId) return;
 
@@ -1863,111 +1522,34 @@ export function EmailComposer({
       askPlugins(id);
     };
 
-    // New message started from a specific mailbox/account: default the From to
-    // that mailbox's identity instead of the primary one, so composing while
-    // viewing info@ sends as info@. Reply/forward fall through to the
-    // recipient-based resolution below.
-    if (mode === 'compose') {
-      if (!autoSelectReplyIdentity) return;
-      // `composeFromAccountEmail` falls back to the composer account's login
-      // address (`AccountEntry.email`) when the open folder is the account's
-      // own. That folder's default is the primary identity, which the user may
-      // have set to an alias (#507, #1711), so only another mailbox's address
-      // (a shared folder's owner, another connected account) picks an identity.
-      const loginEmail = activeAccountId
-        ? useAccountStore.getState().getAccountById(activeAccountId)?.email?.trim().toLowerCase()
-        : undefined;
-      if (loginEmail && composeFromAccountEmail?.trim().toLowerCase() === loginEmail) return;
-      const composeIdentityId = findComposeIdentityId(identities.filter(offeredForNewMail), composeFromAccountEmail);
-      if (composeIdentityId) {
-        setSelectedIdentityId(composeIdentityId);
-      }
+    const loginEmailOf = (accountId: string | null | undefined) => accountId
+      ? useAccountStore.getState().getAccountById(accountId)?.email
+      : undefined;
+    const pick = pickAutoFrom({
+      mode,
+      composeIdentities: identities.filter(offeredForNewMail),
+      sourceIdentities: sourceAccountIdentities,
+      composeFromAccountEmail,
+      composerLoginEmail: loginEmailOf(activeAccountId),
+      sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
+      fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
+      original: { from: replyTo?.from, to: replyTo?.to, cc: replyTo?.cc, bcc: replyTo?.bcc, deliveredTo: replyTo?.deliveredTo },
+      autoSelectReplyIdentity,
+      matchMode: customFromEnabled ? replyIdentityMatch : 'exact',
+    });
+    if (pick.kind === 'none') return;
+    if (pick.kind === 'compose') {
+      setSelectedIdentityId(pick.identityId);
       return;
     }
-
-    // `forward` resolves like a reply: the address the original was delivered to
-    // is the one to send from. The comment above already promised it, and the
-    // neighbouring inline-image effect groups all three modes together.
-    if (mode !== 'reply' && mode !== 'replyAll' && mode !== 'forward') return;
-
-    // The original lives on another connected account whose identities have
-    // not loaded yet: wait for them instead of settling on one of the active
-    // account's, which the selectedIdentityId guard above would then keep.
-    const fromOtherAccount = Boolean(sourceAccountId) && sourceAccountId !== activeAccountId;
-    if (fromOtherAccount && sourceAccountIdentities.length === 0) return;
-
-    // Replying to our own message in a thread (#703): keep sending as the
-    // identity that sent it. Resolving from the recipients here would pick the
-    // *other* party's address - and on a catch-all domain it would even set a
-    // From override to their address. An identity on the message's own account
-    // wins when two accounts share the address. Only the message's own account
-    // counts: mail another connected account sent here is a received message.
-    if (isSelfSent({ from: replyTo?.from }, sourceAccountIdentities.map(i => i.email).filter(Boolean))) {
-      const senderIdentityId = findDraftIdentityId(sourceAccountIdentities, replyTo?.from?.[0]);
-      if (senderIdentityId) {
-        settle(senderIdentityId);
-        return;
+    if (pick.kind === 'identity') {
+      if (pick.override && !fromOverrideEnabled) {
+        autoFromOverrideRef.current = true;
+        setFromOverrideEnabled(true);
+        setFromOverrideEmail(pick.override.email);
+        if (pick.override.name) setFromOverrideName(pick.override.name);
       }
-    }
-
-    const recipients = {
-      to: replyTo?.to,
-      cc: replyTo?.cc,
-      bcc: replyTo?.bcc,
-    };
-    // Where the message was delivered (Delivered-To and friends, #1353). Tried
-    // after each To/Cc/Bcc step below, so a catch-all address in To still
-    // beats the mailbox Stalwart delivered it to.
-    const deliveredTo = replyTo?.deliveredTo;
-
-    // Own-identity match: unconditional, since it only ever selects one of the
-    // user's own configured addresses.
-    const ownIdentityId = findReplyIdentityId(sourceAccountIdentities, recipients);
-    if (ownIdentityId) {
-      settle(ownIdentityId);
-      return;
-    }
-
-    // Catch-all From rewrite: opt-in, and never on a forward. A reply continues
-    // a thread whose participants already know the addressing; a forward
-    // introduces the rewritten From to a recipient the user just typed, who has
-    // no way to tell it is not really from that person. `replyIdentityMatch`
-    // lets a user keep the setting on but limit it to configured identities,
-    // for domains where the other addresses are distribution lists (#1000).
-    if (autoSelectReplyIdentity && mode !== 'forward') {
-      // Without custom From the catch-all rewrite has nothing to write into.
-      const matchMode = customFromEnabled ? replyIdentityMatch : 'exact';
-      const resolved = resolveReplyFrom(sourceAccountIdentities, { ...recipients, deliveredTo }, matchMode);
-      if (resolved) {
-        if (resolved.overrideEmail && !fromOverrideEnabled) {
-          autoFromOverrideRef.current = true;
-          setFromOverrideEnabled(true);
-          setFromOverrideEmail(resolved.overrideEmail);
-          if (resolved.overrideName) setFromOverrideName(resolved.overrideName);
-        }
-        settle(resolved.identityId);
-        return;
-      }
-    }
-
-    // A delivery address that is one of the user's identities: unconditional,
-    // like the own-identity match above.
-    const deliveredIdentityId = findReplyIdentityId(sourceAccountIdentities, { deliveredTo });
-    if (deliveredIdentityId) {
-      settle(deliveredIdentityId);
-      return;
-    }
-
-    // Nothing on the message's account matched, but it is not the active one:
-    // still send from it - the identity on its login address, else its first -
-    // rather than from the active account's default (#1104). On the active
-    // account the default already applies, and it is the user's choice (#507).
-    if (fromOtherAccount && sourceAccountId) {
-      const loginEmail = useAccountStore.getState().getAccountById(sourceAccountId)?.email?.trim().toLowerCase();
-      const accountIdentity = sourceAccountIdentities.find(
-        (identity) => identity.email.trim().toLowerCase() === loginEmail
-      ) ?? sourceAccountIdentities[0];
-      settle(accountIdentity.id);
+      settle(pick.identityId);
       return;
     }
 
@@ -1996,7 +1578,7 @@ export function EmailComposer({
   ]);
 
   // Hydrate inline images referenced by the quoted body (issue #163).
-  // `getInitialBody` rewrites `<img src="cid:xxx">` to placeholder src +
+  // `buildInitialBody` rewrites `<img src="cid:xxx">` to placeholder src +
   // data-cid; here we (1) register each inline attachment in inlineImagesRef
   // so the send path re-attaches the blob with the right cid, and (2) fetch
   // each blob as a data URL and swap it into the body so the editor actually
@@ -2106,17 +1688,19 @@ export function EmailComposer({
     useEffect(() => { processEnrichment(cc, setCc); }, [cc]);
     useEffect(() => { processEnrichment(bcc, setBcc); }, [bcc]);
 
-  const composerSignatureHtml = signatureIdentity?.htmlSignature
-    ? `<div>${sanitizeSignatureHtmlForDisplay(signatureIdentity.htmlSignature)}</div>`
-    : signatureIdentity?.textSignature
-      ? `<div>${getPlainTextSignature(signatureIdentity).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>`
+  // The signature send will append, as the preview below the editor shows it.
+  const signatureKind = signatureHtmlSource(signatureIdentity)?.kind;
+  const composerSignatureHtml = signatureKind === 'html'
+    ? `<div>${sanitizeSignatureHtmlForDisplay(signatureIdentity!.htmlSignature!)}</div>`
+    : signatureKind === 'text'
+      ? `<div>${textToHtmlLines(getPlainTextSignature(signatureIdentity))}</div>`
       : '';
 
   // Whether the body the user is editing already carries the signature, so the
   // send and draft-save paths must not append a second copy.
   //
   // Two ways it can be in there: the body was *built* with it embedded (compose
-  // mode, above-quote replies - see getInitialBody), or the body itself carries
+  // mode, above-quote replies - see buildInitialBody), or the body itself carries
   // it. The latter is what a re-opened draft looks like: drafts are always
   // re-opened in `compose` mode, so mode alone says nothing about whether this
   // particular body has a signature (#823).
@@ -2173,11 +1757,6 @@ export function EmailComposer({
   };
 
   const getAutocomplete = useContactStore((s) => s.getAutocomplete);
-  const getGroupRecipients = useContactStore((s) => s.getGroupRecipients);
-  const searchRecipients = useContactStore((s) => s.searchRecipients);
-  // Whether a Sent mailbox is known so the on-demand server search is worth
-  // offering (falls back to hiding the "search the server" row otherwise).
-  const canSearchServer = useContactStore((s) => s.sentMailboxId != null);
   // The recipient picker: the user's contacts, and the server's directory.
   const hasContacts = useContactStore((s) => (s.contacts?.length ?? 0) > 0);
   const tSend = useTranslations('compose_send');
@@ -2232,26 +1811,17 @@ export function EmailComposer({
     if (field === 'cc') setShowCc(true);
   }, [setTo, setCc, setShowCc]);
 
-  // Uploaded/hydrated attachments in ComposerDraftData shape, so a state
-  // snapshot (pro tab move, unmount save) carries them across a remount
-  // instead of silently dropping them (#849). In-flight/failed uploads have
-  // no server blob yet, so only their absence can be recorded.
-  const snapshotAttachments = (list = attachments) => list
-    .filter(att => att.blobId && !att.uploading && !att.error)
-    .map(att => ({
-      blobId: att.blobId!,
-      name: att.name,
-      type: att.type,
-      size: att.size,
-      ...(att.cid ? { cid: att.cid } : {}),
-      ...(att.disposition ? { disposition: att.disposition } : {}),
-      ...(att.sourceAccountId ? { sourceAccountId: att.sourceAccountId } : {}),
-      ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
-    }));
+  const snapshotAttachments = (list = attachments) => draftAttachmentRefs(list);
 
   // Keep a ref to current state for the unmount save
   const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds });
   stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, draftId, draftAccountId, draftLocalAccountId, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, attachments: snapshotAttachments(), plainTextMode, tags: selectedTagIds };
+
+  // An empty snapshot: what the unmount save finds once the message was sent,
+  // discarded or saved and closed.
+  const clearStateSnapshot = () => {
+    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+  };
 
   // Track initial values for dirty detection (captured once on first render)
   const initialValuesRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, attachmentCount: attachments.length });
@@ -2403,6 +1973,11 @@ export function EmailComposer({
     requestDsn,
     requireTls,
     ...(fileInMailboxId ? { fileInMailboxId } : {}),
+    // A re-opened reply draft has no original to work the thread out from:
+    // its In-Reply-To and References travel with it.
+    ...(mode === 'compose' && replyThreadingHeaders?.inReplyTo?.length
+      ? { inReplyTo: replyThreadingHeaders.inReplyTo, references: replyThreadingHeaders.references }
+      : {}),
   });
 
   useEffect(() => {
@@ -2533,66 +2108,27 @@ export function EmailComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const [autocompleteResults, setAutocompleteResults] = useState<Array<SuggestionItem>>([]);
-  const [activeAutoField, setActiveAutoField] = useState<'to' | 'cc' | 'bcc' | null>(null);
-  const [autoSelectedIndex, setAutoSelectedIndex] = useState(-1);
-  // Current trimmed query behind the open dropdown, plus the in-flight flag for
-  // the on-demand Sent-folder lookup ("search the server" row).
-  const [autoQuery, setAutoQuery] = useState('');
-  // The query the current results were fetched for; they lag the input by the
-  // debounce, so a default pick only happens while the two still match.
-  const [autoResultsQuery, setAutoResultsQuery] = useState('');
-  const [isSearchingServer, setIsSearchingServer] = useState(false);
-  const autocompleteTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  // Each edit owns a distinct lookup, including A -> B -> A. Dismissal and
-  // unmount revoke that ownership even if a plugin is already awaiting I/O.
-  const autocompleteRequestRef = useRef<{ query: string; field: 'to' | 'cc' | 'bcc' } | null>(null);
-  const serverSearchRef = useRef<{ pending: boolean } | null>(null);
-  // The From address sending would use (see draftSender), and the shared
-  // account it would go out from, resolved as sendEmail does. Suggestions
-  // then also offer the people that shared mailbox has written to;
-  // undefined for the user's own account.
-  const sendFromEmail = (fromOverrideEnabled && fromOverrideEmail.trim())
-    ? fromOverrideEmail.trim()
-    : currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
-  const [resolvedSendAccount, setResolvedSendAccount] = useState<{
-    client: IJMAPClient; fromEmail: string | undefined; accountId: string | undefined;
-  } | null>(null);
-  useEffect(() => {
-    const resolve = composerClient?.resolveSendAccountId;
-    if (!composerClient || !resolve) return;
-    // Only the answer for the current client and From counts.
-    let current = true;
-    const settle = (accountId: string | undefined) => {
-      if (!current) return;
-      const shared = typeof accountId === 'string' && accountId !== composerClient.getAccountId?.() ? accountId : undefined;
-      setResolvedSendAccount({ client: composerClient, fromEmail: sendFromEmail, accountId: shared });
-    };
-    // A failed lookup leaves the suggestions as for the own account.
-    Promise.resolve()
-      .then(() => resolve.call(composerClient, sendFromEmail))
-      .then(settle, () => settle(undefined));
-    return () => { current = false; };
-  }, [composerClient, sendFromEmail]);
-  const sendingAccountId = resolvedSendAccount?.client === composerClient && resolvedSendAccount.fromEmail === sendFromEmail
-    ? resolvedSendAccount.accountId
-    : undefined;
-  const serverSearchContextRef = useRef<object | null>(null);
-  useLayoutEffect(() => {
-    // A new context also distinguishes client A -> B -> A, and a From change,
-    // which can move the search to another (shared) account's Sent folder.
-    serverSearchContextRef.current = {};
-    return () => { serverSearchContextRef.current = null; };
-  }, [composerClient, sendFromEmail, sendingAccountId]);
-
-  const invalidateAutocomplete = useCallback(() => {
-    autocompleteRequestRef.current = null;
-    if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current);
-  }, []);
+  // The From a save or a send writes. A From override the user typed becomes
+  // the header From (and the MIME builder's From in the S/MIME path) and is
+  // asked for as the SMTP envelope MAIL FROM too, so the Return-Path doesn't
+  // reveal the identity's address (#1009); a server that only accepts the
+  // identity's own address there gets that instead, and the From row says so
+  // before sending. Else the identity's address, with its sub-address tag.
+  const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
+  const sender: { fromEmail?: string; fromName?: string; envelopeMailFrom?: string } = overrideActive
+    ? { fromEmail: fromOverrideEmail.trim(), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: fromOverrideEmail.trim() }
+    : {
+        fromEmail: currentIdentity?.email
+          ? subAddressTag
+            ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
+            : currentIdentity.email
+          : undefined,
+        fromName: currentIdentity?.name || undefined,
+      };
+  // The shared account that From would go out from, resolved as sendEmail
+  // does. Suggestions then also offer the people that shared mailbox has
+  // written to; undefined for the user's own account.
+  const sendFromEmail = sender.fromEmail;
   const toInputRef = useRef<HTMLInputElement>(null);
   const ccInputRef = useRef<HTMLInputElement>(null);
   const bccInputRef = useRef<HTMLInputElement>(null);
@@ -2604,9 +2140,17 @@ export function EmailComposer({
   // The tools row's tools, measured for whether their words fit (composer-bar-labels.ts).
   const footerToolsRef = useRef<HTMLDivElement>(null);
   const barLabelsFit = useBarLabelsFit(footerToolsRef, !dockCompact && !mvWindow);
-  const toDropdownRef = useRef<HTMLDivElement>(null);
-  const ccDropdownRef = useRef<HTMLDivElement>(null);
-  const bccDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Suggestions under To, Cc and Bcc while the user types.
+  const autocomplete = useRecipientAutocomplete({
+    client: composerClient,
+    sendFromEmail,
+    fields: {
+      to: { setChips: setTo, setInput: setToInput, inputRef: toInputRef },
+      cc: { setChips: setCc, setInput: setCcInput, inputRef: ccInputRef },
+      bcc: { setChips: setBcc, setInput: setBccInput, inputRef: bccInputRef },
+    },
+  });
 
   const focusSubject = useCallback(() => {
     subjectInputRef.current?.focus();
@@ -2707,77 +2251,6 @@ export function EmailComposer({
     if (toField === 'bcc') setShowBcc(true);
   }, [setTo, setCc, setBcc, setShowCc, setShowBcc]);
 
-  const handleAutocomplete = useCallback((inputText: string, field: 'to' | 'cc' | 'bcc') => {
-    invalidateAutocomplete();
-    const query = inputText.trim();
-    if (query.length < 1) {
-      setAutocompleteResults([]);
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-      setAutoQuery('');
-      return;
-    }
-    const request = { query, field };
-    autocompleteRequestRef.current = request;
-    setAutoQuery(query);
-
-    autocompleteTimeoutRef.current = setTimeout(async () => {
-      const localResults = getAutocomplete(query, { sendingAccountId });
-      // Let plugins contribute extra suggestions (Slack handles, GitHub, CRM, …).
-      const initial: RecipientSuggestion[] = localResults.map(r => ({ name: r.name, email: r.email, group: r.group }));
-      const merged = await contactHooks.onProvideRecipientSuggestions.transform(initial, { query });
-      if (autocompleteRequestRef.current !== request) return;
-      setAutocompleteResults(merged.map(s => ({ name: s.name, email: s.email, group: s.group })));
-      setAutoResultsQuery(query);
-      // Keep the dropdown open even without local hits when a server search is
-      // available, so the "search the server" row stays reachable (OWA-style).
-      setActiveAutoField(merged.length > 0 || canSearchServer ? field : null);
-      setAutoSelectedIndex(-1);
-    }, 200);
-  }, [getAutocomplete, canSearchServer, invalidateAutocomplete, sendingAccountId]);
-
-  // On-demand: search the Sent folder server-side for recipients matching the
-  // current query and merge fresh hits into the open dropdown (deduped by email).
-  const handleServerSearch = useCallback(async () => {
-    const query = autoQuery.trim();
-    const request = autocompleteRequestRef.current;
-    const context = serverSearchContextRef.current;
-    if (!composerClient || !query || !request || request.query !== query ||
-        isSearchingServer || serverSearchRef.current?.pending) return;
-    const search = { pending: true };
-    serverSearchRef.current = search;
-    const isCurrent = () => autocompleteRequestRef.current === request &&
-      serverSearchContextRef.current === context && serverSearchRef.current === search;
-    setIsSearchingServer(true);
-    try {
-      const serverResults = await searchRecipients(composerClient, query, sendingAccountId);
-      if (!isCurrent()) return;
-      setAutocompleteResults((prev) => {
-        if (!isCurrent()) return prev;
-        const seen = new Set(prev.map((r) => r.email.toLowerCase()));
-        const merged = [...prev];
-        for (const r of serverResults) {
-          const key = r.email.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            merged.push(r);
-          }
-        }
-        return merged;
-      });
-    } catch {
-      // Best-effort: a failed lookup just leaves the local suggestions in place.
-    } finally {
-      // Input/client changes invalidate results, but keep the single-request
-      // guard until this operation settles. An abandoned mount cannot clear
-      // the pending state of a later operation.
-      if (serverSearchRef.current === search) {
-        search.pending = false;
-        setIsSearchingServer(false);
-      }
-    }
-  }, [autoQuery, composerClient, isSearchingServer, searchRecipients, sendingAccountId]);
-
   // Recipients picked in the directory dialog; addresses already in that
   // field are skipped.
   const addDirectoryRecipients = useCallback((field: 'to' | 'cc' | 'bcc', entries: DirectoryEntry[]) => {
@@ -2797,69 +2270,6 @@ export function EmailComposer({
     if (field === 'cc') setShowCc(true);
     if (field === 'bcc') setShowBcc(true);
   }, [validationErrors.to]);
-
-  const insertAutocomplete = (suggestion: SuggestionItem, field: 'to' | 'cc' | 'bcc') => {
-    invalidateAutocomplete();
-    setAutoQuery('');
-    const setter = field === 'to' ? setTo : field === 'cc' ? setCc : setBcc;
-    const inputSetter = field === 'to' ? setToInput : field === 'cc' ? setCcInput : setBccInput;
-
-    if (suggestion.group) {
-      // Insert the group as a single chip carrying a snapshot of its members
-      // (deduped, members without an address skipped). The chip is expanded
-      // into the members when the message is sent or saved as a draft.
-      const members = getGroupRecipients(suggestion.group.id);
-      if (members.length > 0) {
-        setter(prev => [...prev, { name: suggestion.name, email: '', group: { members } }]);
-      }
-    } else {
-      setter(prev => [...prev, toRecipient(suggestion)]);
-    }
-    inputSetter('');
-    setAutocompleteResults([]);
-    setActiveAutoField(null);
-    setAutoSelectedIndex(-1);
-
-    const ref = field === 'to' ? toInputRef : field === 'cc' ? ccInputRef : bccInputRef;
-    ref.current?.focus();
-  };
-
-  const handleAutoBlur = useCallback((e: React.FocusEvent, field: 'to' | 'cc' | 'bcc') => {
-    const dropdownRef = field === 'to' ? toDropdownRef : field === 'cc' ? ccDropdownRef : bccDropdownRef;
-    const relatedTarget = e.relatedTarget as Node | null;
-    if (relatedTarget && dropdownRef.current?.contains(relatedTarget)) {
-      return;
-    }
-    if (autocompleteRequestRef.current?.field === field) invalidateAutocomplete();
-    if (activeAutoField === field) {
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-    }
-  }, [activeAutoField, invalidateAutocomplete]);
-
-  // `current` is the row shown highlighted, which before any arrow key is
-  // the default pick (defaultSuggestionIndex) rather than autoSelectedIndex.
-  const handleAutoKeyDown = (e: React.KeyboardEvent, field: 'to' | 'cc' | 'bcc', current = autoSelectedIndex) => {
-    if (e.key === 'Escape') {
-      invalidateAutocomplete();
-      setAutocompleteResults([]);
-      setActiveAutoField(null);
-      setAutoSelectedIndex(-1);
-      return;
-    }
-    if (!activeAutoField || autocompleteResults.length === 0) return;
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setAutoSelectedIndex(Math.min(current + 1, autocompleteResults.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setAutoSelectedIndex(Math.max(current - 1, current < 0 ? -1 : 0));
-    } else if (e.key === 'Enter' && autoSelectedIndex >= 0) {
-      e.preventDefault();
-      insertAutocomplete(autocompleteResults[autoSelectedIndex], field);
-    }
-  };
 
   const handleImageUpload = useCallback(async (
     file: File,
@@ -2903,33 +2313,24 @@ export function EmailComposer({
     }
   }, [client, t, tNotifications, uploadRateLimitText]);
 
-  const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
-    let filledSubject = Object.keys(filledValues).length > 0
-      ? substitutePlaceholders(template.subject, filledValues)
-      : template.subject;
-    const filledBody = Object.keys(filledValues).length > 0
-      ? substitutePlaceholders(template.body, filledValues, { html: !!template.isHTML })
-      : template.body;
-
-    // Match the template to the draft's format: an HTML template goes into a
-    // plain-text draft as its text, not its markup (#1506).
-    let bodyContent = plainTextMode
-      ? (template.isHTML ? htmlToPlainText(filledBody) : filledBody)
-      : template.isHTML
-        ? filledBody
-        : `<p>${filledBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`;
-    // Plugins may rewrite the template before it goes in (onTemplateRender).
-    const rendered = await renderTemplateWithPlugins(template.id, {
-      subject: filledSubject,
-      html: plainTextMode && !template.isHTML ? `<p>${escapeHtml(filledBody).replace(/\n/g, '<br>')}</p>` : bodyContent,
-      text: template.isHTML ? htmlToPlainText(filledBody) : filledBody,
+  // Text into the plain-text body at the caret, over the selection, with the
+  // caret just past it once React has rendered the new body.
+  const insertIntoTextarea = (textarea: HTMLTextAreaElement, value: string) => {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
+    requestAnimationFrame(() => {
+      const caret = start + value.length;
+      textarea.focus();
+      textarea.setSelectionRange(caret, caret);
     });
-    if (rendered) {
-      filledSubject = rendered.subject;
-      bodyContent = plainTextMode ? rendered.text : sanitizePluginBodyHtml(rendered.html);
-    }
-    // Its data: images go out as cid: parts, like pasted ones (#1490).
-    if (!plainTextMode) bodyContent = await embedTemplateImages(bodyContent, handleImageUpload);
+  };
+
+  const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
+    const { subject: filledSubject, body: bodyContent } = await templateContent(template, filledValues, {
+      plainTextMode,
+      uploadImage: handleImageUpload,
+    });
 
     if (mode === 'compose') {
       // An empty template subject must not wipe one the user typed (#540).
@@ -2948,14 +2349,7 @@ export function EmailComposer({
         const hasUserText = !!textarea
           && plainTextBodyWithoutSignature(textarea.value, signatureIdentity).trim().length > 0;
         if (hasUserText && textarea) {
-          const start = textarea.selectionStart ?? textarea.value.length;
-          const end = textarea.selectionEnd ?? start;
-          setBody((prev) => prev.slice(0, start) + bodyContent + prev.slice(end));
-          requestAnimationFrame(() => {
-            const caret = start + bodyContent.length;
-            textarea.focus();
-            textarea.setSelectionRange(caret, caret);
-          });
+          insertIntoTextarea(textarea, bodyContent);
         } else {
           setBody((prev) => plainTextBodyHasSignature(prev, signatureIdentity)
             ? appendPlainTextSignature(bodyContent, signatureIdentity, { separator: signatureSeparatorEnabled })
@@ -2988,15 +2382,7 @@ export function EmailComposer({
       if (plainTextMode) {
         const textarea = bodyRef.current;
         if (textarea) {
-          const start = textarea.selectionStart ?? textarea.value.length;
-          const end = textarea.selectionEnd ?? start;
-          setBody((prev) => prev.slice(0, start) + bodyContent + prev.slice(end));
-          // Restore the caret just past the inserted text once React re-renders.
-          requestAnimationFrame(() => {
-            const caret = start + bodyContent.length;
-            textarea.focus();
-            textarea.setSelectionRange(caret, caret);
-          });
+          insertIntoTextarea(textarea, bodyContent);
         } else {
           setBody((prev) => bodyContent + '\n' + prev);
         }
@@ -3067,19 +2453,11 @@ export function EmailComposer({
       files = files.filter(f => f.size <= maxUpload);
     }
     const maxTotal = uploadClient.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    if (maxTotal > 0) {
-      let total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-      const fitting: File[] = [];
-      for (const f of files) {
-        if (total + f.size > maxTotal) continue;
-        total += f.size;
-        fitting.push(f);
-      }
-      if (fitting.length < files.length) {
-        toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
-      }
-      files = fitting;
+    const fitting = fitWithinTotal(files, attachmentsRef.current, maxTotal);
+    if (fitting.length < files.length) {
+      toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
     }
+    files = fitting;
     if (files.length === 0) return;
 
     const newAttachments: ComposerAttachment[] = files.map(file => {
@@ -3343,8 +2721,7 @@ export function EmailComposer({
     });
     if (!ok) return false;
     const maxTotal = composerClient?.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    const total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-    if (maxTotal > 0 && total + upload.size > maxTotal) {
+    if (fitWithinTotal([upload], attachmentsRef.current, maxTotal).length === 0) {
       toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
       return false;
     }
@@ -3439,18 +2816,11 @@ export function EmailComposer({
       if (ok && node.blobId) picked.push(node);
     }
     const maxTotal = picker.client.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    if (maxTotal > 0) {
-      let total = attachmentsRef.current.reduce((sum, att) => sum + (att.size || 0), 0);
-      const fitting = picked.filter(node => {
-        if (total + node.size > maxTotal) return false;
-        total += node.size;
-        return true;
-      });
-      if (fitting.length < picked.length) {
-        toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
-      }
-      picked = fitting;
+    const fitting = fitWithinTotal(picked, attachmentsRef.current, maxTotal);
+    if (fitting.length < picked.length) {
+      toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
     }
+    picked = fitting;
     if (picked.length === 0) return;
 
     setAttachments(prev => [
@@ -3545,29 +2915,12 @@ export function EmailComposer({
     return { uploadedAttachments: draftAttachments(attachmentSources), draftHtmlBody, draftTextBody };
   };
 
-  // Get the selected identity or primary identity
-  // Generate sub-addressed email if tag is set
-  const draftSender = () => {
-    const identityFromEmail = currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
-    const fromEmail = (fromOverrideEnabled && fromOverrideEmail.trim())
-      ? fromOverrideEmail.trim()
-      : identityFromEmail;
-    const fromName = (fromOverrideEnabled && fromOverrideEmail.trim())
-      ? (fromOverrideName.trim() || undefined)
-      : (currentIdentity?.name || undefined);
-    return { fromEmail, fromName };
-  };
-
   // The save below, for another window to make as this one closes. Null with nothing to save.
   rescueRequestRef.current = () => {
     const { toAddresses, ccAddresses, bccAddresses } = draftRecipients();
     if (!draftHasContent(toAddresses)) return null;
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent();
-    const { fromEmail, fromName } = draftSender();
+    const { fromEmail, fromName } = sender;
     const login = loginFor(currentIdentityParts.localAccountId);
     const previousLogin = draftLocalAccountIdRef.current;
     // A version saved through another login can't be replaced from this one.
@@ -3611,7 +2964,7 @@ export function EmailComposer({
 
     const attachmentSources = draftAttachmentSources();
     const { uploadedAttachments, draftHtmlBody, draftTextBody } = draftContent(attachmentSources);
-    const { fromEmail, fromName } = draftSender();
+    const { fromEmail, fromName } = sender;
 
     // Create a hash of current data to compare with last saved. Hashing the
     // composed bodies (not the raw editor body) means a signature that changed
@@ -3920,13 +3273,7 @@ export function EmailComposer({
     if (plainTextModeRef.current) {
       const textarea = bodyRef.current;
       if (!textarea) return false;
-      const start = textarea.selectionStart ?? textarea.value.length;
-      const end = textarea.selectionEnd ?? start;
-      setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
-      requestAnimationFrame(() => {
-        textarea.focus();
-        textarea.setSelectionRange(start + value.length, start + value.length);
-      });
+      insertIntoTextarea(textarea, value);
       return true;
     }
     const editor = editorRef.current;
@@ -4278,13 +3625,6 @@ export function EmailComposer({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- saveDraft reads current state when called, not when effect is set up
   }, [toStr, ccStr, bccStr, subject, body, attachments, priority, firstEditSeen]);
 
-  useEffect(() => {
-    return () => {
-      invalidateAutocomplete();
-      serverSearchRef.current = null;
-    };
-  }, [invalidateAutocomplete]);
-
   // Groups expand here so validation and every outgoing payload see the
   // actual member addresses.
   const toAddresses = expandRecipients(withInput(to, toInput));
@@ -4331,55 +3671,6 @@ export function EmailComposer({
       throw new Error(t('send_delay_unsupported'));
     }
     return () => undefined;
-  };
-
-  // The cids of the inline images (tagged with data-cid) the body still shows.
-  const bodyInlineCids = (html: string): Set<string> => {
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
-  };
-
-  // Rewrite data: URLs of dropped images (tagged with data-cid) into cid:
-  // references so recipient clients that strip data URIs can still render them.
-  const rewriteInlineImages = (html: string): {
-    html: string;
-    attachments: Array<{ blobId: string; name: string; type: string; size: number; disposition: 'inline'; cid: string }>;
-  } => {
-    const known = inlineImagesRef.current;
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    const used = new Map<string, typeof known[number]>();
-
-    if (known.length > 0) {
-      doc.querySelectorAll('img[data-cid]').forEach((img) => {
-        const cid = img.getAttribute('data-cid');
-        if (!cid) return;
-        const entry = known.find((e) => e.cid === cid);
-        if (!entry) return;
-        img.setAttribute('src', `cid:${cid}`);
-        img.removeAttribute('data-cid');
-        used.set(cid, entry);
-      });
-    }
-
-    // Recipient mail clients apply default <p> margins inside table cells,
-    // inflating row height. Tiptap wraps cell text in <p>, so force margin:0
-    // to match the composer's tight rows.
-    doc.querySelectorAll('td > p, th > p').forEach((p) => {
-      const existing = p.getAttribute('style') || '';
-      p.setAttribute('style', `margin:0;${existing}`);
-    });
-
-    return {
-      html: doc.body.innerHTML,
-      attachments: Array.from(used.values()).map((e) => ({
-        blobId: e.blobId,
-        name: e.name,
-        type: e.type,
-        size: e.size,
-        disposition: 'inline' as const,
-        cid: e.cid,
-      })),
-    };
   };
 
   // Guard against double-submit. Rapid Send clicks (or a click racing the
@@ -4460,6 +3751,105 @@ export function EmailComposer({
     // the caret just goes back into the body.
     if (range.from >= 0) editor.chain().focus().setTextSelection(range).scrollIntoView().run();
     else editor.commands.focus();
+  };
+
+  // The words the user wrote, without the signature or quoted messages,
+  // which can contain keywords unrelated to this send.
+  const authoredText = () => extractUserAuthoredText(
+    plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
+    { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
+  );
+
+  // What the user may have missed, asked about in one dialog before sending.
+  // Answered with "Send anyway", the subject, the text, the placeholders
+  // listed and the proofreading issues aren't asked about again.
+  const sendWarningsNow = (): SendWarning[] => {
+    const warnings: SendWarning[] = [];
+    // Empty subject confirmation (#684).
+    if (!emptySubjectConfirmedRef.current && emptySubjectWarningEnabled && !subject.trim()) {
+      warnings.push({ kind: 'subject' });
+    }
+    // No text and no file: Send stays enabled and asks instead.
+    if (!emptyTextConfirmedRef.current && !hasContent()) {
+      warnings.push({ kind: 'text' });
+    }
+
+    const checkMissingAttachment = attachmentReminderEnabled
+      && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
+    // Both warnings look at the words the user wrote, without the signature
+    // or quoted messages, which can contain keywords unrelated to this send.
+    const bodyText = placeholderWarningEnabled || checkMissingAttachment ? authoredText() : '';
+
+    // Unfilled placeholders: template fields left as {{name}}, fill-ins like
+    // [TIME] from AI drafts, and markers like TODO.
+    if (placeholderWarningEnabled) {
+      // The fill-in words of the UI language, and of English: AI drafts and
+      // templates are often English whatever the UI language is.
+      const found = findUnfilledPlaceholders(subject, bodyText, [
+        enMessages.email_composer.placeholder_words,
+        t.raw('placeholder_words'),
+      ]);
+      if (found.some(p => !confirmedPlaceholdersRef.current.has(p))) {
+        warnings.push({ kind: 'placeholders', matches: found });
+      }
+    }
+
+    if (checkMissingAttachment) {
+      const searchText = `${subject} ${bodyText}`.toLowerCase();
+      const matched = attachmentReminderKeywords.find(kw => searchText.includes(kw.toLowerCase()));
+      if (matched) warnings.push({ kind: 'attachment', keyword: matched });
+    }
+
+    // Open proofreading issues, when a checker asked for the warning (the
+    // LanguageTool plugin's "warn before sending" option).
+    if (!proofreadingConfirmedRef.current) {
+      const open = proofreading.sendWarningIssues().length;
+      if (open > 0) warnings.push({ kind: 'proofreading', count: open });
+    }
+
+    // A reply leaving from another account than the one the original came
+    // to (#1666). The draft of a reply re-opened later is still a reply.
+    const accountMismatch = replyAccountMismatch(
+      titleMode,
+      replyTo?.accountId ?? composerAccountIdRef.current,
+      composingAccountId,
+      useAccountStore.getState().accounts.map((a) => a.id),
+    );
+    if (accountMismatch && accountConfirmedRef.current !== accountMismatch.sending) {
+      warnings.push({
+        kind: 'account',
+        login: accountMismatch.sending,
+        received: accountNameOf(accountMismatch.received),
+        sending: accountNameOf(accountMismatch.sending),
+      });
+    }
+    return warnings;
+  };
+
+  // A sent message leaves an empty composer behind: no recipients, text or
+  // draft, and nothing for the unmount save to hand back.
+  const resetAfterSend = () => {
+    composerEdits.finish();
+    setTo([]);
+    setCc([]);
+    setBcc([]);
+    setToInput("");
+    setCcInput("");
+    setBccInput("");
+    setSubject("");
+    setBody("");
+    draftIdRef.current = null;
+    draftAccountIdRef.current = undefined;
+    draftLocalAccountIdRef.current = undefined;
+    setDraftId(null);
+    setDraftAccountId(undefined);
+    setDraftLocalAccountId(undefined);
+    setSubAddressTag("");
+    setValidationErrors({});
+    setShowScheduleDialog(false);
+    setSelectedTagIds([]);
+    // So the unmount save hands nothing back.
+    clearStateSnapshot();
   };
 
   const handleSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: {
@@ -4562,71 +3952,7 @@ export function EmailComposer({
     // subject, the text, the placeholders listed and the proofreading issues
     // aren't asked about again for this message.
     if (!warningsConfirmed) {
-      const warnings: SendWarning[] = [];
-      // Empty subject confirmation (#684).
-      if (!emptySubjectConfirmedRef.current && emptySubjectWarningEnabled && !subject.trim()) {
-        warnings.push({ kind: 'subject' });
-      }
-      // No text and no file: Send stays enabled and asks instead.
-      if (!emptyTextConfirmedRef.current && !hasContent()) {
-        warnings.push({ kind: 'text' });
-      }
-
-      const checkMissingAttachment = attachmentReminderEnabled
-        && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
-      // Both warnings look at the words the user wrote, without the signature
-      // or quoted messages, which can contain keywords unrelated to this send.
-      const bodyText = placeholderWarningEnabled || checkMissingAttachment
-        ? extractUserAuthoredText(
-            plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
-            { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
-          )
-        : '';
-
-      // Unfilled placeholders: template fields left as {{name}}, fill-ins like
-      // [TIME] from AI drafts, and markers like TODO.
-      if (placeholderWarningEnabled) {
-        // The fill-in words of the UI language, and of English: AI drafts and
-        // templates are often English whatever the UI language is.
-        const found = findUnfilledPlaceholders(subject, bodyText, [
-          enMessages.email_composer.placeholder_words,
-          t.raw('placeholder_words'),
-        ]);
-        if (found.some(p => !confirmedPlaceholdersRef.current.has(p))) {
-          warnings.push({ kind: 'placeholders', matches: found });
-        }
-      }
-
-      if (checkMissingAttachment) {
-        const searchText = `${subject} ${bodyText}`.toLowerCase();
-        const matched = attachmentReminderKeywords.find(kw => searchText.includes(kw.toLowerCase()));
-        if (matched) warnings.push({ kind: 'attachment', keyword: matched });
-      }
-
-      // Open proofreading issues, when a checker asked for the warning (the
-      // LanguageTool plugin's "warn before sending" option).
-      if (!proofreadingConfirmedRef.current) {
-        const open = proofreading.sendWarningIssues().length;
-        if (open > 0) warnings.push({ kind: 'proofreading', count: open });
-      }
-
-      // A reply leaving from another account than the one the original came
-      // to (#1666). The draft of a reply re-opened later is still a reply.
-      const accountMismatch = replyAccountMismatch(
-        titleMode,
-        replyTo?.accountId ?? composerAccountIdRef.current,
-        composingAccountId,
-        useAccountStore.getState().accounts.map((a) => a.id),
-      );
-      if (accountMismatch && accountConfirmedRef.current !== accountMismatch.sending) {
-        warnings.push({
-          kind: 'account',
-          login: accountMismatch.sending,
-          received: accountNameOf(accountMismatch.received),
-          sending: accountNameOf(accountMismatch.sending),
-        });
-      }
-
+      const warnings = sendWarningsNow();
       if (warnings.length > 0) {
         setSendWarnings({ items: warnings, delayedUntil, ...(checkOnly ? { schedule: true } : {}) });
         return;
@@ -4716,22 +4042,7 @@ export function EmailComposer({
       finalDraftId = draftIdRef.current;
     }
 
-    const identityFromEmail = currentIdentity?.email
-      ? subAddressTag
-        ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
-        : currentIdentity.email
-      : undefined;
-    // When the user has typed a From override, that becomes the header From
-    // (and MIME-builder From in the S/MIME path) and is asked for as the SMTP
-    // envelope MAIL FROM too, so the Return-Path doesn't reveal the identity's
-    // address (#1009). A server that only accepts the identity's own address
-    // there gets that instead; the From row says so before sending.
-    const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
-    const fromEmail = overrideActive ? fromOverrideEmail.trim() : identityFromEmail;
-    const fromName = overrideActive
-      ? (fromOverrideName.trim() || undefined)
-      : (currentIdentity?.name || undefined);
-    const envelopeMailFrom = overrideActive ? fromEmail : undefined;
+    const { fromEmail, fromName, envelopeMailFrom } = sender;
 
     // Body is already HTML from the rich text editor (or plain text in plain
     // text mode). Where the signature is already part of it (compose mode,
@@ -4742,19 +4053,6 @@ export function EmailComposer({
     // (component-level `autoSignatureEnabled` - see signatureAlreadyInBody).
     // What the body already carries is never stripped - only the append is
     // gated.
-
-    // Build HTML signature block (used only in rich text mode)
-    const buildSignatureHtml = (): string => {
-      if (signatureAlreadyInBody || !autoSignatureEnabled) return '';
-      const sep = wantsSignatureSeparator(signatureSeparatorEnabled, signatureIdentity) ? `<br><br>-- <br>` : `<br><br>`;
-      if (signatureIdentity?.htmlSignature) {
-        return `${sep}${sanitizeSignatureHtml(signatureIdentity.htmlSignature)}`;
-      }
-      if (signatureIdentity?.textSignature) {
-        return `${sep}${signatureIdentity.textSignature.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}`;
-      }
-      return '';
-    };
 
     // RFC 5322 §3.6.4 threading - only continues the chain on a reply, not a forward.
     const threadingHeaders = replyThreadingHeaders;
@@ -4784,13 +4082,18 @@ export function EmailComposer({
       return;
     }
 
-    const rewritten = plainTextMode ? null : rewriteInlineImages(body);
+    const rewritten = plainTextMode ? null : rewriteInlineImages(body, inlineImagesRef.current);
     const composeStyleCss = composeTextStyleCss(composeStyle);
     // What the send-pipeline finalisers add (organisation signature) goes in
     // here, on the send only: drafts never get it. The `last` stage (the
     // disclaimer) runs on what goes out once plugins had their say, below.
+    const styledHtml = rewritten
+      ? `${composeStyleCss ? `<div style="${composeStyleCss}">` : '<div>'}${rewritten.html}</div>`
+      : undefined;
     const { html: finalHtmlBody, text: finalBody } = finalizeOutgoing({
-      html: plainTextMode ? undefined : `${composeStyleCss ? `<div style="${composeStyleCss}">` : '<div>'}${rewritten!.html}</div>${buildSignatureHtml()}`,
+      html: styledHtml !== undefined && !signatureAlreadyInBody && autoSignatureEnabled
+        ? appendHtmlSignature(styledHtml, signatureIdentity, signatureOpts)
+        : styledHtml,
       text: builtTextBody,
     }, outgoingContext);
     const lastStage = (html: string | undefined, text: string) =>
@@ -4842,10 +4145,7 @@ export function EmailComposer({
         inReplyTo: threadingHeaders?.inReplyTo?.[0],
         surface: 'composer',
         mode,
-        authoredText: extractUserAuthoredText(
-          plainTextMode ? plainTextBodyWithoutSignature(body, signatureIdentity) : stripEmbeddedSignatureHtml(body),
-          { plainTextMode, forwardedSeparator: tQuote('forwarded_separator') },
-        ),
+        authoredText: authoredText(),
         externalRecipients: await externalRecipientsFor({ ...outgoingContext, ...recipients }),
         ...(pluginComposerIdRef.current ? { composerId: pluginComposerIdRef.current } : {}),
       });
@@ -4871,9 +4171,6 @@ export function EmailComposer({
       // draft, and never fall back to sending it unsigned (#1207). It signs
       // or encrypts the message with the `last` finalisers' additions.
       const sealed = lastStage(finalHtmlBody, finalBody);
-      // The plugins' checks are answered: the Undo time starts here. Taken
-      // again below for the standard send, after the plugins' changes.
-      let effectiveDelayedUntil = sendDelayTime();
       // The label as it stands now, from the policy of the sending account.
       const labelPolicy = labelsPolicyFor({ email: currentIdentity?.email, accountId: composingAccountId });
       const sendLabel = resolveLabel(labelPolicy, classificationRef.current.choice, labelOriginal);
@@ -4881,6 +4178,19 @@ export function EmailComposer({
       // subject, and its raw send gets the label's headers, matched by the
       // token it can pass back (lib/outgoing/classification-raw.ts).
       const takeoverLabelled = classifyOutgoing(labelPolicy, sendLabel, { subject });
+      const acknowledged = new Set<string>();
+      const checkLocalPolicy = (addresses: typeof recipientsAtCheck, title: string, text: string) => checkProtection({
+        accountId: composingAccountId, senderEmail: currentIdentity?.email, label: sendLabel?.id,
+        recipients: [...addresses.to, ...addresses.cc, ...addresses.bcc],
+        subject: title, text, files: [...sentAttachments, ...inlineAttachments],
+      }, {
+        block: message => toast.error(message),
+        inform: message => toast.info(message),
+        confirm: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
+      }, acknowledged);
+      if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
+      // Start the undo window after the final confirmation.
+      let effectiveDelayedUntil = sendDelayTime();
       const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
       const composeSendRequest = {
         labelToken: labelToken ?? undefined,
@@ -4913,11 +4223,25 @@ export function EmailComposer({
         requestDsn: sendDsn || undefined,
         requireTls: requireTls || undefined,
       });
+      let encryptedSubmission = false;
+      let rejected = false;
       try {
         pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
+        if (sendLabel?.requireEncryption) {
+          encryptedSubmission = encryptedSubmissionCompleted(labelToken);
+          rejected = rejectedEncryption(labelToken);
+        }
       } finally {
         endLabelTakeover(labelToken);
         endComposeTakeover(composeTakeover);
+      }
+      if (sendLabel?.requireEncryption) {
+        if (!encryptedSubmission && (rejected || !['failed', 'aborted'].includes(pluginOutcome))) {
+          toast.error(tClassification('encryption_required'));
+          return;
+        }
+        // An accepted submission must not be sent a second time.
+        if (encryptedSubmission) pluginOutcome = 'handled';
       }
       if (pluginOutcome === 'aborted') {
         // The plugin shows its own error, or the user cancelled its prompt.
@@ -4989,6 +4313,9 @@ export function EmailComposer({
         }
         // Below whatever the plugins added (a footer), the `last` finalisers.
         const sealedOutgoing = lastStage(outgoing.htmlBody, outgoing.textBody);
+        if (recipientsChanged(recipientsAtCheck, outgoing) || outgoing.subject !== subject || sealedOutgoing.text !== sealed.text) {
+          if (!await checkLocalPolicy(outgoing, outgoing.subject, sealedOutgoing.text)) return;
+        }
         // The label after the plugins had their say, so none can drop it.
         const labelled = classifyOutgoing(labelPolicy, sendLabel, { subject: outgoing.subject, headers: outgoing.headers });
 
@@ -5085,27 +4412,7 @@ export function EmailComposer({
         }
       }
 
-      composerEdits.finish();
-      setTo([]);
-      setCc([]);
-      setBcc([]);
-      setToInput("");
-      setCcInput("");
-      setBccInput("");
-      setSubject("");
-      setBody("");
-      draftIdRef.current = null;
-      draftAccountIdRef.current = undefined;
-      draftLocalAccountIdRef.current = undefined;
-      setDraftId(null);
-      setDraftAccountId(undefined);
-      setDraftLocalAccountId(undefined);
-      setSubAddressTag("");
-      setValidationErrors({});
-      setShowScheduleDialog(false);
-      setSelectedTagIds([]);
-      // Clear ref so unmount effect doesn't re-save
-      stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+      resetAfterSend();
       // The host closes the composer from onSend or onScheduledSendCreated;
       // a send the plugin made itself reaches neither (#1207). A window of
       // its own closes only now: closing it stops whatever is still running,
@@ -5123,36 +4430,9 @@ export function EmailComposer({
         toast.error(tClassification('required_toast'));
         return;
       }
-      if (err instanceof RecipientsRejectedError) {
-        // Nothing went out; the message stays open here so the addresses
-        // can be fixed. The SMTP replies say why each one was refused (#1123).
-        toast.error(t('send_recipients_rejected'), { message: formatRejectedRecipients(err.recipients) });
-        return;
-      }
-      // A timeout is not a clean failure: the submission may have reached the
-      // server and gone out, with only the answer lost. Saying "send failed"
-      // would invite a re-send and a duplicate, so point at Sent instead (#702).
-      // The same goes for a send the server answered without confirming it.
-      if (err instanceof RequestTimeoutError || err instanceof SendUnconfirmedError) {
-        toast.error(t('send_timeout'));
-      } else if (err instanceof ScheduleTooLateError) {
-        toast.error(t('schedule_send_too_late'));
-      } else if (err instanceof SubmissionQuotaError) {
-        // At a full submission quota only an administrator can help.
-        toast.error(sendFailureMessage(err, t));
-      } else if (isServerOutage(err)) {
-        toast.error(t('send_failed'), { message: tOfflineNotes('server_not_answering') });
-      } else if (err instanceof Error && OFFLINE_SEND_ERRORS[err.name]) {
-        // Offline mode (#523) refused to keep it: says why, in the user's language.
-        toast.error(t('send_failed'), { message: tOffline(OFFLINE_SEND_ERRORS[err.name]) });
-      } else if (err instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-        // fetch() rejects with a TypeError when the network is gone; its
-        // "Failed to fetch" told the user nothing.
-        toast.error(t('send_failed'), { message: t('send_offline') });
-      } else {
-        // The server's own words go under a plain title instead of on their own.
-        toast.error(t('send_failed'), { message: err instanceof Error ? err.message : undefined });
-      }
+      const { title, options } = composerSendErrorToast(err, { t, tOffline, tOfflineNotes });
+      if (options) toast.error(title, options);
+      else toast.error(title);
     } finally {
       isSendingRef.current = false;
       setIsSending(false);
@@ -5192,7 +4472,7 @@ export function EmailComposer({
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+    clearStateSnapshot();
     emitClose();
   };
 
@@ -5283,7 +4563,7 @@ export function EmailComposer({
       }
       announceKeptDraft();
       explicitCloseRef.current = true;
-      stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+      clearStateSnapshot();
       emitClose();
     } finally {
       if (saveCloseAttemptRef.current === attempt) {
@@ -5561,7 +4841,7 @@ export function EmailComposer({
         localAccountId: draftLocalAccountIdRef.current,
       });
     }
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined, fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', attachments: [], plainTextMode, tags: [] };
+    clearStateSnapshot();
     emitClose();
   };
 
@@ -5784,7 +5064,7 @@ export function EmailComposer({
     ) return;
 
     if (isPlainEscape) {
-      if (activeAutoField) return;
+      if (autocomplete.activeField) return;
       // A selected recipient: Escape only lets go of it (its own handler).
       if (e.target instanceof Element && e.target.closest('[data-recipient-chip]')) return;
       // Same for the "@" recipient list in the body: this handler runs in the
@@ -6565,19 +5845,7 @@ export function EmailComposer({
               inputRef={toInputRef}
               placeholder={t('to_placeholder')}
               field="to"
-              onAutocomplete={handleAutocomplete}
-              onAutoKeyDown={handleAutoKeyDown}
-              onAutoBlur={handleAutoBlur}
-              activeAutoField={activeAutoField}
-              autocompleteResults={autocompleteResults}
-              autoSelectedIndex={autoSelectedIndex}
-              dropdownRef={toDropdownRef}
-              onInsertAutocomplete={insertAutocomplete}
-              canSearchServer={canSearchServer}
-              onServerSearch={handleServerSearch}
-              isSearchingServer={isSearchingServer}
-              serverSearchQuery={autoQuery}
-              autocompleteResultsQuery={autoResultsQuery}
+              autocomplete={autocomplete}
               validationError={validationErrors.to}
               validationMessage={t('validation.recipient_required')}
               onTab={focusAfterRecipients}
@@ -6703,19 +5971,7 @@ export function EmailComposer({
                 inputRef={ccInputRef}
                 placeholder={t('cc_placeholder')}
                 field="cc"
-                onAutocomplete={handleAutocomplete}
-                onAutoKeyDown={handleAutoKeyDown}
-                onAutoBlur={handleAutoBlur}
-                activeAutoField={activeAutoField}
-                autocompleteResults={autocompleteResults}
-                autoSelectedIndex={autoSelectedIndex}
-                dropdownRef={ccDropdownRef}
-                onInsertAutocomplete={insertAutocomplete}
-                canSearchServer={canSearchServer}
-                onServerSearch={handleServerSearch}
-                isSearchingServer={isSearchingServer}
-                serverSearchQuery={autoQuery}
-                autocompleteResultsQuery={autoResultsQuery}
+                autocomplete={autocomplete}
                 onTab={focusAfterCc}
                 onMoveChip={handleMoveChip}
               />
@@ -6735,19 +5991,7 @@ export function EmailComposer({
                 inputRef={bccInputRef}
                 placeholder={t('bcc_placeholder')}
                 field="bcc"
-                onAutocomplete={handleAutocomplete}
-                onAutoKeyDown={handleAutoKeyDown}
-                onAutoBlur={handleAutoBlur}
-                activeAutoField={activeAutoField}
-                autocompleteResults={autocompleteResults}
-                autoSelectedIndex={autoSelectedIndex}
-                dropdownRef={bccDropdownRef}
-                onInsertAutocomplete={insertAutocomplete}
-                canSearchServer={canSearchServer}
-                onServerSearch={handleServerSearch}
-                isSearchingServer={isSearchingServer}
-                serverSearchQuery={autoQuery}
-                autocompleteResultsQuery={autoResultsQuery}
+                autocomplete={autocomplete}
                 onTab={focusAfterRecipients}
                 onMoveChip={handleMoveChip}
               />
@@ -6786,6 +6030,11 @@ export function EmailComposer({
               />
             )}
           </div>
+          {classification.label?.requireEncryption && (
+            <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{tClassification('encryption_required')}</p>
+          )}
+          <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
+            to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 
@@ -6912,150 +6161,16 @@ export function EmailComposer({
             }}>{t('cancel')}</Button>
           </div>
         )}
-        {/* Attachments */}
-        {attachments.length > 0 && (
-          <div className="px-4 py-2 border-t shrink-0">
-            {attachments.length > 1 && (
-              <p className="mb-1.5 text-xs text-muted-foreground tabular-nums" data-testid="composer-attachments-summary">
-                {tUx('attachments_summary', {
-                  count: attachments.length,
-                  size: formatFileSize(attachments.reduce((sum, att) => sum + (att.size || 0), 0)),
-                })}
-              </p>
-            )}
-            <div
-              // Every file shows, wrapping. Past four rows (two in a short
-              // window) the list scrolls by itself: it sits outside the
-              // body's scroller and can't shrink, and a few dozen files pushed
-              // Send off the bottom. The height is whole rows of 2rem chips
-              // with 0.5rem gaps, so no chip is cut in half (compose-p2-11);
-              // the line above says how many there are. Failed files first.
-              className="flex flex-wrap gap-2 max-h-[4.5rem] [@media(min-height:700px)]:max-h-[9.5rem] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
-              data-testid="composer-attachments"
-            >
-              {attachmentsForDisplay(attachments).map(({ att, index }) => {
-                const canPreview = canPreviewChip(att);
-                const label = (
-                  <>
-                    <span className="max-w-[150px] md:max-w-[200px] truncate">{att.name}</span>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      ({formatFileSize(att.size)})
-                    </span>
-                    {/* State in words, not only a tint or a bar. */}
-                    {att.error ? (
-                      <span className="text-xs font-medium whitespace-nowrap">{t('attachment_upload_failed')}</span>
-                    ) : att.uploading ? (
-                      <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums" aria-hidden>
-                        {typeof att.progress === 'number' ? `${att.progress}%` : t('attachment_uploading')}
-                      </span>
-                    ) : null}
-                  </>
-                );
-                return (
-                <div
-                  key={index}
-                  onContextMenu={(e) => attachmentMenu.openContextMenu(e, index)}
-                  className={cn(
-                    "relative flex items-center gap-2 px-3 py-1.5 rounded-md text-sm overflow-hidden",
-                    att.error ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-muted text-foreground"
-                  )}
-                >
-                  {att.uploading && (
-                    <div
-                      className="absolute inset-0 pointer-events-none"
-                      role="progressbar"
-                      aria-label={att.name}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={typeof att.progress === 'number' ? att.progress : undefined}
-                      aria-valuetext={typeof att.progress === 'number'
-                        ? t('attachment_progress', { percent: att.progress })
-                        : t('attachment_uploading')}
-                    >
-                      <div className="h-full bg-primary/10 animate-pulse" />
-                      {typeof att.progress === 'number' ? (
-                        // Real byte progress from the transport; see
-                        // ComposerAttachment.progress for who reports it.
-                        <div
-                          className="absolute bottom-0 start-0 h-0.5 bg-primary/60 transition-[width] duration-300 ease-out"
-                          style={{ width: `${att.progress}%` }}
-                        />
-                      ) : (
-                        <div className="absolute bottom-0 start-0 h-0.5 bg-primary/40 animate-[indeterminate_1.5s_ease-in-out_infinite]" style={{ width: '40%' }} />
-                      )}
-                    </div>
-                  )}
-                  <div className="relative flex items-center gap-2">
-                    {att.uploading ? (
-                      <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-                    ) : att.error ? (
-                      <AlertCircle className="w-3 h-3 flex-shrink-0" />
-                    ) : (() => {
-                      // The file's type, as the reader shows it.
-                      const { icon: TypeIcon, className: typeIconClass } = attachmentIcon(att.type, att.name);
-                      return <TypeIcon className={cn("w-3.5 h-3.5 flex-shrink-0", typeIconClass)} aria-hidden />;
-                    })()}
-                    {canPreview ? (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewAttachment(att)}
-                        title={att.name}
-                        className="flex items-center gap-2 min-w-0 hover:underline"
-                      >
-                        {label}
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-2 min-w-0">{label}</div>
-                    )}
-                    {composerEdits.hasUpdate(att) && !att.uploading && (
-                      <button
-                        type="button"
-                        onClick={() => void composerEdits.update(att)}
-                        className="-my-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline"
-                        data-testid="composer-edit-update"
-                      >
-                        {tEdit('update')}
-                      </button>
-                    )}
-                    {canRenameChip(att) && (
-                      <button
-                        type="button"
-                        onClick={() => setRenameIndex(index)}
-                        className={cn("-my-0.5 hover:text-foreground text-muted-foreground min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                        title={tRename('rename')}
-                        aria-label={tRename('rename_named', { name: att.name })}
-                        data-testid="composer-rename"
-                      >
-                        <CursorText className="w-3 h-3" />
-                      </button>
-                    )}
-                    {!att.uploading && !att.error && composerEdits.canEditChip(att) && (
-                      <button
-                        type="button"
-                        onClick={() => void composerEdits.startEdit(att)}
-                        className={cn("-my-0.5 hover:text-foreground text-muted-foreground min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                        title={tEdit('edit')}
-                        aria-label={tEdit('edit_named', { name: att.name })}
-                        data-testid="composer-edit"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => removeAttachment(index)}
-                      className={cn("ms-0.5 -my-0.5 hover:text-destructive min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
-                      title={att.uploading ? t('upload_cancel') : t('recipient_remove')}
-                      aria-label={att.uploading ? t('upload_cancel') : `${t('recipient_remove')} ${att.name}`}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <ComposerAttachmentList
+          attachments={attachments}
+          canPreview={canPreviewChip}
+          canRename={canRenameChip}
+          edits={composerEdits}
+          onPreview={setPreviewAttachment}
+          onRename={setRenameIndex}
+          onRemove={removeAttachment}
+          onContextMenu={attachmentMenu.openContextMenu}
+        />
 
         {/* Mountain View's window keeps its bar at the bottom, led by Send. */}
         {mvWindow && <>{pluginRow}{offlineNotice}{composerBar}</>}
@@ -7259,827 +6374,5 @@ export function EmailComposer({
       <ComposerSelectionMenu menu={selectionMenu} composerId={pluginComposerId} onClipboard={clipboardFromMenu} />
     </div>
     </ComposerBarCompactContext.Provider>
-  );
-}
-
-const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
-  id: string;
-  results: Array<SuggestionItem>;
-  selectedIndex: number;
-  onSelect: (suggestion: SuggestionItem) => void;
-  onSearchServer?: () => void;
-  isSearchingServer?: boolean;
-}>(function AutocompleteDropdown({ id, results, selectedIndex, onSelect, onSearchServer, isSearchingServer }, ref) {
-  const t = useTranslations('email_composer');
-  const tContacts = useTranslations('contacts');
-  return (
-    // The list spans the recipient row (see RecipientChipInput), shifted left
-    // so that, past its 1px border, the 12px option padding and the 24px
-    // avatar plus gap, each name starts under the typed text: 72px into the
-    // row on a phone, 88px with the wider label on larger screens. It ends
-    // where the Cc/Bcc buttons end.
-    <div ref={ref} id={id} role="listbox" className="absolute top-full left-[27px] md:left-[43px] right-4 z-50 mt-1 bg-background border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
-      {results.map((r, i) => (
-        <button
-          key={i}
-          id={`autocomplete-option-${i}`}
-          type="button"
-          role="option"
-          aria-selected={i === selectedIndex}
-          className={cn(
-            "w-full px-3 py-2 text-start text-sm flex items-center gap-2",
-            i === selectedIndex ? "bg-accent text-accent-foreground" : "hover:bg-muted"
-          )}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            onSelect(r);
-          }}
-        >
-          {r.group ? (
-            <span className="shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-              <UsersGroup className="w-3.5 h-3.5 text-primary" aria-hidden />
-            </span>
-          ) : (
-            <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-[0.625rem]" />
-          )}
-          {/* Name above address on a phone: side by side, both were cut to
-              a few letters in the narrow field ("Use… <userb@exa…"). */}
-          <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
-            <span className="font-medium truncate">{r.name || r.email}</span>
-            {r.group ? (
-              <span className="text-muted-foreground truncate">
-                {tContacts('groups.member_count', { count: r.group.memberCount })}
-              </span>
-            ) : r.name && (
-              <span className="text-muted-foreground truncate">&lt;{r.email}&gt;</span>
-            )}
-          </span>
-        </button>
-      ))}
-      {onSearchServer && (
-        <button
-          type="button"
-          disabled={isSearchingServer}
-          className={cn(
-            "w-full px-3 py-2 text-start text-sm flex items-center gap-2 text-muted-foreground hover:bg-muted disabled:opacity-60 disabled:cursor-default",
-            results.length > 0 && "border-t border-border"
-          )}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            if (!isSearchingServer) onSearchServer();
-          }}
-        >
-          {isSearchingServer
-            ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-            : <Search className="w-4 h-4 shrink-0" />}
-          <span className="truncate">
-            {isSearchingServer ? t('autocomplete_searching') : t('autocomplete_search_server')}
-          </span>
-        </button>
-      )}
-    </div>
-  );
-});
-
-export function RecipientChipInput({
-  labelId,
-  chips,
-  onChipsChange,
-  inputText,
-  onInputChange,
-  inputRef,
-  placeholder,
-  field,
-  onAutocomplete,
-  onAutoKeyDown,
-  onAutoBlur,
-  activeAutoField,
-  autocompleteResults,
-  autoSelectedIndex,
-  dropdownRef,
-  onInsertAutocomplete,
-  canSearchServer,
-  onServerSearch,
-  isSearchingServer,
-  serverSearchQuery,
-  autocompleteResultsQuery,
-  validationError,
-  validationMessage,
-  onTab,
-  onMoveChip,
-  className,
-}: {
-  /** The id of the field's visible label ("To:"), which names the input and the chip list. */
-  labelId: string;
-  chips: Recipient[];
-  onChipsChange: (chips: Recipient[]) => void;
-  inputText: string;
-  onInputChange: (text: string) => void;
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  placeholder: string;
-  field: 'to' | 'cc' | 'bcc';
-  onAutocomplete: (inputText: string, field: 'to' | 'cc' | 'bcc') => void;
-  onAutoKeyDown: (e: React.KeyboardEvent, field: 'to' | 'cc' | 'bcc', current?: number) => void;
-  onAutoBlur: (e: React.FocusEvent, field: 'to' | 'cc' | 'bcc') => void;
-  activeAutoField: 'to' | 'cc' | 'bcc' | null;
-  autocompleteResults: Array<SuggestionItem>;
-  autoSelectedIndex: number;
-  dropdownRef: React.RefObject<HTMLDivElement | null>;
-  onInsertAutocomplete: (suggestion: SuggestionItem, field: 'to' | 'cc' | 'bcc') => void;
-  canSearchServer: boolean;
-  onServerSearch: () => void;
-  isSearchingServer: boolean;
-  serverSearchQuery: string;
-  autocompleteResultsQuery: string;
-  validationError?: boolean;
-  validationMessage?: string;
-  onTab?: () => void;
-  onMoveChip: (recipient: Recipient, fromField: 'to' | 'cc' | 'bcc', toField: 'to' | 'cc' | 'bcc', toIndex?: number) => void;
-  /** Extra classes for the field's outer box, such as a maximum width. */
-  className?: string;
-}) {
-  const t = useTranslations('email_composer');
-  const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<{ index: number; recipient: Recipient }>();
-  const [editingChip, setEditingChip] = useState<{ index: number; editType: 'email' | 'name' } | null>(null);
-  // The chip that holds the list's one Tab stop (roving tabindex). The last
-  // one by default: Shift+Tab from the input lands next to it.
-  const [rovingChip, setRovingChip] = useState<number | null>(null);
-  const chipRefs = useRef<Array<HTMLElement | null>>([]);
-  // The chip a Backspace in the empty input selected: a second one removes it
-  // and goes back to typing.
-  const backspaceChipRef = useRef<number | null>(null);
-  const errorId = `${labelId}-error`;
-  const chipHintId = `${labelId}-chip-hint`;
-  const fieldNames: Record<'to' | 'cc' | 'bcc', string> = { to: t('to'), cc: t('cc'), bcc: t('bcc') };
-  const tabChip = chips.length === 0 ? -1 : Math.min(rovingChip ?? chips.length - 1, chips.length - 1);
-
-  const focusChip = (index: number) => {
-    if (index < 0 || index >= chips.length) return;
-    setRovingChip(index);
-    chipRefs.current[index]?.focus();
-  };
-
-  // A chip removed by keyboard hands the focus to the one that took its
-  // place, else the one before it, else the input.
-  const removeChipAndRefocus = (index: number) => {
-    const remaining = chips.length - 1;
-    onChipsChange(chips.filter((_, i) => i !== index));
-    if (remaining <= 0) {
-      setRovingChip(null);
-      setTimeout(() => inputRef.current?.focus(), 0);
-      return;
-    }
-    const next = Math.min(index, remaining - 1);
-    setRovingChip(next);
-    setTimeout(() => chipRefs.current[next]?.focus(), 0);
-  };
-
-  const openChipMenu = (index: number) => {
-    const el = chipRefs.current[index];
-    if (el) openContextMenuFrom(el, { index, recipient: chips[index] });
-  };
-
-  const handleChipKeyDown = (e: React.KeyboardEvent<HTMLElement>, index: number) => {
-    if (e.target !== e.currentTarget) return;
-    const fromInput = backspaceChipRef.current === index;
-    backspaceChipRef.current = null;
-    // Escape lets go of the chip (the composer stays open); typing goes on in the input.
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      inputRef.current?.focus();
-      return;
-    }
-    if (fromInput && (e.key === 'Backspace' || e.key === 'Delete')) {
-      e.preventDefault();
-      onChipsChange(chips.filter((_, i) => i !== index));
-      setRovingChip(null);
-      inputRef.current?.focus();
-      return;
-    }
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') {
-      inputRef.current?.focus();
-      return;
-    }
-    const rtl = typeof window !== 'undefined' && getComputedStyle(e.currentTarget).direction === 'rtl';
-    const back = rtl ? 'ArrowRight' : 'ArrowLeft';
-    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    if (e.key === back || e.key === 'ArrowUp') {
-      e.preventDefault();
-      focusChip(Math.max(0, index - 1));
-    } else if (e.key === forward || e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (index + 1 < chips.length) focusChip(index + 1);
-      else inputRef.current?.focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      focusChip(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      focusChip(chips.length - 1);
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      removeChipAndRefocus(index);
-    } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2' || isContextMenuKey(e)) {
-      e.preventDefault();
-      openChipMenu(index);
-    }
-  };
-  const [editValue, setEditValue] = useState('');
-  const [isDragOver, setIsDragOver] = useState(false);
-  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
-  // Gap (0..chips.length) a dragged chip would drop into; drives the insertion
-  // caret and positional drop for reordering (#593). null when not dragging.
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const editInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Focus edit input when editing starts
-  useEffect(() => {
-    if (editingChip) {
-      setTimeout(() => {
-        if (editInputRef.current) {
-          editInputRef.current.focus();
-          editInputRef.current.select();
-        }
-      }, 0);
-    }
-  }, [editingChip]);
-
-  // A chip shows the name only (the address when there is none); the full
-  // "Name <address>" is in its tooltip and at the top of its menu.
-  const formatChipDisplay = (r: Recipient): string =>
-    r.group
-      ? `${r.name || 'Group'} (${r.group.members.length})`
-      : r.name && r.name !== r.email ? r.name : r.email;
-  const formatChipFull = (r: Recipient): string =>
-    r.group
-      ? formatChipDisplay(r)
-      : r.name && r.name !== r.email ? `${r.name} <${r.email}>` : r.email;
-
-  // Handle saving an edited chip
-  const handleSaveEdit = (newValue: string) => {
-    if (!editingChip) return;
-    const { index, editType } = editingChip;
-    const chip = chips[index];
-    if (!chip) {
-      setEditingChip(null);
-      return;
-    }
-    const trimmedNew = newValue.trim();
-
-    let newChip: Recipient;
-    if (editType === 'email') {
-      // Update email, keep name. Empty email is a no-op (can't drop the email).
-      if (!trimmedNew) {
-        setEditingChip(null);
-        return;
-      }
-      newChip = { ...chip, email: trimmedNew };
-    } else {
-      // Update name, keep email. Empty name clears the display name.
-      newChip = { ...chip, name: trimmedNew || undefined };
-    }
-
-    const newChips = [...chips];
-    newChips[index] = newChip;
-    onChipsChange(newChips);
-    setEditingChip(null);
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newInputText = e.target.value;
-    onInputChange(newInputText);
-    onAutocomplete(newInputText, field);
-  };
-
-  const commitCurrentInput = () => {
-    if (inputText.trim()) {
-      // A typed list ("a@x.com, b@y.com") becomes one chip per entry, like a
-      // paste. Entries that are not addresses still become chips so they show
-      // up as invalid instead of vanishing.
-      const { valid, invalid } = /[,;]/.test(inputText)
-        ? splitPastedRecipients(inputText, chips.map(c => c.email))
-        : { valid: [parseRecipient(inputText)], invalid: [] as string[] };
-      onChipsChange([...chips, ...valid, ...invalid.map(parseRecipient)]);
-      onInputChange('');
-      // Also drops the debounced lookup for the text just committed, which
-      // would otherwise reopen the dropdown over the next field.
-      onAutocomplete('', field);
-    }
-  };
-
-  // Pasting a list of addresses (comma/semicolon/whitespace separated) splits
-  // into one chip per valid address; anything that isn't a valid address is
-  // left in the input for the user to fix. A single address with no separator
-  // falls through to the browser's normal paste so it stays editable.
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text');
-    if (!/[\s,;]/.test(text.trim())) return;
-    const { valid, invalid } = splitPastedRecipients(text, chips.map(c => c.email));
-    if (valid.length === 0) return;
-    e.preventDefault();
-    onChipsChange([...chips, ...valid]);
-    const remaining = [inputText.trim(), invalid.join(' ')].filter(Boolean).join(' ');
-    onInputChange(remaining);
-    onAutocomplete(remaining, field);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' && activeAutoField === field) {
-      onAutoKeyDown(e, field, highlightIndex);
-      return;
-    }
-    if (dropdownOpen) {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        onAutoKeyDown(e, field, highlightIndex);
-        return;
-      }
-      // Enter and Tab take the highlighted suggestion; only a complete
-      // address with no matching suggestion is added as typed, so "user" +
-      // Enter no longer becomes a recipient called "user".
-      if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && highlightIndex >= 0) {
-        e.preventDefault();
-        onInsertAutocomplete(autocompleteResults[highlightIndex], field);
-        if (e.key === 'Tab' && onTab) setTimeout(() => onTab(), 0);
-        return;
-      }
-    }
-
-    // A comma or semicolon after a complete address adds it, as in other mail
-    // clients. Inside a name ("Doe, John" <...>) it is typed normally.
-    if ((e.key === ',' || e.key === ';') && isValidEmail(parseRecipient(inputText.trim()).email)) {
-      e.preventDefault();
-      if (highlightIndex >= 0) onInsertAutocomplete(autocompleteResults[highlightIndex], field);
-      else commitCurrentInput();
-      return;
-    }
-
-    // Enter / Tab commit whatever is typed. Space only commits when the input
-    // is already a complete email address; otherwise Space is a normal
-    // character so a name search like "John Doe" can continue past the space
-    // instead of committing "John" as a bogus recipient (#571).
-    const trimmedInput = inputText.trim();
-    const commitOnKey =
-      ((e.key === 'Enter' || e.key === 'Tab') && trimmedInput) ||
-      (e.key === ' ' && isValidEmail(trimmedInput));
-    if (commitOnKey) {
-      if (e.key !== 'Tab') e.preventDefault();
-      commitCurrentInput();
-      if (e.key === 'Tab' && !e.shiftKey && onTab) {
-        e.preventDefault();
-        setTimeout(() => onTab(), 0);
-      } else if (e.key === 'Tab' && e.shiftKey) {
-        // Shift+Tab keeps the browser's move to the previous field.
-      } else {
-        setTimeout(() => inputRef.current?.focus(), 0);
-      }
-      return;
-    }
-
-    if (e.key === 'Tab' && !e.shiftKey && onTab) {
-      e.preventDefault();
-      onTab();
-      return;
-    }
-
-    // ← at the start of the input steps onto the last chip (→ in RTL).
-    const caretAtStart = e.target instanceof HTMLInputElement
-      && e.target.selectionStart === 0 && e.target.selectionEnd === 0;
-    const rtl = typeof window !== 'undefined' && e.target instanceof Element
-      && getComputedStyle(e.target).direction === 'rtl';
-    if (e.key === (rtl ? 'ArrowRight' : 'ArrowLeft') && caretAtStart && chips.length > 0) {
-      e.preventDefault();
-      focusChip(chips.length - 1);
-      return;
-    }
-
-    // Backspace on an empty input selects the last chip; the next one removes
-    // it whole. It used to put the address back as text, so a few presses
-    // left half an address behind. Editing is a double-click, Enter or F2.
-    if (e.key === 'Backspace' && !inputText && chips.length > 0) {
-      e.preventDefault();
-      backspaceChipRef.current = chips.length - 1;
-      focusChip(chips.length - 1);
-      return;
-    }
-  };
-
-  const dropdownOpen = activeAutoField === field && autocompleteResults.length > 0;
-  const highlightIndex = !dropdownOpen
-    ? -1
-    : autoSelectedIndex >= 0
-      ? autoSelectedIndex
-      : autocompleteResultsQuery === inputText.trim()
-        ? defaultSuggestionIndex(inputText, autocompleteResults)
-        : -1;
-
-  const handleChipRemove = (index: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    onChipsChange(chips.filter((_, i) => i !== index));
-  };
-
-  const handleContextMenu = (e: React.MouseEvent, index: number, recipient: Recipient) => {
-    openContextMenu(e, { index, recipient });
-  };
-
-  const handleEditEmail = () => {
-    if (!contextMenu.data) return;
-    const { index, recipient } = contextMenu.data;
-    closeContextMenu();
-    setEditValue(recipient.email);
-    setEditingChip({ index, editType: 'email' });
-  };
-
-  const handleEditName = () => {
-    if (!contextMenu.data) return;
-    const { index, recipient } = contextMenu.data;
-    closeContextMenu();
-    setEditValue(recipient.name || '');
-    setEditingChip({ index, editType: 'name' });
-  };
-
-  const handleBlur = (e: React.FocusEvent) => {
-    const relatedTarget = e.relatedTarget as Node | null;
-    if (relatedTarget && dropdownRef.current?.contains(relatedTarget)) {
-      return;
-    }
-    commitCurrentInput();
-    onAutoBlur(e, field);
-  };
-
-  const isChipDrag = (e: React.DragEvent) =>
-    e.dataTransfer.types.includes('application/x-recipient-chip');
-
-  // Dragging over empty container space (past the last chip / over the input)
-  // targets the end of the list.
-  const handleContainerDragOver = (e: React.DragEvent) => {
-    if (!isChipDrag(e)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setIsDragOver(true);
-    setDropIndex(chips.length);
-  };
-
-  const handleContainerDragLeave = (e: React.DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      setIsDragOver(false);
-      setDropIndex(null);
-    }
-  };
-
-  // Dragging over a chip picks the gap before or after it based on which half
-  // the pointer is in (mirrored for RTL). stopPropagation keeps the container
-  // handler from overriding this finer target.
-  const handleChipDragOver = (e: React.DragEvent, index: number) => {
-    if (!isChipDrag(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
-    const rect = e.currentTarget.getBoundingClientRect();
-    const rtl = typeof window !== 'undefined' &&
-      getComputedStyle(e.currentTarget as Element).direction === 'rtl';
-    const past = rtl
-      ? e.clientX < rect.left + rect.width / 2
-      : e.clientX > rect.left + rect.width / 2;
-    setIsDragOver(true);
-    setDropIndex(past ? index + 1 : index);
-  };
-
-  const isShellDrag = useIsShellDrag();
-  // Insert the dragged chip at `target`. Same-field is a local reorder;
-  // cross-field routes through onMoveChip with the destination index (#593).
-  const performDrop = (e: React.DragEvent, target: number) => {
-    if (isShellDrag(e)) return;
-    e.preventDefault();
-    setIsDragOver(false);
-    setDropIndex(null);
-    setDraggingIndex(null);
-    const raw = e.dataTransfer.getData('application/x-recipient-chip');
-    if (!raw) return;
-    let payload: { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc'; fromIndex?: number };
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    const { recipient, fromField, fromIndex } = payload;
-    const to = Math.max(0, Math.min(target, chips.length));
-
-    if (fromField === field) {
-      const from = typeof fromIndex === 'number'
-        ? fromIndex
-        : chips.findIndex(c => c.email === recipient.email && (c.name ?? '') === (recipient.name ?? ''));
-      if (from < 0 || from >= chips.length) return;
-      // Removing the source before `to` shifts the target left by one.
-      const insertAt = to > from ? to - 1 : to;
-      if (insertAt === from) return; // dropped onto its own position
-      const next = [...chips];
-      const [moved] = next.splice(from, 1);
-      next.splice(insertAt, 0, moved);
-      onChipsChange(next);
-    } else {
-      onMoveChip(recipient, fromField, field, to);
-    }
-  };
-
-  const handleContainerDrop = (e: React.DragEvent) => {
-    performDrop(e, dropIndex ?? chips.length);
-  };
-  const colorStyles: Record<'success' | 'destructive' | 'warning', string> = {
-    success: "bg-success/15 text-secondary-foreground hover:bg-success/30 !border-success",
-    destructive: "bg-destructive/15 text-secondary-foreground hover:bg-destructive/30 !border-destructive",
-    warning: "bg-warning/15 text-secondary-foreground hover:bg-warning/30 !border-warning",
-  };
-
-  return (
-    // Not positioned, so the suggestion list is placed against the whole
-    // recipient row instead of the input.
-    <div className={cn("flex-1 min-w-0", className)}>
-      <div
-        className={cn(
-          // A long list scrolls by itself, or a reply-all to 80 people leaves no room for the text.
-          "flex flex-wrap items-center gap-1 min-h-[32px] max-h-[min(30dvh,10rem)] overflow-y-auto p-0.5 -m-0.5 cursor-text rounded",
-          // The focus outline (below) goes round the error ring, not over it.
-          validationError && "ring-2 ring-red-500 dark:ring-red-400 outline-offset-2",
-          isDragOver && "ring-2 ring-primary/50 bg-accent/20"
-        )}
-        // The chips and the input are one field: the focus outline goes round
-        // all of it (app/accessibility.css). Round the input alone it sat on
-        // the first letter typed, the input having no padding of its own.
-        data-recipient-field=""
-        onClick={() => inputRef.current?.focus()}
-        onDragOver={handleContainerDragOver}
-        onDragLeave={handleContainerDragLeave}
-        onDrop={handleContainerDrop}
-      >
-        {/* The chips are a list with one Tab stop: arrows move between them,
-            Delete removes one, Enter opens its menu. `contents` keeps them
-            flowing with the input in the one wrapping row. */}
-        {chips.length > 0 && <span id={chipHintId} hidden>{t('recipient_chip_hint')}</span>}
-        {chips.length > 0 && (
-        <div role="list" aria-labelledby={labelId} className="contents" data-testid={`recipient-chips-${field}`}>
-        {chips.map((chip, i) => {
-          const isEditing = editingChip?.index === i;
-          const chipDisplay = formatChipDisplay(chip);
-          let IconComponent = null;
-          if(chip.extra?.icon){
-             IconComponent = ICON_MAP[chip.extra?.icon];
-          }
-          const isInvalid = invalidRecipientAddresses([chip]).length > 0;
-          const customColor = isInvalid ? 'destructive' : chip.extra?.color;
-
-          return (
-            <React.Fragment key={`${chip.email}-${i}`}>
-            {dropIndex === i && (
-              <span
-                aria-hidden
-                data-testid="recipient-drop-caret"
-                className="w-0.5 self-stretch min-h-[20px] rounded-full bg-primary pointer-events-none"
-              />
-            )}
-            <span
-              draggable={!isEditing}
-              onDragStart={(e) => {
-                e.stopPropagation();
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('application/x-recipient-chip', JSON.stringify({ recipient: chip, fromField: field, fromIndex: i }));
-                // Show the address while dragging, matching the email-list drag preview.
-                const dragPreview = createChipDragPreview(chip.group ? chipDisplay : chip.email);
-                e.dataTransfer.setDragImage(dragPreview, 0, 0);
-                requestAnimationFrame(() => dragPreview.remove());
-                setDraggingIndex(i);
-              }}
-              onDragEnd={() => { setDraggingIndex(null); setDropIndex(null); }}
-              onDragOver={(e) => handleChipDragOver(e, i)}
-              onDrop={(e) => { e.stopPropagation(); performDrop(e, dropIndex ?? i); }}
-              className={cn(
-                "inline-flex items-center gap-1 max-w-full min-w-0 px-2 py-0.5 rounded-md text-sm border border-border transition-colors",
-                isEditing
-                  ? "bg-background ring-1 ring-ring"
-                  : ( customColor && colorStyles[customColor]
-                      ? `${colorStyles[customColor]} cursor-grab active:cursor-grabbing`
-                      :  "bg-secondary text-secondary-foreground hover:bg-accent cursor-grab active:cursor-grabbing"),
-                !isEditing && draggingIndex === i && "opacity-50",
-                // Selected: by Backspace in the field, arrows or Tab.
-                !isEditing && "focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-              )}
-              onContextMenu={isEditing ? undefined : (e) => handleContextMenu(e, i, chip)}
-              // A click opens the chip's menu too (address, Edit, Move to,
-              // Remove), as Gmail and Outlook do; it did nothing visible.
-              onClick={isEditing ? undefined : (e) => {
-                if (e.target instanceof Element && e.target.closest('button')) return;
-                // Not on to the field, whose click puts the caret in the input.
-                e.stopPropagation();
-                openChipMenu(i);
-              }}
-              data-invalid={isInvalid || undefined}
-              title={isInvalid ? t('invalid_recipient') : undefined}
-              role="listitem"
-              data-recipient-chip=""
-              ref={(el) => { chipRefs.current[i] = el; }}
-              tabIndex={isEditing ? undefined : i === tabChip ? 0 : -1}
-              aria-describedby={isEditing ? undefined : chipHintId}
-              onFocus={(e) => { if (e.target === e.currentTarget) setRovingChip(i); }}
-              onKeyDown={isEditing ? undefined : (e) => handleChipKeyDown(e, i)}
-            >
-              {isInvalid && !IconComponent && (
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-destructive" aria-hidden />
-              )}
-              {IconComponent ? (
-                                <IconComponent
-                   className={cn(
-                     "w-4 h-4",
-                     customColor === "success"
-                       ? "text-success"
-                       : customColor === "warning"
-                         ? "text-warning"
-                         : "text-destructive"
-                   )}
-                 />
-              ) : null}
-
-              {isEditing ? (
-                <input
-                  ref={editInputRef}
-                  type="search"
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  value={editValue}
-                  onChange={(e) => setEditValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSaveEdit(editValue);
-                    } else if (e.key === 'Escape') {
-                      setEditingChip(null);
-                    } else if (e.key === 'Tab') {
-                      e.preventDefault();
-                      handleSaveEdit(editValue);
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const relatedTarget = e.relatedTarget as Node | null;
-                    if (relatedTarget && dropdownRef.current?.contains(relatedTarget)) {
-                      return;
-                    }
-                    handleSaveEdit(editValue);
-                  }}
-                  className="flex-1 min-w-[80px] border-0 outline-none h-5 text-sm bg-transparent text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
-                  placeholder={editingChip?.editType === 'email' ? t('recipient_email_placeholder') : t('recipient_name_placeholder')}
-                  data-bwignore="true"
-                />
-              ) : (
-                <span
-                  className="inline-flex items-center gap-1 min-w-0 max-w-[200px]"
-                  title={chip.group ? chip.group.members.map(m => m.email).join(', ') : formatChipFull(chip)}
-                >
-                  {chip.group && <UsersGroup className="w-3 h-3 shrink-0" aria-hidden />}
-                  <span className="truncate">{chipDisplay}</span>
-                  {/* Screen readers still hear the address the chip no longer shows. */}
-                  {!chip.group && chipDisplay !== chip.email && <span className="sr-only">{` (${chip.email})`}</span>}
-                  {isInvalid && <span className="sr-only">{`, ${t('invalid_recipient')}`}</span>}
-                </span>
-              )}
-              <button
-                type="button"
-                className={cn("flex items-center justify-center shrink-0 w-6 h-6 -m-1 rounded-full hover:bg-muted-foreground/20 transition-colors", TOUCH_HIT_AREA)}
-                aria-label={isEditing ? t('recipient_remove') : t('recipient_remove_named', { name: recipientDisplayName(chip) })}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isEditing) {
-                    handleSaveEdit(editValue);
-                  } else {
-                    handleChipRemove(i, e);
-                  }
-                }}
-                tabIndex={-1}
-              >
-                {isEditing ? (
-                  <Check className="w-3 h-3" />
-                ) : (
-                  <X className="w-3 h-3" />
-                )}
-              </button>
-            </span>
-            </React.Fragment>
-          );
-        })}
-        </div>
-        )}
-        {dropIndex === chips.length && chips.length > 0 && (
-          <span
-            aria-hidden
-            data-testid="recipient-drop-caret"
-            className="w-0.5 self-stretch min-h-[20px] rounded-full bg-primary pointer-events-none"
-          />
-        )}
-        {!editingChip && (
-          // type="search": Bitwarden skips search fields unconditionally, but
-          // honours data-bwignore only when the user opted in, so its inline
-          // menu offered logins for the "E-Mail" placeholder. The other
-          // data-* attributes cover 1Password, LastPass and Dashlane.
-          <input
-            ref={inputRef}
-            type="search"
-            enterKeyHint="enter"
-            autoComplete="off"
-            placeholder={chips.length === 0 ? placeholder : ''}
-            value={inputText}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            onBlur={handleBlur}
-            // Beside chips the input takes only the room it needs, or it
-            // wrapped onto a line of its own under the chips and the row was
-            // a line taller than its addresses (a minimum of 120px did that
-            // under the first chip on a phone). Empty and not focused it needs
-            // none, so it fits after a chip that fills the line (the negative
-            // margin cancels the gap before it); focused, it keeps room for
-            // the caret, and typed text takes the width it needs and wraps
-            // under the chips when the line is full. The placeholder of an
-            // empty field needs the room.
-            className={cn(
-              "flex-1 border-0 outline-none h-7 text-sm bg-transparent text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
-              chips.length === 0 ? "min-w-[120px]" : inputText ? "min-w-4" : "min-w-0 -ms-1 focus:min-w-4 focus:ms-0",
-            )}
-            style={chips.length > 0 && inputText ? { minWidth: `min(${inputText.length + 1}ch, 100%)` } : undefined}
-            role="combobox"
-            aria-expanded={activeAutoField === field && autocompleteResults.length > 0}
-            aria-autocomplete="list"
-            aria-controls={activeAutoField === field ? `autocomplete-${field}` : undefined}
-            aria-activedescendant={highlightIndex >= 0 ? `autocomplete-option-${highlightIndex}` : undefined}
-            aria-labelledby={labelId}
-            aria-invalid={validationError || undefined}
-            aria-describedby={validationError && validationMessage ? errorId : undefined}
-            data-bwignore="true"
-            data-1p-ignore
-            data-op-ignore
-            data-lpignore="true"
-            data-form-type="other"
-          />
-        )}
-      </div>
-      {validationError && validationMessage && (
-        <p id={errorId} className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400 mt-0.5">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden />
-          {validationMessage}
-        </p>
-      )}
-      {activeAutoField === field &&
-        (autocompleteResults.length > 0 || (canSearchServer && serverSearchQuery.length > 0)) && (
-        <AutocompleteDropdown
-          ref={dropdownRef}
-          id={`autocomplete-${field}`}
-          results={autocompleteResults}
-          selectedIndex={highlightIndex}
-          onSelect={(suggestion) => onInsertAutocomplete(suggestion, field)}
-          onSearchServer={canSearchServer && serverSearchQuery.length > 0 ? onServerSearch : undefined}
-          isSearchingServer={isSearchingServer}
-        />
-      )}
-      <ContextMenu
-        isOpen={contextMenu.isOpen}
-        position={contextMenu.position}
-        onClose={closeContextMenu}
-        ref={menuRef}
-        label={contextMenu.data ? recipientDisplayName(contextMenu.data.recipient) : undefined}
-      >
-        {contextMenu.data && (
-          <>
-            <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground break-all max-w-[260px]">
-              {formatChipFull(contextMenu.data.recipient)}
-            </div>
-            <ContextMenuSeparator />
-            {!contextMenu.data.recipient.group && (
-              <ContextMenuItem icon={Pencil} label={t('recipient_edit_email')} onClick={handleEditEmail} />
-            )}
-            <ContextMenuItem icon={Pencil} label={t('recipient_edit_name')} onClick={handleEditName} />
-            <ContextMenuSeparator />
-            {/* Moving between fields without dragging (WCAG 2.5.7). */}
-            {(['to', 'cc', 'bcc'] as const).filter((target) => target !== field).map((target) => (
-              <ContextMenuItem
-                key={target}
-                icon={ArrowLeftRight}
-                testId={`recipient-move-${target}`}
-                label={t('recipient_move_to', { field: fieldNames[target] })}
-                onClick={() => {
-                  if (contextMenu.data) onMoveChip(contextMenu.data.recipient, field, target);
-                  closeContextMenu();
-                  setRovingChip(null);
-                  setTimeout(() => inputRef.current?.focus(), 0);
-                }}
-              />
-            ))}
-            <ContextMenuSeparator />
-            <ContextMenuItem icon={X} label={t('recipient_remove')} onClick={() => {
-              if (contextMenu.data) {
-                handleChipRemove(contextMenu.data.index, { stopPropagation: () => {} } as React.MouseEvent);
-              }
-              closeContextMenu();
-              setRovingChip(null);
-              setTimeout(() => inputRef.current?.focus(), 0);
-            }} destructive />
-          </>
-        )}
-      </ContextMenu>
-    </div>
   );
 }

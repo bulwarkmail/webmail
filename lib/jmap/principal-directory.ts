@@ -15,8 +15,7 @@ export const PRINCIPAL_DIRECTORY_TTL_MS = 5 * 60 * 1000;
 const listings = new WeakMap<IJMAPClient, { loadedAt: number; listing: Promise<PrincipalListing> }>();
 
 function fetchListing(client: IJMAPClient): Promise<PrincipalListing> {
-  if (client.listPrincipals) return client.listPrincipals();
-  return client.getPrincipals().then((principals) => ({ principals, status: "ok" as const }));
+  return client.listPrincipals();
 }
 
 /**

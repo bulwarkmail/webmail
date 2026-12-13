@@ -21,7 +21,8 @@ import { mailAccountKind, useConfirmedGroups, type MailAccountKind } from '@/lib
 import type { Email } from '@/lib/jmap/types';
 import type { EmailListBadge } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { usePolicyStore } from '@/stores/policy-store';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 

@@ -1,10 +1,10 @@
-import { sanitizeSignatureHtml } from "@/lib/email-sanitization";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { plainTextToComposerBody } from "@/lib/email-composer-utils";
 import {
   appendPlainTextSignature,
   plainTextBodyHasSignature,
   plainTextBodyWithoutSignature,
+  signatureHtmlSource,
 } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
@@ -37,22 +37,14 @@ export function buildEmbeddedSignatureHtml(
   options: { embed: boolean; separator: boolean }
 ): string {
   if (!options.embed) return '';
+  const source = signatureHtmlSource(identity);
+  if (!source) return '';
   const startMarker = wantsSignatureSeparator(options.separator, identity)
     ? `<p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`
     : `<p ${SIGNATURE_RANGE_MARKER}="start"></p>`;
   const endMarker = `<p ${SIGNATURE_RANGE_MARKER}="end"></p>`;
-  if (identity?.htmlSignature) {
-    return `${startMarker}${buildSignatureBlock(sanitizeSignatureHtml(identity.htmlSignature))}${endMarker}`;
-  }
-  if (identity?.textSignature) {
-    const escaped = identity.textSignature
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br>');
-    return `${startMarker}<p>${escaped}</p>${endMarker}`;
-  }
-  return '';
+  const content = source.kind === 'html' ? buildSignatureBlock(source.html) : `<p>${source.html}</p>`;
+  return `${startMarker}${content}${endMarker}`;
 }
 
 function isQuoteBoundary(node: Node | null): boolean {

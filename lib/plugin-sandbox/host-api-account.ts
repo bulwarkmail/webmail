@@ -11,7 +11,7 @@ import type { IJMAPClient } from '../jmap/client-interface';
 import type { InstalledPlugin } from '../plugin-types';
 import { useAccountStore } from '@/stores/account-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { resolveEmailBlobContext } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { directoryScopeFor, inDirectoryScope, principalAddress } from '@/lib/directory-scope';
 import { isValidMetadataKey, MetadataTooLargeError, metadataValueBytes } from '../jmap/bulwark-metadata';
 import { confirmGroups, mailAccountKind, type MailAccountKind } from './account-kind';

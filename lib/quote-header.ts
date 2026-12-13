@@ -1,14 +1,11 @@
 // Builds the default reply/forward quote header and runs it through the
 // emailHooks.onBuildQuoteHeader transform so plugins can replace it (e.g.
-// with an Outlook-style From/Sent/To/Cc/Subject block).
-//
-// This module is the single source of truth for the default header strings -
-// the composer keeps the same defaults inline as a fallback, but production
-// flow goes through here.
+// with an Outlook-style From/Sent/To/Cc/Subject block). The composer builds
+// the default here too when its host hands it no header.
 
 import { formatDateTime } from "@/lib/utils";
 import { emailHooks } from "@/lib/plugin-hooks";
-import { escapeHtml } from "@/lib/email-sanitization";
+import { escapeHtml } from "@/lib/html-escape";
 import type { QuoteHeader, QuoteHeaderContext } from "@/lib/plugin-types";
 
 // Localized label set the caller passes in. Labels live on the client where
@@ -52,7 +49,7 @@ export function forwardRecipientLines(
   return lines;
 }
 
-interface BuildArgs {
+interface DefaultHeaderArgs {
   mode: "reply" | "replyAll" | "forward";
   email: {
     from?: { email?: string; name?: string }[];
@@ -61,16 +58,16 @@ interface BuildArgs {
     subject?: string;
     receivedAt?: string;
   };
+  timeFormat: "12h" | "24h";
+  unknownLabel: string;
+  /** Localized labels; English when not given. */
+  labels?: QuoteHeaderLabels;
+}
+
+interface BuildArgs extends DefaultHeaderArgs {
   newTo: string[];
   newCc: string[];
   locale: string;
-  timeFormat: "12h" | "24h";
-  unknownLabel: string;
-  /**
-   * Localized labels. Optional for backward compatibility; falls back to
-   * English (matching the original hardcoded behaviour) when not supplied.
-   */
-  labels?: QuoteHeaderLabels;
 }
 
 const DEFAULT_LABELS: QuoteHeaderLabels = {
@@ -83,7 +80,8 @@ const DEFAULT_LABELS: QuoteHeaderLabels = {
   ccLabel: "Cc",
 };
 
-function defaultHeader(args: BuildArgs): QuoteHeader {
+/** The quote header a reply or forward starts with, before plugins have their say. */
+export function defaultQuoteHeader(args: DefaultHeaderArgs): QuoteHeader {
   const { mode, email, timeFormat, unknownLabel } = args;
   const labels = args.labels ?? DEFAULT_LABELS;
   const date = email.receivedAt
@@ -127,7 +125,7 @@ function defaultHeader(args: BuildArgs): QuoteHeader {
 }
 
 export async function buildQuoteHeader(args: BuildArgs): Promise<QuoteHeader> {
-  const def = defaultHeader(args);
+  const def = defaultQuoteHeader(args);
   const ctx: QuoteHeaderContext = {
     mode: args.mode,
     newTo: args.newTo,

@@ -4,6 +4,7 @@ import { useEffect, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
 import { Mail, Phone, Building, MapPin, StickyNote, Pencil, Users, UsersGroup, Copy, Globe, Cake, KeyRound, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
 import { Avatar } from "@/components/ui/avatar";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import type { ContactCard, AnniversaryDate } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail, getContactPhotoRef, useContactStore } from "@/stores/contact-store";
 import { findRelatedContact, looksLikeCardUid } from "@/lib/contact-related";
 import { ContactActivity } from "./contact-activity";
-import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { ContactContextMenu } from "./contact-context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -620,14 +620,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
 function CopyButton({ value, label, successMsg, failMsg, className }: { value: string; label: string; successMsg: string; failMsg: string; className?: string }) {
   return (
     <button
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          toast.success(successMsg);
-        } catch {
-          toast.error(failMsg);
-        }
-      }}
+      onClick={() => void copyWithToast(value, { copied: successMsg, failed: failMsg })}
       className={cn("p-1.5 rounded hover:bg-muted transition-colors touch-manipulation", className)}
       title={label}
       aria-label={label}

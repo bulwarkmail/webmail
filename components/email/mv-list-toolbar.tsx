@@ -23,7 +23,16 @@ import { usePhishingReport } from "@/hooks/use-phishing-report";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
-import { useEmailStore, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, removalFolder, canRemoveFromFolder, restoreBatchesForSelection , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
+import { useSettingsStore } from "@/stores/settings-store";
+import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { bulkDeleteIsPermanent } from "@/stores/email/deletes";
+import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
+import { restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
@@ -124,11 +133,11 @@ export function MvListToolbar({
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
   const tNotifications = useTranslations("notifications");
+  const tRoot = useTranslations();
+  const disableThreading = useSettingsStore((state) => state.disableThreading);
   const tSpam = useTranslations("email_viewer.spam");
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations("email_list.confirm_remove");
-  const tP3 = useTranslations("mail_p3_actions");
-  const tActions = useTranslations("reader_actions");
 
   const client = useAuthStore((s) => s.client);
   const {
@@ -260,23 +269,12 @@ export function MvListToolbar({
       if (!client) return;
       const target = { role: currentRole };
       const permanent = bulkDeleteIsPermanent(target);
-      if (shouldConfirmBulkDelete(target)) {
-        const confirmed = await confirmDialog({
-          // One wording for a delete for good (mail-p3-5).
-          title: permanent ? tP3("delete_forever_batch_title", { count: selectionCount }) : tBatch("delete_confirm_title"),
-          message: permanent
-            ? tP3("delete_forever_batch_message", { count: selectionCount })
-            : tBatch("delete_confirm_message", { count: selectionCount }),
-          confirmText: permanent ? tActions("delete_forever") : tBatch("delete"),
-          variant: "destructive",
-        });
-        if (!confirmed) return;
-      } else if (!(await confirmMailRemoval("delete", selectionCount, confirmDialog, tRemove))) {
-        return;
-      }
+      if (!(await confirmBatchDelete({ count: selectionCount, permanent, folder: target, confirm: confirmDialog, t: tRoot, tRemove }))) return;
+      // Counted as the list's bar counts: conversations when it shows them (mail-18).
+      const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), selectionCount, disableThreading);
       const restore = permanent ? null : restoreBatchesForSelection(client);
       await runBatchEmailAction(() => batchDelete(client, permanent), {
-        success: tNotifications("emails_deleted", { count: selectionCount }),
+        success: batchToastTitle(tRoot, permanent ? "delete" : "trash", rows, disableThreading),
         error: tNotifications("error_deleting"),
         undo: undoMoveAction(client, restore, undo),
       });

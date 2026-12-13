@@ -1,6 +1,7 @@
 "use client";
 
 import { freshLoginRequired } from "@/lib/app-lock/sign-out";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { Suspense, useState, useEffect, useRef, useCallback, useId, useMemo, useSyncExternalStore } from "react";
@@ -689,18 +690,11 @@ function LoginPageContent() {
     setSelectedSuggestionIndex(-1);
   }, [formData.username, savedUsernames, serverUrl]);
 
-  useEffect(() => {
-    if (!serverUrl) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (suggestionsRef.current && !suggestionsRef.current.contains(event.target as Node) &&
-          inputRef.current && !inputRef.current.contains(event.target as Node)) {
-        setShowSuggestions(false);
-      }
-    };
+  useOutsidePress(!!serverUrl, [suggestionsRef, inputRef], () => {
+    // Only while the list is drawn: a press with it gone changes nothing.
+    if (suggestionsRef.current && inputRef.current) setShowSuggestions(false);
+  });
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [serverUrl]);
 
   useEffect(() => {
     if (!serverOauthEnabled || !serverUrl) return;

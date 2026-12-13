@@ -16,6 +16,7 @@ import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { cn } from '@/lib/utils';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { nextRun, timeAgo } from './time-text';
 
 interface TelemetryStatus {
   consent: 'pending' | 'on' | 'off';
@@ -35,27 +36,6 @@ interface TelemetryStatus {
 }
 
 type ErrorsMode = 'on' | 'off' | 'instant';
-
-
-function timeAgo(iso: string | null): string {
-  if (!iso) return 'never';
-  const d = Date.now() - new Date(iso).getTime();
-  if (d < 0) return new Date(iso).toLocaleString();
-  const m = Math.floor(d / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h} hours ago`;
-  const days = Math.floor(h / 24);
-  return `${days} days ago`;
-}
-
-/** When the next heartbeat goes out; a time already past means it is due. */
-function nextRun(iso: string | null): string {
-  if (!iso) return '-';
-  const at = new Date(iso);
-  return at.getTime() <= Date.now() ? 'Due now' : at.toLocaleString();
-}
 
 export function TelemetryPage() {
   const nav = useAdminNavText();

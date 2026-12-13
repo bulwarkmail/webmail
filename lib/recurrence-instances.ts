@@ -23,7 +23,7 @@
 
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
-import { jmapErrorType } from '@/lib/jmap/jmap-error';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 import { RECURRENCE_OVERRIDE_IMMUTABLE_KEYS } from '@/lib/recurrence-overrides';
 

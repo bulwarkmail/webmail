@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string> = {
   'components/layout/mv-top-bar.tsx': "Mountain View's app launcher: a grid of apps, as Gmail has it",
   'components/email/email-viewer.tsx': "the phone's More sheet, which slides in and has sub-views",
   'components/email/rich-text-editor.tsx': "the editor toolbar's pickers (font, size, colour)",
+  'components/email/rich-text-toolbar.tsx': "the popover those pickers open in",
   'components/email/move-to-dialog.tsx': 'a folder list inside the Move dialog',
   'components/files/import-eml-dialog.tsx': 'a folder list inside the import dialog',
 };

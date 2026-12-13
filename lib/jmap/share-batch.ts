@@ -6,7 +6,8 @@
  * same `shareWith/<principalId>` patch.
  */
 
-import { batched } from './request-limits';
+import type { JmapMethodCall, JmapMethodResponse } from './core/protocol';
+import { batched } from './core/request-limits';
 import type { AnyRights, ShareKind } from './share-rights';
 
 /** One shareable item of the user's own account, with its grants. */
@@ -41,9 +42,6 @@ export interface ShareChangeResult {
   error?: string;
 }
 
-type MethodCall = [string, Record<string, unknown>, string];
-type MethodResponse = [string, Record<string, unknown>, string];
-
 export const SET_METHOD: Record<ShareKind, string> = {
   mailbox: 'Mailbox/set',
   calendar: 'Calendar/set',
@@ -52,7 +50,7 @@ export const SET_METHOD: Record<ShareKind, string> = {
 };
 
 export interface ShareSetCalls {
-  calls: MethodCall[];
+  calls: JmapMethodCall[];
   /** The changes each call carries, by call id. */
   changesByCall: Map<string, ShareChange[]>;
 }
@@ -74,7 +72,7 @@ export function buildShareSetCalls(
     else groups.set(key, [change]);
   }
 
-  const calls: MethodCall[] = [];
+  const calls: JmapMethodCall[] = [];
   const changesByCall = new Map<string, ShareChange[]>();
   for (const group of groups.values()) {
     const { kind, accountId } = group[0];
@@ -105,9 +103,9 @@ function describe(error: unknown): string | undefined {
 
 /** A result for every change of `calls`, from the responses to them. */
 export function readShareSetResults(
-  calls: MethodCall[],
+  calls: JmapMethodCall[],
   changesByCall: Map<string, ShareChange[]>,
-  responses: MethodResponse[] | undefined,
+  responses: JmapMethodResponse[] | undefined,
 ): ShareChangeResult[] {
   const results: ShareChangeResult[] = [];
   for (const [, , callId] of calls) {
@@ -135,7 +133,7 @@ export function readShareSetResults(
 }
 
 /** Every change of `calls` failed with one error (the request didn't go through). */
-export function failAll(calls: MethodCall[], changesByCall: Map<string, ShareChange[]>, error: unknown): ShareChangeResult[] {
+export function failAll(calls: JmapMethodCall[], changesByCall: Map<string, ShareChange[]>, error: unknown): ShareChangeResult[] {
   const message = error instanceof Error ? error.message : describe(error);
   return calls.flatMap(([, , callId]) => (changesByCall.get(callId) ?? []).map((change) => ({ change, ok: false, error: message })));
 }
@@ -149,7 +147,7 @@ function asShareWith(value: unknown): Record<string, AnyRights> {
  * (call ids `m`, `c`, `a`), and the types whose call failed.
  */
 export function parseShareTargets(
-  responses: MethodResponse[] | undefined,
+  responses: JmapMethodResponse[] | undefined,
   accounts: { mailbox?: string; calendar?: string; addressBook?: string },
 ): { targets: ShareTarget[]; failed: ShareKind[] } {
   const targets: ShareTarget[] = [];

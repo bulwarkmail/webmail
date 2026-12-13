@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -44,6 +44,10 @@ vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, release
 vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
 
 const { MailApp } = await import('../mail-app');
+
+// Advancing the read timer also starts the reader and preview preloads.
+// Let their imports finish before jsdom tears down the document.
+afterAll(() => vi.dynamicImportSettled());
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
 const mail = (id: string, threadId: string, seen: boolean, time: string): Email => ({
@@ -95,9 +99,11 @@ beforeEach(() => {
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
   } as never);
 });
-afterEach(() => {
+afterEach(async () => {
   useEmailStore.getState().collapseAllThreads();
   vi.useRealTimers();
+  // The mail page preloads the conversation and file preview when idle.
+  await vi.dynamicImportSettled();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

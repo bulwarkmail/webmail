@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, ArchiveMailboxNotFoundError } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { ArchiveMailboxNotFoundError } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // #578: archiving with no archive folder used to return silently, leaving the
 // user with a shortcut/button that did nothing. The store now creates the
@@ -52,7 +54,7 @@ describe('batchArchive without an archive mailbox (#578)', () => {
 
   beforeEach(() => {
     const archive = makeMailbox({ id: 'a-archive', name: 'Archive', role: 'archive' });
-    client = {
+    client = makeClientDouble({
       batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
       createMailbox: vi.fn().mockResolvedValue(archive),
       getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
@@ -62,7 +64,7 @@ describe('batchArchive without an archive mailbox (#578)', () => {
         makeMailbox({ id: 'a-trash', name: 'Trash', role: 'trash' }),
         archive,
       ]),
-    } as unknown as IJMAPClient;
+    }) as unknown as IJMAPClient;
 
     useAuthStore.setState({
       activeAccountId: 'account-a',
@@ -89,9 +91,10 @@ describe('batchArchive without an archive mailbox (#578)', () => {
   it('creates the archive folder and archives into it', async () => {
     await useEmailStore.getState().batchArchive(client);
 
-    expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, undefined, { role: 'archive' });
+    // In the login's own account, which the client names (getAccountId).
+    expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, 'me', { role: 'archive' });
     expect(client.batchArchiveEmails).toHaveBeenCalledWith(
-      [expect.objectContaining({ id: 'e1' })], 'a-archive', 'single', expect.any(Array), undefined,
+      [expect.objectContaining({ id: 'e1' })], 'a-archive', 'single', expect.any(Array), 'me',
     );
     expect(useEmailStore.getState().error).toBeNull();
     expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);

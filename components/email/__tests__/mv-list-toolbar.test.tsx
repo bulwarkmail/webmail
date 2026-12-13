@@ -1,3 +1,4 @@
+import { useToastStore } from '@/stores/toast-store';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -264,7 +265,7 @@ describe('MvListToolbar overflow menu', () => {
 });
 
 const { toast } = await import('@/stores/toast-store');
-const { ArchiveMailboxNotFoundError } = await import('@/stores/email-store');
+const { ArchiveMailboxNotFoundError } = await import('@/stores/email/archive');
 
 describe('MvListToolbar failure feedback', () => {
   beforeEach(() => {
@@ -344,7 +345,7 @@ describe('MvListToolbar delete prompt', () => {
     deleteSelection();
 
     await waitFor(() => expect(batchDelete).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('delete_confirm_title')).toBeNull();
+    expect(screen.queryByText('email_list.batch_actions.delete_confirm_title')).toBeNull();
   });
 
   it('asks first with the prompt on', async () => {
@@ -352,7 +353,7 @@ describe('MvListToolbar delete prompt', () => {
     select(mailbox('inbox', 'Inbox', 'inbox'));
     deleteSelection();
 
-    expect(await screen.findByText('delete_confirm_title')).toBeInTheDocument();
+    expect(await screen.findByText('email_list.batch_actions.delete_confirm_title')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 
@@ -365,8 +366,42 @@ describe('MvListToolbar delete prompt', () => {
     deleteSelection();
 
     // A selection: "Delete these emails permanently?", not the one-message title.
-    expect(await screen.findByText('delete_forever_batch_title')).toBeInTheDocument();
+    expect(await screen.findByText('mail_p3_actions.delete_forever_batch_title')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
+  });
+});
+
+// The toast after a delete says what the list's bar says: the conversations
+// it counted, moved to Trash, or deleted for good (mail-18, mail-p3-5).
+describe('MvListToolbar delete toast', () => {
+  const batchDelete = vi.fn().mockResolvedValue(true);
+
+  beforeEach(() => {
+    batchDelete.mockClear();
+    useAuthStore.setState({ client: {} as never } as never);
+    useToastStore.setState({ toasts: [] });
+  });
+
+  it.each([
+    ['moved to Trash', mailbox('inbox', 'Inbox', 'inbox'), 'mail_p2_list.conversations_to_trash'],
+    ['deleted for good in the bin', mailbox('trash', 'Trash', 'trash'), 'mail_p2_list.conversations_deleted'],
+  ])('counts the conversation of two ticked messages, %s', async (_what, folder, title) => {
+    useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk: false, confirmDelete: false, disableThreading: false } as never);
+    // a and b are one conversation.
+    useEmailStore.setState({
+      emails: [{ ...message('a'), threadId: 't1' }, { ...message('b'), threadId: 't1' }],
+      mailboxes: [folder],
+      selectedMailbox: folder.id,
+      selectedEmailKeys: new Set(['a', 'b']),
+      isUnifiedView: false,
+      unifiedRole: null,
+      batchDelete,
+    } as never);
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    fireEvent.click(screen.getByLabelText('delete'));
+    if (folder.role === 'trash') fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain(title));
   });
 });
 

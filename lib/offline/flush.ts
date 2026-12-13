@@ -28,7 +28,7 @@
 
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { JMAPClient } from '@/lib/jmap/client';
-import { isNetworkFailure } from '@/lib/jmap/offline-hooks';
+import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { useAuthStore } from '@/stores/auth-store';

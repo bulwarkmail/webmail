@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Pencil, Trash2, Star, Copy, CopyPlus, Search, Eye, LayoutTemplate } from '@/components/icons';
+import { Pencil, Trash2, Star, Copy, CopyPlus, Eye, LayoutTemplate } from '@/components/icons';
+import { SearchField } from '@/components/ui/search-field';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
-import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -218,16 +218,12 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
 
         {source && !formOpen && (
           <div className="flex flex-wrap items-center gap-3 mb-4">
-            <div className="flex-1 min-w-40 relative">
-              <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('search_placeholder')}
-                aria-label={t('search_placeholder')}
-                className="ps-9"
-              />
-            </div>
+            <SearchField
+              label={t('search_placeholder')}
+              wrapperClassName="flex-1 min-w-40 relative"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
             {editable && (
               <Button onClick={() => { setIsCreating(true); setError(null); }} size="sm">
                 {tSettings('add')}

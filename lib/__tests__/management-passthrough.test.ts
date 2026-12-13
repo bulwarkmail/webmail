@@ -8,10 +8,11 @@ vi.mock('@/lib/auth/active-account-slot', () => ({
 vi.mock('@/lib/lite', () => ({ IS_LITE: false }));
 
 import { apiFetch } from '@/lib/browser-navigation';
-import { stalwartJmap, type JmapMethodCall } from '@/lib/stalwart/jmap-passthrough';
+import { stalwartJmap } from '@/lib/stalwart/jmap-passthrough';
+import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 
 const fetchMock = vi.mocked(apiFetch);
-const calls: JmapMethodCall[] = [['x:AccountPassword/get', { accountId: 'own', ids: ['singleton'] }, '0']];
+const calls: JmapInvocation[] = [['x:AccountPassword/get', { accountId: 'own', ids: ['singleton'] }, '0']];
 
 describe('management passthrough namespace isolation', () => {
   beforeEach(() => {

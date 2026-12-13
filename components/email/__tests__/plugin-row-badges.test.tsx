@@ -21,7 +21,7 @@ vi.mock('@/stores/auth-store', () => {
   return {
     useAuthStore: Object.assign(
       (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
-      { getState: () => state },
+      { subscribe: () => () => {}, getState: () => state },
     ),
   };
 });

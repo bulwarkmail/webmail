@@ -389,6 +389,7 @@ describe('prepare / postbuild / verify against a fake checkout', () => {
       expect(plan).toContain('app/(main)/admin');
       // A static export can't list every message id; Lite doesn't offer pop-outs.
       expect(LITE_REMOVED_PATHS).toContain('app/(main)/[locale]/popout');
+      expect(LITE_REMOVED_PATHS).toEqual(expect.arrayContaining(['app/(main)/book', 'app/(main)/poll']));
       expect(plan).not.toContain('app/(main)/[locale]/mail/[[...segments]]/page.tsx');
       expect(plan).not.toContain('scripts/lite/smoke/lite.spec.ts');
     } finally {

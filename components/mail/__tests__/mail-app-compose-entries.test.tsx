@@ -1,0 +1,432 @@
+import React, { Suspense, lazy } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Email, Mailbox, ThreadGroup } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { usePluginStore } from '@/stores/plugin-store';
+import { useThemeStore } from '@/stores/theme-store';
+import { useUIStore } from '@/stores/ui-store';
+import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { requestInternalMailto } from '@/lib/protocol-handlers/mailto';
+
+// Every way the mail page opens its composer: which mode it opens in, with
+// which draft and text, where it sits, and which pane a phone shows then.
+
+const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false } }));
+const seen = vi.hoisted(() => ({
+  composer: null as Record<string, unknown> | null,
+  viewer: null as Record<string, unknown> | null,
+  list: null as Record<string, unknown> | null,
+  conversation: null as Record<string, unknown> | null,
+}));
+
+vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
+  const Component = lazy(async () => ({ default: await load() }));
+  return function Dynamic(props: Record<string, unknown>) {
+    return <Suspense fallback={null}><Component {...props} /></Suspense>;
+  };
+} }));
+vi.mock('@/components/email/email-composer', () => ({
+  EmailComposer: (props: Record<string, unknown>) => {
+    seen.composer = props;
+    return <div data-testid="composer" data-mode={String(props.mode)} data-docked={String(!!props.docked)} />;
+  },
+}));
+vi.mock('@/components/email/email-viewer', () => ({
+  EmailViewer: (props: Record<string, unknown>) => {
+    seen.viewer = props;
+    return <div data-testid="reader">{(props.email as Email | null)?.id ?? 'empty'}</div>;
+  },
+}));
+vi.mock('@/components/email/thread-conversation-view', () => ({
+  ThreadConversationView: (props: Record<string, unknown>) => {
+    seen.conversation = props;
+    return <div data-testid="conversation" />;
+  },
+}));
+vi.mock('@/components/email/email-list', () => ({
+  EmailList: (props: Record<string, unknown>) => {
+    seen.list = props;
+    return <div>message list</div>;
+  },
+}));
+vi.mock('@/components/layout/sidebar', () => ({
+  Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>stub compose</button>,
+}));
+vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
+vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: () => null }));
+vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
+vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
+vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
+vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
+vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
+vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
+vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
+vi.mock('@/hooks/use-media-query', () => ({
+  useDeviceDetection: () => ({ ...device.current, isTablet: false, isDesktop: !device.current.isMobile }),
+  useMediaQuery: () => false,
+  useIsDesktop: () => !device.current.isMobile,
+  atLeast: (px: number) => `(min-width: ${px}px)`,
+  PHONE_BELOW: 768,
+}));
+vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
+
+const { MailApp } = await import('../mail-app');
+
+const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 2, unreadEmails: 0 } as Mailbox;
+const message = (id: string, minute: number): Email => ({
+  id, threadId: `t-${id}`, blobId: `blob-${id}`, subject: `Subject ${id}`, size: 100,
+  receivedAt: new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString(),
+  from: [{ name: 'Ann', email: 'ann@example.org' }], to: [{ name: 'Me', email: 'me@example.org' }],
+  cc: [{ name: 'Bo', email: 'bo@example.org' }],
+  keywords: { $seen: true }, mailboxIds: { inbox: true }, bodyValues: {},
+} as unknown as Email);
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  clearAllHooks();
+  device.current = { isMobile: false, isCompact: false };
+  seen.composer = null;
+  seen.viewer = null;
+  seen.list = null;
+  seen.conversation = null;
+  const client = {
+    getAccountId: () => 'acc', getUsername: () => 'me@example.org',
+    getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
+    getThreadEmails: vi.fn(async () => [message('m1', 30)]),
+    getEmail: vi.fn(async (id: string) => message(id, 30)),
+  };
+  useAuthStore.setState({
+    isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login', identities: [],
+    getClientForAccount: () => client as never,
+    getAllConnectedClients: () => new Map([['login', client]]) as never,
+  });
+  useSettingsStore.setState({
+    enableUnifiedMailbox: false, interfaceLayout: 'default', mailLayout: 'split', sendDelaySeconds: 0,
+    replyUnderMessage: true, disableThreading: true, proInterface: false,
+  } as never);
+  useUIStore.setState({ activeView: 'list', sidebarOpen: false });
+  const emails = [message('m1', 30), message('m2', 20)];
+  useEmailStore.setState({
+    emails, selectedEmail: emails[0], selectedMailbox: inbox.id, mailboxes: [inbox],
+    viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
+    isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
+    searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', selectedKeyword: null,
+    selectedEmailKeys: new Set(),
+    fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
+    fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
+    refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
+    fetchEmailContent: vi.fn().mockResolvedValue(undefined),
+  } as never);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const composer = () => screen.findByTestId('composer', {}, { timeout: 5000 });
+const viewer = async () => {
+  await screen.findByTestId('reader', {}, { timeout: 5000 });
+  return seen.viewer!;
+};
+type ReplyTo = { subject?: string; attachments?: unknown[] } | undefined;
+
+describe.each([
+  ['a computer', false],
+  ['a phone', true],
+])('opening the composer on %s', (_width, isMobile) => {
+  beforeEach(() => {
+    device.current = { isMobile, isCompact: false };
+    if (isMobile) useEmailStore.setState({ selectedEmail: null } as never);
+  });
+  const shownPane = () => useUIStore.getState().activeView;
+  const openReader = async () => {
+    if (isMobile) {
+      const m1 = useEmailStore.getState().emails[0];
+      act(() => { useEmailStore.setState({ selectedEmail: m1 } as never); useUIStore.setState({ activeView: 'viewer' }); });
+    }
+    return viewer();
+  };
+
+  it('opens a new message from Compose', async () => {
+    render(<MailApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+    const node = await composer();
+    expect(node.dataset.mode).toBe('compose');
+    expect(seen.composer?.initialData).toBeNull();
+    expect(seen.composer?.initialDraftText).toBe('');
+    expect(node.dataset.docked).toBe('false');
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+
+  it('opens a reply to the open message', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    await act(async () => { await (props.onReply as (text?: string) => Promise<void>)(); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('reply');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m1');
+    expect(seen.composer?.initialData).toBeNull();
+    expect(seen.composer?.initialDraftText).toBe('');
+    expect(seen.composer?.sourceEmailId).toBe('m1');
+    // On a computer a reply docks under the message it answers.
+    expect(node.dataset.docked).toBe(String(!isMobile));
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+
+  it('opens a reply with the text it was given', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    await act(async () => { await (props.onReply as (text?: string) => Promise<void>)('Thanks!'); });
+    await composer();
+    expect(seen.composer?.initialDraftText).toBe('Thanks!');
+  });
+
+  it('opens a reply to all', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    await act(async () => { await (props.onReplyAll as () => Promise<void>)(); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('replyAll');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m1');
+    expect(seen.composer?.initialDraftText).toBe('');
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+
+  it('opens a forward', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    await act(async () => { await (props.onForward as () => Promise<void>)(); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('forward');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m1');
+    expect(seen.composer?.initialData).toBeNull();
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+
+  it('opens a forward with the message attached', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    const m1 = useEmailStore.getState().emails[0];
+    await act(async () => { await (props.onForwardAsAttachment as (e: Email) => Promise<void>)(m1); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('forward');
+    const draft = seen.composer?.initialData as { mode: string; subject: string; body: string; replyTo: ReplyTo };
+    expect(draft.mode).toBe('forward');
+    expect(draft.subject).toContain('Subject m1');
+    expect(draft.body).toBe('');
+    expect(draft.replyTo?.attachments).toHaveLength(1);
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+
+  it('opens a draft for a mailto: link', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    act(() => { requestInternalMailto('mailto:bob@example.org?subject=Hi'); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('compose');
+    expect(seen.composer?.initialData).toEqual(expect.objectContaining({ to: 'bob@example.org', subject: 'Hi' }));
+    expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
+  });
+});
+
+describe("a list row's Reply, Reply all and Forward", () => {
+  it.each([
+    ['onReply', 'reply'],
+    ['onReplyAll', 'replyAll'],
+    ['onForward', 'forward'],
+  ])('%s answers that row, not the message open beside it', async (handler, mode) => {
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { (seen.list![handler] as (e: Email) => void)(m2); });
+    const node = await composer();
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'));
+    expect(node.dataset.mode).toBe(mode);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m2');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m2');
+  });
+});
+
+describe("a row's Reply where the row's message has a reply draft", () => {
+  it.each([
+    ['onReply'],
+    ['onReplyAll'],
+  ])('%s opens that draft, as Reply on the open message does', async (handler) => {
+    // m2 answered by the saved draft d2, while m1 is open in the reader.
+    const m2 = { ...message('m2', 20), messageId: '<m2@example.org>' } as Email;
+    const d2 = {
+      ...message('d2', 25), threadId: 't-m2', subject: 'Re: Subject m2', inReplyTo: ['<m2@example.org>'],
+      keywords: { $draft: true, $seen: true }, mailboxIds: { drafts: true },
+    } as unknown as Email;
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.getThread = vi.fn(async (threadId: string) => (threadId === 't-m2' ? { id: threadId, emailIds: ['m2', 'd2'] } : null));
+    client.getSomeEmails = vi.fn(async () => [m2, d2]);
+    useEmailStore.setState({ emails: [message('m1', 30), m2] } as never);
+    render(<MailApp />);
+    await viewer();
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await composer();
+    await waitFor(() => expect((seen.composer?.initialData as { draftId?: string } | null)?.draftId).toBe('d2'));
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m2');
+  });
+});
+
+describe('a plugin that enriches the message replied to', () => {
+  it('hands the enriched message on to the next plugins, from the reader as from a conversation', async () => {
+    emailHooks.onBeforeComposeOpenToReply.register('test', (email: Email) => ({ ...email, subject: 'Enriched subject' }));
+    const before = vi.fn(() => undefined);
+    emailHooks.onBeforeCompose.register('test', before);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    expect(before).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining('Enriched subject') }));
+    expect(useEmailStore.getState().selectedEmail?.subject).toBe('Enriched subject');
+  });
+});
+
+describe('a plugin that stops a reply', () => {
+  it.each([
+    ['onReply', 'onBeforeReply'],
+    ['onReplyAll', 'onBeforeReplyAll'],
+    ['onForward', 'onBeforeForward'],
+  ] as const)("leaves the open message open after a row's %s", async (handler, hook) => {
+    emailHooks[hook].register('test', () => false);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByTestId('composer')).not.toBeInTheDocument();
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+  });
+});
+
+describe('a composer opened after a reply with text was sent', () => {
+  beforeEach(() => {
+    useEmailStore.setState({
+      sendEmail: vi.fn().mockResolvedValue({ emailId: 'sent-1' }),
+      refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined),
+      markEmailKeyword: vi.fn().mockResolvedValue(undefined),
+    } as never);
+  });
+
+  const sendReplyWithText = async () => {
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as (text?: string) => Promise<void>)('Thanks!'); });
+    await composer();
+    expect(seen.composer?.initialDraftText).toBe('Thanks!');
+    await act(async () => {
+      await (seen.composer!.onSend as (data: Record<string, unknown>) => Promise<unknown>)({
+        to: ['ann@example.org'], cc: [], bcc: [], subject: 'Re: Subject m1', body: 'Thanks!',
+      });
+    });
+    await waitFor(() => expect(screen.queryByTestId('composer')).not.toBeInTheDocument());
+  };
+
+  it('starts a new message empty', async () => {
+    await sendReplyWithText();
+    fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+    await composer();
+    expect(seen.composer?.mode).toBe('compose');
+    expect(seen.composer?.initialDraftText).toBe('');
+  });
+
+  it('starts a forward empty', async () => {
+    await sendReplyWithText();
+    await act(async () => { await (seen.viewer!.onForward as () => Promise<void>)(); });
+    await composer();
+    expect(seen.composer?.mode).toBe('forward');
+    expect(seen.composer?.initialDraftText).toBe('');
+  });
+});
+
+describe('the phone conversation', () => {
+  beforeEach(() => {
+    device.current = { isMobile: true, isCompact: false };
+    useEmailStore.setState({ selectedEmail: null } as never);
+  });
+
+  const openConversation = async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    const m1 = useEmailStore.getState().emails[0];
+    const thread = { threadId: m1.threadId, threadKey: m1.threadId, emails: [m1], latestEmail: m1, emailCount: 1 } as unknown as ThreadGroup;
+    await act(async () => { await (seen.list!.onOpenConversation as (t: ThreadGroup) => Promise<void>)(thread); });
+    await screen.findByTestId('conversation', {}, { timeout: 5000 });
+    expect(useUIStore.getState().activeView).toBe('viewer');
+    return m1;
+  };
+
+  it.each([
+    ['onReply', 'reply'],
+    ['onReplyAll', 'replyAll'],
+    ['onForward', 'forward'],
+  ])('%s opens the composer as %s for that message', async (handler, mode) => {
+    const m1 = await openConversation();
+    await act(async () => { await (seen.conversation![handler] as (e: Email) => Promise<void>)(m1); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe(mode);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m1');
+    expect(useUIStore.getState().activeView).toBe('viewer');
+  });
+
+  it.each([
+    ['onReply', 'onBeforeReply', 'reply'],
+    ['onReplyAll', 'onBeforeReplyAll', 'reply-all'],
+    ['onForward', 'onBeforeForward', 'forward'],
+  ] as const)('%s asks plugins first, as the reader does, and opens nothing when one says no', async (handler, hook, mode) => {
+    const veto = vi.fn(() => false);
+    emailHooks[hook].register('test', veto);
+    const m1 = await openConversation();
+    await act(async () => { await (seen.conversation![handler] as (e: Email) => Promise<void>)(m1); });
+    expect(veto).toHaveBeenCalledWith(expect.objectContaining({ originalEmailId: 'm1', mode }));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByTestId('composer')).not.toBeInTheDocument();
+    // As before the press: nothing open behind the conversation, which stays on screen.
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+    expect(screen.getByTestId('conversation')).toBeInTheDocument();
+    expect(useUIStore.getState().activeView).toBe('viewer');
+  });
+
+  it('goes back to the list from the conversation', async () => {
+    await openConversation();
+    act(() => { (seen.conversation!.onBack as () => void)(); });
+    await waitFor(() => expect(screen.queryByTestId('conversation')).not.toBeInTheDocument());
+    expect(useUIStore.getState().activeView).toBe('list');
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+  });
+});
+
+describe('closing the composer', () => {
+  it('goes back to the list on a phone, and stays on a computer', async () => {
+    for (const isMobile of [false, true]) {
+      device.current = { isMobile, isCompact: false };
+      useUIStore.setState({ activeView: 'list' });
+      const { unmount } = render(<MailApp />);
+      fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+      await composer();
+      expect(useUIStore.getState().activeView).toBe(isMobile ? 'viewer' : 'list');
+      act(() => { (seen.composer!.onClose as () => void)(); });
+      await waitFor(() => expect(screen.queryByTestId('composer')).not.toBeInTheDocument());
+      expect(useUIStore.getState().activeView).toBe('list');
+      unmount();
+    }
+  });
+});

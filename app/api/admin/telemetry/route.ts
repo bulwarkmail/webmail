@@ -16,6 +16,7 @@ import {
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { errorsForDay, errorsForPayload } from '@/lib/telemetry/payload';
 import { readErrors, utcDay } from '@/lib/error-reporting/aggregate';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * GET /api/admin/telemetry
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     if ('error' in auth) return auth.error;
     const ip = getClientIP(request);
 
-    const body = (await request.json().catch(() => null)) as
+    const body = (await readJsonBody(request)) as
       | { action?: string; consent?: string; endpoint?: string }
       | null;
     if (!body || typeof body.action !== 'string') {

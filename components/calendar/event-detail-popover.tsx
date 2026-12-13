@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } fr
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
@@ -302,22 +304,11 @@ export function EventDetailPopover({
     // No Google Maps link while third-party traffic is off (#903).
     return noThirdParty ? null : mapsUrl(action.query);
   }, [locationName, meeting, noThirdParty]);
-  const [locationCopied, setLocationCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-  }, []);
+  const { copied: locationCopied, copy: copyText } = useCopyToClipboard(1500);
+  // A refused copy (insecure context or permission) changes nothing here.
   const copyLocation = useCallback(async () => {
-    if (!locationName) return;
-    try {
-      await navigator.clipboard.writeText(locationName);
-      setLocationCopied(true);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setLocationCopied(false), 1500);
-    } catch {
-      // clipboard refused (insecure context or permission) - nothing to do
-    }
-  }, [locationName]);
+    if (locationName) await copyText(locationName);
+  }, [locationName, copyText]);
 
   const participants = useMemo(
     () => getParticipantList(event, { resolveName: resolveContactName }),
@@ -430,25 +421,13 @@ export function EventDetailPopover({
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose, onEdit, noteExpanded, canEditBody]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
-      if (el?.closest?.('[role="menu"]')) return;
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
+  useOutsidePress(true, [popoverRef], (e) => {
+    const target = e.target as Element | null;
+    const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
+    if (el?.closest?.('[role="menu"]')) return;
+    onClose();
+  }, { defer: true });
 
-    const timer = setTimeout(() => {
-      document.addEventListener("mousedown", handleClickOutside);
-    }, 0);
-
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [onClose]);
 
   const handleSaveNote = useCallback(async () => {
     const trimmed = noteText.trim();

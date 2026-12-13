@@ -14,9 +14,9 @@
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { MessagePriority } from '@/lib/message-priority';
-import type { EmailRestorePoint } from '@/stores/email-store';
+import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
-import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer } from './sealed';
+import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
@@ -43,7 +43,7 @@ export interface PopoutSentNotice {
   queued?: boolean;
   filingError?: boolean;
   rejectedRecipients?: string;
-  /** stores/email-store.ts PendingUndoSend. */
+  /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
     submissionId: string;
     emailId?: string;
@@ -65,7 +65,7 @@ export interface PopoutSentNotice {
  */
 export interface PopoutMovedNotice {
   kind: 'archive' | 'delete' | 'move';
-  /** Where the messages were (stores/email-store.ts EmailRestoreBatch), by login instead of client. */
+  /** Where the messages were (stores/email/types.ts EmailRestoreBatch), by login instead of client. */
   batches: Array<{ login: string | null; accountId?: string; points: EmailRestorePoint[] }>;
 }
 
@@ -99,7 +99,7 @@ export interface RescuedDraft {
 }
 
 export type PopoutMessage =
-  | { type: 'session-request'; requestId: string; publicKey: JsonWebKey; accountId?: string; rejectedFingerprint?: string }
+  | { type: 'session-request'; requestId: string; publicKey: SessionRequestKey; accountId?: string; rejectedFingerprint?: string }
   | { type: 'session-answer'; requestId: string; sealed: SealedAnswer }
   | { type: 'handoff-request'; handoffId: string }
   | { type: 'handoff-answer'; handoffId: string; payload: ComposePopoutPayload | null }

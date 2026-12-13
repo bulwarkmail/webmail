@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { gzipSync } from "node:zlib";
 
 /**
  * Counts what each hot-path action costs: React commits (render passes),
@@ -148,5 +149,63 @@ test("hot paths stay within their render and request budget", async ({ page }, t
     expect(cost.commits, `${action}: render passes (commits)`).toBeLessThanOrEqual(allowed.commits);
     expect(cost.requests, `${action}: JMAP requests`).toBeLessThanOrEqual(allowed.requests);
     expect(cost.renders, `${action}: component renders`).toBeLessThanOrEqual(Math.ceil(allowed.renders * RENDER_SLACK));
+  }
+});
+
+/**
+ * Post-quantum code (lib/pqc and @noble/post-quantum) loads on demand: when
+ * app lock seals or opens, and when a pop-out asks another window for
+ * credentials. None of it may sit in a chunk the mail UI loads at boot. The
+ * markers are strings each module needs at run time, so minifying keeps them.
+ */
+const PQC_MARKERS = [
+  // lib/pqc/xwing.ts: the WebCrypto name of X-Wing.
+  "MLKEM768-X25519",
+  // lib/pqc/signature.ts: RFC 10073's prefix.
+  "CompositeAlgorithmSignatures2025",
+  // @noble/post-quantum's hybrid KEMs (X-Wing) and ML-DSA. Error texts, which differ between its
+  // versions: the check below fails when a version drops one, rather than passing on nothing.
+  "combineKEMS requires at least one KEM",
+  "Wrong GAMMA1",
+];
+
+function chunkFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return chunkFiles(path);
+    return entry.name.endsWith(".js") ? [path] : [];
+  });
+}
+
+test("no post-quantum code in the chunks the mail UI loads at boot", async ({ page }) => {
+  const scripts = new Map<string, Promise<string>>();
+  page.on("response", (response) => {
+    const url = response.url();
+    if (response.request().resourceType() === "script" && url.includes("/_next/static/")) scripts.set(url, response.text().catch(() => ""));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^sign in$/i }).first().click();
+  await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
+  await page.waitForTimeout(2000);
+
+  const loaded = await Promise.all([...scripts].map(async ([url, body]) => ({ url, body: await body })));
+  expect(loaded.length, "scripts seen at boot").toBeGreaterThan(5);
+  const offending = loaded.flatMap(({ url, body }) => PQC_MARKERS.filter((marker) => body.includes(marker)).map((marker) => `${new URL(url).pathname}: ${marker}`));
+  expect(offending, "post-quantum code in a boot chunk").toEqual([]);
+
+  // The markers are real: this build has them, in chunks the boot left alone.
+  const chunks = join(process.cwd(), ".next", "static", "chunks");
+  if (process.env.PERF_GUARD_BASE_URL || !existsSync(chunks)) return;
+  const bootPaths = new Set(loaded.map(({ url }) => decodeURIComponent(new URL(url).pathname)));
+  const lazy = chunkFiles(chunks)
+    .map((file) => ({ file, body: readFileSync(file, "utf8") }))
+    .filter(({ body }) => PQC_MARKERS.some((marker) => body.includes(marker)));
+  for (const marker of ["MLKEM768-X25519", "combineKEMS requires at least one KEM"]) {
+    expect(lazy.some(({ body }) => body.includes(marker)), `no chunk has "${marker}": update PQC_MARKERS`).toBe(true);
+  }
+  for (const { file, body } of lazy) {
+    const path = "/_next/static/chunks/" + relative(chunks, file).split(sep).join("/");
+    expect(bootPaths.has(path), `${path} loaded at boot`).toBe(false);
+    console.log(`post-quantum chunk ${path}: ${body.length} bytes, ${gzipSync(body, { level: 9 }).length} gzip, ${PQC_MARKERS.filter((marker) => body.includes(marker)).join(", ")}`);
   }
 });
