@@ -197,8 +197,10 @@ export class RecipientsRejectedError extends Error {
  * message left, and it may still have. The draft is kept.
  */
 export class SendUnconfirmedError extends Error {
-  constructor() {
-    super('Send confirmation was not received. Check Sent before sending again. Your draft has been kept.');
+  constructor(readonly keepsCopy = true) {
+    super(keepsCopy
+      ? 'Send confirmation was not received. Check Sent before sending again. Your draft has been kept.'
+      : 'Send confirmation was not received.');
     this.name = 'SendUnconfirmedError';
   }
 }

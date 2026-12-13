@@ -61,6 +61,15 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
   }
   const sentHead = async (blob: Blob) => (await blob.text()).split('\r\n\r\n')[0].split('\r\n');
 
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('keeps an uncertain %s outcome after the plugin throws', async method => {
+    const { SendUnconfirmedError } = await import('../jmap/email-submission');
+    const keepsCopy = method === 'jmap.sendRaw';
+    (keepsCopy ? sendRawEmail : submitRawEmail).mockRejectedValueOnce(new SendUnconfirmedError());
+    const token = beginComposeTakeover('id-a', OPTIONS);
+    await duringTakeover(method);
+    expect(() => endComposeTakeover(token)).toThrow(expect.objectContaining({ name: 'SendUnconfirmedError', keepsCopy }));
+  });
+
   it('adds them to sendRaw', async () => {
     const token = beginComposeTakeover('id-a', OPTIONS);
     await duringTakeover('jmap.sendRaw');

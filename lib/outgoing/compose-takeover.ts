@@ -15,6 +15,7 @@
  * (lib/outgoing/takeover-headers.ts).
  */
 
+import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import { generateUUID } from '@/lib/utils';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { pluginRunsTakeOver } from '@/lib/plugin-hooks';
@@ -38,6 +39,7 @@ export interface TakeoverSendOptions {
 }
 
 interface Takeover {
+  uncertain?: SendUnconfirmedError;
   identityId: string;
   options: TakeoverSendOptions;
 }
@@ -54,7 +56,25 @@ export function beginComposeTakeover(identityId: string, options: TakeoverSendOp
 }
 
 export function endComposeTakeover(token: string): void {
+  const uncertain = open.get(token)?.uncertain;
   open.delete(token);
+  // A string-only plugin exception can no longer identify this outcome.
+  // Stop before either the success path or a fallback plaintext send.
+  if (uncertain) throw uncertain;
+}
+
+/** Capture the open sends before handing control to the network. A plugin
+ * cannot distinguish concurrent takeovers for the same identity. */
+export function rawSendError(pluginId: string, identityId: string, keepsCopy: boolean) {
+  const id = rawId(identityId);
+  const candidates = pluginRunsTakeOver(pluginId)
+    ? [...open.values()].filter(item => item.identityId === id) : [];
+  return (error: unknown): never => {
+    if (!(error instanceof SendUnconfirmedError)) throw error;
+    const uncertain = new SendUnconfirmedError(keepsCopy);
+    for (const takeover of candidates) takeover.uncertain = uncertain;
+    throw uncertain;
+  };
 }
 
 /** A raw send from `pluginId` for `identityId` completes an open composer send. */

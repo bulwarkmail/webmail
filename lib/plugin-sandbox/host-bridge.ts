@@ -544,7 +544,11 @@ export class SandboxInstance {
             const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe });
             this.send({ type: 'api-response', id, ok: true, result });
           } catch (err) {
-            this.send({ type: 'api-response', id, ok: false, error: (err as Error).message ?? String(err) });
+            // The sandbox recreates an Error from this string. Keep the
+            // outcome identifiable to a plugin that handles it itself.
+            const error = err instanceof Error && err.name === 'SendUnconfirmedError'
+              ? err.toString() : (err as Error).message ?? String(err);
+            this.send({ type: 'api-response', id, ok: false, error });
           }
         })();
         return;

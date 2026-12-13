@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type KeyboardEvent } from 'react';
+import { unconfirmedWithoutCopy } from '@/lib/outgoing/unconfirmed';
 import { useTranslations } from 'next-intl';
 import { Loader2, FishHook } from '@/components/icons';
 import { ModalShell } from '@/components/ui/modal-shell';
@@ -16,6 +17,7 @@ import { toast } from '@/stores/toast-store';
  */
 export function PhishingReportHost() {
   const t = useTranslations('phishing_report');
+  const tViewer = useTranslations('email_viewer');
   const pending = usePhishingReportStore((s) => s.pending);
   const busy = usePhishingReportStore((s) => s.busy);
   const id = useId();
@@ -45,6 +47,11 @@ export function PhishingReportHost() {
       } else {
         toast.success(t('done', { address, count: reported.length }), { action: undo });
       }
+    }
+    if (outcome.unconfirmed.length) {
+      toast.warning(unconfirmedWithoutCopy(tViewer('undo_send_failed')), {
+        message: outcome.unconfirmed.map(email => email.subject || t('no_subject')).join(', '),
+      });
     }
     if (failed.length > 0) {
       toast.error(t('failed', { count: failed.length }), {

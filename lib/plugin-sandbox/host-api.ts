@@ -4,7 +4,7 @@
 
 import type { AppInfoView, InstalledPlugin, Permission } from '../plugin-types';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
-import { completesComposeTakeover, composeTakeoverOptions } from '@/lib/outgoing/compose-takeover';
+import { completesComposeTakeover, composeTakeoverOptions, rawSendError } from '@/lib/outgoing/compose-takeover';
 import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover-headers';
 import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
 import { fetchConfig } from '@/hooks/use-config';
@@ -964,7 +964,7 @@ async function doJmapSendRaw(
     // Completing the composer's send: offline mode may keep it (#523). Its
     // delivery notifications and required TLS go to the server with it.
     { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
-  );
+  ).catch(rawSendError(pluginId, identityId, true));
   submitted?.();
   return result;
 }
@@ -1016,7 +1016,7 @@ async function doJmapSubmitRaw(
     opts?.envelopeRecipients,
     undefined,
     submission,
-  );
+  ).catch(rawSendError(pluginId, identityId, false));
   submitted?.();
   return result;
 }

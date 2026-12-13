@@ -3418,7 +3418,7 @@ export function EmailComposer({
         toast.error(tClassification('required_toast'));
         return;
       }
-      const { title, options } = composerSendErrorToast(err, { t, tOffline, tOfflineNotes });
+      const { title, options } = composerSendErrorToast(err, { t, tViewer, tOffline, tOfflineNotes });
       if (options) toast.error(title, options);
       else toast.error(title);
     } finally {
