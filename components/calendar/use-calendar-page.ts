@@ -22,8 +22,10 @@ export function useCalendarPage(props: CalendarAppProps) {
   const identity = useCalendarIdentity(shell, data);
   const editors = useCalendarEditors(shell, data);
   const pane = useCalendarPane();
-  const webcal = useCalendarWebcal(shell, data, editors);
+  // The redirect check runs first: it has to see a pending webcal link
+  // before the webcal hook takes it, or it leaves for mail.
   useCalendarAccess(shell, data, editors);
+  const webcal = useCalendarWebcal(shell, data, editors);
   const dateWindow = useCalendarWindow(data, mode, editors);
   const loading = useCalendarLoading(shell, data, mode, dateWindow);
   const navigation = useCalendarNavigation(shell, data, mode, editors, pane, dateWindow);
