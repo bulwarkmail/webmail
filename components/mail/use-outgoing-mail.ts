@@ -401,7 +401,7 @@ export function useOutgoingMail({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
 
-  const handleEmailSend = async (data: ComposerMessage & { composerId?: string; fileInMailboxId?: string }, composerState?: ComposerDraftData) => {
+  const handleEmailSend = async (data: ComposerMessage, composerState?: ComposerDraftData) => {
     // Nothing is sent: the composer keeps what only goes once the mail is out.
     if (!client) return false;
 

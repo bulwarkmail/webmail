@@ -83,7 +83,10 @@ import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
 import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
-import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
+import { prepareComposerDelivery } from "./prepare-composer-delivery";
+import { buildComposerBody, buildComposerMessage } from "./build-composer-message";
+import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
+import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { serializeEditorContent } from "@/components/email/quoted-html";
@@ -105,7 +108,7 @@ import {
 } from "@/components/email/compose-format";
 import { emailHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
 import { onUploadProgress } from "@/lib/upload-progress";
-import type { AlmostSavedDraft, OutgoingEmail, PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
+import type { AlmostSavedDraft, PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
@@ -152,21 +155,16 @@ import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
+import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
-import { classifyOutgoing, isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
-import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from "@/lib/outgoing/classification-raw";
+import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
-import { beginComposeTakeover, endComposeTakeover } from "@/lib/outgoing/compose-takeover";
-import { cleanOutgoingKeywords } from "@/lib/outgoing/outgoing-keywords";
-import { recipientsChanged, runPluginSendCheck, sendGuardMessageKey } from "@/lib/outgoing/plugin-send-check";
-import { externalRecipientsFor, inspectAttachments, sniffFile } from "@/lib/outgoing/send-check-payload";
+import { sniffFile } from "@/lib/outgoing/send-check-payload";
 import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
 import { ComposerMailTips } from "./composer-mailtips";
-import { checkProtection } from "@/lib/outgoing/data-protection";
 import { pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
@@ -353,49 +351,10 @@ interface EmailComposerProps {
    * no connection): a draft version that only goes once the message is out
    * stays then.
    */
-  onSend?: (data: {
-    to: string[];
-    cc: string[];
-    bcc: string[];
-    subject: string;
-    body: string;
-    htmlBody?: string;
-    draftId?: string;
-    /** Account `draftId` lives in, when not the own one (see ComposerDraftData). */
-    draftAccountId?: string;
-    fromEmail?: string;
-    fromName?: string;
-    identityId?: string;
-    envelopeMailFrom?: string;
-    /** Local account ID owning the selected identity. Set when the user
-     *  picked an identity from a non-active account in the Pro multi-
-     *  account dropdown; parents should send through that account's
-     *  client instead of the currently-active one. */
-    localAccountId?: string;
-    attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>;
-    inReplyTo?: string[];
-    references?: string[];
-    delayedUntil?: string;
-    requestReadReceipt?: boolean;
-    /** Ask for SMTP delivery status notifications (RFC 3461). */
-    requestDsn?: boolean;
-    /** Refuse delivery over an unencrypted hop (RFC 8689 REQUIRETLS). */
-    requireTls?: boolean;
-    /** Importance / X-Priority; absent for normal (#970). */
-    priority?: MessagePriority;
-    /** Extra headers plugins added in onTransformOutgoingEmail. */
-    headers?: Record<string, string>;
-    /** The classification label's headers (lib/outgoing/classification.ts), written after `headers`. */
-    labelHeaders?: Record<string, string>;
-    /** The id plugins know this composer by, for onAfterEmailSend. */
-    composerId?: string;
-    /** Keywords plugins set for the Sent copy (lib/outgoing/outgoing-keywords.ts). */
-    keywords?: string[];
-    /** "File in folder": file the message and the original it answers in this folder (an id from `fileTargets`). */
-    fileInMailboxId?: string;
-  },
-  /** The composer as it was at Send, to bring it back as it was after Undo send (mail-p2-8). */
-  state?: ComposerDraftData,
+  onSend?: (
+    data: ComposerMessage,
+    /** The composer as it was at Send, to bring it back as it was after Undo send (mail-p2-8). */
+    state?: ComposerDraftData,
   ) => void | false | Promise<void | false>;
   /**
    * onSend failed. A host that closes the composer as soon as onSend starts
@@ -3867,6 +3826,309 @@ export function EmailComposer({
     clearStateSnapshot();
   };
 
+  const waitForSendUploads = async () => {
+    const attempt = { cancelled: false };
+    sendUploadWaitRef.current = attempt;
+    isSendingRef.current = true;
+    setIsSending(true);
+    setIsWaitingForUploads(true);
+    const uploadResult = await waitForPendingUploads(
+      () => attachmentsRef.current,
+      () => attempt.cancelled
+    );
+    setIsWaitingForUploads(false);
+    isSendingRef.current = false;
+    setIsSending(false);
+    sendUploadWaitRef.current = null;
+    // Teardown or close may follow the helper's last poll but precede this
+    // continuation. Never submit the abandoned attempt in that gap.
+    if (attempt.cancelled || uploadResult === 'cancelled') return false;
+    if (uploadResult === 'failed') {
+      // An upload broke while we were waiting - the user may not be
+      // looking at the composer, so auto-sending would silently drop
+      // the failed attachment. Abort and let them decide.
+      toast.error(t('validation.attachment_upload_failed'));
+      return false;
+    }
+    return true;
+  };
+
+  const confirmDelivery = async (ccAddresses: Recipient[]) => {
+    // Checks other features register (lib/outgoing/send-pipeline.ts), such
+    // as the external-recipient confirm. They may ask the user, so a second
+    // click meanwhile does nothing.
+    if (preSendCheckingRef.current) return;
+    const outgoingContext: OutgoingContext = {
+      surface: 'composer',
+      to: toAddresses.map(r => r.email),
+      cc: ccAddresses.map(r => r.email),
+      // The identity's automatic Bcc (Identity.bcc) is the user's own setup,
+      // not a recipient they picked: checks see only the typed Bcc.
+      bcc: expandRecipients(withInput(bcc, bccInput)).map(r => r.email),
+      fromEmail: (fromOverrideEnabled && fromOverrideEmail.trim()) || currentIdentity?.email || undefined,
+      identityId: currentIdentity?.id,
+      mode,
+      plainText: plainTextMode,
+      forwardedSeparator: tQuote('forwarded_separator'),
+      sender: currentIdentity
+        ? { name: currentIdentity.name, email: currentIdentity.email, accountId: composingAccountId }
+        : undefined,
+    };
+    preSendCheckingRef.current = true;
+    let checksPassed = false;
+    try {
+      checksPassed = await runPreSendChecks(outgoingContext);
+    } finally {
+      preSendCheckingRef.current = false;
+    }
+    if (!checksPassed) return;
+
+    // The last question before it goes: "Send this message?" when the user
+    // (or the admin) turned that on. Asked after every other check, so a
+    // warning answered first doesn't ask it twice. Clicks meanwhile do nothing.
+    if (sendConfirmation) {
+      preSendCheckingRef.current = true;
+      let confirmed = false;
+      try {
+        confirmed = await confirmSend({
+          title: t('send_confirm.title'),
+          message: t('send_confirm.message', {
+            count: toAddresses.length + ccAddresses.length + expandRecipients(withInput(bcc, bccInput)).length,
+          }),
+          confirmText: t('send'),
+        });
+      } finally {
+        preSendCheckingRef.current = false;
+      }
+      if (!confirmed) return;
+    }
+
+    return outgoingContext;
+  };
+
+  const flushDraftBeforeSend = () => {
+    // Resolve the freshest draftId we can. A scheduled autosave is cancelled
+    // before anything is awaited and flushed behind the save in flight
+    // (saveDraft queues), so one wait covers both. Left armed, the timer
+    // could fire while the send waits and save beside it: the send then
+    // destroys a version that save already replaced, and the version it
+    // created stays in Drafts. On a slow server - seconds per save - this
+    // hit most sends typed up to the last moment.
+    // Read draftIdRef (not the React state) afterwards: the saves update it
+    // synchronously, before React re-renders.
+    let pendingSave = inflightSaveRef.current;
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+      pendingSave = saveDraft();
+    }
+    return pendingSave;
+  };
+
+  const prepareSendBlobs = async () => {
+    // Before any blobId is read: forwarded parts may still sit on the account
+    // that holds the original message.
+    try {
+      const inlineCids = plainTextMode ? undefined : bodyInlineCids(body);
+      const targetAccountId = attachmentsRef.current.some(att => att.sourceJmapAccountId)
+        || inlineImagesRef.current.some(entry => inlineCids?.has(entry.cid) && entry.sourceJmapAccountId)
+        ? (await composerClient?.resolveSendAccountId?.(sender.fromEmail)) ?? composerClient?.getAccountId?.()
+        : undefined;
+      await rehomeForeignBlobs(targetAccountId, inlineCids);
+      if (inlineCids?.size) await refreshStaleInlineUploads(inlineCids);
+    } catch (error) {
+      // Nothing was sent; the composer and its draft stay as they are.
+      debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
+      toast.error(t('validation.attachment_upload_failed'));
+      return false;
+    }
+
+    return true;
+  };
+
+  const trustReplyRecipients = (outgoing: Pick<ComposerMessage, 'to' | 'cc'>) => {
+    // Replying trusts the recipients, but not while the organisation
+    // blocks remote content: the list would take effect the moment the
+    // block is lifted, with senders nobody chose to trust.
+    if ((mode === 'reply' || mode === 'replyAll') && !remoteContentBlockedByOrg() && !remoteContentBlockedByOrg(composingAccountId)) {
+      for (const recipient of [...outgoing.to, ...outgoing.cc].filter(Boolean)) {
+        if (trustedSendersAddressBook && client) {
+          addToTrustedSendersBook(client, recipient).catch(err => {
+            debug.error('Failed to add trusted sender to address book:', err);
+          });
+        } else {
+          addTrustedSender(recipient);
+        }
+      }
+    }
+  };
+
+  type StandardDelivery = Extract<Awaited<ReturnType<typeof prepareComposerDelivery>>, { handled: false }>;
+  const submitToHost = async (
+    delivery: StandardDelivery,
+    finalDraftId: string | null,
+    sendDelayTime: () => string | undefined,
+    remember: (state: ComposerDraftData) => void,
+  ) => {
+    const { fromEmail, fromName, envelopeMailFrom } = sender;
+    const threadingHeaders = replyThreadingHeaders;
+    const { outgoing, outgoingKeywords, uploadedAttachments, sealedOutgoing, labelled } = delivery;
+
+    // Strip the cross-account namespace from the identity id before
+    // handing it to the parent - the JMAP server only knows the raw
+    // id. The owning local account travels alongside so the parent
+    // can route the send through the right client.
+    const rawIdentityId = outgoing.identityId || currentIdentity?.id;
+    const { localAccountId: identityLocalAccountId, rawId } = rawIdentityId
+      ? stripCrossAccountIdentityPrefix(rawIdentityId)
+      : { localAccountId: null, rawId: undefined };
+
+    // A draft saved through another login than the one sending (From was
+    // switched to another account's identity after the last save) is not
+    // handed to the send, which removes it on the sending server - where
+    // its id names another message, if any. It is removed through its
+    // own login once the message is out.
+    const draftLogin = draftLocalAccountIdRef.current;
+    const draftAccountAtSend = draftAccountIdRef.current;
+    const draftElsewhere = !!finalDraftId && !!draftLogin && draftLogin !== loginFor(identityLocalAccountId);
+
+    // The host closes the composer while onSend is still running. The
+    // unmount auto-save must not hand it this message back as an unsent
+    // draft ("Continue draft" flashed after every send). Reset below if
+    // the send fails and the composer stays open.
+    explicitCloseRef.current = true;
+    // Read when the close is reported: the host tears the composer down
+    // while onSend is still running. Reset below if the send fails.
+    sentRef.current = true;
+    const handedToHost = {
+      ...snapshotStateRef.current(),
+      // The save before the send may have moved the draft to a new id.
+      draftId: draftIdRef.current,
+      draftAccountId: draftAccountIdRef.current,
+      draftLocalAccountId: draftLocalAccountIdRef.current,
+    };
+    remember(handedToHost);
+    // A second check may have asked again: the Undo time starts now.
+    const effectiveDelayedUntil = sendDelayTime();
+    const outcome = await onSend?.(buildComposerMessage(outgoing, labelled, sealedOutgoing, {
+      draftId: finalDraftId && !draftElsewhere ? finalDraftId : undefined,
+      draftAccountId: finalDraftId && !draftElsewhere ? draftAccountAtSend : undefined,
+      fromEmail, fromName, identityId: rawId, envelopeMailFrom,
+      // Always the login the message is written from, even after switching login.
+      localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
+      attachments: uploadedAttachments,
+      inReplyTo: threadingHeaders?.inReplyTo,
+      references: threadingHeaders?.references,
+      requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
+      priority, delayedUntil: effectiveDelayedUntil, composerId: pluginComposerIdRef.current ?? undefined,
+      keywords: outgoingKeywords, fileInMailboxId: fileInMailboxId || undefined,
+    }), handedToHost);
+    if (outcome === false) {
+      // The host sent nothing (no connection, or the login of the From
+      // address has none) and said why. The message stays here as it
+      // was, recipients, text and draft included, and the composer open.
+      explicitCloseRef.current = false;
+      sentRef.current = false;
+      return false;
+    }
+    // Not when nothing went: no host.
+    if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend);
+
+    trustReplyRecipients(outgoing);
+    return true;
+  };
+
+  const sendCheckedMessage = async (
+    outgoingContext: OutgoingContext, ccAddresses: Recipient[], bccAddresses: Recipient[], delayedUntil?: string,
+  ) => {
+    // Past every "don't send" early return - mark the send in flight so a
+    // second click is a no-op until this resolves (reset in the finally below).
+    isSendingRef.current = true;
+    setIsSending(true);
+
+    let handedToHost: ComposerDraftData | null = null;
+    try {
+      const pendingSave = flushDraftBeforeSend();
+      if (pendingSave) {
+        try {
+          await pendingSave;
+        } catch (err) {
+          debug.error('Failed to save draft before send:', err);
+        }
+      }
+      const finalDraftId = draftIdRef.current;
+      if (!await prepareSendBlobs()) return;
+
+      const { inlineAttachments, ...bodies } = buildComposerBody({
+        body, plainTextMode, inlineImages: inlineImagesRef.current, imageAlt: imageAltText,
+        style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
+        signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+      });
+      // Organisation signatures are added only at send. The disclaimer runs
+      // on the final message after plugins have had their say.
+      const finalized = finalizeOutgoing(bodies, outgoingContext);
+      // Whether it waits is asked now; when it goes is worked out once
+      // every question below is answered.
+      const sendDelayTime = await decideSendDelay(delayedUntil);
+      // A file added while a check waits isn't sent with this message.
+      const delivery = await prepareComposerDelivery({
+        context: outgoingContext, subject, finalized, authoredText, sender,
+        recipients: {
+          to: toAddresses.map(r => formatRecipient(r.name, r.email)),
+          cc: ccAddresses.map(r => formatRecipient(r.name, r.email)),
+          bcc: bccAddresses.map(r => formatRecipient(r.name, r.email)),
+        },
+        client: composerClientRef.current,
+        attachments: attachmentsRef.current.filter(att => att.blobId && !att.uploading && !att.error),
+        inlineAttachments, threading: replyThreadingHeaders, tags: selectedTagIds,
+        identity: currentIdentity, accountId: composingAccountId, labelOriginal,
+        composerId: () => pluginComposerIdRef.current,
+        labelChoice: () => classificationRef.current.choice,
+        requestReadReceipt, sendDsn, requireTls, priority, sendDelayTime,
+        t, tSendGuards, tClassification,
+        confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
+      });
+      if (!delivery) return;
+      if (delivery.handled) {
+        sentRef.current = true;
+        if (finalDraftId) {
+          // Through the login the draft was saved with (see saveDraft) - not
+          // the active account, where the id doesn't resolve (#461).
+          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
+        }
+        if (delivery.delayedUntil) await onScheduledSendCreated?.();
+      } else if (!await submitToHost(delivery, finalDraftId, sendDelayTime, state => { handedToHost = state; })) {
+        return;
+      }
+
+      resetAfterSend();
+      // The host closes the composer from onSend or onScheduledSendCreated;
+      // a send the plugin made itself reaches neither (#1207). A window of
+      // its own closes only now: closing it stops whatever is still running,
+      // such as removing the draft's last version above.
+      if (ownWindowRef.current || (delivery.handled && !delivery.delayedUntil)) cleanClose();
+    } catch (err) {
+      // Not sent, so the composer stays open and is an unsent draft again.
+      explicitCloseRef.current = false;
+      sentRef.current = false;
+      debug.error('Failed to send email:', err);
+      // A host that closed the composer at Send opens it again with the text.
+      if (handedToHost) onSendFailed?.(handedToHost);
+      if (isLabelRequiredError(err)) {
+        setLabelInvalid(true);
+        toast.error(tClassification('required_toast'));
+        return;
+      }
+      const { title, options } = composerSendErrorToast(err, { t, tOffline, tOfflineNotes });
+      if (options) toast.error(title, options);
+      else toast.error(title);
+    } finally {
+      isSendingRef.current = false;
+      setIsSending(false);
+    }
+  };
+
+
   const handleSend = async ({ warningsConfirmed = false, delayedUntil, checkOnly = false }: {
     /** "Send anyway" in the warnings dialog: don't check those again. */
     warningsConfirmed?: boolean;
@@ -3890,29 +4152,7 @@ export function EmailComposer({
     }
 
     if (attachmentsRef.current.some(att => att.uploading)) {
-      const attempt = { cancelled: false };
-      sendUploadWaitRef.current = attempt;
-      isSendingRef.current = true;
-      setIsSending(true);
-      setIsWaitingForUploads(true);
-      const uploadResult = await waitForPendingUploads(
-        () => attachmentsRef.current,
-        () => attempt.cancelled
-      );
-      setIsWaitingForUploads(false);
-      isSendingRef.current = false;
-      setIsSending(false);
-      sendUploadWaitRef.current = null;
-      // Teardown or close may follow the helper's last poll but precede this
-      // continuation. Never submit the abandoned attempt in that gap.
-      if (attempt.cancelled || uploadResult === 'cancelled') return;
-      if (uploadResult === 'failed') {
-        // An upload broke while we were waiting - the user may not be
-        // looking at the composer, so auto-sending would silently drop
-        // the failed attachment. Abort and let them decide.
-        toast.error(t('validation.attachment_upload_failed'));
-        return;
-      }
+      if (!await waitForSendUploads()) return;
     }
 
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
@@ -3978,482 +4218,9 @@ export function EmailComposer({
       return;
     }
 
-    // Checks other features register (lib/outgoing/send-pipeline.ts), such
-    // as the external-recipient confirm. They may ask the user, so a second
-    // click meanwhile does nothing.
-    if (preSendCheckingRef.current) return;
-    const outgoingContext: OutgoingContext = {
-      surface: 'composer',
-      to: toAddresses.map(r => r.email),
-      cc: ccAddresses.map(r => r.email),
-      // The identity's automatic Bcc (Identity.bcc) is the user's own setup,
-      // not a recipient they picked: checks see only the typed Bcc.
-      bcc: expandRecipients(withInput(bcc, bccInput)).map(r => r.email),
-      fromEmail: (fromOverrideEnabled && fromOverrideEmail.trim()) || currentIdentity?.email || undefined,
-      identityId: currentIdentity?.id,
-      mode,
-      plainText: plainTextMode,
-      forwardedSeparator: tQuote('forwarded_separator'),
-      sender: currentIdentity
-        ? { name: currentIdentity.name, email: currentIdentity.email, accountId: composingAccountId }
-        : undefined,
-    };
-    preSendCheckingRef.current = true;
-    let checksPassed = false;
-    try {
-      checksPassed = await runPreSendChecks(outgoingContext);
-    } finally {
-      preSendCheckingRef.current = false;
-    }
-    if (!checksPassed) return;
-
-    // The last question before it goes: "Send this message?" when the user
-    // (or the admin) turned that on. Asked after every other check, so a
-    // warning answered first doesn't ask it twice. Clicks meanwhile do nothing.
-    if (sendConfirmation) {
-      preSendCheckingRef.current = true;
-      let confirmed = false;
-      try {
-        confirmed = await confirmSend({
-          title: t('send_confirm.title'),
-          message: t('send_confirm.message', {
-            count: toAddresses.length + ccAddresses.length + expandRecipients(withInput(bcc, bccInput)).length,
-          }),
-          confirmText: t('send'),
-        });
-      } finally {
-        preSendCheckingRef.current = false;
-      }
-      if (!confirmed) return;
-    }
-
-    // Past every "don't send" early return - mark the send in flight so a
-    // second click is a no-op until this resolves (reset in the finally below).
-    isSendingRef.current = true;
-    setIsSending(true);
-
-    // Resolve the freshest draftId we can. A scheduled autosave is cancelled
-    // before anything is awaited and flushed behind the save in flight
-    // (saveDraft queues), so one wait covers both. Left armed, the timer
-    // could fire while the send waits and save beside it: the send then
-    // destroys a version that save already replaced, and the version it
-    // created stays in Drafts. On a slow server - seconds per save - this
-    // hit most sends typed up to the last moment.
-    // Read draftIdRef (not the React state) afterwards: the saves update it
-    // synchronously, before React re-renders.
-    let finalDraftId = draftIdRef.current;
-    let pendingSave = inflightSaveRef.current;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-      pendingSave = saveDraft();
-    }
-    if (pendingSave) {
-      try {
-        await pendingSave;
-      } catch (err) {
-        debug.error('Failed to save draft before send:', err);
-      }
-      finalDraftId = draftIdRef.current;
-    }
-
-    const { fromEmail, fromName, envelopeMailFrom } = sender;
-
-    // Body is already HTML from the rich text editor (or plain text in plain
-    // text mode). Where the signature is already part of it (compose mode,
-    // above-quote replies, a re-opened draft) `signatureAlreadyInBody` is set
-    // and the trailing append below is skipped so we don't duplicate it.
-
-    // Whether automatic signature insertion is on for this composer mode
-    // (component-level `autoSignatureEnabled` - see signatureAlreadyInBody).
-    // What the body already carries is never stripped - only the append is
-    // gated.
-
-    // RFC 5322 §3.6.4 threading - only continues the chain on a reply, not a forward.
-    const threadingHeaders = replyThreadingHeaders;
-
-    // In plain text mode, send text/plain only (no HTML body)
-    const signatureOpts = { separator: signatureSeparatorEnabled };
-    const builtTextBody = plainTextMode
-      ? (signatureAlreadyInBody || !autoSignatureEnabled ? body : appendPlainTextSignature(body, signatureIdentity, signatureOpts))
-      : (signatureAlreadyInBody || !autoSignatureEnabled ? composerTextPart(body, imageAltText) : appendPlainTextSignature(composerTextPart(body, imageAltText), signatureIdentity, signatureOpts));
-
-    // Before any blobId is read: forwarded parts may still sit on the account
-    // that holds the original message.
-    try {
-      const inlineCids = plainTextMode ? undefined : bodyInlineCids(body);
-      const targetAccountId = attachmentsRef.current.some(att => att.sourceJmapAccountId)
-        || inlineImagesRef.current.some(entry => inlineCids?.has(entry.cid) && entry.sourceJmapAccountId)
-        ? (await composerClient?.resolveSendAccountId?.(fromEmail)) ?? composerClient?.getAccountId?.()
-        : undefined;
-      await rehomeForeignBlobs(targetAccountId, inlineCids);
-      if (inlineCids?.size) await refreshStaleInlineUploads(inlineCids);
-    } catch (error) {
-      // Nothing was sent; the composer and its draft stay as they are.
-      debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
-      toast.error(t('validation.attachment_upload_failed'));
-      isSendingRef.current = false;
-      setIsSending(false);
-      return;
-    }
-
-    const rewritten = plainTextMode ? null : rewriteInlineImages(body, inlineImagesRef.current);
-    const composeStyleCss = composeTextStyleCss(composeStyle);
-    // What the send-pipeline finalisers add (organisation signature) goes in
-    // here, on the send only: drafts never get it. The `last` stage (the
-    // disclaimer) runs on what goes out once plugins had their say, below.
-    const styledHtml = rewritten
-      ? `${composeStyleCss ? `<div style="${composeStyleCss}">` : '<div>'}${rewritten.html}</div>`
-      : undefined;
-    const { html: finalHtmlBody, text: finalBody } = finalizeOutgoing({
-      html: styledHtml !== undefined && !signatureAlreadyInBody && autoSignatureEnabled
-        ? appendHtmlSignature(styledHtml, signatureIdentity, signatureOpts)
-        : styledHtml,
-      text: builtTextBody,
-    }, outgoingContext);
-    const lastStage = (html: string | undefined, text: string) =>
-      finalizeOutgoing({ html: html || undefined, text }, outgoingContext, 'last');
-    const inlineAttachments = rewritten?.attachments ?? [];
-    // The message as it is now, once onSend has it: the host may close the
-    // composer before the send is through.
-    let handedToHost: ComposerDraftData | null = null;
-
-    try {
-      // Whether it waits is asked now; when it goes is worked out once
-      // every question below is answered.
-      const sendDelayTime = await decideSendDelay(delayedUntil);
-      // Let plugins veto the send (external-mail warning, mistyped-domain
-      // guards, send checks). Returning false from any handler aborts before
-      // either the S/MIME or standard JMAP path runs. What a send check needs
-      // beyond the bodies (lib/outgoing/send-check-payload.ts) is worked out
-      // after waiting for required checks that are still starting, and only
-      // while a plugin listens.
-      const sendClient = composerClientRef.current;
-      const readBlob = (blobId: string, name: string, type: string, bytes: number, accountId?: string) => (sendClient
-        ? sendClient.fetchBlobArrayBuffer(blobId, name, type, accountId, bytes)
-        : Promise.reject(new Error('No client')));
-      // What is checked is what goes: a file added while the check waits or
-      // asks isn't sent with this message.
-      const sentAttachments = attachmentsRef.current.filter(att => att.blobId && !att.uploading && !att.error);
-      const recipientsAtCheck = {
-        to: toAddresses.map(r => formatRecipient(r.name, r.email)),
-        cc: ccAddresses.map(r => formatRecipient(r.name, r.email)),
-        bcc: bccAddresses.map(r => formatRecipient(r.name, r.email)),
-      };
-      const buildCheck = async (recipients: { to: string[]; cc: string[]; bcc: string[] }): Promise<OutgoingEmail> => ({
-        ...recipients,
-        subject,
-        htmlBody: finalHtmlBody || '',
-        textBody: finalBody,
-        identityId: currentIdentity?.id || '',
-        fromEmail,
-        attachments: await inspectAttachments([
-            ...sentAttachments.map(a => ({
-              name: a.name, type: a.type, size: a.size, blobId: a.blobId, file: a.file,
-              load: (bytes: number) => readBlob(a.blobId!, a.name, a.type, bytes, a.sourceJmapAccountId),
-            })),
-            ...inlineAttachments.map(a => ({
-              name: a.name, type: a.type, size: a.size, blobId: a.blobId, inline: true,
-              load: (bytes: number) => readBlob(a.blobId, a.name, a.type, bytes),
-            })),
-          ]),
-        inReplyTo: threadingHeaders?.inReplyTo?.[0],
-        surface: 'composer',
-        mode,
-        authoredText: authoredText(),
-        externalRecipients: await externalRecipientsFor({ ...outgoingContext, ...recipients }),
-        ...(pluginComposerIdRef.current ? { composerId: pluginComposerIdRef.current } : {}),
-      });
-      const sendCheck = await runPluginSendCheck(() => buildCheck(recipientsAtCheck));
-      if (sendCheck !== 'allowed') {
-        // A plugin vetoed the send (it is expected to show its own UI).
-        // Leave a trace so a silent no-op send is diagnosable (#592).
-        debug.log('email', `Send stopped by an onBeforeEmailSend plugin handler (${sendCheck})`);
-        // A guard that crashed or never answered showed nothing; say why
-        // the message is still here.
-        if (sendCheck === 'failed') toast.error(t('send_guard_failed'));
-        const guardKey = sendGuardMessageKey(sendCheck);
-        if (guardKey) toast.error(tSendGuards(guardKey));
-        return;
-      }
-
-      // Hand off to a crypto plugin (S/MIME, PGP, …) if one wants to take over
-      // the send: it builds raw MIME, signs/encrypts, and submits via
-      // api.jmap.sendRaw. A handler returning false means "I sent it" — the
-      // host then skips its own plaintext submission, cleans up the draft and
-      // closes (through the scheduled-send callback for a delayed send). An
-      // aborted or failed handler sent nothing: keep the message and its
-      // draft, and never fall back to sending it unsigned (#1207). It signs
-      // or encrypts the message with the `last` finalisers' additions.
-      const sealed = lastStage(finalHtmlBody, finalBody);
-      // The label as it stands now, from the policy of the sending account.
-      const labelPolicy = labelsPolicyFor({ email: currentIdentity?.email, accountId: composingAccountId });
-      const sendLabel = resolveLabel(labelPolicy, classificationRef.current.choice, labelOriginal);
-      // A crypto plugin builds the MIME itself: it gets the labelled
-      // subject, and its raw send gets the label's headers, matched by the
-      // token it can pass back (lib/outgoing/classification-raw.ts).
-      const takeoverLabelled = classifyOutgoing(labelPolicy, sendLabel, { subject });
-      const acknowledged = new Set<string>();
-      const checkLocalPolicy = (addresses: typeof recipientsAtCheck, title: string, text: string) => checkProtection({
-        accountId: composingAccountId, senderEmail: currentIdentity?.email, label: sendLabel?.id,
-        recipients: [...addresses.to, ...addresses.cc, ...addresses.bcc],
-        subject: title, text, files: [...sentAttachments, ...inlineAttachments],
-      }, {
-        block: message => toast.error(message),
-        inform: message => toast.info(message),
-        confirm: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
-      }, acknowledged);
-      if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
-      // Start the undo window after the final confirmation.
-      let effectiveDelayedUntil = sendDelayTime();
-      const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
-      const composeSendRequest = {
-        labelToken: labelToken ?? undefined,
-        to: toAddresses.map(r => formatRecipient(r.name, r.email)),
-        cc: ccAddresses.map(r => formatRecipient(r.name, r.email)),
-        bcc: bccAddresses.map(r => formatRecipient(r.name, r.email)),
-        subject: takeoverLabelled.subject,
-        htmlBody: sealed.html || '',
-        textBody: sealed.text,
-        identityId: currentIdentity?.id || '',
-        fromEmail,
-        fromName,
-        inReplyTo: threadingHeaders?.inReplyTo?.[0],
-        references: threadingHeaders?.references,
-        delayedUntil: effectiveDelayedUntil,
-        attachments: [
-          ...sentAttachments
-            .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),
-          ...inlineAttachments.map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
-        ],
-      };
-      let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
-      // What this send would write into the header or ask of the server
-      // itself; the plugin builds the MIME and isn't told
-      // (lib/outgoing/takeover-headers.ts).
-      const composeTakeover = beginComposeTakeover(currentIdentity?.id ?? '', {
-        replyTo: currentIdentity?.replyTo,
-        readReceiptTo: requestReadReceipt ? fromEmail || currentIdentity?.email : undefined,
-        priority: priority !== 'normal' ? priority : undefined,
-        requestDsn: sendDsn || undefined,
-        requireTls: requireTls || undefined,
-      });
-      let encryptedSubmission = false;
-      let rejected = false;
-      try {
-        pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
-        if (sendLabel?.requireEncryption) {
-          encryptedSubmission = encryptedSubmissionCompleted(labelToken);
-          rejected = rejectedEncryption(labelToken);
-        }
-      } finally {
-        endLabelTakeover(labelToken);
-        endComposeTakeover(composeTakeover);
-      }
-      if (sendLabel?.requireEncryption) {
-        if (!encryptedSubmission && (rejected || !['failed', 'aborted'].includes(pluginOutcome))) {
-          toast.error(tClassification('encryption_required'));
-          return;
-        }
-        // An accepted submission must not be sent a second time.
-        if (encryptedSubmission) pluginOutcome = 'handled';
-      }
-      if (pluginOutcome === 'aborted') {
-        // The plugin shows its own error, or the user cancelled its prompt.
-        debug.log('email', 'Send aborted by an onComposeSend plugin handler');
-        return;
-      }
-      if (pluginOutcome === 'failed') {
-        toast.error(t('send_plugin_failed'));
-        return;
-      }
-      const sendHandledByPlugin = pluginOutcome === 'handled';
-      if (sendHandledByPlugin) {
-        sentRef.current = true;
-        if (finalDraftId) {
-          // Through the login the draft was saved with (see saveDraft) - not
-          // the active account, where the id doesn't resolve (#461).
-          void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
-        }
-        if (effectiveDelayedUntil) await onScheduledSendCreated?.();
-      } else {
-        // Standard JMAP send path
-        // Collect uploaded attachment blobIds for the send request
-        const uploadedAttachments: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }> = sentAttachments
-          .map(att => ({
-            blobId: att.blobId!,
-            name: att.name,
-            type: att.type || 'application/octet-stream',
-            size: att.size,
-            // Inline parts of a re-opened draft keep their cid so the body's
-            // cid: references still resolve in the sent mail (#849).
-            ...(att.cid ? { cid: att.cid } : {}),
-            ...(att.disposition ? { disposition: att.disposition } : {}),
-          }));
-        uploadedAttachments.push(...inlineAttachments);
-
-        // Let plugins (signatures, link-rewriting, encryption, AI rewrite, …)
-        // transform the outgoing message immediately before submission.
-        const transformInput: OutgoingEmail = {
-          to: toAddresses.map(r => formatRecipient(r.name, r.email)),
-          cc: ccAddresses.map(r => formatRecipient(r.name, r.email)),
-          bcc: bccAddresses.map(r => formatRecipient(r.name, r.email)),
-          subject,
-          htmlBody: finalHtmlBody || '',
-          textBody: finalBody,
-          identityId: currentIdentity?.id || '',
-          fromEmail,
-          attachments: uploadedAttachments.map(a => ({ name: a.name, type: a.type, size: a.size })),
-          inReplyTo: threadingHeaders?.inReplyTo?.[0],
-          ...(pluginComposerIdRef.current ? { composerId: pluginComposerIdRef.current } : {}),
-          // Plugins with email:write add keywords for the Sent copy here.
-          keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id),
-        };
-        const outgoing = await emailHooks.onTransformOutgoingEmail.transform(transformInput);
-        const tagKeywords = selectedTagIds.map((id) => KEYWORD_PREFIX + id);
-        const outgoingKeywords = cleanOutgoingKeywords([...tagKeywords, ...(outgoing.keywords ?? [])]);
-        // A plugin that adds or changes recipients after the send checks
-        // (an automatic Bcc) could take the message outside after an
-        // "only outside the organisation" rule passed: check it again for
-        // the recipients it really goes to.
-        if (recipientsChanged(recipientsAtCheck, outgoing)) {
-          const recheck = await runPluginSendCheck(() => buildCheck({ to: outgoing.to ?? [], cc: outgoing.cc ?? [], bcc: outgoing.bcc ?? [] }));
-          if (recheck !== 'allowed') {
-            debug.log('email', `Send stopped on the second check after a plugin changed the recipients (${recheck})`);
-            if (recheck === 'failed') toast.error(t('send_guard_failed'));
-            const recheckKey = sendGuardMessageKey(recheck);
-            if (recheckKey) toast.error(tSendGuards(recheckKey));
-            return;
-          }
-        }
-        // Below whatever the plugins added (a footer), the `last` finalisers.
-        const sealedOutgoing = lastStage(outgoing.htmlBody, outgoing.textBody);
-        if (recipientsChanged(recipientsAtCheck, outgoing) || outgoing.subject !== subject || sealedOutgoing.text !== sealed.text) {
-          if (!await checkLocalPolicy(outgoing, outgoing.subject, sealedOutgoing.text)) return;
-        }
-        // The label after the plugins had their say, so none can drop it.
-        const labelled = classifyOutgoing(labelPolicy, sendLabel, { subject: outgoing.subject, headers: outgoing.headers });
-
-        // Strip the cross-account namespace from the identity id before
-        // handing it to the parent - the JMAP server only knows the raw
-        // id. The owning local account travels alongside so the parent
-        // can route the send through the right client.
-        const rawIdentityId = outgoing.identityId || currentIdentity?.id;
-        const { localAccountId: identityLocalAccountId, rawId } = rawIdentityId
-          ? stripCrossAccountIdentityPrefix(rawIdentityId)
-          : { localAccountId: null, rawId: undefined };
-
-        // A draft saved through another login than the one sending (From was
-        // switched to another account's identity after the last save) is not
-        // handed to the send, which removes it on the sending server - where
-        // its id names another message, if any. It is removed through its
-        // own login once the message is out.
-        const draftLogin = draftLocalAccountIdRef.current;
-        const draftAccountAtSend = draftAccountIdRef.current;
-        const draftElsewhere = !!finalDraftId && !!draftLogin && draftLogin !== loginFor(identityLocalAccountId);
-
-        // The host closes the composer while onSend is still running. The
-        // unmount auto-save must not hand it this message back as an unsent
-        // draft ("Continue draft" flashed after every send). Reset below if
-        // the send fails and the composer stays open.
-        explicitCloseRef.current = true;
-        // Read when the close is reported: the host tears the composer down
-        // while onSend is still running. Reset below if the send fails.
-        sentRef.current = true;
-        handedToHost = {
-          ...snapshotStateRef.current(),
-          // The save before the send may have moved the draft to a new id.
-          draftId: draftIdRef.current,
-          draftAccountId: draftAccountIdRef.current,
-          draftLocalAccountId: draftLocalAccountIdRef.current,
-        };
-        // A second check may have asked again: the Undo time starts now.
-        effectiveDelayedUntil = sendDelayTime();
-        const outcome = await onSend?.({
-          to: outgoing.to,
-          cc: outgoing.cc,
-          bcc: outgoing.bcc,
-          subject: labelled.subject,
-          body: sealedOutgoing.text,
-          htmlBody: sealedOutgoing.html || undefined,
-          draftId: finalDraftId && !draftElsewhere ? finalDraftId : undefined,
-          draftAccountId: finalDraftId && !draftElsewhere ? draftAccountAtSend : undefined,
-          fromEmail,
-          fromName,
-          identityId: rawId,
-          envelopeMailFrom,
-          // Always the login the message is written from: the identity's,
-          // else the one the composer was opened in. The host sends through
-          // that login or not at all, also when another one is active by now.
-          localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
-          attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
-          inReplyTo: threadingHeaders?.inReplyTo,
-          references: threadingHeaders?.references,
-          requestReadReceipt,
-          requestDsn: sendDsn || undefined,
-          requireTls: requireTls || undefined,
-          priority: priority !== 'normal' ? priority : undefined,
-          headers: labelled.headers,
-          labelHeaders: labelled.labelHeaders,
-          delayedUntil: effectiveDelayedUntil,
-          composerId: pluginComposerIdRef.current ?? undefined,
-          ...(outgoingKeywords.length > 0 ? { keywords: outgoingKeywords } : {}),
-          ...(fileInMailboxId ? { fileInMailboxId } : {}),
-        }, handedToHost);
-        if (outcome === false) {
-          // The host sent nothing (no connection, or the login of the From
-          // address has none) and said why. The message stays here as it
-          // was, recipients, text and draft included, and the composer open.
-          explicitCloseRef.current = false;
-          sentRef.current = false;
-          return;
-        }
-        // Not when nothing went: no host.
-        if (draftElsewhere && onSend) await removeDraftVersion(finalDraftId!, draftLogin, draftAccountAtSend);
-
-        // Replying trusts the recipients, but not while the organisation
-        // blocks remote content: the list would take effect the moment the
-        // block is lifted, with senders nobody chose to trust.
-        if ((mode === 'reply' || mode === 'replyAll') && !remoteContentBlockedByOrg() && !remoteContentBlockedByOrg(composingAccountId)) {
-          for (const recipient of [...outgoing.to, ...outgoing.cc].filter(Boolean)) {
-            if (trustedSendersAddressBook && client) {
-              addToTrustedSendersBook(client, recipient).catch(err => {
-                debug.error('Failed to add trusted sender to address book:', err);
-              });
-            } else {
-              addTrustedSender(recipient);
-            }
-          }
-        }
-      }
-
-      resetAfterSend();
-      // The host closes the composer from onSend or onScheduledSendCreated;
-      // a send the plugin made itself reaches neither (#1207). A window of
-      // its own closes only now: closing it stops whatever is still running,
-      // such as removing the draft's last version above.
-      if (ownWindowRef.current || (sendHandledByPlugin && !effectiveDelayedUntil)) cleanClose();
-    } catch (err) {
-      // Not sent, so the composer stays open and is an unsent draft again.
-      explicitCloseRef.current = false;
-      sentRef.current = false;
-      debug.error('Failed to send email:', err);
-      // A host that closed the composer at Send opens it again with the text.
-      if (handedToHost) onSendFailed?.(handedToHost);
-      if (isLabelRequiredError(err)) {
-        setLabelInvalid(true);
-        toast.error(tClassification('required_toast'));
-        return;
-      }
-      const { title, options } = composerSendErrorToast(err, { t, tOffline, tOfflineNotes });
-      if (options) toast.error(title, options);
-      else toast.error(title);
-    } finally {
-      isSendingRef.current = false;
-      setIsSending(false);
-    }
+    const context = await confirmDelivery(ccAddresses);
+    if (context && !isSendingRef.current) await sendCheckedMessage(context, ccAddresses, bccAddresses, delayedUntil);
   };
-
 
   checkThenScheduleRef.current = () => void handleSend({ checkOnly: true });
 
