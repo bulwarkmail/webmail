@@ -12,7 +12,8 @@ import { eventToView } from '@/lib/plugin-projection';
 import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
-import { resolveAccountClient, mapServerEventToStoreEvent } from '@/stores/calendar/routing';
+import { resolveAccountClient } from '@/lib/cross-account-ids';
+import { mapServerEventToStoreEvent } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,

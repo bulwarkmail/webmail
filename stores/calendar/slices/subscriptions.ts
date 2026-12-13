@@ -10,7 +10,7 @@ import { calendarHooks } from '@/lib/plugin-hooks';
 import { parseSyncedSubscriptions, parseSubscriptionTombstones, mergeSyncedSubscriptions } from '@/lib/calendar-subscription-sync';
 import { noteRefreshed, oneTabChecks, refreshedInAnyTab } from '@/lib/ical-subscription-refresh';
 import type { CalendarStoreSet, ICalSubscription, CalendarStore } from '@/stores/calendar/types';
-import { stripLocalAccountPrefix } from '@/stores/calendar/routing';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import { subscriptionOwner } from '@/stores/calendar/calendar-kinds';
 import { planEventRemoval } from '@/stores/calendar/event-removal';
 import { withNextSortOrder } from '@/stores/calendar/slices/calendars';

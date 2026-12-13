@@ -5,7 +5,8 @@ import { sortCalendars, sortOrderUpdates } from '@/lib/calendar-sort';
 import { getClientByLocalAccountId } from '@/stores/client-registry';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import type { TaskCalendarKind, CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
-import { resolveAccountClient, stripLocalAccountPrefix, resolveCalendar, prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
+import { resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { resolveCalendar, prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
 import { subscriptionOwner, taskKindKey } from '@/stores/calendar/calendar-kinds';
 import { planEventRemoval } from '@/stores/calendar/event-removal';
 

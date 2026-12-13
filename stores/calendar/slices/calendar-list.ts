@@ -4,7 +4,8 @@ import { sortCalendars } from '@/lib/calendar-sort';
 import { mailServerKey } from '@/lib/offline/state';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
-import { buildCrossAccountIdPrefix, prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
+import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
+import { prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
 import { subscriptionOwner, withTaskKinds, prunedTaskKinds } from '@/stores/calendar/calendar-kinds';
 import { loginOfClient, migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 

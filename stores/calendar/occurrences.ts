@@ -22,7 +22,7 @@ import {
 } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
 import { addDays, format } from 'date-fns';
-import { stripLocalAccountPrefix, splitLoginId } from '@/stores/calendar/routing';
+import { stripLocalAccountPrefix, splitLoginId } from '@/lib/cross-account-ids';
 
 /**
  * Where a mutation addressed at store id `id` has to go.

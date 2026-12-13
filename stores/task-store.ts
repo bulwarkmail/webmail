@@ -6,7 +6,8 @@ import { getEffectiveTimeZone } from '@/lib/timezone';
 import { taskHooks } from '@/lib/plugin-hooks';
 import { taskToView } from '@/lib/plugin-projection';
 import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
-import { buildCrossAccountIdPrefix, prefixCalendarIds, resolveAccountClient, splitLoginId } from './calendar/routing';
+import { buildCrossAccountIdPrefix, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
+import { prefixCalendarIds } from './calendar/routing';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
 

@@ -7,7 +7,7 @@ import { applyVisibilityChoices, choicesFromLocalSelection, visibilityKeyOf, wit
 import { generateAccountId } from '@/lib/account-utils';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { calendarState } from '@/stores/calendar/store-handle';
-import { stripLocalAccountPrefix, CROSS_ACCOUNT_ID_DELIMITER, buildCrossAccountIdPrefix, splitLoginId } from '@/stores/calendar/routing';
+import { stripLocalAccountPrefix, CROSS_ACCOUNT_ID_DELIMITER, buildCrossAccountIdPrefix, splitLoginId } from '@/lib/cross-account-ids';
 
 /**
  * Reconcile persisted selectedCalendarIds against a freshly fetched calendars

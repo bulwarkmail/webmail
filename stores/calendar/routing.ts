@@ -1,58 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-import { getClientByLocalAccountId } from '@/stores/client-registry';
-
-/**
- * When the Pro shell aggregates calendars/events from every connected
- * account, the entity carries a `localAccountId` pointing back to the
- * owning JMAP client. Mutations need to use *that* client - the active
- * client (passed in by the page) could be on a different server entirely.
- * The active client is used when `localAccountId` is unset. When no client
- * is registered for it, this throws "Not connected": calendar and event ids
- * repeat across accounts, so through another login the same id is another
- * calendar or event.
- *
- * Lookup goes through `client-registry` (not a direct auth-store import)
- * to avoid a top-level cycle: auth-store already imports this module to
- * bootstrap feature stores after login.
- */
-export function resolveAccountClient<T extends IJMAPClient>(active: T, localAccountId?: string | null): T {
-  if (!localAccountId) return active;
-  const lookup = getClientByLocalAccountId(localAccountId) as T | undefined;
-  if (!lookup) throw new Error('Not connected');
-  return lookup;
-}
-
-/**
- * Strip the local-account namespace prefix from an id (if present). Used
- * before passing ids back to a JMAP client, since the prefix only exists
- * to keep multi-account ids unique inside the client-side store.
- */
-export function stripLocalAccountPrefix(id: string, localAccountId?: string): string {
-  if (!localAccountId) return id;
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
-  return id.startsWith(prefix) ? id.slice(prefix.length) : id;
-}
-
-/**
- * Prefix used to namespace calendar/event IDs when the Pro shell aggregates
- * across accounts. EVERY aggregated account is namespaced (including the active
- * one) so an id stably identifies (account, entity) regardless of which account
- * is active - otherwise switching accounts flipped the id form. Single-account
- * (non-aggregated) code paths carry no localAccountId and keep raw ids.
- */
-export const CROSS_ACCOUNT_ID_DELIMITER = '::';
-
-export function buildCrossAccountIdPrefix(localAccountId: string): string {
-  return `${localAccountId}${CROSS_ACCOUNT_ID_DELIMITER}`;
-}
-
-export function splitLoginId(id: string): { localAccountId: string | null; raw: string } {
-  const idx = id.indexOf(CROSS_ACCOUNT_ID_DELIMITER);
-  return idx >= 0
-    ? { localAccountId: id.slice(0, idx), raw: id.slice(idx + CROSS_ACCOUNT_ID_DELIMITER.length) }
-    : { localAccountId: null, raw: id };
-}
+import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 
 export function resolveCalendar(client: IJMAPClient, calendars: Calendar[], calendarId: string) {
   const cal = calendars.find(c => c.id === calendarId);
@@ -152,7 +100,7 @@ export function mapServerEventToStoreEvent(
 
   return {
     ...event,
-    id: localAccountId ? `${localAccountId}${CROSS_ACCOUNT_ID_DELIMITER}${baseId}` : baseId,
+    id: localAccountId ? `${buildCrossAccountIdPrefix(localAccountId)}${baseId}` : baseId,
     originalId: event.id,
     originalCalendarIds: event.calendarIds,
     calendarIds: mappedCalendarIds,

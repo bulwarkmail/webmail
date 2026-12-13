@@ -2,7 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import type { TaskCalendarKind } from '@/stores/calendar/types';
-import { stripLocalAccountPrefix } from '@/stores/calendar/routing';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 
 /** Identifies the login a subscription belongs to: server plus login name. */
 export function subscriptionOwner(client: Pick<IJMAPClient, 'getServerUrl' | 'getUsername'>): string {
