@@ -134,6 +134,32 @@ async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteErr
 }
 
 export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setMailboxes' | 'setAccountMailboxes' | 'clearAccountMailboxes' | 'setViewingAccount' | 'selectAccountMailbox' | 'fetchAccountMailboxes' | 'selectMailbox' | 'fetchMailboxes' | 'applyMailboxDelta' | 'createMailbox' | 'renameMailbox' | 'deleteMailbox' | 'setMailboxSubscribed' | 'setMailboxRole' | 'reorderMailboxes' | 'moveMailbox' | 'moveMailboxes' | 'emptyMailbox' | 'markAllMailboxesAsRead' | 'markMailboxAsRead' | 'setQuota' | 'fetchQuota'> {
+  // A later query can fail after earlier pages were written. A skipped
+  // refresh would leave the old counts indefinitely. Keep the write error
+  // even when a background read fails too.
+  async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string) {
+    const current = captureEmailListView();
+    const { selectedMailbox, viewingAccountId } = get();
+    try {
+      return await write();
+    } catch (error) {
+      if (current()) {
+        const refresh = async () => {
+          if (viewingAccountId) await get().fetchAccountMailboxes(resolveActionClient(client), viewingAccountId);
+          else await get().fetchMailboxes(client);
+        };
+        await Promise.allSettled([
+          refresh(),
+          get().fetchTagCounts(client),
+          selectedMailbox && (!mailboxId || selectedMailbox === mailboxId)
+            ? get().fetchEmails(client, selectedMailbox, { background: true }) : undefined,
+        ]);
+        if (current()) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
+      }
+      throw error;
+    }
+  }
+
   return {
     setMailboxes: (mailboxes) => set({ mailboxes }),
 
@@ -818,11 +844,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     markAllMailboxesAsRead: async (client) => {
-      return markReadAskingPlugins(client, {}, undefined, (actionClient) => actionClient.markAllAsRead());
+      return markReadInView(client, () => markReadAskingPlugins(client, {}, undefined, actionClient => actionClient.markAllAsRead()));
     },
 
-    markMailboxAsRead: async (client, mailboxId) => {
-      try {
+    markMailboxAsRead: async (client, mailboxId) => markReadInView(client, async () => {
         const mailbox = resolveActionMailboxes().find(mb => mb.id === mailboxId);
         const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
         const jmapMailboxId = mailbox?.originalId || mailboxId;
@@ -857,11 +882,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         void get().fetchTagCounts(client);
 
         return count;
-      } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
-        throw error;
-      }
-    },
+    }, mailboxId),
 
     setQuota: (quota) => set({ quota }),
 

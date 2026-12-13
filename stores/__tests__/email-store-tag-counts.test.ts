@@ -200,6 +200,23 @@ describe('email-store tag counts stay in step with read state', () => {
   });
 
   describe('markMailboxAsRead', () => {
+    it.each([false, true])('refreshes after a partial mark-read only in the same view (switched %s)', async switched => {
+      const { fetchMailboxes, fetchEmails, fetchTagCounts } = useEmailStore.getState();
+      const reload = { fetchMailboxes: vi.fn(), fetchEmails: vi.fn(), fetchTagCounts: vi.fn() };
+      useEmailStore.setState({ ...reload, selectedMailbox: 'inbox', error: null });
+      vi.mocked(client.markMailboxAsRead).mockImplementationOnce(async () => {
+        if (switched) useEmailStore.setState({ selectedMailbox: 'other' });
+        throw new Error('second page refused');
+      });
+      try {
+        await expect(useEmailStore.getState().markMailboxAsRead(client, 'inbox')).rejects.toThrow('second page refused');
+        for (const refresh of Object.values(reload)) expect(refresh).toHaveBeenCalledTimes(switched ? 0 : 1);
+        expect(useEmailStore.getState().error).toBe(switched ? null : 'second page refused');
+      } finally {
+        useEmailStore.setState({ fetchMailboxes, fetchEmails, fetchTagCounts });
+      }
+    });
+
     it('refetches tag counts from the server rather than applying a local delta', async () => {
       (client.getTagCounts as ReturnType<typeof vi.fn>).mockResolvedValue({
         ingsel: { total: 1658, unread: 0 },
