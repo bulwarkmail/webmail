@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { generateVCard } from "@/lib/vcard";
+import { generateVCard } from "@/lib/vcard/generate";
 import { downloadBlob } from "@/lib/download-blob";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName } from "@/stores/contact-store";

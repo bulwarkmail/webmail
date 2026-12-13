@@ -6,7 +6,8 @@ import { Upload, FileText, AlertTriangle, Check } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { parseVCard, detectDuplicates } from "@/lib/vcard";
+import { parseVCard } from "@/lib/vcard/parse";
+import { detectDuplicates } from "@/lib/vcard/duplicates";
 import {
   CSV_TARGET_GROUPS, csvToContacts, decodeCsvBytes, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
