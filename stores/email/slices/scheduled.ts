@@ -5,12 +5,56 @@ import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import type { Email } from "@/lib/jmap/types";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
+import { cancelHeldSubmission, CancelledCopyError } from "@/lib/outgoing/undo";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmail' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
+  async function cancel(client: IJMAPClient, submissionId: string, accountId?: string, emailId?: string) {
+    const setHere = setForThisLogin(set);
+    await cancelHeldSubmission(client, submissionId, accountId);
+    const pending = get().pendingUndoSend;
+    const matchesAccount = (id?: string) => !id || !accountId || id === accountId;
+    if (pending?.submissionId === submissionId && matchesAccount(pending.submissionAccountId)) {
+      set({ pendingUndoSend: null });
+    }
+    if (!emailId || !isClientOnScreen(client)) return;
+    const matches = (e: Email) => e.id === emailId && matchesAccount(e.scheduledAccountId)
+      && (!e.emailSubmissionId || e.emailSubmissionId === submissionId);
+    setHere(state => ({
+      selectedEmail: state.selectedEmail && matches(state.selectedEmail) ? null : state.selectedEmail,
+      selectedEmailKeys: dropFromSelection(state, matches),
+    }));
+  }
+
+  async function recoverCopy(client: IJMAPClient, id: string, accountId: string | undefined, remove: boolean) {
+    try {
+      if (remove) await client.deleteEmail(id, accountId);
+      else await restoreSentToDraft(client, get().mailboxes, id, accountId);
+    } catch (error) {
+      // A lost restore response may already have put the copy in Drafts.
+      const copy = await client.getEmail(id, accountId).catch(() => null);
+      const boxes = accountId && accountId !== client.getAccountId()
+        ? await client.getMailboxes(accountId).catch(() => [])
+        : get().mailboxes.filter(box => !box.isShared);
+      const folders = boxes.filter(box => copy?.mailboxIds?.[box.originalId || box.id]);
+      if (!remove && copy?.keywords?.$draft && folders.some(box => box.role === 'drafts')) return copy;
+      if (!folders.some(box => box.role === 'sent')) {
+        throw new CancelledCopyError(remove ? 'remove' : 'restore', error, folders.map(box => box.name));
+      }
+      throw new SendCancelledCleanupError(remove ? 'remove' : 'restore', error);
+    }
+    if (remove) return null;
+    return client.getEmail(id, accountId).catch((error) => {
+      console.error('Failed to load the restored draft:', error);
+      return null;
+    });
+  }
+
   return {
     noteUndoHold: (client, submissionId, sendAt) => {
       const releasesAt = Date.parse(sendAt);
@@ -179,61 +223,23 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     cancelScheduledEmail: async (client, submissionId, emailId) => {
-      // The answer is about this login: after an account switch it touches nothing.
-      const setHere = setForThisLogin(set);
-      const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId);
-      await client.cancelEmailSubmission(submissionId, owner?.scheduledAccountId);
-      if (emailId) {
-        // The message lives beside its submission, not always in the own account.
-        await client.deleteEmail(emailId, owner?.scheduledAccountId);
-        setHere(state => ({
-          selectedEmail: state.selectedEmail?.id === emailId ? null : state.selectedEmail,
-          selectedEmailKeys: dropFromSelection(state, e => e.id === emailId),
-        }));
+      const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && (!emailId || email.id === emailId));
+      await cancel(client, submissionId, owner?.scheduledAccountId, emailId);
+      try {
+        if (emailId) await recoverCopy(client, emailId, owner?.scheduledAccountId, true);
+      } finally {
+        await get().fetchScheduledEmails(client);
       }
-      // The send in its Undo time outlives an account switch: it is gone either way.
-      if (get().pendingUndoSend?.submissionId === submissionId) {
-        set({ pendingUndoSend: null });
-      }
-      await get().fetchScheduledEmails(client);
     },
 
     cancelScheduledEmailForEdit: async (client, email) => {
-      // The answer is about this login: after an account switch it touches nothing.
-      const setHere = setForThisLogin(set);
-      const submissionId = email.emailSubmissionId;
-      if (!submissionId) return null;
-      // The message lives beside its submission (see getScheduledEmails).
-      const accountId = email.scheduledAccountId;
-      await client.cancelEmailSubmission(submissionId, accountId);
-      // The send in its Undo time outlives an account switch: it is gone either way.
-      if (get().pendingUndoSend?.submissionId === submissionId) {
-        set({ pendingUndoSend: null });
-      }
-      // Nothing goes out any more; a failure from here on is not a failed cancel.
+      if (!email.emailSubmissionId) return null;
+      await cancel(client, email.emailSubmissionId, email.scheduledAccountId, email.id);
       try {
-        if (email.isSmimeScheduled) {
-          await client.deleteEmail(email.id, accountId);
-        } else {
-          await restoreSentToDraft(client, get().mailboxes, email.id, accountId);
-        }
-        // Gone from Scheduled either way: the reader must not keep showing it
-        // with the Scheduled banner and its buttons.
-        setHere(state => ({
-          selectedEmail: state.selectedEmail?.id === email.id ? null : state.selectedEmail,
-          selectedEmailKeys: dropFromSelection(state, e => e.id === email.id),
-        }));
-      } catch (error) {
-        void get().fetchScheduledEmails(client);
-        throw new SendCancelledCleanupError(email.isSmimeScheduled ? 'remove' : 'restore', error);
+        return await recoverCopy(client, email.id, email.scheduledAccountId, !!email.isSmimeScheduled);
+      } finally {
+        await get().fetchScheduledEmails(client);
       }
-      await get().fetchScheduledEmails(client);
-      if (email.isSmimeScheduled) return null;
-      // Back in Drafts either way; the caller opens it when it can.
-      return client.getEmail(email.id, accountId).catch((error) => {
-        console.error('Failed to load the restored draft:', error);
-        return null;
-      });
     },
 
     rescheduleScheduledEmail: async (client, submissionId, emailId, identityId, delayedUntil, accountId) => {
@@ -283,31 +289,12 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // where the submission is: in the group or shared account when it was
       // sent from that account's identity.
       const accountId = pending.submissionAccountId;
-      await client.cancelEmailSubmission(pending.submissionId, accountId);
-      // Nothing goes out any more. A failure from here on must not read as a
-      // failed undo, which would tell the user the mail may still leave.
-      set({ pendingUndoSend: null });
+      await cancel(client, pending.submissionId, accountId, pending.emailId);
       try {
-        if (pending.emailId && pending.isSmime) {
-          await client.deleteEmail(pending.emailId, accountId);
-          set(state => ({
-            selectedEmail: state.selectedEmail?.id === pending.emailId ? null : state.selectedEmail,
-            selectedEmailKeys: dropFromSelection(state, e => e.id === pending.emailId),
-          }));
-        } else if (pending.emailId) {
-          await restoreSentToDraft(client, get().mailboxes, pending.emailId, accountId);
-        }
-      } catch (error) {
-        void get().refreshScheduledMetadata(client);
-        throw new SendCancelledCleanupError(pending.isSmime ? 'remove' : 'restore', error);
+        return pending.emailId ? await recoverCopy(client, pending.emailId, accountId, pending.isSmime) : null;
+      } finally {
+        await get().refreshScheduledMetadata(client);
       }
-      await get().refreshScheduledMetadata(client);
-      if (!pending.emailId || pending.isSmime) return null;
-      // Back in Drafts either way; the caller opens it when it can.
-      return client.getEmail(pending.emailId, accountId).catch((error) => {
-        console.error('Failed to load the restored draft:', error);
-        return null;
-      });
     },
   };
 }

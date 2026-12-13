@@ -5,7 +5,8 @@ import { clientForLogin } from '@/lib/login-client';
 import { openPopoutChannel, type PopoutMessage, type PopoutSentNotice } from '@/lib/popout/channel';
 import { useAuthStore } from '@/stores/auth-store';
 import type { EmailWriteSource } from '@/stores/email/types';
-import { holdSend, markOriginal, takeHeldSend } from './held-sends';
+import { markOriginal } from './held-sends';
+import { holdSend, pauseHeldSend, takeHeldSend } from './held-registry';
 
 export interface HeldReplyNotice extends PopoutSentNotice {
   sourceEmailId?: string;
@@ -31,14 +32,17 @@ export function holdPopoutReply(notice: HeldReplyNotice, active: IJMAPClient) {
 
 type UndoNotice = Extract<PopoutMessage, { type: 'mail-changed' }> & {
   cancelledSubmissionId?: string;
+  checkingSubmissionId?: string;
+  paused?: boolean;
   submissionAccountId?: string;
 };
 
 // Broadcast to every main window. Only the one that claimed the send
 // has work to cancel, but all of them need to refresh the list.
-export function announceUndoneHold(accountId: string | null, held: NonNullable<PopoutSentNotice['pendingUndoSend']>) {
+export function announceUndoneHold(accountId: string | null, held: NonNullable<PopoutSentNotice['pendingUndoSend']>, paused?: boolean) {
   const notice: UndoNotice = {
-    type: 'mail-changed', accountId, cancelledSubmissionId: held.submissionId,
+    type: 'mail-changed', accountId,
+    ...(paused === undefined ? { cancelledSubmissionId: held.submissionId } : { checkingSubmissionId: held.submissionId, paused }),
     submissionAccountId: held.submissionAccountId,
   };
   const channel = openPopoutChannel(() => {});
@@ -47,9 +51,11 @@ export function announceUndoneHold(accountId: string | null, held: NonNullable<P
 }
 
 export function cancelPopoutReply(notice: UndoNotice) {
-  if (!notice.cancelledSubmissionId) return;
+  const submissionId = notice.cancelledSubmissionId ?? notice.checkingSubmissionId;
+  if (!submissionId) return;
   const sender = clientForLogin(notice.accountId, useAuthStore.getState().client);
-  if (sender) takeHeldSend(sender, {
-    submissionId: notice.cancelledSubmissionId, submissionAccountId: notice.submissionAccountId,
-  });
+  if (!sender) return;
+  const send = { submissionId, submissionAccountId: notice.submissionAccountId };
+  if (notice.cancelledSubmissionId) takeHeldSend(sender, send);
+  else pauseHeldSend(sender, send, !!notice.paused);
 }

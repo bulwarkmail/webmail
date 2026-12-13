@@ -113,3 +113,39 @@ it('archives the original Inbox conversation even after the Mail tab has left it
     useSettingsStore.setState({ archiveAfterReply: before });
   }
 });
+
+it('does not flag or archive a canceled Pro reply when Drafts did not answer', async () => {
+  const before = useSettingsStore.getState().archiveAfterReply;
+  useSettingsStore.setState({ archiveAfterReply: true });
+  const batchArchive = vi.fn(async () => true);
+  vi.useFakeTimers();
+  try {
+    const sendAt = new Date(Date.now() + 5000).toISOString();
+    Object.assign(client, {
+      cancelEmailSubmission: vi.fn(async () => {}),
+      restoreEmailToDraft: vi.fn().mockRejectedValue(new Error('no answer')),
+      getEmail: vi.fn(async () => null),
+      getEmailFields: async () => [row()],
+      getMailboxes: async () => [folder('a', 'ee')],
+      getThread: async () => ({ emailIds: [ID] }),
+    });
+    useEmailStore.setState({
+      mailboxes: [{ ...folder('d', 'ee'), role: 'drafts' }], batchArchive,
+      refreshScheduledMetadata: vi.fn(async () => {}),
+      sendEmail: async () => ({ scheduled: true, emailId: 'copy', emailSubmissionId: 's1', sendAt }),
+    } as never);
+    const view = render(<ProComposeTabBody tabId="t" data={{ sessionId: 1, mode: 'reply', title: 'Re', sourceEmailId: ID }} />);
+    fireEvent.click(screen.getByText('send'));
+    await vi.advanceTimersByTimeAsync(1);
+    view.unmount();
+    await expect(useEmailStore.getState().cancelUndoSend(client as never, {
+      submissionId: 's1', sendAt, emailId: 'copy', isSmime: false,
+    })).rejects.toMatchObject({ name: 'SendCancelledCleanupError' });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(markEmailKeyword).not.toHaveBeenCalled();
+    expect(batchArchive).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    useSettingsStore.setState({ archiveAfterReply: before });
+  }
+});

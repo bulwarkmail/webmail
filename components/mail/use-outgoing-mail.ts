@@ -12,10 +12,12 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { markOriginal, releaseHeldSend, replyKeyword, takeHeldSend, useReplySettlement, type HeldSendExtras } from "@/lib/outgoing/held-sends";
+import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
-import { cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
+import { heldSend, releaseHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
+import { undoFailureToast } from "@/lib/outgoing/undo";
+import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
@@ -132,7 +134,7 @@ export function useOutgoingMail({
   };
 
   const toastCancelFailure = (error: unknown, cancelFailedTitle: string) => {
-    const { title, message } = cancelFailureToast(error, tViewer, cancelFailedTitle);
+    const { title, message } = undoFailureToast(error, tViewer, cancelFailedTitle);
     toast.error(title, message ? { message } : undefined);
   };
 
@@ -286,6 +288,7 @@ export function useOutgoingMail({
 
     // A message scheduled for later says when it goes, and offers Cancel
     // where a send-delay window offers Undo send.
+    let stopCountdown: (() => void) | undefined;
     const undoToastId = toast.success(isUndoWindow
       ? t('email_viewer.sending_in', { seconds: Math.ceil(undoDurationMs / 1000) })
       : t('compose_send.scheduled_for', { when: formatScheduledSendAt(pending.sendAt, useSettingsStore.getState().timeFormat) }), {
@@ -336,21 +339,26 @@ export function useOutgoingMail({
         onClick: () => {
           if (!undoClient) return refuseSignedOut();
           void (async () => {
+            stopCountdown?.();
+            const held = heldSend(undoClient, pending);
+            const finishUndo = () => {
+              takeHeldSend(undoClient, pending);
+              dropEcho(pending.emailId);
+              cancelAnnouncedSend(pending.submissionId);
+            };
             let restored: Awaited<ReturnType<typeof cancelUndoSend>>;
             try {
               restored = await cancelUndoSend(undoClient, pending);
             } catch (error) {
               console.error('Failed to undo scheduled send:', error);
+              if (error instanceof SendCancelledCleanupError) finishUndo();
               toastCancelFailure(error, t('email_viewer.undo_send_failed'));
               return;
             }
             // The send is undone; opening the draft or refreshing the list
             // failing is no reason to say otherwise.
-            const held = takeHeldSend(undoClient, pending);
-            dropEcho(pending.emailId);
+            finishUndo();
             try {
-              // Never left the server: plugins don't hear about it.
-              cancelAnnouncedSend(pending.submissionId);
               if (!pending.isSmime && await restoreUndoneSend(held, restored, pending, undoLogin, undoClient)) {
                 // Back where it was written.
               } else if (restored && !pending.isSmime) {
@@ -372,7 +380,7 @@ export function useOutgoingMail({
       const sentId = pending.emailId;
       const viewable = sentId && undoClient === client;
       const ownerAccountId = pending.submissionAccountId && pending.submissionAccountId !== client.getAccountId() ? pending.submissionAccountId : undefined;
-      runUndoSendCountdown(undoToastId, {
+      stopCountdown = runUndoSendCountdown(undoToastId, {
         sendAt: Date.parse(pending.sendAt),
         undoEndsAt: shownAt + undoDurationMs,
         maxSeconds: sendDelaySeconds,

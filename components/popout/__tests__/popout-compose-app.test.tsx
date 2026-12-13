@@ -59,6 +59,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async () => {
   };
 });
 
+const { SendCancelledCleanupError } = await import('@/lib/send-failure-message');
 const { PopoutComposeApp } = await import('../popout-compose-app');
 
 const original = useAuthStore.getState();
@@ -773,6 +774,21 @@ describe('a send held for undo', () => {
         main?.close();
       }
     });
+
+    it('ends the countdown without announcing Sent when cancellation succeeded but Drafts did not answer', async () => {
+      cancelUndoSend.mockRejectedValue(new SendCancelledCleanupError('restore', new Error('no answer')));
+      await replyFromWindow(30);
+      const later = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(sendAt) + 6000);
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 1200)); });
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        expect(screen.queryByText('sent')).toBeNull();
+        expect(heard).toContainEqual(expect.objectContaining({ cancelledSubmissionId: 'sub1' }));
+      } finally {
+        later.mockRestore();
+      }
+    }, 10000);
 
     it('closes even when the keyword write in a standalone window hangs', async () => {
       await replyFromWindow(2.5);

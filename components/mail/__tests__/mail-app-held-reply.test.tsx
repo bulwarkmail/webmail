@@ -27,6 +27,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
   };
 } }));
 type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string) => Promise<boolean | void>; onReply?: () => void };
+vi.mock('@/components/email/thread-conversation-view', () => ({}));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ mvConversation, onQuickReply, onReply }: ViewerProps) => (
     <div>
@@ -252,4 +253,25 @@ describe('a quick reply once the server has it', () => {
     });
     await waitFor(() => expect(screen.getByTestId('sidebar-counts')).toHaveTextContent('scheduled 0'));
   }, 15_000);
+});
+
+it('removes the echo and stops the reply clock even if the draft restore has no answer', async () => {
+  const { SendCancelledCleanupError } = await import('@/lib/send-failure-message');
+  cancelUndoSend.mockRejectedValue(new SendCancelledCleanupError('restore', new Error('no answer')));
+  render(<MailApp />);
+  const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
+  await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
+  vi.useFakeTimers();
+  try {
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'quick send' })); });
+    expect(reader).toHaveTextContent('sent-1');
+    const undo = useToastStore.getState().toasts.find(t => t.action)!;
+    await act(async () => { undo.action!.onClick(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(markEmailKeyword).not.toHaveBeenCalled();
+    expect(reader).not.toHaveTextContent('sent-1');
+    expect(useToastStore.getState().toasts.some(t => t.title === 'compose_send.sent')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });

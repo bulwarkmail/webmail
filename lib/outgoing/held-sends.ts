@@ -1,60 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
-import { isUndoWindow } from '@/lib/held-send';
+import type { EmailWriteSource } from '@/stores/email/types';
+import { holdSend, type HeldSendExtras } from './held-registry';
 import { runArchiveAfterReply, type ArchiveAfterReply } from '@/lib/archive-after-reply';
 import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { toast } from '@/stores/toast-store';
-
-/** What waits with a send in its Undo window (mail-p2-8). */
-export type HeldSendExtras = {
-  /** Marks the answered message; runs once the message really goes. */
-  answer?: () => Promise<void>;
-  origin?:
-    | { kind: 'quick-reply'; emailId: string; text: string }
-    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
-};
-
-// A tab can close before the mail page handles Undo. Submission ids are
-// local to a login and JMAP account, including shared identities (#874).
-type Submission = Pick<PendingUndoSend, 'submissionId' | 'submissionAccountId'>;
-const holds = new WeakMap<IJMAPClient, Map<string, HeldSendExtras>>();
-
-function keyOf(send: Submission) {
-  return JSON.stringify([send.submissionAccountId, send.submissionId]);
-}
-
-export function takeHeldSend(client: IJMAPClient, send: Submission) {
-  const registry = holds.get(client);
-  const key = keyOf(send);
-  const held = registry?.get(key);
-  registry?.delete(key);
-  return held;
-}
-
-export function releaseHeldSend(client: IJMAPClient, send: Submission) {
-  void takeHeldSend(client, send)?.answer?.();
-}
-
-export function holdSend(client: IJMAPClient, result: SendEmailResult, extras: HeldSendExtras): boolean {
-  if (!result.scheduled || !result.emailSubmissionId || !isUndoWindow(result.sendAt)) return false;
-  const send = { submissionId: result.emailSubmissionId, submissionAccountId: result.submissionAccountId };
-  const registry = holds.get(client) ?? new Map<string, HeldSendExtras>();
-  holds.set(client, registry);
-  const key = keyOf(send);
-  registry.set(key, extras);
-  setTimeout(() => {
-    if (registry.get(key) === extras) releaseHeldSend(client, send);
-  }, Math.max(Date.parse(result.sendAt!) - Date.now(), 0));
-  return true;
-}
 
 export function replyKeyword(mode: string) {
   if (mode === 'reply' || mode === 'replyAll') return '$answered';

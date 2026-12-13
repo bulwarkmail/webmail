@@ -24,7 +24,8 @@ import { sendComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { clientForLogin } from "@/lib/login-client";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
-import { cancelFailureToast } from "@/lib/send-failure-message";
+import { undoFailureToast, UnconfirmedCancellation } from "@/lib/outgoing/undo";
+import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import { announceDraftKept, announceMailChanged, announceSentToMainWindow, askRescuedDraftId, watchMainWindow, type PopoutSentNotice, type RescuedDraft } from "@/lib/popout/channel";
 import { acknowledgeComposeHandoff, forgetComposePayload, receiveComposeHandoff, rememberComposePayload, rememberedComposePayload, watchHandoffCancel } from "@/lib/popout/compose-handoff";
 import type { ComposePopoutPayload } from "@/lib/popout/compose-payload";
@@ -99,24 +100,25 @@ function SendingWithUndo({ held, onUndone, onGone }: {
   const tSend = useTranslations("compose_send");
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const [stopped, setStopped] = useState<string>();
   const sendAt = Date.parse(held.sendAt);
   // The whole delay from now, as the main window's toast counts it (compose-p3-8).
   const [undoEnd] = useState(() => undoEndsAt(sendAt, Date.now(), useSettingsStore.getState().sendDelaySeconds));
   const over = !Number.isFinite(sendAt) || now >= undoEnd;
 
   useEffect(() => {
-    if (over) return;
+    if (over || stopped) return;
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
-  }, [over]);
+  }, [over, stopped]);
 
   // Too late to undo: the plugins hear of the send now, and the window goes.
   useEffect(() => {
-    if (!over || busy) return;
+    if (!over || busy || stopped) return;
     releaseAnnouncedSend(held.submissionId);
     const timer = setTimeout(onGone, RELEASE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [over, busy, held.submissionId, onGone]);
+  }, [over, busy, stopped, held.submissionId, onGone]);
 
   const undo = async () => {
     // Never another login: the submission id names another submission there.
@@ -128,14 +130,23 @@ function SendingWithUndo({ held, onUndone, onGone }: {
       return;
     }
     setBusy(true);
+    const login = held.localAccountId ?? useAuthStore.getState().activeAccountId;
+    announceUndoneHold(login, held, true);
     let restored: Email | null;
     try {
       restored = await useEmailStore.getState().cancelUndoSend(client, held);
     } catch (error) {
       debug.error("Failed to undo the send:", error);
-      const { title, message } = cancelFailureToast(error, tViewer, tViewer("undo_send_failed"));
+      const { title, message } = undoFailureToast(error, tViewer, tViewer("undo_send_failed"));
       toast.error(title, message ? { message } : undefined);
-      setBusy(false);
+      if (error instanceof SendCancelledCleanupError || error instanceof UnconfirmedCancellation) {
+        cancelAnnouncedSend(held.submissionId);
+        announceUndoneHold(login, held);
+        setStopped(title);
+      } else {
+        announceUndoneHold(login, held, false);
+        setBusy(false);
+      }
       return;
     }
     // Never left the server: plugins don't hear about it.
@@ -143,6 +154,7 @@ function SendingWithUndo({ held, onUndone, onGone }: {
     onUndone(held.isSmime ? null : restored);
   };
 
+  if (stopped) return <SendStatus text={stopped} />;
   // As the main window's toast counts: never past the delay the user picked.
   const seconds = secondsUntilSend(undoEnd, now, useSettingsStore.getState().sendDelaySeconds);
   // Once Undo is over, "Sent" for the moment before the window goes, as the

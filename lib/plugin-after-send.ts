@@ -40,7 +40,7 @@ interface AfterSendPayload {
   composerId: string | null;
 }
 
-const held = new Map<string, { timer: ReturnType<typeof setTimeout>; payload: AfterSendPayload }>();
+const held = new Map<string, { timer: ReturnType<typeof setTimeout>; payload: AfterSendPayload; paused?: boolean; expired?: boolean }>();
 
 function emit(payload: AfterSendPayload): void {
   if (emailHooks.onAfterEmailSend.size === 0) return;
@@ -70,13 +70,21 @@ export function announceSent(result: SendEmailResult, message: SentMessage): voi
   if (result.scheduled && submissionId && result.sendAt) {
     const wait = Math.max(0, Date.parse(result.sendAt) - Date.now());
     const timer = setTimeout(() => {
-      held.delete(submissionId);
-      emit(payload);
+      const entry = held.get(submissionId);
+      if (entry?.paused) entry.expired = true;
+      else releaseAnnouncedSend(submissionId);
     }, Number.isFinite(wait) ? wait : 0);
     held.set(submissionId, { timer, payload });
     return;
   }
   emit(payload);
+}
+
+export function pauseAnnouncedSend(submissionId: string, paused: boolean): void {
+  const entry = held.get(submissionId);
+  if (!entry) return;
+  entry.paused = paused;
+  if (!paused && entry.expired) releaseAnnouncedSend(submissionId);
 }
 
 /** The user undid a held send: it is not reported. */
