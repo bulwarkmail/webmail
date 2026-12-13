@@ -207,7 +207,8 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
 export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/desktop/policy-schema.ts', why: 'parses a host out of a policy value to check it, and fetches nothing' },
   { file: 'app/(main)/admin/_pages/marketplace-detail.tsx', why: "link to an extension's source host, from the directory's answer" },
-  { file: 'app/(main)/setup/page.tsx', why: "the instance's own origin, and scheme checks of the admin-entered server URL" },
+  { file: 'app/(main)/setup/_screens.tsx', why: "the instance's own origin" },
+  { file: 'app/(main)/setup/_steps/server-step.tsx', why: 'scheme checks of the admin-entered server URL' },
   { file: 'app/api/plugin-secrets/route.ts', why: "scheme check of a credential's server URL" },
   { file: 'lib/admin/organisation-policy.ts', why: 'parses and normalises the company calendar feed URLs an admin entered (webcal to https)' },
   { file: 'components/admin/org/sections/company-calendars-section.tsx', why: 'checks the company calendar feed URL the admin is typing' },
