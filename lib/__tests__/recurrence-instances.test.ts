@@ -722,3 +722,14 @@ describe('the organizer of an existing override written on the base event', () =
     expect(withNewOverrideDetails(occurrence({ title: 'Moved' }), { title: 'Renamed' })).toEqual({ title: 'Renamed' });
   });
 });
+
+it('restores a nominal day in the occurrence zone when an override inherits its duration', () => {
+  const start = '2026-10-24T12:00:00';
+  const base: Partial<CalendarEvent> = {
+    id: 'b', duration: 'P1D', timeZone: 'Europe/Berlin', recurrenceRules: dailyRule,
+    recurrenceOverrides: { [start]: { title: 'Special session' } },
+  };
+  const occurrence = instance({ start, recurrenceId: start, utcStart: '2026-10-24T10:00:00Z' });
+  const [restored] = hydrateRecurrenceInstances([occurrence], new Map([['b', base]]));
+  expect(restored.utcEnd).toBe('2026-10-25T11:00:00.000Z');
+});

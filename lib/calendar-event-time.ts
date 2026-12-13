@@ -1,7 +1,6 @@
 import { parseISO } from 'date-fns';
-import { fromWallClock, getWallClock, isValidTimeZone, parseLocalDateTime, type WallClock } from '@/lib/timezone';
+import { fromWallClock, isValidTimeZone, parseLocalDateTime, type WallClock } from '@/lib/timezone';
 import type { CalendarEvent } from '@/lib/jmap/types';
-import { parseDurationParts } from './calendar-duration';
 
 /** Wall-clock arithmetic on plain fields, independent of any zone. */
 export function shiftWallClock(w: WallClock, days: number, seconds: number): WallClock {
@@ -35,15 +34,4 @@ export function eventStartInstant(event: Partial<CalendarEvent>): Date | null {
     if (wall) return fromWallClock(wall, event.timeZone);
   }
   return null;
-}
-
-/** Add nominal days in the organizer's zone, then elapsed seconds on the timeline. */
-export function endInstant(start: Date, duration: string | undefined, zone?: string | null): Date {
-  const parts = duration && parseDurationParts(duration);
-  if (!parts || isNaN(start.getTime())) return start;
-  const { days, seconds } = parts;
-  const base = days && zone && isValidTimeZone(zone)
-    ? fromWallClock(shiftWallClock(getWallClock(start, zone), days, 0), zone).getTime()
-    : start.getTime() + days * 86400000;
-  return new Date(base + seconds * 1000);
 }

@@ -1,10 +1,11 @@
+import { endInstant } from '@/lib/calendar-zoned-time';
 import type { Email, Attachment, CalendarEvent, CalendarParticipant, EmailBodyPart } from '@/lib/jmap/types';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 import { authenticationResultsUsable, hasAlignedAuthenticationPass, isImportedMessage } from '@/lib/email-headers';
 import { getTimeZoneOffsetMs, isValidTimeZone, parseLocalDateTime } from '@/lib/timezone';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
 import { parseDurationParts } from './calendar-duration';
-import { endInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from './calendar-event-time';
+import { eventStartInstant, formatLocalDateTime, shiftWallClock } from './calendar-event-time';
 
 export type InvitationMethod =
   | 'publish'

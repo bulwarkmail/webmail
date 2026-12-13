@@ -22,7 +22,8 @@
  */
 
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
-import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { endInstant } from '@/lib/calendar-zoned-time';
+import { parseDurationParts } from '@/lib/calendar-duration';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 import { RECURRENCE_OVERRIDE_IMMUTABLE_KEYS } from '@/lib/recurrence-overrides';
@@ -468,13 +469,6 @@ function fillReplyStub(
   if (!occurrence.description && base.description) occurrence.description = base.description;
 }
 
-function shiftIso(from: string | null | undefined, seconds: number): string | null {
-  if (!from) return null;
-  const ms = Date.parse(from);
-  if (Number.isNaN(ms)) return null;
-  return new Date(ms + seconds * 1000).toISOString();
-}
-
 /**
  * Give expanded occurrences the base-event context the rest of the app
  * expects from an occurrence (and that the client-side expansion used to
@@ -512,9 +506,11 @@ export function hydrateRecurrenceInstances(
     fillReplyStub(hydrated, base, override);
     if (override && override.duration == null && base.duration && hydrated.duration !== base.duration) {
       hydrated.duration = base.duration;
-      const seconds = parseDurationSeconds(base.duration);
-      if (seconds !== null && !hydrated.showWithoutTime) {
-        hydrated.utcEnd = shiftIso(hydrated.utcStart, seconds) ?? hydrated.utcEnd;
+      if (!hydrated.showWithoutTime && hydrated.utcStart && parseDurationParts(base.duration)) {
+        const start = new Date(hydrated.utcStart);
+        if (!isNaN(start.getTime())) {
+          hydrated.utcEnd = endInstant(start, base.duration, hydrated.timeZone).toISOString();
+        }
       }
     }
     return hydrated;

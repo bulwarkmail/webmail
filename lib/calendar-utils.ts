@@ -1,6 +1,7 @@
+import { endInstant } from '@/lib/calendar-zoned-time';
 import { addDays, differenceInCalendarDays, isSameDay, parseISO, startOfDay, subMilliseconds } from "date-fns";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
-import { endInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
+import { eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
 

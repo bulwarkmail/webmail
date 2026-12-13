@@ -1,3 +1,4 @@
+import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseISO } from 'date-fns';
 import type {
   CalendarEvent,
@@ -40,11 +41,9 @@ export function computeFireTime(
   const start = event.utcStart ? new Date(event.utcStart) : parseISO(event.start);
   let baseTime = start.getTime();
   if (trigger.relativeTo === 'end') {
-    // The desktop reminder worker has no settings store. Prefer the server's
-    // resolved end and use elapsed time when only a duration is available.
     baseTime = event.utcEnd
       ? new Date(event.utcEnd).getTime()
-      : baseTime + (parseDurationSeconds(event.duration) ?? 0) * 1000;
+      : endInstant(start, event.duration, event.timeZone).getTime();
   }
 
   if (Number.isNaN(baseTime)) return null;
