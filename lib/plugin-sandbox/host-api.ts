@@ -4,7 +4,9 @@
 
 import type { AppInfoView, InstalledPlugin, Permission } from '../plugin-types';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
-import { completesComposeTakeover, composeTakeoverOptions, rawSendError } from '@/lib/outgoing/compose-takeover';
+import { completesComposeTakeover, composeTakeoverOptions, trackRawSend } from '@/lib/outgoing/compose-takeover';
+import { noteUnconfirmedRawSend, rawMessageId, reconcileRawSend } from '@/lib/outgoing/unconfirmed-raw-sends';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover-headers';
 import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
 import { fetchConfig } from '@/hooks/use-config';
@@ -955,16 +957,17 @@ async function doJmapSendRaw(
   const complete = withTakeoverHeaders(labelled, takeover);
   const submission = takeoverSubmission(takeover);
   const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
-  const result = await useEmailStore.getState().sendRawEmail(
-    client,
-    blob,
-    identityId,
-    opts?.delayedUntil,
-    opts?.envelopeRecipients,
-    // Completing the composer's send: offline mode may keep it (#523). Its
-    // delivery notifications and required TLS go to the server with it.
-    { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
-  ).catch(rawSendError(pluginId, identityId, true));
+  const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, complete, true, () =>
+    useEmailStore.getState().sendRawEmail(
+      client,
+      blob,
+      identityId,
+      opts?.delayedUntil,
+      opts?.envelopeRecipients,
+      // Completing the composer's send: offline mode may keep it (#523). Its
+      // delivery notifications and required TLS go to the server with it.
+      { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
+    )));
   submitted?.();
   return result;
 }
@@ -1009,16 +1012,33 @@ async function doJmapSubmitRaw(
     return queued;
   }
 
-  const result = await client.submitRawEmail(
-    blob,
-    identityId,
-    opts?.delayedUntil,
-    opts?.envelopeRecipients,
-    undefined,
-    submission,
-  ).catch(rawSendError(pluginId, identityId, false));
+  const result = await trackRawSend(pluginId, identityId, false, () => sendOnce(client, complete, false, () =>
+    client.submitRawEmail(
+      blob,
+      identityId,
+      opts?.delayedUntil,
+      opts?.envelopeRecipients,
+      undefined,
+      submission,
+    )));
   submitted?.();
   return result;
+}
+
+/**
+ * A raw send of `bytes`, unless an earlier send of the same message may have
+ * gone out and the server doesn't show that it didn't (unconfirmed-raw-sends.ts).
+ */
+async function sendOnce<T>(client: IJMAPClient, bytes: Uint8Array, copyKept: boolean, send: () => Promise<T>): Promise<T> {
+  const login = useAuthStore.getState().activeAccountId;
+  const messageId = rawMessageId(bytes);
+  await reconcileRawSend(client, login, messageId, copyKept);
+  try {
+    return await send();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'SendUnconfirmedError') noteUnconfirmedRawSend(login, messageId);
+    throw error;
+  }
 }
 
 interface JmapImportRawOptions {

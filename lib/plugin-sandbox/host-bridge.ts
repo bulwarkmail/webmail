@@ -10,6 +10,7 @@
 import type { HostFeaturesView, InstalledPlugin, SlotName, PluginTier } from '../plugin-types';
 import { dispatchApiCall } from './host-api';
 import { closeEventStreamsOf } from './event-streams';
+import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
 export type { RegionalSnapshot };
@@ -544,11 +545,9 @@ export class SandboxInstance {
             const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe });
             this.send({ type: 'api-response', id, ok: true, result });
           } catch (err) {
-            // The sandbox recreates an Error from this string. Keep the
-            // outcome identifiable to a plugin that handles it itself.
-            const error = err instanceof Error && err.name === 'SendUnconfirmedError'
-              ? err.toString() : (err as Error).message ?? String(err);
-            this.send({ type: 'api-response', id, ok: false, error });
+            // The sandbox recreates an Error from this. Outcomes a plugin
+            // handles itself keep their name and code (api-errors.ts).
+            this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
           }
         })();
         return;
