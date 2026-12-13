@@ -430,6 +430,8 @@ function DraggableAttachmentChip({ attachment, client, accountId, enabled, downl
 }
 
 const NO_BODY_SELECTION = { text: '' };
+/** How long a loaded message stays on screen while the next one loads, before the skeleton. */
+const SLOW_BODY_LOAD_MS = 300;
 
 
 export function EmailViewer({
@@ -1592,7 +1594,23 @@ export function EmailViewer({
   // An empty bodyValues with no referenced parts means the email has no body
   // (e.g. calendar-only invites) - not "still loading".
   const hasBodyParts = (email?.textBody?.length ?? 0) > 0 || (email?.htmlBody?.length ?? 0) > 0;
-  const isBodyLoading = isLoading || (hasBodyParts && (!email?.bodyValues || Object.keys(email.bodyValues).length === 0));
+  const hasBody = !!email?.bodyValues && Object.keys(email.bodyValues).length > 0;
+  // A message that is loaded stays on screen while the next one loads (the
+  // conversation layout keeps it selected until the new one arrives), and
+  // gives way to the skeleton only when loading is slow: swapping its body
+  // for a skeleton on every click made the reader flicker.
+  const loadCountRef = useRef(0);
+  const wasLoadingRef = useRef(false);
+  if (isLoading && !wasLoadingRef.current) loadCountRef.current++;
+  wasLoadingRef.current = isLoading;
+  const loadCount = loadCountRef.current;
+  const [slowLoad, setSlowLoad] = useState(0);
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = window.setTimeout(() => setSlowLoad(loadCount), SLOW_BODY_LOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLoading, loadCount]);
+  const isBodyLoading = (isLoading && (!hasBody || slowLoad === loadCount)) || (hasBodyParts && !hasBody);
 
   // Gates the quick reply on the iframe having loaded the current srcDoc, so
   // it doesn't flash in below a still-resizing iframe.
