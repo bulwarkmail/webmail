@@ -494,3 +494,55 @@ describe('one message per Send', () => {
     expect(screen.getByTestId('send-warnings')).toHaveTextContent('attached');
   });
 });
+
+// review-composer-3 finding 5: "Send anyway" answers the warnings shown for
+// the message as it was, not those an edit brings up afterwards.
+describe('Send anyway', () => {
+  it('asks about problems an edit added after the answer', async () => {
+    useSettingsStore.setState({
+      emptySubjectWarningEnabled: true, placeholderWarningEnabled: true,
+      attachmentReminderEnabled: true, attachmentReminderKeywords: ['attached'],
+    });
+    const c = await openComposer(false);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: '' } });
+    await c.sendNow();
+    expect(screen.getByTestId('send-warnings')).toBeVisible();
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    fireEvent.click(screen.getByTestId('send-warnings-send'));
+    await advance();
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Now with a subject' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Report attached for {{name}}' } });
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance(3000);
+    expect(c.send).not.toHaveBeenCalled();
+    const list = screen.getByTestId('send-warnings-list');
+    expect(list).toHaveTextContent('{{name}}');
+    expect(list).toHaveTextContent('attached');
+  });
+
+  it('sends without asking again while the answered message stays as it was', async () => {
+    useSettingsStore.setState({ emptySubjectWarningEnabled: true });
+    const c = await openComposer(false);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: '' } });
+    await c.sendNow();
+    fireEvent.click(screen.getByTestId('send-warnings-send'));
+    await advance(3000);
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].subject).toBe('');
+  });
+
+  it('asks about an empty subject again after the text changed it back', async () => {
+    useSettingsStore.setState({ emptySubjectWarningEnabled: true });
+    const c = await openComposer(false);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: '' } });
+    await c.sendNow();
+    act(() => usePolicyStore.setState({ loaded: false, fetching: true }));
+    fireEvent.click(screen.getByTestId('send-warnings-send'));
+    await advance();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: '' } });
+    act(() => usePolicyStore.setState({ loaded: true, fetching: false }));
+    await advance(3000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(screen.getByTestId('send-warnings')).toBeVisible();
+  });
+});

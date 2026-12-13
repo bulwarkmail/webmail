@@ -1054,13 +1054,9 @@ export function EmailComposer({
   // What the checks before sending found (no subject, no text, placeholders,
   // a missing attachment, open proofreading issues), asked about in one dialog.
   // `schedule`: asked before the schedule dialog, which opens on "Schedule anyway".
-  const [sendWarnings, setSendWarnings] = useState<{ items: SendWarning[]; delayedUntil?: string; schedule?: boolean } | null>(null);
+  // `accepted`: what "Send anyway" accepts, as sendWarningsNow keys it.
+  const [sendWarnings, setSendWarnings] = useState<{ items: SendWarning[]; accepted: string[]; delayedUntil?: string; schedule?: boolean } | null>(null);
   const checkThenScheduleRef = useRef<() => void>(() => {});
-  // Open proofreading issues, once a checker asked to warn about them.
-  const proofreadingConfirmedRef = useRef(false);
-  // The account a reply was confirmed to leave from, though the original came
-  // to another one. Picking yet another account asks again.
-  const accountConfirmedRef = useRef<string | null>(null);
   const fromSelectRef = useRef<HTMLSelectElement>(null);
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
@@ -3009,10 +3005,10 @@ export function EmailComposer({
     if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
   }, []);
   const confirmingSendRef = useRef(false);
-  // The user confirmed sending without a subject for this message.
-  const emptySubjectConfirmedRef = useRef(false);
-  // ... and without text.
-  const emptyTextConfirmedRef = useRef(false);
+  // Warnings answered with "Send anyway", each keyed with what it looked at:
+  // the subject, the text, the words a missing file was found in, the
+  // account a reply leaves from. An edit to that makes it a new warning.
+  const acceptedWarningsRef = useRef<Set<string>>(new Set());
   // Placeholders the user chose to send as they are. The warning comes back
   // only for one that is not in here.
   const confirmedPlaceholdersRef = useRef<Set<string>>(new Set());
@@ -3065,17 +3061,24 @@ export function EmailComposer({
   );
 
   // What the user may have missed, asked about in one dialog before sending.
-  // Answered with "Send anyway", the subject, the text, the placeholders
-  // listed and the proofreading issues aren't asked about again.
-  const sendWarningsNow = (): SendWarning[] => {
+  // A warning answered with "Send anyway" isn't asked about again while
+  // what it is about stays as it was (acceptedWarningsRef); the placeholders
+  // listed aren't asked about again at all.
+  const sendWarningsNow = (): { items: SendWarning[]; accepted: string[] } => {
     const warnings: SendWarning[] = [];
+    const accepted: string[] = [];
+    const warn = (warning: SendWarning, key?: string) => {
+      if (key !== undefined && acceptedWarningsRef.current.has(key)) return;
+      warnings.push(warning);
+      if (key !== undefined) accepted.push(key);
+    };
     // Empty subject confirmation (#684).
-    if (!emptySubjectConfirmedRef.current && emptySubjectWarningEnabled && !subject.trim()) {
-      warnings.push({ kind: 'subject' });
+    if (emptySubjectWarningEnabled && !subject.trim()) {
+      warn({ kind: 'subject' }, JSON.stringify(['subject', subject]));
     }
     // No text and no file: Send stays enabled and asks instead.
-    if (!emptyTextConfirmedRef.current && !hasContent()) {
-      warnings.push({ kind: 'text' });
+    if (!hasContent()) {
+      warn({ kind: 'text' }, JSON.stringify(['text', body]));
     }
 
     const checkMissingAttachment = attachmentReminderEnabled
@@ -3094,22 +3097,20 @@ export function EmailComposer({
         t.raw('placeholder_words'),
       ]);
       if (found.some(p => !confirmedPlaceholdersRef.current.has(p))) {
-        warnings.push({ kind: 'placeholders', matches: found });
+        warn({ kind: 'placeholders', matches: found });
       }
     }
 
     if (checkMissingAttachment) {
       const searchText = `${subject} ${bodyText}`.toLowerCase();
       const matched = attachmentReminderKeywords.find(kw => searchText.includes(kw.toLowerCase()));
-      if (matched) warnings.push({ kind: 'attachment', keyword: matched });
+      if (matched) warn({ kind: 'attachment', keyword: matched }, JSON.stringify(['attachment', searchText]));
     }
 
     // Open proofreading issues, when a checker asked for the warning (the
     // LanguageTool plugin's "warn before sending" option).
-    if (!proofreadingConfirmedRef.current) {
-      const open = proofreading.sendWarningIssues().length;
-      if (open > 0) warnings.push({ kind: 'proofreading', count: open });
-    }
+    const open = proofreading.sendWarningIssues().length;
+    if (open > 0) warn({ kind: 'proofreading', count: open }, JSON.stringify(['proofreading', subject, body]));
 
     // A reply leaving from another account than the one the original came
     // to (#1666). The draft of a reply re-opened later is still a reply.
@@ -3119,15 +3120,16 @@ export function EmailComposer({
       composingAccountId,
       useAccountStore.getState().accounts.map((a) => a.id),
     );
-    if (accountMismatch && accountConfirmedRef.current !== accountMismatch.sending) {
-      warnings.push({
+    if (accountMismatch) {
+      // Picking yet another account asks again.
+      warn({
         kind: 'account',
         login: accountMismatch.sending,
         received: accountNameOf(accountMismatch.received),
         sending: accountNameOf(accountMismatch.sending),
-      });
+      }, JSON.stringify(['account', accountMismatch.sending]));
     }
-    return warnings;
+    return { items: warnings, accepted };
   };
 
   // A sent message leaves an empty composer behind: no recipients, text or
@@ -3472,15 +3474,13 @@ export function EmailComposer({
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
   type SendOptions = {
-    /** "Send anyway" in the warnings dialog: don't check those again. */
-    warningsConfirmed?: boolean;
     delayedUntil?: string;
     /** Only the checks, then the schedule dialog instead of a send. */
     checkOnly?: boolean;
   };
 
   const checkAndSend = async (
-    { warningsConfirmed = false, delayedUntil, checkOnly = false }: SendOptions, attempt: SendAttempt,
+    { delayedUntil, checkOnly = false }: SendOptions, attempt: SendAttempt,
   ): Promise<SendOutcome> => {
     // Everything below reads this render: the message as it is now.
     const revision = messageRevision();
@@ -3532,15 +3532,13 @@ export function EmailComposer({
     }
 
     // What the user may have missed, asked about in one dialog (two in a
-    // row used to ask about each in turn). Answered with "Send anyway", the
-    // subject, the text, the placeholders listed and the proofreading issues
-    // aren't asked about again for this message.
-    if (!warningsConfirmed) {
-      const warnings = sendWarningsNow();
-      if (warnings.length > 0) {
-        setSendWarnings({ items: warnings, delayedUntil, ...(checkOnly ? { schedule: true } : {}) });
-        return;
-      }
+    // row used to ask about each in turn). Also after "Send anyway" and on
+    // a scheduled send: only what was answered for the message as it is
+    // now is left out.
+    const warnings = sendWarningsNow();
+    if (warnings.items.length > 0) {
+      setSendWarnings({ ...warnings, delayedUntil, ...(checkOnly ? { schedule: true } : {}) });
+      return;
     }
     if (checkOnly) {
       setShowScheduleDialog(true);
@@ -4997,8 +4995,9 @@ export function EmailComposer({
       <ScheduleSendDialog
         isOpen={showScheduleDialog}
         onClose={() => setShowScheduleDialog(false)}
-        // Checked before the dialog opened (openScheduleDialog).
-        onSchedule={(delayedUntil) => handleSend({ delayedUntil, warningsConfirmed: true })}
+        // Checked before the dialog opened (openScheduleDialog); a warning
+        // answered then is asked about again only after an edit.
+        onSchedule={(delayedUntil) => handleSend({ delayedUntil })}
         supported={!!composerClient?.hasDelayedSend()}
         maxDelayedSend={composerClient?.getMaxDelayedSend() ?? 0}
         disabled={!canSend || isSending || isSavingAndClosing}
@@ -5028,25 +5027,19 @@ export function EmailComposer({
         }}
         onSendAnyway={(dontAskAgain) => {
           if (!sendWarnings) return;
-          const { items, delayedUntil, schedule } = sendWarnings;
+          const { items, accepted, delayedUntil, schedule } = sendWarnings;
+          for (const key of accepted) acceptedWarningsRef.current.add(key);
           for (const warning of items) {
             if (warning.kind === 'subject') {
-              emptySubjectConfirmedRef.current = true;
               if (dontAskAgain) updateSetting('emptySubjectWarningEnabled', false);
-            } else if (warning.kind === 'text') {
-              emptyTextConfirmedRef.current = true;
             } else if (warning.kind === 'placeholders') {
               warning.matches.forEach((p) => confirmedPlaceholdersRef.current.add(p));
               if (dontAskAgain) updateSetting('placeholderWarningEnabled', false);
-            } else if (warning.kind === 'proofreading') {
-              proofreadingConfirmedRef.current = true;
-            } else if (warning.kind === 'account') {
-              accountConfirmedRef.current = warning.login;
             }
           }
           setSendWarnings(null);
           if (schedule) setShowScheduleDialog(true);
-          else handleSend({ warningsConfirmed: true, delayedUntil });
+          else handleSend({ delayedUntil });
         }}
       />
 
