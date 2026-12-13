@@ -605,6 +605,11 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     }
   };
 
+  // The user can keep editing while the preceding save is in flight.
+  // Read the fields and their version together when this save gets its turn.
+  const saveDraftOnceRef = useRef(saveDraftOnce);
+  saveDraftOnceRef.current = saveDraftOnce;
+
   // Serialize saves: each call waits for the previous in-flight save before
   // running. This prevents the autosave timer and the send button from
   // racing two `Email/set { destroy, create }` requests against the same
@@ -616,7 +621,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       if (previous) {
         try { await previous; } catch { /* prior failure already reported */ }
       }
-      const id = await saveDraftOnce(!!opts.auto);
+      const id = await saveDraftOnceRef.current(!!opts.auto);
       // Only the save the user asked for is read out: autosave would say it
       // every minute, and the save before sending is followed by "Sent".
       if (opts.announce && id && !saveFailedRef.current) announceStatus(t('draft_saved'));

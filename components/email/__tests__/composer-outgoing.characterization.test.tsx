@@ -835,6 +835,29 @@ describe('draft save timing', () => {
     }));
   });
 
+  it('reads the latest edit and replacement id when a queued save starts', async () => {
+    let finish!: (id: string) => void;
+    const save = unsignedDraft().mockReturnValueOnce(new Promise<string>(resolve => { finish = resolve; }));
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    change('First');
+    await tick(2000);
+    change('Queued');
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
+    change('Latest');
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    await act(async () => { finish('first-id'); });
+    await tick(0);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1][1]).toBe('Latest');
+    expect.soft(save.mock.calls[1].slice(5, 8)).toEqual([TEAM.id, TEAM.email, 'first-id']);
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      subject: 'Latest', selectedIdentityId: TEAM.id, draftId: 'draft-new', unsaved: false,
+    }));
+  });
+
   it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
     const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
     const onSaveState = vi.fn();
