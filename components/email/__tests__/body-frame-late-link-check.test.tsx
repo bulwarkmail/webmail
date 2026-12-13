@@ -4,7 +4,19 @@
 // registered later left the links with their raw address (security
 // re-check, finding 3).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+
+const renders = vi.hoisted(() => ({ frame: 0 }));
+vi.mock('../email-body-frame', async (importActual) => {
+  const actual = await importActual<typeof import('../email-body-frame')>();
+  return {
+    EmailBodyFrame: (props: Parameters<typeof actual.EmailBodyFrame>[0]) => {
+      renders.frame++;
+      return actual.EmailBodyFrame(props);
+    },
+  };
+});
 
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -18,6 +30,7 @@ class NoopResizeObserver {
 beforeEach(() => { vi.stubGlobal('ResizeObserver', NoopResizeObserver); });
 
 const { ConversationEmailBody } = await import('../thread-conversation-view');
+const { EmailBodyFrame } = await import('../email-body-frame');
 const { clearAllHooks, uiHooks } = await import('@/lib/plugin-hooks');
 const { resetLinkGateHolder } = await import('@/lib/link-gate-holder');
 
@@ -44,9 +57,39 @@ function wired() {
 }
 
 describe('a link check that registers after the frame was wired', () => {
+  it('wires an ordinary message without rendering the frame again', () => {
+    const ref = createRef<HTMLIFrameElement>();
+    const srcDoc = '<a data-bulwark-href="https://site.example/a">web</a>';
+    renders.frame = 0;
+    render(<EmailBodyFrame frameRef={ref} srcDoc={srcDoc} title="body" emailId="e1" style={{}}
+      printable recolorDark={false} ownDarkStyles={false} remoteContentAllowed={false}
+      reading={{} as never} fit={{ enabled: false }} downloadsOffRef={{ current: false }}
+      selectionMenu={{ openRef: { current: () => false } }} onCidLink={() => {}} />);
+    const iframe = ref.current!;
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = srcDoc;
+    fireEvent.load(iframe);
+    expect(doc.querySelector('a')!.href).toBe('https://site.example/a');
+    expect(renders.frame).toBe(1);
+  });
+
+  it('leaves the status and menu to the browser while links carry their own address', () => {
+    const doc = wired();
+    const web = doc.getElementById('web')!;
+    fireEvent.mouseOver(web);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(fireEvent.contextMenu(web)).toBe(true);
+    const check = actRegister();
+    fireEvent.focusIn(web);
+    expect(screen.getByRole('status')).toHaveTextContent('https://site.example/a');
+    act(() => check.dispose());
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(fireEvent.contextMenu(web)).toBe(true);
+  });
+
   it('shows the destination outside the mail on hover and focus, and copies it from the menu', () => {
     const doc = wired();
-    uiHooks.onBeforeExternalLink.register('check', () => true);
+    actRegister();
     const web = doc.getElementById('web')!;
     const gated = web.getAttribute('href');
     expect(gated).toMatch(/\/open-link#/);
@@ -73,11 +116,17 @@ describe('a link check that registers after the frame was wired', () => {
     const web = doc.getElementById('web')!;
     expect(web.getAttribute('href')).toBe('https://site.example/a');
 
-    const check = uiHooks.onBeforeExternalLink.register('check', () => true);
+    const check = actRegister();
     expect(web.getAttribute('href')).toMatch(/\/open-link#[0-9a-f]{32}$/);
     expect(doc.getElementById('mail')!.getAttribute('href')).toBe('mailto:a@b.example');
 
-    check.dispose();
+    act(() => check.dispose());
     expect(web.getAttribute('href')).toBe('https://site.example/a');
   });
 });
+
+function actRegister() {
+  let check!: { dispose: () => void };
+  act(() => { check = uiHooks.onBeforeExternalLink.register('check', () => true); });
+  return check;
+}

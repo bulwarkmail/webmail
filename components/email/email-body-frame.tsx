@@ -389,7 +389,17 @@ export function EmailBodyFrame({
       // links go through the open-link page instead (lib/email-frame-links.ts).
       if (setUp) {
         const mode = releaseFrameLinks(doc, gateMessageLink(emailId));
-        setWired({ iframe, doc, mode, srcDoc: latestSrcDocRef.current });
+        // A direct link already has the browser's status and menu. Wiring
+        // that common case must not schedule another render of the frame.
+        const frameSrc = latestSrcDocRef.current;
+        let showingStatus = false;
+        const syncStatus = () => {
+          const needed = mode === "routed" || linkCheckActive();
+          if (showingStatus === needed) return;
+          showingStatus = needed;
+          setWired(needed ? { iframe, doc, mode, srcDoc: frameSrc } : null);
+        };
+        syncStatus();
         // Second pass over the rendered iframe DOM (the hook above only sees
         // DOMPurify's output); http(s) → new tab, other schemes left in place.
         doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
@@ -397,9 +407,10 @@ export function EmailBodyFrame({
         // frame's links too: "Open in new tab" and a drag meet it as well.
         linkChecksUnsubscribeRef.current?.();
         linkChecksUnsubscribeRef.current = onLinkChecksChange(() => {
-          if (iframe.contentDocument !== doc) return;
+          if (iframe.contentDocument !== doc || latestSrcDocRef.current !== frameSrc) return;
           rerouteFrameLinks(doc, gateMessageLink(emailId));
           doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
+          syncStatus();
         });
       }
     } catch {
