@@ -11,6 +11,28 @@ import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
 
 /**
+ * A generated RFC 3676 separator is a line of the signature, not a
+ * paragraph of its own. Convert each side with normal paragraph spacing
+ * so a "-- " typed by the author, or in a quote, is left alone.
+ */
+export function composerTextPart(html: string, imageAlt?: (alt: string) => string): string {
+  const convert = (value: string) => htmlToPlainText(value, { paragraphSpacing: true, mailMarkup: true, imageAlt });
+  if (!html.includes(SIGNATURE_RANGE_MARKER)) return convert(html);
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const separator = Array.from(template.content.children).find(node =>
+    node.getAttribute(SIGNATURE_RANGE_MARKER) === 'separator' && node.textContent?.trim() === '--');
+  if (!separator) return convert(html);
+  const head = document.createElement('template');
+  while (template.content.firstChild !== separator) head.content.append(template.content.firstChild!);
+  separator.remove();
+  const before = convert(head.innerHTML);
+  const signature = convert(template.innerHTML);
+  if (!signature) return convert(html);
+  return `${before ? before + '\n\n' : ''}-- \n${signature}`;
+}
+
+/**
  * Helpers for the composer's per-message HTML <-> plain-text switch (#1022).
  *
  * Both directions preserve the one invariant the send and draft-save paths

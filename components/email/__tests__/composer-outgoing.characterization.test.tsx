@@ -751,3 +751,12 @@ describe('signature above the quote across format switches (#2094)', () => {
     expect(html).toContain('Edited quote');
   });
 });
+
+it('keeps the signature next to its delimiter in the text part without changing authored spacing', async () => {
+  sendClient();
+  const onSend = vi.fn();
+  render(<EmailComposer onSend={onSend} initialDraftText={'Hello\n\n-- \n\nKeep this gap'} prefill={{ to: ['bob@example.com'] }} />);
+  const message = await sent(onSend);
+  expect(message.body).toContain('Hello\n\n-- \n\nKeep this gap');
+  expect(message.body).toContain('Keep this gap\n\n-- \nBest,');
+});

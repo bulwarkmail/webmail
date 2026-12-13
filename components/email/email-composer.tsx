@@ -91,6 +91,7 @@ import { containsEmbeddedSignature } from "@/components/email/signature-markers"
 import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
 import {
   buildEmbeddedSignatureHtml,
+  composerTextPart,
   htmlComposeBodyToPlainText,
   readQuoteIsland,
   type ConvertedQuote,
@@ -2924,7 +2925,7 @@ export function EmailComposer({
       ? (signatureAlreadyInBody || !autoSignatureEnabled
           ? body
           : appendPlainTextSignature(body, signatureIdentity, { separator: signatureSeparatorEnabled }))
-      : htmlToPlainText(draftHtmlBody!, imageAltText);
+      : composerTextPart(draftHtmlBody!, imageAltText);
 
     return { uploadedAttachments: draftAttachments(attachmentSources), draftHtmlBody, draftTextBody };
   };
@@ -4075,7 +4076,7 @@ export function EmailComposer({
     const signatureOpts = { separator: signatureSeparatorEnabled };
     const builtTextBody = plainTextMode
       ? (signatureAlreadyInBody || !autoSignatureEnabled ? body : appendPlainTextSignature(body, signatureIdentity, signatureOpts))
-      : (signatureAlreadyInBody || !autoSignatureEnabled ? htmlToPlainText(body, imageAltText) : appendPlainTextSignature(htmlToPlainText(body, imageAltText), signatureIdentity, signatureOpts));
+      : (signatureAlreadyInBody || !autoSignatureEnabled ? composerTextPart(body, imageAltText) : appendPlainTextSignature(composerTextPart(body, imageAltText), signatureIdentity, signatureOpts));
 
     // Before any blobId is read: forwarded parts may still sit on the account
     // that holds the original message.
