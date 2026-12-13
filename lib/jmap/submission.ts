@@ -802,6 +802,7 @@ export class SubmissionSteps {
       if (name === 'EmailSubmission/set' && error.type === 'overQuota') throw this.submissionQuotaError(error.description, targetAccountId);
       throw jmapError(`MDN submission failed: ${error.description || error.type || 'unknown'}`, error);
     }
+    if (name !== 'EmailSubmission/set') throw new SendUnconfirmedError();
     await this.destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
   }
   getMaxDelayedSend(accountId?: string): number {
@@ -1409,6 +1410,8 @@ export class SubmissionSteps {
       }
     }
 
+    if (!submissionId) throw new SendUnconfirmedError();
+
     // Every recipient refused: nothing was queued, but the import was filed
     // as sent (or, for a temporary one, already destroyed). Take it back
     // out and fail the send; the record can neither go out nor be cancelled.
@@ -1595,7 +1598,7 @@ export class SubmissionSteps {
       }, '0'],
     ]);
     const [name, result] = answerAt(response) ?? [];
-    if (name === 'error') {
+    if (name !== 'EmailSubmission/set') {
       throw jmapError(result?.description || result?.type || 'Failed to cancel scheduled send', result);
     }
     const error = result?.notUpdated?.[submissionId];
@@ -1789,7 +1792,7 @@ export class SubmissionSteps {
       }, '0'],
     ]);
     const [name, result] = answerAt(response) ?? [];
-    if (name === 'error') {
+    if (name !== 'Email/set') {
       throw jmapError(result?.description || result?.type || 'Failed to restore email to drafts', result);
     }
     const error = result?.notUpdated?.[emailId];

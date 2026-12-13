@@ -34981,7 +34981,12 @@ exports[`JMAPClient requests, server mode missing > cancelEmailSubmission 1`] = 
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to cancel scheduled send",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -40636,7 +40641,12 @@ exports[`JMAPClient requests, server mode missing > restoreEmailToDraft 1`] = `
       ],
     },
   ],
-  "result": {},
+  "result": {
+    "error": {
+      "message": "Failed to restore email to drafts",
+      "name": "Error",
+    },
+  },
 }
 `;
 
@@ -41164,11 +41174,9 @@ exports[`JMAPClient requests, server mode missing > sendRawEmail 1`] = `
     },
   ],
   "result": {
-    "value": {
-      "emailAccountId": "A",
-      "isSmime": true,
-      "scheduled": false,
-      "submissionAccountId": "A",
+    "error": {
+      "message": "Send confirmation was not received. Check Sent before sending again. Your draft has been kept.",
+      "name": "SendUnconfirmedError",
     },
   },
 }

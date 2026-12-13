@@ -10,7 +10,7 @@ import type { ClientHost } from "./client-host";
 import { escapeIcsText, icsParamValue } from "@/lib/ics-format";
 import { type JmapMethodCall } from "./core/protocol";
 import { answerAt, resultOf } from "./core/calls";
-import { generateMessageId, sendMethodErrors } from "./email-submission";
+import { generateMessageId, SendUnconfirmedError, sendMethodErrors } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { icsDateLine, imipCalendar } from "./imip";
 
@@ -186,6 +186,7 @@ export class ImipSteps {
         throw new Error(firstError.description || firstError.type || `Failed to send iMIP ${message.kind}`);
       }
     }
+    if (!response.methodResponses?.some(([name]) => name === 'EmailSubmission/set')) throw new SendUnconfirmedError();
   }
   /**
    * Send an iMIP (RFC 6047) REQUEST email to all participants of a calendar event.

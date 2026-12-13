@@ -4,7 +4,7 @@
  * looked sent.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient } from '../client';
+import { JMAPClient, clientHostOf } from '../client';
 import { installFakeServer, SERVER, type FakeServer } from './fake-jmap-server';
 
 let server: FakeServer;
@@ -40,5 +40,33 @@ describe('submitEmail', () => {
 
   it('resolves when the submission was created', async () => {
     await expect(client.submitEmail('e1', 'id-1')).resolves.toBeUndefined();
+  });
+});
+
+describe('unanswered writes', () => {
+  it('does not continue a reschedule after an unanswered cancellation', async () => {
+    server.mode = 'missing';
+    await expect(client.cancelEmailSubmission('s1', 'a1')).rejects.toThrow('Failed to cancel scheduled send');
+    expect(server.requests.flatMap(r => r.calls).some(([, args]) => args.destroy)).toBe(false);
+  });
+
+  it('does not report a move to Drafts without an answer', async () => {
+    server.mode = 'missing';
+    await expect(client.restoreEmailToDraft('e1', 'drafts')).rejects.toThrow('Failed to restore email to drafts');
+  });
+
+  it.each(['raw mail', 'iMIP reply', 'read receipt'])('keeps %s unconfirmed when the submission answer is absent', async (kind) => {
+    const { transport } = clientHostOf(client);
+    const send = transport.request.bind(transport);
+    vi.spyOn(transport, 'request').mockImplementation((calls, ...rest) =>
+      calls.some(([method]) => method === 'EmailSubmission/set')
+        ? Promise.resolve({ methodResponses: [] })
+        : send(calls, ...rest));
+    const sending = kind === 'raw mail'
+      ? client.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test'])
+      : kind === 'iMIP reply'
+        ? client.sendImipReply({ organizerEmail: 'ann@example.test', attendeeEmail: 'me@example.test', uid: 'uid-1', status: 'ACCEPTED', identityId: 'q1' })
+        : client.sendReadReceipt({ to: 'ann@example.test', fromEmail: 'me@example.test', identityId: 'q1', originalMessageId: 'm1@example.test', originalSubject: 'Hello' });
+    await expect(sending).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
   });
 });
