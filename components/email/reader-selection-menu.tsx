@@ -36,18 +36,21 @@ export interface Point { x: number; y: number }
  * Where a contextmenu event inside a body iframe is on the page: the frame's
  * offset plus the event's position, scaled when the body was shrunk to fit a
  * narrow screen. The keyboard (Shift+F10, the Menu key) fires the event at
- * 0,0: then the point is under the selection.
+ * 0,0: then the point is under the selection or the focused link.
  */
 export function bodyMenuPoint(
   e: { clientX: number; clientY: number },
   doc: Document,
   frame: HTMLIFrameElement | null,
+  link?: Element,
 ): Point {
   let x = e.clientX;
   let y = e.clientY;
   if (!x && !y) {
     const sel = doc.getSelection();
-    const rect = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    const range = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null;
+    const selection = range?.getBoundingClientRect?.();
+    const rect = selection && (selection.width || selection.height) ? selection : link?.getBoundingClientRect();
     if (rect && (rect.width || rect.height)) {
       x = rect.left;
       y = rect.bottom;
@@ -101,8 +104,8 @@ export function watchBodySelection(doc: Document, frame: HTMLIFrameElement | nul
     const link = (e.target as Element | null)?.closest?.(HELD_LINKS);
     const gated = link?.getAttribute("href");
     const address = frameWebAddress(link);
-    if (address && gated) {
-      if (opts.onContextMenu(bodyMenuPoint(e, doc, frame), text, { address, gated })) e.preventDefault();
+    if (link && address && gated) {
+      if (opts.onContextMenu(bodyMenuPoint(e, doc, frame, link), text, { address, gated })) e.preventDefault();
     } else if (text.trim() && opts.onContextMenu(bodyMenuPoint(e, doc, frame), text)) e.preventDefault();
   };
   doc.addEventListener("selectionchange", onSelectionChange);
