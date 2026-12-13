@@ -124,6 +124,23 @@ export function buildInitialBody({
 }
 
 /**
+ * Whether the text has the signature's lines, one after the other, without
+ * the markers that make it the composer's: a draft another program saved
+ * keeps the closing as plain text. A second copy under it would go out
+ * with the message; Signature in the bar can still put the marked one in.
+ */
+function hasSignatureLines(text: string, identity: SignatureIdentityLike): boolean {
+  const lines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean);
+  const signature = lines(getPlainTextSignature(identity));
+  if (!signature.length) return false;
+  const body = lines(text);
+  for (let start = 0; start + signature.length <= body.length; start++) {
+    if (signature.every((line, i) => body[start + i] === line)) return true;
+  }
+  return false;
+}
+
+/**
  * A body handed in through `initialData` - a re-opened draft, a mailto:
  * link, a restored composer stash - with the signature a new message
  * carries. Such a body is mounted in `compose` mode like a new mail, but
@@ -143,9 +160,11 @@ export function withSignatureEmbedded(
   if (!inNewMail) return provided;
   if (plainTextMode) {
     if (plainTextBodyHasSignature(provided, identity)) return provided;
+    if (hasSignatureLines(provided, identity)) return provided;
     return appendPlainTextSignature(provided, identity, { separator });
   }
   if (containsEmbeddedSignature(provided)) return provided;
+  if (hasSignatureLines(htmlToPlainText(provided), identity)) return provided;
   const embedded = buildEmbeddedSignatureHtml(identity, { embed: true, separator });
   return `${provided || '<p></p>'}${embedded}`;
 }

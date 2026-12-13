@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { buildInitialBody } from '../compose-initial-body';
+import { buildInitialBody, withSignatureEmbedded } from '../compose-initial-body';
+
+// review-composer-3 finding 10: a draft another program saved has the
+// closing as text, without the markers.
+describe('a handed-in body that has the signature without markers', () => {
+  const identity = { textSignature: 'Cheers,\nMe' };
+  const options = { identity, separator: true, inNewMail: true };
+
+  it('gets no second copy of the closing in rich text', () => {
+    const provided = '<p>Hi</p><p>Cheers,<br>Me</p><p>On Mon, Bob wrote:</p><blockquote><p>original</p></blockquote>';
+    expect(withSignatureEmbedded(provided, { ...options, plainTextMode: false })).toBe(provided);
+  });
+
+  it('gets no second copy of the closing in plain text', () => {
+    const provided = 'Hi\n\nCheers,\nMe\n\nOn Mon, Bob wrote:\n> original';
+    expect(withSignatureEmbedded(provided, { ...options, plainTextMode: true })).toBe(provided);
+  });
+
+  it('still gets the signature when only part of it is there', () => {
+    expect(withSignatureEmbedded('<p>Hi</p><p>Cheers,</p>', { ...options, plainTextMode: false })).toContain('data-signature');
+    expect(withSignatureEmbedded('Hi\n\nMe', { ...options, plainTextMode: true })).toBe('Hi\n\nMe\n\n-- \nCheers,\nMe');
+  });
+});
 
 describe('the HTML quote in a fresh composer', () => {
   it.each(['reply', 'replyAll', 'forward'] as const)('keeps app-host resources out of a %s in both remote-content modes', (mode) => {
@@ -31,3 +53,4 @@ describe('the HTML quote in a fresh composer', () => {
     }
   });
 });
+
