@@ -20,7 +20,7 @@ const SESSION_EXPIRED_KEY = 'session_expired';
 const EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsaved';
 
 /** A code flow the browser runs itself, with PKCE (the provider's page, then the callback). */
-export interface ClientOAuthFlow {
+interface ClientOAuthFlow {
   state: string;
   codeVerifier: string;
   /** The JMAP server the tokens are for. */
@@ -69,7 +69,7 @@ export function clearClientOAuthFlow(): void {
   sessionStorage.removeItem(ADD_ACCOUNT_KEY);
 }
 
-export function parkRemember(remember: boolean): void {
+function parkRemember(remember: boolean): void {
   sessionStorage.setItem(REMEMBER_KEY, String(remember));
 }
 
@@ -78,7 +78,7 @@ export function readParkedRemember(): boolean {
   return typeof window === 'undefined' || sessionStorage.getItem(REMEMBER_KEY) !== 'false';
 }
 
-export function parkCookieSlot(slot: number): void {
+function parkCookieSlot(slot: number): void {
   sessionStorage.setItem(COOKIE_SLOT_KEY, String(slot));
 }
 

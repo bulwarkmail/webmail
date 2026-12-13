@@ -119,7 +119,7 @@ export type AuthSet = (partial: Partial<AuthState> | ((state: AuthState) => Part
 
 export type AuthGet = () => AuthState;
 
-export interface LogoutOptions {
+interface LogoutOptions {
   /**
    * Also end the identity provider's session when the account signed in
    * through it (#905). Default true. False when the session ended on its own
