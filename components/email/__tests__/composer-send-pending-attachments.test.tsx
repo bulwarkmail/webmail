@@ -30,6 +30,16 @@ vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
   stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
 }));
 
+// The composer's plugin handle, as a plugin with compose:write reaches it.
+const handles = vi.hoisted(() => [] as Array<{ setSubject?: (subject: string) => boolean }>);
+vi.mock('@/lib/plugin-sandbox/composer-registry', async original => {
+  const actual = await original<typeof import('@/lib/plugin-sandbox/composer-registry')>();
+  return { ...actual, registerComposer: (...args: Parameters<typeof actual.registerComposer>) => {
+    handles.push(args[0]);
+    return actual.registerComposer(...args);
+  } };
+});
+
 const resources = vi.hoisted(() => ({ files: new Map<string, File>(), progress: new Set<string>() }));
 vi.mock('@/lib/plugin-storage', async original => ({
   ...await original<object>(),
@@ -448,6 +458,53 @@ describe('one message per Send', () => {
     await advance(10_000);
     expect(c.send).not.toHaveBeenCalled();
     expect(c.failed).not.toHaveBeenCalled();
+  });
+
+  // review-composer-4 finding 2. A plugin's write goes into the subject
+  // field like typing and fires `input` there. jsdom lays nothing out, so
+  // the field gets a rectangle to count as on screen.
+  it('sends once when a pre-send check rewrites the subject itself', async () => {
+    const rects = vi.spyOn(HTMLInputElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    try {
+      let runs = 0;
+      const written: boolean[] = [];
+      const inputs = vi.fn();
+      registerPreSendCheck('rewrites', 10, async () => {
+        runs += 1;
+        const field = screen.getByTestId('composer-subject');
+        field.addEventListener('input', inputs);
+        const handle = handles.filter(candidate => candidate.setSubject).at(-1)!;
+        written.push(handle.setSubject!(`Rewritten ${runs}`));
+        field.removeEventListener('input', inputs);
+        return true;
+      });
+      const c = await openComposer(false);
+      await c.sendNow();
+      await advance(3000);
+      expect(written).toEqual([true]);
+      expect(inputs).toHaveBeenCalledOnce();
+      expect(runs).toBe(1);
+      expect(c.send).toHaveBeenCalledOnce();
+      expect(c.send.mock.calls[0][0].subject).toBe('A edited subject');
+    } finally {
+      rects.mockRestore();
+    }
+  });
+
+  it('says why when the user keeps changing the message while Send waits', async () => {
+    let runs = 0;
+    registerPreSendCheck('typing', 10, async () => {
+      runs += 1;
+      fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: `Typed ${runs}` } });
+      return true;
+    });
+    const c = await openComposer(false);
+    await c.sendNow();
+    await advance(3000);
+    expect(runs).toBe(5);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.map(toast => toast.title))
+      .toContain('The message changed while it was being sent. Check it and send again.');
   });
 
   it('checks once when only the save before sending re-points the files', async () => {

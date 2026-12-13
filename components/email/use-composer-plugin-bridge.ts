@@ -14,7 +14,7 @@ import { deliverLinkParams } from '@/lib/plugin-composer-hooks';
 import type { ComposerAttachment } from './composer-attachments';
 import type { SignatureIdentityLike } from './compose-format';
 import type { ComposerDraftData } from './email-composer';
-import { registerComposer } from "@/lib/plugin-sandbox/composer-registry";
+import { asPluginWrite, registerComposer } from "@/lib/plugin-sandbox/composer-registry";
 import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
 import { plainOwnRange, readOwnContent, readSelection as readEditorSelection, replaceOwnContent, replaceSelection as replaceEditorSelection, replaceInputText, replaceTextareaRange, textToEditorHtml, type OwnTextOptions } from "@/lib/plugin-sandbox/composer-edit";
 
@@ -148,7 +148,7 @@ export function useComposerPluginBridge({
         const editor = editorRef.current;
         return editor ? readEditorSelection(editor) : { html: '', text: '', empty: true };
       },
-      replaceBody: (html, text) => {
+      replaceBody: (html, text) => asPluginWrite(() => {
         if (plainTextModeRef.current) {
           const textarea = bodyRef.current;
           if (!textarea) return false;
@@ -157,8 +157,8 @@ export function useComposerPluginBridge({
         }
         const editor = editorRef.current;
         return !!editor && replaceOwnContent(editor, html, pluginEditOptsRef.current);
-      },
-      replaceSelection: (html, text, { below }) => {
+      }),
+      replaceSelection: (html, text, { below }) => asPluginWrite(() => {
         if (plainTextModeRef.current) {
           const textarea = bodyRef.current;
           if (!textarea) return false;
@@ -170,8 +170,8 @@ export function useComposerPluginBridge({
         }
         const editor = editorRef.current;
         return !!editor && replaceEditorSelection(editor, html, { below });
-      },
-      setSubject: (text) => {
+      }),
+      setSubject: (text) => asPluginWrite(() => {
         // Typed into the field, so Ctrl+Z there takes it back; the subject
         // state follows through the field's input event, and the draft saves
         // as after typing. The body keeps focus and caret when it had them.
@@ -192,7 +192,7 @@ export function useComposerPluginBridge({
           textarea.setSelectionRange(caret[0], caret[1]);
         }
         return true;
-      },
+      }),
       attach: (file) => pluginAttachRef.current(file as PluginAttachmentUpload),
       attachFile: ({ sourceAccountId, ...file }) => pluginAttachRef.current(file as PluginAttachmentUpload, sourceAccountId),
     });

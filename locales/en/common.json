@@ -1241,6 +1241,7 @@
     "drop_files": "Drop files to attach",
     "show_less": "Show less",
     "send_failed": "Failed to send email",
+    "send_changed_while_sending": "The message changed while it was being sent. Check it and send again.",
     "send_offline": "You seem to be offline. The message is still here, send it again once you are back online.",
     "archive_after_reply_queued": "Your message will be sent when you are back online. The original stays in your Inbox.",
     "send_timeout": "The server stopped responding. Check your Sent folder before sending again — the message may have gone out.",

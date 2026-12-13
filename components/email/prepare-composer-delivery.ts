@@ -27,7 +27,8 @@ interface Delivery {
   finalized: OutgoingBodies;
   authoredText: () => string;
   client: IJMAPClient | null | undefined;
-  attachments: ComposerAttachment[];
+  /** The files checked, read again at each use: a draft save can re-point their blob ids. */
+  attachments: () => ComposerAttachment[];
   inlineAttachments: ReturnType<typeof buildComposerBody>['inlineAttachments'];
   identity: Identity | null | undefined;
   sender: { fromEmail?: string; fromName?: string };
@@ -79,7 +80,8 @@ function lastStage(context: OutgoingContext, html: string | undefined, text: str
 
 // Read attachment bytes lazily, only while a plugin listens.
 async function buildCheck(input: Delivery, recipients: Recipients): Promise<OutgoingEmail> {
-  const { client: sendClient, attachments: sentAttachments, inlineAttachments, context, authoredText } = input;
+  const { client: sendClient, inlineAttachments, context, authoredText } = input;
+  const sentAttachments = input.attachments();
   const mode = context.mode;
   const readBlob = (blobId: string, name: string, type: string, bytes: number, accountId?: string) => (sendClient
     ? sendClient.fetchBlobArrayBuffer(blobId, name, type, accountId, bytes)
@@ -121,9 +123,9 @@ async function tryTakeover(
 ) {
   const {
     identity: currentIdentity, sender: { fromEmail, fromName }, requestReadReceipt, sendDsn,
-    requireTls, priority, threading: threadingHeaders, attachments: sentAttachments,
-    inlineAttachments, t, tClassification,
+    requireTls, priority, threading: threadingHeaders, inlineAttachments, t, tClassification,
   } = input;
+  const sentAttachments = input.attachments();
 
   const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
   const composeSendRequest = {
@@ -194,7 +196,7 @@ async function tryTakeover(
 export async function prepareComposerDelivery(input: Delivery) {
   const {
     context, recipients: recipientsAtCheck, subject, identity: currentIdentity,
-    accountId: composingAccountId, labelOriginal, attachments: sentAttachments, inlineAttachments,
+    accountId: composingAccountId, labelOriginal, inlineAttachments,
   } = input;
   const sendCheck = await runPluginSendCheck(() => buildCheck(input, recipientsAtCheck));
   if (sendCheck !== 'allowed') {
@@ -214,7 +216,7 @@ export async function prepareComposerDelivery(input: Delivery) {
   const checkLocalPolicy = (addresses: typeof recipientsAtCheck, title: string, text: string) => checkProtection({
     accountId: composingAccountId, senderEmail: currentIdentity?.email, label: sendLabel?.id,
     recipients: [...addresses.to, ...addresses.cc, ...addresses.bcc],
-    subject: title, text, files: [...sentAttachments, ...inlineAttachments],
+    subject: title, text, files: [...input.attachments(), ...inlineAttachments],
   }, {
     block: message => toast.error(message),
     inform: message => toast.info(message),
@@ -230,7 +232,7 @@ export async function prepareComposerDelivery(input: Delivery) {
   if (!outcome) return;
   if (outcome === 'handled') return { handled: true as const, delayedUntil };
 
-  const uploadedAttachments = outgoingParts(sentAttachments, inlineAttachments);
+  const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);
   const tags = input.tags.map(id => KEYWORD_PREFIX + id);
   const transformInput: OutgoingEmail = {
     ...copyRecipients(recipientsAtCheck),

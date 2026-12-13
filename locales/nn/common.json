@@ -1241,6 +1241,7 @@
     "drop_files": "Slepp filer for å leggje dei ved",
     "show_less": "Vis mindre",
     "send_failed": "Klarte ikkje sende e-posten",
+    "send_changed_while_sending": "Meldinga vart endra medan ho vart send. Sjekk ho og send ho på nytt.",
     "send_offline": "Du ser ut til å vere fråkopla. Meldinga ligg her enno, send ho på nytt når du er på nett igjen.",
     "archive_after_reply_queued": "Meldinga di blir send når du er på nett igjen. Originalen blir verande i innboksen.",
     "send_timeout": "Tenaren slutta å svare. Sjekk Sendt-mappa før du sender på nytt — meldinga kan ha gått ut.",

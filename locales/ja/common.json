@@ -1235,6 +1235,7 @@
     "attachment_too_large": "「{name}」はサーバーの上限を超えています（1 ファイルあたり {max}）",
     "attachments_total_too_large": "添付ファイルがサーバーの上限（1 通あたり {max}）を超えます",
     "send_failed": "メールの送信に失敗しました",
+    "send_changed_while_sending": "送信中にメッセージが変更されました。内容を確認して、もう一度送信してください。",
     "smime_sign_on": "S/MIME 署名を有効化しました",
     "smime_sign_off": "S/MIME 署名を無効化しました",
     "smime_encrypt_on": "S/MIME 暗号化を有効化しました",

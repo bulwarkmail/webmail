@@ -1241,6 +1241,7 @@
     "drop_files": "Spustite datoteke, da jih priložite",
     "show_less": "Pokaži manj",
     "send_failed": "Pošiljanje sporočila ni uspelo",
+    "send_changed_while_sending": "Sporočilo se je med pošiljanjem spremenilo. Preverite ga in ga pošljite znova.",
     "send_offline": "Videti je, da niste povezani. Sporočilo je še vedno tukaj; pošljite ga znova, ko boste spet povezani.",
     "archive_after_reply_queued": "Vaše sporočilo bo poslano, ko boste spet povezani. Izvirnik ostane v mapi Prejeto.",
     "send_timeout": "Strežnik se je nehal odzivati. Preden pošljete znova, preverite mapo Poslano – sporočilo je morda že odšlo.",

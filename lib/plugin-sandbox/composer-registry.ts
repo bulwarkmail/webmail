@@ -86,6 +86,26 @@ export function captureComposer(id: string): ComposerSnapshot {
   };
 }
 
+let pluginWrites = 0;
+
+/**
+ * Runs a plugin's write to a composer's fields. A write goes in as typing
+ * would, so the field fires `input`: pluginWriteRunning() tells those events
+ * from the user's own.
+ */
+export function asPluginWrite<T>(write: () => T): T {
+  pluginWrites += 1;
+  try {
+    return write();
+  } finally {
+    pluginWrites -= 1;
+  }
+}
+
+export function pluginWriteRunning(): boolean {
+  return pluginWrites > 0;
+}
+
 /** Register an open composer, optionally using a preallocated capability id. */
 export function registerComposer(handle: ComposerHandle, id = generateUUID()): { id: string; unregister: () => void } {
   handles.set(id, handle);

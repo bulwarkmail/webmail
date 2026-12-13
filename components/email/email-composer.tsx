@@ -77,7 +77,8 @@ import { attachmentBlobKey, attachmentIdentity, attachmentsFromDraft, attachment
 import type { RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
-import { buildComposerBody, buildComposerMessage } from "./build-composer-message";
+import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
+import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -534,6 +535,28 @@ export function normalizePluginAttachment(raw: unknown): { name: string; type: s
 const PLUGIN_SELECTION_DELAY_MS = 150;
 /** How often one Send checks the message again after the user changed it during the checks. */
 const SEND_CHECK_ROUNDS = 5;
+
+// keydown too: the editor handles Enter and Backspace itself, with no input event.
+const USER_EDIT_EVENTS = ['input', 'change', 'click', 'keydown', 'drop', 'paste', 'cut'] as const;
+
+/**
+ * Calls `onEdit` for what the user does in the composer, or in one of its
+ * menus that open outside it, until the returned function is called. Not
+ * for dialogs: answering one changes nothing in the message. Not for a
+ * plugin's write either, which fires `input` in the field like typing.
+ */
+function watchUserEdits(root: HTMLElement | null, onEdit: () => void): () => void {
+  if (typeof document === 'undefined') return () => {};
+  const listener = (event: Event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || pluginWriteRunning()) return;
+    if (root?.contains(target) || target.closest('[role="menu"], [role="listbox"]')) onEdit();
+  };
+  for (const type of USER_EDIT_EVENTS) document.addEventListener(type, listener, true);
+  return () => {
+    for (const type of USER_EDIT_EVENTS) document.removeEventListener(type, listener, true);
+  };
+}
 const EMPTY_SELECTION = { text: '', empty: true } as const;
 
 // The formatting toolbar, opened once, stays open on this device: "1"
@@ -3381,20 +3404,31 @@ export function EmailComposer({
     setIsSending(true);
 
     let handedToHost: ComposerDraftData | null = null;
+    // The files of this round's message, each as it is now: a draft save
+    // re-points a part at the new version, a copy at the sending account.
+    const roundFiles = attachments.filter(att => att.blobId && !att.uploading && !att.error);
+    const currentFiles = () => {
+      const latest = [...attachmentsRef.current];
+      return roundFiles.map(att => {
+        const identity = JSON.stringify(attachmentIdentity(att));
+        const at = latest.findIndex(other => JSON.stringify(attachmentIdentity(other)) === identity);
+        return at < 0 ? att : latest.splice(at, 1)[0];
+      });
+    };
     try {
       // The composer stays editable while the draft saves and the checks
       // below wait. An edit meanwhile makes this another message: the
       // checks start again on it instead of mixing the two.
       // Closed, discarded or torn down during any wait below: nothing goes.
-      const finalDraftId = await settleDraftBeforeSend();
+      let finalDraftId = await settleDraftBeforeSend();
       if (attempt.cancelled) return;
       if (changed()) return 'changed';
-      // A later save replaced the draft this send would hand over, or
-      // re-pointed the files at its parts. False too once the attempt was
-      // cancelled, so a crypto plugin gets nothing to submit.
+      // Saves what a wait left unsaved, so the draft handed over is the
+      // last one. False after an edit, and once the attempt was cancelled,
+      // so a crypto plugin gets nothing to submit.
       const unchanged = async () => {
-        const draftId = await settleDraftBeforeSend();
-        return !attempt.cancelled && draftId === finalDraftId && !changed();
+        finalDraftId = await settleDraftBeforeSend();
+        return !attempt.cancelled && !changed();
       };
       if (!await prepareSendBlobs()) return;
       if (attempt.cancelled) return;
@@ -3421,11 +3455,11 @@ export function EmailComposer({
           bcc: bccAddresses.map(r => formatRecipient(r.name, r.email)),
         },
         client: composerClientRef.current,
-        attachments: attachmentsRef.current.filter(att => att.blobId && !att.uploading && !att.error),
+        attachments: currentFiles,
         inlineAttachments, threading: replyThreadingHeaders, tags: selectedTagIds,
         identity: currentIdentity, accountId: composingAccountId, labelOriginal,
         composerId: () => pluginComposerIdRef.current,
-        labelChoice: () => classificationRef.current.choice,
+        labelChoice: () => classification.choice,
         requestReadReceipt, sendDsn, requireTls, priority, sendDelayTime,
         t, tSendGuards, tClassification,
         confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
@@ -3442,7 +3476,10 @@ export function EmailComposer({
           void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
         }
         if (delivery.delayedUntil) await onScheduledSendCreated?.();
-      } else if (!await submitToHost(delivery, finalDraftId, sendDelayTime, state => { handedToHost = state; })) {
+      } else if (!await submitToHost(
+        { ...delivery, uploadedAttachments: outgoingParts(currentFiles(), inlineAttachments) },
+        finalDraftId, sendDelayTime, state => { handedToHost = state; },
+      )) {
         return;
       }
 
@@ -3490,7 +3527,10 @@ export function EmailComposer({
   const messageRevisionRef = useRef(messageRevision);
   messageRevisionRef.current = messageRevision;
 
-  type SendAttempt = { cancelled: boolean };
+  // `userEdits`: what the user did in the composer while it ran. A change
+  // nobody made there (a plugin's pre-send check rewriting the subject)
+  // doesn't start the checks again: the message they checked goes.
+  type SendAttempt = { cancelled: boolean; userEdits: number };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3505,7 +3545,8 @@ export function EmailComposer({
   ): Promise<SendOutcome> => {
     // Everything below reads this render: the message as it is now.
     const revision = messageRevision();
-    const changed = () => messageRevisionRef.current() !== revision;
+    const editsAtStart = attempt.userEdits;
+    const changed = () => attempt.userEdits !== editsAtStart && messageRevisionRef.current() !== revision;
     const ccAddresses = expandRecipients(withInput(cc, ccInput));
     // RFC 8621 Identity.bcc: addresses to Bcc on every message sent with the
     // identity. The server does not add them; only the send carries them, so
@@ -3582,8 +3623,9 @@ export function EmailComposer({
     if (isSendingRef.current) return;
     // A click while an earlier one still waits or asks does nothing.
     if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
-    const attempt: SendAttempt = { cancelled: false };
+    const attempt: SendAttempt = { cancelled: false, userEdits: 0 };
     sendAttemptRef.current = attempt;
+    const stopWatching = watchUserEdits(composerRootEl, () => { attempt.userEdits += 1; });
     try {
       // Saved in another program and not on this message yet: not silently the older one.
       // After a cancelled attempt a second click gets in, so that one goes no further.
@@ -3622,8 +3664,9 @@ export function EmailComposer({
         if (await checkAndSendRef.current(options, attempt) !== 'changed') return;
       }
       debug.warn('email', 'Send stopped: the message kept changing while it was checked');
-      toast.error(t('send_failed'));
+      toast.error(t('send_changed_while_sending'));
     } finally {
+      stopWatching();
       if (sendAttemptRef.current === attempt) sendAttemptRef.current = null;
     }
   };

@@ -1241,6 +1241,7 @@
     "drop_files": "Thả tệp vào đây để đính kèm",
     "show_less": "Thu gọn",
     "send_failed": "Gửi email thất bại",
+    "send_changed_while_sending": "Thư đã thay đổi trong khi đang gửi. Hãy kiểm tra và gửi lại.",
     "send_offline": "Có vẻ như bạn đang ngoại tuyến. Thư vẫn ở đây; hãy gửi lại khi bạn kết nối mạng.",
     "archive_after_reply_queued": "Thư của bạn sẽ được gửi khi bạn trực tuyến trở lại. Thư gốc vẫn ở trong Hộp thư đến.",
     "send_timeout": "Máy chủ ngừng phản hồi. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại — thư có thể đã được gửi đi.",

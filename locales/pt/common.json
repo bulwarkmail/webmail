@@ -1235,6 +1235,7 @@
     "attachment_too_large": "\"{name}\" é maior do que o servidor permite ({max} por arquivo)",
     "attachments_total_too_large": "Os anexos excederiam o limite do servidor de {max} por mensagem",
     "send_failed": "Falha ao enviar o e-mail",
+    "send_changed_while_sending": "A mensagem mudou enquanto era enviada. Verifique-a e envie-a novamente.",
     "smime_sign_on": "Assinatura S/MIME ativada",
     "smime_sign_off": "Ativar assinatura S/MIME",
     "smime_encrypt_on": "Criptografia S/MIME ativada",

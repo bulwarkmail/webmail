@@ -1241,6 +1241,7 @@
     "drop_files": "Släpp filer för att bifoga",
     "show_less": "Visa mindre",
     "send_failed": "Det gick inte att skicka e-postmeddelandet",
+    "send_changed_while_sending": "Meddelandet ändrades medan det skickades. Kontrollera det och skicka igen.",
     "send_offline": "Du verkar vara offline. Meddelandet finns kvar här; skicka det igen när du är online.",
     "archive_after_reply_queued": "Ditt meddelande skickas när du är online igen. Originalet finns kvar i inkorgen.",
     "send_timeout": "Servern slutade svara. Kontrollera Skickat innan du skickar igen – meddelandet kan ha gått iväg.",

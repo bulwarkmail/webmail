@@ -1241,6 +1241,7 @@
     "drop_files": "Manustamiseks lohista failid siia",
     "show_less": "Näita vähem",
     "send_failed": "Kirja saatmine ebaõnnestus",
+    "send_changed_while_sending": "Sõnum muutus saatmise ajal. Kontrolli seda ja saada uuesti.",
     "send_offline": "Paistab, et oled võrgust väljas. Kiri on alles, saada see uuesti, kui oled taas ühenduses.",
     "archive_after_reply_queued": "Kiri saadetakse, kui oled taas võrgus. Algne kiri jääb postkasti.",
     "send_timeout": "Server lakkas vastamast. Enne uuesti saatmist kontrolli oma saadetud kirjade kausta — sõnum võis siiski välja minna.",
