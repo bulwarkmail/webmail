@@ -464,11 +464,10 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
   const heldGone = useCallback(() => {
     const settle = heldSettleRef.current;
     heldSettleRef.current = null;
-    void (async () => {
-      await settle?.();
-      announceMailChanged(useAuthStore.getState().activeAccountId);
-      closePopoutWindow();
-    })();
+    announceMailChanged(useAuthStore.getState().activeAccountId);
+    closePopoutWindow();
+    // Only a standalone window has no main window to finish this write.
+    void settle?.();
   }, []);
 
   const heldUndone = useCallback((restored: Email | null) => {

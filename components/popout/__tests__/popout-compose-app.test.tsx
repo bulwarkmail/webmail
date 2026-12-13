@@ -774,6 +774,13 @@ describe('a send held for undo', () => {
       }
     });
 
+    it('closes even when the keyword write in a standalone window hangs', async () => {
+      await replyFromWindow(2.5);
+      markEmailKeyword.mockImplementation(() => new Promise(() => {}));
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 5000 });
+      expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+    }, 10000);
+
     it('flags the original as answered only once the undo time is over', async () => {
       await replyFromWindow(1.2);
       expect(markEmailKeyword).not.toHaveBeenCalled();
