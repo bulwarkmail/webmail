@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
 import type { CalendarEvent } from '../types';
+import { useSettingsStore } from '@/stores/settings-store';
 import { installFakeServer, PRIMARY, SERVER, SERVER_MODES, SHARED, stable, type FakeServer } from './fake-jmap-server';
 
 type Invoke = (client: JMAPClient) => unknown;
@@ -235,6 +236,9 @@ let client: JMAPClient;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
+  // The client sends the user's time zone with calendar calls. Pinned, so the
+  // requests read the same on a machine in any zone.
+  useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   server = installFakeServer();
