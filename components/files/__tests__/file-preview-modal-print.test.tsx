@@ -6,6 +6,7 @@ const hoisted = vi.hoisted(() => ({
   printFile: vi.fn(async (..._args: unknown[]) => true),
   printMessageInWindow: vi.fn((..._args: unknown[]) => {}),
   noPrint: false,
+  noDownloads: false,
 }));
 
 vi.mock('next-intl', () => ({
@@ -15,8 +16,8 @@ vi.mock('@/lib/print-pdf', () => ({ printPdfUrl: hoisted.printPdfUrl }));
 vi.mock('@/lib/print-file', async (original) => ({ ...(await original<typeof import('@/lib/print-file')>()), printFile: hoisted.printFile }));
 vi.mock('@/components/email/message-print-window', () => ({ printMessageInWindow: hoisted.printMessageInWindow }));
 vi.mock('@/hooks/use-device-policy', () => ({
-  useDevicePolicy: () => ({ noDownloads: false, noPrint: hoisted.noPrint }),
-  useStrictestDevices: () => ({ noDownloads: false, noPrint: hoisted.noPrint }),
+  useDevicePolicy: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint }),
+  useStrictestDevices: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint }),
 }));
 
 import { FilePreviewModal } from '../file-preview-modal';
@@ -31,6 +32,7 @@ const pdf = () => ({ blob: new Blob(['%PDF-1.7'], { type: 'application/pdf' }), 
 
 beforeEach(() => {
   hoisted.noPrint = false;
+  hoisted.noDownloads = false;
   hoisted.printPdfUrl.mockClear();
   hoisted.printFile.mockClear();
   hoisted.printMessageInWindow.mockClear();
@@ -101,6 +103,30 @@ const EML = [
   '',
   'Numbers <attached> below.',
 ].join('\r\n');
+
+describe.each([true, false])('FilePreviewModal media controls with noDownloads=%s', (blocked) => {
+  const media = '<audio controls></audio><video controls></video>';
+  const eml = EML.replace('text/plain', 'text/html').replace('Numbers <attached> below.', media);
+  it.each([
+    ['song.mp3', 'audio/mpeg', 'audio'],
+    ['clip.mp4', 'video/mp4', 'video'],
+    ['note.html', 'text/html', media],
+    ['note.eml', 'message/rfc822', eml],
+  ])('applies the policy to %s', async (name, type, body) => {
+    hoisted.noDownloads = blocked;
+    renderFile(name, file(body, type));
+    const framed = type === 'message/rfc822' || type === 'text/html';
+    await waitFor(() => expect(document.querySelector(framed ? 'iframe' : body)).not.toBeNull());
+    const doc = framed ? new DOMParser().parseFromString(document.querySelector('iframe')!.srcdoc, 'text/html') : document;
+    const players = doc.querySelectorAll('audio,video');
+    expect(players.length).toBe(framed ? 2 : 1);
+    for (const player of players) {
+      expect(player.getAttribute('controlslist')?.includes('nodownload') ?? false).toBe(blocked);
+      expect(player.hasAttribute('disableremoteplayback')).toBe(blocked);
+      if (player.tagName === 'VIDEO') expect(player.hasAttribute('disablepictureinpicture')).toBe(blocked);
+    }
+  });
+});
 
 describe('FilePreviewModal printing other files', () => {
   it.each(['ask', 'block', 'allow'] as const)('filters the HTML message before printing under %s', async (policy) => {

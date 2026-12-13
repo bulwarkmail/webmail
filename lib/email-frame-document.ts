@@ -1,7 +1,7 @@
 import type { MessageSpacing } from '@/stores/settings-store';
 import { DARK_PENDING_CLASS, emailColorScheme, emailDarkModeCss, resolveColorSchemeMedia } from './email-dark-mode';
 import { HELD_LINK_CSS, holdFrameLinks } from './email-frame-links';
-import { NO_SAVE_MEDIA_CSS } from './device-frame';
+import { NO_SAVE_MEDIA_CSS, restrictMediaControls } from './device-frame';
 import { hasFullBleedCanvas } from './email-full-bleed';
 
 /**
@@ -73,7 +73,8 @@ function isWordHtml(html: string): boolean {
 }
 
 export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
-  const { html, recolorDark } = frame;
+  const { recolorDark } = frame;
+  const html = restrictMediaControls(frame.html, frame.noDownloads);
 
   // Dark mode rewrites the mail's colours after load (applyEmailDarkMode);
   // this only sets the fallback colours and keeps the body hidden until that

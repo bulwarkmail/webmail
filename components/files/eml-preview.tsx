@@ -5,6 +5,7 @@ import { escapeHtml } from "@/lib/html-escape";
 import { useTranslations } from "next-intl";
 import { Paperclip, Download } from "@/components/icons";
 import { saveBlobAs } from "@/lib/download-guard";
+import { restrictMediaControls } from "@/lib/device-frame";
 import { emailIframeCsp, sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { messagePrintHtml } from "@/components/email/message-print-fields";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
@@ -72,10 +73,11 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
 
   // dir="auto" on a wrapper we control lets the first strong character pick
   // the direction, matching the main viewer.
+  const clean = message.html ? restrictMediaControls(sanitizeEmailBodyForIframe(message.html, blockRemote).html, downloadsOff) : "";
   const body = message.html
     ? `<div dir="auto">${linksOff
-      ? turnOffLinks(sanitizeEmailBodyForIframe(message.html, blockRemote).html, { title: tPhishing("link_off"), note: tPhishing("link_off_note") })
-      : sanitizeEmailBodyForIframe(message.html, blockRemote).html}</div>`
+      ? turnOffLinks(clean, { title: tPhishing("link_off"), note: tPhishing("link_off_note") })
+      : clean}</div>`
     : message.text
       ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
       : "";

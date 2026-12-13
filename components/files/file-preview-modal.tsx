@@ -16,7 +16,7 @@ import { canOpenUrlInNewWindow } from "@/lib/standalone-display";
 import { saveBlobAs } from "@/lib/download-guard";
 import { emailExportFilename } from "@/lib/download-filename";
 import type { Email } from "@/lib/jmap/types";
-import { noMediaSavingProps } from "@/lib/device-frame";
+import { noMediaSavingProps, restrictMediaControls } from "@/lib/device-frame";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { stripBidiControls } from "@/lib/bidi";
@@ -212,6 +212,11 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const strictestDevices = useStrictestDevices();
   const devices = policyAccount === undefined ? strictestDevices : ownDevices;
   const downloadsOff = devices.noDownloads;
+  const mediaControls = downloadsOff ? {
+    controlsList: "nodownload",
+    disableRemotePlayback: true,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  } : {};
   const watermark = useWatermarkText(policyAccount ?? undefined, { strictest: policyAccount === undefined });
   const tPhishing = useTranslations("phishing_report");
   const linksOffText = useMemo<LinksOffText | undefined>(
@@ -527,7 +532,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "html" && htmlBody !== null && (
           <iframe
-            srcDoc={htmlAttachmentFrameDocument(htmlBody, blockRemote)}
+            srcDoc={htmlAttachmentFrameDocument(restrictMediaControls(htmlBody, downloadsOff), blockRemote)}
             sandbox=""
             className="w-full max-w-5xl h-full rounded-lg bg-white"
             title={name}
@@ -563,16 +568,15 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         {!loading && !error && fileType === "audio" && objectUrl && (
           <div className="bg-background rounded-lg p-8 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-medium mb-4 text-center">{name}</p>
-            <audio controls className="w-full" src={objectUrl} controlsList={downloadsOff ? "nodownload" : undefined} onContextMenu={downloadsOff ? (e) => e.preventDefault() : undefined} />
+            <audio controls className="w-full" src={objectUrl} {...mediaControls} />
           </div>
         )}
 
         {!loading && !error && fileType === "video" && objectUrl && (
           <video
             controls
-            controlsList={downloadsOff ? "nodownload" : undefined}
+            {...mediaControls}
             disablePictureInPicture={downloadsOff || undefined}
-            onContextMenu={downloadsOff ? (e) => e.preventDefault() : undefined}
             className="max-w-4xl max-h-full rounded-lg"
             src={objectUrl}
             onClick={(e) => e.stopPropagation()}
