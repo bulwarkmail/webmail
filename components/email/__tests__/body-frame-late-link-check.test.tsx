@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 
+// A successful clipboard toast would mount a second, page-wide role=status.
+vi.mock('@/stores/toast-store', async (importActual) => {
+  const actual = await importActual<typeof import('@/stores/toast-store')>();
+  return { ...actual, toast: { ...actual.toast, success: vi.fn() } };
+});
+
 const renders = vi.hoisted(() => ({ frame: 0 }));
 vi.mock('../email-body-frame', async (importActual) => {
   const actual = await importActual<typeof import('../email-body-frame')>();
@@ -36,7 +42,7 @@ const { resetLinkGateHolder } = await import('@/lib/link-gate-holder');
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  clearAllHooks();
+  act(() => clearAllHooks());
   resetLinkGateHolder();
 });
 
@@ -119,6 +125,26 @@ describe('a link check that registers after the frame was wired', () => {
     act(() => other.blur());
     expect(screen.getByRole('status')).toBe(status);
     expect(status).toBeEmptyDOMElement();
+  });
+
+  it('offers separate commands for selected text and the link address', () => {
+    const doc = wired();
+    actRegister();
+    const link = doc.getElementById('web')!;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const menu = () => {
+      doc.getSelection()!.selectAllChildren(link);
+      expect(fireEvent.contextMenu(link, { clientX: 10, clientY: 20 })).toBe(false);
+      expect(screen.getByTestId('reader-selection-copy')).toBeVisible();
+      expect(screen.getByTestId('reader-copy-link')).toBeVisible();
+    };
+    menu();
+    fireEvent.click(screen.getByTestId('reader-selection-copy'));
+    expect(writeText).toHaveBeenNthCalledWith(1, 'web');
+    menu();
+    fireEvent.click(screen.getByTestId('reader-copy-link'));
+    expect(writeText).toHaveBeenNthCalledWith(2, 'https://site.example/a');
   });
 
   it('shows the destination outside the mail on hover and focus, and copies it from the menu', () => {

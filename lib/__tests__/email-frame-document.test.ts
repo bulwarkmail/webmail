@@ -27,9 +27,17 @@ describe('the frame root', () => {
       const doc = new DOMParser().parseFromString(markup, 'text/html');
       const css = doc.body.querySelector('style')!.textContent ?? '';
       expect(css).toContain('@media');
-      expect(css.includes('images.example')).toBe(!blocked);
-      expect(doc.querySelector('source')!.hasAttribute('srcset')).toBe(!blocked);
-      expect(doc.querySelector('img')!.src.includes('images.example')).toBe(!blocked);
+      for (const path of ['pending', 'wide', 'card']) {
+        expect(css.includes(`https://images.example/${path}`), path).toBe(!blocked);
+      }
+      expect(doc.querySelector('source')!.getAttribute('srcset')).toBe(blocked ? null : 'https://images.example/dark');
+      const img = doc.querySelector('img')!;
+      if (blocked) {
+        expect(css).not.toContain('images.example');
+        expect(img.src).toMatch(/^data:image\/gif/);
+      } else {
+        expect(img.src).toBe('https://images.example/light');
+      }
       if (blocked) expect(markup).toContain('img-src data: blob:;');
     }
   });

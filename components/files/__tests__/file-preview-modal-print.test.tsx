@@ -134,7 +134,7 @@ describe('FilePreviewModal printing other files', () => {
     const body = [
       '<style>p{color:red}</style><p>Figures</p>',
       '<img src="https://images.example/logo">',
-      '<img src="/local-image"><img src="http://' + location.hostname + '/local-image">',
+      '<img src="/local-image"><img src="http://' + location.hostname + '/same-host-image">',
       '<div style="background:url(https://images.example/background)">Text</div>',
     ].join('');
     const html = EML.replace('text/plain', 'text/html').replace('Numbers <attached> below.', body);
@@ -143,8 +143,15 @@ describe('FilePreviewModal printing other files', () => {
     const [fields, options] = hoisted.printMessageInWindow.mock.calls[0] as [{ bodyHtml: string }, { externalBlocked: boolean }];
     expect(options.externalBlocked).toBe(policy !== 'allow');
     expect(fields.bodyHtml).toContain('Figures');
-    expect(fields.bodyHtml.includes('images.example')).toBe(policy === 'allow');
+    const printed = new DOMParser().parseFromString(fields.bodyHtml, 'text/html');
+    const logo = printed.querySelector('img')!;
+    const background = printed.querySelector('div')!;
+    if (policy === 'allow') expect(logo.getAttribute('src')).toBe('https://images.example/logo');
+    else expect(logo.getAttribute('src')).toMatch(/^data:image\/gif/);
+    expect(background.getAttribute('style')?.includes('https://images.example/background') ?? false).toBe(policy === 'allow');
+    if (policy !== 'allow') expect(fields.bodyHtml).not.toContain('images.example');
     expect(fields.bodyHtml).not.toContain('local-image');
+    expect(fields.bodyHtml).not.toContain('same-host-image');
     expect(fields.bodyHtml).not.toContain('<style');
   });
 

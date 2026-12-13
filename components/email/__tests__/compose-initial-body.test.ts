@@ -4,10 +4,10 @@ import { buildInitialBody } from '../compose-initial-body';
 describe('the HTML quote in a fresh composer', () => {
   it.each(['reply', 'replyAll', 'forward'] as const)('keeps app-host resources out of a %s in both remote-content modes', (mode) => {
     const htmlBody = [
-      '<img src="/local-image"><img src="c id:/../local-image">',
-      `<img src="http://${location.hostname}/local-image">`,
-      '<img srcset="data:image/png;base64,AA 1x, /local-image 2x">',
-      '<div style="background:url(/local-image)">Original</div>',
+      '<img src="/local-image"><img src="c id:/../spaced-image">',
+      `<img src="http://${location.hostname}/same-host-image">`,
+      '<img srcset="data:image/png;base64,AA 1x, /candidate-image 2x">',
+      '<div style="background:url(/local-background)">Original</div>',
       '<img src="cid:picture"><img src="https://images.example/logo">',
       '<a href="https://site.example/page">Page</a>',
     ].join('');
@@ -18,11 +18,16 @@ describe('the HTML quote in a fresh composer', () => {
         quoteRemoteAllowed: () => allowed,
         signature: { identity: null, separator: false, inNewMail: false, aboveQuote: false },
       });
-      expect(body).not.toContain('local-image');
-      expect(body).toContain('Original');
-      expect(body).toContain('data-cid="picture"');
-      expect(body).toContain('https://images.example/logo');
-      expect(body).toContain('https://site.example/page');
+      for (const resource of ['local-image', 'spaced-image', 'same-host-image', 'candidate-image', 'local-background']) {
+        expect(body).not.toContain(resource);
+      }
+      const doc = new DOMParser().parseFromString(body, 'text/html');
+      const quote = doc.querySelector('[data-quoted-html]')!;
+      expect(quote.getAttribute('data-quoted-remote')).toBe(allowed ? 'allowed' : null);
+      expect(quote.textContent).toContain('Original');
+      expect(quote.querySelector('img[data-cid="picture"]')).not.toBeNull();
+      expect(quote.querySelector('img[src="https://images.example/logo"]')).not.toBeNull();
+      expect(quote.querySelector('a[href="https://site.example/page"]')).not.toBeNull();
     }
   });
 });
