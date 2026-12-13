@@ -458,7 +458,7 @@ export function EventCard({ event, calendar, variant, onClick, onMouseEnter, onM
         <div className="@container">
           <div className="flex items-center gap-1 min-w-0">
             {showTimeInMonthView && !event.showWithoutTime && (
-              <span className="hidden @min-[5.5rem]:inline flex-shrink-0 font-normal opacity-85">{format(startDate, timeFmt)}</span>
+              <span className="hidden @min-[5.5rem]:inline flex-shrink-0 font-normal opacity-85">{safeFormat(startDate, timeFmt)}</span>
             )}
             <span dir="auto" className={cn("flex-1 min-w-0 truncate text-start font-medium", isInactive && "line-through")}>{event.title || t("events.no_title")}</span>
             {locationName && (
