@@ -10,7 +10,7 @@ import { Shield, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, Loade
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SettingsSection, SettingItem, ToggleSwitch, AdvancedOnly } from './settings-section';
-import { useAccountSecurityStore, isLegacyEncryptionType, type AppPasswordInfo, type ApiKeyInfo, type AppCredentialInput } from '@/stores/account-security-store';
+import { useAccountSecurityStore, type AppPasswordInfo, type ApiKeyInfo, type AppCredentialInput } from '@/stores/account-security-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { toast } from '@/stores/toast-store';
@@ -607,7 +607,6 @@ function PublicKeysSection() {
 
   // Encryption config dialog state
   const [selectedKeyForEncryption, setSelectedKeyForEncryption] = useState<string | null>(null);
-  const [selectedAlgorithm, setSelectedAlgorithm] = useState<'Aes128' | 'Aes256'>('Aes256');
   const [encryptOnAppend, setEncryptOnAppend] = useState(false);
   const [allowSpamTraining, setAllowSpamTraining] = useState(false);
 
@@ -668,9 +667,8 @@ function PublicKeysSection() {
         toast.error(t('encryption.error'), err instanceof Error ? err.message : undefined);
       }
     } else {
-      // Open algorithm selection dialog for this key
+      // Open the encryption options for this key
       setSelectedKeyForEncryption(keyId);
-      setSelectedAlgorithm('Aes256');
       setEncryptOnAppend(false);
       setAllowSpamTraining(false);
     }
@@ -682,7 +680,7 @@ function PublicKeysSection() {
 
     try {
       await updateEncryptionAtRest({
-        type: selectedAlgorithm,
+        type: 'Enabled',
         publicKeyId: selectedKeyForEncryption,
         encryptOnAppend,
         allowSpamTraining,
@@ -754,23 +752,6 @@ function PublicKeysSection() {
         <form onSubmit={handleEnableEncryptionSubmit} className="p-3 bg-muted border border-border rounded-md space-y-3">
           <h5 className="text-xs font-semibold text-foreground">{t('encryption.configure_title')}</h5>
           
-          {/* Only Stalwart 1.0.0 and 1.0.1 let the account pick a cipher; later
-              versions take it from the key and refuse Aes128 / Aes256. */}
-          {isLegacyEncryptionType(encryptionConfig.type) && (
-            <div>
-              <label htmlFor={labelFor("algorithm_label")} className="text-xs text-muted-foreground mb-1 block">{t('encryption.algorithm_label')}</label>
-              <select
-                id={labelFor("algorithm_label")}
-                value={selectedAlgorithm}
-                onChange={(e) => setSelectedAlgorithm(e.target.value as 'Aes128' | 'Aes256')}
-                className="w-full text-xs px-3 py-1.5 rounded-md border border-border bg-background focus:outline-hidden"
-              >
-                <option value="Aes256">AES-256</option>
-                <option value="Aes128">AES-128</option>
-              </select>
-            </div>
-          )}
-
           <div className="space-y-2">
             <label className="flex items-center gap-2 cursor-pointer text-xs text-foreground">
               <input
@@ -823,11 +804,7 @@ function PublicKeysSection() {
                     <span className="text-sm font-medium text-foreground truncate">{key.description || key.id}</span>
                     {isEncryptedWithThisKey && (
                       <span className="text-[0.625rem] bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-1.5 py-0.5 rounded border border-green-500/20">
-                        {encryptionConfig.type === 'Aes128'
-                          ? 'AES-128'
-                          : encryptionConfig.type === 'Aes256'
-                            ? 'AES-256'
-                            : t('encryption.in_use')}
+                        {t('encryption.in_use')}
                       </span>
                     )}
                   </div>

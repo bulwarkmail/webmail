@@ -136,14 +136,14 @@ describe('account-security-store', () => {
   });
 
   describe('fetchCryptoInfo', () => {
-    it('reads encryption type from encryptionAtRest.@type', async () => {
+    it('reads a type it does not know as Disabled', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ encryptionAtRest: { '@type': 'Aes256' } }] }, '0'],
       ]);
 
       await useAccountSecurityStore.getState().fetchCryptoInfo();
 
-      expect(useAccountSecurityStore.getState().encryptionConfig.type).toBe('Aes256');
+      expect(useAccountSecurityStore.getState().encryptionConfig.type).toBe('Disabled');
     });
 
     it('defaults to Disabled when @type is missing or unknown', async () => {
@@ -156,7 +156,7 @@ describe('account-security-store', () => {
       expect(useAccountSecurityStore.getState().encryptionConfig.type).toBe('Disabled');
     });
 
-    it('reads the Enabled type of Stalwart 1.0.2 and later', async () => {
+    it('reads the Enabled type', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ encryptionAtRest: { '@type': 'Enabled', publicKey: 'k1', headerProtection: 'noConfidentiality' } }] }, '0'],
       ]);
@@ -203,7 +203,7 @@ describe('account-security-store', () => {
     const sentCreates = () =>
       sentCalls('x:PublicKey/set').map((args) => (args.create as Record<string, Record<string, unknown>>).new1);
 
-    it('drops addresses and expiry once when Stalwart 1.0.2 and later refuse them as server-set', async () => {
+    it('drops addresses and expiry once when Stalwart refuses them as server-set', async () => {
       serve({
         'x:PublicKey/set': (args) => {
           const create = (args.create as Record<string, Record<string, unknown>>).new1;
@@ -235,48 +235,19 @@ describe('account-security-store', () => {
   });
 
   describe('updateEncryptionAtRest', () => {
-    const typeRefused = {
-      type: 'invalidPatch',
-      description: "Missing or invalid '@type' property in object",
-      properties: ['encryptionAtRest'],
-    };
     const sentTypes = () =>
       sentCalls('x:AccountSettings/set').map(
         (args) => ((args.update as Record<string, Record<string, Record<string, unknown>>>).singleton.encryptionAtRest)['@type'],
       );
 
-    it('sends Enabled when the server shape is not known yet (Stalwart 1.0.2 and later)', async () => {
+    it('sends Enabled with the key', async () => {
       serve({ 'x:AccountSettings/set': () => ({ updated: { singleton: null } }) });
 
-      await useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Aes256', publicKeyId: 'pk1' });
+      await useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Enabled', publicKeyId: 'pk1' });
 
       expect(sentTypes()).toEqual(['Enabled']);
       const enc = (sentCalls('x:AccountSettings/set')[0].update as Record<string, Record<string, unknown>>).singleton.encryptionAtRest;
       expect(enc).toEqual({ '@type': 'Enabled', publicKey: 'pk1', encryptOnAppend: false, allowSpamTraining: false });
-    });
-
-    it('falls back to the requested cipher when the server refuses Enabled (Stalwart 1.0.0 and 1.0.1)', async () => {
-      serve({
-        'x:AccountSettings/set': (args) => {
-          const enc = (args.update as Record<string, Record<string, Record<string, unknown>>>).singleton.encryptionAtRest;
-          return enc['@type'] === 'Enabled' ? { notUpdated: { singleton: typeRefused } } : { updated: { singleton: null } };
-        },
-      });
-
-      await useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Aes128', publicKeyId: 'pk1' });
-
-      expect(sentTypes()).toEqual(['Enabled', 'Aes128']);
-    });
-
-    it('tries the cipher first when the server already reported one', async () => {
-      useAccountSecurityStore.setState({
-        encryptionConfig: { type: 'Aes256', publicKeyId: 'old', encryptOnAppend: false, allowSpamTraining: false },
-      });
-      serve({ 'x:AccountSettings/set': () => ({ updated: { singleton: null } }) });
-
-      await useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Aes256', publicKeyId: 'pk1' });
-
-      expect(sentTypes()).toEqual(['Aes256']);
     });
 
     it('does not retry other refusals and reports the server message', async () => {
@@ -290,15 +261,6 @@ describe('account-security-store', () => {
         useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Enabled', publicKeyId: 'missing' }),
       ).rejects.toThrow('The selected public key does not exist.');
       expect(sentTypes()).toEqual(['Enabled']);
-    });
-
-    it('retries a refused type only once', async () => {
-      serve({ 'x:AccountSettings/set': () => ({ notUpdated: { singleton: typeRefused } }) });
-
-      await expect(
-        useAccountSecurityStore.getState().updateEncryptionAtRest({ type: 'Aes256', publicKeyId: 'pk1' }),
-      ).rejects.toThrow("Missing or invalid '@type' property in object");
-      expect(sentTypes()).toEqual(['Enabled', 'Aes256']);
     });
 
     it('sends Disabled as is', async () => {
