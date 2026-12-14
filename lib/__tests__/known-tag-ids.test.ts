@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { collectTagIds, knownTagIds } from '../known-tag-ids';
 import { buildJMAPFilter, DEFAULT_SEARCH_FILTERS } from '../jmap/search-utils';
-import { useSettingsStore, type KeywordDefinition } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { resetSharedTags, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 
 const tag = (id: string, extra: Partial<KeywordDefinition> = {}): KeywordDefinition => ({ id, label: id, color: 'blue', ...extra });

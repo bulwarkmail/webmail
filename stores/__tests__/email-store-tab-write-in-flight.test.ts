@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, type EmailActionSource } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { type EmailActionSource } from '@/stores/email/types';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';

@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ThreadListItem } from '../thread-list-item';
 import { listLeadClass } from '../list-columns';
-import { useSettingsStore, DEFAULT_KEYWORDS } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useEmailStore } from '@/stores/email-store';
 import { useUIStore } from '@/stores/ui-store';
 import { groupEmailsByThread } from '@/lib/thread-utils';
@@ -16,7 +17,7 @@ vi.mock('@/stores/auth-store', () => {
   const state = { identities: [], username: null, client: null, activeAccountId: null, getClientForAccount: () => undefined };
   const useAuthStore = Object.assign(
     (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
-    { getState: () => state },
+    { subscribe: () => () => {}, getState: () => state },
   );
   return { useAuthStore };
 });

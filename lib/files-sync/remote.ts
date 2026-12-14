@@ -24,7 +24,8 @@ import { fileNodeKind, fromDraftFileNode, toDraftFileNodeCreate } from '@/lib/jm
 import { decodeFileNodeName } from '@/lib/jmap/filenode-name';
 import type { FileNode } from '@/lib/jmap/types';
 import { mediaTypeEssence, OCTET_STREAM } from '@/lib/media-type';
-import { toFilesQuota, type JMAPQuota, type StorageQuota } from '@/lib/quota';
+import { toFilesQuota, type StorageQuota } from '@/lib/quota';
+import type { JmapQuota as JMAPQuota } from '@/lib/jmap/core/quota';
 import { TRASH_FOLDER_NAME, trashBatchName } from '@/lib/files-trash';
 import { runChangesLoop } from '@/lib/store/engine/changes';
 import { requestLimits } from '@/lib/store/engine/limits';

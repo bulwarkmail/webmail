@@ -14,8 +14,12 @@ const area = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/plugin-sandbox/assistant/b', () => ({
-  PERMS: { 'email.probeArea': 'email:read' },
-  dispatch: async (_plugin: unknown, method: string, args: unknown[]) => { area.calls.push([method, ...args]); return 'from area b'; },
+  METHODS: {
+    'email.probeArea': {
+      permission: 'email:read',
+      run: async (_plugin: unknown, args: unknown[]) => { area.calls.push(['email.probeArea', ...args]); return 'from area b'; },
+    },
+  },
   features: () => ({ probeArea: true }),
 }));
 
@@ -26,7 +30,7 @@ vi.mock('@/lib/plugin-sandbox/assistant/b.runtime', () => ({
 const { PERM_PER_METHOD, dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
 const { snapshotHostFeatures } = await import('@/lib/plugin-sandbox/host-features');
 const { withAssistantRuntime } = await import('@/lib/plugin-sandbox/assistant/runtime');
-const { NOT_MINE, dispatchAssistant } = await import('@/lib/plugin-sandbox/assistant');
+const { ASSISTANT_METHOD_TABLES } = await import('@/lib/plugin-sandbox/assistant');
 
 const plugin = { id: 'p', name: 'P', permissions: ['email:read'], managed: true } as never;
 
@@ -41,8 +45,8 @@ describe('the assistant areas', () => {
     expect(area.calls).toHaveLength(1);
   });
 
-  it('leave other methods alone', async () => {
-    expect(await dispatchAssistant(plugin, 'email.get', [])).toBe(NOT_MINE);
+  it('leave other methods alone', () => {
+    expect(ASSISTANT_METHOD_TABLES.some((table) => 'email.get' in table)).toBe(false);
   });
 
   it('add their flags to api.host.features', () => {

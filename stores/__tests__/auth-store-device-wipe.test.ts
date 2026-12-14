@@ -34,9 +34,7 @@ vi.mock('@/lib/jmap/client', () => {
     getSharedAccounts() { return []; }
     getAccountInfo() { return undefined; }
   }
-  class RateLimitError extends Error {}
-  class RequestTimeoutError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError, generateMessageId: () => '<x@y>' };
+  return { JMAPClient, generateMessageId: () => '<x@y>' };
 });
 
 const order = vi.hoisted(() => [] as string[]);

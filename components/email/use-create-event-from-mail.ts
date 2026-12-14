@@ -6,7 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { usePolicyStore } from "@/stores/policy-store";
-import { emailLinkSource } from "@/stores/email-store";
+import { emailLinkSource } from "@/stores/email/routing";
 import { appUrl, buildMailPath } from "@/lib/deep-links";
 import { eventDraftFromEmail, savePendingEventDraft } from "@/lib/event-from-mail";
 import type { Email } from "@/lib/jmap/types";

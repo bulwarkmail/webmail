@@ -7,7 +7,8 @@
 import { useEffect, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, type ContextMenuPosition } from "@/components/ui/context-menu";
-import { Copy, ExternalLink, Search, Send, UserPlus } from "@/components/icons";
+import { Copy, Search, Mail, UserPlus, User } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
@@ -48,14 +49,7 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
     action();
   };
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(email);
-      toast.success(t("email_viewer.contact_sidebar.copied"));
-    } catch {
-      toast.error(t("email_viewer.contact_sidebar.copy_failed"));
-    }
-  };
+  const copy = () => copyWithToast(email, { copied: t("email_viewer.contact_sidebar.copied"), failed: t("email_viewer.contact_sidebar.copy_failed") });
   const write = () => {
     const href = `mailto:${email}`;
     // No mail page here to take it (a message window): the system's handler.
@@ -70,11 +64,11 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose} label={name || email}>
       <ContextMenuItem icon={Copy} label={t("desktopUi.context.copy_address")} onClick={run(() => void copy())} testId="address-menu-copy" />
-      <ContextMenuItem icon={Send} label={t("email_composer.new_message")} onClick={run(write)} testId="address-menu-write" />
+      <ContextMenuItem icon={Mail} label={t("email_composer.new_message")} onClick={run(write)} testId="address-menu-write" />
       {contact ? (
         onViewContact && (
           <ContextMenuItem
-            icon={ExternalLink}
+            icon={User}
             label={t("email_viewer.contact_sidebar.view_contact")}
             onClick={run(() => onViewContact(contact, email))}
             testId="address-menu-contact"

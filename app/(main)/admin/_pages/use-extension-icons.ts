@@ -45,9 +45,3 @@ export function useExtensionIcons(): (entry: Pick<ExtensionEntry, 'id' | 'source
     return icons.get(slug) ?? null;
   };
 }
-
-/** Test hook: forget what was fetched. */
-export function resetExtensionIconCache(): void {
-  cache = null;
-  pending = null;
-}

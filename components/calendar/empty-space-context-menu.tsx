@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import { Plus, CalendarDays, CheckSquare, Clock } from "@/components/icons";
+import { ListCheck, CalendarPlus, CalendarDot } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
 
 interface Position {
@@ -48,23 +48,23 @@ export function EmptySpaceContextMenu({
 
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
-      <ContextMenuItem icon={Plus} label={t("events.new_event")} shortcut={singleKeys ? "N" : undefined} onClick={handle(onNewEvent)} testId="grid-new-event" />
+      <ContextMenuItem icon={CalendarPlus} label={t("events.new_event")} shortcut={singleKeys ? "N" : undefined} onClick={handle(onNewEvent)} testId="grid-new-event" />
       {showAllDayOption && (
         <ContextMenuItem
-          icon={CalendarDays}
+          icon={CalendarPlus}
           label={t("events.new_all_day_event")}
           onClick={handle(onNewAllDayEvent)}
         />
       )}
       {onNewTask && (
         <ContextMenuItem
-          icon={CheckSquare}
+          icon={ListCheck}
           label={t("events.new_task")}
           onClick={handle(onNewTask)}
         />
       )}
       <ContextMenuSeparator />
-      <ContextMenuItem icon={Clock} label={t("events.go_to_today")} shortcut={singleKeys ? "T" : undefined} onClick={handle(onGoToToday)} testId="grid-go-to-today" />
+      <ContextMenuItem icon={CalendarDot} label={t("events.go_to_today")} shortcut={singleKeys ? "T" : undefined} onClick={handle(onGoToToday)} testId="grid-go-to-today" />
     </ContextMenu>
   );
 }

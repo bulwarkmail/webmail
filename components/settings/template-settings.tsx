@@ -4,15 +4,15 @@ import { useState, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { SettingsSection } from './settings-section';
 import { Button } from '@/components/ui/button';
+import { downloadBlob } from '@/lib/download-blob';
 import { TemplateManagerModal } from '@/components/templates/template-manager-modal';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { useTemplateSources } from '@/hooks/use-template-sources';
 import { toast } from '@/stores/toast-store';
 import { debug } from '@/lib/debug';
 import {
-  FileText,
   Download,
-  Upload,
+  Upload, LayoutTemplate,
 } from '@/components/icons';
 
 const MAX_IMPORT_FILE_SIZE = 1 * 1024 * 1024;
@@ -30,13 +30,7 @@ export function TemplateSettings() {
 
   const handleExport = () => {
     const json = personalTemplatesFor().exportAll();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'email-templates.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(new Blob([json], { type: 'application/json' }), 'email-templates.json');
     toast.success(tNotif('templates_exported'));
   };
 
@@ -84,7 +78,7 @@ export function TemplateSettings() {
       <SettingsSection id="templates" title={t('title')} description={t('description')}>
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <FileText className="w-4 h-4" />
+            <LayoutTemplate className="w-4 h-4" />
             <span>
               {t('count', { count: total })}
             </span>

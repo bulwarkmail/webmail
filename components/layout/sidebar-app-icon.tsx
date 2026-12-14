@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { iconForName } from '@/components/icons';
 import type { ResolvedSidebarApp } from '@/lib/sidebar-apps';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * A sidebar app's icon: the operator's image (`iconUrl`) for an app of the

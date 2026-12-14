@@ -4,28 +4,34 @@ import {
   sanitizeEmailHtml,
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
-  parseHtmlSafely,
-  hasRichFormatting,
-  plainTextToSafeHtml,
   sanitizePlainTextRenderedHtml,
   EMAIL_SANITIZE_CONFIG,
   EMAIL_IFRAME_SANITIZE_CONFIG,
-  isExternalResourceUrl,
+  sanitizeI18nHtml,
+  sanitizePluginBodyHtml,
+  sanitizeEmailHtmlForIframe,
+  sanitizeEmailBodyForIframe,
+} from '../email-sanitization';
+import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
+import {
   isHttpLinkHref,
   isOpenableLinkHref,
   applyNewTabToAnchor,
-  sanitizeI18nHtml,
-  sanitizePluginBodyHtml,
+} from '../email-links';
+import {
+  isExternalResourceUrl,
   decodeCssEscapes,
   styleHasExternalUrl,
   stripExternalCssUrls,
   stripExternalStyleSheetCss,
   blockExternalResourcesOnNode,
-  restrictDataUriResourcesOnNode,
-  sanitizeEmailHtmlForIframe,
-  sanitizeEmailBodyForIframe,
   TRANSPARENT_BLOCKED_PIXEL,
-} from '../email-sanitization';
+  isAppOriginResourceUrl,
+} from '../email-external-resources';
+import {
+  parseHtmlSafely,
+  plainTextToSafeHtml,
+} from '../email-text';
 
 describe('email-sanitization', () => {
   describe('sanitizeEmailHtml', () => {
@@ -233,54 +239,6 @@ describe('email-sanitization', () => {
       const doc = parseHtmlSafely(malformed);
       expect(doc).toBeInstanceOf(Document);
       expect(doc.body.textContent).toContain('Unclosed');
-    });
-  });
-
-  describe('hasRichFormatting', () => {
-    it('should detect tables', () => {
-      const html = '<table><tr><td>Data</td></tr></table>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect images', () => {
-      const html = '<img src="pic.jpg">';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect inline styles', () => {
-      const html = '<div style="color: red;">Styled</div>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect formatting tags', () => {
-      expect(hasRichFormatting('<b>Bold</b>')).toBe(true);
-      expect(hasRichFormatting('<strong>Strong</strong>')).toBe(true);
-      expect(hasRichFormatting('<em>Emphasized</em>')).toBe(true);
-    });
-
-    it('should detect headings', () => {
-      expect(hasRichFormatting('<h1>Title</h1>')).toBe(true);
-      expect(hasRichFormatting('<h3>Subtitle</h3>')).toBe(true);
-    });
-
-    it('should detect lists', () => {
-      expect(hasRichFormatting('<ul><li>Item</li></ul>')).toBe(true);
-      expect(hasRichFormatting('<ol><li>Item</li></ol>')).toBe(true);
-    });
-
-    it('should return false for plain text', () => {
-      const plain = '<p>Just plain text</p>';
-      expect(hasRichFormatting(plain)).toBe(false);
-    });
-
-    it('should return false for simple paragraphs', () => {
-      const simple = '<p>Line 1</p><p>Line 2</p>';
-      expect(hasRichFormatting(simple)).toBe(false);
-    });
-
-    it('should handle empty HTML', () => {
-      expect(hasRichFormatting('')).toBe(false);
-      expect(hasRichFormatting('   ')).toBe(false);
     });
   });
 
@@ -1061,5 +1019,85 @@ describe('isOpenableLinkHref (message-body click -> window.open gate, GHSA-xvjh-
   it('ignores leading control characters and whitespace when reading the scheme', () => {
     expect(isOpenableLinkHref('blob:https://mail.example/x')).toBe(false);
     expect(isOpenableLinkHref(' 	tel:123')).toBe(true);
+  });
+});
+
+// ftp: and other non-web schemes in resource attributes passed the blocking
+// walk; only the frame's CSP stopped them (review O4).
+describe('resources under a non-web scheme', () => {
+  it('count as external, inline and local ones still do not', () => {
+    for (const url of ['ftp://evil.test/f.gif', 'FTP://evil.test/f.gif', ' gopher://evil.test/x', 'ws://evil.test/x']) {
+      expect(isExternalResourceUrl(url), url).toBe(true);
+    }
+    for (const url of ['data:image/png;base64,AAAA', 'blob:http://localhost/abc', 'cid:part@x', '/relative.png', 'logo.png']) {
+      expect(isExternalResourceUrl(url), url).toBe(false);
+    }
+  });
+
+  it('are blocked by the sanitizing pass itself while remote content is off', () => {
+    const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(
+      '<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>',
+      true,
+    );
+    expect(blockedExternalContent).toBe(true);
+    expect(html).not.toMatch(/\s(src|background|style)="[^"]*ftp:/i);
+  });
+});
+
+// With remote content allowed and no proxy, the frame's CSP lets http: and
+// https: through, the webmail's own origin with them, and relative URLs
+// resolve against the app's page: a mail could make requests with the
+// user's session to the app (review O2). The sanitizing pass takes every
+// such reference out, in every mode.
+describe('resources on the webmail\'s own origin', () => {
+  const origin = window.location.origin;
+  const MAIL = [
+    '<img id="rel" src="/api/session?x=1">',
+    '<img id="bare" src="logo.png">',
+    `<img id="abs" src="${origin}/api/admin">`,
+    '<img id="far" src="https://images.example/a.png">',
+    '<img id="set" srcset="/api/a 1x, https://images.example/b.png 2x">',
+    '<div id="bg" style="background:url(/api/bg); color: red">x</div>',
+    '<div id="esc" style="background:url(\\2f api\\2f esc)">x</div>',
+    '<table id="tb" background="/api/table"><tr><td>t</td></tr></table>',
+    '<video id="vid" poster="/api/poster"><source id="src" src="/api/v.mp4"></video>',
+    '<style>.a { background: url("/api/sheet") } .b { background: url(https://images.example/c.png) } @import "/api/import.css";</style>',
+  ].join('');
+
+  for (const [mode, args] of [['allowed', [false, null]], ['blocked', [true, null]], ['proxied', [false, `${origin}/api/remote-content/`]]] as const) {
+    it(`never reach the frame (${mode})`, () => {
+      const { html } = sanitizeEmailBodyForIframe(MAIL, args[0], args[1]);
+      expect(html).not.toMatch(/\/api\/(session|admin|a\b|bg|esc|table|poster|v\.mp4|sheet|import)/);
+      expect(html).not.toContain('logo.png');
+      // The escaped one too, once decoded.
+      expect(html).toMatch(/<div id="esc" style="background:\s*url\(\)/);
+      expect(html).toContain('color: red');
+    });
+  }
+
+  it('leaves remote and inline resources to the remote-content rules', () => {
+    const { html } = sanitizeEmailBodyForIframe(MAIL + '<img src="cid:part@x"><img src="blob:' + origin + '/abc">', false, null);
+    expect(html).toContain('src="https://images.example/a.png"');
+    expect(html).toContain('srcset="https://images.example/b.png 2x"');
+    expect(html).toContain('url(https://images.example/c.png)');
+    expect(html).toContain('src="cid:part@x"');
+    expect(html).toContain(`src="blob:${origin}/abc"`);
+  });
+
+  it('keeps the proxy\'s own addresses on the app origin', () => {
+    const proxy = `${origin}/api/remote-content/`;
+    const { html } = sanitizeEmailBodyForIframe('<img src="https://images.example/a.png">', false, proxy);
+    expect(html).toContain(`src="${proxy}`);
+  });
+
+  it('tells the app\'s origin from look-alikes', () => {
+    expect(isAppOriginResourceUrl('/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('x.png', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example.evil/x', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('//mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('#frag', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('blob:https://mail.example/a', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('data:image/png;base64,AA', 'https://mail.example')).toBe(false);
   });
 });

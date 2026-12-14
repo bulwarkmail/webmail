@@ -28,7 +28,6 @@ describe('settings wording', () => {
     expect(text('settings.folders.create_folder')).toBe('New folder');
     expect(text('settings.folders.create_subfolder')).toBe('New subfolder');
     expect(text('settings.filters.add_rule')).toBe('New rule');
-    expect(text('identities.create_new')).toBe('New identity');
     expect(text('calendar.management.add_calendar')).toBe('New calendar');
     expect(text('settings.security.app_passwords.new')).toBe('New app password');
     expect(text('settings.security.api_keys.new')).toBe('New API key');
@@ -37,7 +36,7 @@ describe('settings wording', () => {
     expect(text('settings.account.accounts.add')).toBe('Add account');
     expect(text('settings.vacation.save')).toBe('Save');
     expect(text('settings.filters.save')).toBe('Save');
-    expect(text('identities.form.save')).toBe('Save');
+    expect(text('uxs2_ident.addresses.add')).toBe('Add address');
   });
 
   it('uses sentence case for labels and titles', () => {
@@ -64,8 +63,6 @@ describe('settings wording', () => {
     for (const key of [
       'notifications.filters_saved',
       'settings.filters.saved',
-      'notifications.identity_created',
-      'notifications.identity_updated',
       'notifications.templates_exported',
     ]) {
       expect(text(key), key).not.toMatch(/successful|!/i);

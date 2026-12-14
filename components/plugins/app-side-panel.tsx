@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatShortcutCombo } from '@/lib/shortcut-keys';
+import { choiceFormat, usePersistedState, widthFormat } from '@/hooks/use-persisted-state';
 import { useTranslations } from 'next-intl';
 import { PanelRightClose, PanelRightOpen } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,7 @@ import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
 import { shortcutKeysFor } from '@/lib/plugin-sandbox/shortcuts';
 import type { AppSidePanelContext, AppSidePanelViewName } from '@/lib/plugin-sandbox/assistant/f.types';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export const APP_SIDE_PANEL_SLOT = 'app-side-panel';
 export const APP_SIDE_PANEL_MIN_WIDTH = 200;
@@ -215,21 +216,7 @@ export interface AppSidePanel {
   close: () => void;
 }
 
-function readChoice(): boolean | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const stored = localStorage.getItem(APP_SIDE_PANEL_COLLAPSED_KEY);
-    return stored === '1' ? true : stored === '0' ? false : null;
-  } catch { return null; }
-}
-
-function readWidth(): number {
-  if (typeof window === 'undefined') return APP_SIDE_PANEL_DEFAULT_WIDTH;
-  try {
-    const n = parseInt(localStorage.getItem(APP_SIDE_PANEL_WIDTH_KEY) ?? '', 10);
-    return Number.isFinite(n) ? clampWidth(n) : APP_SIDE_PANEL_DEFAULT_WIDTH;
-  } catch { return APP_SIDE_PANEL_DEFAULT_WIDTH; }
-}
+const WIDTH_FORMAT = widthFormat(APP_SIDE_PANEL_MIN_WIDTH, APP_SIDE_PANEL_MAX_WIDTH);
 
 export function useAppSidePanel({ view, context, dock = true, hidden = false, onOpen }: UseAppSidePanelOptions): AppSidePanel {
   const t = useTranslations('email_viewer');
@@ -241,8 +228,8 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
   const docks = offered && dock && !isMobile;
   const asDialog = offered && !docks;
 
-  const [choice, setChoice] = useState<boolean | null>(readChoice);
-  const [width, setWidth] = useState<number>(readWidth);
+  const [choice, setChoice] = usePersistedState<boolean | null>(APP_SIDE_PANEL_COLLAPSED_KEY, null, choiceFormat);
+  const [width, setWidth] = usePersistedState(APP_SIDE_PANEL_WIDTH_KEY, APP_SIDE_PANEL_DEFAULT_WIDTH, WIDTH_FORMAT);
   const widthAtStart = useRef(width);
   const [forcedOpen, setForcedOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
@@ -266,14 +253,6 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
   // or the arrow keys stop there instead of folding the panel away.
   const dockedMax = rowWidth > 0 ? Math.max(APP_SIDE_PANEL_MIN_WIDTH, rowWidth - APP_SIDE_PANEL_MIN_CONTENT) : APP_SIDE_PANEL_MAX_WIDTH;
 
-  useEffect(() => {
-    if (choice === null) return;
-    try { localStorage.setItem(APP_SIDE_PANEL_COLLAPSED_KEY, choice ? '1' : '0'); } catch { /* ignore */ }
-  }, [choice]);
-  useEffect(() => {
-    try { localStorage.setItem(APP_SIDE_PANEL_WIDTH_KEY, String(width)); } catch { /* ignore */ }
-  }, [width]);
-
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
   const state = useRef({ offered, docks, folded, tooNarrow, view, context, pluginId: shownIds[0] ?? null });
@@ -294,7 +273,7 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
       setForcedOpen(false);
       if (hadFocus) requestAnimationFrame(() => toggleRef.current?.focus());
     }
-  }, []);
+  }, [setChoice]);
 
   const close = useCallback(() => {
     if (!state.current.folded) setOpen(false);

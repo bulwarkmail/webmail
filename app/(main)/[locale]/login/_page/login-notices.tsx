@@ -1,0 +1,88 @@
+"use client";
+
+import { AlertCircle, Info, X } from "@/components/icons";
+import { cn } from "@/lib/cn";
+import { wipeNoteText } from "@/components/offline/device-wipe-host";
+import type { LoginPage } from "./use-login-page";
+
+/** What the page has to say before the form: a wipe, mail waiting for a new password or lost from the outbox, an ended session, and the sign-in's error. */
+export function LoginNotices({ page }: { page: LoginPage }) {
+  const { errorId, expiredDraftsUnsaved, outboxLost, params, refusedWaiting, sessionEnd, sessionExpired, setSessionExpired, shakeError, showTotpField, shownError, t, tOffline, tOfflineWipe, tSessionLimits, totpCode, wipeLost } = page;
+  return (
+    <>
+              {wipeLost !== null && (
+                <div className="mb-5 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground" role="status" data-testid="device-wipe-note">
+                  {wipeNoteText(wipeLost, tOfflineWipe)}
+                </div>
+              )}
+              {refusedWaiting.map((wait) => {
+                const date = new Date(wait.until).toLocaleDateString(String(params?.locale ?? "en"), { dateStyle: "medium" });
+                const prefix = wait.kind === "session" ? "session_waiting" : "refused_waiting";
+                return (
+                  <div key={wait.until} className="mb-5 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground" role="status" data-testid="login-refused-waiting">
+                    {wait.unsent === null ? tOfflineWipe(`${prefix}_unknown`, { date }) : tOfflineWipe(prefix, { count: wait.unsent, date })}
+                  </div>
+                );
+              })}
+              {outboxLost.length > 0 && (
+                <div className="mb-5 p-3 rounded-md border border-warning/30 bg-warning/5 text-sm text-foreground [overflow-wrap:anywhere]" role="status" data-testid="session-outbox-lost">
+                  {tOffline("signout.lost", { subjects: outboxLost.map((s) => s || tOffline("outbox.no_subject")).join(", ") })}
+                </div>
+              )}
+
+              {/* Session Expired Banner */}
+              {sessionExpired && (
+                <div
+                  className="mb-5 p-3 rounded-md border border-info/20 bg-info/5 flex items-start gap-2.5"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-info" aria-hidden="true" />
+                  <div className="flex-1 min-w-0 flex items-start gap-2">
+                    <p className="text-sm text-info flex-1 leading-snug" data-testid="session-expired-reason">
+                      {sessionEnd?.kind === "idle"
+                        ? tSessionLimits("reason_idle", { minutes: sessionEnd.minutes })
+                        : sessionEnd?.kind === "max"
+                          ? tSessionLimits("reason_max", { hours: sessionEnd.hours })
+                          : t("session_expired")}
+                      {(sessionEnd?.draftsUnsaved || expiredDraftsUnsaved) && (
+                        <span className="block mt-1" data-testid="session-drafts-not-saved">{tSessionLimits("drafts_not_saved")}</span>
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSessionExpired(false)}
+                      className="-m-1 p-1 rounded-md text-info hover:bg-info/10 transition-colors flex-shrink-0"
+                      aria-label={t("dismiss")}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Error Message. Asking for the code is the next step of a
+                  sign-in that worked so far, not a failure (#1422). */}
+              {shownError && (
+                <div
+                  className={cn(
+                    "mb-5 p-3 rounded-md border flex items-start gap-2.5",
+                    shownError === 'totp_required' ? "border-info/20 bg-info/5 text-info" : "border-destructive/20 bg-destructive/5 text-destructive",
+                    shakeError && "animate-shake"
+                  )}
+                  data-testid="login-error"
+                  role={shownError === 'totp_required' ? "status" : "alert"}
+                >
+                  {shownError === 'totp_required' ? <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> : <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />}
+                  <div className="flex-1 min-w-0">
+                    <p id={errorId} className="text-sm leading-snug">
+                      {shownError === 'invalid_credentials' && showTotpField && totpCode
+                        ? t('error.totp_invalid')
+                        : t(`error.${shownError}`) || t("error.generic")}
+                    </p>
+                  </div>
+                </div>
+              )}
+    </>
+  );
+}

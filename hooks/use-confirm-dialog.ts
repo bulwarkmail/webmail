@@ -1,22 +1,5 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-
-interface ConfirmDialogState {
-  isOpen: boolean;
-  title: string;
-  message: string;
-  confirmText?: string;
-  cancelText?: string;
-  variant: "default" | "destructive";
-  onConfirm: () => void;
-}
-
-const INITIAL_STATE: ConfirmDialogState = {
-  isOpen: false,
-  title: "",
-  message: "",
-  variant: "default",
-  onConfirm: () => {},
-};
+import { useCallback } from "react";
+import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 
 interface ConfirmOptions {
   title: string;
@@ -27,58 +10,20 @@ interface ConfirmOptions {
 }
 
 export function useConfirmDialog() {
-  const [state, setState] = useState<ConfirmDialogState>(INITIAL_STATE);
-  const resolveRef = useRef<((value: boolean) => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (resolveRef.current) {
-        resolveRef.current(false);
-        resolveRef.current = null;
-      }
-    };
-  }, []);
-
-  const confirm = useCallback(
-    (options: ConfirmOptions): Promise<boolean> => {
-      return new Promise((resolve) => {
-        resolveRef.current = resolve;
-        setState({
-          isOpen: true,
-          title: options.title,
-          message: options.message,
-          confirmText: options.confirmText,
-          cancelText: options.cancelText,
-          variant: options.variant || "default",
-          onConfirm: () => {
-            resolveRef.current = null;
-            resolve(true);
-          },
-        });
-      });
-    },
-    []
-  );
-
-  const close = useCallback(() => {
-    if (resolveRef.current) {
-      resolveRef.current(false);
-      resolveRef.current = null;
-    }
-    setState(INITIAL_STATE);
-  }, []);
+  const { request, open, answer, close } = usePromiseDialog<ConfirmOptions, boolean>(false);
+  const onConfirm = useCallback(() => answer(true), [answer]);
 
   return {
     dialogProps: {
-      isOpen: state.isOpen,
+      isOpen: request !== null,
       onClose: close,
-      onConfirm: state.onConfirm,
-      title: state.title,
-      message: state.message,
-      confirmText: state.confirmText,
-      cancelText: state.cancelText,
-      variant: state.variant,
+      onConfirm,
+      title: request?.title ?? "",
+      message: request?.message ?? "",
+      confirmText: request?.confirmText,
+      cancelText: request?.cancelText,
+      variant: request?.variant || "default",
     },
-    confirm,
+    confirm: open,
   };
 }

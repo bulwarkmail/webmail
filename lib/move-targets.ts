@@ -1,5 +1,5 @@
 import type { Email, Mailbox } from "./jmap/types";
-import { buildMailboxTree, type MailboxNode } from "./utils";
+import { buildMailboxTree, type MailboxNode } from "./mailbox-tree";
 
 /** Header node that wraps the user's own folders when another account leads. */
 export const OWN_ACCOUNT_MOVE_NODE_PREFIX = "own-account-";

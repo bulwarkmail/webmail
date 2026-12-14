@@ -7,7 +7,7 @@ import { LanguageSettings } from './language-settings';
 import { ProtocolHandlerSettings } from './protocol-handler-settings';
 import { useTour } from '@/components/tour/tour-provider';
 import { Button } from '@/components/ui/button';
-import { PlayCircle } from '@/components/icons';
+import { Play } from '@/components/icons';
 import { IS_LITE } from '@/lib/lite';
 
 /**
@@ -38,7 +38,7 @@ export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolea
             onClick={() => { resetTourCompletion(); startTour(); }}
             className="text-xs h-7"
           >
-            <PlayCircle className="w-3.5 h-3.5 me-1" />
+            <Play className="w-3.5 h-3.5 me-1" />
             {tTour('restart_button')}
           </Button>
         </SettingItem>

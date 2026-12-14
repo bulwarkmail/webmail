@@ -6,6 +6,7 @@ import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { FRAME_SIGNATURE_HEADER } from '@/lib/plugin-sandbox/protocol';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 async function safeSign(code: string): Promise<string | null> {
   try { return await signBytes(code); } catch { return null; }
@@ -45,7 +46,7 @@ export async function GET(
     const { id } = await params;
 
     // Validate ID format to prevent path traversal
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)) {
+    if (!EXTENSION_ID_RE.test(id)) {
       return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
     }
 

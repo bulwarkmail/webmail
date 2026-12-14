@@ -30,6 +30,8 @@ vi.mock('@/stores/auth-store', () => {
   const state = { client, activeAccountId: 'login-a', getClientForAccount: () => undefined };
   const hook = (sel?: (s: typeof state) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  // The email store follows sign-out through the auth store.
+  hook.subscribe = () => () => {};
   return { useAuthStore: hook };
 });
 

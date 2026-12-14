@@ -28,7 +28,7 @@
 
 import { MetadataTooLargeError } from '@/lib/jmap/bulwark-metadata';
 import type { EmailTemplate } from '@/lib/template-types';
-import { mergeSyncedTemplates } from '@/lib/template-utils';
+import { mergeSyncedTemplates } from '@/lib/template-merge';
 import { debug } from '@/lib/debug';
 import { hasMetadata, type TemplateClient } from './account-clients';
 import {

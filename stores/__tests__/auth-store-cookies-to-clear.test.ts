@@ -63,15 +63,17 @@ describe('the app lock and the way to the login page', () => {
     localStorage.setItem('auth-storage', stored);
     localStorage.setItem('bulwark-app-lock', JSON.stringify({ on: true, locked: true }));
     const auth = await import('../auth-store');
+    const { canEnterLoginInPlace } = await import('../auth/login-redirect');
     expect(auth.useAuthStore.getState().isAuthenticated, 'what storage said').toBe(true);
-    expect(auth.canEnterLoginInPlace()).toBe(true);
+    expect(canEnterLoginInPlace()).toBe(true);
   });
 
   it('with no lock, a signed-in state from storage still counts as shown', async () => {
     vi.resetModules();
     localStorage.setItem('auth-storage', stored);
     const auth = await import('../auth-store');
+    const { canEnterLoginInPlace } = await import('../auth/login-redirect');
     expect(auth.useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(auth.canEnterLoginInPlace()).toBe(false);
+    expect(canEnterLoginInPlace()).toBe(false);
   });
 });

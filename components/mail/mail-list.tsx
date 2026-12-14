@@ -1,0 +1,245 @@
+"use client";
+
+import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
+import { EmailList } from "@/components/email/email-list";
+import { useEmailStore } from "@/stores/email-store";
+import { emailKeyFor } from "@/lib/thread-utils";
+import { useProTabStore, type ProPaneId } from "@/stores/pro-tab-store";
+import { listRowSource, type DraftSource } from "@/lib/draft-source";
+import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
+import { type Email, type ThreadGroup, type Attachment, type Mailbox } from "@/lib/jmap/types";
+import { type IJMAPClient } from "@/lib/jmap/client-interface";
+import { type OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
+import { type ContactSuggestion } from "@/lib/search-suggestions";
+import { type ContactSearchField } from "@/components/search/search-box";
+import { type LoadListAttachments } from "@/lib/list-attachments";
+import { type ComposerMode } from "@/components/mail/use-composer-session";
+import { type ComposerDraftData } from "@/components/email/email-composer";
+import { type useTranslations } from "next-intl";
+
+export interface MailListProps {
+  activeAccountId: string | null;
+  activeEmails: Email[];
+  activeHasMore: boolean;
+  activeIsLoading: boolean;
+  archiveActionEnabled: boolean;
+  cancelScheduledForEdit: (email: Email) => Promise<Email | null | undefined>;
+  client: IJMAPClient | null;
+  cursorOnly: boolean;
+  emptyPaneBesideList: boolean;
+  handleArchive: (emailToArchive?: Email | null) => Promise<void>;
+  handleBatchForwardAsAttachment: () => Promise<void>;
+  handleCancelScheduledSend: (email: Email) => Promise<void>;
+  handleClearSearch: () => Promise<void>;
+  handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
+  handleDelete: (emailToDelete?: Email | null) => Promise<void>;
+  handleEditAsNew: (email: Email) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, { underMessage, replyAllTo }?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEmailPrefetch: (email: Email) => void;
+  handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
+  handleForward: (email?: Email | null) => Promise<void>;
+  handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
+  handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleOpenConversation: (thread: ThreadGroup) => Promise<void>;
+  handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
+  handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
+  handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
+  handleSelectContactSuggestion: (contact: ContactSuggestion, field: ContactSearchField) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
+  handleTogglePinned: (emailToPin: Email) => Promise<void>;
+  handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
+  initialMailLoadDone: boolean;
+  isEmbedded: boolean;
+  isLoadingScheduled: boolean;
+  isScheduledView: boolean;
+  loadListAttachments: LoadListAttachments;
+  loadMoreScheduledEmails: (client: IJMAPClient) => Promise<void>;
+  markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
+  mvShell: boolean;
+  openEmailInWindow: ((email: Email) => void) | null;
+  paneConversationView: boolean;
+  proPaneId: ProPaneId | null;
+  reportDraftOpenFailure: (error: unknown) => void;
+  reportEditAsNewFailure: (error: unknown) => void;
+  revealComposer: (mode?: ComposerMode | undefined) => void;
+  searchFilters: SearchFilters;
+  searchMailboxId: string;
+  searchQuery: string;
+  selectEmail: (email: Email | null) => void;
+  selectedEmail: Email | null;
+  selectedMailbox: string;
+  selectionPaneHost: HTMLDivElement | null;
+  setComposerMode: React.Dispatch<React.SetStateAction<ComposerMode>>;
+  setCursorOnly: (next: React.SetStateAction<boolean>) => void;
+  setPendingDraft: React.Dispatch<React.SetStateAction<ComposerDraftData | null>>;
+  setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
+  t: ReturnType<typeof useTranslations>;
+  toastUpdateFailure: (error: unknown) => void;
+  toggleStarWithUndo: (email: Email, conversation?: Email[] | undefined) => Promise<void>;
+  viewMailboxes: Mailbox[];
+  viewingAccountId: string | null;
+  windowDoubleClick: boolean;
+}
+
+/**
+ * The message list with what the page hands it: the rows, the selection, the
+ * row actions and the reading pane's place.
+ */
+export function renderMailList({
+  activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
+  client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
+  handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
+  handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
+  handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
+  handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam, initialMailLoadDone,
+  isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
+  markReadWithUndo, mvShell, openEmailInWindow, paneConversationView, proPaneId, reportDraftOpenFailure,
+  reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
+  selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
+  setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
+  windowDoubleClick,
+}: MailListProps) {
+  return (
+    <ErrorBoundary fallback={EmailListErrorFallback}>
+      <EmailList
+        onFindFromSender={(sender) => void handleSelectContactSuggestion(sender, 'from')}
+        hideBatchToolbar={mvShell}
+        selectionPaneHost={emptyPaneBesideList ? selectionPaneHost : null}
+        emails={activeEmails}
+        // Mountain View's cursor goes to the row ticked last, as Gmail's
+        // does, so j / k go on from there (#1701). Not while a message
+        // is open: ticking a row beside it doesn't close it.
+        onRowTick={mvShell ? (email) => {
+          const open = useEmailStore.getState().selectedEmail;
+          if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
+          void handleEmailSelect(email, { cursor: true });
+          setCursorOnly(true);
+        } : undefined}
+        selectedEmailKey={selectedEmail ? emailKeyFor(selectedEmail) : undefined}
+        // Until the first page of the folder has arrived an empty list
+        // is not an empty folder: it draws its skeleton rows, not "no
+        // emails".
+        isLoading={activeIsLoading || (!initialMailLoadDone && activeEmails.length === 0)}
+        hasMore={activeHasMore}
+        isLoadingMoreItems={isScheduledView ? isLoadingScheduled && activeEmails.length > 0 : undefined}
+        isScheduledView={isScheduledView}
+        onLoadMoreScheduled={() => client && loadMoreScheduledEmails(client)}
+        onCancelScheduledForEdit={async (email) => {
+          if (!client) return;
+          // The context menu does not wait for this; report here.
+          const restored = await cancelScheduledForEdit(email);
+          if (restored === undefined) return;
+          if (email.isSmimeScheduled) {
+            setComposerMode('compose');
+            setPendingDraft(null);
+          } else if (restored) {
+            // Restored through the active login's client, the one
+            // Scheduled lists - not a login browsed before.
+            await handleEditDraft(restored, { accountId: email.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
+            return;
+          }
+          revealComposer();
+        }}
+        onRescheduleScheduled={(email) => setRescheduleTarget(email)}
+        onCancelScheduledSend={handleCancelScheduledSend}
+        // A click (or Enter) on a draft opens it in the composer, as
+        // Gmail and Outlook do (compose-p2-8). j/k still read it.
+        // Mountain View and Scheduled keep their own ways.
+        onEmailSelect={!mvShell && !isScheduledView && !isEmbedded ? (email) => {
+          if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
+          else void handleEmailSelect(email);
+        } : handleEmailSelect}
+        onOpenSearchResult={handleEmailSelect}
+        onEmailPrefetch={handleEmailPrefetch}
+        onEmailDoubleClick={!isEmbedded ? (windowDoubleClick ? (email) => {
+          // A draft goes back in the composer, as it does from a single click.
+          if (email.keywords?.$draft) void handleEditDraft(email);
+          else openEmailInWindow?.(email);
+        } : undefined) : ((email) => {
+          const store = useProTabStore.getState();
+          const hasSplit = store.tabs.some((tab) => tab.paneId === 'split');
+          // In a split, open on the *other* side so this list stays
+          // visible; the shared reader tab keeps repeated
+          // double-clicks driving a single tab instead of piling up.
+          const sourcePane = proPaneId ?? 'main';
+          const targetPane = hasSplit
+            ? (sourcePane === 'main' ? 'split' : 'main')
+            : sourcePane;
+          // The tab reads the row again through the login and account
+          // it was listed from, and a draft reopened there is saved
+          // over and removed through them.
+          const source = listRowSource(email, {
+            isScheduledView,
+            viewingAccountId,
+            activeAccountId,
+            accountId: resolveUnstampedEmailAccountId({
+              mailboxes: viewMailboxes,
+              selectedMailbox,
+              searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+              searchMailboxId,
+            }),
+          });
+          store.openEmailTab({
+            accountId: source.accountId ?? '',
+            clientAccountId: source.localAccountId,
+            emailId: email.id,
+            mailboxId: selectedMailbox,
+            title: email.subject?.trim() || t('email_composer.new_message'),
+          }, { pane: targetPane, reuseReader: hasSplit });
+        })}
+        onOpenConversation={handleOpenConversation}
+        conversationInReader={paneConversationView}
+        // Context menu handlers
+        // The row's message; the reply opens it itself (openReplyComposer).
+        onReply={(email) => void handleReply(undefined, email)}
+        onReplyAll={(email) => void handleReplyAll(undefined, email)}
+        onForward={(email) => void handleForward(email)}
+        onForwardAsAttachment={(email) => {
+          selectEmail(email);
+          handleForwardAsAttachment(email);
+        }}
+        onBatchForwardAsAttachment={() => {
+          void handleBatchForwardAsAttachment();
+        }}
+        onClearSearch={() => void handleClearSearch()}
+        onCompose={() => {
+          void handleCompose();
+        }}
+        onMarkAsRead={async (email, read, conversation) => {
+          await markReadWithUndo(conversation ?? email, read).catch(toastUpdateFailure);
+        }}
+        onToggleStar={async (email, conversation) => {
+          await toggleStarWithUndo(email, conversation).catch(toastUpdateFailure);
+        }}
+        onTogglePinned={async (email) => {
+          await handleTogglePinned(email);
+        }}
+        onDelete={async (email) => {
+          await handleDelete(email);
+        }}
+        onArchive={archiveActionEnabled ? async (email) => {
+          await handleArchive(email);
+        } : undefined}
+        onSetTag={(emailId, color, emailKey) => {
+          handleSetTag(emailId, color, emailKey);
+        }}
+        onMoveToMailbox={handleMoveToMailbox}
+        onMarkAsSpam={async (email) => {
+          await handleMarkAsSpam(email);
+        }}
+        onUndoSpam={async (email) => {
+          await handleUndoSpam(email);
+        }}
+        onOpenAttachment={handleOpenListAttachment}
+        loadAttachments={loadListAttachments}
+        onEditDraft={(email) => {
+          handleEditDraft(email);
+        }}
+        onEditAsNew={(email) => { void handleEditAsNew(email).catch(reportEditAsNewFailure); }}
+        className="flex-1 min-h-0"
+      />
+    </ErrorBoundary>
+  );
+}

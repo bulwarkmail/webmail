@@ -18,7 +18,8 @@
  */
 
 import type { EmailTemplate } from '@/lib/template-types';
-import { mergeSyncedTemplates, parseSyncedTemplates, parseTemplateTombstones, TEMPLATE_TOMBSTONE_TTL_MS } from '@/lib/template-utils';
+import { mergeSyncedTemplates, TEMPLATE_TOMBSTONE_TTL_MS } from '@/lib/template-merge';
+import { parseSyncedTemplates, parseTemplateTombstones } from '@/lib/template-utils';
 import { MAX_METADATA_ENTRY_BYTES, isValidMetadataKey, metadataValueBytes } from '@/lib/jmap/bulwark-metadata';
 
 const KEY_PREFIX = 'template.';

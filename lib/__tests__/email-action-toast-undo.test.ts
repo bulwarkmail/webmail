@@ -4,7 +4,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
 
 import { undoMoveAction } from '../email-action-toast';
-import { useEmailStore, type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/email/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 const labels = { undo: 'Undo', done: 'Undone', failed: "Couldn't undo" };

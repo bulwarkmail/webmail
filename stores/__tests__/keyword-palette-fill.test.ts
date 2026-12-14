@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Root } from 'postcss';
-import { KEYWORD_PALETTE } from '../settings-store';
+import { KEYWORD_PALETTE } from '../settings-keywords';
 
 /**
  * A tag lozenge sits on list rows that change colour: unread, selected,

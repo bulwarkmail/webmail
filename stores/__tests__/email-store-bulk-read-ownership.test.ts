@@ -4,7 +4,7 @@ import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { clearAllStores } from '@/lib/account-state-manager';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
