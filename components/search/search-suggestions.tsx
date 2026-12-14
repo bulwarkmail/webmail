@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { Clock, X } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { X, History } from "@/components/icons";
+import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { splitHighlight, type ContactSuggestion, type SearchSuggestion } from "@/lib/search-suggestions";
 
@@ -113,7 +113,7 @@ export function SearchSuggestions({
                   onSelect(suggestion);
                 }}
               >
-                <Clock className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />
+                <History className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />
                 <HighlightedText text={suggestion.query} query={query} className="flex-1 truncate" />
                 <button
                   type="button"

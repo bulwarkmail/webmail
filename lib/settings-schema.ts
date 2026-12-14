@@ -27,7 +27,6 @@ import {
 } from '@/lib/accessibility-settings';
 import { locales } from '@/i18n/routing';
 import { UNREAD_SECTION_SIZES } from '@/lib/unread-first';
-import { COMPOSE_PLACEMENTS } from '@/lib/compose-placement';
 import { EVENT_LENGTHS } from '@/lib/calendar-event-length';
 
 /** Which store holds the setting. */
@@ -98,11 +97,11 @@ export const PAGE_GATES: Readonly<Partial<Record<SettingsSearchTab, keyof Featur
 // copied here so this table stays free of stores; the test checks each copy
 // against its source.
 
-/** ALL_HOVER_ACTIONS in stores/settings-store.ts, with their labelKey. */
+/** ALL_HOVER_ACTIONS in stores/settings-state.ts, with their labelKey. */
 export const HOVER_ACTION_IDS = [
   ['delete', 'delete'], ['star', 'star'], ['markRead', 'mark_read'], ['archive', 'archive'], ['tag', 'tag'], ['spam', 'spam'],
 ] as const;
-/** MONTH_TIMED_EVENT_STYLES in stores/settings-store.ts. */
+/** MONTH_TIMED_EVENT_STYLES in stores/settings-state.ts. */
 export const MONTH_TIMED_EVENT_STYLE_IDS = ['bar', 'text', 'dot'] as const;
 /** NOTIFICATION_SOUNDS in lib/notification-sound.ts (it imports lib/debug, which imports the store). */
 export const NOTIFICATION_SOUND_IDS = ['default', 'cheerful', 'involved', 'swift', 'relax'] as const;
@@ -176,8 +175,6 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('showFolderTotalCount', 'appearance', `${AP}show_folder_total_count.label`),
   bool('hideUnsubscribedFolders', 'organize', 'settings.folders.hide_unsubscribed.label'),
   bool('sidebarAccountSwitcher', 'appearance', `${AP}sidebar_account_switcher.label`),
-  choice('composePlacement', 'appearance', `${AP}compose_placement.label`,
-    opts(`${AP}compose_placement.`, COMPOSE_PLACEMENTS)),
   bool('showRailAccountList', 'appearance', `${AP}show_rail_account_list.label`),
   bool('proInterface', 'appearance', `${AP}pro_interface.label`),
   bool('enableUnifiedMailbox', 'appearance', `${AP}unified_mailbox.label`),
@@ -264,6 +261,7 @@ const ENTRIES: SettingSchemaEntry[] = [
   choice('messageSpacing', 'reading', `${EB}message_spacing.label`, opts(`${EB}message_spacing.`, ['auto', 'always', 'edge'])),
   bool('emailAlwaysLightMode', 'reading', `${EB}always_light_mode.label`),
   bool('alwaysCollapseQuotes', 'reading', `${EB}always_collapse_quotes.label`),
+  bool('showConversationInReader', 'reading', `${EB}show_conversation.label`),
   choice('mailAttachmentAction', 'reading', `${EB}attachment_click_action.label`,
     opts(`${EB}attachment_click_action.`, ['preview', 'download'])),
   bool('attachmentImagePreviewsEnabled', 'reading', `${EB}attachment_image_previews.label`),
@@ -461,8 +459,8 @@ export const DENIED_SETTINGS: readonly string[] = [
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
   // Security, debugging and sync.
   'sessionTimeout', 'debugMode', 'debugCategories', 'settingsSyncDisabled',
-  // Tags (they have their own keywords.* actions), filters and add-ons.
-  'emailKeywords', 'nestedTags', 'expandedFilterView', 'sidebarApps', 'keepAppsLoaded',
+  // Tags (they have their own keywords.* actions) and add-ons.
+  'emailKeywords', 'nestedTags', 'sidebarApps', 'keepAppsLoaded',
 ];
 
 /**

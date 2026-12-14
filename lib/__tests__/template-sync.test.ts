@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  mergeSyncedTemplates,
-  parseSyncedTemplates,
-  parseTemplateTombstones,
-  TEMPLATE_TOMBSTONE_TTL_MS,
-} from '../template-utils';
+import { parseSyncedTemplates, parseTemplateTombstones } from '../template-utils';
+import { mergeSyncedTemplates, TEMPLATE_TOMBSTONE_TTL_MS } from '../template-merge';
 import type { EmailTemplate } from '../template-types';
 
 function makeTemplate(overrides: Partial<EmailTemplate> = {}): EmailTemplate {

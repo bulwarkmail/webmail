@@ -1011,6 +1011,15 @@ class Round {
     return joinPath(folder, freeLocalName(name, this.local.taken(folder), this.naming));
   }
 
+  /** Moves the disk's copy aside under a conflict name; returns the new path. */
+  private async moveAside(entry: FilesLocalEntry): Promise<string> {
+    const aside = this.conflictPath(entry.path);
+    const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, aside, expectOf(entry)));
+    this.local.delete(entry.path);
+    this.local.add(moved);
+    return aside;
+  }
+
   /**
    * Both sides changed the file. The disk's copy moves aside under a conflict name and goes up
    * as a new file (the next round), and Files' version takes the name here.
@@ -1021,10 +1030,7 @@ class Round {
       return true;
     }
     if (this.drive && entry.placeholder && !entry.placeholder.hydrated) return false;
-    const aside = this.conflictPath(entry.path);
-    const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, aside, expectOf(entry)));
-    this.local.delete(entry.path);
-    this.local.add(moved);
+    const aside = await this.moveAside(entry);
     this.matched.delete(item.id);
     this.sync.logActivity('conflict', null, entry.path, { detail: baseName(aside) });
     await this.bringDown(item.id, node, entry.path);
@@ -1157,23 +1163,14 @@ class Round {
       if (this.drive) await this.host.controls.drive?.markInSync(this.root.id, entry.path, node.id, expectOf(entry)).catch(() => null);
       return true;
     }
-    if (this.drive && entry.placeholder?.identity === node.id) {
-      this.claim(entry);
-      this.matched.set(node.id, entry);
-      this.remember(this.itemOf(node, entry, entry.path));
-      return true;
-    }
-    if (await this.sameContent(entry, node)) {
+    if ((this.drive && entry.placeholder?.identity === node.id) || await this.sameContent(entry, node)) {
       this.claim(entry);
       this.matched.set(node.id, entry);
       this.remember(this.itemOf(node, entry, entry.path));
       return true;
     }
     if (this.drive && entry.placeholder && !entry.placeholder.hydrated) return false;
-    const aside = this.conflictPath(entry.path);
-    const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, aside, expectOf(entry)));
-    this.local.delete(entry.path);
-    this.local.add(moved);
+    const aside = await this.moveAside(entry);
     this.sync.logActivity('conflict', null, entry.path, { detail: baseName(aside) });
     await this.bringDown(node.id, node, entry.path);
     return true;

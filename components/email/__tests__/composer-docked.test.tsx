@@ -185,15 +185,18 @@ vi.mock('@/lib/plugin-hooks', () => ({
 
 vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtml: (v: string) => v,
-  escapeHtml: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
+}));
+vi.mock('@/lib/html-escape', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/html-escape')>()),
+  escapeHtml: (v: string) => v,
 }));
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', () => ({
+vi.mock('@/lib/signature-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
   appendPlainTextSignature: (body: string) => body,
   getPlainTextSignature: () => '',
 }));
@@ -235,15 +238,28 @@ describe('a reply docked under its message', () => {
     expect(hidden(container.querySelector('[data-composer-from]'))).toBe(true);
     const editor = screen.getByTestId('rich-text-editor');
     expect(editor).toHaveAttribute('data-toolbar', 'hidden');
-    fireEvent.click(container.querySelector('[data-dock-formatting-toggle]')!);
+    fireEvent.click(container.querySelector('[data-formatting-toggle]')!);
     expect(editor).toHaveAttribute('data-toolbar', 'top');
+    fireEvent.click(container.querySelector('[data-formatting-toggle]')!);
   });
 
-  it('shows everything in full screen', () => {
+  it('shows the fields in full screen, the toolbar still behind its button', () => {
     const { container } = render(<EmailComposer initialData={DATA} docked />);
     fireEvent.click(screen.getByRole('button', { name: 'maximize' }));
     expect(hidden(container.querySelector('[data-composer-subject]'))).toBe(false);
-    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'top');
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
+  });
+
+  it('has its tools and Send in one row under To, with no title row to hold Send', () => {
+    const { container } = render(<EmailComposer initialData={DATA} docked />);
+    const bar = container.querySelector<HTMLElement>('[data-composer-bar]')!;
+    expect(screen.getAllByTestId('composer-send')).toHaveLength(1);
+    expect(bar).toContainElement(screen.getByTestId('composer-send'));
+    expect(bar).toContainElement(screen.getByTestId('composer-discard'));
+    // Under the fields, before the text.
+    expect(screen.getByTestId('composer-to').compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.compareDocumentPosition(screen.getByTestId('rich-text-editor')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-composer-footer]')).toBeNull();
   });
 
   it('has no title row: the kind of reply, the window buttons and Close are in the To row', () => {
@@ -339,11 +355,26 @@ describe('a reply docked under its message', () => {
     }
   });
 
-  // At 900 px the To row is narrow: the typing space beside a chip may get
-  // small before it wraps under it, which made the row two lines high.
-  it('lets the To input get narrow beside its chips', () => {
-    render(<EmailComposer initialData={DATA} docked />);
-    expect(screen.getByRole('combobox', { name: 'to:' }).className).toMatch(/(^|\s)min-w-12(\s|$)/);
+  // Beside chips the empty input wanted 120px and wrapped onto a line of its
+  // own: the To row was a line taller than its addresses, on a phone under a
+  // single chip. It takes no room until focused, then room for the caret,
+  // and typed text the width it needs.
+  const classes = (el: Element) => el.className.split(/\s+/);
+  it.each([['docked', true], ['full', false]] as const)('lets the %s To input fit beside its chips', (_name, docked) => {
+    render(<EmailComposer initialData={DATA} docked={docked} />);
+    const input = screen.getByRole('combobox', { name: 'to:' }) as HTMLInputElement;
+    expect(classes(input)).not.toContain('min-w-[120px]');
+    expect(classes(input)).toEqual(expect.arrayContaining(['min-w-0', 'focus:min-w-4']));
+    fireEvent.change(input, { target: { value: 'carol@exa' } });
+    expect(classes(input)).toContain('min-w-4');
+    expect(input.style.minWidth).toBe('min(10ch, 100%)');
+  });
+
+  it('keeps room for the placeholder in a To field without chips', () => {
+    render(<EmailComposer initialData={{ ...DATA, to: '' }} />);
+    const input = screen.getByRole('combobox', { name: 'to:' });
+    expect(classes(input)).toContain('min-w-[120px]');
+    expect((input as HTMLInputElement).style.minWidth).toBe('');
   });
 
   // #1758: on a wide screen the To field stops at a readable width, so
@@ -369,7 +400,6 @@ describe('a reply docked under its message', () => {
 
   it('keeps every line when not docked', () => {
     const { container } = render(<EmailComposer initialData={DATA} />);
-    expect(screen.getByRole('combobox', { name: 'to:' }).className).not.toMatch(/(^|\s)min-w-12(\s|$)/);
     expect(hidden(container.querySelector('[data-composer-subject]'))).toBe(false);
     expect(hidden(container.querySelector('[data-composer-from]'))).toBe(false);
   });

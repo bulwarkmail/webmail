@@ -11,6 +11,7 @@ import {
   resolveSourceFolderName,
   type UnifiedAccountClient,
 } from '@/lib/unified-mailbox';
+import { makeClientDouble, type ClientOverrides } from '@/lib/__tests__/helpers/client-double';
 
 const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
   ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
@@ -21,7 +22,7 @@ const makeAccount = (
 ): UnifiedAccountClient => ({
   accountLabel: over.accountId,
   mailboxes: [],
-  client: clientImpl as unknown as IJMAPClient,
+  client: makeClientDouble(clientImpl as ClientOverrides),
   clientAccountId: over.accountId,
   jmapAccountId: over.accountId,
   ...over,

@@ -9,7 +9,7 @@ import { getRootDomain } from "@/lib/root-domain";
 import { formatMoment, formatMomentTime, isOtherZone, isWebLink, type FormatOptions } from "@/lib/structured-mail/format";
 import { isTransport, type Item, type Link, type Moment, type Place, type ReservationStatus, type Shipment, type StructuredCard } from "@/lib/structured-mail/types";
 import { resolveTimeZone } from "@/lib/timezone";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;

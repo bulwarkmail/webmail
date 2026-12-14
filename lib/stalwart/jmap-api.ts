@@ -24,6 +24,9 @@ import { forwardedClientHeaders } from '@/lib/auth/client-address';
 
 const MAX_REDIRECTS = 3;
 
+/** A JMAP method call or response (RFC 8620 section 3.2): name, arguments, call id. */
+export type JmapInvocation = [name: string, args: Record<string, unknown>, callId: string];
+
 /**
  * `trusted` mirrors `StalwartCredentials.trusted`: pass `false` for a
  * user-chosen server so the request goes through the rebinding-safe fetch.

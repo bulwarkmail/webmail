@@ -19,7 +19,6 @@ import {
   Check,
   HelpCircle,
   X,
-  CalendarPlus,
   Forward,
 } from "@/components/icons";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
@@ -169,7 +168,7 @@ export function EventContextMenu({
       {copyTo.map((target) => (
         <ContextMenuItem
           key={target.address}
-          icon={CalendarPlus}
+          icon={Copy}
           label={tP2("copy_to_account", { address: target.address })}
           onClick={handle(target.onCopy)}
           testId="event-copy-to-account"
@@ -177,7 +176,7 @@ export function EventContextMenu({
       ))}
       {onCopyToCalendar && (
         <ContextMenuItem
-          icon={CalendarPlus}
+          icon={Copy}
           label={tP2("copy_to_calendar")}
           onClick={handle(onCopyToCalendar)}
           testId="event-copy-to-calendar"

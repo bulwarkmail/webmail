@@ -1,6 +1,8 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { threadKeyFor } from '@/lib/thread-utils';
-import { resolveEmailBlobContext, useEmailStore, type EmailWriteSource } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { type EmailWriteSource } from '@/stores/email/types';
 
 /**
  * After a reply went out: reads the answered message's conversation again

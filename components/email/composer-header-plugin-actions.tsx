@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { PluginActions } from "@/components/plugins/plugin-actions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /**
  * Plugin buttons in the composer's top bar (surface composer-header-actions),

@@ -30,13 +30,8 @@
   }
 }
 
-/* Where Compose sits on a desktop in the default layout (composePlacement). */
-@custom-variant boot-compose-floating (&:where([data-boot-compose="floating"] *));
-@custom-variant boot-compose-sidebar (&:where([data-boot-compose="sidebar"] *));
-@custom-variant boot-compose-rail (&:where([data-boot-compose="rail"] *));
-
-/* Compose heads the folder sidebar, in place of the account switcher. */
-@custom-variant boot-sidebar-compose (&:where([data-boot-sidebar-compose="on"] *));
+/* The folder sidebar's account switcher is turned off (sidebarAccountSwitcher). */
+@custom-variant boot-no-sidebar-switcher (&:where([data-boot-sidebar-switcher="off"] *));
 
 /* A message, thread, contact, settings page or admin page is open. */
 @custom-variant boot-open (&:where([data-boot-pane] *));

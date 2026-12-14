@@ -13,6 +13,7 @@ import { noThirdPartyTraffic } from './third-party-mode';
 export const BUILT_IN_HOSTNAMES: readonly string[] = [
   'telemetry.bulwarkmail.org',
   'version.telemetry.bulwarkmail.org',
+  'license.bulwarkmail.org',
   'notifications.relay.bulwarkmail.org',
   'extensions.bulwarkmail.org',
   'connector.bulwarkmail.org',

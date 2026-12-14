@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useTour } from "./tour-provider";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { Button } from "@/components/ui/button";
 import { isEditableEventTarget } from "@/lib/keyboard";

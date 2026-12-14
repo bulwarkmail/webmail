@@ -28,6 +28,7 @@ function install(name: string) {
     PLUGIN_SECRETS_DIR: path.join(base, 'plugin-secrets'),
     TELEMETRY_DATA_DIR: path.join(base, 'telemetry'),
     VERSION_CHECK_DATA_DIR: path.join(base, 'version-check'),
+    LICENSE_DATA_DIR: path.join(base, 'license'),
   };
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true });
   for (const [key, dir] of Object.entries(dirs)) vi.stubEnv(key, dir);
@@ -76,6 +77,7 @@ describe('moving an install onto the shared store and back', () => {
     writeFileSync(path.join(a.PLUGIN_SECRETS_DIR, vaultFile), randomBytes(120).toString('base64'));
     writeFileSync(path.join(a.TELEMETRY_DATA_DIR, 'state.json'), JSON.stringify({ consent: 'on' }, null, 2));
     writeFileSync(path.join(a.VERSION_CHECK_DATA_DIR, 'state.json'), JSON.stringify({ lastCheckedAt: '2026-11-01' }, null, 2));
+    writeFileSync(path.join(a.LICENSE_DATA_DIR, 'state.json'), JSON.stringify({ license: 'BWL1.k.e30.AA', sync: 'on' }, null, 2));
     mkdirSync(path.join(a.ADMIN_CONFIG_DIR, 'plugins'));
     writeFileSync(path.join(a.ADMIN_CONFIG_DIR, 'plugins', 'registry.json'), JSON.stringify({ plugins: [{ id: 'demo' }] }, null, 2));
     writeFileSync(path.join(a.ADMIN_CONFIG_DIR, 'plugins', 'demo.js'), 'module.exports = {}');
@@ -94,6 +96,7 @@ describe('moving an install onto the shared store and back', () => {
       'plugin-secrets': 1,
       telemetry: 1,
       'version-check': 1,
+      license: 1,
       plugins: 2,
       branding: 1,
       'plugin-signing-key': 1,

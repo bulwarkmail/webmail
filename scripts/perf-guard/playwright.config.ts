@@ -22,7 +22,7 @@ const adminDir = mkdtempSync(join(tmpdir(), "perf-guard-"));
 
 export default defineConfig({
   testDir: ".",
-  testMatch: /perf-guard\.spec\.ts$/,
+  testMatch: /(perf-guard|app-lock-kept-code)\.spec\.ts$/,
   timeout: 180_000,
   // A count over budget is a result, not a flake.
   retries: 0,

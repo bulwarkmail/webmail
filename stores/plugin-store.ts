@@ -415,9 +415,7 @@ export const usePluginStore = create<PluginStoreState>()(
           // The bridges are wired when the runtime loads (pluginRuntime).
           // Keep the sandbox locale in step with the app locale. Set it
           // synchronously *before* activation so background instances get the
-          // right locale in their init payload (the bug: the only wiring lived
-          // in the dead activateAllPlugins() path, so the sandbox locale stayed
-          // 'en' forever and plugin i18n never localized). Subscribe once for
+          // right locale in their init payload. Subscribe once for
           // later language switches; those affect plugins/slots loaded after.
           //
           // Use getEffectiveLocale(), NOT the raw store value: the stored
@@ -703,51 +701,7 @@ async function syncServerPlugins(
     // most of a second. A storage error counts as "none cached" (#636).
     const cachedIds = new Set(await pluginStorage.codeIds().catch(() => [] as string[]));
 
-    // Install or update server plugins that are missing/outdated locally.
-    // Downloads run side by side; the store is updated afterwards in the
-    // server's order, so the list keeps that order.
-    const outcomes = await Promise.all(serverPlugins.map(async (sp) => {
-      const local = get().plugins.find(p => p.id === sp.id);
-
-      // Refused by the device's policy: fetch nothing and change nothing. It stays in
-      // serverPluginIds below, so it isn't taken for removed and its data stays.
-      if (sp.refused || !pluginAllowedByDesktopPolicy(sp.id)) return { sp, isNew: false, needsBundle: false, refused: true };
-
-      if (!local) {
-        // New server plugin - download bundle and install.
-        const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
-        if (!code) return null;
-        await cacheManagedBundle(sp.id, code);
-        return { sp, isNew: true, needsBundle: true };
-      }
-
-      // Existing plugin. Re-download the bundle only when the code actually
-      // changed or the local copy is gone, but ALWAYS re-derive server-owned
-      // metadata from one place (serverMeta) so no passthrough field is
-      // silently dropped on a metadata-only change. Only write when something
-      // differs, to avoid a needless persist/re-render on every sync.
-      //
-      // The record (persisted store) and the bundle (IndexedDB) have separate
-      // lifetimes: the bundle can be evicted, cleared, or never have been
-      // written in this browser while the record says everything is current.
-      // The loader used to strand such plugins on "No bundle in storage" with
-      // no way for a non-admin to recover (#636); a missing local copy is
-      // treated exactly like a changed one instead.
-      const needsBundle =
-        !cachedIds.has(sp.id) ||
-        local.version !== sp.version ||
-        // bundleHash mismatch covers re-uploads of the same version with new
-        // code; a falsy local hash (older installs) also forces a refresh so
-        // we capture the hash on the next sync.
-        (!!sp.bundleHash && local.bundleHash !== sp.bundleHash);
-
-      if (needsBundle) {
-        const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
-        if (!code) return null;
-        await cacheManagedBundle(sp.id, code);
-      }
-      return { sp, isNew: false, needsBundle };
-    }));
+    const outcomes = await fetchServerBundles(serverPlugins, get, cachedIds);
 
     for (const outcome of outcomes) {
       if (!outcome || outcome.refused) continue;
@@ -755,21 +709,7 @@ async function syncServerPlugins(
       const local = get().plugins.find(p => p.id === sp.id);
 
       if (isNew || !local) {
-        // An admin's plugin is on for everyone unless the admin chose
-        // "Off until users turn it on".
-        // What the user chose for it in another browser comes first (#1327).
-        const synced = syncedPluginOn(sp.id);
-        const on = sp.forceEnabled || (synced ?? sp.defaultOn !== false);
-        const plugin: InstalledPlugin = {
-          id: sp.id,
-          type: sp.type as InstalledPlugin['type'],
-          enabled: on,
-          status: on ? 'enabled' : 'installed',
-          ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
-          adminApproved: true, // Server-managed plugins are always approved
-          settings: syncedPluginSettings(sp.id) ?? {},
-          ...serverMeta(sp),
-        };
+        const plugin = newServerPlugin(sp);
         set(state =>
           state.plugins.some(p => p.id === sp.id)
             ? {}
@@ -778,23 +718,8 @@ async function syncServerPlugins(
         continue;
       }
 
-      // Force-enable in the same pass when the server flips it on, so the user
-      // doesn't need a second refresh for it to run. Until the user chooses,
-      // the admin's default decides: on, or off ("Off until users turn it
-      // on"), which only takes back what the default turned on.
-      const followsDefault = !local.chosen && !sp.forceEnabled;
-      // Not chosen here, but in another browser of the account (#1327).
-      const synced = followsDefault ? syncedPluginOn(sp.id) : undefined;
-      const defaultOn = sp.defaultOn !== false;
-      const shouldAutoEnable = !local.enabled && (sp.forceEnabled || synced === true || (followsDefault && synced === undefined && defaultOn));
-      const shouldAutoDisable = local.enabled && followsDefault && (synced === false || (synced === undefined && !defaultOn && !!local.autoEnabled));
-      if (shouldAutoDisable) deactivatePlugin(sp.id);
-      const next: InstalledPlugin = {
-        ...local,
-        ...serverMeta(sp),
-        ...(shouldAutoEnable ? { enabled: true, status: 'enabled' as const, ...(sp.forceEnabled ? {} : synced ? { chosen: true } : { autoEnabled: true }) } : {}),
-        ...(shouldAutoDisable ? { enabled: false, status: 'installed' as const, autoEnabled: false, ...(synced === false ? { chosen: true } : {}) } : {}),
-      };
+      const { next, deactivate } = followServerPlugin(local, sp);
+      if (deactivate) deactivatePlugin(sp.id);
       if (needsBundle || JSON.stringify(next) !== JSON.stringify(local)) {
         set(state => ({
           plugins: state.plugins.map(p => (p.id === sp.id ? next : p)),
@@ -826,6 +751,105 @@ async function syncServerPlugins(
     console.warn('[plugin-store] Server plugin sync failed, using local plugins only');
     set({ serverPluginsSynced: false });
   }
+}
+
+/**
+ * The bundles a sync of the server's plugins needs, fetched side by side.
+ * null for a plugin whose bundle couldn't be fetched.
+ */
+async function fetchServerBundles(
+  serverPlugins: ServerPluginInfo[],
+  get: () => PluginStoreState,
+  cachedIds: ReadonlySet<string>,
+) {
+  // Install or update server plugins that are missing/outdated locally.
+  // Downloads run side by side; the store is updated afterwards in the
+  // server's order, so the list keeps that order.
+  return Promise.all(serverPlugins.map(async (sp) => {
+    const local = get().plugins.find(p => p.id === sp.id);
+
+    // Refused by the device's policy: fetch nothing and change nothing. It stays in
+    // the sync's server ids, so it isn't taken for removed and its data stays.
+    if (sp.refused || !pluginAllowedByDesktopPolicy(sp.id)) return { sp, isNew: false, needsBundle: false, refused: true };
+
+    if (!local) {
+      // New server plugin - download bundle and install.
+      const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
+      if (!code) return null;
+      await cacheManagedBundle(sp.id, code);
+      return { sp, isNew: true, needsBundle: true };
+    }
+
+    // Existing plugin. Re-download the bundle only when the code actually
+    // changed or the local copy is gone, but ALWAYS re-derive server-owned
+    // metadata from one place (serverMeta) so no passthrough field is
+    // silently dropped on a metadata-only change. Only write when something
+    // differs, to avoid a needless persist/re-render on every sync.
+    //
+    // The record (persisted store) and the bundle (IndexedDB) have separate
+    // lifetimes: the bundle can be evicted, cleared, or never have been
+    // written in this browser while the record says everything is current.
+    // The loader used to strand such plugins on "No bundle in storage" with
+    // no way for a non-admin to recover (#636); a missing local copy is
+    // treated exactly like a changed one instead.
+    const needsBundle =
+      !cachedIds.has(sp.id) ||
+      local.version !== sp.version ||
+      // bundleHash mismatch covers re-uploads of the same version with new
+      // code; a falsy local hash (older installs) also forces a refresh so
+      // we capture the hash on the next sync.
+      (!!sp.bundleHash && local.bundleHash !== sp.bundleHash);
+
+    if (needsBundle) {
+      const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
+      if (!code) return null;
+      await cacheManagedBundle(sp.id, code);
+    }
+    return { sp, isNew: false, needsBundle };
+  }));
+}
+
+/** The record of a server plugin this browser doesn't have yet. */
+function newServerPlugin(sp: ServerPluginInfo): InstalledPlugin {
+  // An admin's plugin is on for everyone unless the admin chose
+  // "Off until users turn it on".
+  // What the user chose for it in another browser comes first (#1327).
+  const synced = syncedPluginOn(sp.id);
+  const on = sp.forceEnabled || (synced ?? sp.defaultOn !== false);
+  return {
+    id: sp.id,
+    type: sp.type as InstalledPlugin['type'],
+    enabled: on,
+    status: on ? 'enabled' : 'installed',
+    ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
+    adminApproved: true, // Server-managed plugins are always approved
+    settings: syncedPluginSettings(sp.id) ?? {},
+    ...serverMeta(sp),
+  };
+}
+
+/**
+ * A server plugin this browser has, with the server's metadata and, while the
+ * user hasn't chosen, the admin's default; `deactivate` when that turns it off.
+ */
+function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo): { next: InstalledPlugin; deactivate: boolean } {
+  // Force-enable in the same pass when the server flips it on, so the user
+  // doesn't need a second refresh for it to run. Until the user chooses,
+  // the admin's default decides: on, or off ("Off until users turn it
+  // on"), which only takes back what the default turned on.
+  const followsDefault = !local.chosen && !sp.forceEnabled;
+  // Not chosen here, but in another browser of the account (#1327).
+  const synced = followsDefault ? syncedPluginOn(sp.id) : undefined;
+  const defaultOn = sp.defaultOn !== false;
+  const shouldAutoEnable = !local.enabled && (sp.forceEnabled || synced === true || (followsDefault && synced === undefined && defaultOn));
+  const shouldAutoDisable = local.enabled && followsDefault && (synced === false || (synced === undefined && !defaultOn && !!local.autoEnabled));
+  const next: InstalledPlugin = {
+    ...local,
+    ...serverMeta(sp),
+    ...(shouldAutoEnable ? { enabled: true, status: 'enabled' as const, ...(sp.forceEnabled ? {} : synced ? { chosen: true } : { autoEnabled: true }) } : {}),
+    ...(shouldAutoDisable ? { enabled: false, status: 'installed' as const, autoEnabled: false, ...(synced === false ? { chosen: true } : {}) } : {}),
+  };
+  return { next, deactivate: shouldAutoDisable };
 }
 
 /**

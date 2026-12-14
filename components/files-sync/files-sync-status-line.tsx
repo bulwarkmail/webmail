@@ -2,7 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { AlertCircle, AlertTriangle, CheckCircle2, CloudOff, Loader2, Lock, Pause, RefreshCw, type AppIcon } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FilesSyncRootState, FilesSyncRootStatus } from "@/lib/files-sync/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { statusLineText } from "./files-sync-text";

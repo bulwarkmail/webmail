@@ -27,7 +27,7 @@ import { resolvePolicy } from '@/lib/admin/policy-scopes';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   scopes: [{ id: 'leads', label: 'Leads', match: { groups: ['leads@example.org'] }, policy: {} }],
 };
 

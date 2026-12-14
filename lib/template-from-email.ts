@@ -1,6 +1,7 @@
 import type { Attachment, Email, EmailAddress } from '@/lib/jmap/types';
 import { getDraftComposerBody } from '@/lib/email-body-selection';
-import { parseHtmlSafely, sanitizeEmailHtml } from '@/lib/email-sanitization';
+import { sanitizeEmailHtml } from '@/lib/email-sanitization';
+import { parseHtmlSafely } from '@/lib/email-text';
 import { normalizeCid } from '@/lib/attachment-visibility';
 import { formatRecipient } from '@/lib/email-composer-utils';
 import { stripPlainTextQuotes, stripQuotedHtml } from '@/lib/quote-collapse';

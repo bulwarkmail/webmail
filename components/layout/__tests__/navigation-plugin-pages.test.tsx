@@ -105,14 +105,14 @@ describe('Mountain View app grid', () => {
 
 describe('tabBarItemWidth', () => {
   it('leaves entries alone when they all fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail');
+    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
     expect(tabBarItemWidth(338, 6)).toBeNull();
     expect(tabBarItemWidth(312, 6)).toBeNull();
     expect(tabBarItemWidth(0, 6)).toBeNull();
   });
 
   it('shows whole entries and half of the next when they do not fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail');
+    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
     // 320 px phone with Settings pinned: 268 px for six entries.
     const width = tabBarItemWidth(268, 6)!;
     expect(width).toBeGreaterThanOrEqual(52);

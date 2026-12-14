@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
@@ -37,16 +37,23 @@ function rule(actions: FilterRule['actions'], stopProcessing = false): FilterRul
 function openModal(props: Partial<React.ComponentProps<typeof RuleEditor>> = {}) {
   const onSave = vi.fn();
   render(<RuleEditor mailboxes={mailboxes} onSave={onSave} onClose={vi.fn()} {...props} />);
+  // A new rule, or one handed in with a Move still without its folder, starts from the choice.
+  const move = document.querySelector<HTMLElement>('[data-intent="move"]');
+  if (move) fireEvent.click(move);
   return { onSave, saved: () => onSave.mock.calls[0][0] as FilterRule };
 }
 
 const folderButton = (which: 'move' | 'copy' = 'move') =>
-  screen.getAllByRole('button', { name: 'move_to_folder' })[which === 'move' ? 0 : 1];
+  within(document.querySelector<HTMLElement>(`[data-action="${which}"]`)!).getByRole('button', { name: 'move_to_folder' });
 const folderRows = () => {
   fireEvent.click(folderButton());
   return screen.getAllByTestId(/^rule-folder:/).map((el) => ({ value: el.getAttribute('data-testid')!.slice('rule-folder:'.length), text: el.textContent ?? '', el }));
 };
-const continueBox = () => screen.getByLabelText('continue_rules') as HTMLInputElement;
+// Under More options.
+const continueBox = () => {
+  if (!screen.queryByLabelText('continue_rules')) fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
+  return screen.getByLabelText('continue_rules') as HTMLInputElement;
+};
 
 describe('stopping later rules', () => {
   it('is no longer offered as an action, only as the checkbox', () => {
@@ -74,7 +81,7 @@ describe('stopping later rules', () => {
   it('keeps the message in the inbox for a rule that only stopped', () => {
     const { saved } = openModal({ rule: rule([{ type: 'stop' }]) });
     expect(continueBox().checked).toBe(false);
-    expect((screen.getByLabelText('action_types.keep') as HTMLInputElement).checked).toBe(true);
+    expect(document.querySelector('[data-action="keep"]')).not.toBeNull();
     fireEvent.click(screen.getByText('save'));
     expect(saved().stopProcessing).toBe(true);
     expect(saved().actions).toEqual([{ type: 'keep' }]);

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Download, Loader2, Upload } from '@/components/icons';
+import { downloadBlob } from '@/lib/download-blob';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -54,12 +55,7 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
     }
     const blob = await res.blob();
     const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bulwark-policy.json';
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, name);
   }
 
   async function pick(file: File) {

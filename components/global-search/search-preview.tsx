@@ -1,14 +1,16 @@
 "use client";
 
-import { AlignLeft, Building2, CalendarDays, Clock, ExternalLink, FileText, Folder, HardDrive, Mail, MapPin, Phone, Repeat, Users } from "@/components/icons";
+import { AlignLeft, Building2, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
 import type { CalendarHit, ContactHit, FileHit, GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useSettingsStore, type TimeFormat } from "@/stores/settings-store";
-import { cn, formatFileSize } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { TimeFormat } from "@/stores/settings-state";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { useHitSubtitle } from "./hit-subtitle";
 
@@ -58,7 +60,7 @@ function PreviewHeader({ visual, title, badge, subtitle, action }: {
   );
 }
 
-function IconChip({ icon: Icon, tint }: { icon: typeof CalendarDays; tint: string }) {
+function IconChip({ icon: Icon, tint }: { icon: typeof CalendarEvent; tint: string }) {
   return (
     <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", tint)}>
       <Icon className="h-5 w-5" />
@@ -114,7 +116,7 @@ function CalendarPreview({ hit, onOpen, openLabel, recurringLabel }: { hit: Cale
   return (
     <div className="p-4 flex flex-col gap-4">
       <PreviewHeader
-        visual={<IconChip icon={CalendarDays} tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />}
+        visual={<IconChip icon={CalendarEvent} tint="bg-violet-500/15 text-violet-600 dark:text-violet-400" />}
         title={hit.title}
         badge={hit.isRecurring ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
@@ -148,7 +150,7 @@ function FilePreview({ hit, onOpen, openLabel }: { hit: FileHit; onOpen: (hit: G
       />
       <div className="border-t border-border" />
       <dl className="flex flex-col gap-2.5">
-        {!hit.isFolder && <DetailRow icon={HardDrive}>{formatFileSize(hit.node.size)}{hit.node.type ? ` · ${hit.node.type}` : ''}</DetailRow>}
+        {!hit.isFolder && <DetailRow icon={Folder}>{formatFileSize(hit.node.size)}{hit.node.type ? ` · ${hit.node.type}` : ''}</DetailRow>}
         {hit.date && <DetailRow icon={Clock}>{formatDateTime(hit.date, timeFormat)}</DetailRow>}
         <DetailRow icon={Folder}>{hit.folderPath}</DetailRow>
       </dl>

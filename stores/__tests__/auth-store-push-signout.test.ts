@@ -4,7 +4,8 @@ const endWebPushForSignOut = vi.hoisted(() => vi.fn(async (_client: unknown) => 
 const dropAllWebPushRegistrations = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/lib/web-push', async (original) => ({ ...(await original<typeof import('@/lib/web-push')>()), endWebPushForSignOut, dropAllWebPushRegistrations }));
 
-import { setClientForTests, useAuthStore } from '../auth-store';
+import { useAuthStore } from '../auth-store';
+import { setClientForTests } from '../auth/connected-clients';
 import { useAccountStore } from '../account-store';
 
 function fakeClient() {

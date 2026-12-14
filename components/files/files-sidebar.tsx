@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Plus, HardDrive, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Clock, Share2, Upload, FolderUp, FolderPlus, FilePlus, Pencil, Trash2, Download, Eye, X, FolderSearch, FolderInput,
+  File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
+  Upload, FolderUp, FolderPlus, FilePlus, Trash2, Download, Eye, X, FolderInput, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
-import { IconButton } from "@/components/ui/icon-button";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { sharedFilePages, type FileResource } from "@/stores/file-store";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
@@ -18,15 +18,6 @@ import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
 const COLLAPSED_KEY = "files-sidebar-collapsed";
 const RECENT_LIMIT = 8;
-
-function loadCollapsed(): Record<string, boolean> {
-  try {
-    const v = localStorage.getItem(COLLAPSED_KEY);
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-}
 
 const ROW_STYLE = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 
@@ -59,14 +50,10 @@ export interface FilesSidebarProps {
   sharedRoots: FileResource[];
   favorites: string[];
   recentFiles: { name: string; id: string; timestamp: number }[];
-  /** Hide the "+" menu, e.g. while browsing a folder the user may not write to. */
+  /** Leave out the folders' New and Upload entries, e.g. in a folder the user may not write to. */
   canCreate: boolean;
   onNavigate: (path: string, resourceId?: string | null) => void;
   onOpenRecent: (id: string) => void;
-  onUploadFiles: () => void;
-  onUploadFolder: () => void;
-  onNewFolder: () => void;
-  onNewTextFile: () => void;
   /** The label of the new-file entries: "New file" when documents can be made too (#1393). */
   newFileLabel?: string;
   onToggleFavorite: (path: string) => void;
@@ -104,10 +91,6 @@ export function FilesSidebar({
   canCreate,
   onNavigate,
   onOpenRecent,
-  onUploadFiles,
-  onUploadFolder,
-  onNewFolder,
-  onNewTextFile,
   newFileLabel,
   onToggleFavorite,
   onDropItems,
@@ -127,20 +110,14 @@ export function FilesSidebar({
 }: FilesSidebarProps) {
   const t = useTranslations("files");
   const tMenu = useTranslations("menuAudit");
-  const newMenu = useContextMenu<null>();
   const itemMenu = useContextMenu<MenuTarget>();
-  const newButtonRef = useRef<HTMLButtonElement>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const toggleSection = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, [setCollapsed]);
 
   const childrenByParent = useMemo(() => {
     const map = new Map<string | null, FileResource[]>();
@@ -200,6 +177,8 @@ export function FilesSidebar({
     },
   });
 
+  // Rows without a chevron keep its 24px button's room (the same negative
+  // margins), so icons line up whether or not a row can expand.
   const renderFolder = (folder: FileResource, parentPath: string, depth: number): React.ReactNode => {
     const path = parentPath === "/" ? `/${folder.name}` : `${parentPath}/${folder.name}`;
     const children = childrenByParent.get(folder.id) ?? [];
@@ -225,7 +204,7 @@ export function FilesSidebar({
               {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           ) : (
-            <span className="w-3.5 -ms-1 shrink-0" />
+            <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
           )}
           <button
             type="button"
@@ -292,22 +271,6 @@ export function FilesSidebar({
           <span className="text-sm font-semibold truncate">{t("title")}</span>
           <AccountScopeLabel />
         </div>
-        {canCreate && (
-          <IconButton
-            ref={newButtonRef}
-            label={t("new")}
-            className="flex-shrink-0"
-            aria-haspopup="menu"
-            aria-expanded={newMenu.contextMenu.isOpen}
-            onMouseDown={(e) => { if (newMenu.contextMenu.isOpen) e.stopPropagation(); }}
-            onClick={(e) => {
-              if (newMenu.contextMenu.isOpen) newMenu.closeContextMenu();
-              else newMenu.openContextMenuFrom(e.currentTarget, null, "end");
-            }}
-          >
-            <Plus />
-          </IconButton>
-        )}
       </div>
 
       <nav className="flex-1 overflow-y-auto py-1" aria-label={t("folders")}>
@@ -329,7 +292,7 @@ export function FilesSidebar({
                 {collapsed.tree ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
             ) : (
-              <span className="w-3.5 -ms-1 shrink-0" />
+              <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
             )}
             <button
               type="button"
@@ -337,7 +300,7 @@ export function FilesSidebar({
               aria-current={currentPath === "/" && currentParentId === null ? "page" : undefined}
               className="flex items-center gap-2 flex-1 min-w-0 text-start"
             >
-              <HardDrive className="w-4 h-4 shrink-0" />
+              <Folder className="w-4 h-4 shrink-0" />
               <span className="truncate">{t("my_files")}</span>
             </button>
           </div>
@@ -391,7 +354,7 @@ export function FilesSidebar({
 
         {(sharedFolders.length > 0 || sharedPages.length > 0) && (
           <div className="mt-3">
-            {sectionHeader("shared", t("shared_with_me"), <Share2 className="w-3 h-3 text-muted-foreground" />)}
+            {sectionHeader("shared", t("shared_with_me"), <Share className="w-3 h-3 text-muted-foreground" />)}
             {!collapsed.shared && (
             <div role="list" aria-label={t("shared_with_me")}>
             {sharedFolders.map((folder) => renderFolder(folder, "/", 1))}
@@ -401,7 +364,7 @@ export function FilesSidebar({
               return (
                 <div key={page.id} role="listitem">
                   <div className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
-                    <span className="w-3.5 -ms-1 shrink-0" />
+                    <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
                     <button
                       type="button"
                       onClick={() => onNavigate(`/${name}`, page.id)}
@@ -444,7 +407,7 @@ export function FilesSidebar({
                 if (names.length > 0) onDropToTrash(names);
               }}
             >
-              <span className="w-3.5 -ms-1 shrink-0" />
+              <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
               <Trash2 className="w-4 h-4 shrink-0" />
               <span className="truncate flex-1">{t("trash")}</span>
               {trashCount > 0 && <span className="text-xs text-muted-foreground tabular-nums">{trashCount}</span>}
@@ -454,19 +417,11 @@ export function FilesSidebar({
 
         {recent.length === 0 && favorites.length === 0 && (
           <p className="px-4 pt-4 text-xs text-muted-foreground flex items-start gap-1.5">
-            <Clock className="w-3.5 h-3.5 shrink-0 mt-px" />
+            <History className="w-3.5 h-3.5 shrink-0 mt-px" />
             <span>{t("sidebar_hint")}</span>
           </p>
         )}
       </nav>
-
-      <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu}>
-        <ContextMenuItem icon={Upload} label={tMenu("files_upload_files")} onClick={() => { newMenu.closeContextMenu(); onUploadFiles(); }} />
-        <ContextMenuItem icon={FolderUp} label={tMenu("files_upload_folder")} onClick={() => { newMenu.closeContextMenu(); onUploadFolder(); }} />
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { newMenu.closeContextMenu(); onNewFolder(); }} />
-        <ContextMenuItem icon={FilePlus} label={newFileLabel ?? tMenu("files_new_text_file")} onClick={() => { newMenu.closeContextMenu(); onNewTextFile(); }} />
-      </ContextMenu>
 
       <ContextMenu ref={itemMenu.menuRef} isOpen={itemMenu.contextMenu.isOpen} position={itemMenu.contextMenu.position} onClose={itemMenu.closeContextMenu}>
         {menuTarget?.kind === "root" && (
@@ -490,7 +445,7 @@ export function FilesSidebar({
                   Details act on the list and are left out here (R6). */}
               {(!folder.isShared || canShare(folder)) && <ContextMenuSeparator />}
               {canShare(folder) && (
-                <ContextMenuItem icon={Share2} label={tMenu("files_share")} onClick={() => run(() => onShare(folder))} />
+                <ContextMenuItem icon={Share} label={tMenu("files_share")} onClick={() => run(() => onShare(folder))} />
               )}
               {!folder.isShared && (
                 <ContextMenuItem
@@ -501,7 +456,7 @@ export function FilesSidebar({
               )}
               <ContextMenuSeparator />
               {mayRename && (
-                <ContextMenuItem icon={Pencil} label={t("rename")} onClick={() => run(() => onRenameFolder(folder))} />
+                <ContextMenuItem icon={CursorText} label={t("rename")} onClick={() => run(() => onRenameFolder(folder))} />
               )}
               {onMoveFolder && !folder.isShared && mayRename && (
                 <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => run(() => onMoveFolder(folder))} />
@@ -526,7 +481,7 @@ export function FilesSidebar({
         {menuTarget?.kind === "recent" && (
           <>
             <ContextMenuItem icon={Eye} label={t("open")} onClick={() => run(() => onOpenRecent(menuTarget.id))} />
-            <ContextMenuItem icon={FolderSearch} label={t("show_in_folder")} onClick={() => run(() => onRevealRecent(menuTarget.id))} />
+            <ContextMenuItem icon={FolderOpen} label={t("show_in_folder")} onClick={() => run(() => onRevealRecent(menuTarget.id))} />
             {onDownloadRecent && (
               <ContextMenuItem icon={Download} label={t("download")} onClick={() => run(() => onDownloadRecent(menuTarget.id))} />
             )}

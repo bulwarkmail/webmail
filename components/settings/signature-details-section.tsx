@@ -7,7 +7,7 @@ import { SettingsSection, SettingItem } from './settings-section';
 import { DEFAULT_ORGANISATION_POLICY, SIGNATURE_FIELDS, type SignatureField } from '@/lib/admin/organisation-policy';
 import { effectiveSignatureIdentity, signatureFieldsToAsk, signatureFieldsUsed } from '@/lib/org-signature';
 import { policyForSender } from '@/lib/org/signature-state';
-import { sanitizeSignatureHtmlForDisplay } from '@/lib/email-sanitization';
+import { sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -65,7 +65,7 @@ export function SignatureDetailsSection() {
 
   const sent = effectiveSignatureIdentity(primary, primary, setup.signature, setup.restriction);
   const preview = sent?.htmlSignature?.trim()
-    ? { html: sanitizeSignatureHtmlForDisplay(sent.htmlSignature) }
+    ? { html: sanitizeSignatureHtmlForPreview(sent.htmlSignature) }
     : sent?.textSignature?.trim()
       ? { text: getPlainTextSignature(sent) }
       : null;

@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Mountain View's "Unread first" inbox: the newest unread mail in a section
 // of its own above "Everything else", which is the inbox's read mail.
@@ -31,7 +32,7 @@ function server(rows: Email[]) {
     const page = matching.slice(position, position + limit).map((e) => ({ ...e, keywords: { ...e.keywords } }));
     return { emails: page, total: matching.length, hasMore: position + limit < matching.length, state: 's' };
   });
-  return {
+  return makeClientDouble({
     getEmails,
     getThreads: vi.fn(async () => []),
     getThread: vi.fn(async (threadId: string) => ({ id: threadId, emailIds: [threadId.replace('thread-', '')] })),
@@ -43,7 +44,7 @@ function server(rows: Email[]) {
       rows.splice(rows.findIndex((e) => e.id === id), 1);
     }),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient & { getEmails: typeof getEmails };
+  }) as unknown as IJMAPClient & { getEmails: typeof getEmails };
 }
 
 // 3 unread and 30 read messages, newest first, the unread ones in between.

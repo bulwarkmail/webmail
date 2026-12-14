@@ -23,7 +23,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
     get: (key: string, fallback: unknown) => (key in config.values ? config.values[key] : fallback),
     getPolicy: () => ({
       restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-      forceEnabledPlugins: ['acme-crm'], approvedPlugins: [], forceEnabledThemes: [],
+      forceEnabledPlugins: ['acme-crm'], forceEnabledThemes: [],
       pushRelays: [{ url: 'https://relay.example.org' }],
       organisation: { disclaimer: { html: '<p>Acme GmbH</p>', text: 'Acme GmbH' } },
       scopes: SCOPES,

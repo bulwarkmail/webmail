@@ -1,0 +1,224 @@
+import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { orderKeywords } from "@/lib/message-list-order";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
+import { emailHooks } from "@/lib/plugin-hooks";
+import { emailSummary } from "@/lib/plugin-projection";
+import { threadKeyFor } from "@/lib/thread-utils";
+import { folderListFilter, withDraftChanges } from "@/stores/email/folder-list";
+import { captureEmailListQuery } from "@/stores/email/list-requests";
+import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { prepareFetchedRows } from "@/stores/email/scheduled";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+
+// Upper bound on the ids one Email/changes delta may report before the list
+// is re-queried instead: past this a first-page fetch is cheaper than
+// resolving every id. Also passed as `maxChanges`, so the server signals
+// `hasMoreChanges` rather than returning a huge delta.
+const EMAIL_DELTA_MAX_CHANGES = 200;
+
+// Ids outside the loaded list (created, or updated elsewhere) that are
+// resolved to see whether they entered the folder; more than this and the
+// refresh path is used directly.
+const EMAIL_DELTA_MAX_CANDIDATES = 50;
+
+/**
+ * The folder list a delta can patch, or null: anything but the plain folder
+ * list the baseline was taken for is refreshed the old way. A server-side
+ * filter (search, tag, category tab) cannot be re-evaluated from a list of
+ * changed ids, and the unified / cross-account views fan out over several
+ * accounts; a client without Email/changes can't send one.
+ */
+function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
+  const sync = s.emailListSync;
+  if (!sync) return null;
+  if (
+    s.isUnifiedView ||
+    s.isScheduledView ||
+    s.selectedKeyword ||
+    s.searchQuery ||
+    !isFilterEmpty(s.searchFilters) ||
+    s.selectedMailbox !== sync.mailboxId
+  ) {
+    return null;
+  }
+  const mailboxes = resolveActionMailboxes();
+  const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
+  if (folderListFilter(mailbox, s)) return null;
+  const effectiveClient = resolveActionClient(client);
+  if (!effectiveClient.hasClientFeature('emailChanges')) return null;
+  return { sync, mailboxes, mailbox, effectiveClient };
+}
+
+/**
+ * Whether another client changed the read/star/tag state a keyword order
+ * (#718) sorts on: the row may now belong past the loaded part of the list
+ * and an unloaded one in its place, which patching rows in place cannot show.
+ */
+function keywordOrderMoved(s: EmailStore, updatedEmails: Email[]): boolean {
+  const sortKeywords = orderKeywords(s.listOrder);
+  if (sortKeywords.length === 0) return false;
+  const localById = new Map(s.emails.map((e) => [e.id, e]));
+  return updatedEmails.some((fresh) => {
+    const local = localById.get(fresh.id);
+    return local && sortKeywords.some((k) => !!local.keywords?.[k] !== !!fresh.keywords?.[k]);
+  });
+}
+
+/**
+ * The list after a delta: `next` rows (from `current`, which the patch
+ * replaced), the totals, the loaded members of every changed thread dropped
+ * to be read again, and the baseline advanced to `newState`.
+ */
+function deltaListPatch(state: EmailStore, current: Email[], next: Email[], changedThreadIds: Set<string>, sync: NonNullable<EmailStore['emailListSync']>, newState: string): Partial<EmailStore> {
+  const threadEmailsCache = new Map(state.threadEmailsCache);
+  for (const tid of changedThreadIds) threadEmailsCache.delete(tid);
+  const totalEmails = Math.max(state.totalEmails - (current.length - next.length), next.length);
+  // A total below the rows shown is one the server did not give (#1364).
+  const totalKnown = state.totalEmails >= current.length;
+  return {
+    emails: next,
+    totalEmails,
+    hasMoreEmails: state.hasMoreEmails && (!totalKnown || next.length < totalEmails),
+    threadEmailsCache,
+    emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: newState } : state.emailListSync,
+  };
+}
+
+export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
+  const isCurrentView = captureEmailListQuery();
+  const s = get();
+  const target = deltaTarget(s, client);
+  if (!target) return false;
+  const { sync, mailboxes, mailbox, effectiveClient } = target;
+  // The push carries the state we already hold (our own Email/set raised it,
+  // or a duplicate notification): nothing to do, and no request either. A
+  // null newState (a folder repainted from memory) only the server can judge.
+  if (newState !== null && sync.state === newState) return true;
+
+  const accountArg = mailbox?.isShared ? mailbox.accountId : undefined;
+  const delta = await effectiveClient.getEmailChanges(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
+  if (!isCurrentView()) return true;
+  if (!delta || delta.hasMoreChanges) return false;
+
+  const listIds = new Set(s.emails.map((e) => e.id));
+  const destroyedInList = delta.destroyed.filter((id) => listIds.has(id));
+  const updatedInList = delta.updated.filter((id) => listIds.has(id));
+  // Ids we don't show may have entered the folder (new mail, a move into it,
+  // an undelete). Resolve them; if any lands here, the first page must be
+  // re-queried so it is inserted at its sorted position and the new-mail
+  // notification fires as before.
+  const candidates = [...delta.created, ...delta.updated.filter((id) => !listIds.has(id))];
+  if (candidates.length > EMAIL_DELTA_MAX_CANDIDATES) return false;
+  let arrived: Email[] = [];
+  if (candidates.length > 0) {
+    arrived = await effectiveClient.getSomeEmails(candidates, accountArg);
+    if (!isCurrentView()) return true;
+    if (arrived.some((e) => e.mailboxIds?.[sync.mailboxId])) return false;
+  }
+
+  const removed = new Set(destroyedInList);
+  const updatedEmails = updatedInList.length > 0 ? await effectiveClient.getSomeEmails(updatedInList, accountArg) : [];
+  if (!isCurrentView()) return true;
+  // A reply saved, sent or thrown away elsewhere in the account: the rows'
+  // "Draft" markers follow (#1798).
+  const trashIds = new Set(mailboxes.filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+  const draftThreads = withDraftChanges(get().draftThreads, [...arrived, ...updatedEmails], delta.destroyed, trashIds);
+  if (draftThreads) set({ draftThreads });
+  const updatedById = new Map(updatedEmails.map((e) => [e.id, e]));
+  if (keywordOrderMoved(s, updatedEmails)) return false;
+  for (const id of updatedInList) {
+    const fresh = updatedById.get(id);
+    // Gone from the folder (moved/deleted) or gone entirely since the delta.
+    if (!fresh || !fresh.mailboxIds?.[sync.mailboxId]) removed.add(id);
+  }
+  const replacements = await prepareFetchedRows([...updatedById.values()].filter((e) => !removed.has(e.id)), get);
+  if (!isCurrentView()) return true;
+  const replacementById = new Map(replacements.map((e) => [e.id, e]));
+
+  // Nothing on the page changed: advance the baseline and leave the list be,
+  // rather than hand it a new array that renders the same rows again.
+  if (removed.size === 0 && replacementById.size === 0) {
+    set((state) => ({
+      emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync,
+    }));
+    return true;
+  }
+
+  // Re-read the list: the requests above may have overlapped a user action.
+  const current = get().emails;
+  const next = current
+    .filter((e) => !removed.has(e.id))
+    .map((e) => replacementById.get(e.id) ?? e);
+  const changedThreadIds = new Set<string>();
+  for (const e of current) {
+    if (removed.has(e.id) || replacementById.has(e.id)) changedThreadIds.add(threadKeyFor(e));
+  }
+  for (const e of replacementById.values()) changedThreadIds.add(threadKeyFor(e));
+
+  set((state) => deltaListPatch(state, current, next, changedThreadIds, sync, delta.newState));
+  return true;
+}
+
+// ─── New mail for plugins (onNewEmailReceived) ───────────────────────────────
+//
+// A message is new mail when Email/changes reports it as created and it sits
+// in the Inbox. A move into the Inbox (undo spam, a drag, unarchive) keeps
+// its id and shows up as updated, and the initial load is the baseline, so
+// neither is reported. The check runs on its own baseline, independent of
+// whichever folder or view is open.
+
+/** Email state per JMAP account up to which new mail was reported. */
+const newMailBaselines = new Map<string, string>();
+
+/** Recently reported ids, so an overlapping delta never reports one twice. */
+const reportedNewMail: string[] = [];
+
+let newMailQueue: Promise<void> = Promise.resolve();
+
+const NEW_MAIL_MAX_PAGES = 5;
+
+export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushedState: string, seedState: string | undefined, get: StoreGet): Promise<void> {
+  const run = async () => {
+    const since = newMailBaselines.get(accountId) ?? seedState;
+    // Nobody listens: keep the baseline current so a plugin that starts
+    // listening later is not handed old mail.
+    if (emailHooks.onNewEmailReceived.size === 0 || !client.hasClientFeature('emailChanges') || !since) {
+      newMailBaselines.set(accountId, pushedState);
+      return;
+    }
+    if (since === pushedState) return;
+    const created: string[] = [];
+    let state = since;
+    for (let page = 0; page < NEW_MAIL_MAX_PAGES; page++) {
+      const delta = await client.getEmailChanges(state, undefined, EMAIL_DELTA_MAX_CHANGES);
+      if (!delta) {
+        // The baseline is too old for the server; start over from here.
+        newMailBaselines.set(accountId, pushedState);
+        return;
+      }
+      created.push(...delta.created);
+      state = delta.newState;
+      if (!delta.hasMoreChanges) break;
+    }
+    newMailBaselines.set(accountId, state);
+    const fresh = created.filter(id => !reportedNewMail.includes(id));
+    if (fresh.length === 0) return;
+    const inbox = get().mailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
+    if (!inbox) return;
+    const inboxIds = [inbox.id, inbox.originalId].filter((id): id is string => !!id);
+    const emails = await client.getSomeEmails(fresh);
+    for (const email of emails) {
+      if (email.keywords?.[KEYWORD_DRAFT] || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
+      reportedNewMail.push(email.id);
+      if (reportedNewMail.length > 500) reportedNewMail.shift();
+      void emailHooks.onNewEmailReceived.emit(emailSummary(email));
+    }
+  };
+  const next = newMailQueue.then(run, run).catch((error) => {
+    console.error('Failed to check for new mail:', error);
+  });
+  newMailQueue = next;
+  return next;
+}

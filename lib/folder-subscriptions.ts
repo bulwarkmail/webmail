@@ -1,4 +1,4 @@
-import type { MailboxNode } from '@/lib/utils';
+import type { MailboxNode } from '@/lib/mailbox-tree';
 
 /**
  * Folder subscriptions (#1398): with "Hide unsubscribed folders" on, an own

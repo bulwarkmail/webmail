@@ -68,12 +68,12 @@ describe('policy store', () => {
     fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { releasePublic = resolve; }));
     const early = usePolicyStore.getState().fetchPolicy();
 
-    fetchMock.mockResolvedValueOnce(answer({ ...DEFAULT_POLICY, approvedPlugins: ['quick-notes'] }));
+    fetchMock.mockResolvedValueOnce(answer({ ...DEFAULT_POLICY, forceEnabledPlugins: ['quick-notes'] }));
     await usePolicyStore.getState().refreshIfPartial();
 
     releasePublic(answer({ ...DEFAULT_POLICY }, 'public'));
     await early;
     expect(usePolicyStore.getState().partial).toBe(false);
-    expect(usePolicyStore.getState().policy.approvedPlugins).toEqual(['quick-notes']);
+    expect(usePolicyStore.getState().policy.forceEnabledPlugins).toEqual(['quick-notes']);
   });
 });

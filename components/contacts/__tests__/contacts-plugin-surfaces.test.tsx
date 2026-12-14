@@ -2,12 +2,14 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { ContactDetail } from '../contact-detail';
 import { ContactList } from '../contact-list';
+import { ContactSelectionView, contactAsPerson } from '../contact-selection-view';
+import { PluginActions } from '@/components/plugins/plugin-actions';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
 import type { ContactCard } from '@/lib/jmap/types';
 
-// Plugin surfaces in contacts: a section in a contact's details and buttons
-// in the list's selection toolbar.
+// Plugin surfaces in contacts: a section in a contact's details and rows in
+// the selection pane.
 
 vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
 
@@ -83,26 +85,30 @@ describe('contact-list-actions', () => {
     onAddContactToGroup: vi.fn(),
   };
 
-  it('puts plugin buttons in the selection toolbar and sends the selected ids', async () => {
+  it('leaves the list toolbar to the app: the selection pane draws the plugin rows', () => {
     act(() => setPluginActions('crm', 'CRM', 'contact-list-actions', [{ id: 'sync', label: 'Sync to CRM' }]));
     render(<ContactList {...props} selectedContactIds={new Set(['1', '2'])} />);
+    expect(screen.queryByRole('button', { name: 'Sync to CRM' })).toBeNull();
+  });
 
-    const button = screen.getByRole('button', { name: 'Sync to CRM' });
-    // Next to the app's own bulk buttons.
-    expect(button.closest('div.flex-wrap')?.parentElement).toContainElement(screen.getByText('bulk.delete'));
-
-    await act(async () => { fireEvent.click(button); });
+  it('draws plugin actions as rows of the selection pane and sends the selected ids', async () => {
+    act(() => setPluginActions('crm', 'CRM', 'contact-list-actions', [{ id: 'sync', label: 'Sync to CRM' }]));
+    render(
+      <ContactSelectionView
+        people={[contactAsPerson(alice), contactAsPerson(bob)]}
+        actions={[]}
+        extra={<PluginActions surface="contact-list-actions" variant="rows" context={{ contactIds: ['1', '2'] }} />}
+        onClear={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole('button', { name: 'Sync to CRM' });
+    expect(row.closest('[data-selection-actions]')).not.toBeNull();
+    await act(async () => { fireEvent.click(row); });
     expect(dispatch).toHaveBeenCalledWith('crm', 'contact-list-actions', 'sync', { contactIds: ['1', '2'] });
   });
 
-  it('shows no plugin buttons without a selection or without a plugin', () => {
-    act(() => setPluginActions('crm', 'CRM', 'contact-list-actions', [{ id: 'sync', label: 'Sync to CRM' }]));
-    const { unmount } = render(<ContactList {...props} selectedContactIds={new Set()} />);
-    expect(screen.queryByRole('button', { name: 'Sync to CRM' })).toBeNull();
-    unmount();
-
-    resetActions();
-    render(<ContactList {...props} selectedContactIds={new Set(['1'])} />);
-    expect(document.querySelector('[data-plugin-actions]')).toBeNull();
+  it('shows no plugin rows without a plugin', () => {
+    render(<ContactSelectionView people={[contactAsPerson(alice)]} actions={[]} extra={<PluginActions surface="contact-list-actions" variant="rows" context={{ contactIds: ['1'] }} />} onClear={vi.fn()} />);
+    expect(document.querySelectorAll('[data-selection-row]')).toHaveLength(0);
   });
 });

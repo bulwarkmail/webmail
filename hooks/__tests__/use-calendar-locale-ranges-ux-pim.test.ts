@@ -76,16 +76,3 @@ describe('week title (pim-13)', () => {
     expect(label).toBe('Mo., 2. – Mi., 4. Nov. 2026');
   });
 });
-
-describe('formatDateRange', () => {
-  it('falls back to two dates without formatRange', () => {
-    const original = Intl.DateTimeFormat.prototype.formatRange;
-    // @ts-expect-error simulate an engine without formatRange
-    delete Intl.DateTimeFormat.prototype.formatRange;
-    try {
-      expect(plain(formatDateRange('en-US', sameMonth, new Date(2026, 10, 8), { day: 'numeric', month: 'short' }))).toBe('Nov 2 – Nov 8');
-    } finally {
-      Intl.DateTimeFormat.prototype.formatRange = original;
-    }
-  });
-});

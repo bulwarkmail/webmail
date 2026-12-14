@@ -36,6 +36,7 @@ import { isSharedMode, type DocCollection } from '@/lib/shared-store';
 import { isStoreUnavailable } from './admin-store';
 import { pluginDocs, pluginsOptions, themeDocs, themesOptions } from './extension-store';
 import type { ServerPlugin, ServerTheme } from './plugin-registry';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 export type ExtensionKind = 'plugin' | 'theme';
 
@@ -76,11 +77,10 @@ function withdrawalOf(entry: (ServerPlugin | ServerTheme) & InstallRecord): With
   return entry.yanked ? { reason: typeof entry.yanked.reason === 'string' ? entry.yanked.reason : null } : undefined;
 }
 
-const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 /** The extension's history folder: a document id prefix, without the trailing slash. */
 function historyRoot(id: string): string {
-  if (!SAFE_ID_RE.test(id)) throw new Error('Invalid extension id');
+  if (!EXTENSION_ID_RE.test(id)) throw new Error('Invalid extension id');
   return `history/${id}`;
 }
 
@@ -219,7 +219,7 @@ export function keptVersions(history: HistoryEntry[]): {
 
 /** The versions kept for an extension, most recently replaced first. */
 export async function listHistory(kind: ExtensionKind, id: string): Promise<HistoryEntry[]> {
-  if (!SAFE_ID_RE.test(id)) return [];
+  if (!EXTENSION_ID_RE.test(id)) return [];
   return (await readAll(kind, id)).map(({ version, savedAt, contentHash, source, entry }) => {
     const withdrawn = withdrawalOf(entry);
     return {
@@ -280,7 +280,7 @@ export async function snapshotTheme(current: ServerTheme, css: string, skin: str
  * after forgetting.)
  */
 export async function forgetVersion(kind: ExtensionKind, id: string, version: string): Promise<void> {
-  if (!SAFE_ID_RE.test(id)) return;
+  if (!EXTENSION_ID_RE.test(id)) return;
   for (const kept of await readAll(kind, id)) {
     if (kept.version === version) await removeFolder(kind, kept.dir);
   }
@@ -288,7 +288,7 @@ export async function forgetVersion(kind: ExtensionKind, id: string, version: st
 
 /** Forget every kept version of an extension (on uninstall). */
 export async function purgeHistory(kind: ExtensionKind, id: string): Promise<void> {
-  if (!SAFE_ID_RE.test(id)) return;
+  if (!EXTENSION_ID_RE.test(id)) return;
   try {
     await removeFolder(kind, historyRoot(id));
   } catch (err) {

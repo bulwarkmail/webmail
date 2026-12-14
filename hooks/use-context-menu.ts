@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ContextMenuPosition } from "@/components/ui/context-menu";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { isDocumentRTL } from "@/i18n/direction";
 
 interface ContextMenuState<T> {
@@ -132,6 +133,8 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
 
   // Close on escape key, click outside, and scroll. (ContextMenu answers
   // Escape itself and keeps it from the app; this one is a fallback.)
+  // Listening starts a tick later, so the press that opened it doesn't close it.
+  useOutsidePress(contextMenu.isOpen, [menuRef], closeContextMenu, { defer: true });
   useEffect(() => {
     if (!contextMenu.isOpen) return;
 
@@ -141,11 +144,6 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       }
     };
 
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        closeContextMenu();
-      }
-    };
 
     const handleScroll = (e: Event) => {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
@@ -164,7 +162,6 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     // Add listeners with a slight delay to prevent immediate closing
     const timeoutId = setTimeout(() => {
       document.addEventListener("keydown", handleEscape);
-      document.addEventListener("mousedown", handleClickOutside);
       document.addEventListener("scroll", handleScroll, true);
       window.addEventListener("blur", handleBlur);
     }, 0);
@@ -172,7 +169,6 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     return () => {
       clearTimeout(timeoutId);
       document.removeEventListener("keydown", handleEscape);
-      document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("blur", handleBlur);
     };

@@ -29,9 +29,8 @@ vi.mock('@/components/email/email-composer', () => ({
     return <p>stub composer</p>;
   },
 }));
-// The folder sidebar's Compose, as with composePlacement 'sidebar', which
-// beforeEach sets so a desktop has one Compose button; a phone has the round
-// one over the list.
+// A Compose button standing in for the rail's on a desktop; a phone's is in
+// its tab bar, which this test leaves out.
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ onCompose }: { onCompose?: () => void }) =>
     device.isMobile ? null : <button type="button" onClick={onCompose}>sidebar.compose</button>,
@@ -98,7 +97,7 @@ beforeEach(() => {
     getClientForAccount: () => client as never,
     getAllConnectedClients: () => new Map([['login', client]]) as never,
   });
-  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', sendDelaySeconds: 0, sidebarAccountSwitcher: true, composePlacement: 'sidebar' } as never);
+  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', sendDelaySeconds: 0, sidebarAccountSwitcher: true } as never);
   sendEmail.mockReset().mockResolvedValue({});
   useUIStore.setState({ activeView: 'list', sidebarOpen: false });
   useEmailStore.setState({
@@ -130,25 +129,15 @@ describe('Mail after the tour on a phone', () => {
     expect(listHidden()).toBe(false);
   });
 
-  // A phone always has the button over the list. A desktop has it there by
-  // default, with its label; set to the folder sidebar or the app rail,
-  // Compose leaves the list alone.
-  it('draws the floating Compose button where the setting puts Compose', () => {
-    useSettingsStore.setState({ composePlacement: 'sidebar' } as never);
+  // Compose heads the rail on a desktop and the tab bar on a phone: nothing
+  // floats over the list's rows any more.
+  it('draws no floating Compose button over the list, on a phone or a desktop', () => {
     const view = render(<MailApp />);
-    expect(document.querySelector('[data-floating-compose]')?.getAttribute('data-floating-compose')).toBe('phone');
+    expect(document.querySelector('[data-floating-compose]')).toBeNull();
 
     device.isMobile = false;
     view.rerender(<MailApp />);
     expect(document.querySelector('[data-floating-compose]')).toBeNull();
-
-    act(() => { useSettingsStore.setState({ composePlacement: 'rail' } as never); });
-    expect(document.querySelector('[data-floating-compose]')).toBeNull();
-
-    act(() => { useSettingsStore.setState({ composePlacement: useSettingsStore.getInitialState().composePlacement } as never); });
-    const floating = document.querySelector('[data-floating-compose]');
-    expect(floating?.getAttribute('data-floating-compose')).toBe('desktop');
-    expect(floating?.textContent).toBe('sidebar.compose');
   });
 
   // mail-27 kept the tablet from drawing the header's ⋮ and the list's ⋮ one

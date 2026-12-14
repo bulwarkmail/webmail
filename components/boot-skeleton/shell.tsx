@@ -6,22 +6,18 @@
  * contacts-app, files-app, settings-app), so the frame doesn't move when the
  * page takes over.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Accessibility,
   Bell,
-  CalendarEvent,
-  ListTodo,
-  Folder,
   Grid3x3,
   Keyboard,
   Mail,
   Menu,
+  PenSquare,
   Plus,
   Search,
-  Settings,
-  Shield,
-  Users,
+  Settings, Calendar, ListCheck, Users, UserShield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
@@ -36,7 +32,7 @@ export type RailApp = "mail" | "calendar" | "tasks" | "contacts" | "files" | "se
 export type RailActive = RailApp | "admin";
 
 /** Translated rail labels for the phone bottom bar; bars are drawn where one is missing. */
-export type RailLabels = Partial<Record<RailApp | "admin", string>>;
+export type RailLabels = Partial<Record<RailApp | "admin" | "compose", string>>;
 
 const RAIL_BORDER = { borderRight: "1px solid rgba(128, 128, 128, 0.3)" } as const;
 const DIVIDER = { borderColor: "rgba(128, 128, 128, 0.3)" } as const;
@@ -62,8 +58,8 @@ const RAIL_PLUGIN_PAGES = 12;
 
 const APPS = [
   { id: "mail", icon: Mail },
-  { id: "calendar", icon: CalendarEvent },
-  { id: "tasks", icon: ListTodo },
+  { id: "calendar", icon: Calendar },
+  { id: "tasks", icon: ListCheck },
   { id: "contacts", icon: Users },
   { id: "files", icon: Folder },
 ] as const;
@@ -93,12 +89,10 @@ export function RailSkeleton({
     <div aria-hidden="true" className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
       <div className="flex flex-col h-full items-center">
         <div className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
-          {/* Compose at the top of the rail (composePlacement "rail"); not on
-              the Pro shell's rail or the admin panel's. */}
+          {/* Compose heads the rail; not on the Pro shell's rail or the admin panel's. */}
           {search || active === "admin" ? null : (
-            <span className="hidden boot-compose-rail:flex flex-col items-center gap-1">
-              <Block className="w-10 h-10 rounded-xl" />
-              <span className="w-8 my-1 border-t" style={DIVIDER} />
+            <span className="flex items-center justify-center w-10 h-10 mb-2 rounded-lg bg-primary text-primary-foreground">
+              <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
             </span>
           )}
           {search ? (
@@ -127,7 +121,7 @@ export function RailSkeleton({
         </div>
         <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
           <span className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
-            <Shield className="w-[18px] h-[18px]" />
+            <UserShield className="w-[18px] h-[18px]" />
           </span>
           <span className={footerItem}>
             <Bell className="w-[18px] h-[18px]" />
@@ -173,9 +167,9 @@ export function BottomBarSkeleton({
   // The admin panel's own bar has its entry before Settings.
   const items: { id: RailActive; icon: typeof Mail }[] = [
     ...APPS,
-    ...(active === "admin" ? [{ id: "admin" as const, icon: Shield }] : []),
+    ...(active === "admin" ? [{ id: "admin" as const, icon: UserShield }] : []),
   ];
-  // The real bar's entries (navigation-rail.tsx): 52px or wider, sharing the width.
+  // The real bar's entries (navigation-rail/tab-bar.tsx): 52px or wider, sharing the width.
   const entry = "flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] grow shrink-0 basis-[52px]";
   const tab = (id: RailActive, Icon: typeof Mail) => (
     <span
@@ -208,6 +202,19 @@ export function BottomBarSkeleton({
         className,
       )}
     >
+      {/* Compose first, as on the rail; Mountain View's phone has its floating button. */}
+      {active === "admin" ? null : (
+        <span className="mv:hidden flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] shrink-0 w-16 text-primary">
+          <span className="flex items-center justify-center w-12 h-7 -my-1 rounded-full bg-primary text-primary-foreground">
+            <PenSquare className="w-5 h-5" />
+          </span>
+          {labels?.compose ? (
+            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels.compose}</span>
+          ) : (
+            <Bar className="h-2 my-px" w="2rem" />
+          )}
+        </span>
+      )}
       {/* As the real bar: the apps and the plugins' pages share a part that may
           overflow (it takes the free width once a hint says there are plugin
           pages, app/boot-skeleton.css); Settings stays outside it. */}
@@ -268,7 +275,7 @@ export function MvTopBarSkeleton({
           <Keyboard className="w-5 h-5" />
         </span>
         <span className={cn(round, "hidden boot-rail-admin:grid")}>
-          <Shield className="w-5 h-5" />
+          <UserShield className="w-5 h-5" />
         </span>
         <span className={round}>
           <Settings className="w-5 h-5" />

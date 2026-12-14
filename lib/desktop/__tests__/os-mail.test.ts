@@ -50,6 +50,7 @@ function fakeClient(mail: Record<string, Email>, changes: { created: string[]; n
   const queue = [...changes];
   return {
     getAccountId: () => 'acc',
+    hasClientFeature: (feature: string) => feature === 'emailChanges',
     getAllMailboxes: vi.fn(async () => MAILBOXES),
     getEmails: vi.fn(async () => ({ emails: [], hasMore: false, total: 0, state: 'seeded' })),
     getEmailChanges: vi.fn(async (since: string) => {

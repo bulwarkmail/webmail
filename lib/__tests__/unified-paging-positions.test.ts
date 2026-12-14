@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fetchUnifiedEmails, fetchTagEmails, positionsByAccount, type UnifiedAccountClient } from '@/lib/unified-mailbox';
 import type { Email } from '@/lib/jmap/types';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // The unified inbox (and the tag and all-folders search views) paged every
 // account with the merged list's length as its own position, so each
@@ -20,9 +21,9 @@ function fakeAccount(name: string, count: number): UnifiedAccountClient {
   return {
     accountId: name, accountLabel: name, clientAccountId: name, isShared: false,
     mailboxes: [{ id: 'inbox', role: 'inbox', name: 'Inbox' }],
-    client: {
+    client: makeClientDouble({
       getEmails: async (_mb: unknown, _acct: unknown, limit: number, position: number) => page(limit, position),
-    },
+    }),
   } as unknown as UnifiedAccountClient;
 }
 
