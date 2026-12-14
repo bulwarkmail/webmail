@@ -34,6 +34,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
+import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
@@ -280,6 +281,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const timer = setInterval(updateCountdown, 1000);
     return () => clearInterval(timer);
   }, [isRateLimited, rateLimitUntil]);
+
+  const reloadCurrentList = useCallback((opts?: { background?: boolean }) => {
+    if (client) reloadCurrentEmailList(client, opts);
+  }, [client]);
+
+  const rateLimitStateRef = useRef<{ client: typeof client; isRateLimited: boolean }>({
+    client,
+    isRateLimited,
+  });
+
+  // When a 429 cooldown finishes on the active client, reload the open folder
+  // so a list that failed to load during the pause recovers automatically (#2104).
+  useEffect(() => {
+    const prev = rateLimitStateRef.current;
+    rateLimitStateRef.current = { client, isRateLimited };
+    if (!isAuthenticated || !client) return;
+    if (prev.client !== client || !prev.isRateLimited || isRateLimited) return;
+    const state = useEmailStore.getState();
+    const hasVisibleEmails = (state.isScheduledView ? state.scheduledEmails : state.emails).length > 0;
+    reloadCurrentList(hasVisibleEmails ? { background: true } : undefined);
+  }, [client, isAuthenticated, isRateLimited, reloadCurrentList]);
 
   // Window, selection and navigation events for plugins are fired app-wide
   // by components/providers/plugin-app-events.tsx.
@@ -2063,6 +2085,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo, viewMailboxes, viewingAccountId, windowDoubleClick,
+              onRetry: () => reloadCurrentList(),
             })}
             </div>
             </div>

@@ -127,6 +127,7 @@ export interface EmailStore {
   isLoadingEmail: boolean; // Track when a full email is being fetched
   isLoadingMore: boolean; // Track when loading more emails (pagination)
   error: string | null;
+  listError: string | null;
   searchQuery: string;
   quota: StorageQuota | null;
   processingReadStatus: Set<string>; // Track emails being marked as read/unread

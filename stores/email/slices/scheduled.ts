@@ -89,6 +89,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const leavingScheduled = !isScheduledView && state.selectedMailbox === VIRTUAL_SCHEDULED_MAILBOX_ID;
       return {
         isScheduledView,
+        listError: null,
         scheduledAccountScope: isScheduledView ? accountScope : null,
         selectedMailbox: isScheduledView ? VIRTUAL_SCHEDULED_MAILBOX_ID : leavingScheduled ? "" : state.selectedMailbox,
         selectedEmail: leavingScheduled ? null : state.selectedEmail,
@@ -110,7 +111,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       if (!isClientOnScreen(client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      set({ isLoadingScheduled: true, error: null });
+      set({ isLoadingScheduled: true, error: null, listError: null });
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, 0);
@@ -129,12 +130,15 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           scheduledHasMore: result.hasMore,
           scheduledNextPosition: result.nextPosition,
           isLoadingScheduled: false,
+          listError: null,
           pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, result.emails) ? null : pendingUndoSend,
         });
       } catch (error) {
         console.error('Failed to fetch scheduled emails:', error);
+        const message = error instanceof Error ? error.message : 'Failed to fetch scheduled emails';
         setHere({
-          error: error instanceof Error ? error.message : 'Failed to fetch scheduled emails',
+          error: message,
+          listError: message,
           scheduledEmails: [],
           scheduledEmailIds: new Set(),
           scheduledSubmissionByEmailId: new Map(),

@@ -20,6 +20,8 @@ import { type useTranslations } from "next-intl";
 
 export interface MailListProps {
   activeAccountId: string | null;
+  /** Loads the open list again after it failed to load. */
+  onRetry: () => void;
   activeEmails: Email[];
   activeHasMore: boolean;
   activeIsLoading: boolean;
@@ -99,7 +101,7 @@ export function renderMailList({
   reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
   selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
-  windowDoubleClick,
+  windowDoubleClick, onRetry,
 }: MailListProps) {
   return (
     <ErrorBoundary fallback={EmailListErrorFallback}>
@@ -125,6 +127,7 @@ export function renderMailList({
         hasMore={activeHasMore}
         isLoadingMoreItems={isScheduledView ? isLoadingScheduled && activeEmails.length > 0 : undefined}
         isScheduledView={isScheduledView}
+        onRetry={onRetry}
         onLoadMoreScheduled={() => client && loadMoreScheduledEmails(client)}
         onCancelScheduledForEdit={async (email) => {
           if (!client) return;

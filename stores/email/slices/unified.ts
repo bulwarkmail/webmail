@@ -91,6 +91,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         isLoadingMore: false,
         isLoading: true,
         error: null,
+        listError: null,
         isUnifiedView: true,
         unifiedRole: role,
         // Several accounts: no folder page brings drafts along (#1798).
@@ -118,13 +119,16 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           listOrder: order,
           listKeepsServerTextOrder: false,
           isLoading: false,
+          listError: null,
           unifiedErrors: result.errors,
         });
       } catch (error) {
         if (!isCurrentView()) return;
         console.error('Failed to fetch unified emails:', error);
+        const message = error instanceof Error ? error.message : "Failed to fetch unified emails";
         set({
-          error: error instanceof Error ? error.message : "Failed to fetch unified emails",
+          error: message,
+          listError: message,
           isLoading: false,
           emails: [],
           hasMoreEmails: false,
@@ -241,6 +245,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         isLoadingMore: false,
         isLoading: true,
         error: null,
+        listError: null,
         isUnifiedView: true,
         unifiedRole: null,
         crossView: view,
@@ -265,13 +270,16 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           hasMoreEmails: result.hasMore,
           totalEmails: result.total,
           isLoading: false,
+          listError: null,
           unifiedErrors: result.errors,
         });
       } catch (error) {
         if (!isCurrentView()) return;
         console.error('Failed to fetch cross-account view:', error);
+        const message = error instanceof Error ? error.message : "Failed to fetch cross-account view";
         set({
-          error: error instanceof Error ? error.message : "Failed to fetch cross-account view",
+          error: message,
+          listError: message,
           isLoading: false,
           emails: [],
           hasMoreEmails: false,
@@ -297,6 +305,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         isUnifiedView: false,
         unifiedRole: null,
         crossView: null,
+        listError: null,
         unifiedErrors: new Map(),
         retainedInViewIds: new Set(),
         listHold: null,
