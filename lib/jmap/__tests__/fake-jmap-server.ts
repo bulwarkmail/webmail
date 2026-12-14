@@ -51,6 +51,7 @@ function refusedAnswer(mode: ServerMode, index: number, method: string, args: Re
       const setError = mode === 'notset' ? refused : { type: 'forbidden' };
       const keys = (value: unknown) => (Array.isArray(value) ? value as string[] : Object.keys((value ?? {}) as object));
       const all = (ids: string[]) => (ids.length ? Object.fromEntries(ids.map((id) => [id, setError])) : null);
+      if (method === 'Blob/copy') return [method, { copied: {}, notCopied: all(keys(args.blobIds)) }];
       const result = ok();
       return [method, {
         ...result, created: null, updated: null, destroyed: [],
@@ -83,7 +84,9 @@ const ACCOUNT_CAPABILITIES = {
   'urn:stalwart:jmap': {},
 };
 
-export function sessionResource() {
+export function sessionResource(futureRelease = false) {
+  const accountCapabilities = structuredClone(ACCOUNT_CAPABILITIES);
+  if (futureRelease) Object.assign(accountCapabilities['urn:ietf:params:jmap:submission'].submissionExtensions, { FUTURERELEASE: [] });
   return {
     username: 'me@example.test',
     apiUrl: `${SERVER}/jmap/`,
@@ -96,11 +99,11 @@ export function sessionResource() {
         maxSizeUpload: 50_000_000, maxConcurrentUpload: 4, maxSizeRequest: 10_000_000, maxConcurrentRequests: 4,
         maxCallsInRequest: 16, maxObjectsInGet: 500, maxObjectsInSet: 500, collationAlgorithms: [],
       },
-      ...ACCOUNT_CAPABILITIES,
+      ...accountCapabilities,
     },
     accounts: {
-      [PRIMARY]: { name: 'me@example.test', isPersonal: true, isReadOnly: false, accountCapabilities: ACCOUNT_CAPABILITIES },
-      [SHARED]: { name: 'team@example.test', isPersonal: false, isReadOnly: false, accountCapabilities: ACCOUNT_CAPABILITIES },
+      [PRIMARY]: { name: 'me@example.test', isPersonal: true, isReadOnly: false, accountCapabilities },
+      [SHARED]: { name: 'team@example.test', isPersonal: false, isReadOnly: false, accountCapabilities },
     },
     primaryAccounts: Object.fromEntries(Object.keys(ACCOUNT_CAPABILITIES).map((urn) => [urn, PRIMARY])),
   };
@@ -152,6 +155,10 @@ function objectOf(type: string, id: string): Record<string, unknown> {
 function okAnswer(method: string, args: Record<string, unknown>, served: Map<string, number>): Record<string, unknown> {
   const [type, verb] = method.split('/');
   const accountId = args.accountId ?? PRIMARY;
+  if (method === 'Blob/copy') {
+    const blobIds = (args.blobIds ?? []) as string[];
+    return { fromAccountId: args.fromAccountId, accountId, copied: Object.fromEntries(blobIds.map(id => [id, `copy-${id}`])) };
+  }
   switch (verb) {
     case 'get': {
       const raw = args.ids ?? (args['#ids'] ? ['r1'] : null);
@@ -193,7 +200,6 @@ function okAnswer(method: string, args: Record<string, unknown>, served: Map<str
     case 'getAvailability':
       return { list: [{ utcStart: '2026-01-02T09:00:00Z', utcEnd: '2026-01-02T10:00:00Z', busyStatus: 'confirmed' }] };
     default:
-      if (method === 'Blob/copy') return { fromAccountId: args.fromAccountId, accountId, copied: Object.fromEntries(((args.blobIds ?? []) as string[]).map((id) => [id, `copy-${id}`])) };
       return { accountId };
   }
 }
@@ -205,13 +211,15 @@ export interface FakeServer {
 }
 
 /** Stubs `fetch` with the fake server; the caller unstubs globals after the test. */
-export function installFakeServer(): FakeServer {
+export function installFakeServer(fixture: { futureRelease?: boolean; fileId?: string; inboxMetadata?: boolean } = {}): FakeServer {
+  // Identity and script creation both read back the newly created object.
+  const created = new Map<string, Record<string, unknown>[]>();
   const served = new Map<string, number>();
   const server: FakeServer = { requests: [], mode: 'ok', fetch: vi.fn() };
   server.fetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-    if (url.includes('/.well-known/jmap')) return json(sessionResource());
+    if (url.includes('/.well-known/jmap')) return json(sessionResource(fixture.futureRelease));
     if (url.includes('/jmap/upload/')) {
       const body = init?.body as Blob | undefined;
       return json({ accountId: PRIMARY, blobId: 'uploaded-blob', type: body?.type || 'application/octet-stream', size: body?.size ?? 0 });
@@ -226,10 +234,43 @@ export function installFakeServer(): FakeServer {
         return new Response(JSON.stringify({ type: 'about:blank', status: 500, detail: 'Internal server error' }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } });
       }
       if (!echo && server.mode === 'missing') return json({ methodResponses: [], sessionState: 'session-1' });
-      const methodResponses = body.methodCalls.map(([method, args, callId], index) => {
-        const ok = () => okAnswer(method, args, served);
+      const methodResponses: Array<[string, Record<string, unknown>, string]> = [];
+      body.methodCalls.forEach(([method, args, callId], index) => {
+        const [type, verb] = method.split('/');
+        const ok = (): Record<string, unknown> => {
+          if (method === 'Mailbox/get' && fixture.inboxMetadata && args['#ids']) {
+            return { accountId: args.accountId, list: [{ id: 'mb-inbox', metadata: {} }], notFound: [] };
+          }
+          if (method === 'FileNode/get' && fixture.fileId && !args.ids) {
+            return okAnswer(method, { ...args, ids: [fixture.fileId] }, served);
+          }
+          if (verb === 'get' && !args.ids && created.has(type)) {
+            return { accountId: args.accountId, list: created.get(type), notFound: [] };
+          }
+          const ref = args['#destroy'] as { resultOf: string } | undefined;
+          const destroy = ref && methodResponses.find(([, , id]) => id === ref.resultOf)?.[1].ids;
+          return okAnswer(method, destroy ? { ...args, destroy } : args, served);
+        };
         const refused = method === 'Core/echo' ? null : refusedAnswer(server.mode, index, method, args, ok);
-        return refused ? [...refused, callId] : [method, ok(), callId];
+        if (refused) methodResponses.push([...refused, callId]);
+        else {
+          const result = ok();
+          if (method === 'Identity/set' || method === 'SieveScript/set') {
+            const input = args.create as Record<string, Record<string, unknown>>;
+            const objects = Object.entries(result.created as Record<string, { id: string }>).map(([key, { id }]) => ({
+              ...objectOf(type, id), ...input[key],
+              ...(type === 'SieveScript' && { isActive: args.onSuccessActivateScript === '#' + key }),
+            }));
+            if (objects.length) created.set(type, objects);
+          }
+          if (method === 'EmailSubmission/set' && fixture.futureRelease) {
+            const input = args.create as { replacement?: { envelope?: { mailFrom?: { parameters?: { HOLDFOR?: string } } } } } | undefined;
+            const hold = input?.replacement?.envelope?.mailFrom?.parameters?.HOLDFOR;
+            const replacement = (result.created as Record<string, { sendAt?: string }>).replacement;
+            if (hold && replacement) replacement.sendAt = new Date(Date.now() + Number(hold) * 1000).toISOString();
+          }
+          methodResponses.push([method, result, callId]);
+        }
       });
       return json({ methodResponses, sessionState: 'session-1' });
     }

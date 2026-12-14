@@ -1,7 +1,9 @@
+import { endInstant } from '@/lib/calendar-zoned-time';
 import { addDays, differenceInCalendarDays, isSameDay, parseISO, startOfDay, subMilliseconds } from "date-fns";
-import { parseDuration } from "@/lib/calendar-event-normalization";
+import { parseDurationSeconds } from "@/lib/calendar-duration";
+import { eventEndInstant, eventStartInstant, formatLocalDateTime, shiftWallClock } from "@/lib/calendar-event-time";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { fromWallClock, isValidTimeZone, parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
+import { parseLocalDateTime, toDisplayDate } from "@/lib/timezone";
 
 export interface CalendarWeekSegment {
   event: CalendarEvent;
@@ -10,6 +12,15 @@ export interface CalendarWeekSegment {
   row: number;
   continuesBefore: boolean;
   continuesAfter: boolean;
+}
+
+/** Number of rows occupied above the tasks of each day (#1107, #1270). */
+export function eventRowsByDay(segments: CalendarWeekSegment[], dayCount: number): number[] {
+  return Array.from({ length: dayCount }, (_, day) =>
+    segments.reduce((rows, segment) =>
+      day >= segment.startIndex && day < segment.startIndex + segment.span
+        ? Math.max(rows, segment.row + 1)
+        : rows, 0));
 }
 
 export interface TimedEventLayout {
@@ -32,20 +43,9 @@ export interface TimedEventLayout {
 export function getEventStartDate(
   event: Pick<CalendarEvent, 'start' | 'utcStart' | 'showWithoutTime'> & Partial<Pick<CalendarEvent, 'timeZone'>>,
 ): Date {
-  // Prefer utcStart for timed events but fall back to start if utcStart is
-  // missing or unparseable - a malformed utcStart used to surface as an
-  // Invalid Date that crashed downstream format() calls (#316).
-  if (!event.showWithoutTime && event.utcStart) {
-    const utc = parseISO(event.utcStart);
-    if (!isNaN(utc.getTime())) return toDisplayDate(utc);
-  }
-  // CalendarEvent/parse (.ics import, invitations) returns no utcStart: read
-  // `start` as the wall clock in the event's own zone, not the user's (#1252).
-  if (!event.showWithoutTime && event.timeZone && isValidTimeZone(event.timeZone)) {
-    const wall = event.start ? parseLocalDateTime(event.start) : null;
-    if (wall) return toDisplayDate(fromWallClock(wall, event.timeZone));
-  }
-  return parseISO(event.start);
+  // Ignore malformed UTC fields (#316) and leave floating times alone.
+  const instant = eventStartInstant(event);
+  return instant ? toDisplayDate(instant) : parseISO(event.start);
 }
 
 /**
@@ -93,14 +93,17 @@ export function packWeekSegments(rawSegments: CalendarWeekSegment[], firstId?: s
 
 /** End of an event as a display date - see `getEventStartDate`. */
 export function getEventEndDate(event: CalendarEvent): Date {
-  if (!event.showWithoutTime && event.utcEnd) {
-    const utc = parseISO(event.utcEnd);
-    if (!isNaN(utc.getTime())) return toDisplayDate(utc);
+  const instant = eventEndInstant(event);
+  if (instant) return toDisplayDate(instant);
+  if (!event.duration) return getEventStartDate(event);
+  // Floating and all-day dates advance on the wall clock even when the
+  // device's time zone crosses a DST boundary.
+  const wall = event.start && parseLocalDateTime(event.start);
+  if (wall) {
+    const seconds = parseDurationSeconds(event.duration) ?? 0;
+    return parseISO(formatLocalDateTime(shiftWallClock(wall, 0, seconds)));
   }
-
-  const start = getEventStartDate(event);
-  if (!event.duration) return start;
-  return new Date(start.getTime() + parseDuration(event.duration) * 60000);
+  return endInstant(getEventStartDate(event), event.duration);
 }
 
 export function getEventDisplayEndDate(event: CalendarEvent): Date {
@@ -161,8 +164,8 @@ export function isTimedEventFullDayOnDate(event: CalendarEvent, day: Date): bool
 
 export function normalizeAllDayDuration(duration: string | undefined): string | undefined {
   if (!duration) return undefined;
-  const totalMinutes = parseDuration(duration);
-  const totalDays = Math.max(1, Math.ceil(totalMinutes / (24 * 60)));
+  const totalSeconds = parseDurationSeconds(duration) ?? 0;
+  const totalDays = Math.max(1, Math.ceil(totalSeconds / 86400));
   return `P${totalDays}D`;
 }
 

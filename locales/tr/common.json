@@ -157,13 +157,6 @@
     "drafts_not_saved": "Açık iletilerden biri veya birkaçı taslak olarak kaydedilemedi.",
     "seconds_left": "{seconds, plural, one {# saniye} other {# saniye}} kaldı"
   },
-  "totp_reauth": {
-    "title": "Oturumun süresi doldu",
-    "description": "İki adımlı doğrulama kodunuz değişti. Devam etmek için kimlik doğrulama uygulamanızdan yeni bir kod girin.",
-    "oauth_hint": "Bu isteğin tekrar çıkmaması için yöneticinizden OAuth ile oturum açmayı (Stalwart'ın yerleşik OAuth'u veya harici bir kimlik sağlayıcı) açmasını isteyin.",
-    "code_label": "Doğrulama kodu",
-    "verify": "Doğrula"
-  },
   "ux_p3_words": {
     "appearance_description": "{appName} görünümünü değiştirin.",
     "text_size_app": "Uygulamadaki tüm metni ölçekler. %100 normal boyuttur.",
@@ -1240,6 +1233,7 @@
     "drop_files": "Eklemek için dosyaları buraya bırakın",
     "show_less": "Daha az göster",
     "send_failed": "E-posta gönderilemedi",
+    "send_changed_while_sending": "İleti gönderilirken değişti. Kontrol edip yeniden gönderin.",
     "send_timeout": "Sunucu yanıt vermeyi bıraktı. Yeniden göndermeden önce Gönderilenler klasörünü kontrol edin — ileti gönderilmiş olabilir.",
     "submission_quota": "Sunucuda bu hesap için çok fazla gönderilmiş ileti kaydı var. Bulwark kaldırabildiklerini kaldırdı; bu durum sürerse yöneticinizden e-posta gönderim sınırını yükseltmesini isteyin.",
     "submission_limit": "Bir sınıra ulaşıldığı için sunucu iletiyi göndermeyi reddetti: {reason}",

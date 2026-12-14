@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { X } from "@/components/icons";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ContactCard } from "@/lib/jmap/types";
 import { useContactStore, getContactDisplayName, type DirectoryEntry } from "@/stores/contact-store";

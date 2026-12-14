@@ -11,6 +11,7 @@ import { emptyPartition, useAccountTemplatesStore } from '@/stores/account-templ
 import { DEFAULT_POLICY } from '../admin/types';
 import { HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
 import { clearAllHooks, identityHooks } from '../plugin-hooks';
+import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -156,6 +157,16 @@ describe('api.identities.update', () => {
     expect(useIdentityStore.getState().identities[0].name).toBe('Ann Smith');
   });
 
+  it('keeps pictures and styles from other origins out of a signature a plugin sets', async () => {
+    await call(ALL, 'identities.update', 'id1', {
+      htmlSignature: '<p style="color:#123;background:url(https://elsewhere.example/a.png)">Ann</p><img src="https://elsewhere.example/b.gif"><img src="cid:logo">',
+    });
+    const [, updates] = client.updateIdentity.mock.calls[0];
+    expect(updates.htmlSignature).not.toContain('elsewhere.example');
+    expect(updates.htmlSignature).toContain('color:#123');
+    expect(updates.htmlSignature).toContain('cid:logo');
+  });
+
   it('refuses the address, bad addresses and unknown identities', async () => {
     await expect(call(ALL, 'identities.update', 'id1', { email: 'evil@example.com' })).rejects.toThrow(/can't be changed/);
     await expect(call(ALL, 'identities.update', 'id1', { replyTo: ['not an address'] })).rejects.toThrow(/not a valid address/);
@@ -181,6 +192,47 @@ describe('api.identities.update', () => {
   });
 });
 
+describe('api.identities.refresh', () => {
+  const alias = { id: 'id2', name: 'Ann', email: 'ann@custom.example', replyTo: null, bcc: null, textSignature: '', htmlSignature: '', mayDelete: true };
+
+  beforeEach(() => {
+    resetPluginRateLimits();
+    client.getIdentities = vi.fn(async () => [
+      { id: 'id1', name: 'Ann', email: 'ann@example.com', replyTo: null, bcc: null, textSignature: '', htmlSignature: '', mayDelete: true },
+      alias,
+    ]);
+    useAuthStore.setState({ username: 'ann@example.com' });
+  });
+  afterEach(() => {
+    useAuthStore.setState({ username: null });
+  });
+
+  it('loads an address the server just got and resolves once the composer has it', async () => {
+    const list = await call(READ_ONLY, 'identities.refresh') as { email: string }[];
+    expect(client.getIdentities).toHaveBeenCalledTimes(1);
+    expect(list.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
+    expect(useIdentityStore.getState().identities.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
+    expect(useAuthStore.getState().identities.map((i) => i.email)).toContain('ann@custom.example');
+  });
+
+  it('needs identity:read', async () => {
+    await expect(call(ALL, 'identities.refresh')).rejects.toThrow(/lacks permission "identity:read"/);
+    expect(client.getIdentities).not.toHaveBeenCalled();
+  });
+
+  it('says why when the server could not be asked', async () => {
+    client.getIdentities = vi.fn(async () => { throw new Error('server unreachable'); });
+    await expect(call(READ_ONLY, 'identities.refresh')).rejects.toThrow('identities.refresh: server unreachable');
+    expect(useIdentityStore.getState().identities.map((i) => i.id)).toEqual(['id1']);
+  });
+
+  it('allows ten reloads a minute', async () => {
+    for (let i = 0; i < 10; i++) await call(READ_ONLY, 'identities.refresh');
+    await expect(call(READ_ONLY, 'identities.refresh')).rejects.toThrow(/at most 10 reloads a minute/);
+    expect(client.getIdentities).toHaveBeenCalledTimes(10);
+  });
+});
+
 describe('api.vacation', () => {
   it('reads the reply', async () => {
     expect(await call(READ_ONLY, 'vacation.get')).toEqual({
@@ -202,6 +254,17 @@ describe('api.vacation', () => {
     expect(updates.textBody).toMatch(/Back Monday/);
     expect(saved).toEqual(expect.objectContaining({ isEnabled: true, subject: 'Out' }));
     expect(useVacationStore.getState().subject).toBe('Out');
+  });
+
+  it('keeps pictures and styles from other origins out of the reply, like a template', async () => {
+    await call(ALL, 'vacation.set', {
+      isEnabled: true,
+      htmlBody: '<p style="color:red;background:url(https://elsewhere.example/a.png)">Away</p><img src="https://elsewhere.example/b.gif"><table background="https://elsewhere.example/c.png"><tbody><tr><td>x</td></tr></tbody></table>',
+    });
+    const [updates] = client.setVacationResponse.mock.calls[0];
+    expect(updates.htmlBody).not.toContain('elsewhere.example');
+    expect(updates.htmlBody).toContain('color:red');
+    expect(updates.htmlBody).toContain('Away');
   });
 
   it('refuses bad input and needs vacation:write', async () => {

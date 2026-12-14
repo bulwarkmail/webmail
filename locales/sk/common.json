@@ -157,13 +157,6 @@
     "drafts_not_saved": "Jednu alebo viac otvorených správ sa nepodarilo uložiť ako koncept.",
     "seconds_left": "{seconds, plural, one {Zostáva # sekunda} few {Zostávajú # sekundy} many {Zostáva # sekundy} other {Zostáva # sekúnd}}"
   },
-  "totp_reauth": {
-    "title": "Relácia vypršala",
-    "description": "Váš dvojfaktorový kód sa zmenil. Ak chcete pokračovať, zadajte nový kód z overovacej aplikácie.",
-    "oauth_hint": "Aby sa táto výzva neopakovala, požiadajte správcu o zapnutie prihlasovania cez OAuth (vstavané OAuth v Stalwarte alebo externého poskytovateľa identity).",
-    "code_label": "Overovací kód",
-    "verify": "Overiť"
-  },
   "ux_p3_words": {
     "appearance_description": "Zmeňte vzhľad aplikácie {appName}.",
     "text_size_app": "Mení veľkosť celého textu v aplikácii. 100 % je bežná veľkosť.",
@@ -1240,6 +1233,7 @@
     "drop_files": "Presuňte súbory sem na priloženie",
     "show_less": "Zobraziť menej",
     "send_failed": "Odoslanie e-mailu zlyhalo",
+    "send_changed_while_sending": "Správa sa počas odosielania zmenila. Skontrolujte ju a odošlite znova.",
     "send_timeout": "Server prestal odpovedať. Pred opätovným odoslaním skontrolujte priečinok Odoslané — správa už mohla odísť.",
     "submission_quota": "Server má pre tento účet príliš veľa záznamov o odoslaných správach. Bulwark odstránil tie, ktoré mohol; ak sa to bude opakovať, požiadajte správcu o zvýšenie limitu odosielania e-mailov.",
     "submission_limit": "Server odmietol správu odoslať, pretože sa dosiahol limit: {reason}",

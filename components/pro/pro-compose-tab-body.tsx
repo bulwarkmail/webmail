@@ -10,7 +10,8 @@ import { useAccountStore } from "@/stores/account-store";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
-import { debug } from "@/lib/debug";
+import { planArchiveAfterReply } from "@/lib/archive-after-reply";
+import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -33,6 +34,7 @@ interface ProComposeTabBodyProps {
  */
 export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
   const t = useTranslations();
+  const settleReply = useReplySettlement();
   const client = useAuthStore((s) => s.client);
   const sendEmail = useEmailStore((s) => s.sendEmail);
   const refreshCurrentMailbox = useEmailStore((s) => s.refreshCurrentMailbox);
@@ -98,24 +100,28 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
           duration: 15000,
         });
       }
-      announceSent(result, sendData);
+      announceSent(result, sendData, sendClient);
 
-      // Mark the original message as $answered / $forwarded so the standard
-      // viewer and list reflect the action (same behaviour as inline compose).
-      // Before the scheduled return: with a send delay every send is a held
-      // submission, and the flag was never set. (#985)
-      if (data.sourceEmailId && (data.mode === 'reply' || data.mode === 'replyAll')) {
-        try {
-          await useEmailStore.getState().markEmailKeyword(client, data.sourceEmailId, '$answered', data.sourceEmailSource ?? undefined);
-        } catch (e) {
-          debug.error('Failed to set $answered keyword:', e);
-        }
-      } else if (data.sourceEmailId && data.mode === 'forward') {
-        try {
-          await useEmailStore.getState().markEmailKeyword(client, data.sourceEmailId, '$forwarded', data.sourceEmailSource ?? undefined);
-        } catch (e) {
-          debug.error('Failed to set $forwarded keyword:', e);
-        }
+      const mode = data.initialData?.mode ?? data.mode;
+      const keyword = replyKeyword(mode);
+      const original = data.sourceEmailId;
+      if (original && keyword) {
+        const source = data.sourceEmailSource ?? undefined;
+        const archive = planArchiveAfterReply({
+          mode,
+          email: null,
+          emailId: original,
+          client: clientForLogin(source?.clientAccountId, client),
+          accountId: source?.accountId,
+        });
+        await settleReply(sendClient, result, () => markOriginal(client, original, keyword, source),
+          archive && (async () => {
+            // The tab can outlive the original row. Resolve its conversation
+            // only after Undo, in the account the message came from.
+            const [row] = await archive.client.getEmailFields([original], ['id', 'threadId', 'keywords']);
+            if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
+            return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
+          }));
       }
 
       if (result.scheduled) {
@@ -138,7 +144,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       if (!submitted) throw error;
       toast.error(t('notifications.error_sending'));
     }
-  }, [client, sendEmail, closeTab, data.sourceEmailId, data.sourceEmailSource, data.mode, t, handleScheduledSendCreated, refreshCurrentMailbox]);
+  }, [client, sendEmail, closeTab, data.sourceEmailId, data.sourceEmailSource, data.mode, data.initialData?.mode, settleReply, t, handleScheduledSendCreated, refreshCurrentMailbox]);
 
   const handleClose = useCallback(() => {
     closeTab(tabIdRef.current);

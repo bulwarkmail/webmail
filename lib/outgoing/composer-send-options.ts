@@ -3,12 +3,19 @@ import type { MessagePriority } from '@/lib/message-priority';
 /** What the composer's onSend hands its host beyond the message itself. */
 export interface ComposerSendExtras {
   requestReadReceipt?: boolean;
+  /** Ask for SMTP delivery status notifications (RFC 3461). */
   requestDsn?: boolean;
+  /** Refuse delivery over an unencrypted hop (RFC 8689 REQUIRETLS). */
   requireTls?: boolean;
+  /** Importance / X-Priority, absent for normal (#970). */
   priority?: MessagePriority;
+  /** Extra headers plugins added in onTransformOutgoingEmail. */
   headers?: Record<string, string>;
+  /** The classification label's headers, written after the plugin headers. */
   labelHeaders?: Record<string, string>;
+  /** The login that owns the selected identity, even after an account switch. */
   localAccountId?: string;
+  /** The account the draft lives in, when different from the login’s own. */
   draftAccountId?: string;
   /** Keywords plugins set for the Sent copy (lib/outgoing/outgoing-keywords.ts). */
   keywords?: string[];

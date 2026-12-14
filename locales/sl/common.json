@@ -157,13 +157,6 @@
     "drafts_not_saved": "Enega ali več odprtih sporočil ni bilo mogoče shraniti kot osnutek.",
     "seconds_left": "{seconds, plural, one {Še # sekunda} two {Še # sekundi} few {Še # sekunde} other {Še # sekund}}"
   },
-  "totp_reauth": {
-    "title": "Seja je potekla",
-    "description": "Vaša koda za dvostopenjsko preverjanje se je spremenila. Za nadaljevanje vnesite novo kodo iz aplikacije za preverjanje pristnosti.",
-    "oauth_hint": "Da se to okno ne bo več pojavljalo, prosite skrbnika, naj vklopi prijavo OAuth (vgrajeni OAuth v Stalwartu ali zunanjega ponudnika identitete).",
-    "code_label": "Koda za preverjanje",
-    "verify": "Preveri"
-  },
   "ux_p3_words": {
     "appearance_description": "Spremenite videz aplikacije {appName}.",
     "text_size_app": "Spremeni velikost vsega besedila v aplikaciji. 100 % je običajna velikost.",
@@ -1241,6 +1234,7 @@
     "drop_files": "Spustite datoteke, da jih priložite",
     "show_less": "Pokaži manj",
     "send_failed": "Pošiljanje sporočila ni uspelo",
+    "send_changed_while_sending": "Sporočilo se je med pošiljanjem spremenilo. Preverite ga in ga pošljite znova.",
     "send_offline": "Videti je, da niste povezani. Sporočilo je še vedno tukaj; pošljite ga znova, ko boste spet povezani.",
     "archive_after_reply_queued": "Vaše sporočilo bo poslano, ko boste spet povezani. Izvirnik ostane v mapi Prejeto.",
     "send_timeout": "Strežnik se je nehal odzivati. Preden pošljete znova, preverite mapo Poslano – sporočilo je morda že odšlo.",

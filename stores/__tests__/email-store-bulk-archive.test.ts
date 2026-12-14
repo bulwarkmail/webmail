@@ -19,6 +19,7 @@ import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 const originalRefresh = useEmailStore.getState().refreshCurrentMailbox;
 
@@ -49,7 +50,7 @@ async function archivedPartly(client: IJMAPClient, error: string | RegExp): Prom
 }
 
 function makeClient(folders: Record<string, Mailbox[]>) {
-  return {
+  return makeClientDouble({
     batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
     // Missing-folder fixtures leave the created Archive out of the reload,
     // exercising upstream's create-then-report-not-found behavior.
@@ -57,7 +58,7 @@ function makeClient(folders: Record<string, Mailbox[]>) {
     getMailboxes: vi.fn(async (owner: string) => folders[owner] ?? []),
     getAllMailboxes: vi.fn(async () => Object.values(folders).flat()),
     getAccountId: () => 'primary',
-  } as unknown as IJMAPClient;
+  });
 }
 
 describe('bulk archive ownership and reconciliation', () => {

@@ -15,7 +15,7 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { MENU_BAR_ATTRIBUTE, cachedMenuBarPinned, menuKeyText, rememberMenuBarPinned } from "@/lib/desktop/menu-bar";
 import type { DesktopMenuBarEntry, DesktopMenuBarItem, DesktopMenuBarMenu } from "@/lib/desktop/types";
 import { watchTitlebarArea } from "@/lib/window-controls-overlay";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /**
  * The desktop app's menu bar where the window's controls sit over the page (Windows and

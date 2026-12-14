@@ -3,6 +3,7 @@
  * where it has them, else a scan), keyword discovery and renaming, and the
  * unread counts of the category tabs.
  */
+import { invoke, call, sendBatch, type Call } from "./core/batch";
 import type { KeywordDiscoveryResult, KeywordInfo, KeywordMigration } from "./client-interface";
 import { batched, itemsPerRequest } from "./core/request-limits";
 import { KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
@@ -11,11 +12,9 @@ import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { isServerSetKeyword } from "./server-keywords";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
-import { type JmapMethodCall } from "./core/protocol";
 import { answerAt, methodErrorOf, resultOf } from "./core/calls";
 import { DEFAULT_KEYWORD_SCAN_LIMIT, KEYWORDS_CAPABILITY } from "./email-list";
 import { withCountsGiven } from "./tag-counts";
-
 
 export class KeywordSteps {
   constructor(private readonly c: ClientHost) {}
@@ -24,8 +23,8 @@ export class KeywordSteps {
     if (tagIds.length === 0) return {};
     const result: Record<string, { total: number; unread: number }> = {};
     const targetAccountId = accountId || this.c.accountId;
-    if (this.countsKeywords(targetAccountId)) {
-      const counted = await this.getTagCountsFromKeywords(tagIds, targetAccountId);
+    if (this.#countsKeywords(targetAccountId)) {
+      const counted = await this.#getTagCountsFromKeywords(tagIds, targetAccountId);
       if (counted) return counted;
     }
     const exclusion = excludeMailboxIds && excludeMailboxIds.length > 0
@@ -40,11 +39,11 @@ export class KeywordSteps {
 
     for (const batch of batched(tagIds, perRequest)) {
       try {
-        const methodCalls: JmapMethodCall[] = [];
+        const methodCalls: Call[] = [];
         for (let i = 0; i < batch.length; i++) {
           const keyword = `$label:${batch[i]}`;
           // Total count for this tag
-          methodCalls.push(["Email/query", {
+          methodCalls.push(call("Email/query", {
             accountId: targetAccountId,
             filter: exclusion.length > 0
               ? { operator: "AND", conditions: [{ hasKeyword: keyword }, ...exclusion] }
@@ -52,9 +51,9 @@ export class KeywordSteps {
             // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
             limit: 1,
             calculateTotal: true,
-          }, `total_${i}`]);
+          }, `total_${i}`));
           // Unread count for this tag
-          methodCalls.push(["Email/query", {
+          methodCalls.push(call("Email/query", {
             accountId: targetAccountId,
             filter: {
               operator: "AND",
@@ -67,10 +66,10 @@ export class KeywordSteps {
             // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
             limit: 1,
             calculateTotal: true,
-          }, `unread_${i}`]);
+          }, `unread_${i}`));
         }
 
-        const response = await this.c.transport.request(methodCalls);
+        const response = await sendBatch(this.c.transport, methodCalls);
 
         for (let i = 0; i < batch.length; i++) {
           const totalResp = resultOf(answerAt(response, i * 2), "Email/query");
@@ -97,7 +96,7 @@ export class KeywordSteps {
     return result;
   }
   /** Whether the server reports every keyword's total and unread in Keyword/get. */
-  private countsKeywords(accountId: string): boolean {
+  #countsKeywords(accountId: string): boolean {
     const capability = this.c.capabilities[KEYWORDS_CAPABILITY] as { supportsCounts?: unknown } | undefined;
     return capability?.supportsCounts === true && this.c.api.hasAccountCapability(KEYWORDS_CAPABILITY, accountId);
   }
@@ -111,19 +110,18 @@ export class KeywordSteps {
    * the numbers the provider shows for the label. Returns null when the call
    * fails, so the caller can fall back to querying.
    */
-  private async getTagCountsFromKeywords(
+  async #getTagCountsFromKeywords(
     tagIds: string[],
     accountId: string,
   ): Promise<Record<string, { total: number; unread: number }> | null> {
     try {
-      const response = await this.c.transport.request(
-        [["Keyword/get", { accountId, ids: tagIds.map((id) => `$label:${id}`) }, "0"]],
-        ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
+      const result = await invoke(this.c.transport,
+        call("Keyword/get", { accountId, ids: tagIds.map((id) => `$label:${id}`) }),
+        { onError: 'empty', empty: undefined }, ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
       );
-      const result = resultOf(answerAt(response), 'Keyword/get');
       if (!Array.isArray(result?.list)) return null;
       // Keywords are case-insensitive (RFC 8621 4.1.1).
-      const byId = new Map((result.list as KeywordInfo[]).map((k) => [k.id.toLowerCase(), k]));
+      const byId = new Map(result.list.map((k) => [k.id.toLowerCase(), k]));
       const counts: Record<string, { total: number; unread: number }> = {};
       for (const id of tagIds) {
         const keyword = byId.get(`$label:${id}`.toLowerCase());
@@ -178,19 +176,19 @@ export class KeywordSteps {
       if (options?.signal?.aborted) break;
 
       try {
-        const response = await this.c.transport.request([
-          ["Email/query", {
+        const response = await sendBatch(this.c.transport, [
+          call("Email/query", {
             accountId,
             sort: [{ property: "receivedAt", isAscending: false }],
             limit: Math.min(pageSize, cap - scanned),
             position: scanned,
             calculateTotal: scanned === 0,
-          }, "0"],
-          ["Email/get", {
+          }),
+          call("Email/get", {
             accountId,
             "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
             properties: ["keywords"],
-          }, "1"],
+          }, "1"),
         ]);
 
         const queryResponse = answerAt(response, 0)?.[1];
@@ -264,8 +262,7 @@ export class KeywordSteps {
       return { keywords: {}, labels: [], scanned: 0, total: 0, complete: false };
     }
 
-    const response = await this.c.transport.request(
-      [["Keyword/get", { accountId: this.c.accountId }, "0"]],
+    const response = await sendBatch(this.c.transport, [call("Keyword/get", { accountId: this.c.accountId })],
       ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
     );
     const [method, result] = answerAt(response) ?? [];
@@ -300,22 +297,22 @@ export class KeywordSteps {
 
     for (const batch of batched(tabs, this.c.api.getMaxCallsInRequest())) {
       try {
-        const methodCalls: JmapMethodCall[] = batch.map((tab, i) => {
+        const methodCalls: Call[] = batch.map((tab, i) => {
           const conditions: Record<string, unknown>[] = [
             { inMailbox: mailboxId },
             { notKeyword: KEYWORD_SEEN },
           ];
           if (tab.filter) conditions.push(tab.filter);
-          return ["Email/query", {
+          return call("Email/query", {
             accountId: targetAccountId,
             filter: { operator: "AND", conditions },
             // limit 1, not 0: Stalwart treats 0 as "no limit" and returns every id.
             limit: 1,
             calculateTotal: true,
-          }, `tab_${i}`];
+          }, `tab_${i}`);
         });
 
-        const response = await this.c.transport.request(methodCalls);
+        const response = await sendBatch(this.c.transport, methodCalls);
         for (let i = 0; i < batch.length; i++) {
           const counted = resultOf(answerAt(response, i), "Email/query");
           if (!counted) {
@@ -346,21 +343,15 @@ export class KeywordSteps {
     const maxRestarts = 3;
 
     while (true) {
-      const response = await this.c.transport.request([
-        ["Email/query", {
+      const queryResult = await invoke(this.c.transport,
+        call("Email/query", {
           accountId: this.c.accountId,
           filter: { hasKeyword: oldKeyword },
           limit: batchSize,
           position,
-        }, "0"],
-      ]);
-
-      const [queryMethod, queryResult] = answerAt(response) ?? [];
-      if (queryMethod === "error") {
-        // Reading a refusal as "no messages carry the tag" would report a
-        // clean migration of mail that still has the old keyword.
-        throw new Error(queryResult?.description || "Failed to list emails with the keyword");
-      }
+        }),
+        { onError: 'throw', message: "Failed to list emails with the keyword", serverReason: 'description' },
+      );
       const state = queryResult?.queryState as string | undefined;
       if (queryState === undefined) {
         queryState = state;

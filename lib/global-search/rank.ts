@@ -1,5 +1,6 @@
 import type { ParsedQuery } from '@/lib/global-search/query-parser';
 import type { GlobalSearchHit } from '@/lib/global-search/types';
+import { escapeRegExp } from '@/lib/escape-regexp';
 
 /**
  * Identity used for de-duplication.
@@ -21,10 +22,6 @@ function mergeKey(hit: GlobalSearchHit): string {
     return `calendar ${scope} uid:${hit.event.uid}`;
   }
   return `${hit.kind} ${scope} ${hit.id}`;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function atWordBoundary(field: string, term: string): boolean {

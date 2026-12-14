@@ -157,13 +157,6 @@
     "drafts_not_saved": "En eller flere åbne beskeder kunne ikke gemmes som kladder.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} tilbage"
   },
-  "totp_reauth": {
-    "title": "Sessionen er udløbet",
-    "description": "Din tofaktorkode er ændret. Indtast en ny kode fra din godkendelsesapp for at fortsætte.",
-    "oauth_hint": "Bed din administrator om at slå login med OAuth til (Stalwarts indbyggede OAuth eller en ekstern identitetsudbyder), så du ikke bliver spurgt igen.",
-    "code_label": "Godkendelseskode",
-    "verify": "Bekræft"
-  },
   "ux_p3_words": {
     "appearance_description": "Skift udseendet af {appName}.",
     "text_size_app": "Skalerer al tekst i appen. 100 % er normal størrelse.",
@@ -1239,6 +1232,7 @@
     "drop_files": "Træk filer hertil for at vedhæfte",
     "show_less": "Vis mindre",
     "send_failed": "Kunne ikke sende e-mail",
+    "send_changed_while_sending": "Beskeden blev ændret, mens den blev sendt. Tjek den, og send den igen.",
     "send_timeout": "Serveren holdt op med at svare. Tjek mappen Sendt, før du sender igen — beskeden er måske allerede afsendt.",
     "submission_quota": "Serveren har for mange registreringer af sendte beskeder for denne konto. Bulwark har fjernet dem, den kunne; hvis det bliver ved med at ske, så bed din administrator om at hæve grænsen for afsendelse af e-mails.",
     "submission_limit": "Serveren afviste at sende beskeden, fordi en grænse er nået: {reason}",

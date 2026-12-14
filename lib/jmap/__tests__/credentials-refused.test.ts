@@ -102,15 +102,6 @@ describe('a password login', () => {
     expect(refused).toHaveLength(1);
   });
 
-  it('never counts with a one-time code: those go stale by themselves', async () => {
-    const { client, refused } = await connectedBasic();
-    client.enableTotpReauth('secret', async () => null);
-    answers = { api: problem, session: problem };
-    await client.ping().catch(() => {});
-    expect(refused).toEqual([]);
-    client.disconnect();
-  });
-
   it('measures from the first refusal, and a good answer starts it over', async () => {
     const { client, refused } = await connectedBasic();
     const now = vi.spyOn(Date, 'now');

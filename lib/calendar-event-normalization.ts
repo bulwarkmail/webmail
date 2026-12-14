@@ -1,7 +1,6 @@
 import { parseISO } from 'date-fns';
 import type { CalendarEvent, CalendarLocation } from '@/lib/jmap/types';
-
-const DURATION_RE = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 
 function isDateOnlyValue(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -20,41 +19,7 @@ function isMidnightValue(value: string): boolean {
   return match[1] === '00' && match[2] === '00' && (match[3] ?? '00') === '00';
 }
 
-export function parseDurationSeconds(duration: string | undefined): number | null {
-  if (!duration) {
-    return null;
-  }
-
-  const match = DURATION_RE.exec(duration);
-  if (!match) {
-    return null;
-  }
-
-  const weeks = parseInt(match[1] || '0', 10);
-  const days = parseInt(match[2] || '0', 10);
-  const hours = parseInt(match[3] || '0', 10);
-  const minutes = parseInt(match[4] || '0', 10);
-  const seconds = parseInt(match[5] || '0', 10);
-
-  return (((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + seconds;
-}
-
-/** A duration in whole minutes, 0 when there is none. */
-export function parseDuration(duration: string | undefined): number {
-  if (!duration) return 0;
-  let totalMinutes = 0;
-  const weekMatch = duration.match(/(\d+)W/);
-  const hourMatch = duration.match(/(\d+)H/);
-  const minMatch = duration.match(/(\d+)M/);
-  const dayMatch = duration.match(/(\d+)D/);
-  if (weekMatch) totalMinutes += parseInt(weekMatch[1]) * 7 * 24 * 60;
-  if (dayMatch) totalMinutes += parseInt(dayMatch[1]) * 24 * 60;
-  if (hourMatch) totalMinutes += parseInt(hourMatch[1]) * 60;
-  if (minMatch) totalMinutes += parseInt(minMatch[1]);
-  return totalMinutes;
-}
-
-export function normalizeAllDayDurationValue(duration: string | undefined): string | undefined {
+function normalizeAllDayDurationValue(duration: string | undefined): string | undefined {
   const totalSeconds = parseDurationSeconds(duration);
   if (totalSeconds === null || totalSeconds < 86400 || totalSeconds % 86400 !== 0) {
     return duration;

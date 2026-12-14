@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Book, Check } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { AddressBook } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { groupCalendarsByAccount } from "@/lib/calendar-targets";

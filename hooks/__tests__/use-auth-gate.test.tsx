@@ -25,12 +25,12 @@ vi.mock('@/stores/auth-store', async () => {
       () => selector(store.get()),
     );
   useAuthStore.getState = () => store.get();
-  return {
-    useAuthStore,
-    saveRedirectAfterLogin: redirect.save,
-    redirectToLogin: redirect.toLogin,
-  };
+  return { useAuthStore };
 });
+vi.mock('@/stores/auth/login-redirect', () => ({
+  saveRedirectAfterLogin: redirect.save,
+  redirectToLogin: redirect.toLogin,
+}));
 
 import { useAuthGate } from '../use-auth-gate';
 

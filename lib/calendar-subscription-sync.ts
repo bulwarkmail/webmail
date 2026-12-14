@@ -1,4 +1,4 @@
-import type { ICalSubscription } from '@/stores/calendar-store';
+import type { ICalSubscription } from '@/stores/calendar/types';
 
 /**
  * Tombstones older than this are pruned from the synced blob. A device that
@@ -30,7 +30,7 @@ function isParseableUrl(value: string): boolean {
   }
 }
 
-export interface SyncedSubscriptionState {
+interface SyncedSubscriptionState {
   icalSubscriptions: ICalSubscription[];
   /** Subscription id -> ISO time it was deleted. */
   deletedSubscriptionIds: Record<string, string>;

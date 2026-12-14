@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EventModal, endDateForTime, usesMoreOptions } from '../event-modal';
+import { EventModal } from '../event-modal';
+import { endDateForTime, usesMoreOptions } from '@/lib/calendar-event-form-values';
 import type { AttendeeAvailabilityView } from '../participant-availability';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';

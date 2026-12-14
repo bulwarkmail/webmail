@@ -349,6 +349,54 @@ describe('PopoutHost', () => {
     expect(refreshScheduledMetadata).toHaveBeenCalledWith(client);
   });
 
+  it('flags the original after a pop-out closes, except when the send was undone', async () => {
+    const markEmailKeyword = vi.fn(async () => {});
+    useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
+    render(<PopoutHost />);
+    await settle();
+    const sourceEmailSource = { clientAccountId: 'alice', accountId: 'team' };
+    const notice = {
+      accountId: 'alice', scheduled: true, releasesAt: new Date(Date.now() + 300).toISOString(),
+      sourceEmailSource, keyword: '$forwarded' as const,
+    };
+    for (const id of ['one', 'two']) {
+      const held = { ...notice, heldSubmissionId: id, sourceEmailId: 'original-' + id };
+      popout.post({ type: 'sent', requestId: id, notice: held });
+    }
+    await settle();
+    const undone = { type: 'mail-changed' as const, accountId: 'alice', cancelledSubmissionId: 'two' };
+    popout.post(undone);
+    await settle();
+    popout.close();
+    expect(markEmailKeyword).not.toHaveBeenCalled();
+    await settle(450);
+    expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+    expect(markEmailKeyword).toHaveBeenCalledWith(client, 'original-one', '$forwarded', sourceEmailSource);
+  });
+
+  // review-composer-2 finding 3: a main window without the sending login
+  // can't write the flag, and says so in its answer.
+  it('takes the answered flag on only with a client for the logins the send names', async () => {
+    const markEmailKeyword = vi.fn(async () => {});
+    useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
+    render(<PopoutHost />);
+    await settle();
+    const notice = {
+      scheduled: true, releasesAt: new Date(Date.now() + 300).toISOString(),
+      sourceEmailId: 'original', keyword: '$answered' as const, sourceLogin: 'alice',
+    };
+    popout.post({ type: 'sent', requestId: 'own', notice: { ...notice, accountId: 'alice', heldSubmissionId: 'own' } });
+    popout.post({ type: 'sent', requestId: 'other', notice: { ...notice, accountId: 'bob', heldSubmissionId: 'other' } });
+    await settle();
+    const acks = heard.filter((message) => message.type === 'sent-ack');
+    expect(acks).toEqual(expect.arrayContaining([
+      { type: 'sent-ack', requestId: 'own', flagged: true },
+      { type: 'sent-ack', requestId: 'other', flagged: false },
+    ]));
+    await settle(450);
+    expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+  });
+
   // compose-p3-9: in the desktop app the count still held it minutes later.
   it('keeps a send in its Undo time in a pop-out out of Scheduled', async () => {
     const noteUndoHold = vi.fn();
@@ -732,4 +780,20 @@ describe('a move a message window made', () => {
     expect(toasts[0].action).toBeUndefined();
     expect(undoHistory()).toHaveLength(0);
   });
+});
+
+it('cancels the same pop-out hold after the sending login reconnects', async () => {
+  const markEmailKeyword = vi.fn(async () => {});
+  useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
+  render(<PopoutHost />);
+  await settle();
+  popout.post({ type: 'sent', requestId: 'again', notice: {
+    accountId: 'alice', scheduled: true, releasesAt: new Date(Date.now() + 400).toISOString(),
+    heldSubmissionId: 'held', sourceEmailId: 'original', keyword: '$answered',
+  } } as never);
+  await settle();
+  client = { ...client };
+  popout.post({ type: 'mail-changed', accountId: 'alice', cancelledSubmissionId: 'held' } as never);
+  await settle(600);
+  expect(markEmailKeyword).not.toHaveBeenCalled();
 });

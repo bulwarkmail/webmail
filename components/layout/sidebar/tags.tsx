@@ -7,7 +7,7 @@ import {
   ChevronDown,
   Tag,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import {
   buildKeywordTree,
   type KeywordNode,

@@ -317,11 +317,3 @@ export async function revokeApproval(pluginId: string, bundleHash: string): Prom
 }
 
 export class ApprovalLimitError extends Error {}
-
-/** Forget the copy in memory (tests: a fresh process). */
-export function resetApprovalsCacheForTests(): void {
-  const g = approvalsGlobals();
-  g.cached = null;
-  g.stale = false;
-  g.loading = null;
-}

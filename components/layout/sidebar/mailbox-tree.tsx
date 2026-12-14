@@ -6,7 +6,7 @@ import {
   ChevronDown,
   User,
 } from "@/components/icons";
-import { MailboxNode } from "@/lib/utils";
+import { MailboxNode } from "@/lib/mailbox-tree";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
 } from "@/lib/keyword-nesting";

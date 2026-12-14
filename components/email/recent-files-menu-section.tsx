@@ -6,7 +6,8 @@ import { CONTEXT_MENU_ITEM_CLASS, menuLevelItems } from "@/components/ui/context
 import { attachmentIcon } from "@/components/email/attachment-chips";
 import { listRecentFiles, recentWhen, shortFolder } from "@/lib/desktop/recent-files";
 import type { DesktopRecentFile } from "@/lib/desktop/types";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 
 /** Only an icon the shell made: a PNG as a data: URL. */
 const ICON_URL = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;

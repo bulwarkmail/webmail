@@ -266,7 +266,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const { client: actionClient, accountId } = context ?? resolveEmailActionContext(email as Email, client);
         // The hooks name the account as message-row-actions' click does: only
         // when it is not the user's own, since ids repeat across accounts.
-        const hookAccountId = accountId && accountId !== actionClient.getAccountId?.() ? accountId : undefined;
+        const hookAccountId = accountId && accountId !== actionClient.getAccountId() ? accountId : undefined;
         const hookPayload = { emailIds: [emailId], starred: !isFlagged, ...(hookAccountId ? { accountId: hookAccountId } : {}) };
         if (emailHooks.onBeforeEmailStarToggle.size > 0
           && !(await emailHooks.onBeforeEmailStarToggle.intercept(hookPayload))) {
@@ -600,7 +600,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
       const writes = [...groups].flatMap(([actionClient, byAccount]) =>
         [...byAccount].map(async ([accountId, group]) => {
-          const hookAccountId = accountId && accountId !== actionClient.getAccountId?.() ? accountId : undefined;
+          const hookAccountId = accountId && accountId !== actionClient.getAccountId() ? accountId : undefined;
           const payload = { emailIds: group.map(e => e.id), starred, ...(hookAccountId ? { accountId: hookAccountId } : {}) };
           if (emailHooks.onBeforeEmailStarToggle.size > 0 && !(await emailHooks.onBeforeEmailStarToggle.intercept(payload))) return [];
           await actionClient.batchUpdateKeywords(payload.emailIds, { [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null }, accountId);

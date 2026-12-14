@@ -157,13 +157,6 @@
     "drafts_not_saved": "Unul sau mai multe mesaje deschise nu au putut fi salvate ca ciorne.",
     "seconds_left": "{seconds, plural, one {A mai rămas # secundă} few {Au mai rămas # secunde} other {Au mai rămas # de secunde}}"
   },
-  "totp_reauth": {
-    "title": "Sesiunea a expirat",
-    "description": "Codul de autentificare în doi pași s-a schimbat. Introduceți un cod nou din aplicația de autentificare pentru a continua.",
-    "oauth_hint": "Ca această solicitare să nu mai apară, cereți administratorului să activeze conectarea prin OAuth (OAuth-ul integrat în Stalwart sau un furnizor de identitate extern).",
-    "code_label": "Cod de autentificare",
-    "verify": "Verifică"
-  },
   "ux_p3_words": {
     "appearance_description": "Schimbați aspectul {appName}.",
     "text_size_app": "Scalează tot textul din aplicație. 100% este dimensiunea normală.",
@@ -1240,6 +1233,7 @@
     "drop_files": "Trageți fișierele pentru a le atașa",
     "show_less": "Afișați mai puțin",
     "send_failed": "Nu s-a putut trimite e-mailul",
+    "send_changed_while_sending": "Mesajul s-a schimbat în timp ce era trimis. Verificați-l și trimiteți-l din nou.",
     "send_timeout": "Serverul a încetat să răspundă. Verificați folderul Trimise înainte de a trimite din nou — mesajul poate să fi plecat deja.",
     "submission_quota": "Serverul păstrează prea multe înregistrări de mesaje trimise pentru acest cont. Bulwark le-a eliminat pe cele pe care a putut; dacă problema persistă, cereți administratorului să mărească limita de trimiteri de e-mail.",
     "submission_limit": "Serverul a refuzat să trimită mesajul deoarece s-a atins o limită: {reason}",

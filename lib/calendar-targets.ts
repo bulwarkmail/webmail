@@ -1,6 +1,6 @@
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { canCreateEventsIn } from '@/lib/calendar-editability';
 import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
 
@@ -139,11 +139,6 @@ export function preferredTarget(
     ?? mine[0]
     ?? targets.find((c) => c.isDefault)
     ?? targets[0];
-}
-
-/** The key `preferredTarget` remembers a pick under. */
-export function rememberKey(calendar: Pick<Calendar, 'localAccountId'>): string {
-  return calendarAccountKey(calendar);
 }
 
 /**

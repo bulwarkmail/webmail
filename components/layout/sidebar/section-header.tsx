@@ -7,7 +7,8 @@ import {
   Settings,
   Plus,
 } from "@/components/icons";
-import { cn, MailboxNode } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { MailboxNode } from "@/lib/mailbox-tree";
 import {
 } from "@/lib/keyword-nesting";
 import { IconButton } from "@/components/ui/icon-button";

@@ -2,11 +2,12 @@
  * Archived items in the Bulwark layer: Stalwart's store of deleted mail
  * (urn:stalwart:jmap), listed and restored.
  */
+import { sendBatch, call } from "./core/batch";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import type { ClientHost } from "./client-host";
-import { type JmapMethodCall } from "./core/protocol";
+import type { JmapResponse } from "./core/protocol";
 import { answerAt } from "./core/calls";
 
 export class ArchivedItemSteps {
@@ -33,7 +34,7 @@ export class ArchivedItemSteps {
     if (options.limit) args.limit = options.limit;
     if (options.calculateTotal) args.calculateTotal = true;
     const ask = async (filtered: boolean) => {
-      const response = await this.c.transport.request([["x:ArchivedItem/query", filtered ? { ...args, filter: { accountId: id } } : args, "q"]], ARCHIVED_ITEM_USING);
+      const response = await sendBatch(this.c.transport, [call("x:ArchivedItem/query", filtered ? { ...args, filter: { accountId: id } } : args, "q")], ARCHIVED_ITEM_USING);
       return answerAt(response) ?? [];
     };
     let [method, result] = await ask(!this.archiveFilterRefused.has(id));
@@ -51,15 +52,15 @@ export class ArchivedItemSteps {
       total: typeof total === "number" ? total : null,
     };
   }
-  private archiveIo(accountId: string): ArchiveIo {
+  #archiveIo(accountId: string): ArchiveIo {
     return {
       query: (position, limit) => this.queryArchivedItemIds(accountId, { position, limit, calculateTotal: true }),
       get: async (ids) => {
-        const calls: JmapMethodCall[] = batched(ids, this.c.api.getMaxObjectsInGet())
-          .map((batch, i): JmapMethodCall => ["x:ArchivedItem/get", { accountId, ids: batch }, `g${i}`]);
+        const calls = batched(ids, this.c.api.getMaxObjectsInGet())
+          .map((batch, i) => call("x:ArchivedItem/get", { accountId, ids: batch }, `g${i}`));
         const list: unknown[] = [];
         for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
-          const response = await this.c.transport.request(group, ARCHIVED_ITEM_USING);
+          const response = await sendBatch(this.c.transport, group, ARCHIVED_ITEM_USING);
           for (const [method, result] of response.methodResponses ?? []) {
             if (method !== "x:ArchivedItem/get") {
               const error = result as JmapErrorInfo | undefined;
@@ -76,20 +77,24 @@ export class ArchivedItemSteps {
   /** The account's deleted messages inside the days window, newest first, in pages (see listArchivedEmailsPaged). */
   async listArchivedEmails(accountId?: string, options: { days?: number; startPosition?: number } = {}): Promise<ArchiveListResult> {
     const id = accountId || this.c.accountId;
-    return listArchivedEmailsPaged(this.archiveIo(id), id, { days: options.days ?? 0, startPosition: options.startPosition });
+    return listArchivedEmailsPaged(this.#archiveIo(id), id, { days: options.days ?? 0, startPosition: options.startPosition });
   }
   /** Whether at least one deleted message of the account is inside the days window. */
   async hasArchivedEmail(accountId?: string, options: { days?: number } = {}): Promise<boolean> {
     const id = accountId || this.c.accountId;
-    return hasArchivedEmail(this.archiveIo(id), id, { days: options.days ?? 0 });
+    return hasArchivedEmail(this.#archiveIo(id), id, { days: options.days ?? 0 });
   }
   async restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]> {
     const id = accountId || this.c.accountId;
-    const calls = buildRestoreCalls(ids, id, this.c.api.getMaxObjectsInSet());
+    const calls = buildRestoreCalls(ids, id, this.c.api.getMaxObjectsInSet())
+      .map(([method, args, callId]) => {
+        if (method !== 'x:ArchivedItem/set') throw new Error('Unexpected restore method');
+        return call(method, args, callId);
+      });
     const results: RestoreResult[] = [];
     for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
       try {
-        const response = await this.c.transport.request(group, ARCHIVED_ITEM_USING);
+        const response: JmapResponse = await sendBatch(this.c.transport, group, ARCHIVED_ITEM_USING);
         results.push(...readRestoreResults(group, (response.methodResponses ?? [])));
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);

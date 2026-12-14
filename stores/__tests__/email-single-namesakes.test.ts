@@ -4,7 +4,7 @@ import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { emailKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * Deleting one row of the unified view while another account holds a message
@@ -31,7 +31,7 @@ const mailbox = (overrides: Partial<Mailbox>): Mailbox => ({
   ...overrides,
 } as Mailbox);
 
-const makeClient = () => ({
+const makeClient = () => makeClientDouble({
   moveEmail: vi.fn().mockResolvedValue(undefined),
   moveToTrash: vi.fn().mockResolvedValue(undefined),
   deleteEmail: vi.fn().mockResolvedValue(undefined),
@@ -41,7 +41,7 @@ const makeClient = () => ({
   batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
   markAsSpam: vi.fn().mockResolvedValue(undefined),
   undoSpam: vi.fn().mockResolvedValue(undefined),
-}) as unknown as IJMAPClient & Record<string, ReturnType<typeof vi.fn>>;
+});
 
 // The list is newest first: account A's namesake sits right above the row
 // that gets deleted.

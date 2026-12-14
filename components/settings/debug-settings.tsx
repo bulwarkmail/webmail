@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { DesktopDevToolsSettings } from './desktop-devtools-settings';
-import { useSettingsStore, ALL_DEBUG_CATEGORIES } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { ALL_DEBUG_CATEGORIES } from '@/stores/settings-state';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { usePolicyStore } from '@/stores/policy-store';
 

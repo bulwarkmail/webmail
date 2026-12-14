@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { iconForName, Puzzle } from '@/components/icons';
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { TOOLBAR_ACTIVE } from '@/components/ui/toolbar';
 import { SelectionPaneRow } from '@/components/ui/selection-pane';
 import {

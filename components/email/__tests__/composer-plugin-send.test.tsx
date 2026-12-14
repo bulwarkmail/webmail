@@ -144,6 +144,10 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: hoisted.toastError, success: () => {} },
 }));
 
+vi.mock('@/lib/plugin-hook-bus', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/plugin-hook-bus')>()),
+  pluginRunsTakeOver: () => true,
+}));
 vi.mock('@/lib/plugin-hooks', () => ({
   identityHooks: {
     onSignatureRender: { size: 0, transform: async (value: unknown) => value },
@@ -166,7 +170,6 @@ vi.mock('@/lib/plugin-hooks', () => ({
     onTransformOutgoingEmail: { transform: hoisted.transform },
   },
   // Every raw send in these tests comes from the plugin running the takeover.
-  pluginRunsTakeOver: () => true,
   contactHooks: {
     search: { call: async () => [] },
     onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
