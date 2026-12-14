@@ -43,7 +43,9 @@ export function useConversationExternalContent() {
   // message brings along, so no sender's trust covers it.
   const isAllowedUntrusted = (email: Email) => {
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || allowedIds.has(email.id);
+    // As in the reader: a load for this message counts only under "ask";
+    // "block" offers none, and trusting the sender doesn't cover this body.
+    return externalContentPolicy === 'allow' || (externalContentPolicy === 'ask' && allowedIds.has(email.id));
   };
 
   const trustSender = (email: Email) => {

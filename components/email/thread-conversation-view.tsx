@@ -866,6 +866,8 @@ export function ConversationEmailBody({
           </span>
           {!remoteBlockedByOrg && (
           <div className="flex items-center gap-2">
+            {/* Only under "ask", as in the reader: "block" means no load per message. */}
+            {externalContentPolicy === 'ask' && (
             <Button
               variant="ghost"
               size="sm"
@@ -876,6 +878,7 @@ export function ConversationEmailBody({
             >
               {t("email_viewer.load_external_content")}
             </Button>
+            )}
             {onTrustSender && !decodedBodyShown && (
               <Button
                 variant="ghost"

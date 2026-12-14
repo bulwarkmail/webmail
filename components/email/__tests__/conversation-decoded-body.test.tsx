@@ -4,7 +4,7 @@
 // attachment setting, the "No downloads" device policy, and remote content
 // that no sender's trust covers.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 const policy = vi.hoisted(() => ({ noDownloads: false, saved: [] as string[] }));
@@ -33,6 +33,7 @@ class NoopResizeObserver {
 vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { ConversationEmailBody } = await import('../thread-conversation-view');
+const { useConversationExternalContent } = await import('../use-conversation-external-content');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
@@ -125,5 +126,23 @@ describe('a conversation message forwarded as an attachment', () => {
     expect(await screen.findByTestId('external-content-notice')).toBeInTheDocument();
     expect(screen.getByText('email_viewer.load_external_content')).toBeInTheDocument();
     expect(screen.queryByText('email_viewer.trust_sender')).not.toBeInTheDocument();
+  });
+});
+
+describe('remote content set to Block', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ externalContentPolicy: 'block' } as never);
+  });
+
+  it('offers no Load, as the reader offers none', async () => {
+    render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} onTrustSender={() => {}} />);
+    expect(await screen.findByTestId('external-content-notice')).toBeInTheDocument();
+    expect(screen.queryByText('email_viewer.load_external_content')).not.toBeInTheDocument();
+  });
+
+  it('keeps an attached message blocked after a load or a trust for the message', () => {
+    const { result } = renderHook(() => useConversationExternalContent());
+    act(() => result.current.allow('e1'));
+    expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(false);
   });
 });
