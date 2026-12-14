@@ -26,7 +26,7 @@ import { usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
-import { writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
+import { writePluginPageHints, writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
@@ -265,6 +265,13 @@ export function NavigationRail({
     // navItems is rebuilt every render; its inputs are listed instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, supportsCalendar, calendarEnabled, tasksAppHidden, supportsContacts, contactsEnabled, supportsFiles, filesEnabled, sidebarAppsEnabled, !!onManageApps, isStalwartAdmin, showAccessibilityButton, quotaShown]);
+
+  // And how many plugin pages it lists: the skeleton draws as many entries
+  // where theirs arrive, so they don't push the rest down when they do.
+  const pluginPageCount = pluginPages.length;
+  useEffect(() => {
+    if (client) writePluginPageHints(pluginPageCount);
+  }, [client, pluginPageCount]);
 
   const getIsActive = (href: string, itemId: string) => {
     if (activeAppId) return false;

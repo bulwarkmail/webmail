@@ -19,6 +19,7 @@ import { registerPrintTheme, unregisterPrintTheme } from './print-themes';
 import { refreshRowBadges } from './row-badges';
 import { checkListFilters, setPluginListFilters } from './list-filters';
 import { checkPages, setPluginPageBadge, setPluginPages } from './pages';
+import { rememberPages } from './remembered-pages';
 import { dismissPluginToast, showPluginProgressToast, showPluginToast } from './host-api-toasts';
 import { awaitDialog, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
 import { frameAnchor, rectAnchor, triggerAnchor, type AnchorRect } from './dialog-anchor';
@@ -291,7 +292,15 @@ export const UI_METHODS: ApiMethods = {
   // plain-text letterhead, applied only to printouts and only when picked.
   'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, plugin.name, args[0]) },
   'ui.unregisterPrintTheme': { permission: null, run: (plugin, args) => { unregisterPrintTheme(plugin.id, args[0]); } },
-  'ui.setPages': { permission: 'ui:app-page', run: (plugin, args) => { setPluginPages(plugin.id, plugin.name, checkPages(args[0])); } },
+  'ui.setPages': {
+    permission: 'ui:app-page',
+    run: (plugin, args) => {
+      const pages = checkPages(args[0]);
+      setPluginPages(plugin.id, plugin.name, pages);
+      // Drawn from the first render at the next page load (remembered-pages.ts).
+      rememberPages(plugin, pages);
+    },
+  },
   // The count on one of the plugin's own pages.
   'ui.setPageBadge': { permission: 'ui:app-page', run: (plugin, args) => { setPluginPageBadge(plugin.id, args[0], args[1]); } },
   // Move the tab to one of the plugin's own pages (never anywhere else).
