@@ -17,7 +17,7 @@ import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, e
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { trackSignInTarget, signInTarget, slotTakenFrom, verifySignInTarget } from './session-ownership';
+import { trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -331,10 +331,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
       try {
         // The slot the login page parked before leaving for the provider,
-        // or the next free one.
+        // or the next free one. Another tab may have given the parked slot
+        // to an account of its own by the time the provider sends us back.
         const accountStore = useAccountStore.getState();
         const target = signInTarget(serverUrl, readSignInTarget());
-        const slot = target?.cookieSlot ?? readParkedCookieSlot(MAX_ACCOUNT_SLOTS) ?? accountStore.getNextCookieSlot();
+        const parkedSlot = readParkedCookieSlot(MAX_ACCOUNT_SLOTS);
+        const slot = target?.cookieSlot
+          ?? (parkedSlot !== null && !slotHolder(parkedSlot) ? parkedSlot : accountStore.getNextCookieSlot());
         refuseSlotPastLast(slot);
         // The login page parks "Remember me" when the box is offered. Lite
         // parks it with its own flow, whose tokens follow it.
