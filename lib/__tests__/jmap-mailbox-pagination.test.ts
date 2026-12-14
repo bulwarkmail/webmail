@@ -24,9 +24,13 @@ function serve(client: JMAPClient, mailboxes: Record<string, RawMailbox[]>, clam
   const requests: MethodCall[][] = [];
   vi.spyOn(client as unknown as RequestTarget, 'request').mockImplementation(async (calls) => {
     if (calls[0][0] === 'Mailbox/get') {
-      return { methodResponses: calls.map(([, args, tag]) => [
-        'Mailbox/get', { list: (mailboxes[args.accountId as string] ?? []).slice(0, client.getMaxObjectsInGet()), state: 'm' }, tag,
-      ]) };
+      // Stalwart refuses an unbounded get past maxObjectsInGet (RFC 8620 §5.1).
+      return { methodResponses: calls.map(([, args, tag]) => {
+        const list = mailboxes[args.accountId as string] ?? [];
+        return list.length > client.getMaxObjectsInGet()
+          ? ['error', { type: 'requestTooLarge' }, tag]
+          : ['Mailbox/get', { list, state: 'm' }, tag];
+      }) };
     }
     requests.push(calls);
     const accountId = calls[0][1].accountId as string;
@@ -75,7 +79,7 @@ describe('JMAP mailbox pagination', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(client as unknown as RequestTarget, 'request')
       .mockResolvedValueOnce({ methodResponses: [
-        ['Mailbox/get', { list: [{ id: 'child' }, { id: 'parent' }] }, '0'],
+        ['error', { type: 'requestTooLarge' }, '0'],
       ] })
       .mockResolvedValueOnce({ methodResponses: [
         ['Mailbox/query', { ids: ['child', 'parent'], queryState: 's', total: 3 }, 'query'],
@@ -135,14 +139,14 @@ describe('JMAP mailbox pagination', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(client as unknown as RequestTarget, 'request')
       .mockResolvedValueOnce({ methodResponses: [
-        ['Mailbox/get', { list: [{ id: 'a' }, { id: 'b' }] }, '0'],
+        ['error', { type: 'requestTooLarge' }, '0'],
         ['Mailbox/get', { state: 'shared-state', list: [{ id: 'inbox', name: 'Shared Inbox' }] }, '1'],
       ] })
       .mockRejectedValueOnce(new Error('page failed'));
     await expect(client.getAllMailboxesWithState()).rejects.toThrow('complete mailbox list');
   });
 
-  it('pages when an unbounded get is rejected as requestTooLarge (Stalwart 1.0)', async () => {
+  it('pages when an unbounded get is rejected as requestTooLarge', async () => {
     const client = createClient();
     const list = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
     serve(client, { primary: list });
@@ -172,7 +176,7 @@ describe('JMAP mailbox pagination', () => {
       ['Mailbox/get', { list: ids.map((id) => ({ id, name: id })), state: queryState }, 'get'],
     ] });
     const request = vi.spyOn(client as unknown as RequestTarget, 'request')
-      .mockResolvedValueOnce({ methodResponses: [['Mailbox/get', { list: [{ id: 'a' }, { id: 'b' }] }, '0']] })
+      .mockResolvedValueOnce({ methodResponses: [['error', { type: 'requestTooLarge' }, '0']] })
       .mockResolvedValueOnce(page(['a', 'b'], 's1', 3))
       .mockResolvedValueOnce(page(['c'], 's2'))
       .mockResolvedValueOnce(page(['a', 'b'], 's2', 3))
@@ -189,7 +193,7 @@ describe('JMAP mailbox pagination', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let n = 0;
     const request = vi.spyOn(client as unknown as RequestTarget, 'request').mockImplementation(async (calls) => {
-      if (calls[0][0] === 'Mailbox/get') return { methodResponses: [['Mailbox/get', { list: [{ id: 'a' }, { id: 'b' }] }, '0']] };
+      if (calls[0][0] === 'Mailbox/get') return { methodResponses: [['error', { type: 'requestTooLarge' }, '0']] };
       const position = calls[0][1].position as number;
       const ids = position === 0 ? ['a', 'b'] : ['c'];
       const state = `s${n++}`;
@@ -216,7 +220,8 @@ describe('JMAP mailbox pagination', () => {
       }
       const ids = args.ids as string[] | undefined;
       expect(args['#ids']).toBeUndefined();
-      const list = ids ? boxes.filter(box => ids.includes(box.id)) : boxes.slice(0, 2);
+      if (!ids) return { methodResponses: [['error', { type: 'requestTooLarge' }, tag]] };
+      const list = boxes.filter(box => ids.includes(box.id));
       return { methodResponses: [[name, { list, state: 'm', notFound: [] }, tag]] };
     });
     const result = shared ? await client.getAllMailboxes() : await client.getMailboxes();

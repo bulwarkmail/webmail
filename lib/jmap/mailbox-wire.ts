@@ -38,9 +38,8 @@ export function mailboxIdsReplacement(
   return { mailboxIds };
 }
 
-// A Mailbox/get without ids over maxObjectsInGet: Stalwart 0.16 cuts the list
-// at the limit without saying so, 1.0 answers requestTooLarge (RFC 8620 §5.1).
-export function mailboxListCapped(response: JmapResponse["methodResponses"][number] | undefined, maxObjects: number): boolean {
-  if (response?.[0] === "Mailbox/get") return Array.isArray(response[1].list) && response[1].list.length >= maxObjects;
+// A Mailbox/get without ids over maxObjectsInGet: Stalwart answers
+// requestTooLarge (RFC 8620 §5.1).
+export function mailboxListCapped(response: JmapResponse["methodResponses"][number] | undefined): boolean {
   return response?.[0] === "error" && response[1].type === "requestTooLarge";
 }

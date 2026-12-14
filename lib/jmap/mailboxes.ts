@@ -46,7 +46,7 @@ export class MailboxSteps {
         call("Mailbox/get", { accountId: acctId, properties: mail.MAILBOX_PROPERTIES }),
       ];
       let response: JmapResponse = await sendBatch(this.c.transport, calls, undefined, { skipOfflineRecord: true });
-      if (mailboxListCapped(answerAt(response), this.c.api.getMaxObjectsInGet())) {
+      if (mailboxListCapped(answerAt(response))) {
         response = await this.#fetchMailboxTree(acctId);
       }
       getOfflineHooks()?.record(this.c.api, calls, response);
@@ -120,7 +120,6 @@ export class MailboxSteps {
       // leaves room for the message list and push requests that run at login.
       const batches = batched(accountIds, itemsPerRequest(this.c.api.getMaxCallsInRequest(), 1));
       const perAccount: Mailbox[][] = accountIds.map(() => []);
-      const maxObjects = this.c.api.getMaxObjectsInGet();
 
       const fetchBatch = async (batch: string[], offset: number) => {
         try {
@@ -129,9 +128,9 @@ export class MailboxSteps {
 
           for (const [i, accountId] of batch.entries()) {
             let match = answerFor(response, String(i));
-            // Keep the packed fast path for small accounts. A full-sized result
-            // may be capped, so reload that account through query/get pages.
-            if (mailboxListCapped(match, maxObjects)) {
+            // Keep the packed fast path for small accounts. One too large for
+            // it is reloaded through query/get pages.
+            if (mailboxListCapped(match)) {
               try {
                 const complete = await this.#fetchMailboxTree(accountId);
                 match = answerAt(complete);
