@@ -5,6 +5,7 @@ import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * The unified scope is rebuilt on every connection while a browser restores
@@ -18,19 +19,19 @@ const inbox = (id: string, unread: number): Mailbox =>
 
 function fakeClient(name: string, unread = 1) {
   let release: (() => void) | null = null;
-  const client = {
-    name,
-    gate: null as Promise<void> | null,
+  let gate: Promise<void> | null = null;
+  return Object.assign(makeClientDouble({
     getMailboxes: vi.fn(async () => {
-      if (client.gate) await client.gate;
+      if (gate) await gate;
       return [inbox(`${name}-inbox`, unread)];
     }),
     getAllMailboxes: vi.fn(async () => [inbox(`${name}-inbox`, unread)]),
     getAccountId: () => `jmap-${name}`,
-    hold() { client.gate = new Promise<void>((r) => { release = r; }); },
-    release() { release?.(); client.gate = null; },
-  };
-  return client;
+  }), {
+    name,
+    hold() { gate = new Promise<void>((r) => { release = r; }); },
+    release() { release?.(); gate = null; },
+  });
 }
 
 function connect(clients: Record<string, ReturnType<typeof fakeClient>>) {
