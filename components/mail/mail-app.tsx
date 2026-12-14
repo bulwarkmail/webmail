@@ -66,7 +66,7 @@ const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailb
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
 import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
-import { severalLogins, soleLogin } from "@/lib/sole-login";
+import { severalLogins } from "@/lib/sole-login";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
@@ -74,7 +74,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, emailLinkSource, moveFoldersFor } from "@/stores/email/routing";
+import { resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { annotateScheduledEmails, annotateScheduledEmail } from "@/stores/email/scheduled";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
@@ -112,7 +112,6 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { usePromptDialog } from "@/hooks/use-prompt-dialog";
-import { useBrowserNavigation, type NavSnapshot } from "@/hooks/use-browser-navigation";
 import { debug } from "@/lib/debug";
 import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
@@ -194,22 +193,14 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { prefetchEmailContent, requestEmailContent } from "@/lib/email-prefetch";
 import { buildComposeTabTitle } from "@/lib/subject-prefix";
-import {
-  SCHEDULED_MAILBOX_ID,
-  appPath,
-  buildMailPath,
-  isFolderLinkOpen,
-  parseMailPath,
-  resolveFolderRef,
-  type MailDeepLink,
-} from "@/lib/deep-links";
+import { isFolderLinkOpen, parseMailPath, resolveFolderRef, type MailDeepLink } from "@/lib/deep-links";
 import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from "@/lib/deep-link-handoff";
-import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { initialLinkSearch, useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
 import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush";
 import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
 import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import { useMailHistory } from "@/components/mail/use-mail-history";
 
 export interface MailAppProps {
   /**
@@ -715,182 +706,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     );
   }, []);
 
-  // Browser back / forward integration. The restore handler reads the
-  // latest values from a ref so we don't have to recreate the callback on
-  // every render (and so the popstate listener is never stale).
-  const navRestoreStateRef = useRef({
-    client,
-    emails,
-    mailboxes,
-    selectedMailbox,
-    selectedEmailId: selectedEmail?.id ?? null,
-    selectedEmailKey: selectedEmail ? emailKeyFor(selectedEmail) : null,
-    conversationThreadId: null as string | null,
-  });
-  navRestoreStateRef.current.client = client;
-  navRestoreStateRef.current.emails = activeEmails;
-  navRestoreStateRef.current.mailboxes = mailboxes;
-  navRestoreStateRef.current.selectedMailbox = selectedMailbox;
-  navRestoreStateRef.current.selectedEmailId = selectedEmail?.id ?? null;
-  navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
-  navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
-
-  const handleNavRestore = useCallback(async (state: NavSnapshot) => {
-    const ctx = navRestoreStateRef.current;
-    let restoredEmails = ctx.emails;
-
-    // Restore sidebar overlay state.
-    setSidebarOpen(state.sidebarOpen);
-
-    // Restore composer visibility.
-    if (!state.composerOpen) {
-      setShowComposer(false);
-    }
-
-    // An entry's folder, message and conversation belong to the login it was
-    // taken in: through any other login the same ids are other things. One
-    // taken in another login than the one on screen (the login was switched
-    // since) brings back none of them, and one that names no login only
-    // where a single login can own it.
-    const shownLogin = useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
-    const entryIsShownLogins = state.login !== undefined
-      ? (state.login ?? null) === shownLogin
-      : !shownLogin || soleLogin() === shownLogin;
-    if (!entryIsShownLogins) return;
-
-    // Derive the mobile view from the saved snapshot. The view is a
-    // function of which content the user is looking at: an email, a
-    // thread, the composer, or the bare list.
-    const derivedView: "list" | "viewer" =
-      state.emailId || state.threadId || state.composerOpen ? "viewer" : "list";
-    setActiveView(derivedView);
-
-    // Restore mailbox selection. selectMailbox clears the current email,
-    // which is fine because we re-apply the saved email below.
-    if (state.mailboxId === SCHEDULED_MAILBOX_ID) {
-      if (!ctx.client?.hasDelayedSend()) {
-        setScheduledView(false);
-        selectEmail(null);
-        return;
-      }
-      setScheduledView(true);
-      selectMailbox(SCHEDULED_MAILBOX_ID);
-      selectEmail(null);
-      if (ctx.client) {
-        try {
-          await fetchScheduledEmails(ctx.client);
-          restoredEmails = useEmailStore.getState().scheduledEmails;
-        } catch (error) {
-          debug.error('Failed to fetch scheduled emails on history restore:', error);
-        }
-      }
-    } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
-      setScheduledView(false);
-      selectMailbox(state.mailboxId);
-      if (ctx.client) {
-        try {
-          await fetchEmails(ctx.client, state.mailboxId);
-        } catch (error) {
-          debug.error('Failed to fetch emails on history restore:', error);
-        }
-      }
-    }
-
-    // Restore conversation thread (mobile only). We can clear it directly,
-    // but reopening requires the thread group; if the user pressed forward
-    // to return to a thread, we silently skip - back navigation always works.
-    if ((state.threadId ?? null) !== ctx.conversationThreadId) {
-      if (state.threadId === null) closePhoneConversation();
-    }
-
-    // Restore email selection. By the row's key where the entry has one: in
-    // a list that mixes accounts the id alone can be another account's row.
-    const entryKey = state.emailKey ?? null;
-    const alreadyOpen = entryKey !== null ? entryKey === ctx.selectedEmailKey : state.emailId === ctx.selectedEmailId;
-    if (!alreadyOpen) {
-      if (state.emailId === null) {
-        selectEmail(null);
-      } else {
-        // Try the in-memory list first; the existing useEffect will fetch
-        // body content if it's missing.
-        const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
-        if (found) {
-          selectEmail(found);
-        } else if (ctx.client && (entryKey === null || entryKey === state.emailId)) {
-          // Email isn't in the current list (e.g. mailbox just changed).
-          // Fetch it directly, where the list is read: through the login
-          // browsed, in the account of the folder restored above. A row of
-          // a list that mixes accounts is not asked for by its id alone.
-          try {
-            const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
-            const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail) selectEmail(fullEmail);
-          } catch (error) {
-            debug.error('Failed to fetch email on history restore:', error);
-          }
-        }
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Permalink for a nav snapshot (#733), so the address bar always points at
-  // what the user is looking at. Suppressed inside the Pro shell: there the
-  // route is /pro and the tab strip owns the URL.
-  const proInterfaceActive = useProInterfaceActive();
-  // Fullscreen reading (#733): a `?view=fullscreen` message permalink - what a
-  // mail dragged out into a new browser tab opens as - shows the message
-  // alone, with the folder sidebar and list panes hidden. Cleared when the
-  // message is closed, which reveals the normal layout.
-  const [fullscreenReading, setFullscreenReading] = useState(false);
-
-  const buildMailUrl = useCallback((state: NavSnapshot) => {
-    if (isEmbedded || proInterfaceActive) return null;
-    const open = useEmailStore.getState().selectedEmail;
-    const shown = open && (open.id === state.emailId || (!!state.threadId && open.threadId === state.threadId)) ? open : null;
-    // The shared account of the open message, so a reload opens it again
-    // (#1351). A message of another login is left out: a reload must not
-    // switch the login, and through the active one its id names another
-    // message.
-    const source = shown ? emailLinkSource(shown) : null;
-    const activeLogin = useAuthStore.getState().activeAccountId;
-    // The login the message or conversation is read through: the open
-    // message's, else the login browsed.
-    const linkLogin = source?.loginId ?? useEmailStore.getState().viewingAccountId ?? activeLogin;
-    const otherLogin = !!linkLogin && linkLogin !== activeLogin;
-    // With several logins signed in the address says whose message it is, as
-    // a reload opens nothing from one that does not. A single login's
-    // address stays as short as it was.
-    const namesLogin = severalLogins() && !otherLogin && !!(state.emailId || state.threadId);
-    return appPath(
-      buildMailPath(
-        {
-          mailboxId: state.mailboxId,
-          emailId: otherLogin ? null : state.emailId,
-          threadId: otherLogin ? null : state.threadId,
-          loginId: namesLogin ? linkLogin : null,
-          ownerAccountId: source && !otherLogin ? source.ownerAccountId : null,
-          // Keep the marker while fullscreen is active, so reloading the dragged-out
-          // tab reopens the message fullscreen instead of in the normal layout.
-          fullscreen: fullscreenReading,
-        },
-        useEmailStore.getState().mailboxes,
-      ),
-    );
-  }, [isEmbedded, proInterfaceActive, fullscreenReading]);
-
-  useBrowserNavigation({
-    mailboxId: selectedMailbox,
-    emailId: mvShell && cursorOnly ? null : (selectedEmail?.id ?? null),
-    threadId: conversationThread?.threadId ?? null,
-    composerOpen: showComposer,
-    sidebarOpen,
-    // Whose folder and message the entry names (see handleNavRestore).
-    login: viewingAccountId ?? activeAccountId ?? null,
-    emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
-    onRestore: handleNavRestore,
-    enabled: isAuthenticated && mailboxes.length > 0,
-    buildUrl: buildMailUrl,
+  const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
+    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+    selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
+    setSidebarOpen, showComposer, sidebarOpen, viewingAccountId,
   });
 
   // What the list row of the open message stands for: with one row per
@@ -1457,7 +1277,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (fullscreenReading && !selectedEmail && !showComposer && !conversationThread) {
       setFullscreenReading(false);
     }
-  }, [fullscreenReading, selectedEmail, showComposer, conversationThread]);
+  }, [fullscreenReading, selectedEmail, showComposer, conversationThread, setFullscreenReading]);
 
   // Keep the `?view=fullscreen` marker in step with the toggle. The history
   // keeper only rewrites the URL when the nav snapshot (mailbox/message)
