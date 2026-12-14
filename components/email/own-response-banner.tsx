@@ -9,6 +9,11 @@ import { formatDateTime } from '@/lib/date-format';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { EmailBlobContext } from '@/stores/email/types';
 
+/** Whether `email` was replied to or forwarded: the banner has something to say. */
+export function hasOwnResponse(email: Pick<Email, 'keywords'>): boolean {
+  return !!email.keywords?.$answered || !!email.keywords?.$forwarded;
+}
+
 /** "You replied to this message on <date>." and the same for a forward, above a message with $answered or $forwarded (#2081). */
 export function OwnResponseBanner({ email, blobSource, className }: { email: Email; blobSource?: EmailBlobContext; className?: string }) {
   const t = useTranslations('email_viewer.own_response');

@@ -99,7 +99,7 @@ import { ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
 import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
-import { OwnResponseBanner } from "./own-response-banner";
+import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { useFirstRowLimit } from "@/hooks/use-first-row-limit";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -905,7 +905,7 @@ export function ConversationEmailBody({
           )}
         </div>
       )}
-      <OwnResponseBanner email={email} blobSource={source} className="border-b-0 bg-muted/50 px-4 sm:px-4" />
+      {hasOwnResponse(email) && <OwnResponseBanner email={email} blobSource={source} className="border-b-0 bg-muted/50 px-4 sm:px-4" />}
 
       {verificationCode && (
         <div className="flex" style={{ paddingInline: 'var(--density-card-p)', paddingTop: 'var(--density-card-p)' }}>

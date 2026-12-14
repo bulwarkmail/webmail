@@ -46,7 +46,7 @@ import { type MessageActionEntry, type MessageActionKey, type MessageActionOptio
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
-import { OwnResponseBanner } from "./own-response-banner";
+import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
@@ -1871,7 +1871,8 @@ export function EmailViewer({
         {/* Draft Banner: a scheduled message has its own. */}
         {isDraft && !isScheduled && <DraftBanner />}
 
-        <OwnResponseBanner email={email} blobSource={blobSource} />
+        {/* Mounted only for a message answered or forwarded: every other open costs nothing. */}
+        {hasOwnResponse(email) && <OwnResponseBanner email={email} blobSource={blobSource} />}
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||
