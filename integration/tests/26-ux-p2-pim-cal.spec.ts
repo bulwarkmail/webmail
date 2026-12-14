@@ -8,7 +8,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
  * Usability pass 2, calendar with two accounts: pim-p2-2 (no task list for
  * events), p2-3 (accounts named by address, choosers grouped), p2-4 (new
  * events in the account on screen), p2-13 (task editor's "List") and p2-16
- * (Copy to the other account). Against a VM 106 Stalwart, 1.0 and 0.16;
+ * (Copy to the other account). Against a VM 106 Stalwart;
  * every UI step is checked on the server.
  *
  * Accounts: dso-ux-pim (A, has the seeded task-only "To-do") and

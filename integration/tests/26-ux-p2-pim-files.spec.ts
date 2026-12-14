@@ -5,7 +5,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability pass 2 in Files (pim-5, pim-p2-6, pim-p2-7, pim-p2-18) against a VM 106
- * Stalwart, 1.0 and 0.16. Every step that writes is read back with FileNode/get.
+ * Stalwart. Every step that writes is read back with FileNode/get.
  *
  * - pim-p2-6: files dropped on the list go into the folder in view, files dropped on a
  *   folder's row into that folder, with no overlay and no question.

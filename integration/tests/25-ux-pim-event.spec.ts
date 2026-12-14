@@ -6,7 +6,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability fixes pim-2 (events keep their time zone) and pim-23 (the
- * invitation card), against a VM 106 Stalwart (1.0 and 0.16). Every UI step
+ * invitation card), against a VM 106 Stalwart. Every UI step
  * is checked on the server.
  *
  * Accounts: dso-ux-pim (password IT_DSO_PASSWORD), and ent-alice

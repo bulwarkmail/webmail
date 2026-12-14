@@ -4,7 +4,6 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 import {
   ORG,
   ORG_PASSWORD,
-  ORG_SERVER,
   adminContext,
   contextOptions,
   getPolicy,
@@ -18,15 +17,11 @@ import {
  * Shared templates (organisation feature 3), through the real UI on a VM 106
  * test server.
  *
- * On the v1.0.0 release (label 1.0.0, the only one with working metadata):
- * the admin builds a library on Organisation > Templates, for Everyone and
+ * The admin builds a library on Organisation > Templates, for Everyone and
  * for org-two.test; org-alice adds a team template in org-team, org-bob
  * picks it; org-alice's own template reaches a second browser; org-dave
  * sees the library of his domain; the admin locks team templates for the
  * group; the picker, the manager and the admin page work at phone width.
- *
- * On 0.16 and the 1.0 test build: no team section, personal templates stay
- * in the browser as before, and the app stays online.
  *
  * The admin's policy is put back, and every template entry these tests put
  * in the accounts' Inbox metadata is removed again.
@@ -34,7 +29,6 @@ import {
 
 test.describe.configure({ mode: 'serial', timeout: 240000 });
 
-const METADATA = ORG_SERVER === '1.0.0';
 const STAMP = Date.now().toString(36);
 const LIBRARY = `Org welcome ${STAMP}`;
 const SCOPE_TEMPLATE = `Two offer ${STAMP}`;
@@ -75,7 +69,6 @@ async function clearTemplateEntries(email: string, accountName = email): Promise
 }
 
 async function clearAll(): Promise<void> {
-  if (!METADATA) return;
   for (const email of [ORG.alice, ORG.bob, ORG.carol, ORG.dave]) await clearTemplateEntries(email);
   await clearTemplateEntries(ORG.alice, ORG.team);
 }
@@ -277,9 +270,7 @@ test('personal templates hidden by the admin: only organisation templates, no sa
   await admin.close();
 });
 
-test.describe('with metadata (v1.0.0)', () => {
-  test.skip(!METADATA, 'team templates and templates in the account need Stalwart v1.0.0');
-
+test.describe('templates in the account and the team', () => {
   test('org-alice adds a team template in org-team and org-bob uses it', async ({ browser }) => {
     const alice = await userPage(browser, ORG.alice);
     const manager = await openManager(alice);
@@ -420,50 +411,5 @@ test.describe('with metadata (v1.0.0)', () => {
     expect(adminOverflow).toBeLessThanOrEqual(0);
     await shot(page, 'templates-admin-page-phone');
     await admin.close();
-  });
-});
-
-test.describe('without metadata (0.16, 1.0 test build)', () => {
-  test.skip(METADATA, 'this server keeps templates in the account');
-
-  test('no team section, personal templates stay in the browser, and the app stays online', async ({ browser }) => {
-    // The 1.0 test build advertises metadata and drops the connection on
-    // it: count the metadata requests that went out and failed.
-    const metadataRequests: string[] = [];
-    const context = await browser.newContext(contextOptions());
-    context.on('requestfailed', (request) => {
-      if ((request.postData() ?? '').includes('"properties":["id","metadata"]')) metadataRequests.push(request.failure()?.errorText ?? 'failed');
-    });
-    const alice = await context.newPage();
-    await neutralizeDevOverlay(alice);
-    await alice.goto('/');
-    await alice.fill('#username', ORG.alice);
-    await alice.fill('#password', ORG_PASSWORD);
-    await alice.click('button[type="submit"]');
-    await accountSwitcher(alice).waitFor({ state: 'visible', timeout: 60000 });
-    const manager = await openManager(alice);
-    await expect(manager.getByTestId('template-source-tab-team')).toHaveCount(0);
-    await expect(manager.getByTestId('template-storage-note')).toHaveCount(0);
-    await createTemplate(manager, LOCAL, `Kept here ${STAMP}`);
-    const stored = await alice.evaluate(() => ({
-      browser: localStorage.getItem('template-storage') ?? '',
-      account: localStorage.getItem('account-templates') ?? '',
-    }));
-    expect(stored.browser).toContain(LOCAL);
-    expect(stored.account).not.toContain(LOCAL);
-    await shot(alice, 'templates-manager-no-metadata');
-    await alice.keyboard.press('Escape');
-
-    await alice.goto('/');
-    await startCompose(alice);
-    const picker = await openPicker(alice);
-    await expect(picker.getByTestId('template-source-team')).toHaveCount(0);
-    await expect(picker).toContainText(LOCAL);
-    // Long enough for the keep-alive ping after the metadata request failed.
-    await alice.waitForTimeout(35000);
-    await expectOnline(alice);
-    if (ORG_SERVER === '1.0') expect(metadataRequests.length).toBeGreaterThan(0);
-    else expect(metadataRequests).toEqual([]);
-    await alice.context().close();
   });
 });

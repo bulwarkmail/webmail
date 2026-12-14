@@ -10,7 +10,7 @@
  *   IT_JMAP_URL        the Stalwart server
  *   IT_ENT_PASSWORD    password of the ent-* accounts (vault "Stalwart test – ent-* throwaway accounts")
  *   IT_ADMIN_PASSWORD  the Bulwark server's admin password (vault "Bulwark dev rig – enterprise pack admin")
- *   IT_ENT_SERVER      label for screenshots and logs: 0.16 or 1.0
+ *   IT_ENT_SERVER      label for screenshots and logs, e.g. 1.0 or 1.2
  *   IT_ACCOUNT_USERS   ent-alice,ent-bob,ent-carol (the suite's global setup polls the first one)
  *
  * Setup goes through the admin API and JMAP, never through admin pages, so a

@@ -5,7 +5,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability fixes pim-11 (CSV import into a chosen address book) and pim-14
- * (merging duplicate contacts), against a VM 106 Stalwart (1.0 and 0.16).
+ * (merging duplicate contacts), against a VM 106 Stalwart.
  * Every UI step is checked on the server through JMAP.
  *
  * Account: dso-ux-pim (password IT_DSO_PASSWORD). The spec makes its own

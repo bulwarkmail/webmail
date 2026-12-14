@@ -6,7 +6,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability fixes pim-1, pim-8, pim-12 and pim-24 (cal), against a VM 106
- * Stalwart (1.0 and 0.16). Every UI step is checked on the server.
+ * Stalwart. Every UI step is checked on the server.
  *
  * Both Stalwarts keep tasks as CalendarEvent objects of @type "Task" in an
  * ordinary calendar, with no tasks capability of their own; the seeded

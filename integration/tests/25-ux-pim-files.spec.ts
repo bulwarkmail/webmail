@@ -6,8 +6,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability fixes in Files (pim-3, pim-10, pim-16, pim-26) against a VM 106
- * Stalwart, 1.0 and 0.16. FileNode differs between them (1.0: draft 18 with
- * nodeType and `@type`; 0.16: blobId == null marks a folder), so the server
+ * Stalwart (File Storage draft 18: `@type` says what a node is). The server
  * state is read back over JMAP after every step.
  *
  * - pim-10: uploading a name that exists asks Replace / Keep both / Skip.

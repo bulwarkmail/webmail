@@ -10,7 +10,7 @@ import { adminContext, contextOptions, getPolicy, putPolicy } from './helpers/or
  * test Stalwart with the throwaway tm-* accounts only (never the suite's
  * reset()). Start it with team-mailboxes-rig/scripts/run-spec.sh, which
  * checks the accounts first and sets:
- *   IT_WEBMAIL_URL, IT_JMAP_URL, IT_TM_SERVER (0.16 or 1.0)
+ *   IT_WEBMAIL_URL, IT_JMAP_URL, IT_TM_SERVER (a label, e.g. 1.0 or 1.2)
  *   IT_TM_PASSWORD     password of the tm-* accounts
  *   IT_ADMIN_PASSWORD  the Bulwark server's admin password
  *   IT_ACCOUNT_USERS   tm-alice,tm-bob,tm-carol (the global setup polls the first)
