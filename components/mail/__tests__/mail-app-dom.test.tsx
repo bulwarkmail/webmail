@@ -104,7 +104,9 @@ beforeEach(() => {
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,
     getAllConnectedClients: () => new Map([['login-a', client]]) as never,
   });
-  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', markAsReadDelay: -1, hideAccountSwitcher: true } as never);
+  // Every setting a state below changes starts from the plain layout.
+  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', interfaceLayout: 'default', markAsReadDelay: -1, hideAccountSwitcher: true } as never);
+  useUIStore.setState({ activeView: 'list', sidebarOpen: false } as never);
   const fetchEmails = vi.fn(async (_client: unknown, mailboxId?: string) => {
     const emails = mailboxId === 'trash' ? trash : inbox;
     useEmailStore.setState({ emails, isLoading: false, listRows: emails.map(row), listRowsEmails: emails } as never);
@@ -165,6 +167,10 @@ const states: Array<[string, () => void]> = [
     useUIStore.setState({ activeView: 'list', sidebarOpen: true } as never);
   }],
   ['ticked rows beside an open message', () => {
+    useEmailStore.setState({ selectedEmail: open, selectedEmailKeys: new Set(['a', 'b']) } as never);
+  }],
+  ['Mountain View, ticked rows beside an open message', () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
     useEmailStore.setState({ selectedEmail: open, selectedEmailKeys: new Set(['a', 'b']) } as never);
   }],
 ];
