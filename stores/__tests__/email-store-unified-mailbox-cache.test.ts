@@ -43,7 +43,8 @@ function connect(clients: Record<string, ReturnType<typeof fakeClient>>) {
     })) as never,
   });
   const map = new Map(Object.entries(clients).map(([id, c]) => [id, c as unknown as IJMAPClient]));
-  useAuthStore.setState({ getAllConnectedClients: () => map } as never);
+  // As the auth store: both read the same map of connected clients.
+  useAuthStore.setState({ getAllConnectedClients: () => map, getClientForAccount: (id: string) => map.get(id) } as never);
 }
 
 describe('unified scope folder lists', () => {
