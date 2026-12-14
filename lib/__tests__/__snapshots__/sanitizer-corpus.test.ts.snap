@@ -1796,8 +1796,8 @@ exports[`sanitizer corpus > input 52 1`] = `
   "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div>x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div>x</div>",
-  "stripExternalCssUrls": "<div style="background:url())">x</div>",
-  "stripExternalStyleSheetCss": "<div style="background:url())">x</div>",
+  "stripExternalCssUrls": "<div style="background:url(javascript:alert(1))">x</div>",
+  "stripExternalStyleSheetCss": "<div style="background:url(javascript:alert(1))">x</div>",
   "withoutAppOriginResources": "<div style="background:url(javascript:alert(1))">x</div>",
 }
 `;
@@ -1830,8 +1830,8 @@ exports[`sanitizer corpus > input 53 1`] = `
   "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
-  "stripExternalCssUrls": "<div style="background-image:url()">x</div>",
-  "stripExternalStyleSheetCss": "<div style="background-image:url()">x</div>",
+  "stripExternalCssUrls": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
+  "stripExternalStyleSheetCss": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
   "withoutAppOriginResources": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
 }
 `;
@@ -2136,8 +2136,8 @@ exports[`sanitizer corpus > input 62 1`] = `
   "sanitizePluginBodyHtml": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
-  "stripExternalCssUrls": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tr><td style="padding:4px;background:url()"><table style="width:100%"><tr><td style="color:red"><table><tr><td><img src="https://tracker.example/d.png"></td></tr></table></td></tr></table></td></tr></table>",
-  "stripExternalStyleSheetCss": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tr><td style="padding:4px;background:url()"><table style="width:100%"><tr><td style="color:red"><table><tr><td><img src="https://tracker.example/d.png"></td></tr></table></td></tr></table></td></tr></table>",
+  "stripExternalCssUrls": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tr><td style="color:red"><table><tr><td><img src="https://tracker.example/d.png"></td></tr></table></td></tr></table></td></tr></table>",
+  "stripExternalStyleSheetCss": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tr><td style="color:red"><table><tr><td><img src="https://tracker.example/d.png"></td></tr></table></td></tr></table></td></tr></table>",
   "withoutAppOriginResources": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
 }
 `;
@@ -3360,8 +3360,8 @@ exports[`sanitizer corpus > input 98 1`] = `
   "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url('h ttps://../../api/css')">x</div>",
-  "stripExternalCssUrls": "<div style="background:url()">x</div>",
-  "stripExternalStyleSheetCss": "<div style="background:url()">x</div>",
+  "stripExternalCssUrls": "<div style="background:url('h ttps://../../api/css')">x</div>",
+  "stripExternalStyleSheetCss": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "withoutAppOriginResources": "<div style="background:url()">x</div>",
 }
 `;
@@ -5162,8 +5162,8 @@ exports[`sanitizer corpus > input 151 1`] = `
   "sanitizePluginBodyHtml": "<table><tbody><tr><td style="background-color:#ffffff"><p style="color:#111">Headline</p></td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<table><tbody><tr><td style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p style="color:#111">Headline</p></td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<table><tbody><tr><td style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p style="color:#111">Headline</p></td></tr></tbody></table>",
-  "stripExternalCssUrls": "<table><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url()"><p id="p" style="color:#111">Headline</p></td></tr></table>",
-  "stripExternalStyleSheetCss": "<table><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url()"><p id="p" style="color:#111">Headline</p></td></tr></table>",
+  "stripExternalCssUrls": "<table><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p id="p" style="color:#111">Headline</p></td></tr></table>",
+  "stripExternalStyleSheetCss": "<table><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p id="p" style="color:#111">Headline</p></td></tr></table>",
   "withoutAppOriginResources": "<table><tbody><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p id="p" style="color:#111">Headline</p></td></tr></tbody></table>",
 }
 `;
@@ -10430,8 +10430,8 @@ exports[`sanitizer corpus > input 303 1`] = `
   "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
-  "stripExternalCssUrls": "<div style="background:url()">x</div>",
-  "stripExternalStyleSheetCss": "<div style="background:url()">x</div>",
+  "stripExternalCssUrls": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
+  "stripExternalStyleSheetCss": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
   "withoutAppOriginResources": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
 }
 `;
@@ -10597,12 +10597,12 @@ https://tracker.example/a.png">
   "stripExternalCssUrls": "
         <img src="&#10;&#10;https://tracker.example/a.png">
         <picture><source srcset="https://tracker.example/b.webp"><img src="https://tracker.example/c.png"></picture>
-        <div style="background:url()">bg</div>
+        <div style="background:url(\\68ttps://tracker.example/d.png)">bg</div>
       ",
   "stripExternalStyleSheetCss": "
         <img src="&#10;&#10;https://tracker.example/a.png">
         <picture><source srcset="https://tracker.example/b.webp"><img src="https://tracker.example/c.png"></picture>
-        <div style="background:url()">bg</div>
+        <div style="background:url(\\68ttps://tracker.example/d.png)">bg</div>
       ",
   "withoutAppOriginResources": "
         <img src="
@@ -12149,8 +12149,8 @@ exports[`sanitizer corpus > input 351 1`] = `
   "sanitizePluginBodyHtml": "<div></div>",
   "sanitizeSignatureHtml": "<div style="background:url(https://t.example/bg.png)"></div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(https://t.example/bg.png)"></div>",
-  "stripExternalCssUrls": "<div style="background:url()"></div>",
-  "stripExternalStyleSheetCss": "<div style="background:url()"></div>",
+  "stripExternalCssUrls": "<div style="background:url(https://t.example/bg.png)"></div>",
+  "stripExternalStyleSheetCss": "<div style="background:url(https://t.example/bg.png)"></div>",
   "withoutAppOriginResources": "<div style="background:url(https://t.example/bg.png)"></div>",
 }
 `;
@@ -12523,8 +12523,8 @@ exports[`sanitizer corpus > input 362 1`] = `
   "sanitizePluginBodyHtml": "<div>x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<div style="background:url(ftp://evil.test/bg.gif)">x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(ftp://evil.test/bg.gif)">x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
-  "stripExternalCssUrls": "<img src="ftp://evil.test/f.gif"><div style="background:url()">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>",
-  "stripExternalStyleSheetCss": "<img src="ftp://evil.test/f.gif"><div style="background:url()">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>",
+  "stripExternalCssUrls": "<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>",
+  "stripExternalStyleSheetCss": "<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>",
   "withoutAppOriginResources": "<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tbody><tr><td>y</td></tr></tbody></table>",
 }
 `;
@@ -15720,7 +15720,7 @@ exports[`sanitizer corpus > input 427 1`] = `
       <img id="b" srcset="https://t.example/b1.png 1x, //t.example/b2.png 2x">
       <picture><source id="c" srcset="https://t.example/c.webp"><img alt=""></picture>
       <table><tr><td id="d" background="https://t.example/d.png">x</td></tr></table>
-      <div id="e" style="background-image: url(); color: red">x</div>
+      <div id="e" style="background-image: url('https://t.example/e.png'); color: red">x</div>
       <video id="f" poster="https://t.example/f.jpg"></video>
     ",
   "stripExternalStyleSheetCss": "
@@ -15728,7 +15728,7 @@ exports[`sanitizer corpus > input 427 1`] = `
       <img id="b" srcset="https://t.example/b1.png 1x, //t.example/b2.png 2x">
       <picture><source id="c" srcset="https://t.example/c.webp"><img alt=""></picture>
       <table><tr><td id="d" background="https://t.example/d.png">x</td></tr></table>
-      <div id="e" style="background-image: url(); color: red">x</div>
+      <div id="e" style="background-image: url('https://t.example/e.png'); color: red">x</div>
       <video id="f" poster="https://t.example/f.jpg"></video>
     ",
   "withoutAppOriginResources": "
@@ -15843,11 +15843,11 @@ exports[`sanitizer corpus > input 429 1`] = `
     ",
   "stripExternalCssUrls": "
       <style>@import url(); .x { background: url() }</style>
-      <div id="e" style="background: url()">x</div>
+      <div id="e" style="background: url(https://t.example/esc.png)">x</div>
     ",
   "stripExternalStyleSheetCss": "
       <style>@import url(); .x { background: url() }</style>
-      <div id="e" style="background: url()">x</div>
+      <div id="e" style="background: url(https://t.example/esc.png)">x</div>
     ",
   "withoutAppOriginResources": "
       <style>@import url(https://t.example/sheet.css); .x { background: url(https://t.example/s.png) }</style>

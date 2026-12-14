@@ -382,3 +382,181 @@ export function dropStyleDeclarations(node: Element, drop: (declaration: Declara
   if (next.trim()) node.setAttribute('style', next);
   else node.removeAttribute('style');
 }
+
+/**
+ * Something in CSS that makes the browser load an address: a url() (an
+ * unquoted url token or the url() function with a string), or an @import.
+ * `start` and `end` give where it is written: the whole url(), or for an
+ * import the whole statement from `@` through its `;`.
+ */
+export interface CssReference {
+  kind: 'url' | 'import';
+  start: number;
+  end: number;
+  /** The quote the address was written in, or '' for an unquoted url(). */
+  quote: string;
+  /** The address as the browser reads it: escapes decoded, CSS white space around an unquoted one taken off. */
+  value: string;
+  /** An import names its sheet with a string or a url(). */
+  form?: 'string' | 'url';
+}
+
+/** Where a comment from `i` ends: after its `*` + `/`, or at the end of the text. */
+function skipComment(s: string, i: number): number {
+  const end = s.indexOf('*/', i + 2);
+  return end < 0 ? s.length : end + 2;
+}
+
+/** Where the function whose arguments start at `i` ends: after its closing bracket, or at the end of the text. */
+function skipFunctionRest(s: string, i: number): number {
+  const closers: number[] = [0x29];
+  let j = i;
+  while (j < s.length && closers.length > 0) {
+    const code = s.charCodeAt(j);
+    if (code === 0x2f && s.charCodeAt(j + 1) === 0x2a) j = skipComment(s, j);
+    else if (code === 0x22 || code === 0x27) j = consumeString(s, j)[1];
+    else if (validEscape(s, j)) j = consumeEscape(s, j)[1];
+    else {
+      if (code === 0x28) closers.push(0x29);
+      else if (code === 0x5b) closers.push(0x5d);
+      else if (code === 0x7b) closers.push(0x7d);
+      else if (code === closers[closers.length - 1]) closers.pop();
+      j++;
+    }
+  }
+  return j;
+}
+
+/**
+ * Every url() and @import in a style attribute or a sheet, read as CSS
+ * Syntax 3 tokenizes it, in one pass. A `url(` inside a comment or a string,
+ * or one that continues a name (`myurl(`, `#url(`, `1url(`), is no url().
+ * An import's statement ends at the next `;` outside brackets, strings and
+ * comments, at the end of the block it is in, or at the end of the text.
+ */
+export function cssReferences(css: string): CssReference[] {
+  const s = css;
+  const out: CssReference[] = [];
+  // Imports whose `;` hasn't come yet, with the bracket depth they stand at.
+  // A closing bracket settles the deeper ones, so the stack is ordered by
+  // depth and is settled from the top: each import is settled once.
+  const pending: Array<{ ref: CssReference; depth: number }> = [];
+  // The import written with url() that waits for its url() to be read.
+  let awaitingUrl: CssReference | null = null;
+  let depth = 0;
+  const settle = (end: number, atDepth: number) => {
+    while (pending.length > 0 && pending[pending.length - 1].depth >= atDepth) pending.pop()!.ref.end = end;
+  };
+
+  let i = 0;
+  while (i < s.length) {
+    const code = s.charCodeAt(i);
+    if (code === 0x2f && s.charCodeAt(i + 1) === 0x2a) {
+      i = skipComment(s, i);
+      continue;
+    }
+    if (code === 0x22 || code === 0x27) {
+      i = consumeString(s, i)[1];
+      continue;
+    }
+    if (startsNumber(s, i)) {
+      i = consumeNumber(s, i);
+      if (startsName(s, i)) i = consumeName(s, i)[1];
+      else if (s.charCodeAt(i) === 0x25) i++;
+      continue;
+    }
+    if (code === 0x23 && (isNameChar(s.charCodeAt(i + 1)) || validEscape(s, i + 1))) {
+      i = consumeName(s, i + 1)[1];
+      continue;
+    }
+    if (code === 0x2d && s.charCodeAt(i + 1) === 0x2d && s.charCodeAt(i + 2) === 0x3e) {
+      i += 3;
+      continue;
+    }
+    if (code === 0x40 && startsName(s, i + 1)) {
+      const at = i;
+      const [name, next] = consumeName(s, i + 1);
+      i = next;
+      if (name.toLowerCase() !== 'import') continue;
+      // The address: white space and comments may come first.
+      let j = next;
+      for (;;) {
+        if (j < s.length && isWhitespace(s.charCodeAt(j))) j++;
+        else if (s.charCodeAt(j) === 0x2f && s.charCodeAt(j + 1) === 0x2a) j = skipComment(s, j);
+        else break;
+      }
+      const q = s.charCodeAt(j);
+      if (q === 0x22 || q === 0x27) {
+        const [value, after] = consumeString(s, j);
+        const ref: CssReference = { kind: 'import', form: 'string', start: at, end: s.length, quote: s[j], value };
+        out.push(ref);
+        pending.push({ ref, depth });
+        i = after;
+      } else if (startsName(s, j)) {
+        const [fn, afterName] = consumeName(s, j);
+        if (fn.toLowerCase() === 'url' && s.charCodeAt(afterName) === 0x28) {
+          const ref: CssReference = { kind: 'import', form: 'url', start: at, end: s.length, quote: '', value: '' };
+          out.push(ref);
+          pending.push({ ref, depth });
+          awaitingUrl = ref;
+          // The url() itself is read on as any other.
+          i = j;
+        }
+      }
+      continue;
+    }
+    if (startsName(s, i)) {
+      const [name, next] = consumeName(s, i);
+      if (s.charCodeAt(next) !== 0x28) {
+        i = next;
+        continue;
+      }
+      if (name.toLowerCase() !== 'url') {
+        depth++;
+        i = next + 1;
+        continue;
+      }
+      let j = next + 1;
+      while (j < s.length && isWhitespace(s.charCodeAt(j))) j++;
+      const q = s.charCodeAt(j);
+      if (q === 0x22 || q === 0x27) {
+        let [value, after] = consumeString(s, j);
+        // A line break makes it a bad string, which loads nothing; what
+        // follows up to the quote or the bracket is still judged with it.
+        if (after < s.length && isNewline(s.charCodeAt(after))) {
+          let k = after;
+          while (k < s.length && s.charCodeAt(k) !== q && s.charCodeAt(k) !== 0x29) k++;
+          value += s.slice(after, k);
+        }
+        const end = skipFunctionRest(s, after);
+        out.push({ kind: 'url', start: i, end, quote: s[j], value });
+        if (awaitingUrl) {
+          awaitingUrl.value = value;
+          awaitingUrl = null;
+        }
+        i = end;
+      } else {
+        const [value, end] = consumeUrl(s, j);
+        out.push({ kind: 'url', start: i, end, quote: '', value });
+        if (awaitingUrl) {
+          awaitingUrl.value = value;
+          awaitingUrl = null;
+        }
+        i = end;
+      }
+      continue;
+    }
+    if (code === 0x28 || code === 0x5b || code === 0x7b) {
+      depth++;
+    } else if (code === 0x29 || code === 0x5d || code === 0x7d) {
+      // A block that ends ends the statements inside it.
+      settle(i, depth);
+      depth = Math.max(0, depth - 1);
+    } else if (code === 0x3b) {
+      settle(i + 1, depth);
+    }
+    i++;
+  }
+  settle(s.length, 0);
+  return out;
+}

@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { expectLinear } from './helpers/linear-time';
 import { browserUrlInput, parseSrcset } from '../browser-url';
 import { sanitizeEmailBodyForIframe } from '../email-sanitization';
+import { stripExternalStyleSheetCss, withoutAppOriginResources } from '../email-external-resources';
+import { cssReferences } from '../style-declarations';
 import { stripMessageIdBrackets } from '../email-threading';
 import { htmlToReadableText } from '../html-to-readable-text';
 import { stripPlainTextQuotes } from '../quote-collapse';
@@ -78,4 +80,44 @@ describe('escapes in a string that stops at a line break', () => {
       expectLinear(`escapes, blocked ${blocked}`, (n) => sanitizeEmailBodyForIframe(`<div style='${style(n)}'>x</div>`, blocked), 5_000);
     }
   }, 120_000);
+});
+
+describe('reading url() and @import in a style or a sheet', () => {
+  // Shapes that make a reader rescan: unclosed functions, strings and
+  // comments repeated, imports left open inside brackets, many `;`.
+  const SHAPES: Record<string, (n: number) => string> = {
+    openImportsThenSemicolons: (n) => `${'@import "a"('.repeat(n / 12)}${';'.repeat(n)}`,
+    openUrlImports: (n) => '@import url('.repeat(n / 12),
+    openQuotedUrls: (n) => 'url("'.repeat(n / 5),
+    spacesInUrl: (n) => `url(${' '.repeat(n)}x`,
+    commentOpeners: (n) => '/*'.repeat(n / 2),
+    quotes: (n) => '"\''.repeat(n / 2),
+    backslashes: (n) => '\\'.repeat(n),
+    brackets: (n) => `${'('.repeat(n / 2)}${')'.repeat(n / 2)}`,
+    commentInUrl: (n) => 'url(/*'.repeat(n / 6),
+    hashUrl: (n) => '#url(x/*'.repeat(n / 8),
+    importComments: (n) => '@import/**/'.repeat(n / 11),
+    badStrings: (n) => 'url("a\n'.repeat(n / 7),
+    openImageSets: (n) => 'image-set("a'.repeat(n / 12),
+  };
+  const READERS: Record<string, (css: string) => unknown> = {
+    cssReferences: (css) => cssReferences(css),
+    stripExternalStyleSheetCss: (css) => stripExternalStyleSheetCss(css),
+    blocked: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, true),
+    allowed: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, false),
+    proxied: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, false, 'https://mail.example/api/remote-content/'),
+    print: (css) => withoutAppOriginResources(`<style>${css}</style>`, 'https://mail.example'),
+  };
+
+  for (const [shape, make] of Object.entries(SHAPES)) {
+    it(`${shape} stays linear`, () => {
+      for (const [reader, read] of Object.entries(READERS)) {
+        // A pattern that backtracks exponentially fails already here.
+        const started = performance.now();
+        read(make(24));
+        expect(performance.now() - started, `${shape}, ${reader} at n = 24`).toBeLessThan(1000);
+        expectLinear(`${shape}, ${reader}`, (n) => read(make(n)), 2_000);
+      }
+    }, 120_000);
+  }
 });

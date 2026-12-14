@@ -1,6 +1,7 @@
 import { proxiedResourceUrl } from './remote-content-proxy';
 import { parseHtmlSafely } from './email-text';
 import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser } from './browser-url';
+import { cssReferences } from './style-declarations';
 
 /**
  * External resources in a message body: recognising them (in attributes, CSS
@@ -95,38 +96,27 @@ export function styleElementText(css: string): string {
   return css.replace(/</g, '\\3c ');
 }
 
-// A url() token also ends at the end of the declaration list: a style
-// attribute's last `url(https://t` needs no closing parenthesis. An escaped
-// bracket is part of the address.
-const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(\)|\\?$)/gi;
-
 /**
  * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
- * url(): `inner` is the address without the whitespace around it and
- * without its quotes when they pair up. The body is matched once and taken
- * apart in code: a pattern that also matched the whitespace and quotes took
- * time quadratic in a long unclosed url().
+ * url() as the browser tokenizes it (cssReferences): `full` is the url() as
+ * written, `quote` the quote of its string ('' when unquoted) and `inner`
+ * the address as the browser reads it. A `url(` inside a comment or a
+ * string, or one that continues a name, is none; a string is read to its
+ * real end, a bracket inside it included.
  */
 const CSS_URL_PATTERN = {
   [Symbol.replace](css: string, replacer: (full: string, quote: string, inner: string) => string): string {
-    return css.replace(CSS_URL_BODY, (full: string, body: string, closer: string) => {
-      const start = body.trimStart();
-      const quote = start[0];
-      if (quote === '"' || quote === "'") {
-        // The string as the browser reads it: to its closing quote. When a
-        // bracket inside the string cut the body short, the browser's address
-        // goes on with that bracket, so it is read with it: what is read is
-        // then the start of the address the browser loads, and never empty
-        // (`url(")/../api/x")` is the path `)/../api/x`).
-        const [, inner = '', closed = ''] = (quote === '"' ? /^"((?:\\[\s\S]|[^"\\])*)("?)/ : /^'((?:\\[\s\S]|[^'\\])*)('?)/).exec(start) ?? [];
-        return replacer(full, quote, cssEscapedText(inner) + (!closed && closer === ')' ? ')' : ''));
-      }
-      // Decoded before it is trimmed: the space that ends an escape is not
-      // white space around the address.
-      return replacer(full, '', cssEscapedText(body).trim());
-    });
+    let out = '';
+    let from = 0;
+    for (const ref of cssReferences(css)) {
+      if (ref.kind !== 'url') continue;
+      out += css.slice(from, ref.start) + replacer(css.slice(ref.start, ref.end), ref.quote, ref.value);
+      from = ref.end;
+    }
+    return from === 0 ? css : out + css.slice(from);
   },
 };
+
 const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
 // A string also ends at the end of the text: the browser reads one that is
 // never closed as a string all the same. An escaped quote is part of it;
