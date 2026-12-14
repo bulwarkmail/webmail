@@ -539,11 +539,16 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // server entry marked extraAccountOnly gets (#1687, lib/auth/extra-account.ts).
   loginGrantSecret: { envVar: 'LOGIN_GRANT_SECRET', fileEnvVar: 'LOGIN_GRANT_SECRET_FILE', fileKey: 'loginGrantSecretFile', type: 'string', defaultValue: '' },
   extensionDirectoryUrl: { envVar: 'EXTENSION_DIRECTORY_URL', type: 'url', defaultValue: 'https://extensions.bulwarkmail.org' },
-  // Root keys (base64 raw Ed25519, comma-separated) a self-hosted extension
-  // directory signs its keyring with. The official directory's are built in
-  // (lib/admin/directory-keys.ts); with none known, marketplace bundles are
-  // installed without a signature check.
+  // Root keys a self-hosted extension directory signs its keyring with,
+  // comma-separated: base64 raw Ed25519, or mldsa65-ed25519:<base64> for a
+  // post-quantum root, which holds the directory to post-quantum signatures.
+  // The official directory's are built in (lib/admin/directory-keys.ts); with
+  // none known, marketplace bundles are installed without a signature check.
   extensionDirectoryRootKeys: { envVar: 'EXTENSION_DIRECTORY_ROOT_KEYS', type: 'string', defaultValue: '' },
+  // "Require post-quantum signatures": whether a self-hosted directory with
+  // only Ed25519 root keys is refused. 'auto' is off before 2030-01-01 and on
+  // from then (lib/admin/directory-keys.ts requirePostQuantumSignatures).
+  extensionDirectoryRequirePostQuantum: { envVar: 'EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM', type: 'enum', defaultValue: 'auto', enumValues: ['auto', 'on', 'off'] },
   // 'beta' also offers pre-release versions from the marketplace.
   extensionDirectoryChannel: { envVar: 'EXTENSION_DIRECTORY_CHANNEL', type: 'enum', defaultValue: 'stable', enumValues: ['stable', 'beta'] },
   // Connector links (connector.bulwarkmail.org): docs and the extension

@@ -33,7 +33,8 @@ import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
 import { SenderNameLine } from "./sender-name-line";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
-import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent } from "./thread-conversation-view";
+import { ConversationEmailBody, type ConversationAttachmentHandler } from "./thread-conversation-view";
+import { useConversationExternalContent } from "./use-conversation-external-content";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
@@ -376,6 +377,7 @@ export function MvExpandedConversationCard({
         <ConversationEmailBody
           email={email}
           allowExternal={externalContent.isAllowed(email)}
+          allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
           onAllowExternal={() => externalContent.allow(email.id)}
           onTrustSender={externalContent.trustSender(email)}
           onDownloadAttachment={onDownloadAttachment}

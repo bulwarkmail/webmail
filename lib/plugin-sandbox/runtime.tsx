@@ -1412,6 +1412,13 @@ function buildCoreApi(manifest: PluginManifest) {
     // (identity:read); change one with identity:write.
     identities: {
       /**
+       * Reload the identities from the mail server, after the plugin added
+       * an address to the account, so the composer offers it right away.
+       * Resolves to the same list as api.user.getIdentities(). Needs
+       * identity:read; at most 10 calls a minute.
+       */
+      refresh: () => callApi('identities.refresh', [], NETWORK_API_TIMEOUT_MS),
+      /**
        * Change the name, reply-to addresses or signatures of one identity.
        * The address can't be changed. An HTML signature is sanitised like
        * one typed into Settings. Resolves to the identity as changed, or null

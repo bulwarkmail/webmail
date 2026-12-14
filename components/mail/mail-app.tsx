@@ -2,15 +2,12 @@
 
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, useId } from "react";
 import { useTranslations } from "next-intl";
-import { Sidebar } from "@/components/layout/sidebar";
 import { useAuthGate } from "@/hooks/use-auth-gate";
-import { EmailList } from "@/components/email/email-list";
-import { MvComposeInline, MvComposeWindow } from "@/components/email/mv-compose-window";
+import { MvComposeWindow } from "@/components/email/mv-compose-window";
 import { usePinnedPerSession } from "@/hooks/use-pinned-per-session";
 import { useConfig } from "@/hooks/use-config";
 import { productName } from "@/lib/product-name";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
-import dynamic from "next/dynamic";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
 import { toUnicodeEmail } from "@/lib/idn";
@@ -27,82 +24,35 @@ import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { useMailAttachments } from "@/components/mail/use-mail-attachments";
 import { useMailSearch } from "@/components/mail/use-mail-search";
 import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-search-controls";
-import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
-import { addEcho, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
+import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
 
-// Neither the viewer (5k+ lines, postal-mime/dompurify) nor the composer (the
-// entire TipTap/ProseMirror stack) is needed to paint the mail list, and both
-// only ever render after client-side auth resolves — keep them out of the
-// route's critical chunk. They are preloaded on idle once the list is up, so
-// the first open/compose click doesn't wait on a chunk fetch.
-const EmailViewer = dynamic(
-  () => import("@/components/email/email-viewer").then((m) => m.EmailViewer),
-  { ssr: false }
-);
-// The rail and the pane handles get new inline handlers on every render of
-// this page; these draw again only when something else they get changes.
-const StableNavigationRail = withStableHandlers(NavigationRail);
-const StableResizeHandle = withStableHandlers(ResizeHandle);
-const EmailComposer = dynamic(
-  () => import("@/components/email/email-composer").then((m) => m.EmailComposer),
-  { ssr: false }
-);
-// What only opens on request (a phone's conversation, an attachment preview,
-// the dialogs below) stays out of the first script too, and is warmed with
-// the viewer once the first rows are on screen.
-const ThreadConversationView = lazyComponent(
-  () => import("@/components/email/thread-conversation-view").then((m) => m.ThreadConversationView),
-  // The shape a linked conversation shows while it loads.
-  <div className="flex flex-col h-full bg-background" aria-busy="true">
-    <MailConversationSkeleton />
-  </div>,
-);
-const FilePreviewModal = lazyComponent(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal));
-const WopiEditor = lazyComponent(() => import("@/components/files/wopi-editor").then((m) => m.WopiEditor));
-const SidebarAppsModal = lazyComponent(() => import("@/components/layout/sidebar-apps-modal").then((m) => m.SidebarAppsModal));
-const ProtocolAccountPicker = lazyComponent(() => import("@/components/protocol/protocol-account-picker").then((m) => m.ProtocolAccountPicker));
-const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedule-send-dialog").then((m) => m.ScheduleSendDialog));
-const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailbox-share-dialog").then((m) => m.MailboxShareDialog));
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
-import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
-import { severalLogins, soleLogin } from "@/lib/sole-login";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID } from "@/lib/jmap/types";
+import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
-import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
-import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, emailLinkSource, moveFoldersFor } from "@/stores/email/routing";
-import { annotateScheduledEmails, annotateScheduledEmail } from "@/stores/email/scheduled";
+import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
-import { listRowSource, type DraftSource } from "@/lib/draft-source";
+import { type DraftSource } from "@/lib/draft-source";
 import { toast } from "@/stores/toast-store";
 import { fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
-import { discardWithUndo } from "@/lib/compose/draft-close-toast";
-import { findReplyDraft, threadDrafts } from "@/lib/reply-drafts";
-import { keywordRestorePoints, recordQuietUndo, undoKeywordAction, undoLabels } from "@/lib/email-action-toast";
-import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
-import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
-import { TeamMentionHost } from "@/components/team-mailboxes/team-mention-host";
-import { requestNoteFocus } from "@/components/team-mailboxes/use-team";
-import { CalendarEventNotificationToaster } from "@/components/layout/calendar-event-notification-toaster";
+import { undoLabels } from "@/lib/email-action-toast";
 import { useAuthStore } from '@/stores/auth-store';
 import { redirectToLogin, saveRedirectAfterLogin, canEnterLoginInPlace } from '@/stores/auth/login-redirect';
 import { useRouter } from '@/i18n/navigation';
 import { useSettingsStore } from "@/stores/settings-store";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
 import { isOfflineNow } from "@/lib/offline/state";
-import { StableEmailViewer } from "@/components/mail/stable-email-viewer";
 import { useContactStore } from "@/stores/contact-store";
 import { useIdentityStore } from "@/stores/identity-store";
-import { useUIStore, sidebarFolded, listPaneCssSize, SIDEBAR_MIN, SIDEBAR_MAX, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT } from "@/stores/ui-store";
-import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
+import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT } from "@/stores/ui-store";
+import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
-import { DrawerScrim } from "@/components/layout/edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
 import { usePaneId } from "@/hooks/use-pane-context";
 import { useDesktopPrefs } from "@/lib/desktop/preferences";
@@ -112,44 +62,26 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { usePromptDialog } from "@/hooks/use-prompt-dialog";
-import { useBrowserNavigation, type NavSnapshot } from "@/hooks/use-browser-navigation";
 import { debug } from "@/lib/debug";
 import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
 import { cn } from "@/lib/cn";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { conversationInList, emailKeyFor, groupEmailsByThread, threadKeyFor } from "@/lib/thread-utils";
+import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
-import {
-  ErrorBoundary,
-  SidebarErrorFallback,
-  EmailListErrorFallback,
-  EmailViewerErrorFallback,
-  ComposerErrorFallback,
-} from "@/components/error";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { MailFolderMenu, MailFolderMenuItems } from "@/components/email/mail-list-menus";
+import { MailFolderMenuItems } from "@/components/email/mail-list-menus";
 import { ContextMenuItem } from "@/components/ui/context-menu";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { DragDropProvider } from "@/contexts/drag-drop-context";
-import { isFilterEmpty, activeFilterCount } from "@/lib/jmap/search-utils";
-import { SearchBox } from "@/components/search/search-box";
-import { FilterPanelHost } from "@/components/search/filter-panel-host";
-import { SearchFilterPanel, SELECT_CLASS } from "@/components/search/search-filter-panel";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { FirstStartNoticeBar } from "@/components/ui/first-start-notice";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { FloatingComposeButton, floatingComposeShown } from "@/components/mail/floating-compose-button";
 import { AppMain } from "@/components/layout/app-landmarks";
-import { MvTopBar } from "@/components/layout/mv-top-bar";
-import { PluginActions } from "@/components/plugins/plugin-actions";
-import { MvSearchForm } from "@/components/search/mv-search-form";
 import { MvSidePanel } from "@/components/layout/mv-side-panel";
 import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
-import { MvListToolbar } from "@/components/email/mv-list-toolbar";
-import { InlineAppView } from "@/components/layout/inline-app-view";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
@@ -160,16 +92,11 @@ import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
-import { Filter, Mail, MailOpen, PenSquare, CheckSquare, Square, AlertTriangle, ArrowLeft, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
+import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
-import { MoveToDialog, MoveToDialogHost } from "@/components/email/move-to-dialog";
 import { moveMailboxIcon } from "@/components/email/move-target-list";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { SearchResultCount } from "@/components/email/search-result-count";
-import { ResizeHandle } from "@/components/layout/resize-handle";
-import { withStableHandlers } from "@/components/ui/with-stable-handlers";
-import { Button } from "@/components/ui/button";
-import { ToolbarButton, ToolbarSearchAction } from "@/components/ui/toolbar";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTitleBadgeCount } from "@/hooks/use-title-badge";
 import { mailTitleContext, mailboxTitleLine } from "@/lib/tab-title";
@@ -178,8 +105,6 @@ import { usePluginStore } from "@/stores/plugin-store";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { setNotificationReplyOpener } from "@/lib/pwa-notify/page-actions";
 import { setMailLinkOpener } from "@/lib/desktop/mail-links";
-import { requestTabReply } from "@/lib/pwa-notify/tab-reply";
-import { consumePendingReplyText } from "@/lib/pwa-notify/worker-state";
 import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from "@/lib/plugin-sandbox/host-api-compose";
 import { onOpenEmail, type OpenEmailHandler, type OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
@@ -187,29 +112,34 @@ import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
 import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
-import { emailHooks } from "@/lib/plugin-hooks";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { prefetchEmailContent, requestEmailContent } from "@/lib/email-prefetch";
 import { buildComposeTabTitle } from "@/lib/subject-prefix";
-import {
-  SCHEDULED_MAILBOX_ID,
-  appPath,
-  buildMailPath,
-  isFolderLinkOpen,
-  parseMailPath,
-  resolveFolderRef,
-  type MailDeepLink,
-} from "@/lib/deep-links";
-import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from "@/lib/deep-link-handoff";
-import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
+import { parseMailPath } from "@/lib/deep-links";
 import { initialLinkSearch, useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
 import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush";
 import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
 import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import { useMailHistory } from "@/components/mail/use-mail-history";
+import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
+import { MV_CONVERSATION_WAIT_MS, useReaderConversation } from "@/components/mail/use-reader-conversation";
+import { listEmailFor, stampOpenedEmail } from "@/components/mail/opened-email";
+import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
+import { useFullscreenAddress } from "@/components/mail/use-fullscreen-address";
+import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
+import { renderMailDialogs } from "@/components/mail/mail-dialogs";
+import { renderMailReader } from "@/components/mail/mail-reader";
+import { renderPhoneConversation } from "@/components/mail/mail-phone-conversation";
+import { renderContinueDraftBanner } from "@/components/mail/mail-continue-draft-banner";
+import { renderMailList } from "@/components/mail/mail-list";
+import { renderMailSearchBar } from "@/components/mail/mail-search-bar";
+import { StableResizeHandle, renderMailFolderColumn } from "@/components/mail/mail-folder-column";
+import { renderMailTopBars } from "@/components/mail/mail-top-bars";
+import { renderMailComposer } from "@/components/mail/mail-page-composer";
 
 export interface MailAppProps {
   /**
@@ -219,15 +149,6 @@ export interface MailAppProps {
   linkSegments?: string[];
 }
 
-
-/**
- * How long opening a Mountain View message waits for its conversation once the
- * message itself has loaded, before showing it with a placeholder. (#1223)
- */
-const MV_CONVERSATION_WAIT_MS = 800;
-
-/** Plugin buttons in the top bar are not about any one item. */
-const TOP_BAR_CONTEXT: Record<string, unknown> = {};
 
 /** No network, or this login's mail server can't be reached. */
 function offlineNow(client: { getServerUrl?: () => string }): boolean {
@@ -715,182 +636,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     );
   }, []);
 
-  // Browser back / forward integration. The restore handler reads the
-  // latest values from a ref so we don't have to recreate the callback on
-  // every render (and so the popstate listener is never stale).
-  const navRestoreStateRef = useRef({
-    client,
-    emails,
-    mailboxes,
-    selectedMailbox,
-    selectedEmailId: selectedEmail?.id ?? null,
-    selectedEmailKey: selectedEmail ? emailKeyFor(selectedEmail) : null,
-    conversationThreadId: null as string | null,
-  });
-  navRestoreStateRef.current.client = client;
-  navRestoreStateRef.current.emails = activeEmails;
-  navRestoreStateRef.current.mailboxes = mailboxes;
-  navRestoreStateRef.current.selectedMailbox = selectedMailbox;
-  navRestoreStateRef.current.selectedEmailId = selectedEmail?.id ?? null;
-  navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
-  navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
-
-  const handleNavRestore = useCallback(async (state: NavSnapshot) => {
-    const ctx = navRestoreStateRef.current;
-    let restoredEmails = ctx.emails;
-
-    // Restore sidebar overlay state.
-    setSidebarOpen(state.sidebarOpen);
-
-    // Restore composer visibility.
-    if (!state.composerOpen) {
-      setShowComposer(false);
-    }
-
-    // An entry's folder, message and conversation belong to the login it was
-    // taken in: through any other login the same ids are other things. One
-    // taken in another login than the one on screen (the login was switched
-    // since) brings back none of them, and one that names no login only
-    // where a single login can own it.
-    const shownLogin = useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
-    const entryIsShownLogins = state.login !== undefined
-      ? (state.login ?? null) === shownLogin
-      : !shownLogin || soleLogin() === shownLogin;
-    if (!entryIsShownLogins) return;
-
-    // Derive the mobile view from the saved snapshot. The view is a
-    // function of which content the user is looking at: an email, a
-    // thread, the composer, or the bare list.
-    const derivedView: "list" | "viewer" =
-      state.emailId || state.threadId || state.composerOpen ? "viewer" : "list";
-    setActiveView(derivedView);
-
-    // Restore mailbox selection. selectMailbox clears the current email,
-    // which is fine because we re-apply the saved email below.
-    if (state.mailboxId === SCHEDULED_MAILBOX_ID) {
-      if (!ctx.client?.hasDelayedSend()) {
-        setScheduledView(false);
-        selectEmail(null);
-        return;
-      }
-      setScheduledView(true);
-      selectMailbox(SCHEDULED_MAILBOX_ID);
-      selectEmail(null);
-      if (ctx.client) {
-        try {
-          await fetchScheduledEmails(ctx.client);
-          restoredEmails = useEmailStore.getState().scheduledEmails;
-        } catch (error) {
-          debug.error('Failed to fetch scheduled emails on history restore:', error);
-        }
-      }
-    } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
-      setScheduledView(false);
-      selectMailbox(state.mailboxId);
-      if (ctx.client) {
-        try {
-          await fetchEmails(ctx.client, state.mailboxId);
-        } catch (error) {
-          debug.error('Failed to fetch emails on history restore:', error);
-        }
-      }
-    }
-
-    // Restore conversation thread (mobile only). We can clear it directly,
-    // but reopening requires the thread group; if the user pressed forward
-    // to return to a thread, we silently skip - back navigation always works.
-    if ((state.threadId ?? null) !== ctx.conversationThreadId) {
-      if (state.threadId === null) closePhoneConversation();
-    }
-
-    // Restore email selection. By the row's key where the entry has one: in
-    // a list that mixes accounts the id alone can be another account's row.
-    const entryKey = state.emailKey ?? null;
-    const alreadyOpen = entryKey !== null ? entryKey === ctx.selectedEmailKey : state.emailId === ctx.selectedEmailId;
-    if (!alreadyOpen) {
-      if (state.emailId === null) {
-        selectEmail(null);
-      } else {
-        // Try the in-memory list first; the existing useEffect will fetch
-        // body content if it's missing.
-        const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
-        if (found) {
-          selectEmail(found);
-        } else if (ctx.client && (entryKey === null || entryKey === state.emailId)) {
-          // Email isn't in the current list (e.g. mailbox just changed).
-          // Fetch it directly, where the list is read: through the login
-          // browsed, in the account of the folder restored above. A row of
-          // a list that mixes accounts is not asked for by its id alone.
-          try {
-            const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
-            const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail) selectEmail(fullEmail);
-          } catch (error) {
-            debug.error('Failed to fetch email on history restore:', error);
-          }
-        }
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Permalink for a nav snapshot (#733), so the address bar always points at
-  // what the user is looking at. Suppressed inside the Pro shell: there the
-  // route is /pro and the tab strip owns the URL.
-  const proInterfaceActive = useProInterfaceActive();
-  // Fullscreen reading (#733): a `?view=fullscreen` message permalink - what a
-  // mail dragged out into a new browser tab opens as - shows the message
-  // alone, with the folder sidebar and list panes hidden. Cleared when the
-  // message is closed, which reveals the normal layout.
-  const [fullscreenReading, setFullscreenReading] = useState(false);
-
-  const buildMailUrl = useCallback((state: NavSnapshot) => {
-    if (isEmbedded || proInterfaceActive) return null;
-    const open = useEmailStore.getState().selectedEmail;
-    const shown = open && (open.id === state.emailId || (!!state.threadId && open.threadId === state.threadId)) ? open : null;
-    // The shared account of the open message, so a reload opens it again
-    // (#1351). A message of another login is left out: a reload must not
-    // switch the login, and through the active one its id names another
-    // message.
-    const source = shown ? emailLinkSource(shown) : null;
-    const activeLogin = useAuthStore.getState().activeAccountId;
-    // The login the message or conversation is read through: the open
-    // message's, else the login browsed.
-    const linkLogin = source?.loginId ?? useEmailStore.getState().viewingAccountId ?? activeLogin;
-    const otherLogin = !!linkLogin && linkLogin !== activeLogin;
-    // With several logins signed in the address says whose message it is, as
-    // a reload opens nothing from one that does not. A single login's
-    // address stays as short as it was.
-    const namesLogin = severalLogins() && !otherLogin && !!(state.emailId || state.threadId);
-    return appPath(
-      buildMailPath(
-        {
-          mailboxId: state.mailboxId,
-          emailId: otherLogin ? null : state.emailId,
-          threadId: otherLogin ? null : state.threadId,
-          loginId: namesLogin ? linkLogin : null,
-          ownerAccountId: source && !otherLogin ? source.ownerAccountId : null,
-          // Keep the marker while fullscreen is active, so reloading the dragged-out
-          // tab reopens the message fullscreen instead of in the normal layout.
-          fullscreen: fullscreenReading,
-        },
-        useEmailStore.getState().mailboxes,
-      ),
-    );
-  }, [isEmbedded, proInterfaceActive, fullscreenReading]);
-
-  useBrowserNavigation({
-    mailboxId: selectedMailbox,
-    emailId: mvShell && cursorOnly ? null : (selectedEmail?.id ?? null),
-    threadId: conversationThread?.threadId ?? null,
-    composerOpen: showComposer,
-    sidebarOpen,
-    // Whose folder and message the entry names (see handleNavRestore).
-    login: viewingAccountId ?? activeAccountId ?? null,
-    emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
-    onRestore: handleNavRestore,
-    enabled: isAuthenticated && mailboxes.length > 0,
-    buildUrl: buildMailUrl,
+  const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
+    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+    selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
+    setSidebarOpen, showComposer, sidebarOpen, viewingAccountId,
   });
 
   // What the list row of the open message stands for: with one row per
@@ -1214,328 +964,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
   });
 
-  // Deep links (#733). Applies `/mail/folder|message|thread/<id>` - and the
-  // legacy `?email=<id>` the push service worker used to emit - once the JMAP
-  // session and the mailbox list are up. Runs at most once per mount: after
-  // this, the URL is an output of the view (see buildMailUrl), not an input.
-  const deepLinkHandledRef = useRef(false);
-  const mailAppMountedRef = useRef(false);
-  useEffect(() => { mailAppMountedRef.current = true; return () => { mailAppMountedRef.current = false; }; }, []);
-  // Point the list at a folder that actually holds a linked message, so the
-  // pane behind it shows real context and "back" lands somewhere useful.
-  // Only a folder of the message's own JMAP account (`accountId`): folder ids
-  // repeat across accounts, and the open folder decides the account of what
-  // is done to the open message.
-  const showInOwningFolder = async (activeClient: Parameters<typeof fetchEmails>[0], email: Email, accountId: string) => {
-    const state = useEmailStore.getState();
-    const own = activeClient.getAccountId();
-    const holds = (id: string) => (mb: Mailbox) =>
-      (mb.accountId ? mb.accountId === accountId : !mb.isShared && accountId === own)
-      && (mb.id === id || mb.originalId === id);
-    const owning = Object.keys(email.mailboxIds ?? {}).find((id) => state.mailboxes.some(holds(id)));
-    const mailbox = owning ? state.mailboxes.find(holds(owning)) : undefined;
-    if (mailbox && mailbox.id !== state.selectedMailbox) {
-      await fetchEmails(activeClient, mailbox.id, { background: true });
-      // A background load that failed keeps the list it found: selecting the
-      // folder now would show the other folder's mail under its name.
-      if (useEmailStore.getState().error) return;
-      selectMailbox(mailbox.id);
-      selectEmail(email);
-    }
-  };
-  const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
-    // The folder list before an account switch, if one happened: until the
-    // new mailbox's folders arrive the store still holds these (or nothing).
-    let switchedFrom: Mailbox[] | null = null;
-    // A permalink can name the account it belongs to. Ids are only meaningful
-    // within their account, so switch first - but only to a login that is
-    // actually connected; we can't authenticate on someone's behalf. A push
-    // notification names the login by its cookie slot.
-    const linkAccountId = link.accountId ?? (link.slot !== undefined
-      ? useAccountStore.getState().accounts.find((a) => a.cookieSlot === link.slot)?.id ?? `slot:${link.slot}`
-      : undefined);
-    // An address names the login of its message or conversation, and the
-    // account it is in. One that names no login (written before addresses
-    // did, copied from a single login's standard layout, or by hand) opens
-    // nothing while several logins are signed in, in the Pro shell and in the
-    // standard layout: through the active login its id can name another
-    // message or conversation. With a single login it opens, as that login's.
-    if (opts?.fromAddress && (link.kind === 'message' || link.kind === 'thread') && !linkAccountId
-      && severalLogins()) {
-      toast.error(t('account_routing.link_names_no_account'));
-      return;
-    }
-    const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
-    if (switchesAccount) {
-      const startedOn = useAuthStore.getState().activeAccountId;
-      const startedIn = useEmailStore.getState().selectedMailbox;
-      const startedWith = useEmailStore.getState().selectedEmail?.id ?? null;
-      // The login may still be reconnecting - a tapped notification reopens
-      // the app and the logins come back one at a time - so wait for it
-      // rather than calling a late mailbox unavailable.
-      if (!(await waitForConnectedAccount(linkAccountId))) {
-        toast.error(t('deep_link.account_unavailable'));
-        return;
-      }
-      // The user moved on while the login reconnected: don't pull them away.
-      if (!mailAppMountedRef.current
-        || useAuthStore.getState().activeAccountId !== startedOn
-        || useEmailStore.getState().selectedMailbox !== startedIn
-        || (useEmailStore.getState().selectedEmail?.id ?? null) !== startedWith) return;
-      switchedFrom = useEmailStore.getState().mailboxes;
-      await switchAccount(linkAccountId);
-      // Overtaken or failed: the folders on screen are not the link's account's.
-      if (useAuthStore.getState().activeAccountId !== linkAccountId) return;
-    }
+  const { deepLinkHandledRef, applyMailDeepLinkRef } = useMailDeepLinks({
+    conversationOpenSeqRef, cursorOnly, fetchEmailContent, fetchEmails, isEmbedded, isMobile,
+    mvConversationSettledRef, readerConversationView, selectEmail, selectMailbox, setActiveView,
+    setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
+    showPhoneConversation, switchAccount, t,
+    later: {
+      handleMailboxSelect: (...args) => handleMailboxSelect(...args),
+      loadMvConversation: (...args) => loadMvConversation(...args),
+      withLoadedBodies: (...args) => withLoadedBodies(...args),
+    },
+  });
 
-    const activeClient = useAuthStore.getState().client;
-    if (!activeClient) return;
+  useFullscreenAddress({
+    conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail, setFullscreenReading,
+    showComposer,
+  });
 
-    if (link.kind === 'folder') {
-      const mailboxes = switchedFrom
-        ? await freshMailboxes(switchedFrom)
-        : useEmailStore.getState().mailboxes;
-      const state = useEmailStore.getState();
-      const mailboxId = resolveFolderRef(
-        link.ref,
-        mailboxes,
-        link.ownerAccountId === activeClient.getAccountId() ? undefined : link.ownerAccountId,
-      );
-      if (!mailboxId) {
-        toast.error(t('deep_link.folder_not_found'));
-        return;
-      }
-      // Reloading the page lands here with the folder the boot fetch has just
-      // loaded; selecting it again re-fetched it under the loading overlay,
-      // so the list flashed right after it appeared.
-      if (opts?.onLoad && !switchesAccount && isFolderLinkOpen(mailboxId, {
-        selectedMailbox: state.selectedMailbox,
-        isUnifiedView: state.isUnifiedView,
-        isScheduledView: state.isScheduledView,
-        selectedKeyword: state.selectedKeyword,
-        hasSearch: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
-      })) {
-        return;
-      }
-      await handleMailboxSelect(mailboxId);
-      return;
-    }
-
-    if (link.kind === 'message') {
-      // In the Pro shell a message permalink opens as its own fullscreen
-      // email tab - the tab body fetches the message and retitles itself.
-      if (isEmbedded) {
-        // Through the active login, from the account the link names (#1351),
-        // else the login's own: the tab names the login, or it reads the id
-        // through the mail list, which may hold another account's message
-        // with that id.
-        const loginId = useAuthStore.getState().activeAccountId ?? undefined;
-        // A notification's Reply: the tab opens its composer once it has the message.
-        if (link.reply) requestTabReply(link.id, opts?.replyText ?? await consumePendingReplyText(link.id));
-        // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(link.id, link.note);
-        useProTabStore.getState().openEmailTab({
-          accountId: link.ownerAccountId ?? '',
-          ...(loginId ? { clientAccountId: loginId } : {}),
-          emailId: link.id,
-          mailboxId: null,
-          title: t('common.loading'),
-        });
-        return;
-      }
-      setLoadingEmail(true);
-      try {
-        // With the conversation in the reader, the message waits for it, as on
-        // a click: shown alone first, it would move down once it came.
-        const withConversation = readerConversationView && !cursorOnly;
-        // A link without an owner is to the login's own account: the store
-        // is told so, or a listed row with the id from another account is
-        // taken for it.
-        const owner = link.ownerAccountId ?? activeClient.getAccountId();
-        const email = withConversation
-          ? await fetchEmailContent(activeClient, link.id, owner, { select: false })
-          : await fetchEmailContent(activeClient, link.id, owner);
-        if (!email) {
-          toast.error(t('deep_link.message_not_found'));
-          return;
-        }
-        if (withConversation) {
-          // The conversation of the link's account, not of the folder on screen.
-          const source: EmailBlobContext = {
-            client: activeClient, clientAccountId: useAuthStore.getState().activeAccountId ?? undefined,
-            accountId: owner === activeClient.getAccountId() ? undefined : owner,
-          };
-          const conversation = await Promise.race([
-            loadMvConversation(email, activeClient, source),
-            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
-          ]);
-          if (conversation !== undefined) {
-            setMvConversationResult((prev) => conversation ? { emails: withLoadedBodies(conversation, email.threadId)(prev), source, threadId: email.threadId } : null);
-            mvConversationSettledRef.current = {
-              emailId: email.id, threadId: email.threadId, client: source.client, accountId: source.accountId,
-            };
-          }
-          useEmailStore.setState({ selectedEmail: email });
-        }
-        await showInOwningFolder(activeClient, email, owner);
-        // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(email.id, link.note);
-        if (link.fullscreen && !isMobile) {
-          // The owning-folder branch above may have skipped selecting (the
-          // folder was already current) - fullscreen needs the message open.
-          selectEmail(email);
-          setFullscreenReading(true);
-        }
-        if (isMobile) setActiveView('viewer');
-        if (link.reply) {
-          // A notification's Reply. The branch above may have skipped
-          // selecting, and the reply has to wait for the message to be open.
-          selectEmail(email);
-          setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
-        }
-      } finally {
-        setLoadingEmail(false);
-      }
-      return;
-    }
-
-    // Conversation. One fetch serves both layouts: mobile opens the dedicated
-    // conversation view, desktop opens the newest message of the thread (which
-    // is what clicking a thread in the list does there).
-    const openSeq = ++conversationOpenSeqRef.current;
-    const source: EmailBlobContext = {
-      client: activeClient, clientAccountId: useAuthStore.getState().activeAccountId ?? undefined,
-      accountId: link.ownerAccountId,
-    };
-    setLoadingEmail(true);
-    try {
-      const threadEmails = await activeClient.getThreadEmails(link.id, link.ownerAccountId);
-      if (openSeq !== conversationOpenSeqRef.current) return;
-      const [group] = groupEmailsByThread(threadEmails);
-      if (!group) {
-        toast.error(t('deep_link.thread_not_found'));
-        return;
-      }
-      if (isMobile) {
-        showPhoneConversation(group, threadEmails, source);
-      } else {
-        // The own account when the link names none (as for a message).
-        const owner = link.ownerAccountId ?? activeClient.getAccountId();
-        const email = await fetchEmailContent(activeClient, group.latestEmail.id, owner);
-        // The conversation needs a folder of its account open: the open
-        // message is acted on in the account of the folder on screen.
-        if (email) await showInOwningFolder(activeClient, email, owner);
-      }
-    } finally {
-      setLoadingEmail(false);
-    }
-  };
-
-  // Held in a ref rather than memoised: the handlers it calls (notably
-  // handleMailboxSelect) are rebuilt every render and close over the client and
-  // mailbox list, so a memoised copy would still be holding the empty
-  // first-render ones by the time the session is up and the link is applied.
-  const applyMailDeepLinkRef = useRef(applyMailDeepLink);
-  applyMailDeepLinkRef.current = applyMailDeepLink;
-
-  // Pro shell only: this MailApp stays mounted for the whole session, so the
-  // mount-time consume below never sees a link that arrives later (an in-app
-  // navigation ProInterfaceRedirect intercepts). Subscribe for live delivery.
-  // Embedded-only: during a cold-load redirect the standard instance renders
-  // briefly and must not steal the link parked for the Pro one.
-  useEffect(() => {
-    if (!isEmbedded) return;
-    return subscribePendingDeepLink('mail', (segments, search) => {
-      const link = parseMailPath(segments, new URLSearchParams(search ?? window.location.search));
-      if (link) void applyMailDeepLinkRef.current(link, { fromAddress: true });
-    });
-  }, [isEmbedded]);
-
-  // Leaving fullscreen reading: once nothing is open in the viewer any more
-  // (message closed, composer closed), fall back to the normal layout.
-  useEffect(() => {
-    if (fullscreenReading && !selectedEmail && !showComposer && !conversationThread) {
-      setFullscreenReading(false);
-    }
-  }, [fullscreenReading, selectedEmail, showComposer, conversationThread]);
-
-  // Keep the `?view=fullscreen` marker in step with the toggle. The history
-  // keeper only rewrites the URL when the nav snapshot (mailbox/message)
-  // changes, so toggling fullscreen on an open message would otherwise leave
-  // the address bar - and any reload of it - on the normal view.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (isEmbedded || proInterfaceActive) return;
-    const { pathname, search } = window.location;
-    const params = new URLSearchParams(search);
-    const has = params.get("view") === "fullscreen";
-    const want = fullscreenReading && /\/mail\/message\//.test(pathname);
-    if (want === has) return;
-    if (want) params.set("view", "fullscreen");
-    else params.delete("view");
-    const qs = params.toString();
-    window.history.replaceState(window.history.state, "", `${pathname}${qs ? `?${qs}` : ""}`);
-  }, [fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail]);
-
-  // The URL keeper below (useBrowserNavigation) rewrites the address bar as
-  // soon as the view initializes - long before the deep-link effect gets to
-  // run (it waits for the session and mailbox list) - which strips one-shot
-  // entry params like `?view=fullscreen`. Capture the query the page was
-  // actually opened with on first client render.
-  const initialSearchRef = useRef<string | null>(null);
-  if (initialSearchRef.current === null && typeof window !== "undefined") {
-    initialSearchRef.current = initialLinkSearch('mail');
-  }
-
-  useEffect(() => {
-    if (deepLinkHandledRef.current) return;
-    // The standard page that renders while the Pro shell takes over leaves
-    // the address to the shell's own mail surface, which gets it through the
-    // handoff: opened here it would be read through the active login, opened
-    // in the reader and marked read before the shell decides about it.
-    if (proTakingOver) return;
-    if (!isAuthenticated || !client) return;
-    if (mailboxes.length === 0) {
-      // The account has no folders to open the link in: stop holding the reader open for it.
-      if (initialMailLoadDone) setDeepLinkPane(null);
-      return;
-    }
-    if (!initialMailLoadDone) return;
-
-    // Inside the Pro shell the route is /pro, so the link arrives through the
-    // handoff the redirect parked it in rather than as route params. Its query
-    // comes with it: the address bar may have none left by the first render.
-    const parked = linkSegments ? null : consumePendingDeepLinkEntry('mail');
-    if (parked?.search) initialSearchRef.current = parked.search;
-    const params = new URLSearchParams(initialSearchRef.current ?? window.location.search);
-    const segments = linkSegments ?? parked?.segments ?? [];
-    const link = parseMailPath(segments, params);
-    const openLatestUnread = params.get('openLatestUnread') === '1';
-
-    if (!link && !openLatestUnread) {
-      deepLinkHandledRef.current = true;
-      setDeepLinkPane(null);
-      return;
-    }
-
-    // The generic "New mail" toast (the preview API failed, so the worker
-    // couldn't name a message) needs the inbox loaded before it can pick the
-    // newest unread. Bail and let the effect re-run once `emails` arrives.
-    if (!link && openLatestUnread && emails.length === 0) return;
-
-    deepLinkHandledRef.current = true;
-
-    if (link) {
-      void applyMailDeepLinkRef.current(link, { onLoad: true, fromAddress: true }).finally(() => setDeepLinkPane(null));
-      return;
-    }
-
-    // emails are sorted receivedAt-desc, so the first unread is the newest.
-    const newestUnread = emails.find(e => !e.keywords?.$seen);
-    if (newestUnread) {
-      selectEmail(newestUnread);
-    }
-  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver]);
+  useMailLinkOnLoad({
+    applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated,
+    linkSegments, mailboxes, proTakingOver, selectEmail, setDeepLinkPane,
+  });
 
   // The cursor only exists in Mountain View's desktop list. Narrower, the row it
   // is on would open in the reading pane as if it had been picked.
@@ -1916,7 +1365,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef]);
+  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // The desktop app's tray, jump list and toasts, like any other permalink. A live
   // composer's text goes through its own "Save or discard?" first.
@@ -1927,7 +1376,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (link.kind === 'message' && link.reply && composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef]);
+  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // A plugin opening a message (api.ui.openEmail), as a click on a search
   // result entry naming one does: handleEmailSelect, set once it is defined.
@@ -2007,249 +1456,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
   });
 
-  // Mountain View reads a message inside its conversation, as Gmail does: load
-  // the rest of the thread (list properties only) whenever another opens.
-  const mvConversationThreadId = readerConversationView && !cursorOnly ? (selectedEmail?.threadId ?? null) : null;
-  const mvConversationRef = readerConversationView && !cursorOnly ? selectedEmail : null;
-  const mvConversationRoute = (ref: Email, fallback: NonNullable<typeof client>) => {
-    const source = resolveEmailBlobContext(ref, fallback);
-    return { threadClient: source.client, accountId: source.accountId };
-  };
-  const mvBlobSource = resolveEmailBlobContext(mvConversationRef, client);
-  // Do not render the previous owner's cards while the replacement loads.
-  const mvConversation = mvConversationResult?.source.client === mvBlobSource.client
-    && mvConversationResult?.source.accountId === mvBlobSource.accountId
-    && mvConversationResult?.threadId === mvConversationThreadId
-    ? mvConversationResult.emails : null;
-  // Fetches the conversation around `ref`, oldest first. Opening a message
-  // starts this next to the message fetch, and the effect below picks up that
-  // same request rather than sending a second one.
-  // `source`: where `ref` is, when the caller knows it better than the view
-  // on screen (a link names its account).
-  const loadMvConversation = (ref: Email, fallback: NonNullable<typeof client>, source?: EmailBlobContext): Promise<Email[] | null> => {
-    const { threadClient, accountId } = source ? { threadClient: source.client, accountId: source.accountId } : mvConversationRoute(ref, fallback);
-    if (!threadClient) return Promise.resolve(null);
-    const pending = mvConversationLoadRef.current;
-    // Bare ids overlap across shared owners and across connected clients.
-    if (pending?.client === threadClient && pending.accountId === accountId
-      && pending.threadId === ref.threadId && pending.emailId === ref.id
-      && Date.now() - pending.startedAt < 10_000) return pending.promise;
-    const promise = (async () => {
-      const thread = await threadClient.getThread(ref.threadId, accountId);
-      const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) return null;
-      const emails = await threadClient.getSomeEmails(ids, accountId);
-      for (const e of emails) {
-        // Carry the open message's source stamps, so opening one of these
-        // in a merged view reaches the right account.
-        e.accountId = ref.accountId;
-        e.accountLabel = ref.accountLabel;
-        e.sourceClientAccountId = ref.sourceClientAccountId;
-        e.sourceAccountId = ref.sourceAccountId;
-      }
-      const scheduledSubmissionByEmailId = useEmailStore.getState().scheduledSubmissionByEmailId;
-      const annotated = annotateScheduledEmails(emails, scheduledSubmissionByEmailId);
-      conversationDraftsRef.current = {
-        threadId: ref.threadId, emailId: ref.id,
-        drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
-      };
-      return annotated
-        .filter((e) => e.id === ref.id || !e.keywords?.$draft)
-        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-    })().catch(() => null);
-    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt: Date.now(), promise };
-    return promise;
-  };
+  const {
+    mvConversation, loadMvConversation, echoSentReply, dropEcho, withLoadedBodies, handleLoadConversationEmail,
+    handleMarkConversationEmailRead,
+  } = useReaderConversation({
+    client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
+    mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
+    setMvConversationResult,
+  });
 
-  useEffect(() => {
-    const settled = mvConversationSettledRef.current;
-    mvConversationSettledRef.current = null;
-    if (!mvConversationThreadId || !client || !mvConversationRef) {
-      setMvConversationResult(null);
-      setMvConversationLoading(null);
-      return;
-    }
-    if (settled && settled.emailId === mvConversationRef.id && settled.threadId === mvConversationThreadId
-      && settled.client === mvBlobSource.client && settled.accountId === mvBlobSource.accountId) {
-      // The open already has the conversation on screen with the message.
-      setMvConversationLoading(null);
-      return;
-    }
-    let cancelled = false;
-    setMvConversationResult(null);
-    setMvConversationLoading(mvConversationThreadId);
-    void loadMvConversation(mvConversationRef, client).then((conversation) => {
-      if (cancelled) return;
-      setMvConversationResult(conversation ? {
-        emails: conversation, source: mvBlobSource, threadId: mvConversationThreadId,
-      } : null);
-      setMvConversationLoading(null);
-    });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message, not on every list refresh
-  }, [mvConversationThreadId, mvConversationRef?.id, mvBlobSource.client, mvBlobSource.accountId, client]);
-
-  // mail-p2-1: a reply that went out shows at the end of the open
-  // conversation at once, then the server's reading of the thread replaces
-  // it (a moment later, and again after a few seconds for a server that
-  // threads new mail late).
-  const confirmConversation = async (ref: Email) => {
-    if (!client || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
-    mvConversationLoadRef.current = null;
-    const fresh = await loadMvConversation(ref, client);
-    if (!fresh || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
-    // A reply read back in its Undo window carries its send time; once that
-    // has passed it went out, whatever the scheduled list said then.
-    const settled = settleSent(fresh);
-    setMvConversationResult((prev) => prev && prev.threadId === ref.threadId
-      ? { ...prev, emails: mergeEchoes(settled, prev.emails) }
-      : prev);
-    // The list row counts the reply too, once the server has it (mail-p3, p2-1).
-    useEmailStore.setState((state) => {
-      const counts = raiseThreadCount(state.threadEmailCounts, threadKeyFor(ref), fresh.length);
-      return counts ? { threadEmailCounts: counts } : {};
-    });
-  };
-  const echoSentReply = (replied: Email | null | undefined, sent: {
-    emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
-  }) => {
-    if (!replied || !client || !readerConversationView) return;
-    const open = useEmailStore.getState().selectedEmail;
-    if (!open || open.threadId !== replied.threadId) return;
-    const echo = sentEcho({ ...sent, threadId: replied.threadId });
-    setMvConversationResult((prev) => {
-      if (prev && prev.threadId === replied.threadId) return { ...prev, emails: addEcho(prev.emails, echo) };
-      if (prev) return prev;
-      // A message alone so far: it becomes a conversation of two.
-      return { emails: [open, echo], source: resolveEmailBlobContext(open, client), threadId: replied.threadId };
-    });
-    for (const delay of [2000, 9000]) setTimeout(() => { void confirmConversation(open); }, delay);
-  };
-  const dropEcho = (emailId: string | undefined) => {
-    if (!emailId) return;
-    setMvConversationResult((prev) => {
-      if (!prev || !prev.emails.some((e) => e.id === emailId)) return prev;
-      const emails = prev.emails.filter((e) => e.id !== emailId);
-      return emails.length > 1 ? { ...prev, emails } : null;
-    });
-  };
-
-  // The open message's reply draft (compose-p2-6), also in Mountain View,
-  // whose conversation leaves drafts out (#1937). Not on a phone, whose
-  // conversation lists them.
-  const replyDraftMessageIds = String(selectedEmail?.messageId ?? '');
-  useEffect(() => {
-    const open = selectedEmail;
-    if (!client || !open || open.keywords?.$draft || isMobile || isScheduledView || !replyDraftMessageIds) {
-      setReplyDraft(null);
-      return;
-    }
-    const fresh = replyDraftScan?.emailId === open.id;
-    const noted = conversationDraftsRef.current;
-    const known = noted && noted.threadId === open.threadId && noted.emailId === open.id ? noted.drafts : null;
-    if (!fresh && !known) {
-      // The conversation isn't here yet: keep what this message had.
-      setReplyDraft((prev) => (prev?.emailId === open.id ? prev : null));
-      return;
-    }
-    if (!fresh && known?.length === 0) {
-      setReplyDraft(null);
-      return;
-    }
-    const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(open, client);
-    if (!threadClient) return;
-    let cancelled = false;
-    void (async () => {
-      const drafts = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => []) : known ?? [];
-      const found = await findReplyDraft(drafts, open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
-      if (cancelled) return;
-      setReplyDraft(found ? {
-        emailId: open.id,
-        draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
-        source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
-      } : null);
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message and what can change its drafts
-  }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
-  // A composer closing may have saved, sent or discarded a reply draft.
-  const scanReplyDrafts = () => {
-    const open = useEmailStore.getState().selectedEmail;
-    if (open) setReplyDraftScan((prev) => ({ emailId: open.id, n: (prev?.n ?? 0) + 1 }));
-  };
-  const composerWasOpenRef = useRef(showComposer);
-  useEffect(() => {
-    if (composerWasOpenRef.current && !showComposer) scanReplyDrafts();
-    composerWasOpenRef.current = showComposer;
-  }, [showComposer]);
-  const discardReplyDraft = () => {
-    const kept = replyDraft;
-    if (!kept) return;
-    setReplyDraft(null);
-    discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(scanReplyDrafts);
-    }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setReplyDraft(kept));
-  };
-
-  // Only the conversation the message is in: another may be on screen by now.
-  const patchMvConversation = (target: Email, patch: (e: Email) => Email) =>
-    setMvConversationResult(prev => prev && prev.threadId === target.threadId ? {
-      ...prev, emails: prev.emails.map(e => e.id === target.id ? patch(e) : e),
-    } : prev);
-  // The conversation an open fetched, with the bodies its cards loaded while
-  // the open was on its way: those cards ask only once. (#2010)
-  const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
-    if (!prev || prev.threadId !== threadId) return emails;
-    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [e.id, e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(e.id) ?? e));
-  };
-
-  // An unfolded conversation message needs its body: the thread fetch above
-  // only carries list properties.
-  const handleLoadConversationEmail = async (target: Email): Promise<Email | null> => {
-    if (!client) return null;
-    const { threadClient, accountId } = mvConversationRoute(target, client);
-    if (!threadClient) return null;
-    const fetched = await threadClient.getEmail(target.id, accountId);
-    if (!fetched) return null;
-    const full: Email = {
-      ...fetched,
-      accountId: target.accountId,
-      accountLabel: target.accountLabel,
-      sourceClientAccountId: target.sourceClientAccountId,
-      sourceAccountId: target.sourceAccountId,
-    };
-    patchMvConversation(target, (e) => ({ ...full, keywords: e.keywords }));
-    return full;
-  };
-
-  // Reading an unfolded message marks it read. Older messages of the thread
-  // are often not in the loaded list (another folder, an older page), where
-  // the store's markAsRead has nothing to update, so those go to the server
-  // directly. (#1222)
-  const handleMarkConversationEmailRead = async (target: Email) => {
-    if (!client || target.keywords?.$seen) return;
-    try {
-      if (useEmailStore.getState().emails.some((e) => e.id === target.id)) {
-        await markAsRead(client, target.id, true, emailKeyFor(target));
-        // Still unread: a plugin stopped it, so the copy here stays unread too.
-        if (!useEmailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
-      } else {
-        // Not in the store's list, so the store action can't ask plugins.
-        if (emailHooks.onBeforeEmailReadStateChange.size > 0
-          && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds: [target.id], read: true }))) {
-          return;
-        }
-        const { threadClient, accountId } = mvConversationRoute(target, client);
-        if (!threadClient) return;
-        await threadClient.markAsRead(target.id, true, accountId);
-        void emailHooks.onEmailReadStateChange.emit({ emailIds: [target.id], read: true });
-      }
-      patchMvConversation(target, (e) => ({ ...e, keywords: { ...e.keywords, $seen: true } }));
-    } catch (error) {
-      console.error('Failed to mark conversation message read:', error);
-    }
-  };
+  const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
+    activeAccountId, client, conversationDraftsRef, handleDiscardDraft, isMobile, isScheduledView,
+    mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+    showComposer, tComposeUx, viewTrashIds,
+  });
 
   // Show loading state while checking auth
   // The sidebar is memoised; handlers that keep their identity across renders
@@ -2358,9 +1578,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     ? t('sidebar.scheduled')
     : (() => {
         const mb = mailboxes.find(m => m.id === selectedMailbox);
-        return mb
-          ? localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))
-          : t('sidebar.mailboxes.inbox');
+        if (mb) return localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
+        // The merged folders and the views across accounts, named as the sidebar
+        // names them: under "All accounts" (the account menu's choice, as the
+        // sidebar decides it) a merged folder has its plain name.
+        const unified = UNIFIED_ROLE_BY_ID[selectedMailbox];
+        if (unified && allInboxesReachable && !mvShell && !isEmbedded) {
+          return t(`sidebar.mailboxes.${unified === 'junk' ? 'spam' : unified}`);
+        }
+        if (unified) return t(`sidebar.unified_${unified}`);
+        const cross = CROSS_VIEW_BY_ID[selectedMailbox];
+        if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
+        return t('sidebar.mailboxes.inbox');
       })();
   // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
   // nor once its time has come and the server still lists it (mail-p3, p2-1).
@@ -2454,20 +1683,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       else setShowComposer(false);
     }
 
-    // Find the list-level email for metadata (accountId, scheduled flags, etc.).
-    //
-    // JMAP email ids are only unique per account (RFC 8621 §1.3) and Stalwart
-    // hands out overlapping id ranges, so in aggregate views one bare id can name
-    // unrelated mails in different accounts. Prefer the clicked object itself (it
-    // is the list row) and only fall back to an id lookup that also matches the
-    // source stamps — never the first bare-id hit. (#847)
-    const listEmail: Partial<Email> | undefined =
-      activeEmails.find(e => e === email)
-      ?? activeEmails.find(e =>
-        e.id === email.id
-        && (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
-        && (email.sourceAccountId === undefined || e.sourceAccountId === email.sourceAccountId))
-      ?? (email.sourceClientAccountId ? email : undefined);
+    // The list-level email, for metadata (accountId, scheduled flags, etc.).
+    const listEmail = listEmailFor(activeEmails, email);
 
     // Expanding a conversation may have scheduled a delayed "mark read" for
     // it (markAsReadDelay). Moving on to a message outside that conversation
@@ -2541,35 +1758,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return new Error('the login of the message went away');
       }
       if (fullEmail) {
-        const scheduledSubmissionByEmailId = useEmailStore.getState().scheduledSubmissionByEmailId;
-        const annotated = annotateScheduledEmail(fullEmail, scheduledSubmissionByEmailId);
-        if (annotated.isScheduled) {
-          fullEmail.scheduledSendAt = annotated.scheduledSendAt;
-          fullEmail.emailSubmissionId = annotated.emailSubmissionId;
-          fullEmail.scheduledIdentityId = annotated.scheduledIdentityId;
-          fullEmail.scheduledUndoStatus = annotated.scheduledUndoStatus;
-          fullEmail.scheduledAccountId = annotated.scheduledAccountId;
-          fullEmail.isScheduled = true;
-        } else if (listEmail?.isScheduled) {
-          fullEmail.scheduledSendAt = listEmail.scheduledSendAt;
-          fullEmail.emailSubmissionId = listEmail.emailSubmissionId;
-          fullEmail.scheduledIdentityId = listEmail.scheduledIdentityId;
-          fullEmail.scheduledUndoStatus = listEmail.scheduledUndoStatus;
-          fullEmail.scheduledAccountId = listEmail.scheduledAccountId;
-          fullEmail.isScheduled = true;
-          fullEmail.isSmimeScheduled = listEmail.isSmimeScheduled;
-        }
-        // Re-stamp the source reference so later actions on the open email
-        // resolve to the right account (the fetched object lacks these).
-        if (listEmail?.sourceClientAccountId) {
-          fullEmail.accountId = listEmail.accountId;
-          fullEmail.accountLabel = listEmail.accountLabel;
-          fullEmail.sourceFolder = listEmail.sourceFolder;
-        }
-        // Only stamped rows are re-stamped. A direct-folder row stays
-        // unstamped, since threadKeyFor scopes keys by these stamps.
-        fullEmail.sourceAccountId = listEmail?.sourceAccountId;
-        fullEmail.sourceClientAccountId = listEmail?.sourceClientAccountId;
+        stampOpenedEmail(fullEmail, listEmail, useEmailStore.getState().scheduledSubmissionByEmailId);
         if (conversationPrefetch) {
           // Wait a little for the conversation, never long: past that the
           // viewer shows a placeholder until it arrives.
@@ -2655,126 +1844,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // The composer, rendered in the reading pane - or, under Mountain View on
   // desktop, in a window docked over the list (see MvComposeWindow).
-  const composerNode = (
-    <ErrorBoundary
-      fallback={ComposerErrorFallback}
-      onReset={() => {
-        setShowComposer(false);
-        setComposerMode('compose');
-        setComposerQuoteHeader(null);
-      }}
-    >
-      <EmailComposer
-        key={`${composerSessionId}:${composerRemount}`}
-        mode={pendingDraft?.mode ?? composerMode}
-        composeFromAccountEmail={resolveComposeAccountEmail(
-          mailboxes,
-          selectedMailbox,
-          useAccountStore
-            .getState()
-            .getAccountById(viewingAccountId ?? activeAccountId ?? '')?.email,
-        )}
-        replyTo={inlineComposerReplyTo}
-        initialDraftText={composerDraftText}
-        initialData={pendingDraft}
-        prefill={composerPrefill}
-        initialFiles={composerInitialFiles}
-        sessionKey={`inline-${composerSessionId}`}
-        docked={composerHost === 'dock'}
-        // The docked reply's kind menu: Forward opens a forward of the message it answers.
-        onSwitchToForward={composerHost === 'dock' && composerSourceEmail ? () => {
-          void (composerSourceEmail.id === selectedEmail?.id ? handleForward() : handleForward(composerSourceEmail));
-        } : undefined}
-        sourceEmailId={answeredEmailId}
-        fileTargets={composerFileTargets}
-        onSaveState={(data) => {
-          // A composer whose session another one has replaced: its state
-          // belongs to no composer on screen. Taken as the new session's,
-          // it turned a new message into the old reply and moved it between
-          // the dock and the pane for ever (React error 185, compose-p2-1).
-          // Whatever opens a composer closes the old one first, which saves it.
-          if (composerSessionRef.current !== composerSessionId) return;
-          // A recovery remount supersedes the stand-in in the new host.
-          // Empty snapshots are still valid from the current owner.
-          if (composerRemountRef.current !== composerRemount) return;
-          setComposerPrefill(null);
-          if (suppressComposerStateSaveSessionRef.current === composerSessionId) {
-            suppressComposerStateSaveSessionRef.current = null;
-            return;
-          }
-          // The window widened into Pro's width, which takes this page over:
-          // the draft goes on in a compose tab.
-          if (!isEmbedded && useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches) {
-            useProTabStore.getState().openComposeTab({
-              sessionId: composerSessionId + 1,
-              mode: data.mode,
-              replyTo: data.replyTo,
-              initialData: data,
-              sourceEmailId: answeredEmailId ?? null,
-              sourceEmailSource: answeredEmailSource ?? null,
-              title: data.subject?.trim() || t('email_composer.new_message'),
-            });
-            return;
-          }
-          // Still open in another host: the one mounted there started before
-          // these edits arrived. The composer calls the handler of its first
-          // render, so composerHost is the host this instance lived in.
-          if (showComposerRef.current && composerHostRef.current !== composerHost) {
-            // Relinquish ownership now, before the stand-in's cleanup (including
-            // Strict Mode's effect replay) can replace the snapshot below.
-            composerRemountRef.current += 1;
-            setComposerRemount(composerRemountRef.current);
-          }
-          setPendingDraft(data);
-        }}
-        onSend={async (data, state) => {
-          const outcome = await handleEmailSend(data, state);
-          // Refused: nothing went, and the composer keeps the message as it was.
-          if (outcome === false) return outcome;
-          setPendingDraft(null);
-          setComposerPrefill(null);
-          scanReplyDrafts();
-          return outcome;
-        }}
-        onSendFailed={(state) => {
-          setPendingDraft(state);
-          revealComposer();
-        }}
-        onScheduledSendCreated={async () => {
-          if (client) {
-            await refreshScheduledMetadata(client);
-            if (isScheduledView) await fetchScheduledEmails(client);
-          }
-          setShowComposer(false);
-          setPendingDraft(null);
-          if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
-        }}
-        onClose={() => {
-          clearComposer();
-          if (isMobile) setActiveView('list');
-        }}
-        requestCloseRef={composerRequestCloseRef}
-        onDiscardDraft={(draftId, draft) => {
-          // Once it is gone, the card under its message goes too (compose-p3-2).
-          void handleDiscardDraft(draftId, draft).finally(() => {
-            forgetDiscardingDraft(draftId);
-            scanReplyDrafts();
-          });
-          // The bin and the toasts' Discard delete once their Undo is over,
-          // when another composer may be open: its draft stays.
-          if (composerSessionRef.current === composerSessionId) setPendingDraft(null);
-        }}
-        onDiscardStarted={noteDiscardingDraft}
-        onRestoreDiscarded={(data) => {
-          if (data.draftId) forgetDiscardingDraft(data.draftId);
-          void closeOpenComposer().then(() => {
-            openFreshComposer(data.mode, { draft: data });
-          });
-        }}
-        popOut={popoutsOn && !isEmbedded ? composerPopOut : undefined}
-      />
-    </ErrorBoundary>
-  );
+  const composerNode = renderMailComposer({
+    activeAccountId, answeredEmailId, answeredEmailSource, clearComposer, client, closeOpenComposer,
+    composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
+    composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
+    composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
+    handleDiscardDraft, handleEmailSend, handleForward, inlineComposerReplyTo, isEmbedded, isMobile,
+    isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
+    refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
+    setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId,
+  });
 
   if (!isAuthenticated) {
     return <MailSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} embedded={isEmbedded} />;
@@ -2796,175 +1876,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         </a>
         <AppTopBannerSlot />
         {refreshIndicator}
-        {isRateLimited && rateLimitSecondsLeft !== null && (
-          <div className="flex items-center justify-center gap-2 bg-amber-500/10 border-b border-amber-500/30 text-amber-700 dark:text-amber-300 text-sm py-1.5 px-4 flex-shrink-0">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            <span>{tCommon('rate_limited_title')}</span>
-            <span className="text-amber-700/80 dark:text-amber-300/80">{tCommon('rate_limited_detail', { seconds: rateLimitSecondsLeft, appName })}</span>
-          </div>
-        )}
-        {connectionLost && (
-          <div className="flex items-center justify-center gap-2 bg-destructive/10 border-b border-destructive/30 text-destructive text-sm py-1.5 px-4 flex-shrink-0">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin [animation-direction:reverse]" />
-            <span>{tCommon('reconnecting')}</span>
-          </div>
-        )}
-        {mvShell && !fullscreenReading && (
-          <MvTopBar
-            search={{
-              query: searchQuery,
-              onQueryChange: setSearchQuery,
-              onSubmit: handleSearch,
-              onClear: handleClearSearch,
-              onSelectContact: handleSelectContactSuggestion,
-              onToggleFilters: toggleAdvancedSearch,
-              filtersOpen: isAdvancedSearchOpen,
-              activeFilterCount: activeFilterCount(searchFilters),
-              disabled: isScheduledView,
-              onFilterAnchorChange: setFilterAnchor,
-            }}
-            onShowShortcuts={() => setShowShortcutsModal(true)}
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-            onSelectAllInboxes={
-              allInboxesReachable ? () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox) : undefined
-            }
-            allInboxesSelected={allInboxesSelected}
-          />
-        )}
+        {renderMailTopBars({
+          allInboxesReachable, allInboxesSelected, appName, closeInlineApp, connectionLost, fullscreenReading,
+          handleClearSearch, handleInlineApp, handleMailboxSelect, handleManageApps, handleSearch,
+          handleSelectContactSuggestion, inlineApp, isAdvancedSearchOpen, isRateLimited, isScheduledView,
+          mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery,
+          setShowShortcutsModal, tCommon, toggleAdvancedSearch,
+        })}
         <div className="flex flex-1 overflow-hidden">
-        {/* Desktop Navigation Rail (hidden when embedded inside Pro shell, and
-            under Mountain View, whose header carries the app grid instead) */}
-        {!isMobile && !isEmbedded && !mvShell && (
-          <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
-            <StableNavigationRail
-              collapsed
-              onCompose={() => void handleCompose()}
-              quota={quota}
-              isPushConnected={isPushConnected}
-              onLogout={handleLogout}
-              onShowShortcuts={() => setShowShortcutsModal(true)}
-              onManageApps={handleManageApps}
-              onInlineApp={handleInlineApp}
-              onCloseInlineApp={closeInlineApp}
-              activeAppId={inlineApp?.id ?? null}
-            />
-          </div>
-        )}
-
-        {inlineApp && (
-          <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
-        )}
-
-        {/* Mobile/Tablet Sidebar Overlay Backdrop.
-            When embedded in a Pro pane the viewport is desktop-wide, so the
-            `desk:hidden` viewport-variant alone wouldn't gate this overlay;
-            scope to the pane via `absolute` so the backdrop stays inside
-            the pane instead of covering the whole window. */}
-        {((isMobile && sidebarOpen) || closeFolderDrawer) && !inlineApp && (
-          <DrawerScrim
-            data-testid="folder-drawer-scrim"
-            contained={isEmbedded}
-            // The folded column's drawer opens on a desktop, so only the
-            // phone's scrim goes with the phone layout.
-            className={!isEmbedded && !closeFolderDrawer ? "desk:hidden" : undefined}
-            onClose={closeFolderDrawer ?? closeSidebarDrawer}
-          />
-        )}
-
-        {/* Sidebar - overlay on mobile/tablet, in-flow on desktop.
-            When embedded, overlay-mode is driven by pane-aware JS rather
-            than viewport-variants (which still see the full window). */}
-        <div
-          id={sidebarId}
-          ref={sidebarContainerRef}
-          /* On mobile/tablet the sidebar is only slid off-screen, so without
-             `inert` it stays in the accessibility tree and screen readers can
-             reach a menu the Toggle menu button reports as collapsed (#721). */
-          inert={isMobile && !sidebarOpen}
-          data-window-drawer={!isEmbedded && isMobile ? "" : undefined}
-          className={cn(
-            "flex-shrink-0 h-full z-50",
-            // The z-index is for the phone drawer. On a desktop under Mountain
-            // View it only has to lift the hover peek over the list: at 40 the
-            // compose window, drawn later at the same level, stays on top.
-            mvShell && "desk:z-40",
-            !isResizing && "transition-[width] duration-300",
-            isEmbedded
-              ? (isMobile
-                  ? cn(
-                      "absolute inset-y-0 start-0 w-72 pt-[var(--app-top-inset)]",
-                      "transform transition-transform duration-300 ease-in-out",
-                      // translate-x is physical, so RTL needs the opposite
-                      // sign or the drawer slides off the wrong edge.
-                      !sidebarOpen && "-translate-x-full rtl:translate-x-full"
-                    )
-                  // No translate here: it would make this column the box the
-                  // folded column's drawer is placed in.
-                  : "relative")
-              : cn(
-                  // Phone: a drawer from the window's start edge, from under
-                  // the top bar (--drawer-top, and [data-window-drawer] for
-                  // the window's controls).
-                  // start-0 rather than left-0: in RTL the drawer belongs on
-                  // the right, matching the hamburger that opens it.
-                  "max-desk:fixed max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
-                  "max-desk:transform max-desk:transition-transform max-desk:duration-300 max-desk:ease-in-out",
-                  !sidebarOpen && "max-desk:-translate-x-full max-desk:rtl:translate-x-full",
-                  // Desktop: normal flow. translate-none, not translate-x-0:
-                  // any translate makes this column the containing block of
-                  // the folded column's fixed drawer, which then opens beside
-                  // the app rail instead of at the window's edge.
-                  "desk:relative desk:translate-none"
-                ),
-            inlineApp && "hidden",
-            fullscreenReading && "hidden"
-          )}
-          style={!isMobile ? { width: sidebarCollapsed ? (mvShell ? 72 : 48) : sidebarWidth } : undefined}
-        >
-          <ErrorBoundary fallback={SidebarErrorFallback}>
-            <Sidebar
-              mailboxes={heldSendView.mailboxes}
-              savedSearches={viewingAccountId ? undefined : savedSearches}
-              selectedMailbox={selectedMailbox}
-              selectedKeyword={selectedKeyword}
-              scheduledTotal={heldSendView.scheduledTotal}
-              scheduledTotalByAccount={scheduledTotalByAccount}
-              scheduledAccountScope={scheduledAccountScope}
-              showScheduledMailbox={delayedSendSupported}
-              crossAccountActive={crossAccountActive}
-              showCrossUnread={showCrossUnread}
-              showCrossStarred={showCrossStarred}
-              showCrossAll={showCrossAll}
-              crossUnreadCount={crossUnreadCount}
-              {...sidebarHandlers}
-              mvShell={mvShell}
-              multiAccountMode={isEmbedded}
-              accountMailboxes={accountMailboxes}
-              accountSharedMailboxes={accountSharedMailboxes}
-              viewingAccountId={viewingAccountId}
-              onDrawerChange={handleFolderDrawerChange}
-            />
-          </ErrorBoundary>
-        </div>
-
-        {/* Sidebar resize handle (desktop only, hidden when collapsed). Mountain
-            View's navigation takes the same saved width, so it resizes the
-            same way (#2007). */}
-        {!isMobile && !sidebarCollapsed && !inlineApp && !fullscreenReading && (
-          <StableResizeHandle
-            pane="sidebar"
-            value={sidebarWidth}
-            min={SIDEBAR_MIN}
-            max={SIDEBAR_MAX}
-            onResizeStart={() => { dragStartWidth.current = sidebarWidth; setIsResizing(true); }}
-            onResize={(delta) => setSidebarWidth(dragStartWidth.current + delta)}
-            onResizeEnd={() => { setIsResizing(false); persistColumnWidths(); }}
-            onDoubleClick={resetSidebarWidth}
-          />
-        )}
+        {renderMailFolderColumn({
+          accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
+          crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading,
+          handleCompose, handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps,
+          heldSendView, inlineApp, isEmbedded, isMobile, isPushConnected, isResizing, mvShell,
+          persistColumnWidths, quota, resetSidebarWidth, savedSearches, scheduledAccountScope,
+          scheduledTotalByAccount, selectedKeyword, selectedMailbox, setIsResizing, setShowShortcutsModal,
+          setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,
+          sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
+        })}
 
         {/* Main Content Area. Under Mountain View it is the rounded card
             inset from the canvas. */}
@@ -3055,154 +1984,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               )}
             />
 
-            {/* Search Bar + Inline Advanced Filters. On phones this is not a
-                permanent second bar: the header carries a search field, and
-                tapping it presents this panel full-screen, as one row: back,
-                the field, the folder menu. Long-press and pull-to-refresh
-                cover select and refresh on the list itself. */}
-            {(!isMobile || mobileSearchOpen) && (
-            <div className={cn(
-              "border-b border-border bg-background",
-              isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
-            )}>
-              {mvShell ? (
-                <MvListToolbar
-                  loadedCount={activeEmails.length}
-                  // A search's results are not the folder: count what came back.
-                  totalCount={searchQuery || !isFilterEmpty(searchFilters) ? undefined : mailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails}
-                  onRefresh={handleManualRefresh}
-                  isRefreshing={isManualRefreshing}
-                  onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? () => handleMarkFolderRead(selectedMailbox) : undefined}
-                  onMarkAllFoldersRead={handleMarkAllFoldersRead}
-                  onEmptyFolder={selectedMailbox ? () => void handleEmptyFolderFromContextMenu(selectedMailbox) : undefined}
-                  onCreateFolder={() => handleCreateFolderFromContextMenu()}
-                  disabled={isScheduledView}
-                />
-              ) : (
-              <div className={cn("h-14 flex items-center", isMobile && mobileSearchOpen ? "px-1" : "px-3")}>
-                <div className="flex items-center gap-1 w-full">
-                  {isMobile && mobileSearchOpen ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-11 w-11 flex-shrink-0"
-                      onClick={() => setMobileSearchOpen(false)}
-                      aria-label={t('sidebar.mobile.go_back')}
-                    >
-                      <ArrowLeft className="h-5 w-5" />
-                    </Button>
-                  ) : (
-                  /* Select / Select All toggle */
-                  <ToolbarButton
-                    onClick={() => {
-                      // One click ticks every loaded row, a second clears
-                      // them, as Gmail's box does (mail-p2-11). The bar then
-                      // offers the rest of the folder.
-                      if (selectedEmailKeys.size > 0) clearSelection();
-                      else if (activeEmails.length > 0) selectAllEmails();
-                    }}
-                    disabled={isScheduledView}
-                    active={selectedEmailKeys.size > 0}
-                    label={selectedEmailKeys.size > 0 ? t('email_list.batch_actions.clear_selection') : t('email_list.batch_actions.select_all')}
-                    title={isScheduledView ? t('email_viewer.scheduled_actions_only') : undefined}
-                  >
-                    {selectedEmailKeys.size > 0 ? <CheckSquare /> : <Square />}
-                  </ToolbarButton>
-                  )}
-                  <SearchBox
-                    value={searchQuery}
-                    onChange={setSearchQuery}
-                    autoFocus={isMobile && mobileSearchOpen}
-                    onSubmit={(query) => { handleSearch(query); setMobileSearchOpen(false); }}
-                    onClear={() => { handleClearSearch(); setMobileSearchOpen(false); }}
-                    onSelectContact={(contact, field) => {
-                      handleSelectContactSuggestion(contact, field);
-                      setMobileSearchOpen(false);
-                    }}
-                    disabled={isScheduledView}
-                    title={isScheduledView ? t('email_viewer.scheduled_actions_only') : undefined}
-                    trailing={
-                      <ToolbarSearchAction
-                        onClick={toggleAdvancedSearch}
-                        disabled={isScheduledView}
-                        active={isAdvancedSearchOpen || activeFilterCount(searchFilters) > 0}
-                        title={isScheduledView ? t('email_viewer.scheduled_actions_only') : t("advanced_search.toggle_filters")}
-                        aria-label={t("advanced_search.toggle_filters")}
-                        aria-pressed={isAdvancedSearchOpen}
-                      >
-                        <Filter className="w-4 h-4" />
-                        {!isAdvancedSearchOpen && activeFilterCount(searchFilters) > 0 && (
-                          <span className="absolute -top-1 -end-1 flex items-center justify-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
-                            {activeFilterCount(searchFilters)}
-                          </span>
-                        )}
-                      </ToolbarSearchAction>
-                    }
-                  />
-                  {/* The folder's actions, as the Mountain View list ⋮ has them. */}
-                  <MailFolderMenu
-                    disabled={isScheduledView}
-                    folderRole={conversationRole}
-                    onRefresh={handleManualRefresh}
-                    refreshDisabled={!client || isManualRefreshing}
-                    onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
-                    onMarkAllFoldersRead={folderMenuMarkAllRead}
-                    onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
-                  />
-                  {/* Plugin buttons (top-bar-actions). On phones they sit in
-                      the header's overflow menu instead (MobileHeader). */}
-                  {!isMobile && (
-                    <PluginActions surface="top-bar-actions" context={TOP_BAR_CONTEXT} compact className="flex-shrink-0 flex-nowrap" />
-                  )}
-                </div>
-              </div>
-              )}
-
-              {/* Filter Area. Under Mountain View the button that opens this
-                  lives in the global top bar, so the panel drops from the
-                  search field there rather than from the list header. */}
-              {isAdvancedSearchOpen && (
-                <FilterPanelHost anchor={mvShell ? filterAnchor : null}>
-                  {mvShell ? (
-                    <MvSearchForm
-                      filters={searchFilters}
-                      onChange={setSearchFilters}
-                      onSearch={() => { handleAdvancedSearch(); toggleAdvancedSearch(); }}
-                      onClear={() => { clearSearchFilters(); if (client) advancedSearch(client); }}
-                      folderSelect={!isUnifiedView ? renderSearchFolderSelect(
-                        "w-full h-8 bg-transparent border-0 border-b border-border px-0 text-sm text-foreground focus:outline-none focus:border-b-2 focus:border-primary",
-                        false,
-                      ) : undefined}
-                    />
-                  ) : (
-                    <SearchFilterPanel
-                      filters={searchFilters}
-                      onChange={(patch, mode) => {
-                        setSearchFilters(patch);
-                        if (mode === "debounced") handleAdvancedSearchDebounced();
-                        else void runAdvancedSearchNow();
-                      }}
-                      onClearAll={() => { clearSearchFilters(); void runAdvancedSearchNow(); }}
-                      onDone={() => {
-                        if (advancedSearchDebounceRef.current) void runAdvancedSearchNow();
-                        toggleAdvancedSearch();
-                        // On a phone the panel is full screen: the results are behind it.
-                        setMobileSearchOpen(false);
-                      }}
-                      folderSelect={!isUnifiedView ? renderSearchFolderSelect(SELECT_CLASS, true) : undefined}
-                      footerStart={saveSearchButtons}
-                    />
-                  )}
-                  {!isUnifiedView && (mvShell || savedSearchHelp) && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {mvShell && saveSearchButtons}
-                      {savedSearchHelp && <p id={savedSearchHelpId} className="text-xs text-muted-foreground">{savedSearchHelp}</p>}
-                    </div>
-                  )}
-                </FilterPanelHost>
-              )}
-            </div>
-            )}
+            {renderMailSearchBar({
+              activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
+              client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
+              folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
+              handleClearSearch, handleCreateFolderFromContextMenu, handleEmptyFolderFromContextMenu,
+              handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
+              handleSelectContactSuggestion, isAdvancedSearchOpen, isManualRefreshing, isMobile,
+              isScheduledView, isUnifiedView, mailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
+              runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
+              searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
+              setMobileSearchOpen, setSearchFilters, setSearchQuery, t, toggleAdvancedSearch,
+            })}
 
             {/* No hits: the list's empty state already says so. */}
             {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
@@ -3225,145 +2018,21 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             <FirstStartNoticeBar />
 
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <ErrorBoundary fallback={EmailListErrorFallback}>
-              <EmailList
-                onFindFromSender={(sender) => void handleSelectContactSuggestion(sender, 'from')}
-                hideBatchToolbar={mvShell}
-                selectionPaneHost={emptyPaneBesideList ? selectionPaneHost : null}
-                emails={activeEmails}
-                // Mountain View's cursor goes to the row ticked last, as Gmail's
-                // does, so j / k go on from there (#1701). Not while a message
-                // is open: ticking a row beside it doesn't close it.
-                onRowTick={mvShell ? (email) => {
-                  const open = useEmailStore.getState().selectedEmail;
-                  if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
-                  void handleEmailSelect(email, { cursor: true });
-                  setCursorOnly(true);
-                } : undefined}
-                selectedEmailKey={selectedEmail ? emailKeyFor(selectedEmail) : undefined}
-                // Until the first page of the folder has arrived an empty list
-                // is not an empty folder: it draws its skeleton rows, not "no
-                // emails".
-                isLoading={activeIsLoading || (!initialMailLoadDone && activeEmails.length === 0)}
-                hasMore={activeHasMore}
-                isLoadingMoreItems={isScheduledView ? isLoadingScheduled && activeEmails.length > 0 : undefined}
-                isScheduledView={isScheduledView}
-                onLoadMoreScheduled={() => client && loadMoreScheduledEmails(client)}
-                onCancelScheduledForEdit={async (email) => {
-                  if (!client) return;
-                  // The context menu does not wait for this; report here.
-                  const restored = await cancelScheduledForEdit(email);
-                  if (restored === undefined) return;
-                  if (email.isSmimeScheduled) {
-                    setComposerMode('compose');
-                    setPendingDraft(null);
-                  } else if (restored) {
-                    // Restored through the active login's client, the one
-                    // Scheduled lists - not a login browsed before.
-                    await handleEditDraft(restored, { accountId: email.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
-                    return;
-                  }
-                  revealComposer();
-                }}
-                onRescheduleScheduled={(email) => setRescheduleTarget(email)}
-                onCancelScheduledSend={handleCancelScheduledSend}
-                // A click (or Enter) on a draft opens it in the composer, as
-                // Gmail and Outlook do (compose-p2-8). j/k still read it.
-                // Mountain View and Scheduled keep their own ways.
-                onEmailSelect={!mvShell && !isScheduledView && !isEmbedded ? (email) => {
-                  if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
-                  else void handleEmailSelect(email);
-                } : handleEmailSelect}
-                onOpenSearchResult={handleEmailSelect}
-                onEmailPrefetch={handleEmailPrefetch}
-                onEmailDoubleClick={!isEmbedded ? (windowDoubleClick ? (email) => {
-                  // A draft goes back in the composer, as it does from a single click.
-                  if (email.keywords?.$draft) void handleEditDraft(email);
-                  else openEmailInWindow?.(email);
-                } : undefined) : ((email) => {
-                  const store = useProTabStore.getState();
-                  const hasSplit = store.tabs.some((tab) => tab.paneId === 'split');
-                  // In a split, open on the *other* side so this list stays
-                  // visible; the shared reader tab keeps repeated
-                  // double-clicks driving a single tab instead of piling up.
-                  const sourcePane = proPaneId ?? 'main';
-                  const targetPane = hasSplit
-                    ? (sourcePane === 'main' ? 'split' : 'main')
-                    : sourcePane;
-                  // The tab reads the row again through the login and account
-                  // it was listed from, and a draft reopened there is saved
-                  // over and removed through them.
-                  const source = listRowSource(email, {
-                    isScheduledView,
-                    viewingAccountId,
-                    activeAccountId,
-                    accountId: resolveUnstampedEmailAccountId({
-                      mailboxes: viewMailboxes,
-                      selectedMailbox,
-                      searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-                      searchMailboxId,
-                    }),
-                  });
-                  store.openEmailTab({
-                    accountId: source.accountId ?? '',
-                    clientAccountId: source.localAccountId,
-                    emailId: email.id,
-                    mailboxId: selectedMailbox,
-                    title: email.subject?.trim() || t('email_composer.new_message'),
-                  }, { pane: targetPane, reuseReader: hasSplit });
-                })}
-                onOpenConversation={handleOpenConversation}
-                conversationInReader={paneConversationView}
-                // Context menu handlers
-                // The row's message; the reply opens it itself (openReplyComposer).
-                onReply={(email) => void handleReply(undefined, email)}
-                onReplyAll={(email) => void handleReplyAll(undefined, email)}
-                onForward={(email) => void handleForward(email)}
-                onForwardAsAttachment={(email) => {
-                  selectEmail(email);
-                  handleForwardAsAttachment(email);
-                }}
-                onBatchForwardAsAttachment={() => {
-                  void handleBatchForwardAsAttachment();
-                }}
-                onClearSearch={() => void handleClearSearch()}
-                onCompose={() => {
-                  void handleCompose();
-                }}
-                onMarkAsRead={async (email, read, conversation) => {
-                  await markReadWithUndo(conversation ?? email, read).catch(toastUpdateFailure);
-                }}
-                onToggleStar={async (email, conversation) => {
-                  await toggleStarWithUndo(email, conversation).catch(toastUpdateFailure);
-                }}
-                onTogglePinned={async (email) => {
-                  await handleTogglePinned(email);
-                }}
-                onDelete={async (email) => {
-                  await handleDelete(email);
-                }}
-                onArchive={archiveActionEnabled ? async (email) => {
-                  await handleArchive(email);
-                } : undefined}
-                onSetTag={(emailId, color, emailKey) => {
-                  handleSetTag(emailId, color, emailKey);
-                }}
-                onMoveToMailbox={handleMoveToMailbox}
-                onMarkAsSpam={async (email) => {
-                  await handleMarkAsSpam(email);
-                }}
-                onUndoSpam={async (email) => {
-                  await handleUndoSpam(email);
-                }}
-                onOpenAttachment={handleOpenListAttachment}
-                loadAttachments={loadListAttachments}
-                onEditDraft={(email) => {
-                  handleEditDraft(email);
-                }}
-                onEditAsNew={(email) => { void handleEditAsNew(email).catch(reportEditAsNewFailure); }}
-                className="flex-1 min-h-0"
-              />
-            </ErrorBoundary>
+            {renderMailList({
+              activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
+              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive,
+              handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
+              handleDelete, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
+              handleForward, handleForwardAsAttachment, handleMarkAsSpam, handleMoveToMailbox,
+              handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
+              handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam,
+              initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
+              loadMoreScheduledEmails, markReadWithUndo, mvShell, openEmailInWindow, paneConversationView,
+              proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
+              searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
+              setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
+              toggleStarWithUndo, viewMailboxes, viewingAccountId, windowDoubleClick,
+            })}
             </div>
             </div>
 
@@ -3431,43 +2100,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 Pro tab (see the effect below), so we never render it inline. */}
             {(showComposer && !isEmbedded && !floatingComposer && !mvInlineReply && !dockedReply) ? composerNode : (
             <>
-            {/* Pending draft banner */}
-            {pendingDraft && !dockedReply && (
-              <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar">
-                <button
-                  onClick={() => {
-                    revealComposer();
-                  }}
-                  className="flex flex-1 min-w-0 items-center gap-3 ps-4 pe-2 py-2.5 hover:bg-primary/15 transition-colors cursor-pointer text-start"
-                >
-                  <PenSquare className="w-4 h-4 text-primary shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <span className="text-sm font-medium text-primary">{t('email_composer.continue_draft')}</span>
-                    {pendingDraft.subject && (
-                      <span className="text-xs text-muted-foreground ms-2 truncate">{pendingDraft.subject}</span>
-                    )}
-                  </div>
-                </button>
-                {/* Its own button, so the keyboard reaches it. Deletes the saved
-                    draft too, with Undo instead of a question. */}
-                <button
-                  type="button"
-                  aria-label={tComposeUx('discard_draft')}
-                  title={tComposeUx('discard_draft')}
-                  data-testid="continue-draft-discard"
-                  onClick={() => {
-                    const draft = pendingDraft;
-                    setPendingDraft(null);
-                    discardWithUndo(() => {
-                      if (draft.draftId) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
-                    }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setPendingDraft(draft));
-                  }}
-                  className="grid h-9 w-9 shrink-0 place-items-center me-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-primary/15 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+            {renderContinueDraftBanner({
+              dockedReply, handleDiscardDraft, pendingDraft, revealComposer, setPendingDraft, t, tComposeUx,
+            })}
             {/* Mobile Conversation View - shown when thread is selected on mobile */}
             {isMobile && !conversationThread && deepLinkPane === 'thread' ? (
               // A linked conversation on a phone, still loading: the shape the
@@ -3477,229 +2112,39 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 <MailConversationSkeleton />
               </div>
             ) : isMobile && conversationThread ? (
-              <ThreadConversationView
-                thread={conversationThread}
-                emails={conversationEmails}
-                isLoading={isLoadingConversation}
-                onBack={handleMobileBack}
-                onReply={(email) => handleReply(undefined, email)}
-                onReplyAll={(email) => handleReplyAll(undefined, email)}
-                onForward={(email) => handleForward(email)}
-                onEditDraft={(draft) => {
-                  void handleEditDraft(draft, {
-                    accountId: conversationBlobSource?.accountId,
-                    localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
-                  }).catch(reportDraftOpenFailure);
-                }}
-                onDiscardDraft={(draft) => {
-                  const before = conversationEmails;
-                  setConversationEmails(before.filter((e) => e.id !== draft.id));
-                  discardWithUndo(() => {
-                    void handleDiscardDraft(draft.id, {
-                      accountId: conversationBlobSource?.accountId,
-                      localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
-                    });
-                  }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setConversationEmails(before));
-                }}
-                blobSource={conversationBlobSource}
-                onDownloadAttachment={handleDownloadConversationAttachment}
-                onMarkAsRead={async (emailId, read) => {
-                  // Only ever the mark-as-read on expanding a message: a refusal
-                  // (a read-only shared folder) just leaves it unread.
-                  // In the conversation's own login and account, whatever the
-                  // list shows: its older messages are not listed.
-                  const login = conversationBlobSource?.clientAccountId ?? activeAccountId;
-                  if (client && login) {
-                    const target = conversationEmails.find((e) => e.id === emailId);
-                    await markAsRead(client, emailId, read, target ? emailKeyFor(target) : undefined, {
-                      clientAccountId: login, accountId: conversationBlobSource?.accountId, email: target,
-                    }).catch((error) => {
-                      debug.warn('email', '[Mark as Read] Failed:', error);
-                    });
-                  }
-                }}
-                mailboxRole={mailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined)}
-                // What the list row does with the conversation's newest
-                // message. What takes it out of the folder goes back to the
-                // list first, which then shows what is left.
-                actions={(() => {
-                  const target = conversationThread.latestEmail;
-                  const leaving = (run: () => unknown) => () => { handleMobileBack(); void run(); };
-                  // The folders of the conversation's own login (moveFoldersFor).
-                  const offered = moveFoldersFor([target]);
-                  // What its row in the list stands for (#1885).
-                  const members = disableThreading ? [] : conversationInList(target, activeEmails);
-                  return {
-                    mailboxes: offered.mailboxes,
-                    moveHeading: offered.owner,
-                    selectedMailbox,
-                    currentMailboxRole: conversationRole,
-                    onArchive: archiveActionEnabled ? leaving(() => handleArchive(target)) : undefined,
-                    onDelete: leaving(() => handleDelete(target)),
-                    onDeleteConversation: members.length > 1 ? () => void handleDeleteConversation(members, handleMobileBack) : undefined,
-                    onMoveToMailbox: offered.unavailable
-                      ? undefined
-                      : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, emailKeyFor(target)))(),
-                    onForwardAsAttachment: () => void handleForwardAsAttachment(target),
-                    onMarkAsRead: client ? (read: boolean) => {
-                      const run = () => markReadWithUndo(target, read).catch(toastUpdateFailure);
-                      // Marked unread, the conversation is done with for now.
-                      if (read) void run(); else leaving(run)();
-                    } : undefined,
-                    onToggleStar: client ? () => void toggleStarWithUndo(target).catch(toastUpdateFailure) : undefined,
-                    onTogglePinned: () => void handleTogglePinned(target),
-                    onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, emailKeyFor(target)),
-                    onMarkAsSpam: conversationSpamApplicable && !conversationInJunk ? leaving(() => handleMarkAsSpam(target)) : undefined,
-                    onUndoSpam: conversationInJunk ? leaving(() => handleUndoSpam(target)) : undefined,
-                  };
-                })()}
-              />
+              renderPhoneConversation({
+                activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
+                conversationEmails, conversationInJunk, conversationRole, conversationSpamApplicable,
+                conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
+                handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
+                handleForwardAsAttachment, handleMarkAsSpam, handleMobileBack, handleMoveToMailbox,
+                handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
+                isLoadingConversation, isUnifiedView, mailboxes, markAsRead, markReadWithUndo,
+                reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
+                toggleStarWithUndo, unifiedRole,
+              })
             ) : (
               <>
-                <ErrorBoundary fallback={EmailViewerErrorFallback}>
-                  <StableEmailViewer
-                    viewer={EmailViewer}
-                    email={selectionTakesReader ? null : selectedEmail}
-                    blobSource={resolveEmailBlobContext(selectedEmail, client)}
-                    isLoading={!selectionTakesReader && (isLoadingEmail || deepLinkPane !== null)}
-                    onReply={handleReply}
-                    onReplyAll={handleReplyAll}
-                    // Some of its buttons hand on their click event.
-                    onForward={() => handleForward()}
-                    onForwardAsAttachment={handleForwardAsAttachment}
-                    onDelete={() => handleDelete()}
-                    onDeleteConversation={selectedEmail && selectedRowEmails.length > 1 ? () => {
-                      const open = selectedEmail;
-                      void handleDeleteConversation(selectedRowEmails, () => leaveIfOpen(open), reopenAfterUndo(open));
-                    } : undefined}
-                    onArchive={archiveActionEnabled ? () => handleArchive() : undefined}
-                    onToggleStar={handleToggleStar}
-                    onTogglePinned={() => { if (selectedEmail) void handleTogglePinned(selectedEmail); }}
-                    onSetTag={handleSetTag}
-                    onMarkAsSpam={() => handleMarkAsSpam()}
-                    onUndoSpam={() => handleUndoSpam()}
-                    onMarkAsRead={async (emailId, read, opts) => {
-                      // The viewer stays mounted behind Mountain View's list and
-                      // counts the row under the cursor as opened. It isn't yet.
-                      if (opts?.automatic && cursorOnly) return;
-                      if (client) {
-                        const emailKey = selectedEmail?.id === emailId ? emailKeyFor(selectedEmail) : undefined;
-                        // Asked for (not on opening): Ctrl+Z can put it back.
-                        const points = !opts?.automatic && selectedEmail?.id === emailId
-                          ? keywordRestorePoints([selectedEmail], ['$seen'], { $seen: read })
-                          : [];
-                        try {
-                          await markAsRead(client, emailId, read, emailKey);
-                        } catch (error) {
-                          // Refused: the message stays as it was, and open.
-                          // Opening it is no request to report back on.
-                          if (opts?.automatic) debug.warn('email', '[Mark as Read] Failed:', error);
-                          else toastUpdateFailure(error);
-                          return;
-                        }
-                        const nowRead = !!useEmailStore.getState().emails
-                          .find((e) => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId))?.keywords?.$seen;
-                        if (nowRead !== read) return; // a plugin stopped it
-                        if (!opts?.automatic) {
-                          recordQuietUndo(
-                            t(read ? 'notifications.email_marked_read' : 'notifications.email_marked_unread'),
-                            undoKeywordAction(client, points, undo),
-                          );
-                        }
-                        // Marking the open message unread returns to the list
-                        // (Gmail-style, gated on returnToListAfterAction). Staying
-                        // in the reading pane would just re-mark it read on view.
-                        if (!read && returnsToList()) {
-                          handleMobileBack();
-                        }
-                      }
-                    }}
-                    onDownloadAttachment={handleDownloadAttachment}
-                    onQuickReply={handleQuickReply}
-                    onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
-                    onBack={handleMobileBack}
-                    onNavigateNext={handleNavigateNext}
-                    onNavigatePrev={handleNavigatePrev}
-                    mvPosition={mvShell && selectedEmailIndex >= 0 ? {
-                      index: selectedEmailIndex + 1,
-                      // A unified view has no folder count; its accounts' query totals stand in (#1471).
-                      total: Math.max(activeEmails.length, mailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails ?? (isUnifiedView ? listQueryTotal : 0)),
-                    } : undefined}
-                    mvFolderName={mvShell && !isScheduledView && !isUnifiedView ? currentMailboxName : undefined}
-                    mvConversation={readerConversationView ? mvConversation ?? undefined : undefined}
-                    conversationPane={paneConversationView}
-                    mvConversationPending={readerConversationView && !!selectedEmail && mvConversationLoading === selectedEmail.threadId}
-                    onLoadConversationEmail={readerConversationView ? (e) => void handleLoadConversationEmail(e) : undefined}
-                    onMarkConversationEmailRead={readerConversationView ? (e) => void handleMarkConversationEmailRead(e) : undefined}
-                    onReplyConversationEmail={readerConversationView ? async (e) => {
-                      // The reply quotes the message, so it needs the body.
-                      const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleReply(undefined, full ?? e);
-                    } : undefined}
-                    onReplyAllConversationEmail={readerConversationView ? async (e) => {
-                      const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleReplyAll(undefined, full ?? e);
-                    } : undefined}
-                    onForwardConversationEmail={readerConversationView ? async (e) => {
-                      const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
-                      await handleForward(full ?? e);
-                    } : undefined}
-                    mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
-                    replyComposerOpen={dockedReply}
-                    replyDraft={replyDraft && selectedEmail && replyDraft.emailId === selectedEmail.id && !discardingDraftIds.has(replyDraft.draft.id) ? {
-                      preview: replyDraft.draft.preview,
-                      onEdit: () => void handleEditDraft(replyDraft.draft, replyDraft.source, { underMessage: true }).catch(reportDraftOpenFailure),
-                      onDiscard: discardReplyDraft,
-                    } : null}
-                    onToggleFullscreen={!isEmbedded && !isMobile ? () => setFullscreenReading((v) => !v) : undefined}
-                    onOpenInWindow={!isEmbedded && !isMobile && openEmailInWindow && selectedEmail ? () => openEmailInWindow(selectedEmail) : undefined}
-                    isFullscreen={fullscreenReading}
-                    onEditDraft={handleEditDraft}
-                    onEditAsNew={selectedEmail ? () => { void handleEditAsNew(selectedEmail).catch(reportEditAsNewFailure); } : undefined}
-                    onCancelScheduledForEdit={async () => {
-                      if (!client || !selectedEmail) return;
-                      // The button does not wait for this; report here.
-                      const restored = await cancelScheduledForEdit(selectedEmail);
-                      if (restored === undefined) return;
-                      if (selectedEmail.isSmimeScheduled) {
-                        setComposerMode('compose');
-                        setShowComposer(true);
-                        return;
-                      }
-                      // Restored through the active login's client (see the list's Cancel and edit).
-                      if (restored) await handleEditDraft(restored, { accountId: selectedEmail.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
-                    }}
-                    onCancelScheduledSend={() => { if (selectedEmail) void handleCancelScheduledSend(selectedEmail); }}
-                    onRescheduleScheduled={async (delayedUntil) => {
-                      if (client && selectedEmail?.emailSubmissionId && selectedEmail.scheduledIdentityId) {
-                        const result = await rescheduleScheduledEmail(client, selectedEmail.emailSubmissionId, selectedEmail.id, selectedEmail.scheduledIdentityId, delayedUntil, selectedEmail.scheduledAccountId);
-                        announceRescheduled(result, delayedUntil);
-                      }
-                    }}
-                    emptyPane={emptyPaneBesideList && selectedEmailKeys.size > 0 && !isScheduledView && !mvShell
-                      ? { kind: 'selection', hostRef: setSelectionPaneHost }
-                      : openFailure && !isLoadingEmail
-                        ? { kind: 'failure', offline: openFailure.offline, onRetry: () => void handleEmailSelect(openFailure.target) }
-                        : null}
-                    welcomeFooter={emptyPaneBesideList}
-                    currentUserEmail={client?.getUsername()}
-                    currentUserName={client?.getUsername()?.split("@")[0]}
-                    currentMailboxRole={mailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined)}
-                    mailboxes={readerMove.mailboxes}
-                    selectedMailbox={selectedMailbox}
-                    onMoveToMailbox={readerMove.unavailable ? undefined : async (mailboxId) => {
-                      if (selectedEmail) await handleMoveToMailbox(selectedEmail.id, mailboxId, emailKeyFor(selectedEmail));
-                    }}
-                    moveUnavailableHint={moveUnavailableHint(readerMove.unavailable)}
-                    moveHeading={readerMove.owner}
-                    onRemoveFromFolder={openEmailCanLeaveFolder ? () => {
-                      if (!selectedEmail) return;
-                      leaveIfOpen(selectedEmail);
-                      void removeFromFolder([selectedEmail]);
-                    } : undefined}
-                    className={isMobile ? "flex-1" : undefined}
-                  />
-                </ErrorBoundary>
+                {renderMailReader({
+                  activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
+                  cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
+                  discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
+                  handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation,
+                  handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
+                  handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
+                  handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
+                  handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll,
+                  handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
+                  handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
+                  leaveIfOpen, listQueryTotal, mailboxes, markAsRead, moveUnavailableHint, mvConversation,
+                  mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow,
+                  openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,
+                  reopenAfterUndo, replyDraft, reportDraftOpenFailure, reportEditAsNewFailure,
+                  rescheduleScheduledEmail, returnsToList, selectedEmail, selectedEmailIndex,
+                  selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader, setComposerMode,
+                  setFullscreenReading, setSelectionPaneHost, setShowComposer, t, toastUpdateFailure, undo,
+                  unifiedRole,
+                })}
               </>
             )}
             {dockedReply && <ReplyDock message={dockMessage}>{composerNode}</ReplyDock>}
@@ -3729,83 +2174,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         {!mvShell && !isMobile && !isEmbedded && !inlineApp && !fullscreenReading && <PluginSidePanel />}
         </div>
 
-        {/* Keyboard Shortcuts Modal */}
-        <LazyKeyboardShortcutsModal
-          isOpen={showShortcutsModal}
-          onClose={() => setShowShortcutsModal(false)}
-        />
-
-        {previewAttachment && (
-          <FilePreviewModal
-            name={previewAttachment.name}
-            onClose={() => setPreviewAttachment(null)}
-            onDownload={handlePreviewAttachmentDownload}
-            getFileContent={getPreviewAttachmentContent}
-            linksOff={previewAttachment.linksOff}
-            policyAccount={previewAttachment.policyAccount ?? null}
-          />
-        )}
-
-        {officeAttachment && (
-          <WopiEditor
-            target={{ kind: "attachment", blobId: officeAttachment.blobId, name: officeAttachment.name, type: officeAttachment.type, size: officeAttachment.size }}
-            accountId={officeAttachment.accountId}
-            slot={officeAttachment.slot}
-            onClose={() => setOfficeAttachment(null)}
-          />
-        )}
-
-        {showAppsModal && <SidebarAppsModal isOpen onClose={closeAppsModal} />}
-        {pendingMailtoAccountChoice && (
-          <ProtocolAccountPicker
-            kind="mailto"
-            operation={pendingMailtoAccountChoice}
-            accounts={getMailtoProtocolAccounts()}
-            activeAccountId={activeAccountId}
-            isSwitching={isProtocolAccountSwitching}
-            onSelect={(accountId) => void openMailtoForAccount(pendingMailtoAccountChoice, accountId)}
-            onCancel={() => setPendingMailtoAccountChoice(null)}
-          />
-        )}
-        <ConfirmDialog {...confirmDialogProps} />
-        <MoveToDialogHost selectedMailbox={selectedMailbox} />
-        {moveDialogEmail && <MoveToDialog
-          emails={[moveDialogEmail]}
-          mailboxes={moveFoldersFor([moveDialogEmail]).mailboxes}
-          heading={moveFoldersFor([moveDialogEmail]).owner}
-          selectedMailbox={selectedMailbox}
-          onClose={() => setMoveDialogEmail(null)}
-          onMove={(mailboxId) => {
-            if (moveDialogEmail) void handleMoveToMailbox(moveDialogEmail.id, mailboxId, emailKeyFor(moveDialogEmail));
-          }}
-        />}
-        {rescheduleTarget && (
-          <ScheduleSendDialog
-            isOpen
-            onClose={() => setRescheduleTarget(null)}
-            title={t('email_viewer.reschedule_send')}
-            supported={!!client?.hasDelayedSend()}
-            maxDelayedSend={client?.getMaxDelayedSend() ?? 0}
-            initialDate={rescheduleTarget.scheduledSendAt ? new Date(rescheduleTarget.scheduledSendAt) : undefined}
-            onSchedule={(delayedUntil) => {
-              const email = rescheduleTarget;
-              setRescheduleTarget(null);
-              void rescheduleListEmail(email, delayedUntil);
-            }}
-          />
-        )}
-        <PromptDialog {...promptDialogProps} />
-        {client && sharingMailbox && (
-          <MailboxShareDialog
-            client={client}
-            mailbox={sharingMailbox}
-            onClose={() => setSharingMailboxId(null)}
-          />
-        )}
-        <ShareNotificationToaster client={client} />
-        <TeamAssignDialogHost />
-        <TeamMentionHost />
-        <CalendarEventNotificationToaster client={client} />
+        {renderMailDialogs({
+          activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
+          getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
+          isProtocolAccountSwitching, moveDialogEmail, officeAttachment, openMailtoForAccount,
+          pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail,
+          rescheduleTarget, selectedMailbox, setMoveDialogEmail, setOfficeAttachment,
+          setPendingMailtoAccountChoice, setPreviewAttachment, setRescheduleTarget, setSharingMailboxId,
+          setShowShortcutsModal, sharingMailbox, showAppsModal, showShortcutsModal, t,
+        })}
         {floatingComposer && <MvComposeWindow>{composerNode}</MvComposeWindow>}
       </div>
     </DragDropProvider>

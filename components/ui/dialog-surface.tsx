@@ -25,13 +25,6 @@ export function usePortalRoot(): HTMLElement | null {
   return typeof document === "undefined" ? null : document.body;
 }
 
-/** The window and document a component is drawn in: the dialog window's inside one. */
-export function useOwnerWindow(): Window | null {
-  const surface = useContext(DialogSurfaceContext);
-  if (surface) return surface.win;
-  return typeof window === "undefined" ? null : window;
-}
-
 const noChanges = () => () => {};
 
 export type DialogSurfaceState =

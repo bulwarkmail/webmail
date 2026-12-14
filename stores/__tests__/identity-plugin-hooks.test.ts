@@ -143,6 +143,20 @@ describe('identity plugin hooks', () => {
     expect(result.current.identity?.id).toBe('id-1');
   });
 
+  it('keeps pictures and styles from other origins out of a signature a plugin renders', async () => {
+    identityHooks.onSignatureRender.register('test', (sig: { html: string; text: string }) => ({
+      ...sig,
+      html: '<p style="color:#123;background:url(https://elsewhere.example/a.png)">Ann</p><img src="https://elsewhere.example/b.gif"><img src="cid:logo">',
+    }));
+    const ident = identity();
+    const { result } = renderHook(() => usePluginSignature(ident));
+
+    await waitFor(() => expect(result.current.revision).toBe(1));
+    expect(result.current.identity?.htmlSignature).not.toContain('elsewhere.example');
+    expect(result.current.identity?.htmlSignature).toContain('color:#123');
+    expect(result.current.identity?.htmlSignature).toContain('cid:logo');
+  });
+
   // Plain-text mode reads textSignature, rich mode htmlSignature.
   it('makes the text signature from the HTML when a plugin changed only the HTML', async () => {
     identityHooks.onSignatureRender.register('test', (sig: { html: string; text: string }) => ({ ...sig, html: '<p>Ann &amp; Bo</p><p>Sales</p>' }));

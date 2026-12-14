@@ -107,7 +107,8 @@ function readCondition(entry: unknown, method: string, i: number): FilterConditi
   const at = `conditions[${i}]`;
   const c = readObject(entry, method, at, ['field', 'op', 'value', 'headerName']);
   const field = c.field as FilterRuleField;
-  const ops = FILTER_FIELD_OPS[field];
+  // Own keys only: a field named "constructor" is not one.
+  const ops = typeof field === 'string' && Object.hasOwn(FILTER_FIELD_OPS, field) ? FILTER_FIELD_OPS[field] : undefined;
   if (!ops) throw new Error(`${method}: ${at}.field must be one of ${Object.keys(FILTER_FIELD_OPS).join(', ')}`);
   const op = c.op as FilterRuleOp;
   if (!ops.includes(op)) throw new Error(`${method}: ${at}.op for ${field} must be one of ${ops.join(', ')}`);

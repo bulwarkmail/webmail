@@ -9,6 +9,7 @@ import {
   StyledTableHeader,
   StyledTableCell,
   TablePaste,
+  sanitizeTableStyle,
 } from '../table-paste';
 
 // The composer's table configuration (rich-text-editor.tsx).
@@ -192,5 +193,16 @@ describe('a draft round trip', () => {
     expect(ths[1].hasAttribute('data-cell-background')).toBe(false);
     expect(editor.getHTML()).not.toMatch(/data-cell-background/);
     editor.destroy();
+  });
+});
+
+describe('a font name written with an escaped space', () => {
+  it('keeps its space when a table style is filtered', () => {
+    expect(sanitizeTableStyle(String.raw`font-family:Segoe\20 UI;color:#111111`)).toContain('font-family: Segoe UI');
+    expect(sanitizeTableStyle(String.raw`font-family:Open\ Sans`)).toContain('font-family: Open Sans');
+  });
+
+  it('still drops a value that keeps a backslash', () => {
+    expect(sanitizeTableStyle(String.raw`font-family:a\"b;color:#111111`) ?? '').not.toContain('font-family');
   });
 });

@@ -157,13 +157,6 @@
     "drafts_not_saved": "Egy vagy több megnyitott üzenetet nem sikerült piszkozatként menteni.",
     "seconds_left": "Még {seconds, plural, one {# másodperc} other {# másodperc}}"
   },
-  "totp_reauth": {
-    "title": "A munkamenet lejárt",
-    "description": "A kétlépcsős kód megváltozott. A folytatáshoz adjon meg egy új kódot a hitelesítő alkalmazásból.",
-    "oauth_hint": "Hogy ez a kérés ne jelenjen meg újra, kérje meg a rendszergazdát, hogy kapcsolja be az OAuth-bejelentkezést (a Stalwart beépített OAuth-ját vagy egy külső identitásszolgáltatót).",
-    "code_label": "Hitelesítő kód",
-    "verify": "Ellenőrzés"
-  },
   "ux_p3_words": {
     "appearance_description": "A(z) {appName} megjelenésének módosítása.",
     "text_size_app": "Az alkalmazás összes szövegét méretezi. A 100% a normál méret.",

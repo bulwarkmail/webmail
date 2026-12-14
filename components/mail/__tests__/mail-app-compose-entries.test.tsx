@@ -316,6 +316,29 @@ describe('a plugin that stops a reply', () => {
   });
 });
 
+describe("a plugin that stops a row's reply, with mail marked read at once", () => {
+  it.each([
+    ['onReply', 'onBeforeReply'],
+    ['onReplyAll', 'onBeforeReplyAll'],
+    ['onForward', 'onBeforeForward'],
+  ] as const)("leaves the row's unread message unread after %s", async (handler, hook) => {
+    emailHooks[hook].register('test', async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      return false;
+    });
+    useSettingsStore.setState({ markAsReadDelay: 0 } as never);
+    const m2 = { ...message('m2', 20), keywords: {} } as Email;
+    const markAsRead = vi.fn().mockResolvedValue(true);
+    useEmailStore.setState({ emails: [message('m1', 30), m2], markAsRead } as never);
+    render(<MailApp />);
+    await viewer();
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+    expect(markAsRead.mock.calls.filter((call) => call[1] === 'm2')).toEqual([]);
+  });
+});
+
 describe('a composer opened after a reply with text was sent', () => {
   beforeEach(() => {
     useEmailStore.setState({

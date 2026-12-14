@@ -157,13 +157,6 @@
     "drafts_not_saved": "Ei eller fleire opne meldingar kunne ikkje lagrast som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekund}} att"
   },
-  "totp_reauth": {
-    "title": "Økta er utgått",
-    "description": "Tofaktorkoden din er endra. Skriv inn ein ny kode frå autentiseringsappen for å halde fram.",
-    "oauth_hint": "Be administratoren om å slå på innlogging med OAuth (den innebygde OAuth-støtta i Stalwart eller ein ekstern identitetsleverandør), så slepp du denne førespurnaden.",
-    "code_label": "Autentiseringskode",
-    "verify": "Stadfest"
-  },
   "ux_p3_words": {
     "appearance_description": "Endre korleis {appName} ser ut.",
     "text_size_app": "Skalerer all tekst i appen. 100 % er normal storleik.",

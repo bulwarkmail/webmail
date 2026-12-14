@@ -157,13 +157,6 @@
     "drafts_not_saved": "Vienu vai vairākas atvērtās vēstules neizdevās saglabāt kā melnrakstus.",
     "seconds_left": "{seconds, plural, zero {Atlikušas # sekundes} one {Atlikusi # sekunde} other {Atlikušas # sekundes}}"
   },
-  "totp_reauth": {
-    "title": "Sesija ir beigusies",
-    "description": "Jūsu divfaktoru kods ir mainījies. Lai turpinātu, ievadiet jaunu kodu no autentifikācijas lietotnes.",
-    "oauth_hint": "Lai šis pieprasījums vairs neparādītos, lūdziet administratoram ieslēgt pieteikšanos ar OAuth (Stalwart iebūvēto OAuth vai ārēju identitātes nodrošinātāju).",
-    "code_label": "Autentifikācijas kods",
-    "verify": "Apstiprināt"
-  },
   "ux_p3_words": {
     "appearance_description": "Mainiet {appName} izskatu.",
     "text_size_app": "Maina visa lietotnes teksta lielumu. 100% ir parastais lielums.",

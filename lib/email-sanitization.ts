@@ -3,6 +3,7 @@ import { applyNewTabToAnchor } from './email-links';
 import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
+import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -39,12 +40,52 @@ export const EMAIL_SANITIZE_CONFIG = {
 };
 
 /**
- * Sanitize with `afterAttributes` run on every element once DOMPurify has
- * cleaned its attributes. DOMPurify's hooks are global, so they are removed
- * again before anything else can sanitize.
+ * Whether a style attribute could hold script at all: anything that hides
+ * words (an escape, a comment) or the words themselves once the tab and
+ * line breaks a URL parser drops are gone. Most styles have none of it, and
+ * then the attribute isn't read further.
  */
-function sanitizeWithHook(html: string, config: Config, afterAttributes: (node: Element) => void): string {
-  DOMPurify.addHook('afterSanitizeAttributes', afterAttributes);
+function mayRunScript(style: string): boolean {
+  if (style.includes('\\') || style.includes('/*')) return true;
+  const lower = style.toLowerCase();
+  if (lower.includes('expression')) return true;
+  return (/[\t\n\r]/.test(lower) ? lower.replace(/[\t\n\r]/g, '') : lower).includes('script');
+}
+
+/** A URL naming script, read as a URL parser reads it: tab and line breaks out, leading controls and spaces trimmed. */
+function isScriptUrl(url: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /^(?:javascript|vbscript):/i.test(url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, ''));
+}
+
+/**
+ * Style that runs script in browsers long gone (IE's expression(), also
+ * split by a comment as IE read it) or names a script URL. No browser the
+ * app supports acts on either, and no mail needs them: dropped so the output
+ * holds what the sanitizer promises. Decided on the declaration as the
+ * browser tokenizes it, so the same words inside a quoted string stay.
+ */
+function runsScript(declaration: DeclarationScan): boolean {
+  return /expression\s*\(/i.test(declaration.plain) || declaration.urls.some(isScriptUrl);
+}
+
+function restrictScriptInStyle(node: Element): void {
+  const style = node.getAttribute('style');
+  if (!style || !mayRunScript(style)) return;
+  dropStyleDeclarations(node, runsScript);
+}
+
+/**
+ * Sanitize with `afterAttributes` run on every element once DOMPurify has
+ * cleaned its attributes, after the style check every sanitizer shares.
+ * DOMPurify's hooks are global, so they are removed again before anything
+ * else can sanitize.
+ */
+function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
+    afterAttributes?.(node);
+  });
   try {
     return DOMPurify.sanitize(html, config);
   } finally {
@@ -291,6 +332,40 @@ export function sanitizeSignatureHtmlForDisplay(html: string): string {
 }
 
 /**
+ * The previews of texts kept for later (templates, signatures, the
+ * out-of-office reply) load nothing but attached (cid:) and inline (data:)
+ * pictures, whoever wrote the text. They render in the app's own page, where
+ * every picture is a request from the app; the page can't tell a text the
+ * user wrote from one a plugin stored. Only the preview changes: the
+ * composer and the message that goes out keep the text as it is stored.
+ */
+function restrictPreviewResources(node: Element): void {
+  blockAppOriginResourcesOnNode(node, typeof window === 'undefined' ? null : window.location.origin);
+  blockExternalResourcesOnNode(node);
+}
+
+/** A stored template's or out-of-office reply's HTML, for its preview in the app page. */
+export function sanitizeEmailHtmlForPreview(html: string): string {
+  return sanitizeWithHook(html, EMAIL_SANITIZE_CONFIG, (node) => {
+    restrictPreviewResources(node);
+    restrictDataUriResourcesOnNode(node);
+  });
+}
+
+/** A stored signature, for its preview in the settings: as sanitizeSignatureHtmlForDisplay, loading nothing remote. */
+export function sanitizeSignatureHtmlForPreview(html: string): string {
+  if (!html?.trim()) return '';
+  return sanitizeWithHook(html, SIGNATURE_DISPLAY_CONFIG, (node) => {
+    restrictSignatureImages(node);
+    restrictPreviewResources(node);
+    if (node.tagName === 'A') {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+}
+
+/**
  * Sanitizer for HTML a plugin asks the composer to insert into the message
  * being written - today the link block an `onBeforeBlobUpload` handler returns
  * when it offloads an attachment (see `ExternalAttachmentResult`).
@@ -307,25 +382,63 @@ const PLUGIN_BODY_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [...SIGNATURE_SANITIZE_CONFIG.ALLOWED_TAGS, 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'pre', 'code', 's', 'hr'],
 };
 
+/** What plugin-authored HTML may load: parts attached to the message, or raster images inside it. */
+const PLUGIN_RESOURCE = /^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
+
+/** Functions whose value the browser only knows when it applies the style. */
+const UNKNOWN_UNTIL_APPLIED = new Set(['var', 'env', 'attr']);
+
 /**
- * Drop images in plugin-authored HTML unless they are embedded. A plugin's
- * network reach is its manifest's `httpOrigins`, enforced by the sandbox
- * CSP; an `https:` image the host page then loads for it is a request to
- * any origin, carrying whatever the plugin put in the URL. A user's own
- * signature may keep remote images (restrictSignatureImages); a plugin's
- * text may not.
+ * Whether a style declaration could make the browser load anything but a
+ * PLUGIN_RESOURCE, decided on the declaration as the browser reads it (see
+ * scanDeclarations). Every address it names counts: url() and src()
+ * contents, strings in image-set() and the other image functions. So does
+ * anything that can't be decided from the text: a declaration the browser
+ * would read differently (an unterminated string, comment or url()), an
+ * at-rule, a custom property, which can carry an address into another
+ * declaration, and var(), env() or attr(), whose value comes from elsewhere.
+ * For plugin HTML the safe side is to lose a style.
  */
-function restrictPluginImages(node: Element): void {
-  if (node.tagName !== 'IMG') return;
-  const src = node.getAttribute('src');
-  if (!src || !/^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
-    node.remove();
+function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
+  if (declaration.incomplete || declaration.atRule || declaration.property.startsWith('--')) return true;
+  // A function named `--x()` is one the page defines (`@function`): it
+  // returns what its author wrote, like var().
+  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name) || name.startsWith('--'))) return true;
+  // `url/**/(https://...)`: the browser reads a word and a bracket and loads
+  // nothing, but older engines read one url(). The scan writes the url()s it
+  // read as `url()` and strings as `""`, so an address after `url(` here is
+  // one written around a comment.
+  if (/(?:url|src)\s*\(\s*[^\s)"]/i.test(declaration.plain)) return true;
+  const refs = [...declaration.urls, ...declaration.imageStrings];
+  // No attached or inline picture needs a comment opener in its address; one
+  // there means the text was written to be read two ways.
+  if (refs.some((ref) => ref.includes('/*'))) return true;
+  return refs.some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
+}
+
+/**
+ * Keep plugin-authored HTML from loading anything that isn't embedded. A
+ * plugin's network reach is its manifest's `httpOrigins`, enforced by the
+ * sandbox CSP; an image or a style the host page then loads for it is a
+ * request to any origin, carrying whatever the plugin put in the URL. So
+ * images go unless embedded, and so do the style declarations that load
+ * something else; colours and layout stay. A user's own signature may keep
+ * remote images (restrictSignatureImages); a plugin's text may not.
+ */
+function restrictPluginResources(node: Element): void {
+  if (node.tagName === 'IMG') {
+    const src = node.getAttribute('src');
+    if (!src || !PLUGIN_RESOURCE.test(src)) {
+      node.remove();
+      return;
+    }
   }
+  dropStyleDeclarations(node, styleLoadsFromElsewhere);
 }
 
 export function sanitizePluginBodyHtml(html: string): string {
   if (!html?.trim()) return '';
-  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginImages);
+  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginResources);
 }
 
 /**
@@ -352,6 +465,7 @@ export function sanitizeI18nHtml(html: string): string {
     }
   });
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
     if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
       node.setAttribute('rel', 'noopener noreferrer');
     }
@@ -388,5 +502,5 @@ const PLAIN_TEXT_RENDERED_CONFIG = {
 export function sanitizePlainTextRenderedHtml(html: string): string {
   // target/rel survive the URI check via ADD_URI_SAFE_ATTR (#594); the plaintext
   // linkifier only emits http(s), so no per-scheme handling is needed here.
-  return DOMPurify.sanitize(html, PLAIN_TEXT_RENDERED_CONFIG);
+  return sanitizeWithHook(html, PLAIN_TEXT_RENDERED_CONFIG);
 }

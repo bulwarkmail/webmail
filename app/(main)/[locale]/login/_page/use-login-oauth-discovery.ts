@@ -46,5 +46,3 @@ export function useLoginOAuthDiscovery(page: LoginServerState & LoginFormState) 
   }, [serverOauthEnabled, serverUrl, effectiveOauthIssuerUrl, selectedServer?.id, setOauthDiscoveredFor, setOauthDiscoveryDone, setOauthIssuerMismatch, setOauthMetadata]);
   return {  };
 }
-
-export type LoginOAuthDiscovery = ReturnType<typeof useLoginOAuthDiscovery>;

@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/browser-navigation";
 import { buildMobileHandoffUrl, desktopHandoffTarget } from "@/lib/auth/mobile-handoff";
 import { confirmMobileHandoffCodeUrl } from "@/lib/auth/mobile-handoff-client";
-import { clearMobileHandoff } from "@/lib/auth/parked-sign-in";
+import { clearMobileHandoff, markPairReauthDone } from "@/lib/auth/parked-sign-in";
 
 /** The provider's answer on the callback address. */
 export interface AuthorizationAnswer {
@@ -39,9 +39,7 @@ export async function confirmPairReauth(answer: AuthorizationAnswer): Promise<bo
   try {
     const res = await postAnswer("/api/auth/reauth/sso/complete", answer);
     if (!res.ok) return false;
-    try {
-      sessionStorage.setItem("pair_reauth_done", "1");
-    } catch { /* ignore */ }
+    markPairReauthDone();
     return true;
   } catch {
     return false;

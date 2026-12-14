@@ -36,12 +36,6 @@
     "reason_max": "Bạn đã được đăng xuất vì đã đăng nhập trong {hours, plural, one {# giờ} other {# giờ}}. Đây là thời gian tối đa tổ chức của bạn cho phép.",
     "drafts_not_saved": "Không thể lưu một số thư bạn đang soạn thành bản nháp."
   },
-  "totp_reauth": {
-    "title": "Nhập mã mới",
-    "description": "Mã trước đó của bạn không còn hiệu lực. Hãy mở ứng dụng xác thực và nhập mã mới để tiếp tục.",
-    "oauth_hint": "Yêu cầu này sẽ xuất hiện lại sau một khoảng thời gian. Quản trị viên có thể ngừng yêu cầu này bằng cách bật phương thức đăng nhập khác (OAuth).",
-    "code_label": "Mã từ ứng dụng xác thực"
-  },
   "email_list": {
     "permanent_delete_confirm_message": "Thư này sẽ bị xóa vĩnh viễn. Bạn không thể khôi phục lại.",
     "permanent_delete_confirm_batch_message": "{count, plural, one {Thư này} other {# thư này}} sẽ bị xóa vĩnh viễn. Bạn không thể khôi phục {count, plural, one {thư này} other {các thư này}}.",

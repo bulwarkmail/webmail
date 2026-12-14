@@ -94,5 +94,3 @@ export function useLoginSignedIn(page: LoginShell & LoginTarget & LoginHandoff &
   }, [formData, clearError, setHandoffError]);
   return { offerMobileHandoff };
 }
-
-export type LoginSignedIn = ReturnType<typeof useLoginSignedIn>;
