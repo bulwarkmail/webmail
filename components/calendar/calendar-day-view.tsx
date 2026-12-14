@@ -94,7 +94,7 @@ function useDayGrid(props: TimeGridProps) {
   return {
     label: intlFormatter.dateTime(selectedDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
     props, rootRef, headerRef, handleStripScroll, stripWidth, startSentinelRef, endSentinelRef,
-    days, columnsStyle, gutterClass, hours, hourHeight, revealMinutes, eventsByDay, calendarMap,
+    days, colWidth, columnsStyle, gutterClass, hours, hourHeight, revealMinutes, eventsByDay, calendarMap,
     slotProps, isInView, hasAllDayRow, visibleKey, intlFormatter, canToggleHours, showAllHours,
     configuredHours, toggleAllHours, tasksByDay, t,
   };

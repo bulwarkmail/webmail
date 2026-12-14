@@ -180,7 +180,7 @@ function useWeekGrid(props: CalendarWeekViewProps) {
   return {
     label: t("views.week"),
     props, rootRef, headerRef, handleStripScroll, stripWidth, startSentinelRef, endSentinelRef,
-    days, columnsStyle, gutterClass, hours, hourHeight, revealMinutes, eventsByDay, calendarMap,
+    days, colWidth, columnsStyle, gutterClass, hours, hourHeight, revealMinutes, eventsByDay, calendarMap,
     slotProps, isInView, fitsPane, hasAllDay, allDaysWhenNarrow, columnsPerWeek, canCompact,
     compact, tCal, canToggleHours, showAllHours, configuredHours, toggleAllHours, intlFormatter,
     tabStopDayKey, tasksByDay, dayEventRows, maxContentRows, DEFAULT_ALL_DAY_MAX_ROWS,
