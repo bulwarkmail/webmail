@@ -16,7 +16,17 @@ import type { InstalledPlugin, Permission } from '@/lib/plugin-types';
  * IndexedDB are mocked.
  */
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), codeIds: vi.fn(), saveCode: vi.fn() }));
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), codeIds: vi.fn(), saveCode: vi.fn(), verifyThrows: false }));
+
+// The verification code itself can fail (a chunk gone after a deploy): that is no refusal.
+vi.mock('@/lib/pqc/signature', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/pqc/signature')>();
+  return {
+    ...actual,
+    verifyComposite: (...args: Parameters<typeof actual.verifyComposite>) =>
+      (mocks.verifyThrows ? Promise.reject(new Error('Loading chunk 123 failed')) : actual.verifyComposite(...args)),
+  };
+});
 
 vi.mock('@/lib/plugin-storage', () => ({
   pluginStorage: {
@@ -81,12 +91,19 @@ async function signed(shape: Shape, secretKey = hybrid.secretKey) {
 
 /** What the server answers: the key document, its plugin list, the bundle and the signature document. */
 let server: { keys: unknown; plugins: unknown[]; signatures: unknown[] };
+/** A route that fails: an HTTP status, or 'network' for a request that never gets an answer. */
+let failing: { keys?: number | 'network'; signatures?: number | 'network' };
 const asked = (path: string) => mocks.apiFetch.mock.calls.filter(([url]) => String(url).startsWith(path)).length;
 
+function fail(how: number | 'network'): Response {
+  if (how === 'network') throw new TypeError('Failed to fetch');
+  return Response.json({ error: 'Plugin signing does not work on this server' }, { status: how });
+}
+
 function route(url: string): Response {
-  if (url === '/api/plugin-signing-pubkey') return Response.json(server.keys);
+  if (url === '/api/plugin-signing-pubkey') return failing.keys ? fail(failing.keys) : Response.json(server.keys);
   if (url === '/api/plugins') return Response.json({ plugins: server.plugins, themes: [] });
-  if (url.includes('/bundle/signature')) return Response.json({ signatures: server.signatures, frameSignatures: [] });
+  if (url.includes('/bundle/signature')) return failing.signatures ? fail(failing.signatures) : Response.json({ signatures: server.signatures, frameSignatures: [] });
   if (url.includes('/bundle')) return new Response(CODE, { headers: { 'X-Bundle-Signature': ED_SIGNATURE } });
   return new Response(null, { status: 404 });
 }
@@ -110,6 +127,8 @@ beforeEach(async () => {
   mocks.apiFetch.mockImplementation(async (url: string) => route(url));
   mocks.codeIds.mockResolvedValue([]);
   mocks.saveCode.mockResolvedValue(undefined);
+  mocks.verifyThrows = false;
+  failing = {};
   server = { keys: WITH_HYBRID, plugins: [ALPHA], signatures: [await signed({})] };
   usePluginStore.setState({ plugins: [], initialized: false });
 });
@@ -138,7 +157,7 @@ describe('a registry entry changed in the store, with the same version and bundl
     expect(alpha.permissions).toEqual(['ui:toolbar']);
     expect(pluginHasPermission(alpha, 'email:send' as Permission)).toBe(false);
     expect(alpha.refusedByServer).toMatch(/signature does not cover what the server lists now.*other permissions/);
-    expect(alpha).toMatchObject({ status: 'error', error: expect.stringMatching(/^Refused by the server: /) });
+    expect(alpha).toMatchObject({ status: 'error', error: 'server-refused' });
     expect(deactivatePlugin).toHaveBeenCalledWith('alpha');
     expect(loadPlugin).not.toHaveBeenCalled();
   });
@@ -234,14 +253,102 @@ describe('the kept record', () => {
 });
 
 describe('a server without a hybrid key', () => {
-  it('Ed25519 only: the list gives the shape, as before', async () => {
+  it('Ed25519 only: the list gives the shape of a plugin never verified under a hybrid key, as before', async () => {
     server.keys = ED25519_ONLY;
     mocks.codeIds.mockResolvedValue(['alpha']);
-    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    const { signedStatement: _none, ...never } = await installedAlpha();
+    usePluginStore.setState({ plugins: [never as InstalledPlugin] });
     server.plugins = [{ ...ALPHA, permissions: ['ui:toolbar', 'email:read'] }];
     const alpha = (await start())!;
     expect(alpha).toMatchObject({ permissions: ['ui:toolbar', 'email:read'], signedStatement: undefined, refusedByServer: undefined });
     expect(asked('/api/admin/plugins/alpha/bundle/signature')).toBe(0);
+  });
+});
+
+// While the key or signature document can't be had, the kept statement decides: the plugin runs on
+// it only when the server lists exactly that. Nothing of this is stored; the next start checks again.
+describe('a check that can\'t run', () => {
+  const WIDE = { permissions: ['ui:toolbar', 'email:send'] };
+  beforeEach(() => mocks.codeIds.mockResolvedValue(['alpha']));
+
+  it.each([
+    ['the signature route answers 503', () => { failing.signatures = 503; }],
+    ['the signature route answers 409', () => { failing.signatures = 409; }],
+    ['the signature route gets no answer', () => { failing.signatures = 'network'; }],
+    ['the key document answers 500', () => { failing.keys = 500; }],
+    ['the key document gets no answer', () => { failing.keys = 'network'; }],
+  ])('does not run a plugin the admin narrowed while %s', async (_name, breakIt) => {
+    usePluginStore.setState({ plugins: [await installedAlpha(WIDE)] });
+    server.plugins = [ALPHA];
+    server.signatures = [await signed({})];
+    breakIt();
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(deactivatePlugin).toHaveBeenCalledWith('alpha');
+    expect(alpha).toMatchObject({ signatureUnchecked: 'unchecked', status: 'error', error: 'signature-unchecked' });
+    expect(alpha.refusedByServer).toBeUndefined();
+
+    // Not stored: a reload doesn't remember it, and the next start with the routes back takes the narrowing.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(JSON.parse(localStorage.getItem('plugin-storage')!).state.plugins[0].signatureUnchecked).toBeUndefined();
+    failing = {};
+    const next = (await start())!;
+    expect(next).toMatchObject({ permissions: ['ui:toolbar'], signatureUnchecked: undefined, status: 'enabled', error: undefined });
+    expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha', permissions: ['ui:toolbar'] }));
+  });
+
+  it('does not run a plugin the server lists wider while the signature route fails', async () => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.plugins = [{ ...ALPHA, ...WIDE }];
+    failing.signatures = 503;
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], signatureUnchecked: 'unchecked' });
+  });
+
+  it('runs a plugin on its kept statement when the server lists exactly that', async () => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    failing.keys = 500;
+    const alpha = (await start())!;
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], signatureUnchecked: undefined, status: 'enabled' });
+    expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha', permissions: ['ui:toolbar'] }));
+  });
+
+  it('does not take an error in the check itself for a refusal by the server', async () => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.plugins = [{ ...ALPHA, ...WIDE }];
+    server.signatures = [await signed(WIDE)];
+    mocks.verifyThrows = true;
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ signatureUnchecked: 'unchecked', error: 'signature-unchecked', permissions: ['ui:toolbar'] });
+    expect(alpha.refusedByServer).toBeUndefined();
+  });
+});
+
+// A plugin verified under a hybrid key stays held to its statement when the key document answers
+// 404 or lists Ed25519 alone (something in front of the server, an old build behind its name).
+describe('a key document without the hybrid key, for a plugin verified under one', () => {
+  beforeEach(() => mocks.codeIds.mockResolvedValue(['alpha']));
+
+  it.each([
+    ['answers 404', () => { failing.keys = 404; }],
+    ['lists Ed25519 alone', () => { server.keys = ED25519_ONLY; }],
+  ])('%s: the plugin keeps its statement and does not take a wider list', async (_name, breakIt) => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.plugins = [{ ...ALPHA, permissions: ['ui:toolbar', 'email:send'] }];
+    breakIt();
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], signedStatement: expect.objectContaining({ alg: 'mldsa65-ed25519' }), signatureUnchecked: 'key-gone', error: 'signing-key-gone' });
+  });
+
+  it('runs on the kept statement while the server lists exactly that', async () => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    failing.keys = 404;
+    const alpha = (await start())!;
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], signatureUnchecked: undefined });
+    expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha' }));
   });
 });
 

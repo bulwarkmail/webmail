@@ -251,6 +251,11 @@ export interface InstalledTheme {
   typography?: ThemeTypography;
 }
 
+/** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */
+export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
+export const PLUGIN_SIGNATURE_UNCHECKED_ERROR = 'signature-unchecked';
+export const PLUGIN_SIGNING_KEY_GONE_ERROR = 'signing-key-gone';
+
 export interface InstalledPlugin {
   /** From the manifest: see PluginManifest.credentials. */
   credentials?: Record<string, CredentialSpec>;
@@ -310,6 +315,14 @@ export interface InstalledPlugin {
    * until a sync clears this.
    */
   refusedByServer?: string;
+  /**
+   * This page couldn't check the signature (a key or signature document that
+   * can't be had, an error in the check), and what the server lists differs
+   * from the kept statement: the plugin doesn't start on this page. Never
+   * stored (partialize); the next start checks again. `key-gone`: the server
+   * no longer lists the hybrid key this plugin was verified under.
+   */
+  signatureUnchecked?: 'unchecked' | 'key-gone';
   /**
    * Validated allowlist of external HTTPS origins this plugin may target via
    * `api.http.fetch()`. Carried over from the manifest at install time.

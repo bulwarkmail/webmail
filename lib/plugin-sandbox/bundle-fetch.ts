@@ -86,6 +86,19 @@ export interface ManagedBundleRef extends ExpectedPlugin {
   bundleHash?: string | null;
 }
 
+/**
+ * checkManagedShape couldn't run: the key or signature document can't be had,
+ * or the check itself failed. `keyGone`: the plugin was verified under a
+ * hybrid key the server no longer lists. Told apart by name, not instanceof
+ * (one class per bundle copy).
+ */
+export class ShapeUncheckedError extends Error {
+  constructor(message: string, readonly keyGone = false, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'ShapeUncheckedError';
+  }
+}
+
 /** Hybrid signatures a download just verified, by plugin id and bundle hash, for checkManagedShape. */
 const verifiedAtDownload = new Map<string, BundleSignature>();
 const downloadKey = (pluginId: string, bundleHash: string | null | undefined) => `${pluginId}\n${bundleHash ?? ''}`;
@@ -103,11 +116,14 @@ const downloadKey = (pluginId: string, bundleHash: string | null | undefined) =>
  * - refused: no signature covers what the server lists now. The browser
  *   keeps what it verified before and doesn't run the plugin.
  * - unsigned: the server lists no hybrid key (an Ed25519-only server, or one
- *   that signs nothing). Nothing signs the shape; the list's word is all
- *   there is, as before.
+ *   that signs nothing) and this browser never verified the plugin under
+ *   one. Nothing signs the shape; the list's word is all there is, as before.
  *
- * Throws when the key document or the signature document can't be had; the
- * caller then changes nothing.
+ * Throws ShapeUncheckedError when the check can't run: a key or signature
+ * document that can't be had, an error in the check, or a server that no
+ * longer lists the hybrid key `known` was verified under (a key document
+ * answering 404 or listing Ed25519 alone is then unavailable, never
+ * "unsigned": a plugin once held to a statement stays held to it).
  */
 export type ShapeCheck =
   | { kind: 'verified'; signature: BundleSignature }
@@ -115,8 +131,16 @@ export type ShapeCheck =
   | { kind: 'unsigned' };
 
 export async function checkManagedShape(plugin: ManagedBundleRef, known?: BundleSignature | null): Promise<ShapeCheck> {
-  const keys = await getPluginSigningKeys();
-  if (!keys || !keys.hybridRequired) return { kind: 'unsigned' };
+  let keys;
+  try {
+    keys = await getPluginSigningKeys();
+  } catch (err) {
+    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), false, { cause: err });
+  }
+  if (!keys || !keys.hybridRequired) {
+    if (known) throw new ShapeUncheckedError('the server no longer lists the hybrid signing key this plugin was verified under', true);
+    return { kind: 'unsigned' };
+  }
   if (!plugin.bundleHash) return { kind: 'refused', reason: 'the server lists no hash for its code' };
   // The download's signature is used once, by the check that follows it.
   const fromDownload = verifiedAtDownload.get(downloadKey(plugin.id, plugin.bundleHash));
@@ -125,10 +149,17 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
     if (!candidate) continue;
     const found = await shapeSignature([candidate], plugin, plugin.bundleHash);
     if ('signature' in found) return { kind: 'verified', signature: found.signature };
+    if ('unavailable' in found) throw new ShapeUncheckedError(found.unavailable);
   }
-  const doc = await fetchSignatureDocument(plugin.id, plugin.bundleHash);
+  let doc;
+  try {
+    doc = await fetchSignatureDocument(plugin.id, plugin.bundleHash);
+  } catch (err) {
+    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), false, { cause: err });
+  }
   const found = await shapeSignature(doc?.signatures ?? [], plugin, plugin.bundleHash);
   if ('signature' in found) return { kind: 'verified', signature: found.signature };
+  if ('unavailable' in found) throw new ShapeUncheckedError(found.unavailable);
   if ('unsigned' in found) return { kind: 'unsigned' };
   return { kind: 'refused', reason: found.problem };
 }

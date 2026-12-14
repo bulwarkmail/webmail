@@ -173,13 +173,15 @@ export async function shapeSignature(
   signatures: BundleSignature[],
   expected: ExpectedPlugin,
   bundleHash: string,
-): Promise<{ signature: BundleSignature } | { problem: string } | { unsigned: true }> {
+): Promise<{ signature: BundleSignature } | { problem: string } | { unsigned: true } | { unavailable: string }> {
   try {
     const keys = await getPluginSigningKeys();
     if (!keys || !keys.hybridRequired) return { unsigned: true };
     return await hybridSignatureFor(keys, signatures, expected, bundleHash);
   } catch (err) {
-    return { problem: err instanceof PluginSigningKeysUnavailableError ? err.message : 'its signature could not be checked' };
+    // The check itself failed (the key document, a code chunk gone after a deploy, the
+    // verification code): that says nothing about the plugin.
+    return { unavailable: err instanceof Error ? err.message : String(err) };
   }
 }
 

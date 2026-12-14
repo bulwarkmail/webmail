@@ -105,9 +105,18 @@ describe('loadSandboxedPlugin for a plugin the server refused', () => {
   it('starts nothing, and says why', async () => {
     mocks.getCode.mockResolvedValue(CODE);
     await loadSandboxedPlugin(plugin({ refusedByServer: 'the server refuses it' }));
-    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'Refused by the server: the server refuses it' });
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'server-refused' });
     expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
     expect(mocks.getCode).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing this page could not check', async () => {
+    mocks.getCode.mockResolvedValue(CODE);
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'unchecked' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signature-unchecked' });
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-gone' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-gone' });
+    expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
   });
 });
 

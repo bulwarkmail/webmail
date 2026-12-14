@@ -6,6 +6,7 @@ import { cancelConnectFor, forgetCredentials } from '@/lib/plugin-sandbox/connec
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -19,7 +20,7 @@ import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
 import { sha256Hex } from '@/lib/plugin-sandbox/bundle-integrity';
 import { checkManagedShape, downloadManagedBundle, type ShapeCheck } from '@/lib/plugin-sandbox/bundle-fetch';
-import { parseStatement } from '@/lib/plugin-sandbox/bundle-statement';
+import { parseStatement, statementMismatch } from '@/lib/plugin-sandbox/bundle-statement';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -493,6 +494,8 @@ export const usePluginStore = create<PluginStoreState>()(
           // Reset runtime state on persist
           status: p.enabled ? 'enabled' : 'installed',
           error: undefined,
+          // A signature this page couldn't check is checked again at the next start.
+          signatureUnchecked: undefined,
         })),
       }),
       onRehydrateStorage: () => {
@@ -502,7 +505,7 @@ export const usePluginStore = create<PluginStoreState>()(
             state.plugins = dedupeInstalledPlugins(state.plugins);
             // The status isn't kept; a plugin the server refused stays stopped until a sync says otherwise.
             state.plugins = state.plugins.map(p => (p.managed && p.refusedByServer
-              ? { ...p, status: 'error' as const, error: `Refused by the server: ${p.refusedByServer}` }
+              ? { ...p, status: 'error' as const, error: PLUGIN_SERVER_REFUSED_ERROR }
               : p));
             state.initialized = false;
             // The rail lists the pages each plugin declared last time from
@@ -671,6 +674,7 @@ function serverMeta(sp: ServerPluginInfo, shape: ShapeCheck) {
     settingsSchema: sp.settingsSchema,
     locales: sp.locales,
     refusedByServer: undefined,
+    signatureUnchecked: undefined,
   };
 }
 
@@ -772,6 +776,12 @@ async function syncServerPlugins(
         continue;
       }
       if (outcome.refused) continue;
+      // The signature couldn't be checked and what the server lists differs from what was:
+      // not on this page.
+      if (outcome.shape.kind === 'unchecked') {
+        if (local) holdUncheckedPlugin(local, outcome.shape.keyGone, set);
+        continue;
+      }
 
       if (isNew || !local) {
         const plugin = newServerPlugin(sp, outcome.shape);
@@ -842,7 +852,7 @@ async function fetchServerBundles(
       const code = await downloadPluginBundle(sp);
       if (!code) return null;
       const shape = await pluginShape(sp, null);
-      if (!shape || shape.kind === 'refused') return null;
+      if (shape.kind === 'refused' || shape.kind === 'unchecked') return null;
       await cacheManagedBundle(sp.id, code);
       return { sp, isNew: true, needsBundle: true, refused: false as const, shape };
     }
@@ -873,9 +883,16 @@ async function fetchServerBundles(
       if (!code) return null;
     }
     // Also with the bundle cached: what the server lists must be what a signature covers.
-    const shape = await pluginShape(sp, local.signedStatement);
-    if (!shape) return null;
-    if (code !== null && shape.kind !== 'refused') await cacheManagedBundle(sp.id, code);
+    let shape = await pluginShape(sp, local.signedStatement);
+    if (shape.kind === 'unchecked') {
+      // The check can't run. The kept statement, verified before, still decides: the plugin
+      // runs on it only when the server lists exactly that (an admin's narrowing or widening
+      // waits for a check), and a new bundle isn't taken.
+      if (code !== null || !keptStatementMatches(local, sp)) return { sp, isNew: false, needsBundle: false, refused: false as const, shape };
+      shape = { kind: 'verified', signature: local.signedStatement! };
+    }
+    // A download verified its signature against the same answer, so its shape check holds.
+    if (code !== null) await cacheManagedBundle(sp.id, code);
     return { sp, isNew: false, needsBundle, refused: false as const, shape };
   }));
 }
@@ -885,15 +902,35 @@ async function fetchServerBundles(
  * had, so the sync changes nothing for this plugin and it keeps what it was
  * verified as.
  */
-async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedStatement'] | null): Promise<ShapeCheck | null> {
+async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedStatement'] | null): Promise<ShapeCheck | { kind: 'unchecked'; keyGone: boolean }> {
   try {
     const shape = await checkManagedShape(sp, known);
     if (shape.kind === 'refused') console.error(`[plugin-store] Refusing plugin "${sp.id}": ${shape.reason}`);
     return shape;
   } catch (err) {
     console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${err instanceof Error ? err.message : String(err)}`);
-    return null;
+    return { kind: 'unchecked', keyGone: (err as { name?: unknown; keyGone?: unknown } | null)?.name === 'ShapeUncheckedError' && (err as { keyGone?: unknown }).keyGone === true };
   }
+}
+
+/** Whether the server lists exactly what the record's kept statement says, for the cached bundle. */
+function keptStatementMatches(local: InstalledPlugin, sp: ServerPluginInfo): boolean {
+  const kept = parseStatement(local.signedStatement?.statement);
+  return !!kept && !!sp.bundleHash && sp.bundleHash === local.bundleHash && statementMismatch(kept, sp, sp.bundleHash) === null;
+}
+
+/** Doesn't start a plugin this page couldn't check; nothing of it is stored, the next start checks again. */
+function holdUncheckedPlugin(
+  local: InstalledPlugin,
+  keyGone: boolean,
+  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+): void {
+  deactivatePlugin(local.id);
+  set(state => ({
+    plugins: state.plugins.map(p => (p.id === local.id
+      ? { ...p, signatureUnchecked: keyGone ? 'key-gone' as const : 'unchecked' as const, status: 'error' as const, error: keyGone ? PLUGIN_SIGNING_KEY_GONE_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR }
+      : p)),
+  }));
 }
 
 /** Stops a plugin the server's last answer refuses; its record, data and bundle stay. */
@@ -905,7 +942,7 @@ function stopRefusedPlugin(
   deactivatePlugin(local.id);
   set(state => ({
     plugins: state.plugins.map(p => (p.id === local.id
-      ? { ...p, refusedByServer: reason, status: 'error' as const, error: `Refused by the server: ${reason}` }
+      ? { ...p, refusedByServer: reason, status: 'error' as const, error: PLUGIN_SERVER_REFUSED_ERROR }
       : p)),
   }));
 }
@@ -947,7 +984,7 @@ function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo, shape:
   const next: InstalledPlugin = {
     ...local,
     // Refused at the last start and accepted now: it runs again as the user left it.
-    ...(local.refusedByServer ? { status: local.enabled ? 'enabled' as const : 'installed' as const, error: undefined } : {}),
+    ...(local.refusedByServer || local.signatureUnchecked ? { status: local.enabled ? 'enabled' as const : 'installed' as const, error: undefined } : {}),
     ...serverMeta(sp, shape),
     ...(shouldAutoEnable ? { enabled: true, status: 'enabled' as const, ...(sp.forceEnabled ? {} : synced ? { chosen: true } : { autoEnabled: true }) } : {}),
     ...(shouldAutoDisable ? { enabled: false, status: 'installed' as const, autoEnabled: false, ...(synced === false ? { chosen: true } : {}) } : {}),
