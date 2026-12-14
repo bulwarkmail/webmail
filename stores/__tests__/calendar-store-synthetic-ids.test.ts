@@ -225,12 +225,12 @@ describe('updateEvent on an expanded occurrence', () => {
 // server holds it right before the write (fromCurrent, see
 // withRaisedSequences): a copy read earlier may be older. The read goes
 // where the write goes.
-describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('a change built on the series read right before it on Stalwart %s', (version) => {
-  // The series as the server holds it: 0.16 copies the SEQUENCE into an
-  // override, 1.0 leaves it out of the PatchObject while it is the series'.
+describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('a change built on the series read right before it, overrides %s', (version) => {
+  // The series as the server holds it: Stalwart leaves the SEQUENCE out of an
+  // override while it is the series'; one stored by 0.16 still carries it.
   const current = (sequence: number) => ({
     ...occurrence(), id: 'b', originalId: 'b', recurrenceId: null, recurrenceIdTimeZone: null, sequence,
-    recurrenceOverrides: { '2026-09-09T10:00:00': version === '1.0' ? { title: 'Moved' } : { title: 'Moved', sequence } },
+    recurrenceOverrides: { '2026-09-09T10:00:00': version === 'current' ? { title: 'Moved' } : { title: 'Moved', sequence } },
   }) as CalendarEvent;
   const raise = (event: CalendarEvent) => ({ title: 'Whole series', sequence: (event.sequence ?? 0) + 1 });
 
@@ -740,15 +740,14 @@ describe('an event over the participant limit', () => {
 // useDefaultAlerts on a single occurrence. An alert changed on one occurrence
 // was stored and never shown ("Event updated", the default still there). The
 // series now stops using the defaults first, keeping the alerts it shows as
-// its own; then the occurrence's alerts go out. 0.16.23 stores and shows the
-// occurrence's alerts either way.
-describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('changing the alerts of one occurrence of a series on default alerts on Stalwart %s', (version) => {
+// its own; then the occurrence's alerts go out.
+describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('changing the alerts of one occurrence of a series on default alerts, series %s', (version) => {
   const alert = (offset: string) => ({
     '@type': 'Alert', trigger: { '@type': 'OffsetTrigger', offset, relativeTo: 'start' }, action: 'display',
   }) as unknown as NonNullable<CalendarEvent['alerts']>[string];
-  // What the series shows: the calendar's default under its id on 1.0, the
-  // copy 0.16 made of it when the series was created.
-  const shown: Record<string, ReturnType<typeof alert>> = version === '1.0'
+  // What the series shows: the calendar's default under its id, or the copy
+  // 0.16 made of it when it stored the series.
+  const shown: Record<string, ReturnType<typeof alert>> = version === 'current'
     ? { 'default-15': alert('-PT15M') }
     : { a1: alert('-PT15M') };
   // What the editor sends (buildAlertsPatch): the changed alert under an id

@@ -16,7 +16,7 @@ function client(core: Record<string, number> = {}, stalwart = true) {
   const accounts = {
     [ACCOUNT]: {
       name: 'org-alice@example.org', isPersonal: true,
-      accountCapabilities: stalwart ? { 'urn:ietf:params:jmap:mail': {}, 'urn:stalwart:jmap': {} } : { 'urn:ietf:params:jmap:mail': {} },
+      accountCapabilities: stalwart ? { 'urn:ietf:params:jmap:mail': {}, 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} } : { 'urn:ietf:params:jmap:mail': {} },
     },
   };
   Object.assign(c, {

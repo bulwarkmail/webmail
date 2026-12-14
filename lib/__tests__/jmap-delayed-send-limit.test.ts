@@ -11,7 +11,7 @@ function clientWith(maxDelayedSend: number, stalwart: boolean): JMAPClient {
   const accountCapabilities: Record<string, unknown> = {
     'urn:ietf:params:jmap:submission': { maxDelayedSend, submissionExtensions: { FUTURERELEASE: [] } },
   };
-  if (stalwart) accountCapabilities['urn:stalwart:jmap'] = {};
+  if (stalwart) Object.assign(accountCapabilities, { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} });
   Object.assign(client, {
     accountId: 'a1',
     capabilities: { 'urn:ietf:params:jmap:submission': {} },
