@@ -68,6 +68,13 @@ function changePreference(key: string, value: unknown, previous: unknown, apply:
   });
 }
 
+/** The address a trusted sender is kept as: from "Name <email>" the email, in lowercase. */
+function trustedSenderAddress(email: string): string {
+  const trimmed = email.trim();
+  const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
+  return (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
+}
+
 // The colour goes out as stored: a palette key, or a custom #rrggbb picked in settings.
 function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: string; color: string }[] {
   return keywords.map((k) => ({ id: k.id, name: k.label, color: k.color }));
@@ -212,10 +219,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       // Trusted senders methods
       addTrustedSender: (email: string) => {
-        // Parse "Name <email>" format to extract just the email address
-        const trimmed = email.trim();
-        const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
-        const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
+        const emailAddress = trustedSenderAddress(email);
         const current = get().trustedSenders;
         if (!current.includes(emailAddress)) {
           set({ trustedSenders: [...current, emailAddress] });
@@ -224,10 +228,7 @@ export const useSettingsStore = create<SettingsState>()(
       },
 
       removeTrustedSender: (email: string) => {
-        // Parse "Name <email>" format to extract just the email address
-        const trimmed = email.trim();
-        const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
-        const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
+        const emailAddress = trustedSenderAddress(email);
         const current = get().trustedSenders;
         if (!current.includes(emailAddress)) return;
         set({ trustedSenders: current.filter(e => e !== emailAddress) });
@@ -235,10 +236,7 @@ export const useSettingsStore = create<SettingsState>()(
       },
 
       isSenderTrusted: (email: string) => {
-        // Parse "Name <email>" format to extract just the email address
-        const trimmed = email.trim();
-        const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
-        const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
+        const emailAddress = trustedSenderAddress(email);
         return get().trustedSenders.includes(emailAddress);
       },
 
