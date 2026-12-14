@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
-import { putPolicy } from './put-policy';
+import { usePolicyDraft } from './use-policy-draft';
 import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
-import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
-import { apiFetch } from '@/lib/browser-navigation';
+import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
@@ -88,28 +87,18 @@ function isValidDefaultAppUrl(raw: string): boolean {
 
 export function PolicyPage() {
   const nav = useAdminNavText();
-  const [policy, setPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
-  const [savedPolicy, setSavedPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
+  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
   const [dirty, setDirty] = useState(false);
-  // The version of the policy this page loaded: a save based on an older
-  // one is refused instead of undoing someone else's change.
-  const policyETag = useRef<string | null>(null);
 
   useEffect(() => { fetchPolicy(); }, []);
 
   async function fetchPolicy() {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/admin/policy');
-      if (res.ok) {
-        const data = await res.json();
-        policyETag.current = res.headers.get('ETag');
-        setPolicy(data);
-        setSavedPolicy(data);
-      }
+      await loadPolicy();
     } finally {
       setLoading(false);
     }
@@ -235,25 +224,14 @@ export function PolicyPage() {
     setSaving(true);
     setMessage(null);
 
-    try {
-      const result = await putPolicy(policy, policyETag);
-      if (result.ok) {
-        if (result.stored) {
-          setPolicy(result.stored);
-          setSavedPolicy(result.stored);
-        } else {
-          setSavedPolicy(policy);
-        }
-        setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
-        setDirty(false);
-      } else {
-        setMessage({ type: 'error', text: result.error || 'Could not save the policy' });
-      }
-    } catch {
-      setMessage({ type: 'error', text: 'Could not save the policy' });
-    } finally {
-      setSaving(false);
+    const error = await savePolicy('Could not save the policy');
+    if (error) {
+      setMessage({ type: 'error', text: error });
+    } else {
+      setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
+      setDirty(false);
     }
+    setSaving(false);
   }
 
   useAdminUnsavedChanges('policy', dirty);
