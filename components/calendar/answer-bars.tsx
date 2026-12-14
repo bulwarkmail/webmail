@@ -68,31 +68,26 @@ export function useAnswerView(
   const owner = useAccountOwner(client, sharedAccountId, calendar?.accountName);
 
   return useMemo(
-    () => (event ? answerViewFor({ event, calendar, userEmails, canRsvpSelf, owner, events, client }) : { targets: [], note: null, answeredBy: null }),
-    [event, calendar, userEmails, canRsvpSelf, owner, events, client],
+    () => (event ? answerViewFor({ event, calendar, userEmails, canRsvpSelf, owner, events }) : { targets: [], note: null, answeredBy: null }),
+    [event, calendar, userEmails, canRsvpSelf, owner, events],
   );
 }
 
-/** The answer bars of an event, with the store's events and the client at hand (useAnswerView, the grid's answers). */
-export function answerViewFor({ event, calendar, userEmails, canRsvpSelf, owner, events, client }: {
+/** The answer bars of an event, with the store's events at hand (useAnswerView, the grid's answers). */
+export function answerViewFor({ event, calendar, userEmails, canRsvpSelf, owner, events }: {
   event: CalendarEvent;
   calendar: Calendar | null | undefined;
   userEmails: string[];
   canRsvpSelf: boolean;
   owner: AccountOwner | null;
   events: CalendarEvent[];
-  client: IJMAPClient | null;
 }): AnswerView {
-  const sharedAccountId = calendar?.isShared ? calendar.accountId ?? null : null;
   // The same occurrence in the user's own calendar: the store holds a
   // series as its expanded occurrences.
   const ownCopy = event.uid
     ? events.find((e) => e.uid === event.uid && !e.isShared && e.id !== event.id && (e.recurrenceId ?? null) === (event.recurrenceId ?? null)) ?? null
     : null;
-  // Stalwart 1.0 lists principals:owner in every account; 0.16 never does.
-  const server016 = !!client && !!sharedAccountId
-    && !client.hasAccountCapability("urn:ietf:params:jmap:principals:owner", sharedAccountId);
-  return resolveAnswerTargets({ event, calendar, userEmails, canRsvpSelf, owner, ownCopy, server016 });
+  return resolveAnswerTargets({ event, calendar, userEmails, canRsvpSelf, owner, ownCopy });
 }
 
 /**

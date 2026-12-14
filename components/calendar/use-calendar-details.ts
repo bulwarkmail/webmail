@@ -168,9 +168,9 @@ export function useCalendarAnswers(
     const canRsvpSelf = canUserRsvp(event, { ...editabilityContext, userCalendarAddresses: emails });
     const calendar = allCalendars.find((c) => event.calendarIds?.[c.id]);
     const owner = ownerOfCalendar(accountOwners, calendar);
-    const targets = gridAnswerTargets({ event, calendar, userEmails: emails, canRsvpSelf, owner, events, client });
+    const targets = gridAnswerTargets({ event, calendar, userEmails: emails, canRsvpSelf, owner, events });
     return targets.length > 0 ? targets : null;
-  }, [userEmailsFor, editabilityContext, allCalendars, accountOwners, events, client]);
+  }, [userEmailsFor, editabilityContext, allCalendars, accountOwners, events]);
   const handleRespondFromGrid = useCallback((target: AnswerTarget, status: RsvpStatus) => {
     void handleRsvp(target.eventId, target.participantId, status, target.sentBy);
   }, [handleRsvp]);
