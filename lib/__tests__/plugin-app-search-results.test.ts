@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkAppSearchResults, provideAppSearchResults, type ProvidedAppSearchResult } from '../plugin-app-search-results';
 import { checkSearchResults, MAX_RESULTS_PER_PLUGIN } from '../plugin-search-results';
-import { HookBus } from '../plugin-hooks';
+import { HookBus } from '../plugin-hook-bus';
 
 // The app search core: the checker every app's entries go through, what an
 // app reads beside it, and asking the plugins on any app's hook bus.
