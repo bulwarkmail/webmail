@@ -229,25 +229,13 @@ describe('FileNode writes', () => {
     expect(made).toMatchObject({ id: 'new2', type: 'text/plain', nodeType: 'file' });
   });
 
-  it('shares with the mayWrite rights of servers before 0.16.6', async () => {
-    const { client, calls } = makeClient({});
-    await client.setFileNodeShare('n1', 'p1', {
+  it('shares with the rights as given', async () => {
+    const rights = {
       mayRead: true, mayAddChildren: true, mayRename: false, mayDelete: false, mayModifyContent: false, mayShare: false,
-    }).catch(() => {});
-    expect(sets(calls)[0]).toMatchObject({
-      accountId: 'me',
-      update: { n1: { 'shareWith/p1': { mayRead: true, mayWrite: true, mayShare: false } } },
-    });
-  });
-
-  it('reads old mayWrite rights as the finer rights', async () => {
-    const { client } = makeClient({
-      me: [{ id: 'd1', name: 'Docs', parentId: null, blobId: null, myRights: { mayRead: true, mayWrite: true, mayShare: false } }],
-    });
-    const [node] = await client.listAllFileNodes();
-    expect(node.myRights).toEqual({
-      mayRead: true, mayAddChildren: true, mayRename: true, mayDelete: true, mayModifyContent: true, mayShare: false,
-    });
+    };
+    const { client, calls } = makeClient({});
+    await client.setFileNodeShare('n1', 'p1', rights).catch(() => {});
+    expect(sets(calls)[0]).toMatchObject({ accountId: 'me', update: { n1: { 'shareWith/p1': rights } } });
   });
 
   // Stalwart (0.16.6+ and 1.0) accepts another account's FileNode blobId

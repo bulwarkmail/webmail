@@ -58,12 +58,11 @@ export interface ShareSetCalls {
 
 /**
  * One /set call per type and account, split so none touches more than
- * `maxObjectsInSet` items. `wireRights` lets the caller convert rights for
- * a server that names them differently (old file rights).
+ * `maxObjectsInSet` items.
  */
 export function buildShareSetCalls(
   changes: ShareChange[],
-  options: { maxObjectsInSet: number; wireRights?: (change: ShareChange) => unknown },
+  options: { maxObjectsInSet: number },
 ): ShareSetCalls {
   const groups = new Map<string, ShareChange[]>();
   for (const change of changes) {
@@ -84,8 +83,7 @@ export function buildShareSetCalls(
       const batchChanges = group.filter((c) => inBatch.has(c.id));
       const update: Record<string, Record<string, unknown>> = {};
       for (const change of batchChanges) {
-        const rights = change.rights && options.wireRights ? options.wireRights(change) : change.rights;
-        (update[change.id] ??= {})[`shareWith/${change.principalId}`] = rights;
+        (update[change.id] ??= {})[`shareWith/${change.principalId}`] = change.rights;
       }
       const callId = `s${calls.length}`;
       calls.push(call(SET_METHOD[kind], { accountId, update }, callId));

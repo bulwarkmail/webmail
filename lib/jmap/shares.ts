@@ -5,7 +5,7 @@
  */
 import { invoke, sendBatch, call, type Call, type SetMethod } from "./core/batch";
 import { confirmDismissal } from "./core";
-import type { MailboxRights, ShareNotification, AddressBookRights, CalendarRights, FileNodeRights } from "./types";
+import type { MailboxRights, ShareNotification, AddressBookRights, CalendarRights } from "./types";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { buildShareSetCalls, failAll, parseShareTargets, readShareSetResults, SET_METHOD, type ShareChange, type ShareChangeResult, type ShareTarget } from "./share-batch";
@@ -14,7 +14,6 @@ import type { ClientHost } from "./client-host";
 import * as contacts from "./core/contacts";
 import { MAIL_SHARE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, usingCapabilities } from "./core/protocol";
 import { answerAt, methodErrorOf } from "./core/calls";
-import { toLegacyRights } from "./filenode-wire";
 
 export class ShareSteps {
   constructor(private readonly c: ClientHost) {}
@@ -249,9 +248,6 @@ export class ShareSteps {
     if (changes.length === 0) return [];
     const { calls, changesByCall } = buildShareSetCalls(changes, {
       maxObjectsInSet: this.c.api.getMaxObjectsInSet(),
-      wireRights: (change) => change.kind === "file" && change.rights && this.c.isLegacyFileNodeServer(change.accountId)
-        ? toLegacyRights(change.rights as FileNodeRights)
-        : change.rights,
     });
     const usingFor: Record<string, string[]> = {
       [SET_METHOD.mailbox]: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY],
