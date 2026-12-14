@@ -96,10 +96,52 @@ const CSS_URL_PATTERN = {
     });
   },
 };
-// image-set() takes plain strings as well as url()s. Like a url(), it also
-// ends at the end of a style: the browser closes it there.
-const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)(?:\)|$)/gi;
-const CSS_STRING_PATTERN = /(['"])(.*?)\1/g;
+const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
+// A string also ends at the end of the text: the browser reads one that is
+// never closed as a string all the same.
+const CSS_STRING_PATTERN = /(['"])(.*?)(?:\1|$)/g;
+const CSS_CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+/**
+ * Each image-set() of a CSS text through `replacer`, as String.replace would
+ * with a pattern for the whole function: `full` is the function as written,
+ * `args` what is between its brackets. image-set() takes plain strings as
+ * well as url()s. It ends at its closing bracket, read as the browser reads
+ * it (brackets inside nest, a bracket in a string or a comment doesn't
+ * count), or at the end of the text, where the browser closes every function
+ * that is still open.
+ */
+function replaceImageSets(css: string, replacer: (full: string, args: string) => string): string {
+  let out = '';
+  let from = 0;
+  CSS_IMAGE_SET_OPEN.lastIndex = 0;
+  for (let open = CSS_IMAGE_SET_OPEN.exec(css); open; open = CSS_IMAGE_SET_OPEN.exec(css)) {
+    const argsStart = open.index + open[0].length;
+    const closers = [')'];
+    let i = argsStart;
+    while (i < css.length && closers.length > 0) {
+      const ch = css[i];
+      if (ch === '"' || ch === "'") {
+        i++;
+        while (i < css.length && css[i] !== ch && css[i] !== '\n') i += css[i] === '\\' ? 2 : 1;
+        i++;
+      } else if (ch === '/' && css[i + 1] === '*') {
+        const end = css.indexOf('*/', i + 2);
+        i = end < 0 ? css.length : end + 2;
+      } else {
+        if (CSS_CLOSER[ch]) closers.push(CSS_CLOSER[ch]);
+        else if (ch === closers[closers.length - 1]) closers.pop();
+        i++;
+      }
+    }
+    const end = Math.min(i, css.length);
+    const args = css.slice(argsStart, closers.length === 0 ? end - 1 : end);
+    out += css.slice(from, open.index) + replacer(css.slice(open.index, end), args);
+    from = end;
+    CSS_IMAGE_SET_OPEN.lastIndex = end;
+  }
+  return from === 0 ? css : out + css.slice(from);
+}
 
 function imageSetHasExternalUrl(args: string): boolean {
   let found = false;
@@ -127,7 +169,7 @@ export function styleHasExternalUrl(style: string): boolean {
   const decoded = decodeCssEscapes(style);
   if (styleHasExternalCssUrl(decoded)) return true;
   let found = false;
-  decoded.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+  replaceImageSets(decoded, (full, args) => {
     if (imageSetHasExternalUrl(args)) found = true;
     return full;
   });
@@ -142,8 +184,7 @@ export function styleHasExternalUrl(style: string): boolean {
  */
 export function stripExternalCssUrls(style: string): string {
   if (!styleHasExternalUrl(style)) return style;
-  return decodeCssEscapes(style)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => (imageSetHasExternalUrl(args) ? 'none' : full))
+  return replaceImageSets(decodeCssEscapes(style), (full, args) => (imageSetHasExternalUrl(args) ? 'none' : full))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (isExternalResourceUrl(inner) ? 'url()' : full));
 }
 
@@ -173,7 +214,7 @@ export function stripExternalStyleSheetCss(css: string): string {
     }
     return full;
   });
-  result = result.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+  result = replaceImageSets(result, (full, args) => {
     if (imageSetHasExternalUrl(args)) {
       changed = true;
       return 'none';
@@ -301,16 +342,15 @@ export function blockExternalResourcesOnNode(node: Element): boolean {
 function proxyCssUrls(css: string, proxyBase: string): string {
   if (!styleHasExternalUrl(css)) return css;
   const proxied = (inner: string) => proxiedResourceUrl(inner, proxyBase);
-  return decodeCssEscapes(css)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-      if (!imageSetHasExternalUrl(args)) return full;
-      const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => {
-        if (!isExternalResourceUrl(inner)) return str;
-        const url = proxied(inner);
-        return url ? `${q}${url}${q}` : `${q}${q}`;
-      });
-      return full.replace(args, rewritten);
-    })
+  return replaceImageSets(decodeCssEscapes(css), (full, args) => {
+    if (!imageSetHasExternalUrl(args)) return full;
+    const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => {
+      if (!isExternalResourceUrl(inner)) return str;
+      const url = proxied(inner);
+      return url ? `${q}${url}${q}` : `${q}${q}`;
+    });
+    return full.replace(args, () => rewritten);
+  })
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => {
       if (!isExternalResourceUrl(inner) || inner.startsWith(proxyBase)) return full;
       const url = proxied(inner);
@@ -492,7 +532,7 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
   const hasAppUrl = (text: string) => {
     let found = false;
     text.replace(CSS_URL_PATTERN, (full, _q, inner: string) => { if (appUrl(inner)) found = true; return full; });
-    text.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+    replaceImageSets(text, (full, args) => {
       args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(inner)) found = true; return str; });
       return full;
     });
@@ -501,13 +541,12 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
   };
   const decoded = decodeCssEscapes(css);
   if (!hasAppUrl(decoded)) return css;
-  return decoded
-    .replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
-      const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
-      return isExternalResourceUrl(inner) ? full : '';
-    })
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) =>
-      full.replace(args, args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(inner) ? `${q}${q}` : str))))
+  const withoutImports = decoded.replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
+    const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
+    return isExternalResourceUrl(inner) ? full : '';
+  });
+  return replaceImageSets(withoutImports, (full, args) =>
+    full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(inner) ? `${q}${q}` : str))))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (appUrl(inner) ? 'url()' : full));
 }
 
