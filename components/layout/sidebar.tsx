@@ -1,6 +1,5 @@
 "use client";
 
-import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { memo, useState, useEffect, useMemo, useRef, useId } from "react";
@@ -10,7 +9,7 @@ import { useRouter } from "@/i18n/navigation";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-sections";
 import { Button } from "@/components/ui/button";
-import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, User, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
+import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -45,7 +44,6 @@ import { AccountSwitcher } from "./account-switcher";
 import { isAllAccountsMailbox, useAllAccountsReachable } from "@/hooks/use-all-accounts";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { buildSettingsPath } from "@/lib/deep-links";
-import { toUnicodeEmail } from "@/lib/idn";
 import { hiddenSharedMailIds, isSharedMailAccountVisible, setSharedMailAccountHidden } from "@/lib/shared-mail-visibility";
 import { withoutUnsubscribed } from "@/lib/folder-subscriptions";
 import { sharedMailOrderIds, sortSharedMailAccounts } from "@/lib/shared-mail-order";
@@ -57,13 +55,14 @@ import { DemoBanner, VacationBanner } from "@/components/layout/sidebar/banners"
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
 import { RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
-import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
+import { OWN_FOLDERS_KEY, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
 import { renderSharedSection, type SharedSectionProps } from "./sidebar/shared-section";
 import { useMailboxNotificationActions } from "@/components/layout/sidebar/use-mailbox-notification-actions";
 import { useSharedAccountOrder } from "@/components/layout/sidebar/use-shared-account-order";
 import { useSidebarRail } from "@/components/layout/sidebar/use-sidebar-rail";
+import { renderAccountGroup } from "@/components/layout/sidebar/account-group";
 
 interface SidebarProps {
   mailboxes: Mailbox[];
@@ -930,68 +929,13 @@ function SidebarImpl({
             const expanded = !collapsedAccountGroups.has(account.id);
             const isViewing = isActive ? viewingAccountId === null : viewingAccountId === account.id;
             return (
-              <div key={account.id} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
-                <SidebarSectionHeader
-                  label={toUnicodeEmail(accountDisplayLabel(account))}
-                  expanded={expanded}
-                  onToggle={() => toggleAccountGroup(account.id)}
-                  onSettings={isActive ? openFolderSettings : undefined}
-                  settingsTitle={isActive ? t('settings') : undefined}
-                  isCollapsed={isCollapsed}
-                  first={!showUnified && !favoritesShown && account.id === connectedAccounts[0]?.id}
-                  icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
-                />
-                {((expanded && !isCollapsed) || isCollapsed) && (
-                  <>
-                    {tree.length === 0 ? (
-                      // The page skeleton's folder rows, so nothing moves when the
-                      // folders arrive (components/boot-skeleton).
-                      <div data-testid="folders-loading">
-                        <span className="sr-only">{t("loading_mailboxes")}</span>
-                        {!isCollapsed && <FolderRowsSkeleton />}
-                      </div>
-                    ) : (
-                      <>
-                        <MailboxTreeRows
-                          nodes={tree.filter(isSystemFolder)}
-                          selectedMailbox={selectedKeyword || !isViewing ? "" : selectedMailbox}
-                          expandedFolders={expandedFolders}
-                          onMailboxSelect={(mailboxId) =>
-                            onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId)
-                          }
-                          onToggleExpand={treeHandlers.onToggleExpand}
-                          isCollapsed={isCollapsed}
-                          colorful={colorfulSidebarIcons}
-                          onContextMenu={isActive ? treeHandlers.onMailboxContextMenu : undefined}
-                          dragAccountId={isActive ? null : account.id}
-                          renderAfterNode={(node) => <>
-                            {isActive && node.role === 'drafts' && renderScheduledRow(scheduledRows, `scheduled-${account.id}`)}
-                          </>}
-                        />
-                        {isActive && !tree.some((node) => node.role === 'drafts') && renderScheduledRow(scheduledRows, `scheduled-${account.id}`)}
-                        {renderCustomFolders(customFolders, account.id, tree.filter((node) => !isSystemFolder(node)), {
-                          sub: true,
-                          selected: selectedKeyword || !isViewing ? "" : selectedMailbox,
-                          onSelect: (mailboxId) => onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId),
-                          active: isActive,
-                          dragAccountId: isActive ? null : account.id,
-                        })}
-                        {renderSharedSection(sharedSection, shared, {
-                          sub: true,
-                          expanded: !collapsedCustomFolders.has(`${SHARED_KEY_PREFIX}${account.id}`),
-                          onToggle: () => toggleCustomFolders(`${SHARED_KEY_PREFIX}${account.id}`),
-                          // Another login's shared mailbox is opened by switching to that login.
-                          selected: selectedKeyword || !isViewing || !isActive ? "" : selectedMailbox,
-                          onSelect: isActive
-                            ? (mailboxId) => onAccountMailboxSelect?.(null, mailboxId)
-                            : (mailboxId) => onLoginSharedMailboxSelect?.(account.id, mailboxId),
-                          active: isActive,
-                        })}
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
+              renderAccountGroup({
+                account, collapsedCustomFolders, colorfulSidebarIcons, connectedAccounts, customFolders,
+                expanded, expandedFolders, favoritesShown, handleFoldersHeaderContextMenu, isActive,
+                isCollapsed, isViewing, onAccountMailboxSelect, onLoginSharedMailboxSelect, openFolderSettings,
+                scheduledRows, selectedKeyword, selectedMailbox, shared, sharedSection, showUnified, t,
+                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers,
+              })
             );
           })
         ) : (
