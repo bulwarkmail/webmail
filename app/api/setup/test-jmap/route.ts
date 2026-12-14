@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal } from '@/lib/setup/session';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
+import { readJsonBody } from '@/lib/api/json-body';
+import { classifyProbeError } from '@/lib/setup/probe-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,18 +50,11 @@ async function probe(url: string, method: 'GET' | 'HEAD'): Promise<Response> {
  * Body: { url: string }
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
-  let body: { url?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  const body: { url?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const raw = typeof body?.url === 'string' ? body.url.trim() : '';
   if (!raw) {
@@ -71,10 +65,10 @@ export async function POST(request: NextRequest) {
   try {
     parsed = new URL(raw);
   } catch {
-    return NextResponse.json({ status: 'invalid_url', message: 'URL is not well-formed' });
+    return NextResponse.json({ status: 'invalid_url', reason: 'malformed', message: 'URL is not well-formed' });
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return NextResponse.json({ status: 'invalid_url', message: 'URL must use http or https' });
+    return NextResponse.json({ status: 'invalid_url', reason: 'scheme', message: 'URL must use http or https' });
   }
 
   const base = raw.replace(/\/+$/, '');
@@ -112,6 +106,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json({
       status: 'unreachable',
+      // What went wrong, so the wizard can say what to fix; the message
+      // stays for logs and older clients.
+      reason: classifyProbeError(error, parsed.hostname),
+      host: parsed.host,
       message: error instanceof Error ? error.message : 'Connection failed',
     });
   }

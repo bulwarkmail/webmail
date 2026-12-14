@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import type { CalendarTask } from '../jmap/types';
 import { useSettingsStore } from '@/stores/settings-store';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorType } from '../jmap/core/errors';
 import wire from './fixtures/stalwart-task-due-wire.json';
 
 function makeSession() {

@@ -12,7 +12,7 @@
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { IS_LITE } from '@/lib/lite';
 import type { CalendarComponentType } from '@/lib/jmap/types';
 

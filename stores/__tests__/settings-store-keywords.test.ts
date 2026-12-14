@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useSettingsStore, DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, getKeywordVisibility } from '../settings-store';
-import type { KeywordDefinition } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, getKeywordVisibility } from '../settings-keywords';
+import type { KeywordDefinition } from '../settings-keywords';
 
 describe('settings-store keywords', () => {
   beforeEach(() => {

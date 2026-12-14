@@ -3,16 +3,17 @@
 import { useCallback } from "react";
 import { emailListDate } from "@/lib/email-date";
 import { useTranslations } from "next-intl";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Email } from "@/lib/jmap/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Paperclip, Star, Circle, CheckSquare, Square, Reply, Forward, CalendarClock } from "@/components/icons";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
+import { isModifiedClick, pickRowsOnClick } from "@/components/email/list-row-parts";
 import { useEmailStore } from "@/stores/email-store";
 import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -100,12 +101,8 @@ export function ThreadEmailItem({
   };
 
   const handleClick = (e: React.MouseEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      toggleEmailSelection(email);
-    } else if (e.shiftKey) {
-      e.preventDefault();
-      selectRangeEmails(email);
+    if (pickRowsOnClick(e, { toggle: () => toggleEmailSelection(email), range: () => selectRangeEmails(email) })) {
+      return;
     } else if (selectedEmailKeys.size > 0) {
       // Selection mode: the whole row is the checkbox (#1014).
       toggleEmailSelection(email);
@@ -141,7 +138,7 @@ export function ThreadEmailItem({
   const rowHandlers = {
     onClick: handleClick,
     onDoubleClick: (e: React.MouseEvent) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (isModifiedClick(e)) return;
       if (!onDoubleClick || selectedEmailKeys.size > 0) return;
       e.preventDefault();
       onDoubleClick();
@@ -255,7 +252,7 @@ export function ThreadEmailItem({
       )}
       onClick={handleClick}
       onDoubleClick={(e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (isModifiedClick(e)) return;
         if (!onDoubleClick || selectedEmailKeys.size > 0) return;
         e.preventDefault();
         onDoubleClick();

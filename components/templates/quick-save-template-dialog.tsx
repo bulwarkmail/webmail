@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2 } from '@/components/icons';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { validateTemplateName } from '@/lib/template-utils';
 
 interface QuickSaveTemplateDialogProps {

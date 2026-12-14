@@ -2,11 +2,11 @@
 
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, MoreHorizontal, CheckSquare } from "@/components/icons";
+import { ChevronDown, CheckSquare, MoreVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, MenuShortcut } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { TagPicker } from "./tag-picker";
 import type { MessageActionEntry, MessageActionKey } from "./message-actions";
 import type { TagScope } from "@/hooks/use-account-tags";
@@ -196,7 +196,7 @@ export function SelectionView({ title, unread, entries, shortcutOf, onMove, onMo
       onFocus={(e) => { focused.current = { el: e.currentTarget, index: items.length }; }}
       onClick={(e) => onMore(e.currentTarget)}
     >
-      <MoreHorizontal className="size-4 shrink-0" />
+      <MoreVertical className="size-4 shrink-0" />
       <span className="truncate" data-selection-label="">{tViewer("more_actions")}</span>
       <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
     </Button>]),

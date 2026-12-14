@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 

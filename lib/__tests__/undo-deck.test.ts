@@ -4,7 +4,8 @@ import { clearUndoHistory, recordUndo, undoHistory, undoLatest } from '../undo-h
 import { resetUndoDeck } from '../undo-deck';
 import { useToastStore } from '@/stores/toast-store';
 import { toastHooks } from '@/lib/plugin-hooks';
-import { useEmailStore, type EmailRestoreBatch } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { type EmailRestoreBatch } from '@/stores/email/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 const labels = { undo: 'Undo', done: 'Moved back', failed: "Couldn't undo" };

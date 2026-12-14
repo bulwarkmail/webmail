@@ -31,7 +31,8 @@ vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
-const { EmailViewer, MvExpandedConversationCard } = await import('../email-viewer');
+const { EmailViewer } = await import('../email-viewer');
+const { MvExpandedConversationCard } = await import('../mv-conversation');
 const { ThreadConversationView } = await import('../thread-conversation-view');
 
 const mailboxes = [

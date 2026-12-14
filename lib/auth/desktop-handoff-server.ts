@@ -1,7 +1,8 @@
 import { configManager } from '@/lib/admin/config-manager';
-import { findServerById, findServerByUrl, parseJmapServers, resolveTrustedJmapUrl, type JmapServerEntry } from '@/lib/admin/jmap-servers';
+import { findServerById, findServerByUrl, resolveTrustedJmapUrl, type JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 /**
  * What the desktop app's sign-in routes share (app/api/auth/desktop-handoff). The same
@@ -43,9 +44,8 @@ export async function resolveDesktopHandoffServer(serverUrl: string, serverId: u
   ) {
     return { refusal: { error: 'oauth_only', status: 403 } };
   }
-  const configured =
-    configManager.get<string>('jmapServerUrl', '') || process.env.JMAP_SERVER_URL || process.env.NEXT_PUBLIC_JMAP_SERVER_URL || '';
-  const list = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const configured = configuredJmapServerUrl();
+  const list = configuredJmapServers();
   const requested = typeof serverId === 'string' && serverId ? serverId : null;
   const entry = findServerById(list, requested) || findServerByUrl(list, serverUrl) || undefined;
   let resolved: string;

@@ -6,7 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
-import { clearAllHooks, pluginErrorTracker, renderHooks, setHookDialogGate } from '../plugin-hooks';
+import { clearAllHooks, renderHooks } from '../plugin-hooks';
+import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { checkPluginManifest } from '../extension-package';
 import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
 import { hasDialogFor, holdForUser, whenNoDialogFor } from '../plugin-sandbox/host-dialog';

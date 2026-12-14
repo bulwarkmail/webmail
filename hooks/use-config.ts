@@ -23,6 +23,8 @@ export interface ConfigData {
   oauthScopes: string;
   oauthResource: string;
   rememberMeEnabled: boolean;
+  bookingPagesEnabled?: boolean;
+  meetingPollsEnabled?: boolean;
   settingsSyncEnabled: boolean;
   stalwartFeaturesEnabled: boolean;
   stalwartJmapPassthroughEnabled: boolean;
@@ -48,7 +50,6 @@ export interface ConfigData {
   loginShowRememberMe: boolean;
   /** An unticked "Remember me" lasts until the browser closes (BROWSER_SESSION_SIGN_IN, with SESSION_SECRET). */
   browserSessionSignIn: boolean;
-  loginShowVersion: boolean;
   demoMode: boolean;
   autoSsoEnabled: boolean;
   allowCustomJmapEndpoint: boolean;
@@ -202,6 +203,8 @@ function configState(data: ConfigData): AppConfig {
       oauthScopes: data.oauthScopes,
       oauthResource: data.oauthResource,
       rememberMeEnabled: data.rememberMeEnabled,
+      bookingPagesEnabled: data.bookingPagesEnabled === true,
+      meetingPollsEnabled: data.meetingPollsEnabled === true,
       settingsSyncEnabled: data.settingsSyncEnabled,
       stalwartFeaturesEnabled: data.stalwartFeaturesEnabled,
       stalwartJmapPassthroughEnabled: data.stalwartJmapPassthroughEnabled,
@@ -226,7 +229,6 @@ function configState(data: ConfigData): AppConfig {
       desktopBrowserSignIn: data.desktopBrowserSignIn,
       loginShowRememberMe: data.loginShowRememberMe,
       browserSessionSignIn: data.browserSessionSignIn,
-      loginShowVersion: data.loginShowVersion,
       demoMode: data.demoMode,
       autoSsoEnabled: data.autoSsoEnabled,
       allowCustomJmapEndpoint: data.allowCustomJmapEndpoint,
@@ -273,6 +275,8 @@ export function useConfig(): AppConfig {
     oauthScopes: configCache?.oauthScopes || '',
     oauthResource: configCache?.oauthResource || '',
     rememberMeEnabled: configCache?.rememberMeEnabled || false,
+    bookingPagesEnabled: configCache?.bookingPagesEnabled === true,
+    meetingPollsEnabled: configCache?.meetingPollsEnabled === true,
     settingsSyncEnabled: configCache?.settingsSyncEnabled || false,
     stalwartFeaturesEnabled: configCache?.stalwartFeaturesEnabled ?? true,
     stalwartJmapPassthroughEnabled: configCache?.stalwartJmapPassthroughEnabled ?? true,
@@ -297,7 +301,6 @@ export function useConfig(): AppConfig {
     desktopBrowserSignIn: configCache?.desktopBrowserSignIn ?? true,
     loginShowRememberMe: configCache?.loginShowRememberMe ?? false,
     browserSessionSignIn: configCache?.browserSessionSignIn ?? false,
-    loginShowVersion: configCache?.loginShowVersion ?? true,
     demoMode: configCache?.demoMode || false,
     autoSsoEnabled: configCache?.autoSsoEnabled || false,
     allowCustomJmapEndpoint: configCache?.allowCustomJmapEndpoint || false,
@@ -325,17 +328,22 @@ export function useConfig(): AppConfig {
       return;
     }
 
+    // A reader gone by the time the answer comes is left alone: after a test
+    // its window may be gone too, and setting state then throws (#2095).
+    let mounted = true;
     fetchConfig()
       .then((data) => {
-        setConfig(configState(data));
+        if (mounted) setConfig(configState(data));
       })
       .catch((err) => {
+        if (!mounted) return;
         setConfig((prev) => ({
           ...prev,
           isLoading: false,
           error: err.message,
         }));
       });
+    return () => { mounted = false; };
   }, []);
 
   return config;

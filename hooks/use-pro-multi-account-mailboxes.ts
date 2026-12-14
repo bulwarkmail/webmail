@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { invalidateUnifiedMailboxes, loadAccountMailboxes } from "@/stores/email-store";
+import { invalidateUnifiedMailboxes, loadAccountMailboxes } from "@/stores/email/account-clients";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";

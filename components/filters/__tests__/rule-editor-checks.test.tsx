@@ -71,6 +71,7 @@ describe('RuleEditor folder left out', () => {
   ] as never;
   const moveField = () => screen.getAllByRole('button', { name: 'move_to_folder' })[0];
   const copyField = () => screen.getAllByRole('button', { name: 'move_to_folder' })[1];
+  const pickMove = () => fireEvent.click(document.querySelector<HTMLElement>('[data-intent="move"]')!);
   const pickFolder = (field: HTMLElement, id: string) => {
     fireEvent.click(field);
     fireEvent.click(screen.getByTestId(`rule-folder:${id}`));
@@ -80,8 +81,8 @@ describe('RuleEditor folder left out', () => {
     vi.mocked(toast.error).mockClear();
     const onSave = vi.fn();
     render(<RuleEditor mailboxes={mailboxes} onSave={onSave} onClose={() => {}} />);
+    pickMove();
     fireEvent.change(screen.getByPlaceholderText('filter_value_placeholder'), { target: { value: 'news@example.com' } });
-    fireEvent.click(screen.getByLabelText('action_types.move'));
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     expect(onSave).not.toHaveBeenCalled();
@@ -98,17 +99,18 @@ describe('RuleEditor folder left out', () => {
   it('marks the empty condition too, and focuses the first field to fix', async () => {
     const onSave = vi.fn();
     render(<RuleEditor mailboxes={mailboxes} onSave={onSave} onClose={() => {}} />);
-    fireEvent.click(screen.getByLabelText('action_types.move'));
+    pickMove();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     const value = screen.getByRole('textbox', { name: 'condition_value' });
     expect(value.getAttribute('aria-invalid')).toBe('true');
     expect(moveField().getAttribute('aria-invalid')).toBe('true');
+    // What happens comes first in the editor, then which mail.
     expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([
-      'validation_empty_conditions',
       'validation_action_folder',
+      'validation_empty_conditions',
     ]);
-    await waitFor(() => expect(document.activeElement).toBe(value));
+    await waitFor(() => expect(document.activeElement).toBe(moveField()));
 
     fireEvent.change(value, { target: { value: 'news@example.com' } });
     expect(value.getAttribute('aria-invalid')).toBe('false');
@@ -118,9 +120,10 @@ describe('RuleEditor folder left out', () => {
   it('does not save a copy left without its folder next to a move that has one', () => {
     const onSave = vi.fn();
     render(<RuleEditor mailboxes={mailboxes} onSave={onSave} onClose={() => {}} />);
+    pickMove();
     fireEvent.change(screen.getByPlaceholderText('filter_value_placeholder'), { target: { value: 'news@example.com' } });
     pickFolder(moveField(), 'news');
-    fireEvent.click(screen.getByLabelText('action_types.copy'));
+    fireEvent.change(screen.getByLabelText('add_action'), { target: { value: 'copy' } });
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     expect(onSave).not.toHaveBeenCalled();

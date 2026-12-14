@@ -137,6 +137,11 @@ describe('Mail in the command palette', () => {
     expect(where('go-support:inbox')).toEqual(['Support']);
     expect(where('go-inbox')).toEqual([]);
     expect(where('go-y2025')?.[0]).toMatch(/archive/i);
+    // Listed after the apps as a place, named by itself, the place in muted text after it.
+    const command = (id: string) => groups.find((g) => g.label === 'sidebar.mail')!.commands.find((c) => c.id === id)!;
+    expect(command('go-y2025')).toMatchObject({ kind: 'place', label: '2025', detail: expect.stringContaining('in_place') });
+    expect(command('go-inbox').detail).toBeUndefined();
+    expect(groups.find((g) => g.label === 'sidebar.mail')!.placesLabel).toBe('sidebar.folders');
   });
 
   it('moves the open message from "Move to…"', async () => {

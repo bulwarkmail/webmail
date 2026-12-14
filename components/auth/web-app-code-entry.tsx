@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "@/components/icons";
-import type { WebAppHandoffOutcome } from "@/stores/auth-store";
+import type { WebAppHandoffOutcome } from "@/stores/auth/types";
 
 export interface WebAppCodeEntryProps {
   onSubmit: (code: string) => Promise<WebAppHandoffOutcome>;

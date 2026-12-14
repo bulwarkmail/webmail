@@ -1,4 +1,5 @@
-import { readFile, writeFile, rename, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { writeJsonAtomic } from '@/lib/fs/atomic-json';
 import { configureLogger, logger } from '@/lib/logger';
 import { readFileEnv } from '@/lib/read-file-env';
 import { CONFIG_ENV_MAP, DEFAULT_FEATURE_GATES, DEFAULT_POLICY, DEFAULT_THEME_POLICY, type SettingsPolicy } from './types';
@@ -547,6 +548,12 @@ class ConfigManager {
    */
   async setPolicy(policy: SettingsPolicy, options: { ifVersion?: string } = {}): Promise<string> {
     assertWritable('update settings policy');
+    if (process.env.ADMIN_POLICY_HISTORY === 'true') {
+      const { checkpointPolicy } = await import('./policy-history');
+      const version = await checkpointPolicy(options.ifVersion);
+      if (version === null) throw new PolicyConflictError();
+      options = { ...options, ifVersion: version };
+    }
     if (this.usesStore()) return this.setSharedPolicy(policy, options.ifVersion);
     return serializeLocal(POLICY_WRITE_QUEUE, async () => {
       if (options.ifVersion !== undefined) {
@@ -662,6 +669,9 @@ class ConfigManager {
     policy.restrictions = sanitizeRestrictions(policy.restrictions);
     policy.organisation = sanitizeOrganisationPolicy(policy.organisation);
     policy.scopes = sanitizeScopes(policy.scopes);
+    // Every policy.json saved by 1.22 and older carries an approvedPlugins list
+    // nothing reads; approvals are per package (lib/admin/plugin-approvals.ts).
+    delete (policy as { approvedPlugins?: unknown }).approvedPlugins;
     policy.directorySameDomainOnly = policy.directorySameDomainOnly === true;
     policy.directoryHiddenLocalparts = [...new Set(
       (Array.isArray(policy.directoryHiddenLocalparts) ? policy.directoryHiddenLocalparts : [])
@@ -718,12 +728,8 @@ class ConfigManager {
 
   private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>): Promise<void> {
     await ensureConfigDir();
-    const targetPath = getConfigPath(filename);
-    const tmpPath = targetPath + '.tmp';
-    const text = JSON.stringify(data, null, 2);
     // Owner-only: config.json carries the session secret and OAuth client secrets.
-    await writeFile(tmpPath, text, { encoding: 'utf-8', mode: 0o600 });
-    await rename(tmpPath, targetPath);
+    const text = await writeJsonAtomic(getConfigPath(filename), data, 0o600);
     if (filename === 'policy.json') this.policyVersion = versionOf(Buffer.from(text, 'utf-8'));
     // Our own write is not a change to pick up.
     this.fileStamps[filename] = await fileStamp(filename);

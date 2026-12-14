@@ -44,7 +44,7 @@ describe('Aurora Glass message-list rows', () => {
   });
 
   it('leaves a selected unread row its selection colour', () => {
-    expect(mountRow({ unread: true, className: `${ROW} bg-accent/30 shadow-sm`, attrs: 'aria-current="true"' }).image)
+    expect(mountRow({ unread: true, className: `${ROW} bg-accent shadow-sm`, attrs: 'aria-current="true"' }).image)
       .not.toContain('radial-gradient');
   });
 

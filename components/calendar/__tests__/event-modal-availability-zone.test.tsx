@@ -11,10 +11,11 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // own zone.
 
 const windows: Array<{ start: Date | null; end: Date | null }> = [];
-vi.mock('../participant-availability', () => ({
-  ParticipantAvailability: (props: { start: Date | null; end: Date | null }) => {
-    windows.push({ start: props.start, end: props.end });
-    return null;
+vi.mock('../participant-availability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../participant-availability')>()),
+  useAttendeeAvailability: (_attendees: unknown, start: Date | null, end: Date | null) => {
+    windows.push({ start, end });
+    return { kind: 'hidden' };
   },
 }));
 

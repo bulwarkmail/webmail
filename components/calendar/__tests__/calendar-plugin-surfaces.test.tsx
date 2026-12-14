@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { useSettingsStore } from '@/stores/settings-store';
 import { EventModal } from '../event-modal';
 import { EventDetailPopover } from '../event-detail-popover';
 import { CalendarWeekView } from '../calendar-week-view';
@@ -125,7 +126,7 @@ describe('calendar-event-form', () => {
       id: 'e1', uid: 'uid-1', calendarId: 'cal-1', title: 'Planning', start: '2026-10-12T10:00:00', duration: 'PT1H', isAllDay: false,
     });
 
-    fireEvent.change(screen.getByPlaceholderText('form.title'), { target: { value: 'Planning v2' } });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Planning v2' } });
     await waitFor(() => {
       expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ title: 'Planning v2' });
     });
@@ -249,6 +250,31 @@ describe('calendar-day-header and mini-calendar-marks', () => {
       expect(dot.className).toMatch(/ring-background/);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('the duration shown to plugins and saved by the editor', () => {
+  it.each([
+    ['2026-03-29T01:00:00', 'PT2H', '2026-03-29T00:00:00Z', '2026-03-29T02:00:00Z'],
+    ['2026-03-28T12:00:00', 'PT24H', '2026-03-28T11:00:00Z', '2026-03-29T11:00:00Z'],
+    ['2026-03-28T12:00:00', 'P1D', '2026-03-28T11:00:00Z', '2026-03-29T10:00:00Z'],
+  ])('keeps %s plus %s across a clock change', async (start, duration, utcStart, utcEnd) => {
+    const { timeZone } = useSettingsStore.getState();
+    useSettingsStore.setState({ timeZone: 'UTC' });
+    try {
+      offerSlots('p1', ['calendar-event-form']);
+      const event = { ...existing, start, duration, timeZone: 'Europe/Berlin', utcStart, utcEnd };
+      const onSave = vi.fn();
+      render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
+      const frame = screen.getByTestId('plugin-frame-calendar-event-form');
+      expect(framePropsOf(frame).event).toMatchObject({ duration });
+      fireEvent.click(screen.getByText('form.save'));
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+      expect(onSave.mock.calls[0][0].duration).toBe(duration);
+    } finally {
+      cleanup();
+      useSettingsStore.setState({ timeZone });
     }
   });
 });

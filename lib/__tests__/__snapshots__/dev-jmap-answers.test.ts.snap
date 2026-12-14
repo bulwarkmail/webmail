@@ -1,0 +1,5646 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`dev-jmap answers > answers email queries with filters, search and paging 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-018",
+          ],
+          "position": 0,
+          "queryState": "mock-state-11",
+          "total": 1,
+        },
+        "q1",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [],
+          "position": 0,
+          "queryState": "mock-state-12",
+          "total": 0,
+        },
+        "q2",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-013",
+            "email-009",
+            "email-039",
+          ],
+          "position": 2,
+          "queryState": "mock-state-13",
+          "total": 42,
+        },
+        "q3",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-030",
+          ],
+          "position": 0,
+          "queryState": "mock-state-14",
+          "total": 1,
+        },
+        "q4",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-003",
+            "email-019",
+            "email-006",
+            "email-029",
+            "email-034",
+            "email-020",
+            "email-021",
+            "email-007",
+            "email-005",
+            "email-030",
+            "email-024",
+            "email-008",
+            "email-025",
+            "email-041",
+            "email-042",
+          ],
+          "position": 0,
+          "queryState": "mock-state-15",
+          "total": 15,
+        },
+        "q5",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-002",
+            "email-018",
+            "email-025",
+          ],
+          "position": 0,
+          "queryState": "mock-state-16",
+          "total": 3,
+        },
+        "q6",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-001",
+            "email-004",
+            "email-013",
+            "email-009",
+            "email-039",
+            "email-040",
+            "email-022",
+            "email-026",
+            "email-014",
+            "email-016",
+            "email-023",
+            "email-031",
+            "email-033",
+            "email-032",
+            "email-010",
+            "email-034",
+          ],
+          "position": 0,
+          "queryState": "mock-state-17",
+          "total": 16,
+        },
+        "q7",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 1`] = `
+{
+  "body": {
+    "detail": "This request contains 17 method calls, the maximum is 16.",
+    "limit": "maxCallsInRequest",
+    "status": 400,
+    "type": "urn:ietf:params:jmap:error:limit",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 2`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "error",
+        {
+          "description": "More than 500 ids in Email/get",
+          "type": "requestTooLarge",
+        },
+        "l1",
+      ],
+      [
+        "error",
+        {
+          "description": "More than 500 objects in Email/set",
+          "type": "requestTooLarge",
+        },
+        "l2",
+      ],
+      [
+        "error",
+        {
+          "description": "Mock server does not implement Foo/bar",
+          "type": "unknownMethod",
+        },
+        "l3",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 3`] = `
+{
+  "body": {
+    "error": "Invalid JSON",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 4`] = `
+{
+  "body": {
+    "error": "Invalid request: missing methodCalls",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 5`] = `
+{
+  "body": {
+    "error": "Not found",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`dev-jmap answers > enforces limits and refuses what it does not know 6`] = `
+{
+  "body": {
+    "error": "Not found",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`dev-jmap answers > is off without the switch 1`] = `
+{
+  "body": {
+    "error": "Mock JMAP server is disabled",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`dev-jmap answers > is off without the switch 2`] = `
+{
+  "body": {
+    "error": "Mock JMAP server is disabled",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`dev-jmap answers > keeps push subscriptions 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "PushSubscription/set",
+        {
+          "created": {},
+          "destroyed": [],
+          "notCreated": {
+            "p1": {
+              "description": "The dev mock only sends verification to the configured push relay",
+              "type": "invalidProperties",
+            },
+          },
+          "notDestroyed": {},
+          "notUpdated": {},
+          "updated": {},
+        },
+        "p1",
+      ],
+      [
+        "PushSubscription/set",
+        {
+          "created": {},
+          "destroyed": [],
+          "notCreated": {
+            "p2": {
+              "description": "The dev mock only sends verification to the configured push relay",
+              "type": "invalidProperties",
+            },
+          },
+          "notDestroyed": {},
+          "notUpdated": {},
+          "updated": {},
+        },
+        "p2",
+      ],
+      [
+        "PushSubscription/get",
+        {
+          "list": [],
+          "notFound": [],
+          "state": "mock-state-65",
+        },
+        "p3",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > keeps push subscriptions 2`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "PushSubscription/set",
+        {
+          "created": {},
+          "destroyed": [],
+          "notCreated": {},
+          "notDestroyed": {},
+          "notUpdated": {},
+          "updated": {},
+        },
+        "p4",
+      ],
+      [
+        "PushSubscription/set",
+        {
+          "created": {},
+          "destroyed": [],
+          "notCreated": {},
+          "notDestroyed": {
+            "nope": {
+              "type": "notFound",
+            },
+          },
+          "notUpdated": {},
+          "updated": {},
+        },
+        "p5",
+      ],
+      [
+        "PushSubscription/get",
+        {
+          "list": [],
+          "notFound": [],
+          "state": "mock-state-66",
+        },
+        "p6",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > opens the event stream with a state event 1`] = `
+{
+  "first": "event: state
+data: {"@type":"StateChange","changed":{"dev-account-001":{"Email":"mock-state-76","Mailbox":"mock-state-77","Thread":"mock-state-78"}}}
+
+",
+  "status": 200,
+  "type": "text/event-stream",
+}
+`;
+
+exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "AddressBook/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "id": "ab-1",
+              "isDefault": true,
+              "name": "Personal",
+            },
+            {
+              "id": "ab-2",
+              "isDefault": false,
+              "name": "Work",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-18",
+        },
+        "a1",
+      ],
+      [
+        "ContactCard/query",
+        {
+          "accountId": "dev-account-001",
+          "ids": [
+            "contact-010",
+            "contact-014",
+            "contact-016",
+          ],
+          "position": 0,
+          "queryState": "mock-state-19",
+          "total": 3,
+        },
+        "a2",
+      ],
+      [
+        "ContactCard/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "France",
+                  "locality": "Paris",
+                  "postcode": "75006",
+                  "street": [
+                    {
+                      "value": "21 Rue de l'École de Médecine",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "isabelle.martin@sorbonne.example",
+                },
+              },
+              "id": "contact-010",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/63.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Isabelle",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Martin",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Professor of computer science. Works on formal verification of mail protocols.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Sorbonne Université",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+33 1 44 27 42 42",
+                },
+              },
+              "uid": "urn:uuid:c0000010-0000-0000-0000-000000000010",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Spain",
+                  "locality": "Madrid",
+                  "postcode": "28013",
+                  "street": [
+                    {
+                      "value": "Calle Gran Vía 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "maria@garcia-design.example",
+                },
+              },
+              "id": "contact-014",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/50.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "María",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "García",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Brand designer. Owns the Figma library, ask before inventing a shade.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "García Design Studio",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+34 91 420 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000014-0000-0000-0000-000000000014",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Poland",
+                  "locality": "Warszawa",
+                  "postcode": "00-363",
+                  "street": [
+                    {
+                      "value": "ul. Nowy Świat 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "olivia@kowalska-marketing.example",
+                },
+              },
+              "id": "contact-016",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/71.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Olivia",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Kowalska",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Marketing strategist. Runs the campaign reporting.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Kowalska Marketing",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+48 22 505 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000016-0000-0000-0000-000000000016",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-20",
+        },
+        "a3",
+      ],
+      [
+        "ContactCard/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Germany",
+                  "locality": "Berlin",
+                  "postcode": "10719",
+                  "region": "",
+                  "street": [
+                    {
+                      "value": "Kurfürstendamm 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "sophie@eurotech.example",
+                },
+              },
+              "id": "contact-001",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/14.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Sophie",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Müller",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Frontend lead at EuroTech. Reviews quickly, comments at length.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "EuroTech GmbH",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+49 30 8844 2200",
+                },
+              },
+              "uid": "urn:uuid:c0000001-0000-0000-0000-000000000001",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "France",
+                  "locality": "Paris",
+                  "postcode": "75001",
+                  "street": [
+                    {
+                      "value": "42 Rue de Rivoli",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "pierre@dubois.example",
+                },
+              },
+              "id": "contact-002",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/23.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Pierre",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Dubois",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Product manager. Would rather have a call than a thread.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Dubois Consulting",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+33 1 42 68 53 00",
+                },
+              },
+              "uid": "urn:uuid:c0000002-0000-0000-0000-000000000002",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Italy",
+                  "locality": "Milano",
+                  "postcode": "20121",
+                  "street": [
+                    {
+                      "value": "Via Montenapoleone 8",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "chiara@rossi.example",
+                },
+              },
+              "id": "contact-003",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/40.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Chiara",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Rossi",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "UX designer. Sends mockups as PDFs and will not be talked out of it.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Rossi Design Studio",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+39 02 7634 5678",
+                },
+              },
+              "uid": "urn:uuid:c0000003-0000-0000-0000-000000000003",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Netherlands",
+                  "locality": "Amsterdam",
+                  "postcode": "1015 BN",
+                  "street": [
+                    {
+                      "value": "Herengracht 142",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "karel@devries.example",
+                },
+              },
+              "id": "contact-004",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/45.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Karel",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "de Vries",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Backend developer. Filed half of our open issues, most of them valid.",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+31 20 555 0142",
+                },
+              },
+              "uid": "urn:uuid:c0000004-0000-0000-0000-000000000004",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Sweden",
+                  "locality": "Stockholm",
+                  "postcode": "111 51",
+                  "street": [
+                    {
+                      "value": "Drottninggatan 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "lars.johansson@fjord-systems.example",
+                },
+              },
+              "id": "contact-005",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/61.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Lars",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Johansson",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Tech lead in Stockholm. Nothing after 15:00 his time.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Fjord Systems AB",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+46 8 123 456 78",
+                },
+              },
+              "uid": "urn:uuid:c0000005-0000-0000-0000-000000000005",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "France",
+                  "locality": "Paris",
+                  "postcode": "75005",
+                  "street": [
+                    {
+                      "value": "15 Boulevard Saint-Germain",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "elise.moreau@fjord-systems.example",
+                },
+              },
+              "id": "contact-006",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/29.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Élise",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Moreau",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Backend developer, remote from Paris. Overlaps with Stockholm until 17:00.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Fjord Systems AB",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+33 6 12 34 56 78",
+                },
+              },
+              "uid": "urn:uuid:c0000006-0000-0000-0000-000000000006",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Italy",
+                  "locality": "Roma",
+                  "postcode": "00187",
+                  "street": [
+                    {
+                      "value": "Via dei Condotti 22",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "francesco@bianchi.example",
+                },
+              },
+              "id": "contact-007",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/72.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Francesco",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Bianchi",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Old university friend. Runs a bookshop in Rome and still argues about type systems.",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+39 06 9876 5432",
+                },
+              },
+              "uid": "urn:uuid:c0000007-0000-0000-0000-000000000007",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Netherlands",
+                  "locality": "Amsterdam",
+                  "postcode": "1016 GV",
+                  "street": [
+                    {
+                      "value": "Prinsengracht 263",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "astrid@berglabs.example",
+                },
+              },
+              "id": "contact-008",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/58.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Astrid",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "van der Berg",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Solutions architect. Keeps the service diagram, ask her before drawing another one.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "BergLabs",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+31 70 362 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000008-0000-0000-0000-000000000008",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Denmark",
+                  "locality": "København",
+                  "postcode": "1051",
+                  "street": [
+                    {
+                      "value": "Nyhavn 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "henrik@nielsen-konsult.example",
+                },
+              },
+              "id": "contact-009",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/35.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Henrik",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Nielsen",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Freelance SRE. On call for our deployment windows, invoices monthly.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Nielsen Konsult",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+45 33 42 42 42",
+                },
+              },
+              "uid": "urn:uuid:c0000009-0000-0000-0000-000000000009",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "France",
+                  "locality": "Paris",
+                  "postcode": "75006",
+                  "street": [
+                    {
+                      "value": "21 Rue de l'École de Médecine",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "isabelle.martin@sorbonne.example",
+                },
+              },
+              "id": "contact-010",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/63.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Isabelle",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Martin",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Professor of computer science. Works on formal verification of mail protocols.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Sorbonne Université",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+33 1 44 27 42 42",
+                },
+              },
+              "uid": "urn:uuid:c0000010-0000-0000-0000-000000000010",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "France",
+                  "locality": "Paris",
+                  "postcode": "75001",
+                  "street": [
+                    {
+                      "value": "8 Avenue de l'Opéra",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "jacques@lefevre-avocats.example",
+                },
+              },
+              "id": "contact-011",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/81.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Jacques",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Lefèvre",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Contract and IP law. Bills in six-minute units, so keep the email short.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Lefèvre & Associés",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+33 1 53 67 42 00",
+                },
+              },
+              "uid": "urn:uuid:c0000011-0000-0000-0000-000000000011",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Germany",
+                  "locality": "Berlin",
+                  "postcode": "10117",
+                  "street": [
+                    {
+                      "value": "Charitéplatz 1",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "katrin.bauer@charite.example",
+                },
+              },
+              "id": "contact-012",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/26.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Katrin",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Bauer",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Organises the Berlin team evenings. Books everything three months ahead.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Charité Klinik Berlin",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+49 30 450 570 000",
+                },
+              },
+              "uid": "urn:uuid:c0000012-0000-0000-0000-000000000012",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Ireland",
+                  "locality": "Dublin",
+                  "postcode": "D02 HX65",
+                  "street": [
+                    {
+                      "value": "42 St. Stephen's Green",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "liam.odonaill@finanz.example",
+                },
+              },
+              "id": "contact-013",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/19.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Liam",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Ó Donaill",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Finance lead in Dublin. Wants the numbers before the meeting, not during it.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Finanz Dublin",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+353 1 677 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000013-0000-0000-0000-000000000013",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Spain",
+                  "locality": "Madrid",
+                  "postcode": "28013",
+                  "street": [
+                    {
+                      "value": "Calle Gran Vía 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "maria@garcia-design.example",
+                },
+              },
+              "id": "contact-014",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/50.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "María",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "García",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Brand designer. Owns the Figma library, ask before inventing a shade.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "García Design Studio",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+34 91 420 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000014-0000-0000-0000-000000000014",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Netherlands",
+                  "locality": "Amsterdam",
+                  "postcode": "1017 HK",
+                  "street": [
+                    {
+                      "value": "Vijzelstraat 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "nils@digitaal.example",
+                },
+              },
+              "id": "contact-015",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/57.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Nils",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Andersson",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Platform engineer. Knows where the old DNS records are buried.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Digitaal BV",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+31 20 624 8815",
+                },
+              },
+              "uid": "urn:uuid:c0000015-0000-0000-0000-000000000015",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Poland",
+                  "locality": "Warszawa",
+                  "postcode": "00-363",
+                  "street": [
+                    {
+                      "value": "ul. Nowy Świat 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "olivia@kowalska-marketing.example",
+                },
+              },
+              "id": "contact-016",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/71.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Olivia",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Kowalska",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Marketing strategist. Runs the campaign reporting.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Kowalska Marketing",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+48 22 505 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000016-0000-0000-0000-000000000016",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Ireland",
+                  "locality": "Dublin",
+                  "postcode": "D02 R296",
+                  "street": [
+                    {
+                      "value": "Grafton Street 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "padraig@murphy-bau.example",
+                },
+              },
+              "id": "contact-017",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/93.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Pádraig",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Murphy",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Runs the Dublin office fit-out. Reachable by phone, not by email.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Murphy Bau GmbH",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+353 86 123 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000017-0000-0000-0000-000000000017",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Portugal",
+                  "locality": "Lisboa",
+                  "postcode": "1100-053",
+                  "street": [
+                    {
+                      "value": "Rua Augusta 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "raquel@ferreira-media.example",
+                },
+              },
+              "id": "contact-018",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/82.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Raquel",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Ferreira",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Media consultant. Handles press for the Lisbon launch.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Ferreira Media",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+351 21 342 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000018-0000-0000-0000-000000000018",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Belgium",
+                  "locality": "Bruxelles",
+                  "postcode": "1050",
+                  "street": [
+                    {
+                      "value": "Avenue Louise 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "sebastien@dumont-conseil.example",
+                },
+              },
+              "id": "contact-019",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/men/4.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Sébastien",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Dumont",
+                  },
+                ],
+              },
+              "notes": {
+                "n1": {
+                  "note": "Strategy consultant in Brussels. Good on procurement questions.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Dumont Conseil",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+32 2 555 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000019-0000-0000-0000-000000000019",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "addresses": {
+                "a1": {
+                  "country": "Sweden",
+                  "locality": "Stockholm",
+                  "postcode": "114 56",
+                  "street": [
+                    {
+                      "value": "Strandvägen 42",
+                    },
+                  ],
+                },
+              },
+              "emails": {
+                "e1": {
+                  "address": "annika@lindgren.example",
+                },
+                "e2": {
+                  "address": "annika.personal@proton.example",
+                },
+              },
+              "id": "contact-020",
+              "kind": "individual",
+              "media": {
+                "photo1": {
+                  "kind": "photo",
+                  "mediaType": "image/jpeg",
+                  "uri": "https://randomuser.me/api/portraits/women/36.jpg",
+                },
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Annika",
+                  },
+                  {
+                    "kind": "surname",
+                    "value": "Lindgren",
+                  },
+                ],
+              },
+              "nicknames": {
+                "n1": {
+                  "name": "Anni",
+                },
+              },
+              "notes": {
+                "n1": {
+                  "note": "Data protection consultant. Reviewed our privacy notice in January.",
+                },
+              },
+              "organizations": {
+                "o1": {
+                  "name": "Lindgren Consulting",
+                },
+              },
+              "phones": {
+                "p1": {
+                  "number": "+46 70 123 4242",
+                },
+              },
+              "uid": "urn:uuid:c0000020-0000-0000-0000-000000000020",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "id": "contact-group-001",
+              "kind": "group",
+              "members": {
+                "urn:uuid:c0000005-0000-0000-0000-000000000005": true,
+                "urn:uuid:c0000006-0000-0000-0000-000000000006": true,
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Fjord Systems Team",
+                  },
+                ],
+                "isOrdered": true,
+              },
+              "uid": "urn:uuid:g0000001-0000-0000-0000-000000000001",
+            },
+            {
+              "addressBookIds": {
+                "ab-1": true,
+              },
+              "id": "contact-group-002",
+              "kind": "group",
+              "members": {
+                "urn:uuid:c0000003-0000-0000-0000-000000000003": true,
+                "urn:uuid:c0000007-0000-0000-0000-000000000007": true,
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Design Friends",
+                  },
+                ],
+                "isOrdered": true,
+              },
+              "uid": "urn:uuid:g0000002-0000-0000-0000-000000000002",
+            },
+            {
+              "addressBookIds": {
+                "ab-2": true,
+              },
+              "id": "contact-group-003",
+              "kind": "group",
+              "members": {
+                "urn:uuid:c0000011-0000-0000-0000-000000000011": true,
+                "urn:uuid:c0000013-0000-0000-0000-000000000013": true,
+              },
+              "name": {
+                "components": [
+                  {
+                    "kind": "given",
+                    "value": "Legal & Finance",
+                  },
+                ],
+                "isOrdered": true,
+              },
+              "uid": "urn:uuid:g0000003-0000-0000-0000-000000000003",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-21",
+        },
+        "a3b",
+      ],
+      [
+        "Calendar/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "color": "#4285f4",
+              "id": "cal-1",
+              "isDefault": true,
+              "isVisible": true,
+              "name": "Personal",
+            },
+            {
+              "color": "#0b8043",
+              "id": "cal-2",
+              "isDefault": false,
+              "isVisible": true,
+              "name": "Work",
+            },
+            {
+              "color": "#8e24aa",
+              "id": "cal-3",
+              "isDefault": false,
+              "isVisible": true,
+              "name": "Team",
+            },
+            {
+              "color": "#f4511e",
+              "id": "cal-4",
+              "isDefault": false,
+              "isVisible": true,
+              "name": "Public holidays",
+            },
+            {
+              "color": "#e67c73",
+              "id": "cal-5",
+              "isDefault": false,
+              "isVisible": true,
+              "name": "Birthdays",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-22",
+        },
+        "a4",
+      ],
+      [
+        "CalendarEvent/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "evt-001",
+            "evt-002",
+            "evt-003",
+            "evt-004",
+            "evt-005",
+            "evt-006",
+            "evt-007",
+            "evt-008",
+            "evt-009",
+            "evt-010",
+            "evt-011",
+            "evt-012",
+            "evt-013",
+            "evt-014",
+            "evt-015",
+            "evt-016",
+            "evt-017",
+            "evt-018",
+            "evt-019",
+            "evt-020",
+            "evt-021",
+            "evt-022",
+            "evt-023",
+            "evt-024",
+            "evt-025",
+            "evt-026",
+            "evt-027",
+            "evt-028",
+            "evt-029",
+            "evt-030",
+            "evt-031",
+            "evt-032",
+            "evt-033",
+            "evt-034",
+            "evt-035",
+          ],
+          "position": 0,
+          "queryState": "mock-state-23",
+          "total": 35,
+        },
+        "a5",
+      ],
+      [
+        "CalendarEvent/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "alerts": {
+                "a1": {
+                  "action": "display",
+                  "trigger": {
+                    "@type": "OffsetTrigger",
+                    "offset": "-PT5M",
+                    "relativeTo": "start",
+                  },
+                },
+              },
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "duration": "PT15M",
+              "id": "evt-001",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Élise Moreau",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:elise.moreau@fjord-systems.example",
+                  },
+                },
+              },
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "mo",
+                    },
+                    {
+                      "day": "tu",
+                    },
+                    {
+                      "day": "we",
+                    },
+                    {
+                      "day": "th",
+                    },
+                    {
+                      "day": "fr",
+                    },
+                  ],
+                  "frequency": "weekly",
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-10T08:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Daily Standup",
+              "virtualLocations": {
+                "vl1": {
+                  "description": "Daily sync",
+                  "name": "Google Meet",
+                  "uri": "https://meet.example/standup",
+                },
+              },
+            },
+            {
+              "alerts": {
+                "a1": {
+                  "action": "display",
+                  "trigger": {
+                    "@type": "OffsetTrigger",
+                    "offset": "-PT10M",
+                    "relativeTo": "start",
+                  },
+                },
+              },
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "duration": "PT1H30M",
+              "id": "evt-002",
+              "locations": {
+                "loc1": {
+                  "name": "Room A",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Élise Moreau",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:elise.moreau@fjord-systems.example",
+                  },
+                },
+                "p5": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Astrid van der Berg",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:astrid@berglabs.example",
+                  },
+                },
+              },
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "mo",
+                    },
+                  ],
+                  "frequency": "weekly",
+                  "interval": 2,
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-11T09:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Sprint Planning",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Weekly catch-up.",
+              "duration": "PT30M",
+              "id": "evt-003",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-10T13:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "1:1 with Lars",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Zoom",
+                  "uri": "https://meet.example/lars-dev",
+                },
+              },
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Walk through the vCard import PR, mainly the merge dialogue.",
+              "duration": "PT1H",
+              "id": "evt-004",
+              "locations": {
+                "loc1": {
+                  "name": "Room B",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Élise Moreau",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:elise.moreau@fjord-systems.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-10T15:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Code Review Session",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Review microservices → JMAP migration architecture.",
+              "duration": "PT1H30M",
+              "id": "evt-005",
+              "locations": {
+                "loc1": {
+                  "name": "Room A",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Astrid van der Berg",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:astrid@berglabs.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Henrik Nielsen",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:henrik@nielsen-konsult.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-12T10:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Architecture Review",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Rate limit escalation on the EuroTech account, ticket #4521.",
+              "duration": "PT45M",
+              "id": "evt-006",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Pierre Dubois",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:pierre@dubois.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-12T10:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Customer Call - EuroTech",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Teams",
+                  "uri": "https://meet.example/eurotech",
+                },
+              },
+            },
+            {
+              "alerts": {
+                "a1": {
+                  "action": "display",
+                  "trigger": {
+                    "@type": "OffsetTrigger",
+                    "offset": "-PT30M",
+                    "relativeTo": "start",
+                  },
+                },
+                "a2": {
+                  "action": "email",
+                  "trigger": {
+                    "@type": "OffsetTrigger",
+                    "offset": "-PT1H",
+                    "relativeTo": "start",
+                  },
+                },
+              },
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Calendar integration v2.3 goes to production. The rollback plan is in the runbook, Henrik is on call.",
+              "duration": "PT2H",
+              "id": "evt-007",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Henrik Nielsen",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:henrik@nielsen-konsult.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-13T21:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Deployment Window",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "duration": "PT1H",
+              "id": "evt-008",
+              "locations": {
+                "loc1": {
+                  "name": "Room B",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Liam Ó Donaill",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:liam.odonaill@finanz.example",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Nils Andersson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:nils@digitaal.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-13T13:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Q1 Budget Review",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "duration": "PT1H30M",
+              "id": "evt-009",
+              "locations": {
+                "loc1": {
+                  "name": "Room A",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Élise Moreau",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:elise.moreau@fjord-systems.example",
+                  },
+                },
+                "p5": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Astrid van der Berg",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:astrid@berglabs.example",
+                  },
+                },
+                "p6": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Pierre Dubois",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:pierre@dubois.example",
+                  },
+                },
+              },
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "fr",
+                    },
+                  ],
+                  "frequency": "weekly",
+                  "interval": 2,
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-14T14:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Retro & Demo",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Google Meet",
+                  "uri": "https://meet.example/retro",
+                },
+              },
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "duration": "PT1H",
+              "id": "evt-010",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "María García",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:maria@garcia-design.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-15T09:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Brand Guidelines Review",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Figma + Zoom",
+                  "uri": "https://meet.example/brand",
+                },
+              },
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "color": "#d50000",
+              "description": "Payment API v2023-10 stops answering today. Both keys have to be on v2025-01.",
+              "duration": "P1D",
+              "id": "evt-011",
+              "showWithoutTime": true,
+              "start": "2026-04-08T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "API Deprecation Deadline",
+            },
+            {
+              "calendarIds": {
+                "cal-3": true,
+              },
+              "description": "Set menu, paid by the company. Vegetarian option has to be flagged by Wednesday.",
+              "duration": "PT3H",
+              "id": "evt-012",
+              "locations": {
+                "loc1": {
+                  "name": "Restaurante Fado, Zeedijk 62, Amsterdam",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Katrin Bauer",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:katrin.bauer@charite.example",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Pierre Dubois",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:pierre@dubois.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Chiara Rossi",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:chiara@rossi.example",
+                  },
+                },
+                "p5": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-15T17:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Team evening",
+            },
+            {
+              "calendarIds": {
+                "cal-3": true,
+              },
+              "duration": "PT1H",
+              "id": "evt-013",
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Lars Johansson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:lars.johansson@fjord-systems.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Élise Moreau",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:elise.moreau@fjord-systems.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-08T15:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Team Retro: What went well?",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Miro + Meet",
+                  "uri": "https://meet.example/retro-board",
+                },
+              },
+            },
+            {
+              "calendarIds": {
+                "cal-3": true,
+              },
+              "description": "Dev User walks through batching and back-references, with the numbers from the prototype. Pizza at 12:00, talk at 12:15.",
+              "duration": "PT1H",
+              "id": "evt-014",
+              "locations": {
+                "loc1": {
+                  "name": "Canteen, second floor",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Astrid van der Berg",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:astrid@berglabs.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Isabelle Martin",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:isabelle.martin@sorbonne.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-14T11:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Lunch & learn: how JMAP batches requests",
+            },
+            {
+              "calendarIds": {
+                "cal-3": true,
+              },
+              "description": "Numbers, roadmap, questions. Send questions in advance if you want an answer that has been thought about.",
+              "duration": "PT1H30M",
+              "id": "evt-015",
+              "locations": {
+                "loc1": {
+                  "name": "Room A, and streamed",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Pierre Dubois",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:pierre@dubois.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Chiara Rossi",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:chiara@rossi.example",
+                  },
+                },
+                "p5": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Katrin Bauer",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:katrin.bauer@charite.example",
+                  },
+                },
+                "p6": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Nils Andersson",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:nils@digitaal.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-05-09T13:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Quarterly all-hands",
+            },
+            {
+              "calendarIds": {
+                "cal-3": true,
+              },
+              "description": "Three hours, you eat what you make. Chiara is teaching, which she volunteered for and may come to regret.",
+              "duration": "PT2H30M",
+              "id": "evt-016",
+              "locations": {
+                "loc1": {
+                  "name": "La Cucina, Jordaan, Amsterdam",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "owner",
+                  "name": "Chiara Rossi",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:chiara@rossi.example",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Pierre Dubois",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:pierre@dubois.example",
+                  },
+                },
+                "p4": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Katrin Bauer",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:katrin.bauer@charite.example",
+                  },
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-22T17:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Pasta course",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Catch-up over coffee.",
+              "duration": "PT1H",
+              "id": "evt-017",
+              "locations": {
+                "loc1": {
+                  "name": "Koffiehuis Prinsengracht, Amsterdam",
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-12T14:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Fika with Nils",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Reservation LS-4419-BG.
+Check-in from 15:00, check-out by 11:00.
+The key box code is in the voucher.",
+              "duration": "P2D",
+              "id": "evt-018",
+              "locations": {
+                "loc1": {
+                  "name": "Villa sul Lago, Bellagio, Lake Como",
+                },
+              },
+              "showWithoutTime": true,
+              "start": "2026-03-24T09:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Lake Como Weekend",
+            },
+            {
+              "alerts": {
+                "a1": {
+                  "action": "display",
+                  "trigger": {
+                    "@type": "OffsetTrigger",
+                    "offset": "-PT1H",
+                    "relativeTo": "start",
+                  },
+                },
+              },
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Six-month check-up.",
+              "duration": "PT45M",
+              "id": "evt-019",
+              "locations": {
+                "loc1": {
+                  "name": "Tandartspraktijk Centrum, Reguliersgracht 12, Amsterdam",
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-17T08:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Tandarts (Dentist)",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Market run. Bread, cheese, olives, and whatever looks good.",
+              "duration": "PT2H",
+              "id": "evt-020",
+              "locations": {
+                "loc1": {
+                  "name": "Albert Cuypstraat, Amsterdam",
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-16T09:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Albert Cuyp Markt",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Meet at the main entrance.",
+              "duration": "PT1H30M",
+              "id": "evt-021",
+              "locations": {
+                "loc1": {
+                  "name": "Vondelpark, Amsterdam",
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-16T13:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Cycling to Vondelpark",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "duration": "PT1H",
+              "id": "evt-022",
+              "locations": {
+                "loc1": {
+                  "name": "De Nieuwe Yogaschool, Laurierstraat, Amsterdam",
+                },
+              },
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "mo",
+                    },
+                    {
+                      "day": "we",
+                    },
+                    {
+                      "day": "fr",
+                    },
+                  ],
+                  "frequency": "weekly",
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-10T06:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Yoga Class",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Semester 3: past tense and separable verbs.",
+              "duration": "PT1H30M",
+              "id": "evt-023",
+              "locations": {
+                "loc1": {
+                  "name": "Taleninstituut, Plantage Middenlaan, Amsterdam",
+                },
+              },
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "tu",
+                    },
+                  ],
+                  "frequency": "weekly",
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-11T18:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Dutch Language Lesson",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Weekly call home.",
+              "duration": "PT30M",
+              "id": "evt-024",
+              "recurrenceRules": [
+                {
+                  "byDay": [
+                    {
+                      "day": "su",
+                    },
+                  ],
+                  "frequency": "weekly",
+                },
+              ],
+              "showWithoutTime": false,
+              "start": "2026-03-10T17:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Call with Mum",
+            },
+            {
+              "calendarIds": {
+                "cal-1": true,
+              },
+              "description": "Overlaps with the bike ride. One of them has to move.",
+              "duration": "PT45M",
+              "id": "evt-025",
+              "locations": {
+                "loc1": {
+                  "name": "Kapper de Luxe, Utrechtsestraat, Amsterdam",
+                },
+              },
+              "showWithoutTime": false,
+              "start": "2026-03-16T13:30:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Haircut",
+            },
+            {
+              "calendarIds": {
+                "cal-4": true,
+              },
+              "color": "#ff6d00",
+              "description": "Public holiday in the Netherlands. Shops shut, the city centre is closed to cars.",
+              "duration": "P1D",
+              "id": "evt-026",
+              "showWithoutTime": true,
+              "start": "2026-04-20T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Koningsdag",
+            },
+            {
+              "calendarIds": {
+                "cal-4": true,
+              },
+              "description": "Public holiday in most of Europe. Stockholm and Berlin are closed.",
+              "duration": "P1D",
+              "id": "evt-027",
+              "showWithoutTime": true,
+              "start": "2026-04-26T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Tag der Arbeit",
+            },
+            {
+              "calendarIds": {
+                "cal-4": true,
+              },
+              "description": "Public holiday in the Netherlands. Most people take the Friday as well.",
+              "duration": "P1D",
+              "id": "evt-028",
+              "showWithoutTime": true,
+              "start": "2026-05-03T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Hemelvaartsdag",
+            },
+            {
+              "calendarIds": {
+                "cal-4": true,
+              },
+              "description": "Liberation Day. A holiday for us, not for every employer in the country.",
+              "duration": "P1D",
+              "id": "evt-029",
+              "showWithoutTime": true,
+              "start": "2026-04-30T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "Bevrijdingsdag",
+            },
+            {
+              "calendarIds": {
+                "cal-5": true,
+              },
+              "description": "She has said twice that she wants nothing. Bring cake anyway.",
+              "duration": "P1D",
+              "id": "evt-030",
+              "recurrenceRules": [
+                {
+                  "frequency": "yearly",
+                },
+              ],
+              "showWithoutTime": true,
+              "start": "2026-03-17T23:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "🎂 Sophie Müller",
+            },
+            {
+              "calendarIds": {
+                "cal-5": true,
+              },
+              "description": "Tiramisu, not cake.",
+              "duration": "P1D",
+              "id": "evt-031",
+              "recurrenceRules": [
+                {
+                  "frequency": "yearly",
+                },
+              ],
+              "showWithoutTime": true,
+              "start": "2026-03-30T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "🎂 Chiara Rossi",
+            },
+            {
+              "calendarIds": {
+                "cal-5": true,
+              },
+              "description": "Wine, and he will notice which one.",
+              "duration": "P1D",
+              "id": "evt-032",
+              "recurrenceRules": [
+                {
+                  "frequency": "yearly",
+                },
+              ],
+              "showWithoutTime": true,
+              "start": "2026-04-23T22:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "🎂 Pierre Dubois",
+            },
+            {
+              "calendarIds": {
+                "cal-5": true,
+              },
+              "description": "Was last week. It was not remembered.",
+              "duration": "P1D",
+              "id": "evt-033",
+              "recurrenceRules": [
+                {
+                  "frequency": "yearly",
+                },
+              ],
+              "showWithoutTime": true,
+              "start": "2026-03-06T23:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "🎂 Lars Johansson",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Your talk is day one, 14:00, main hall. Slides as PDF to the organisers by the Friday before.",
+              "duration": "P2D",
+              "id": "evt-034",
+              "locations": {
+                "loc1": {
+                  "name": "RAI Amsterdam Convention Centre",
+                },
+              },
+              "participants": {
+                "p1": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Dev User",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:dev@localhost",
+                  },
+                },
+                "p2": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Sophie Müller",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:sophie@eurotech.example",
+                  },
+                },
+                "p3": {
+                  "expectReply": false,
+                  "kind": "attendee",
+                  "name": "Isabelle Martin",
+                  "participationStatus": "accepted",
+                  "sendTo": {
+                    "imip": "mailto:isabelle.martin@sorbonne.example",
+                  },
+                },
+              },
+              "showWithoutTime": true,
+              "start": "2026-04-07T07:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "JMAP Conf Amsterdam",
+            },
+            {
+              "calendarIds": {
+                "cal-2": true,
+              },
+              "description": "Run through the FOSDEM proposal end to end and cut it down to 30 minutes.",
+              "duration": "PT2H",
+              "id": "evt-035",
+              "showWithoutTime": false,
+              "start": "2026-03-20T12:00:00.000",
+              "status": "confirmed",
+              "timeZone": "Europe/Amsterdam",
+              "title": "FOSDEM Talk Prep",
+              "virtualLocations": {
+                "vl1": {
+                  "name": "Meet",
+                  "uri": "https://meet.example/fosdem-prep",
+                },
+              },
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-24",
+        },
+        "a6",
+      ],
+      [
+        "SieveScript/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [],
+          "notFound": [],
+          "state": "mock-state-25",
+        },
+        "a7",
+      ],
+      [
+        "PushSubscription/get",
+        {
+          "list": [],
+          "notFound": [],
+          "state": "mock-state-26",
+        },
+        "a8",
+      ],
+      [
+        "FileNode/query",
+        {
+          "accountId": "dev-account-001",
+          "ids": [
+            "demo-file-meeting-notes",
+            "demo-file-todo",
+            "demo-file-quarterly-report",
+            "demo-file-service-agreement",
+            "demo-file-budget",
+            "demo-file-launch-plan",
+            "demo-file-runbook",
+            "demo-file-soak-metrics",
+            "demo-file-soak-dashboard",
+            "demo-file-launch-deck",
+            "demo-file-team-photo",
+            "demo-file-lake",
+            "demo-file-wedding-1",
+            "demo-file-wedding-2",
+            "demo-file-wedding-3",
+            "demo-file-eticket",
+            "demo-file-hotel",
+            "demo-file-summit-ticket",
+            "demo-file-prototype",
+          ],
+          "position": 0,
+          "queryState": "mock-state-27",
+          "total": 19,
+        },
+        "a9",
+      ],
+      [
+        "FileNode/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "blobId": null,
+              "created": "2025-02-03T09:30:00.000Z",
+              "id": "demo-file-documents",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "Documents",
+              "parentId": null,
+              "size": 0,
+              "type": "d",
+            },
+            {
+              "blobId": null,
+              "created": "2026-01-09T09:30:00.000Z",
+              "id": "demo-file-beacon",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "Beacon",
+              "parentId": "demo-file-documents",
+              "size": 0,
+              "type": "d",
+            },
+            {
+              "blobId": null,
+              "created": "2025-02-03T09:30:00.000Z",
+              "id": "demo-file-photos",
+              "modified": "2026-03-05T09:30:00.000Z",
+              "name": "Photos",
+              "parentId": null,
+              "size": 0,
+              "type": "d",
+            },
+            {
+              "blobId": null,
+              "created": "2026-02-14T09:30:00.000Z",
+              "id": "demo-file-travel",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Travel",
+              "parentId": null,
+              "size": 0,
+              "type": "d",
+            },
+            {
+              "blobId": "demo-blob-meeting-notes",
+              "created": "2026-03-03T09:30:00.000Z",
+              "id": "demo-file-meeting-notes",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "meeting-notes.md",
+              "parentId": "demo-file-documents",
+              "size": 560,
+              "type": "text/markdown",
+            },
+            {
+              "blobId": "demo-blob-todo",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-todo",
+              "modified": "2026-03-10T09:30:00.000Z",
+              "name": "todo.txt",
+              "parentId": "demo-file-documents",
+              "size": 275,
+              "type": "text/plain",
+            },
+            {
+              "blobId": "demo-blob-quarterly-report",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-quarterly-report",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "quarterly-report.pdf",
+              "parentId": "demo-file-documents",
+              "size": 40644,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-service-agreement",
+              "created": "2026-03-01T09:30:00.000Z",
+              "id": "demo-file-service-agreement",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "service-agreement-draft.docx",
+              "parentId": "demo-file-documents",
+              "size": 7787,
+              "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            },
+            {
+              "blobId": "demo-blob-budget",
+              "created": "2026-01-29T09:30:00.000Z",
+              "id": "demo-file-budget",
+              "modified": "2026-03-06T09:30:00.000Z",
+              "name": "budget-2026.xlsx",
+              "parentId": "demo-file-documents",
+              "size": 6835,
+              "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            },
+            {
+              "blobId": "demo-blob-launch-plan",
+              "created": "2026-03-08T09:30:00.000Z",
+              "id": "demo-file-launch-plan",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Beacon-launch-plan-v3.pdf",
+              "parentId": "demo-file-beacon",
+              "size": 44032,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-runbook",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-runbook",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "Beacon-rollback-runbook.docx",
+              "parentId": "demo-file-beacon",
+              "size": 8303,
+              "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            },
+            {
+              "blobId": "demo-blob-soak-metrics",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-soak-metrics",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "beacon-soak-metrics.xlsx",
+              "parentId": "demo-file-beacon",
+              "size": 8731,
+              "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            },
+            {
+              "blobId": "demo-blob-soak-dashboard",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-soak-dashboard",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "beacon-soak-dashboard.png",
+              "parentId": "demo-file-beacon",
+              "size": 110149,
+              "type": "image/png",
+            },
+            {
+              "blobId": "demo-blob-launch-deck",
+              "created": "2026-03-05T09:30:00.000Z",
+              "id": "demo-file-launch-deck",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Beacon-launch.pptx",
+              "parentId": "demo-file-beacon",
+              "size": 99675,
+              "type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            },
+            {
+              "blobId": "demo-blob-team-photo",
+              "created": "2025-11-10T09:30:00.000Z",
+              "id": "demo-file-team-photo",
+              "modified": "2025-11-10T09:30:00.000Z",
+              "name": "team-offsite.jpg",
+              "parentId": "demo-file-photos",
+              "size": 71066,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-vacation",
+              "created": "2025-12-05T09:30:00.000Z",
+              "id": "demo-file-lake",
+              "modified": "2025-12-05T09:30:00.000Z",
+              "name": "lake-como.jpg",
+              "parentId": "demo-file-photos",
+              "size": 91949,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-1",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-1",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-001.jpg",
+              "parentId": "demo-file-photos",
+              "size": 170392,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-2",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-2",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-014-mom-dad.jpg",
+              "parentId": "demo-file-photos",
+              "size": 154740,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-3",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-3",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-038-the-toast.jpg",
+              "parentId": "demo-file-photos",
+              "size": 133897,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-boarding-pass",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-eticket",
+              "modified": "2026-03-07T09:30:00.000Z",
+              "name": "E-ticket-E7KQ2R.pdf",
+              "parentId": "demo-file-travel",
+              "size": 53751,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-hotel-voucher",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-hotel",
+              "modified": "2026-03-07T09:30:00.000Z",
+              "name": "Booking-4892771433-voucher.pdf",
+              "parentId": "demo-file-travel",
+              "size": 51467,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-summit-ticket",
+              "created": "2026-03-08T09:30:00.000Z",
+              "id": "demo-file-summit-ticket",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Infra-Summit-ticket-IS26-SPK-01827.pdf",
+              "parentId": "demo-file-travel",
+              "size": 93744,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-prototype",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-prototype",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "prototype-v3.png",
+              "parentId": null,
+              "size": 21864,
+              "type": "image/png",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-28",
+        },
+        "a10",
+      ],
+      [
+        "EmailSubmission/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [],
+          "position": 0,
+          "queryState": "mock-state-29",
+          "total": 0,
+        },
+        "a11",
+      ],
+      [
+        "EmailSubmission/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [],
+          "notFound": [],
+          "state": "mock-state-30",
+        },
+        "a12",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > reads the seeded data 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "Core/echo",
+        {
+          "hello": "world",
+        },
+        "c0",
+      ],
+      [
+        "Mailbox/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "id": "mb-inbox",
+              "name": "Inbox",
+              "role": "inbox",
+              "sortOrder": 1,
+              "totalEmails": 23,
+              "unreadEmails": 10,
+            },
+            {
+              "id": "mb-drafts",
+              "name": "Drafts",
+              "role": "drafts",
+              "sortOrder": 2,
+              "totalEmails": 3,
+              "unreadEmails": 3,
+            },
+            {
+              "id": "mb-sent",
+              "name": "Sent",
+              "role": "sent",
+              "sortOrder": 3,
+              "totalEmails": 7,
+              "unreadEmails": 0,
+            },
+            {
+              "id": "mb-junk",
+              "name": "Junk",
+              "role": "junk",
+              "sortOrder": 4,
+              "totalEmails": 3,
+              "unreadEmails": 3,
+            },
+            {
+              "id": "mb-trash",
+              "name": "Trash",
+              "role": "trash",
+              "sortOrder": 5,
+              "totalEmails": 1,
+              "unreadEmails": 0,
+            },
+            {
+              "id": "mb-archive",
+              "name": "Archive",
+              "role": "archive",
+              "sortOrder": 6,
+              "totalEmails": 5,
+              "unreadEmails": 0,
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-2",
+        },
+        "c1",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-001",
+            "email-004",
+            "email-013",
+            "email-039",
+            "email-040",
+            "email-022",
+            "email-026",
+            "email-014",
+            "email-016",
+            "email-023",
+          ],
+          "position": 0,
+          "queryState": "mock-state-3",
+          "total": 23,
+        },
+        "c2",
+      ],
+      [
+        "Email/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Hallo!
+
+Welcome to Bulwark - a modern, open-source webmail client for Stalwart Mail Server, built fresh on the JMAP protocol. No PHP, no 2008 architecture, no plugin-of-plugins archaeology; just clean TypeScript and Next.js, instant push, and a UI that feels like a native app instead of a Gmail polyfill.
+
+Why JMAP matters: one TLS connection instead of long-polling, push notifications the moment new mail arrives, batched mutations so a click never waits on three round-trips, and threading stitched on the server rather than reassembled in the browser. The result is a webmail that feels quick on a flaky train Wi-Fi and quicker on fibre.
+
+Mail, calendar, contacts, and files - everything Stalwart already serves, surfaced through a single window. Threaded inbox with full-text search and Sieve filters. Month, week, day and agenda views with recurring events and iMIP invitations. Multiple address books with vCard import and export. File previews backed by Stalwart's JMAP FileNode storage. S/MIME, templates, keyboard shortcuts, dark mode, dozens of languages - the boring stuff that should just work, working.
+
+Two containers behind your reverse proxy of choice is all it takes to host it yourself: Stalwart for the server side, Bulwark for the client. Caddy, Traefik, nginx - pick one, there are working examples for each. Stalwart stays the source of truth, Bulwark is what you point your browser at, and the setup wizard handles the parts that would otherwise live in a config file.
+
+It is AGPL, the codebase is small enough to read in an afternoon, and the extension directory already hosts a growing collection of plugins and themes. If something is missing, you can fork it, file an issue, or send a patch - a person will read it.
+
+Beste Grüße,
+Sophie",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "sophie@eurotech.example",
+                  "name": "Sophie Müller",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [],
+              "id": "email-001",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Hallo! Welcome to Bulwark - a modern, open-source webmail client for Stalwart Mail Server, built fresh on JMAP.",
+              "receivedAt": "2026-03-10T09:30:00.000Z",
+              "size": 4200,
+              "subject": "Willkommen bei Bulwark Webmail!",
+              "textBody": [
+                {
+                  "blobId": "blob-001",
+                  "partId": "p1",
+                  "size": 2200,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-001",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "@karel-devries opened issue #42
+
+Steps:
+1. Settings > Appearance > Theme: Dark
+2. Switch the OS to its light theme
+3. Reload the page
+
+Expected: it stays dark, because the choice was explicit.
+Actual: it follows the OS again.
+
+The stored preference survives the reload (I can see it in localStorage), it just is not read before first paint. Firefox 128 on Fedora 41, reproduced in Chromium 133.
+
+-
+Reply to this email directly, view it on GitHub, or unsubscribe.",
+                },
+                "p2": {
+                  "value": "<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#24292f;"><p style="margin:0 0 14px 0;"><strong>@karel-devries</strong> opened issue <a href="#" style="color:#0969da;text-decoration:none;">#42</a></p><div style="border-left:3px solid #d0d7de;padding:2px 0 2px 14px;color:#24292f;"><p style="margin:0 0 10px 0;">Steps:</p><ol style="margin:0 0 12px 0;padding-left:20px;"><li>Settings &rsaquo; Appearance &rsaquo; Theme: Dark</li><li>Switch the OS to its light theme</li><li>Reload the page</li></ol><p style="margin:0 0 10px 0;"><strong>Expected:</strong> it stays dark, because the choice was explicit.<br><strong>Actual:</strong> it follows the OS again.</p><p style="margin:0 0 10px 0;">The stored preference survives the reload (I can see it in <code style="background:#f6f8fa;padding:1px 5px;border-radius:3px;font-size:13px;">localStorage</code>), it just is not read before first paint.</p><p style="margin:0;">Firefox 128 on Fedora 41, reproduced in Chromium 133.</p></div><p style="margin:18px 0 0 0;color:#57606a;font-size:12px;border-top:1px solid #eaeef2;padding-top:12px;">Reply to this email directly, <a href="#" style="color:#57606a;">view it on GitHub</a>, or <a href="#" style="color:#57606a;">unsubscribe</a>.</p></div>",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "notifications@github.example",
+                  "name": "GitHub",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [
+                {
+                  "blobId": "blob-008",
+                  "partId": "p2",
+                  "size": 980,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-004",
+              "keywords": {
+                "$label:receipts": true,
+                "$label:work/clients": true,
+              },
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "karel-devries opened issue #42: setting the theme to Dark explicitly, then switching the OS to light, drops back to the OS theme on reload.",
+              "receivedAt": "2026-03-10T09:30:00.000Z",
+              "size": 6200,
+              "subject": "[bulwark-webmail] Theme choice is ignored after an OS theme change (#42)",
+              "textBody": [
+                {
+                  "blobId": "blob-007",
+                  "partId": "p1",
+                  "size": 620,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-004",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "SIDENOTE 47
+A weekly letter about the web, from Berlin
+
+---
+
+THE COMPONENT MODEL SHIPPED AND NOBODY HAS TO CARE YET
+
+Wasm components reached 1.0 last week. The spec is done, the toolchain is not, and that gap is the whole story.
+
+What you get today: a Rust crate and a JS host that can pass a record across the boundary without hand-writing glue. What you do not get: a debugger that survives the boundary, or a bundler that treats a component as a first-class input. If you are shipping a WASM module today you will keep hand-writing the glue for another year, and that is fine.
+
+The part that matters long term is the interface types, not the packaging. Once two languages agree on what a string is, the argument moves somewhere more interesting.
+
+---
+
+COOKIE BANNERS ARE STILL LEGAL THEATRE
+
+Every serious analytics tool now measures without setting an identifier: aggregate at the edge, drop the raw log, and answer at the level of a page and a day instead of a person.
+
+We ran Plausible, Umami and a self-hosted Matomo against the same fortnight of traffic. Session counts landed within 4% of each other. Where they differ is what they cannot tell you: none of them will follow a visitor across two weeks, which is the point.
+
+If your dashboard has a funnel with six steps and a cohort retention chart, you are still identifying people. Say so in the privacy notice and stop pretending the banner covers it.
+
+---
+
+FIVE LINKS
+
+1. A write-up of a Postgres index that got slower after ANALYZE, with the plan output.
+2. The CSS working group minutes on anchor positioning. Short, and it settles the popover argument.
+3. Someone rewrote git bisect as a 90-line shell script. Useful mainly as a reading exercise.
+4. Notes from a team that moved 40 services off Kubernetes and back onto three machines.
+5. A tiny font renderer in 500 lines of C. The hinting section is worth the read on its own.
+
+---
+
+Sidenote UG, Torstraße 12, 10119 Berlin
+You get this because you signed up at sidenote.example.
+Unsubscribe: sidenote.example/unsubscribe",
+                },
+                "p2": {
+                  "value": "<div style="margin:0;padding:36px 16px;background:#f2efe8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background:#fffdf9;">
+  <tr><td style="padding:34px 40px 0 40px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.02em;color:#20242a;">Sidenote</td>
+      <td align="right" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#a09880;">No. 47 &middot; 26 March</td>
+    </tr></table>
+    <p style="margin:8px 0 0 0;font-size:13px;color:#8d8674;">A weekly letter about the web, from Berlin</p>
+  </td></tr>
+  <tr><td style="padding:26px 40px 0 40px;"><div style="border-top:2px solid #20242a;"></div></td></tr>
+
+  <tr><td style="padding:26px 40px 0 40px;">
+    <h2 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:25px;line-height:1.25;font-weight:400;color:#20242a;">The Component Model shipped and nobody has to care yet</h2>
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.7;color:#3c414a;">Wasm components reached 1.0 last week. The spec is done, the toolchain is not, and that gap is the whole story.</p>
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.7;color:#3c414a;">What you get today is a Rust crate and a JS host that can pass a record across the boundary without hand-written glue. What you do not get is a debugger that survives that boundary, or a bundler that treats a component as a first-class input. If you ship a WASM module this year, you will keep writing the glue by hand, and that is a reasonable place to be.</p>
+    <p style="margin:0 0 18px 0;font-size:15px;line-height:1.7;color:#3c414a;">The durable part is the interface types, not the packaging. Once two languages agree on what a string is, the argument moves somewhere more interesting.</p>
+    <a href="#" style="font-size:14px;font-weight:600;color:#a03e21;text-decoration:none;border-bottom:1px solid #e0c8bd;padding-bottom:2px;">Read the full piece</a>
+  </td></tr>
+
+  <tr><td style="padding:30px 40px 0 40px;"><div style="border-top:1px solid #e6e0d2;"></div></td></tr>
+
+  <tr><td style="padding:26px 40px 0 40px;">
+    <h2 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:25px;line-height:1.25;font-weight:400;color:#20242a;">Cookie banners are still legal theatre</h2>
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.7;color:#3c414a;">Every serious analytics tool now measures without setting an identifier: aggregate at the edge, drop the raw log, answer at the level of a page and a day instead of a person.</p>
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.7;color:#3c414a;">We pointed three of them at the same fortnight of traffic.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:14px;margin:0 0 16px 0;">
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e6e0d2;color:#8d8674;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;">Tool</td>
+        <td align="right" style="padding:8px 0;border-bottom:1px solid #e6e0d2;color:#8d8674;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;">Sessions</td>
+        <td align="right" style="padding:8px 0;border-bottom:1px solid #e6e0d2;color:#8d8674;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;">Delta</td>
+      </tr>
+      <tr><td style="padding:9px 0;border-bottom:1px solid #f0ece1;color:#3c414a;">Plausible</td><td align="right" style="padding:9px 0;border-bottom:1px solid #f0ece1;font-variant-numeric:tabular-nums;color:#20242a;">41.208</td><td align="right" style="padding:9px 0;border-bottom:1px solid #f0ece1;color:#8d8674;">&mdash;</td></tr>
+      <tr><td style="padding:9px 0;border-bottom:1px solid #f0ece1;color:#3c414a;">Umami</td><td align="right" style="padding:9px 0;border-bottom:1px solid #f0ece1;font-variant-numeric:tabular-nums;color:#20242a;">40.114</td><td align="right" style="padding:9px 0;border-bottom:1px solid #f0ece1;color:#8d8674;">&minus;2,7%</td></tr>
+      <tr><td style="padding:9px 0;color:#3c414a;">Matomo (self-hosted)</td><td align="right" style="padding:9px 0;font-variant-numeric:tabular-nums;color:#20242a;">42.760</td><td align="right" style="padding:9px 0;color:#8d8674;">+3,8%</td></tr>
+    </table>
+    <p style="margin:0;font-size:15px;line-height:1.7;color:#3c414a;">Where they agree is the count. Where they differ is what they refuse to do: none of them will follow a visitor across two weeks. If your dashboard has a six-step funnel and a cohort retention chart, you are identifying people. Put that in the privacy notice and stop asking the banner to carry it.</p>
+  </td></tr>
+
+  <tr><td style="padding:30px 40px 0 40px;"><div style="border-top:1px solid #e6e0d2;"></div></td></tr>
+
+  <tr><td style="padding:24px 40px 0 40px;">
+    <p style="margin:0 0 14px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#a09880;">Five links</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;line-height:1.6;color:#3c414a;">
+      <tr><td width="26" valign="top" style="padding:0 0 12px 0;font-family:Georgia,serif;color:#a09880;">1</td><td style="padding:0 0 12px 0;"><a href="#" style="color:#20242a;text-decoration:none;border-bottom:1px solid #ddd6c6;">A Postgres index that got slower after ANALYZE</a>, with the plan output.</td></tr>
+      <tr><td width="26" valign="top" style="padding:0 0 12px 0;font-family:Georgia,serif;color:#a09880;">2</td><td style="padding:0 0 12px 0;"><a href="#" style="color:#20242a;text-decoration:none;border-bottom:1px solid #ddd6c6;">CSSWG minutes on anchor positioning</a>. Short, and it settles the popover argument.</td></tr>
+      <tr><td width="26" valign="top" style="padding:0 0 12px 0;font-family:Georgia,serif;color:#a09880;">3</td><td style="padding:0 0 12px 0;"><a href="#" style="color:#20242a;text-decoration:none;border-bottom:1px solid #ddd6c6;">git bisect in 90 lines of shell</a>. Useful mainly as a reading exercise.</td></tr>
+      <tr><td width="26" valign="top" style="padding:0 0 12px 0;font-family:Georgia,serif;color:#a09880;">4</td><td style="padding:0 0 12px 0;"><a href="#" style="color:#20242a;text-decoration:none;border-bottom:1px solid #ddd6c6;">Forty services off Kubernetes, onto three machines</a>, with the bill before and after.</td></tr>
+      <tr><td width="26" valign="top" style="padding:0;font-family:Georgia,serif;color:#a09880;">5</td><td style="padding:0;"><a href="#" style="color:#20242a;text-decoration:none;border-bottom:1px solid #ddd6c6;">A font renderer in 500 lines of C</a>. The hinting section earns the read on its own.</td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:30px 40px 34px 40px;">
+    <div style="border-top:1px solid #e6e0d2;padding-top:18px;font-size:12px;line-height:1.75;color:#948d7c;">
+      Sidenote UG, Torstraße 12, 10119 Berlin<br>
+      You get this because you signed up at sidenote.example.
+      <a href="#" style="color:#948d7c;">Unsubscribe</a> &middot; <a href="#" style="color:#948d7c;">Read in the browser</a>
+    </div>
+  </td></tr>
+</table>
+</td></tr></table></div>",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "post@sidenote.example",
+                  "name": "Sidenote",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [
+                {
+                  "blobId": "blob-021",
+                  "partId": "p2",
+                  "size": 9400,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-013",
+              "keywords": {
+                "$label:personal/finance": true,
+              },
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Wasm components reached 1.0 last week. The spec is done, the toolchain is not, and that gap is the whole story.",
+              "receivedAt": "2026-03-10T09:30:00.000Z",
+              "size": 18200,
+              "subject": "Sidenote 47: the Component Model shipped and nobody has to care yet",
+              "textBody": [
+                {
+                  "blobId": "blob-020",
+                  "partId": "p1",
+                  "size": 1900,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-012",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Hej,
+
+Five items for next sprint, in order:
+
+1. Calendar: finish CalendarEvent/set so editing one occurrence stops dropping the other overrides
+2. Threading bug #187: messages with a rewritten Message-ID land in a thread of their own
+3. Contact groups: create, rename, membership
+4. Large mailboxes: the list view still fetches full Email objects to render a preview line
+5. Accessibility follow-ups, focus order in the composer first
+
+Planning is tomorrow at 10:00 in room A. If something here is wrong, say so before the meeting rather than in it.
+
+Lars",
+                },
+                "p2": {
+                  "value": "<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#24292f;"><p>Hej,</p><p>Five items for next sprint, in order:</p><ol style="padding-left:20px;"><li style="margin-bottom:6px;"><strong>Calendar:</strong> finish <code style="background:#f6f8fa;padding:1px 5px;border-radius:3px;font-size:13px;">CalendarEvent/set</code> so editing one occurrence stops dropping the other overrides</li><li style="margin-bottom:6px;"><strong>Threading bug #187:</strong> messages with a rewritten Message-ID land in a thread of their own</li><li style="margin-bottom:6px;"><strong>Contact groups:</strong> create, rename, membership</li><li style="margin-bottom:6px;"><strong>Large mailboxes:</strong> the list view still fetches full Email objects to render a preview line</li><li>Accessibility follow-ups, focus order in the composer first</li></ol><p>Planning is tomorrow at 10:00 in room A. If something here is wrong, say so before the meeting rather than in it.</p><p>Lars</p></div>",
+                },
+              },
+              "cc": [
+                {
+                  "email": "sophie@eurotech.example",
+                  "name": "Sophie Müller",
+                },
+                {
+                  "email": "elise.moreau@fjord-systems.example",
+                  "name": "Élise Moreau",
+                },
+              ],
+              "from": [
+                {
+                  "email": "lars.johansson@fjord-systems.example",
+                  "name": "Lars Johansson",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [
+                {
+                  "blobId": "blob-031",
+                  "partId": "p2",
+                  "size": 820,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-014",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Five items, in order. If something here is wrong, say so before the meeting rather than in it.",
+              "receivedAt": "2026-03-10T07:30:00.000Z",
+              "size": 3400,
+              "subject": "Sprint priorities for next week",
+              "textBody": [
+                {
+                  "blobId": "blob-030",
+                  "partId": "p1",
+                  "size": 620,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-013",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Salut,
+
+JMAP-342 is up: https://github.example/bulwark-webmail/pull/342
+
+What is in it: a parser for vCard 3.0 and 4.0, batch import with a progress bar, and duplicate detection that matches on UID first and falls back to the email address.
+
+What I would like you to look at: the merge dialogue when a duplicate has conflicting fields. I went with "keep both, mark one primary" and I am not convinced that is the right call. The alternative is a field-by-field picker, which is more clicks but less surprising.
+
+The 3.0 tests are thin. I will add the line-folding cases before it merges.
+
+Élise",
+                },
+                "p2": {
+                  "value": "<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#24292f;"><p>Salut,</p><p>JMAP-342 is up: <a href="#" style="color:#0969da;text-decoration:none;">bulwark-webmail/pull/342</a></p><p><strong>What is in it:</strong> a parser for vCard 3.0 and 4.0, batch import with a progress bar, and duplicate detection that matches on UID first and falls back to the email address.</p><p><strong>What I would like you to look at:</strong> the merge dialogue when a duplicate has conflicting fields. I went with &ldquo;keep both, mark one primary&rdquo; and I am not convinced that is the right call. The alternative is a field-by-field picker, which is more clicks but less surprising.</p><p>The 3.0 tests are thin. I will add the line-folding cases before it merges.</p><p>Élise</p></div>",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "elise.moreau@fjord-systems.example",
+                  "name": "Élise Moreau",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [
+                {
+                  "blobId": "blob-035",
+                  "partId": "p2",
+                  "size": 860,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-016",
+              "keywords": {
+                "$label:personal": true,
+              },
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Contact import from vCard is ready for review. The part I would like you to look at is the merge UI.",
+              "receivedAt": "2026-03-10T06:30:00.000Z",
+              "size": 4100,
+              "subject": "JMAP-342 is up: vCard import",
+              "textBody": [
+                {
+                  "blobId": "blob-034",
+                  "partId": "p1",
+                  "size": 640,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-015",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Merged #89 into main.
+
+vcard-parser: add support for the FBURL property
+feature/fburl -> main, merged by @maintainer
+
+  feat: parse FBURL from vCard 4.0
+  test: FBURL round-trip cases
+  docs: FBURL example in the README
+
+The release workflow picked it up, 2.4.0 is on the registry.
+
+-
+Reply to this email directly, view it on GitHub, or unsubscribe.",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "notifications@github.example",
+                  "name": "GitHub",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [],
+              "id": "email-022",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Your pull request was merged into main by @maintainer.",
+              "receivedAt": "2026-03-10T08:30:00.000Z",
+              "size": 3200,
+              "subject": "[vcard-parser] Pull request #89 merged: FBURL property",
+              "textBody": [
+                {
+                  "blobId": "blob-042",
+                  "partId": "p1",
+                  "size": 300,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-021",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Ticket #4521 is with engineering now.
+
+Customer: EuroTech GmbH, enterprise plan
+Symptom: 429 responses during their nightly sync, roughly 03:00 to 03:40 CET
+
+What the logs show: their average is 340 requests per minute, well under the 1.000 limit. The bursts hit 2.100 for about ninety seconds while the sync opens every mailbox at once.
+
+They have asked for 5.000 per minute. I would rather we let them burst than raise the ceiling for everyone, but that is your call.
+
+SLA on this one is four hours and it started at 11:20.
+
+Danke,
+Mirjam",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "support@saas-platform.example",
+                  "name": "Support",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [],
+              "id": "email-023",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "EuroTech GmbH is on the enterprise plan and still getting 429s. Their bursts go over the limit, their average is well under it.",
+              "receivedAt": "2026-03-10T05:30:00.000Z",
+              "size": 3800,
+              "subject": "Ticket #4521 escalated: enterprise account hitting the rate limit",
+              "textBody": [
+                {
+                  "blobId": "blob-043",
+                  "partId": "p1",
+                  "size": 620,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-022",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "The order looks right.
+
+Can we add the signature editor? It is half done and it keeps coming back in support tickets. I can take it, it is two days at most.
+
+Also: 10:30 instead of 10:00 for planning? I have a call that runs to the hour.
+
+Sophie",
+                },
+              },
+              "cc": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+                {
+                  "email": "elise.moreau@fjord-systems.example",
+                  "name": "Élise Moreau",
+                },
+              ],
+              "from": [
+                {
+                  "email": "sophie@eurotech.example",
+                  "name": "Sophie Müller",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [],
+              "id": "email-026",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "The order looks right. Can we add the signature editor? It is half done and it keeps coming back in support tickets.",
+              "receivedAt": "2026-03-10T08:30:00.000Z",
+              "size": 2400,
+              "subject": "Re: Sprint priorities for next week",
+              "textBody": [
+                {
+                  "blobId": "blob-047",
+                  "partId": "p1",
+                  "size": 260,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-013",
+              "to": [
+                {
+                  "email": "lars.johansson@fjord-systems.example",
+                  "name": "Lars Johansson",
+                },
+              ],
+            },
+            {
+              "attachments": [
+                {
+                  "blobId": "blob-att-009",
+                  "name": "Q1-Budget-Vorlage.xlsx",
+                  "partId": "att9",
+                  "size": 54000,
+                  "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                },
+              ],
+              "bodyValues": {
+                "p1": {
+                  "value": "Thursday at 14:00, room B, one hour. Zoom link is in the calendar invitation.
+
+Agenda:
+1. Actuals against forecast
+2. Cloud spend, which is 18% over and I would like to know why before I ask upstairs
+3. Headcount for Q2
+4. Licence renewals, three of them run out in May
+
+Bring your actual spend. The forecast column in the attached sheet is mine, the actuals column is yours and it is empty.
+
+Liam",
+                },
+              },
+              "cc": [
+                {
+                  "email": "nils@digitaal.example",
+                  "name": "Nils Andersson",
+                },
+              ],
+              "from": [
+                {
+                  "email": "liam.odonaill@finanz.example",
+                  "name": "Liam Ó Donaill",
+                },
+              ],
+              "hasAttachment": true,
+              "htmlBody": [],
+              "id": "email-040",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Bring your actual spend. The forecast column in the sheet is mine, the actuals column is yours and it is empty.",
+              "receivedAt": "2026-03-10T09:00:00.000Z",
+              "size": 4500,
+              "subject": "Q1 budget review, Thursday 14:00",
+              "textBody": [
+                {
+                  "blobId": "blob-062",
+                  "partId": "p1",
+                  "size": 480,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-035",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Build #482 failed on main.
+
+Commit  a3f9c21  fix: sanitize CSS in email bodies
+Author  Élise Moreau
+Ran     42s on ubuntu-24.04, node 22
+
+247 passed, 2 failed, 0 skipped
+
+FAIL  lib/__tests__/email-sanitization.test.ts
+  x strips javascript: URLs from style attributes
+      expected: <div style="">
+      received: <div style="background:url(javascript:alert(1))">
+  x drops @import inside a nested style tag
+      expected 0 matches for /@import/, got 1
+
+Logs: https://ci.fjord-systems.example/runs/482",
+                },
+                "p2": {
+                  "value": "<div style="margin:0;padding:28px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
+<table role="presentation" width="580" cellpadding="0" cellspacing="0" border="0" style="width:580px;max-width:100%;background:#ffffff;border:1px solid #e1e4e8;">
+  <tr><td style="padding:16px 26px;background:#b62324;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="font-size:15px;font-weight:600;color:#ffffff;">Build #482 failed</td>
+      <td align="right" style="font-size:12px;color:#f3c8c8;">main &middot; 42s</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td style="padding:22px 26px 0 26px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.7;">
+      <tr><td width="90" style="color:#8b949e;">Repository</td><td style="color:#24292f;">bulwark-webmail</td></tr>
+      <tr><td style="color:#8b949e;">Commit</td><td style="color:#24292f;"><span style="font-family:'SF Mono',Menlo,Consolas,monospace;">a3f9c21</span> fix: sanitize CSS in email bodies</td></tr>
+      <tr><td style="color:#8b949e;">Author</td><td style="color:#24292f;">Élise Moreau</td></tr>
+      <tr><td style="color:#8b949e;">Runner</td><td style="color:#24292f;">ubuntu-24.04, node 22</td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:18px 26px 0 26px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;">
+      <tr>
+        <td style="padding:6px 16px 6px 0;color:#1a7f37;"><strong>247</strong> passed</td>
+        <td style="padding:6px 16px 6px 0;color:#b62324;"><strong>2</strong> failed</td>
+        <td style="padding:6px 0;color:#8b949e;"><strong>0</strong> skipped</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:12px 26px 0 26px;">
+    <div style="background:#0f1419;color:#d6dbe1;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12px;line-height:1.75;padding:16px 18px;overflow-x:auto;">
+      <span style="color:#8b949e;">FAIL</span> lib/__tests__/email-sanitization.test.ts<br>
+      &nbsp;&nbsp;<span style="color:#ff7b72;">&times;</span> strips javascript: URLs from style attributes<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#8b949e;">expected</span> <span style="color:#7ee787;">&lt;div style=""&gt;</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#8b949e;">received</span> <span style="color:#ff7b72;">&lt;div style="background:url(javascript:alert(1))"&gt;</span><br>
+      &nbsp;&nbsp;<span style="color:#ff7b72;">&times;</span> drops @import inside a nested style tag<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#8b949e;">expected</span> 0 matches for /@import/, <span style="color:#8b949e;">got</span> <span style="color:#ff7b72;">1</span>
+    </div>
+  </td></tr>
+
+  <tr><td style="padding:20px 26px 26px 26px;">
+    <a href="#" style="display:inline-block;background:#24292f;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none;padding:9px 18px;">View the run</a>
+    <a href="#" style="display:inline-block;margin-left:10px;color:#57606a;font-size:13px;text-decoration:none;padding:9px 0;">Re-run failed tests</a>
+  </td></tr>
+</table>
+</td></tr></table></div>",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "ci@fjord-systems.example",
+                  "name": "CI",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [
+                {
+                  "blobId": "blob-061",
+                  "partId": "p2",
+                  "size": 3900,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-039",
+              "keywords": {},
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Two tests failed in email-sanitization.test.ts. Both of them are about style attributes.",
+              "receivedAt": "2026-03-10T09:15:00.000Z",
+              "size": 6400,
+              "subject": "❌ bulwark-webmail #482 failed on main",
+              "textBody": [
+                {
+                  "blobId": "blob-060",
+                  "partId": "p1",
+                  "size": 620,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-034",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-4",
+        },
+        "c3",
+      ],
+      [
+        "Thread/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "emailIds": [
+                "email-001",
+              ],
+              "id": "thread-001",
+            },
+            {
+              "emailIds": [
+                "email-004",
+              ],
+              "id": "thread-004",
+            },
+            {
+              "emailIds": [
+                "email-013",
+              ],
+              "id": "thread-012",
+            },
+            {
+              "emailIds": [
+                "email-014",
+                "email-026",
+                "email-027",
+              ],
+              "id": "thread-013",
+            },
+            {
+              "emailIds": [
+                "email-016",
+                "email-028",
+              ],
+              "id": "thread-015",
+            },
+            {
+              "emailIds": [
+                "email-022",
+              ],
+              "id": "thread-021",
+            },
+            {
+              "emailIds": [
+                "email-023",
+              ],
+              "id": "thread-022",
+            },
+            {
+              "emailIds": [
+                "email-040",
+              ],
+              "id": "thread-035",
+            },
+            {
+              "emailIds": [
+                "email-039",
+              ],
+              "id": "thread-034",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-5",
+        },
+        "c4",
+      ],
+      [
+        "Email/changes",
+        {
+          "accountId": "dev-account-001",
+          "created": [],
+          "destroyed": [],
+          "hasMoreChanges": false,
+          "newState": "mock-state-7",
+          "oldState": "mock-state-6",
+          "updated": [],
+        },
+        "c5",
+      ],
+      [
+        "Identity/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "bcc": null,
+              "email": "dev@localhost",
+              "htmlSignature": "<p>Dev User<br><em>Bulwark Webmail Developer</em></p>",
+              "id": "identity-001",
+              "mayDelete": false,
+              "name": "Dev User",
+              "replyTo": null,
+              "textSignature": "Dev User
+Bulwark Webmail Developer",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-8",
+        },
+        "c6",
+      ],
+      [
+        "Quota/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "hardLimit": 1073741824,
+              "id": "quota-1",
+              "resourceType": "octets",
+              "scope": "account",
+              "types": [
+                "Email",
+                "SieveScript",
+              ],
+              "used": 52428800,
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-9",
+        },
+        "c7",
+      ],
+      [
+        "VacationResponse/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "fromDate": null,
+              "htmlBody": null,
+              "id": "vacation-1",
+              "isEnabled": false,
+              "subject": null,
+              "textBody": null,
+              "toDate": null,
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-10",
+        },
+        "c8",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > serves attachment and unknown blobs 1`] = `
+{
+  "body": "[Mock file content for blob blob-att-001: Q1-Bericht.pdf]",
+  "headers": {
+    "content-disposition": "attachment; filename="Q1-Bericht.pdf"",
+    "content-type": "application/pdf",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > serves attachment and unknown blobs 2`] = `
+{
+  "body": "[Mock file content for blob blob-nope: thing one.bin]",
+  "headers": {
+    "content-disposition": "attachment; filename="thing one.bin"",
+    "content-type": "application/octet-stream",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > session 1`] = `
+{
+  "body": {
+    "accounts": {
+      "dev-account-001": {
+        "accountCapabilities": {
+          "urn:ietf:params:jmap:calendars": {},
+          "urn:ietf:params:jmap:contacts": {},
+          "urn:ietf:params:jmap:filenode": {},
+          "urn:ietf:params:jmap:mail": {},
+          "urn:ietf:params:jmap:quota": {},
+          "urn:ietf:params:jmap:sieve": {},
+          "urn:ietf:params:jmap:submission": {
+            "maxDelayedSend": 2592000,
+            "submissionExtensions": {
+              "FUTURERELEASE": true,
+            },
+          },
+          "urn:ietf:params:jmap:vacationresponse": {},
+        },
+        "isPersonal": true,
+        "isReadOnly": false,
+        "name": "Dev User",
+      },
+    },
+    "apiUrl": "http://localhost:3000/api/dev-jmap/api",
+    "capabilities": {
+      "urn:ietf:params:jmap:calendars": {},
+      "urn:ietf:params:jmap:contacts": {},
+      "urn:ietf:params:jmap:core": {
+        "collationAlgorithms": [
+          "i;ascii-casemap",
+          "i;ascii-numeric",
+          "i;unicode-casemap",
+        ],
+        "maxCallsInRequest": 16,
+        "maxConcurrentRequests": 4,
+        "maxConcurrentUpload": 4,
+        "maxObjectsInGet": 500,
+        "maxObjectsInSet": 500,
+        "maxSizeRequest": 10000000,
+        "maxSizeUpload": 50000000,
+      },
+      "urn:ietf:params:jmap:filenode": {},
+      "urn:ietf:params:jmap:mail": {},
+      "urn:ietf:params:jmap:quota": {},
+      "urn:ietf:params:jmap:sieve": {},
+      "urn:ietf:params:jmap:submission": {},
+      "urn:ietf:params:jmap:vacationresponse": {},
+    },
+    "downloadUrl": "http://localhost:3000/api/dev-jmap/download/{accountId}/{blobId}/{name}?accept={type}",
+    "eventSourceUrl": "http://localhost:3000/api/dev-jmap/eventsource?types={types}&closeafter={closeafter}&ping={ping}",
+    "primaryAccounts": {
+      "urn:ietf:params:jmap:calendars": "dev-account-001",
+      "urn:ietf:params:jmap:contacts": "dev-account-001",
+      "urn:ietf:params:jmap:filenode": "dev-account-001",
+      "urn:ietf:params:jmap:mail": "dev-account-001",
+      "urn:ietf:params:jmap:quota": "dev-account-001",
+      "urn:ietf:params:jmap:sieve": "dev-account-001",
+      "urn:ietf:params:jmap:submission": "dev-account-001",
+      "urn:ietf:params:jmap:vacationresponse": "dev-account-001",
+    },
+    "state": "mock-session-state-1",
+    "uploadUrl": "http://localhost:3000/api/dev-jmap/upload/{accountId}/",
+    "username": "dev@localhost",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes files and round-trips uploads 1`] = `
+{
+  "body": {
+    "accountId": "dev-account-001",
+    "blobId": "blob-upload-1773135000000-r79ise",
+    "size": 10,
+    "type": "text/plain",
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes files and round-trips uploads 2`] = `
+{
+  "body": "file bytes",
+  "headers": {
+    "content-disposition": "attachment; filename="note.txt"",
+    "content-type": "text/plain",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes files and round-trips uploads 3`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "FileNode/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "f1": {
+              "blobId": null,
+              "created": "2026-03-10T09:30:00.000Z",
+              "id": "file-1773135000000-1",
+              "modified": "2026-03-10T09:30:00.000Z",
+              "name": "Folder",
+              "parentId": null,
+              "size": 0,
+              "type": "d",
+            },
+            "f2": {
+              "blobId": "blob-upload-1773135000000-r79ise",
+              "created": "2026-03-10T09:30:00.000Z",
+              "id": "file-1773135000000-2",
+              "modified": "2026-03-10T09:30:00.000Z",
+              "name": "note.txt",
+              "parentId": "#f1",
+              "size": 10,
+              "type": "text/plain",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-68",
+          "notCreated": {},
+          "notDestroyed": {},
+          "notUpdated": {},
+          "oldState": "mock-state-67",
+          "updated": {},
+        },
+        "f1",
+      ],
+      [
+        "FileNode/query",
+        {
+          "accountId": "dev-account-001",
+          "ids": [
+            "demo-file-meeting-notes",
+            "demo-file-todo",
+            "demo-file-quarterly-report",
+            "demo-file-service-agreement",
+            "demo-file-budget",
+            "demo-file-launch-plan",
+            "demo-file-runbook",
+            "demo-file-soak-metrics",
+            "demo-file-soak-dashboard",
+            "demo-file-launch-deck",
+            "demo-file-team-photo",
+            "demo-file-lake",
+            "demo-file-wedding-1",
+            "demo-file-wedding-2",
+            "demo-file-wedding-3",
+            "demo-file-eticket",
+            "demo-file-hotel",
+            "demo-file-summit-ticket",
+            "demo-file-prototype",
+            "file-1773135000000-2",
+          ],
+          "position": 0,
+          "queryState": "mock-state-69",
+          "total": 20,
+        },
+        "f2",
+      ],
+      [
+        "FileNode/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "blobId": "demo-blob-meeting-notes",
+              "created": "2026-03-03T09:30:00.000Z",
+              "id": "demo-file-meeting-notes",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "meeting-notes.md",
+              "parentId": "demo-file-documents",
+              "size": 560,
+              "type": "text/markdown",
+            },
+            {
+              "blobId": "demo-blob-todo",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-todo",
+              "modified": "2026-03-10T09:30:00.000Z",
+              "name": "todo.txt",
+              "parentId": "demo-file-documents",
+              "size": 275,
+              "type": "text/plain",
+            },
+            {
+              "blobId": "demo-blob-quarterly-report",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-quarterly-report",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "quarterly-report.pdf",
+              "parentId": "demo-file-documents",
+              "size": 40644,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-service-agreement",
+              "created": "2026-03-01T09:30:00.000Z",
+              "id": "demo-file-service-agreement",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "service-agreement-draft.docx",
+              "parentId": "demo-file-documents",
+              "size": 7787,
+              "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            },
+            {
+              "blobId": "demo-blob-budget",
+              "created": "2026-01-29T09:30:00.000Z",
+              "id": "demo-file-budget",
+              "modified": "2026-03-06T09:30:00.000Z",
+              "name": "budget-2026.xlsx",
+              "parentId": "demo-file-documents",
+              "size": 6835,
+              "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            },
+            {
+              "blobId": "demo-blob-launch-plan",
+              "created": "2026-03-08T09:30:00.000Z",
+              "id": "demo-file-launch-plan",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Beacon-launch-plan-v3.pdf",
+              "parentId": "demo-file-beacon",
+              "size": 44032,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-runbook",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-runbook",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "Beacon-rollback-runbook.docx",
+              "parentId": "demo-file-beacon",
+              "size": 8303,
+              "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            },
+            {
+              "blobId": "demo-blob-soak-metrics",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-soak-metrics",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "beacon-soak-metrics.xlsx",
+              "parentId": "demo-file-beacon",
+              "size": 8731,
+              "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            },
+            {
+              "blobId": "demo-blob-soak-dashboard",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-soak-dashboard",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "beacon-soak-dashboard.png",
+              "parentId": "demo-file-beacon",
+              "size": 110149,
+              "type": "image/png",
+            },
+            {
+              "blobId": "demo-blob-launch-deck",
+              "created": "2026-03-05T09:30:00.000Z",
+              "id": "demo-file-launch-deck",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Beacon-launch.pptx",
+              "parentId": "demo-file-beacon",
+              "size": 99675,
+              "type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            },
+            {
+              "blobId": "demo-blob-team-photo",
+              "created": "2025-11-10T09:30:00.000Z",
+              "id": "demo-file-team-photo",
+              "modified": "2025-11-10T09:30:00.000Z",
+              "name": "team-offsite.jpg",
+              "parentId": "demo-file-photos",
+              "size": 71066,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-vacation",
+              "created": "2025-12-05T09:30:00.000Z",
+              "id": "demo-file-lake",
+              "modified": "2025-12-05T09:30:00.000Z",
+              "name": "lake-como.jpg",
+              "parentId": "demo-file-photos",
+              "size": 91949,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-1",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-1",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-001.jpg",
+              "parentId": "demo-file-photos",
+              "size": 170392,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-2",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-2",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-014-mom-dad.jpg",
+              "parentId": "demo-file-photos",
+              "size": 154740,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-wedding-3",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-wedding-3",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "wedding-038-the-toast.jpg",
+              "parentId": "demo-file-photos",
+              "size": 133897,
+              "type": "image/jpeg",
+            },
+            {
+              "blobId": "demo-blob-boarding-pass",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-eticket",
+              "modified": "2026-03-07T09:30:00.000Z",
+              "name": "E-ticket-E7KQ2R.pdf",
+              "parentId": "demo-file-travel",
+              "size": 53751,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-hotel-voucher",
+              "created": "2026-03-07T09:30:00.000Z",
+              "id": "demo-file-hotel",
+              "modified": "2026-03-07T09:30:00.000Z",
+              "name": "Booking-4892771433-voucher.pdf",
+              "parentId": "demo-file-travel",
+              "size": 51467,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-summit-ticket",
+              "created": "2026-03-08T09:30:00.000Z",
+              "id": "demo-file-summit-ticket",
+              "modified": "2026-03-08T09:30:00.000Z",
+              "name": "Infra-Summit-ticket-IS26-SPK-01827.pdf",
+              "parentId": "demo-file-travel",
+              "size": 93744,
+              "type": "application/pdf",
+            },
+            {
+              "blobId": "demo-blob-prototype",
+              "created": "2026-03-09T09:30:00.000Z",
+              "id": "demo-file-prototype",
+              "modified": "2026-03-09T09:30:00.000Z",
+              "name": "prototype-v3.png",
+              "parentId": null,
+              "size": 21864,
+              "type": "image/png",
+            },
+            {
+              "blobId": "blob-upload-1773135000000-r79ise",
+              "created": "2026-03-10T09:30:00.000Z",
+              "id": "file-1773135000000-2",
+              "modified": "2026-03-10T09:30:00.000Z",
+              "name": "note.txt",
+              "parentId": "#f1",
+              "size": 10,
+              "type": "text/plain",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-70",
+        },
+        "f3",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes files and round-trips uploads 4`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "FileNode/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {},
+          "destroyed": [],
+          "newState": "mock-state-73",
+          "notCreated": {},
+          "notDestroyed": {},
+          "notUpdated": {},
+          "oldState": "mock-state-72",
+          "updated": {
+            "file-1773135000000-2": null,
+          },
+        },
+        "f5",
+      ],
+      [
+        "FileNode/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {},
+          "destroyed": [
+            "file-1773135000000-2",
+          ],
+          "newState": "mock-state-75",
+          "notCreated": {},
+          "notDestroyed": {},
+          "notUpdated": {},
+          "oldState": "mock-state-74",
+          "updated": {},
+        },
+        "f6",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes identities, contacts, calendars, vacation and sieve 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "Identity/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "i1": {
+              "id": "identity-1773135000000-i1",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-51",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-50",
+          "updated": {
+            "identity-001": null,
+          },
+        },
+        "w1",
+      ],
+      [
+        "Identity/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "bcc": null,
+              "email": "dev@localhost",
+              "htmlSignature": "<p>Dev User<br><em>Bulwark Webmail Developer</em></p>",
+              "id": "identity-001",
+              "mayDelete": false,
+              "name": "Renamed",
+              "replyTo": null,
+              "textSignature": "Dev User
+Bulwark Webmail Developer",
+            },
+            {
+              "bcc": null,
+              "email": "alias@localhost",
+              "htmlSignature": null,
+              "id": "identity-1773135000000-i1",
+              "mayDelete": true,
+              "name": "Alias",
+              "replyTo": null,
+              "textSignature": null,
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-52",
+        },
+        "w2",
+      ],
+      [
+        "ContactCard/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "k1": {
+              "id": "contact-1773135000000-000d58",
+              "uid": "urn:uuid:00000000-0000-4000-8000-000000000001",
+            },
+          },
+          "destroyed": [
+            "contact-002",
+          ],
+          "newState": "mock-state-54",
+          "oldState": "mock-state-53",
+          "updated": {
+            "contact-001": null,
+          },
+        },
+        "w3",
+      ],
+      [
+        "ContactCard/query",
+        {
+          "accountId": "dev-account-001",
+          "ids": [
+            "contact-1773135000000-000d58",
+          ],
+          "position": 0,
+          "queryState": "mock-state-55",
+          "total": 1,
+        },
+        "w4",
+      ],
+      [
+        "AddressBook/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "b1": {
+              "id": "ab-1773135000000-4qh0z1",
+              "isDefault": false,
+            },
+          },
+          "destroyed": null,
+          "newState": "mock-state-57",
+          "notDestroyed": null,
+          "oldState": "mock-state-56",
+          "updated": {
+            "ab-1": null,
+          },
+        },
+        "w5",
+      ],
+      [
+        "AddressBook/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "id": "ab-1",
+              "isDefault": true,
+              "name": "Mine",
+            },
+            {
+              "id": "ab-2",
+              "isDefault": false,
+              "name": "Work",
+            },
+            {
+              "id": "ab-1773135000000-4qh0z1",
+              "isDefault": false,
+              "name": "Work",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-58",
+        },
+        "w6",
+      ],
+      [
+        "CalendarEvent/set",
+        {
+          "accountId": "dev-account-001",
+          "created": null,
+          "destroyed": null,
+          "newState": "mock-state-60",
+          "oldState": "mock-state-59",
+          "updated": null,
+        },
+        "w7",
+      ],
+      [
+        "VacationResponse/set",
+        {
+          "accountId": "dev-account-001",
+          "newState": "mock-state-62",
+          "oldState": "mock-state-61",
+          "updated": {
+            "vacation-1": null,
+          },
+        },
+        "w8",
+      ],
+      [
+        "SieveScript/set",
+        {
+          "accountId": "dev-account-001",
+          "created": null,
+          "destroyed": null,
+          "newState": "mock-state-64",
+          "oldState": "mock-state-63",
+          "updated": null,
+        },
+        "w9",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes mail and sees the writes 1`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "Mailbox/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "nf": {
+              "id": "mb-1773135000000-nf",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-32",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-31",
+          "updated": {
+            "mb-archive": null,
+          },
+        },
+        "s1",
+      ],
+      [
+        "Email/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {},
+          "destroyed": [],
+          "newState": "mock-state-34",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-33",
+          "updated": {
+            "email-001": null,
+            "email-002": null,
+          },
+        },
+        "s2",
+      ],
+      [
+        "Email/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "d1": {
+              "id": "email-new-1773135000000-d1",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-36",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-35",
+          "updated": {},
+        },
+        "s3",
+      ],
+      [
+        "EmailSubmission/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "sub1": {
+              "id": "submission-1773135000000-sub1",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-38",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-37",
+          "updated": {},
+        },
+        "s4",
+      ],
+      [
+        "EmailSubmission/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {
+            "sub2": {
+              "id": "submission-1773135000000-sub2",
+              "sendAt": "2026-03-11T08:00:00.000Z",
+            },
+          },
+          "destroyed": [],
+          "newState": "mock-state-40",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-39",
+          "updated": {},
+        },
+        "s5",
+      ],
+      [
+        "EmailSubmission/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "submission-1773135000000-sub2",
+          ],
+          "position": 0,
+          "queryState": "mock-state-41",
+          "total": 1,
+        },
+        "s6",
+      ],
+      [
+        "EmailSubmission/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "emailId": "email-003",
+              "id": "submission-1773135000000-sub2",
+              "identityId": "identity-001",
+              "sendAt": "2026-03-11T08:00:00.000Z",
+              "undoStatus": "pending",
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-42",
+        },
+        "s7",
+      ],
+      [
+        "Email/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {},
+          "destroyed": [
+            "email-004",
+          ],
+          "newState": "mock-state-44",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-43",
+          "updated": {},
+        },
+        "s8",
+      ],
+      [
+        "Mailbox/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "id": "mb-inbox",
+              "name": "Inbox",
+              "role": "inbox",
+              "sortOrder": 1,
+              "totalEmails": 21,
+              "unreadEmails": 8,
+            },
+            {
+              "id": "mb-drafts",
+              "name": "Drafts",
+              "role": "drafts",
+              "sortOrder": 2,
+              "totalEmails": 4,
+              "unreadEmails": 3,
+            },
+            {
+              "id": "mb-sent",
+              "name": "Sent",
+              "role": "sent",
+              "sortOrder": 3,
+              "totalEmails": 7,
+              "unreadEmails": 0,
+            },
+            {
+              "id": "mb-junk",
+              "name": "Junk",
+              "role": "junk",
+              "sortOrder": 4,
+              "totalEmails": 3,
+              "unreadEmails": 3,
+            },
+            {
+              "id": "mb-trash",
+              "name": "Trash",
+              "role": "trash",
+              "sortOrder": 5,
+              "totalEmails": 1,
+              "unreadEmails": 0,
+            },
+            {
+              "id": "mb-archive",
+              "name": "Old",
+              "role": "archive",
+              "sortOrder": 9,
+              "totalEmails": 6,
+              "unreadEmails": 0,
+            },
+            {
+              "id": "mb-1773135000000-nf",
+              "name": "Projects",
+              "role": null,
+              "sortOrder": 7,
+              "totalEmails": 0,
+              "unreadEmails": 0,
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-45",
+        },
+        "s9",
+      ],
+      [
+        "Email/get",
+        {
+          "accountId": "dev-account-001",
+          "list": [
+            {
+              "bodyValues": {
+                "p1": {
+                  "value": "Hallo!
+
+Welcome to Bulwark - a modern, open-source webmail client for Stalwart Mail Server, built fresh on the JMAP protocol. No PHP, no 2008 architecture, no plugin-of-plugins archaeology; just clean TypeScript and Next.js, instant push, and a UI that feels like a native app instead of a Gmail polyfill.
+
+Why JMAP matters: one TLS connection instead of long-polling, push notifications the moment new mail arrives, batched mutations so a click never waits on three round-trips, and threading stitched on the server rather than reassembled in the browser. The result is a webmail that feels quick on a flaky train Wi-Fi and quicker on fibre.
+
+Mail, calendar, contacts, and files - everything Stalwart already serves, surfaced through a single window. Threaded inbox with full-text search and Sieve filters. Month, week, day and agenda views with recurring events and iMIP invitations. Multiple address books with vCard import and export. File previews backed by Stalwart's JMAP FileNode storage. S/MIME, templates, keyboard shortcuts, dark mode, dozens of languages - the boring stuff that should just work, working.
+
+Two containers behind your reverse proxy of choice is all it takes to host it yourself: Stalwart for the server side, Bulwark for the client. Caddy, Traefik, nginx - pick one, there are working examples for each. Stalwart stays the source of truth, Bulwark is what you point your browser at, and the setup wizard handles the parts that would otherwise live in a config file.
+
+It is AGPL, the codebase is small enough to read in an afternoon, and the extension directory already hosts a growing collection of plugins and themes. If something is missing, you can fork it, file an issue, or send a patch - a person will read it.
+
+Beste Grüße,
+Sophie",
+                },
+              },
+              "cc": [],
+              "from": [
+                {
+                  "email": "sophie@eurotech.example",
+                  "name": "Sophie Müller",
+                },
+              ],
+              "hasAttachment": false,
+              "htmlBody": [],
+              "id": "email-001",
+              "keywords": {
+                "$flagged": true,
+                "$seen": true,
+              },
+              "mailboxIds": {
+                "mb-inbox": true,
+              },
+              "preview": "Hallo! Welcome to Bulwark - a modern, open-source webmail client for Stalwart Mail Server, built fresh on JMAP.",
+              "receivedAt": "2026-03-10T09:30:00.000Z",
+              "size": 4200,
+              "subject": "Willkommen bei Bulwark Webmail!",
+              "textBody": [
+                {
+                  "blobId": "blob-001",
+                  "partId": "p1",
+                  "size": 2200,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-001",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+            {
+              "attachments": [
+                {
+                  "blobId": "blob-att-001",
+                  "name": "Q1-Bericht.pdf",
+                  "partId": "att1",
+                  "size": 24500,
+                  "type": "application/pdf",
+                },
+              ],
+              "bodyValues": {
+                "p1": {
+                  "value": "Hello both,
+
+The deck is attached. Short version: we land on target, but not the way we planned it.
+
+Revenue: +12% against a +9% forecast. Almost all of it comes from the two enterprise renewals in February, so it is two customers, not a trend.
+
+Signups: +8%, which is under plan. The self-serve funnel loses people at the payment step, and it has done so for three quarters now.
+
+Support satisfaction: 94% across 1.240 tickets.
+
+I would like twenty minutes on Thursday for the funnel drop-off before we commit to Q2 targets. The rest of the deck can be read offline.
+
+Bien à vous,
+Pierre",
+                },
+                "p2": {
+                  "value": "<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#24292f;"><p>Hello both,</p><p>The deck is attached. Short version: we land on target, but not the way we planned it.</p><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:14px;margin:18px 0;"><tr><td style="padding:7px 24px 7px 0;border-bottom:1px solid #e6e6e6;color:#57606a;">Revenue</td><td style="padding:7px 0;border-bottom:1px solid #e6e6e6;text-align:right;font-variant-numeric:tabular-nums;">+12%</td><td style="padding:7px 0 7px 18px;border-bottom:1px solid #e6e6e6;color:#57606a;">forecast +9%</td></tr><tr><td style="padding:7px 24px 7px 0;border-bottom:1px solid #e6e6e6;color:#57606a;">New signups</td><td style="padding:7px 0;border-bottom:1px solid #e6e6e6;text-align:right;font-variant-numeric:tabular-nums;">+8%</td><td style="padding:7px 0 7px 18px;border-bottom:1px solid #e6e6e6;color:#57606a;">forecast +15%</td></tr><tr><td style="padding:7px 24px 7px 0;color:#57606a;">Support satisfaction</td><td style="padding:7px 0;text-align:right;font-variant-numeric:tabular-nums;">94%</td><td style="padding:7px 0 7px 18px;color:#57606a;">1.240 tickets</td></tr></table><p>The revenue line is two enterprise renewals in February, so it is two customers, not a trend. The funnel loses people at the payment step and has done so for three quarters now.</p><p>I would like twenty minutes on Thursday for the drop-off before we commit to Q2 targets. The rest of the deck can be read offline.</p><p>Bien à vous,<br>Pierre</p></div>",
+                },
+              },
+              "cc": [
+                {
+                  "email": "karel@devries.example",
+                  "name": "Karel de Vries",
+                },
+              ],
+              "from": [
+                {
+                  "email": "pierre@dubois.example",
+                  "name": "Pierre Dubois",
+                },
+              ],
+              "hasAttachment": true,
+              "htmlBody": [
+                {
+                  "blobId": "blob-004",
+                  "partId": "p2",
+                  "size": 1600,
+                  "type": "text/html",
+                },
+              ],
+              "id": "email-002",
+              "keywords": {
+                "$flagged": true,
+                "$label:work/clients/acme": true,
+                "$seen": true,
+              },
+              "mailboxIds": {
+                "mb-archive": true,
+              },
+              "preview": "The deck is attached. Short version: we land on target, but not the way we planned it.",
+              "receivedAt": "2026-03-09T09:30:00.000Z",
+              "size": 5100,
+              "subject": "Q1 numbers, and the part I want to talk about",
+              "textBody": [
+                {
+                  "blobId": "blob-003",
+                  "partId": "p1",
+                  "size": 780,
+                  "type": "text/plain",
+                },
+              ],
+              "threadId": "thread-002",
+              "to": [
+                {
+                  "email": "dev@localhost",
+                  "name": "Dev User",
+                },
+              ],
+            },
+          ],
+          "notFound": [],
+          "state": "mock-state-46",
+        },
+        "s10",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`dev-jmap answers > writes mail and sees the writes 2`] = `
+{
+  "body": {
+    "methodResponses": [
+      [
+        "Mailbox/set",
+        {
+          "accountId": "dev-account-001",
+          "created": {},
+          "destroyed": [
+            "mb-archive",
+          ],
+          "newState": "mock-state-48",
+          "notCreated": null,
+          "notDestroyed": null,
+          "notUpdated": null,
+          "oldState": "mock-state-47",
+          "updated": {},
+        },
+        "t1",
+      ],
+      [
+        "Email/query",
+        {
+          "accountId": "dev-account-001",
+          "canCalculateChanges": false,
+          "ids": [
+            "email-002",
+            "email-038",
+            "email-011",
+            "email-037",
+            "email-012",
+            "email-036",
+            "email-035",
+          ],
+          "position": 0,
+          "queryState": "mock-state-49",
+          "total": 7,
+        },
+        "t2",
+      ],
+    ],
+  },
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;

@@ -2,17 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Pencil, Plus, Trash2, Users, X } from "@/components/icons";
+import { Check, Loader2, Pencil, Plus, Trash2, X, Share } from "@/components/icons";
 import { TagBadge } from "@/components/email/tag-badge";
 import { useAccountTags, useInboxRights, maySetSharedTags, TagScopeContext, clientForLogin, type TagScope } from "@/hooks/use-account-tags";
 import { useRestriction } from "@/hooks/use-restriction";
 import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";
 import { chooseKeywordId, isKeywordNameTaken, MAX_KEYWORD_ID_LENGTH } from "@/lib/keyword-nesting";
 import { MAX_SHARED_TAG_LABEL, groupAccountTags, knownSharedTagColor, type SharedTagChange } from "@/lib/shared-tags";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { useSettingsStore, type KeywordDefinition } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey, useSharedTagsStore } from "@/stores/shared-tags-store";
 import { toast } from "@/stores/toast-store";
 import { toUnicodeEmail } from "@/lib/idn";
@@ -172,7 +173,7 @@ function SharedAccountTagEditor({ scope, name }: { scope: TagScope; name: string
 
   const heading = (
     <div className="flex min-w-0 items-center gap-2">
-      <Users className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Share className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="truncate text-sm font-medium text-foreground">{toUnicodeEmail(name)}</span>
     </div>
   );
@@ -222,7 +223,7 @@ function SharedAccountTagEditor({ scope, name }: { scope: TagScope; name: string
     return (
       <div
         key={tag.id}
-        className="flex min-h-[44px] flex-wrap items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 sm:min-h-0 sm:flex-nowrap"
+        className="flex min-h-[44px] flex-wrap items-center gap-2 rounded-md px-3 py-1.5 hover:bg-muted/50 sm:min-h-0 sm:flex-nowrap"
         data-testid="shared-tag-row"
         data-tag-id={tag.id}
       >

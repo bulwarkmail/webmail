@@ -14,6 +14,7 @@ import { clearAllHooks } from '@/lib/plugin-hooks';
 import { clearPendingDeepLinks, setPendingDeepLink } from '@/lib/deep-link-handoff';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
 import { useProTabStore } from '@/stores/pro-tab-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // More addresses that reach the Pro mail surface through the handoff (a
 // reload, a pasted address) than mail-app-pro-address.test.tsx names, with
@@ -82,13 +83,13 @@ beforeEach(() => {
   clearPendingDeepLinks();
   getEmail = vi.fn().mockResolvedValue(own);
   getThreadEmails = vi.fn().mockResolvedValue([own]);
-  const client = {
+  const client = makeClientDouble({
     getAccountId: () => 'cf', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders), getEmail,
     getThreadEmails,
     getSharedAccounts: () => ['cf', 'ce'].map((id) => ({ id, name: id, isPrimary: id === 'cf', capabilities: { mail: true } })),
-  };
+  });
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,

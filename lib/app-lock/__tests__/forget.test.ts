@@ -62,6 +62,22 @@ afterEach(() => {
 });
 
 describe('forgetting the PIN', () => {
+  it('a tab that holds the vault lock and stopped running keeps nobody from it', async () => {
+    const { installFakeLocks } = await import('./fake-locks');
+    const { setVaultLockDeadlineForTests } = await import('../vault-lock');
+    const locks = installFakeLocks();
+    setVaultLockDeadlineForTests(50);
+    try {
+      locks.holdForever('bulwark-app-lock-vault');
+      expect(await forgetEverything()).toBe(true);
+      expect(await readVault()).toBeNull();
+      expect(readAppLockFile().on).toBe(false);
+    } finally {
+      setVaultLockDeadlineForTests(null);
+      locks.uninstall();
+    }
+  });
+
   it('a server that hangs leaves nothing behind: no registry, no keys, no vault, no lock', async () => {
     logoutAll.mockImplementation(() => new Promise(() => {}));
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));

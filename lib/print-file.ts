@@ -14,7 +14,8 @@
  * like a plugin's page (lib/plugin-sandbox/host-api-print.ts).
  */
 
-import { emailIframeCsp, escapeHtml } from './email-sanitization';
+import { emailIframeCsp } from './email-sanitization';
+import { escapeHtml } from './html-escape';
 import { watermarkForPrint } from './watermark';
 import { desktopPrintPreviewAvailable, openPrintWindow, printPrintWindow } from './desktop/print';
 

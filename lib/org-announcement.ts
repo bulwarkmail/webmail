@@ -124,7 +124,7 @@ export function dismissAnnouncement(announcement: Announcement, accountId: strin
   }
 }
 
-/** Same link pattern as the plain-text reader (lib/email-sanitization.ts plainTextToSafeHtml). */
+/** Same link pattern as the plain-text reader (lib/email-text.ts plainTextToSafeHtml). */
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 // A sentence ending right after a link keeps its full stop.
 const TRAILING_PUNCTUATION = /[.,;:!?)\]]+$/;

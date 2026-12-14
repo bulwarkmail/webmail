@@ -197,6 +197,19 @@ describe('Pro compose tab - recipients the server refused', () => {
 
     await onSend({ to: ['bob@example.org', 'nobody@example.net'], cc: [], bcc: [], subject: 'Hi', body: 'Hi' });
 
-    expect(toastWarning).toHaveBeenCalledWith('email_composer.recipients_partly_refused');
+    expect(toastWarning).toHaveBeenCalledWith('email_composer.send_some_recipients_rejected', {
+      message: 'nobody@example.net (550 5.1.2 Relay not allowed.)',
+      duration: 15000,
+    });
+  });
+
+  it('says a sent message could not be filed, as the mail page does', async () => {
+    emailState.sendEmail = vi.fn().mockResolvedValue({ scheduled: false, filingError: true });
+    render(<ProComposeTabBody tabId="tab-1" data={TAB_DATA} />);
+    const onSend = composerProps.current?.onSend as (data: Record<string, unknown>) => Promise<void>;
+
+    await onSend({ to: ['bob@example.org'], cc: [], bcc: [], subject: 'Hi', body: 'Hi' });
+
+    expect(toastWarning).toHaveBeenCalledWith('email_composer.send_filing_warning');
   });
 });

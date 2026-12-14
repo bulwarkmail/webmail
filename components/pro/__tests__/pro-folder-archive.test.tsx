@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -51,7 +52,7 @@ let server: Map<string, Email>;
 let removal: ReturnType<typeof deferred<void>>;
 let read: ReturnType<typeof deferred<void>>;
 function makeClient(owner = 'owner') {
-  return {
+  return makeClientDouble({
     getAccountId: () => owner, getSieveAccountId: () => null, getUsername: () => 'reader@example.invalid',
     getEmails: vi.fn(async () => ({ emails: clone([...server.values()]), total: server.size, hasMore: false })),
     getEmail: vi.fn(async (id: string) => clone(server.get(id)!)),
@@ -63,7 +64,7 @@ function makeClient(owner = 'owner') {
       await removal.promise; server.get(id)!.mailboxIds = { [destination]: true };
     }),
     restoreEmails: vi.fn(async (_points: unknown, _account?: string) => {}),
-  };
+  });
 }
 let client: ReturnType<typeof makeClient>;
 const spyOnErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -140,6 +141,7 @@ it('keeps refreshed row fields and the original read deadline when Archive rejec
   await act(async () => removal.reject(new Error('move refused')));
   stillOpen(); globalAbsent(); expect(screen.getByText('Refreshed subject')).toBeInTheDocument();
   expect(screen.getByText('Fresh preview')).toBeInTheDocument();
+  expect(useToastStore.getState().toasts.filter(t => t.type === 'error').map(t => t.title)).toEqual(['error_archiving']);
   expect(undoHistory()).toHaveLength(0); expect(archived).not.toHaveBeenCalled();
   await advance(1999); expect(client.markAsRead).not.toHaveBeenCalled(); await advance(1);
   expect(client.markAsRead).toHaveBeenCalledExactlyOnceWith('e1', true, undefined);

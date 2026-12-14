@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downloadNameSegment } from '../download-name';
+import { downloadNameSegment } from '../core/download-name';
 
 describe('downloadNameSegment', () => {
   it.each([

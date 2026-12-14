@@ -10,7 +10,7 @@
  */
 
 import type { EmailTemplate } from '@/lib/template-types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 export interface TemplateListState {
   templates: EmailTemplate[];

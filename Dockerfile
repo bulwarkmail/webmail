@@ -1,6 +1,6 @@
 # Base images by digest, so a build gets the image that was reviewed; the
 # Dependabot docker entry moves the digest when the tag gets a new image.
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 # @sentry/cli's install script looks for a binary for this platform and fails
@@ -79,7 +79,7 @@ RUN node scripts/sourcemaps.mjs collect --out /sourcemaps .next/static .next/sta
 FROM scratch AS sourcemaps
 COPY --from=bundle /sourcemaps /
 
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runner
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS runner
 
 LABEL org.opencontainers.image.title="Bulwark Webmail"
 LABEL org.opencontainers.image.description="Modern webmail client built with Next.js and the JMAP protocol"
@@ -106,11 +106,12 @@ COPY --from=bundle /app/scripts/healthcheck.mjs ./healthcheck.mjs
 # Every data dir exists up front and belongs to the runtime user, so a fresh
 # volume on /app/data (Docker copies these into it) or on any one of them is
 # writable. plugin-secrets holds users' plugin credentials, version-check the
-# result of the last update check. They are also group 0's with the owner's
+# result of the last update check, license an installed licence. They are also group 0's with the owner's
 # rights, so the image runs as any uid in group 0 (`user: "<uid>:0"` in
 # compose, OpenShift's random uids) without giving anyone else write access.
 RUN mkdir -p /app/.next/cache /app/data/settings /app/data/admin /app/data/admin-state \
-      /app/data/telemetry /app/data/plugin-secrets /app/data/version-check && \
+      /app/data/telemetry /app/data/plugin-secrets /app/data/version-check \
+      /app/data/license && \
     chmod 700 /app/data/plugin-secrets && \
     chown -R nextjs:0 /app/.next/cache /app/data && \
     chmod -R g=u /app/.next/cache /app/data

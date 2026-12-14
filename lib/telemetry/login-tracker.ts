@@ -33,6 +33,10 @@ function parse(data: Buffer | null): LoginsFile {
   }
 }
 
+/**
+ * Lowercased as a whole, unlike the URLs that are fetched: this is only the
+ * key logins are counted under, and one server typed in two cases is one.
+ */
 function normalizeServer(serverUrl: string): string {
   return serverUrl.trim().replace(/\/+$/, '').toLowerCase();
 }

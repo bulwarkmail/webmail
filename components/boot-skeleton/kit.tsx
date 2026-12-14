@@ -99,3 +99,6 @@ export function repeat(count: number, render: (i: number) => ReactNode): ReactNo
   for (let i = 0; i < count; i++) out.push(<Fragment key={i}>{render(i)}</Fragment>);
   return out;
 }
+
+/** An unticked SelectBox (components/ui/select-box.tsx). */
+export const SELECT_BOX = "block w-4 h-4 shrink-0 rounded border border-muted-foreground/50 bg-background";

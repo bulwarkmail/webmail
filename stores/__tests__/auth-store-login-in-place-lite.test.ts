@@ -8,7 +8,8 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
   IS_LITE: true,
 }));
 
-const { canEnterLoginInPlace } = await import('../auth-store');
+await import('../auth-store');
+const { canEnterLoginInPlace } = await import('../auth/login-redirect');
 
 describe('canEnterLoginInPlace in Lite', () => {
   it('reloads into the login page', () => {
