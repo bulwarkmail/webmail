@@ -1026,6 +1026,9 @@ export async function liteTokenLogin(params: {
       throw new LiteLoginError('invalid_credentials', 401);
     case 'rejected':
       return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')));
+    default:
+      // An answer without its own case is no code: never the token exchange below.
+      throw new LiteLoginError('login_failed', 400);
   }
 
   const tokenResponse = await fetch(`${base}/auth/token`, {
