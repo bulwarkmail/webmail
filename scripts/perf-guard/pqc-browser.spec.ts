@@ -362,7 +362,7 @@ async function serverSigner(dir: string): Promise<typeof import("./pqc-browser.s
 // (lib/plugin-sandbox/frame-bundle-check.ts), against the statement and
 // signature the server makes for it: native ML-DSA in Chromium, noble in
 // Firefox (PQC_BROWSERS=firefox) and WebKit.
-test("a privileged frame takes the server's signature of its bundle, and refuses one for other code", async ({ page }) => {
+test("a privileged frame takes the server's signature of its bundle, and refuses one for other code", async ({ page, browserName }) => {
   const dir = mkdtempSync(join(tmpdir(), "pqc-frame-"));
   try {
     const signer = await serverSigner(dir);
@@ -370,20 +370,42 @@ test("a privileged frame takes the server's signature of its bundle, and refuses
     const plugin = { id: "vault", version: "1.0.0" };
     const statement = (bundleHash: string) => signer.statementText({ ...plugin, bundleHash, tier: "privileged", permissions: ["crypto:full"] });
     const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-    const good = await signer.signStatementHybrid(statement(sha256(code)), "frame");
-    const otherCode = await signer.signStatementHybrid(statement(sha256(`${code};`)), "frame");
+    const good = (await signer.signStatementHybrid(statement(sha256(code)), "frame"))!;
+    const otherCode = (await signer.signStatementHybrid(statement(sha256(`${code};`)), "frame"))!;
+    // The same statement signed for the install: context separation, in the browser's verifier.
+    const forInstall = (await signer.signStatementHybrid(statement(sha256(code)), "install"))!;
     const meta = JSON.stringify(await signer.getFrameKey());
-    expect(good?.alg).toBe("mldsa65-ed25519");
+    expect(good.alg).toBe("mldsa65-ed25519");
+
+    // One byte flipped in each half of the signature: only the verifier itself can refuse these.
+    const flipped = (index: number) => {
+      const bytes = Buffer.from(good.signature, "base64");
+      bytes[index] ^= 0x01;
+      return { ...good, signature: bytes.toString("base64") };
+    };
 
     await open(page);
-    const result = await page.evaluate(async ({ code, plugin, good, otherCode, meta }) => {
+    const result = await page.evaluate(async ({ code, plugin, good, otherCode, forInstall, mldsaFlipped, edFlipped, meta }) => {
       const run = (signatures: unknown[]) => window.pqc.frameCheck(code, signatures as never, meta, plugin).then(() => "ran", (err: Error) => err.message);
       const edited = { ...good, statement: (good.statement ?? "").replace(/"bundleHash":"[0-9a-f]{64}"/, `"bundleHash":"${"0".repeat(64)}"`) };
-      return { good: await run([good]), otherCode: await run([otherCode]), edited: await run([edited]) };
-    }, { code, plugin, good: good!, otherCode: otherCode!, meta });
+      const halves = await window.pqc.loadCompositeHalves();
+      return {
+        mldsa: halves.mldsa.implementation,
+        good: await run([good]),
+        otherCode: await run([otherCode]),
+        edited: await run([edited]),
+        forInstall: await run([forInstall]),
+        mldsaFlipped: await run([mldsaFlipped]),
+        edFlipped: await run([edFlipped]),
+      };
+    }, { code, plugin, good, otherCode, forInstall, mldsaFlipped: flipped(100), edFlipped: flipped(3340), meta });
+    // Which ML-DSA the check ran: the browser's own in Chromium, noble in Firefox.
+    if (browserName === "chromium") expect(result.mldsa).toBe("native");
+    if (browserName === "firefox") expect(result.mldsa).toBe("noble");
     expect(result.good).toBe("ran");
-    expect(result.otherCode).toMatch(/not the one the server signed/);
-    expect(result.edited).toMatch(/not the one the server signed/);
+    for (const refused of [result.otherCode, result.edited, result.forInstall, result.mldsaFlipped, result.edFlipped]) {
+      expect(refused).toMatch(/not the one the server signed/);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
