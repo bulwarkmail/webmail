@@ -156,6 +156,16 @@ describe('api.identities.update', () => {
     expect(useIdentityStore.getState().identities[0].name).toBe('Ann Smith');
   });
 
+  it('keeps pictures and styles from other origins out of a signature a plugin sets', async () => {
+    await call(ALL, 'identities.update', 'id1', {
+      htmlSignature: '<p style="color:#123;background:url(https://elsewhere.example/a.png)">Ann</p><img src="https://elsewhere.example/b.gif"><img src="cid:logo">',
+    });
+    const [, updates] = client.updateIdentity.mock.calls[0];
+    expect(updates.htmlSignature).not.toContain('elsewhere.example');
+    expect(updates.htmlSignature).toContain('color:#123');
+    expect(updates.htmlSignature).toContain('cid:logo');
+  });
+
   it('refuses the address, bad addresses and unknown identities', async () => {
     await expect(call(ALL, 'identities.update', 'id1', { email: 'evil@example.com' })).rejects.toThrow(/can't be changed/);
     await expect(call(ALL, 'identities.update', 'id1', { replyTo: ['not an address'] })).rejects.toThrow(/not a valid address/);

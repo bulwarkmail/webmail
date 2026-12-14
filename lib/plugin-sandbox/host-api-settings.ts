@@ -15,7 +15,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { updateIdentityWithHooks, useIdentityStore } from '@/stores/identity-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { identityToView, templateToView, vacationToView } from '../plugin-projection';
-import { sanitizePluginBodyHtml, sanitizeSignatureHtml } from '../email-sanitization';
+import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { isPeriodBoundary } from '../sieve/period';
 import {
@@ -160,7 +160,7 @@ export async function doIdentitiesUpdate(id: unknown, patch: unknown): Promise<I
   }
   if (data.htmlSignature !== undefined) {
     const html = data.htmlSignature === null ? '' : readString(data.htmlSignature, method, 'htmlSignature', MAX_HTML_SIGNATURE);
-    updates.htmlSignature = html.trim() ? sanitizeSignatureHtml(html) : null;
+    updates.htmlSignature = html.trim() ? sanitizePluginBodyHtml(html) : null;
   }
 
   // Through the store's hooked update, so onBeforeIdentityChange can stop a
