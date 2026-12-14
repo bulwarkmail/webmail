@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
+import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import { classifyLoginError } from '@/stores/auth/login-errors';
 import en from '@/locales/en/common.json';
 
@@ -59,5 +60,21 @@ describe('a Stalwart older than Bulwark supports', () => {
     const client = new JMAPClient(SERVER, 'alice', 'pw');
     await expect(client.connect()).resolves.toBeUndefined();
     client.disconnect();
+  });
+});
+
+describe('discoveredStalwartFloor', () => {
+  const stalwart = (scopes: string[], issuer = 'https://mail.example.com') => ({ issuer, token_endpoint: `${issuer.replace(/\/+$/, '')}/auth/token`, scopes_supported: scopes });
+
+  it('reads Stalwart\'s own document, under an issuer that may be another host', () => {
+    expect(discoveredStalwartFloor(stalwart(['openid', 'urn:stalwart:oauth:scope:full']))).toBe('supported');
+    expect(discoveredStalwartFloor(stalwart(['openid']))).toBe('too_old');
+    expect(discoveredStalwartFloor(stalwart(['openid'], 'https://auth.example.com/'))).toBe('too_old');
+  });
+
+  it('says nothing about another provider\'s document or one it cannot read', () => {
+    expect(discoveredStalwartFloor({ issuer: 'https://idp.example.com/realms/x', token_endpoint: 'https://idp.example.com/realms/x/protocol/openid-connect/token', scopes_supported: ['openid'] })).toBe('unknown');
+    expect(discoveredStalwartFloor({ issuer: 'https://mail.example.com', token_endpoint: 'https://mail.example.com/auth/token' })).toBe('unknown');
+    expect(discoveredStalwartFloor(null)).toBe('unknown');
   });
 });

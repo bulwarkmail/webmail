@@ -29,6 +29,8 @@ let acceptedAdminAuth: string[] = [];
 // The issuer in Stalwart's discovery document: its public URL, which can be
 // another host than the JMAP URL.
 let discoveredIssuer: unknown = 'https://auth.example.org';
+// Another provider's discovery document at Stalwart's address (a reverse proxy).
+let foreignDiscovery = false;
 // A Stalwart without post-logout redirects on its clients, refusing the field.
 let noPostLogout = false;
 
@@ -82,7 +84,13 @@ vi.mock('@/lib/stalwart/server-fetch', () => ({
       });
     }
     if (url.endsWith('/.well-known/oauth-authorization-server')) {
-      return Response.json({ issuer: discoveredIssuer, scopes_supported: stalwart103 ? SCOPES_1_0_3 : SCOPES_1_0_2 });
+      // Stalwart's document: its token endpoint under its issuer, unless a test
+      // puts another provider's document there.
+      return Response.json({
+        issuer: discoveredIssuer,
+        token_endpoint: foreignDiscovery ? 'https://idp.example.org/oauth2/token' : `${discoveredIssuer}/auth/token`,
+        scopes_supported: stalwart103 ? SCOPES_1_0_3 : SCOPES_1_0_2,
+      });
     }
     const [name, args] = JSON.parse(init.body!).methodCalls[0];
     jmapCalls.push([name, args]);
@@ -154,6 +162,7 @@ beforeEach(() => {
   sessionTokenRefused = false;
   acceptedAdminAuth = [];
   discoveredIssuer = 'https://auth.example.org';
+  foreignDiscovery = false;
   noPostLogout = false;
   sessionServer = { serverUrl: 'https://mail.example.org', trusted: true };
   clientIp = '203.0.113.7';
@@ -176,6 +185,14 @@ describe('POST /api/admin/oauth/setup', () => {
       'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
     );
     expect(setCalls()).toEqual([]);
+  });
+
+  it('sets up the clients when another provider answers the discovery at the Stalwart address', async () => {
+    stalwart103 = false;
+    foreignDiscovery = true;
+    const res = await setup();
+    expect(res.status).toBe(200);
+    expect(setCalls().length).toBeGreaterThan(0);
   });
 
   it('creates the client on Stalwart when the config is writable', async () => {
