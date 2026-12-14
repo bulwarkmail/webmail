@@ -5,6 +5,10 @@ import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
 import type { AuthGet } from './types';
+import { mainWindowStorage } from '@/lib/popout/window-role';
+
+/** Where the account store keeps its list (stores/account-store.ts). */
+const ACCOUNT_LIST_KEY = 'account-registry';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
@@ -109,6 +113,41 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
+type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>;
+
+/**
+ * The account list as stored, which every tab writes and no tab reads back
+ * while it runs: what another tab did since this page loaded shows only
+ * here. Null when there is none or it can't be read; the caller then goes
+ * by the list in memory.
+ */
+function storedAccounts(): SlotHolder[] | null {
+  try {
+    const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
+    if (!raw) return null;
+    const accounts = (JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts;
+    if (!Array.isArray(accounts)) return null;
+    return accounts.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
+      && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
+  } catch {
+    return null;
+  }
+}
+
+/** Who has `slot` other than `targetId`, in this tab's list or in the stored one. */
+function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder | undefined {
+  const inMemory = useAccountStore.getState().accounts.find((account) => account.cookieSlot === slot);
+  if (inMemory && inMemory.id !== targetId) return inMemory;
+  const stored = storedAccounts()?.find((account) => account.cookieSlot === slot);
+  return stored && stored.id !== targetId ? stored : undefined;
+}
+
+/** The stored list no longer has the target waiting for this sign-in on its slot. */
+function targetGoneFromStoredList(target: AccountEntry): boolean {
+  const stored = storedAccounts();
+  return !!stored && !stored.some((account) => account.id === target.id && account.cookieSlot === target.cookieSlot && account.awaitingSignIn);
+}
+
 /**
  * A "sign in again" writes its tokens to its account's slot. Another tab may
  * have removed the account and given that slot to another one meanwhile:
@@ -117,8 +156,7 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
  */
 export function slotTakenFrom(target: AccountEntry | undefined, slot: number): boolean {
   if (!target) return false;
-  const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === slot);
-  return !!owner && owner.id !== target.id;
+  return !!otherSlotOwner(slot, target.id) || targetGoneFromStoredList(target);
 }
 
 /** A targeted sign-in must not revive a removed entry or reveal another login's mail. */
@@ -129,13 +167,15 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
   const current = useAccountStore.getState().getAccountById(target.id);
   if (!current?.awaitingSignIn || current.cookieSlot !== target.cookieSlot || current.serverUrl !== target.serverUrl
     || targetGenerations.get(target) !== (signInGenerations.get(target.id) ?? 0)
+    || targetGoneFromStoredList(target)
     || !candidates.some((id) => accepted.has(id))) {
     client.disconnect();
-    const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
-    if (!owner || (owner.id === target.id && owner.awaitingSignIn)) {
-      await clearSlotCredentials(target.cookieSlot, true);
-    } else if (owner.id !== target.id) {
-      await releaseTakenSlot(get, owner);
+    const other = otherSlotOwner(target.cookieSlot, target.id);
+    if (other) {
+      await releaseTakenSlot(get, other);
+    } else {
+      const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
+      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot, true);
     }
     throw new Error('Invalid username or password');
   }
@@ -146,8 +186,9 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
  * refresh token and Stalwart context may now be the target's. They all go,
  * and the slot's owner signs in again rather than run on them.
  */
-async function releaseTakenSlot(get: AuthGet, owner: AccountEntry): Promise<void> {
+async function releaseTakenSlot(get: AuthGet, owner: SlotHolder): Promise<void> {
   await clearSlotCredentials(owner.cookieSlot, true);
+  // An owner only the stored list knows is another tab's to sign in again.
   if (owner.id === get().activeAccountId) {
     await get().logout({ endProviderSession: false, keepLocalData: true });
   } else {
