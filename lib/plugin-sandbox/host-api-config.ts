@@ -7,24 +7,18 @@ import type { ApiMethods } from './api-method';
 import { apiFetch } from '../browser-navigation';
 
 /**
- * The plugin's admin settings without its secrets, also when this browser
- * holds an admin session: the route hands an admin every field, and a
- * plugin read the Safe Browsing key that way. Secrets go only to the server
+ * The plugin's admin settings without its secrets (any user may read them),
+ * also when this browser holds an admin session: the route hands an admin
+ * every field, and a plugin read the Safe Browsing key that way. Secrets go only to the server
  * proxy (api.proxy), never into a plugin frame.
  */
-async function adminGetAll(pluginId: string): Promise<Record<string, unknown>> {
-  const res = await apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
-  if (!res.ok) return {};
-  return res.json();
-}
-/** The admin's settings for this plugin that aren't secrets (any user may read them). */
 async function publicConfig(pluginId: string): Promise<Record<string, unknown>> {
   const res = await apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
   if (!res.ok) return {};
   return res.json();
 }
 async function adminGet(pluginId: string, key: string): Promise<unknown> {
-  const all = await adminGetAll(pluginId);
+  const all = await publicConfig(pluginId);
   return all[key] ?? null;
 }
 async function adminSet(pluginId: string, key: string, value: unknown): Promise<void> {
@@ -66,7 +60,7 @@ async function adminDelete(pluginId: string, key: string): Promise<void> {
 
 export const CONFIG_METHODS: ApiMethods = {
   'admin.getConfig': { permission: 'admin:config', run: (plugin, args) => adminGet(plugin.id, args[0] as string) },
-  'admin.getAllConfig': { permission: 'admin:config', run: (plugin) => adminGetAll(plugin.id) },
+  'admin.getAllConfig': { permission: 'admin:config', run: (plugin) => publicConfig(plugin.id) },
   'admin.setConfig': {
     permission: 'admin:config',
     run: async (plugin, args) => {

@@ -25,8 +25,7 @@ import { readFileName, readMediaType, sessionClient } from './host-api-input';
  */
 async function doJmapFetchBlob(blobId: string, opts?: { name?: string; type?: string, rangeHeader?: number }): Promise<Uint8Array> {
   if (typeof blobId !== 'string' || !blobId) throw new Error('jmap.fetchBlob: blobId required');
-  const { client } = useAuthStore.getState();
-  if (!client) throw new Error('jmap.fetchBlob: no active session');
+  const client = sessionClient('jmap.fetchBlob');
   const buf = await client.fetchBlobArrayBuffer(blobId, opts?.name, opts?.type, undefined, opts?.rangeHeader);
   return new Uint8Array(buf);
 }
@@ -66,6 +65,41 @@ interface JmapSubmitRawOptions {
 }
 
 /**
+ * The plugin's bytes, copied into a fresh ArrayBuffer-backed array so a Blob
+ * part is definitely ArrayBuffer (not SharedArrayBuffer), detached from the
+ * caller's view.
+ */
+function ownBytes(rawBytes: ArrayBuffer | ArrayBufferView): Uint8Array {
+  const view = rawBytes instanceof ArrayBuffer
+    ? new Uint8Array(rawBytes)
+    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+  const copy = new Uint8Array(view.byteLength);
+  copy.set(view);
+  return copy;
+}
+
+/**
+ * The message a raw send or submission hands the server. The classification
+ * label goes into the top-level header block, outside what the plugin signed
+ * or encrypted (lib/outgoing/classification-raw.ts). So do the Reply-To, read
+ * receipt and priority of the composer send this completes: the plugin isn't
+ * told about them (lib/outgoing/takeover-headers.ts). `submitted` tells the
+ * label it went out.
+ */
+function takeoverMessage(rawBytes: ArrayBuffer | ArrayBufferView, identityId: string, opts: JmapSubmitRawOptions | undefined, pluginId: string) {
+  let submitted: (() => void) | undefined;
+  const labelled = labelRawSend(ownBytes(rawBytes), identityId, opts?.labelToken, done => { submitted = done; });
+  const takeover = composeTakeoverOptions(pluginId, identityId);
+  const complete = withTakeoverHeaders(labelled, takeover);
+  return {
+    complete,
+    submission: takeoverSubmission(takeover),
+    blob: new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' }),
+    submitted: () => submitted?.(),
+  };
+}
+
+/**
  * Submit a fully-formed raw RFC822 message (e.g. one a plugin has signed and/or
  * encrypted) via the host's raw-send path, which also files it into Sent. The
  * plugin passes raw bytes; the host wraps them in a Blob.
@@ -77,25 +111,8 @@ async function doJmapSendRaw(
   pluginId = '',
 ): Promise<unknown> {
   if (typeof identityId !== 'string' || !identityId) throw new Error('jmap.sendRaw: identityId required');
-  const { client } = useAuthStore.getState();
-  if (!client) throw new Error('jmap.sendRaw: no active session');
-  const view = rawBytes instanceof ArrayBuffer
-    ? new Uint8Array(rawBytes)
-    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-  // Copy into a fresh ArrayBuffer-backed array so the Blob part is definitely
-  // ArrayBuffer (not SharedArrayBuffer) — also detaches from the caller's view.
-  const copy = new Uint8Array(view.byteLength);
-  copy.set(view);
-  // The classification label goes into the top-level header block, outside
-  // what the plugin signed or encrypted (lib/outgoing/classification-raw.ts).
-  let submitted: (() => void) | undefined;
-  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
-  // So do the Reply-To, read receipt and priority of the composer send this
-  // completes: the plugin isn't told about them (lib/outgoing/takeover-headers.ts).
-  const takeover = composeTakeoverOptions(pluginId, identityId);
-  const complete = withTakeoverHeaders(labelled, takeover);
-  const submission = takeoverSubmission(takeover);
-  const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
+  const client = sessionClient('jmap.sendRaw');
+  const { complete, submission, blob, submitted } = takeoverMessage(rawBytes, identityId, opts, pluginId);
   const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, complete, true, () =>
     useEmailStore.getState().sendRawEmail(
       client,
@@ -107,12 +124,12 @@ async function doJmapSendRaw(
       // delivery notifications and required TLS go to the server with it.
       { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
     )));
-  submitted?.();
+  submitted();
   return result;
 }
 
 /**
- * submit a fully-formed raw RFC822 message without putting it in sent box. 
+ * Submit a fully-formed raw RFC822 message without putting it in Sent.
  */
 async function doJmapSubmitRaw(
   rawBytes: ArrayBuffer | ArrayBufferView,
@@ -120,33 +137,15 @@ async function doJmapSubmitRaw(
   opts?: JmapSubmitRawOptions,
   pluginId = '',
 ): Promise<unknown> {
-  if (typeof identityId !== 'string' || !identityId) {
-    throw new Error('jmap.submitRaw: identityId required');
-  }
-
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('jmap.submitRaw: no active session');
-  }
-
-  const view = rawBytes instanceof ArrayBuffer
-    ? new Uint8Array(rawBytes)
-    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-  
-  const copy = new Uint8Array(view.byteLength);
-  copy.set(view);
-  let submitted: (() => void) | undefined;
-  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
-  const takeover = composeTakeoverOptions(pluginId, identityId);
-  const complete = withTakeoverHeaders(labelled, takeover);
-  const submission = takeoverSubmission(takeover);
-  const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
+  if (typeof identityId !== 'string' || !identityId) throw new Error('jmap.submitRaw: identityId required');
+  const client = sessionClient('jmap.submitRaw');
+  const { complete, submission, blob, submitted } = takeoverMessage(rawBytes, identityId, opts, pluginId);
 
   // Completing the composer's send while offline: kept in the outbox (#523).
   const outbox = completesComposeTakeover(pluginId, identityId) ? getOutboxHooks() : null;
   if (outbox?.shouldQueue(client)) {
     const queued = await outbox.queueRaw(client, blob, { identityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
-    submitted?.();
+    submitted();
     return queued;
   }
 
@@ -159,7 +158,7 @@ async function doJmapSubmitRaw(
       undefined,
       submission,
     )));
-  submitted?.();
+  submitted();
   return result;
 }
 
@@ -192,32 +191,20 @@ async function doJmapImportRaw(
   mailboxRoles: string[],
   opts?: JmapImportRawOptions,
 ): Promise<string> {
-
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('jmap.importRaw: no active session');
+  const client = sessionClient('jmap.importRaw');
+  const mailboxIds: Record<string, boolean> = {};
+  const mailboxes = await client.getMailboxes();
+  for (const role of mailboxRoles) {
+    const mailbox = mailboxes.find(mb => mb.role === role);
+    if (!mailbox) {
+      throw new Error(`Mailbox with role "${role}" not found`);
+    }
+    mailboxIds[mailbox.id] = true;
   }
-  let mailboxIds: Record<string, boolean> = {};
-
-    const mailboxes = await client.getMailboxes();
-    for (const role of mailboxRoles) {
-      const mailbox = mailboxes.find(mb => mb.role === role);
-      if (!mailbox) {
-        throw new Error(`Mailbox with role "${role}" not found`);
-      }
-      mailboxIds[mailbox.id] = true;
-    }
-
-    if (Object.keys(mailboxIds).length === 0) {
-      throw new Error('No valid mailboxes found for the specified roles');
-    }
-  const view = rawBytes instanceof ArrayBuffer
-    ? new Uint8Array(rawBytes)
-    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-  
-  const copy = new Uint8Array(view.byteLength);
-  copy.set(view);
-  const blob = new Blob([copy.buffer], { type: 'message/rfc822' });
+  if (Object.keys(mailboxIds).length === 0) {
+    throw new Error('No valid mailboxes found for the specified roles');
+  }
+  const blob = new Blob([ownBytes(rawBytes).buffer as ArrayBuffer], { type: 'message/rfc822' });
 
   // Stalwart 1.0 sets the attachment keyword an imported message deserves and
   // keeps any other it is given: a `$hasattachment` from the plugin would make

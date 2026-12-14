@@ -2,75 +2,49 @@
 
 import type { ApiMethods } from './api-method';
 import type { AddressBook, ContactCard } from '../jmap/types';
-import { useAuthStore } from '@/stores/auth-store';
+import { sessionClient } from './host-api-input';
 
 async function doContactSearch(query: string): Promise<ContactCard[]> {
-    const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('contact.search: no active session');
-  }
+  const client = sessionClient('contact.search');
   return await client.searchContacts(query);
 }
 
 async function doContactGet(contactId: string): Promise<ContactCard | null> {
-    const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('contact.get: no active session');
-  }
+  const client = sessionClient('contact.get');
   return await client.getContact(contactId);
 }
 
 async function doContactUpdate(id: string, contact: Partial<ContactCard>): Promise<void> {
-    const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('contact.update: no active session');
-  }
-
+  const client = sessionClient('contact.update');
   await client.updateContact(id, contact);
 }
 
 async function doContactCreate(contact: ContactCard): Promise<ContactCard> {
-    const { client } = useAuthStore.getState();
-      if (!client) {
-    throw new Error('contact.create: no active session');
-  }
-
+  const client = sessionClient('contact.create');
   return await client.createContact(contact);
 }
 
 async function doContactList(addressBookId?: string): Promise<ContactCard[]> {
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('contact.list: no active session');
-  }
+  const client = sessionClient('contact.list');
   // Propagate failures: a plugin must not mistake an outage for an empty
   // address book.
   return await client.getContacts(addressBookId, { throwOnError: true });
 }
 
 async function doContactDelete(contactId: string): Promise<void> {
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('contact.delete: no active session');
-  }
+  const client = sessionClient('contact.delete');
   await client.deleteContact(contactId);
 }
 
 async function doAddressBookList(): Promise<AddressBook[]> {
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('addressbook.list: no active session');
-  }
+  const client = sessionClient('addressbook.list');
   // Propagate failures so plugins can tell "no books" from a failed fetch
   // (see #730).
   return await client.getAddressBooks({ throwOnError: true });
 }
 
 async function doAddressBookCreate(name: string): Promise<AddressBook> {
-  const { client } = useAuthStore.getState();
-  if (!client) {
-    throw new Error('addressbook.create: no active session');
-  }
+  const client = sessionClient('addressbook.create');
   return await client.createAddressBook(name);
 }
 

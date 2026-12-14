@@ -116,6 +116,19 @@ export async function doMailboxesList(): Promise<MailboxView[]> {
 }
 
 /**
+ * The folder a plugin names by `mailboxId`, as the server knows it: its id
+ * there and, for a shared folder, its account. Nothing without one.
+ */
+async function readFolder(client: IJMAPClient, method: string, value: unknown): Promise<{ jmapMailboxId?: string; accountId?: string }> {
+  if (value === undefined) return {};
+  const id = readId(value, method, 'mailboxId');
+  const mailbox = (await knownMailboxes(client)).find((m) => m.id === id);
+  if (!mailbox) throw new Error(`${method}: no mailbox with id "${id}"`);
+  // Shared folders carry a namespaced id in the app; the server knows the original.
+  return { jmapMailboxId: mailbox.originalId || mailbox.id, accountId: mailbox.isShared ? mailbox.accountId : undefined };
+}
+
+/**
  * One page of a folder, newest first in the user's list order, as message
  * summaries (no body). Without mailboxId it pages through all mail.
  */
@@ -125,16 +138,7 @@ export async function doEmailList(options: unknown): Promise<EmailSummary[]> {
   const limit = opts.limit === undefined ? 50 : readInteger(opts.limit, method, 'limit', 1, MAX_PLUGIN_EMAIL_PAGE);
   const position = opts.position === undefined ? 0 : readInteger(opts.position, method, 'position', 0, 1_000_000);
   const client = sessionClient(method);
-  let jmapMailboxId: string | undefined;
-  let accountId: string | undefined;
-  if (opts.mailboxId !== undefined) {
-    const id = readId(opts.mailboxId, method, 'mailboxId');
-    const mailbox = (await knownMailboxes(client)).find((m) => m.id === id);
-    if (!mailbox) throw new Error(`${method}: no mailbox with id "${id}"`);
-    // Shared folders carry a namespaced id in the app; the server knows the original.
-    jmapMailboxId = mailbox.originalId || mailbox.id;
-    accountId = mailbox.isShared ? mailbox.accountId : undefined;
-  }
+  const { jmapMailboxId, accountId } = await readFolder(client, method, opts.mailboxId);
   const { emails } = await client.getEmails(jmapMailboxId, accountId, limit, position);
   return emails.map((email) => emailSummary(email, accountId ?? client.getAccountId()));
 }
@@ -172,15 +176,7 @@ export async function doEmailSearch(options: unknown): Promise<EmailSummary[]> {
   if (opts.hasAttachment !== undefined) filter.hasAttachment = readBoolean(opts.hasAttachment, method, 'hasAttachment');
   if (Object.keys(filter).length === 0) throw new Error(`${method}: give at least one of text, from, to, subject, after, before or hasAttachment`);
   const client = sessionClient(method);
-  let jmapMailboxId: string | undefined;
-  let accountId: string | undefined;
-  if (opts.mailboxId !== undefined) {
-    const id = readId(opts.mailboxId, method, 'mailboxId');
-    const mailbox = (await knownMailboxes(client)).find((m) => m.id === id);
-    if (!mailbox) throw new Error(`${method}: no mailbox with id "${id}"`);
-    jmapMailboxId = mailbox.originalId || mailbox.id;
-    accountId = mailbox.isShared ? mailbox.accountId : undefined;
-  }
+  const { jmapMailboxId, accountId } = await readFolder(client, method, opts.mailboxId);
   const { emails } = await client.getEmails(jmapMailboxId, accountId, limit, position, undefined, false, filter);
   return emails.map((email) => emailSummary(email, accountId ?? client.getAccountId()));
 }
