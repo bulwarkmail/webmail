@@ -42,8 +42,8 @@ import {
   readLocalSettingStamps,
   registerMetadataSyncHooks,
   settingsSyncTarget,
-  useSettingsStore,
-} from './settings-store';
+} from './settings-sync';
+import { useSettingsStore } from './settings-store';
 import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
 

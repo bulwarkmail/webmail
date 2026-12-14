@@ -10,7 +10,7 @@ import {
   parseTemplateTombstones,
 } from '@/lib/template-utils';
 import * as reducer from '@/lib/templates/template-reducer';
-import { registerTemplateSyncBridge } from './settings-store';
+import { registerTemplateSyncBridge } from './settings-sync';
 import { notifyPersonalChange, useAccountTemplatesStore } from './account-templates-store';
 import { withStorableId } from '@/lib/templates/metadata-templates';
 import { templateHooks } from '@/lib/plugin-hooks';

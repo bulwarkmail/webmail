@@ -913,5 +913,16 @@ export const DEFAULT_SETTINGS = {
   explicitSettings: [] as string[],
 };
 
+export type SetSettings = (partial: Partial<SettingsState> | ((state: SettingsState) => Partial<SettingsState>)) => void;
+export type GetSettings = () => SettingsState;
+
+/** What the store gives the action groups it is built from. */
+export interface SettingsActionDeps {
+  /** Sets what the admin policy changes; true when anything changed. */
+  applyAdminPolicyPatch: () => boolean;
+  /** Puts the visual settings onto <html> again. */
+  applyVisualSettings: () => void;
+}
+
 export const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
 export const builtInDefault = (key: string) => (DEFAULT_SETTINGS as Record<string, unknown>)[key];
