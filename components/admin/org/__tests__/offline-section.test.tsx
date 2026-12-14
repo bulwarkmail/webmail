@@ -24,7 +24,7 @@ import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
   scopes: [{ id: 'field', label: 'Field staff', match: { groups: ['field@example.org'] }, policy: {} }],
 };

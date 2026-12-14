@@ -42,7 +42,6 @@ const OTHER_KEY_NAMES: Record<string, string> = {
   themePolicy: 'themes',
   forceEnabledThemes: 'themes',
   forceEnabledPlugins: 'plugins',
-  approvedPlugins: 'plugins',
 };
 
 const RESTRICTION_LABELS = new Map(RESTRICTION_KEYS.map((def) => [def.key, def.label]));

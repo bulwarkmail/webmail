@@ -256,12 +256,6 @@ export interface SettingsPolicy {
   themePolicy: ThemePolicy;
   /** Plugin IDs that are force-enabled (users cannot disable) */
   forceEnabledPlugins: string[];
-  /** Plugin IDs that have been approved by admin (users can enable) */
-  /**
-   * @deprecated Never had a writer, and approving an id approved any code
-   * under it. Approvals are per package now (lib/admin/plugin-approvals.ts).
-   */
-  approvedPlugins: string[];
   /** Theme IDs that are force-enabled (users cannot deactivate) */
   forceEnabledThemes: string[];
   /**
@@ -324,7 +318,6 @@ export const DEFAULT_POLICY: SettingsPolicy = {
   defaults: {},
   themePolicy: { ...DEFAULT_THEME_POLICY },
   forceEnabledPlugins: [],
-  approvedPlugins: [],
   forceEnabledThemes: [],
   pushRelays: [],
   pushRelayUrl: '',
