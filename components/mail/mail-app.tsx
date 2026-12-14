@@ -2054,6 +2054,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo, viewMailboxes, viewingAccountId, windowDoubleClick,
+              onRetry: () => reloadCurrentList(),
             })}
             </div>
             </div>

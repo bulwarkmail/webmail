@@ -148,6 +148,7 @@ describe('EmailList load error state (#2104)', () => {
         getAccountId: () => 'c',
         getEmails: vi.fn().mockRejectedValueOnce(new Error('Still paused')),
         getMaxObjectsInGet: () => 500,
+        keepsServerTextOrder: () => false,
       } as never,
       'inbox',
     );
@@ -162,6 +163,7 @@ describe('EmailList load error state (#2104)', () => {
         getAccountId: () => 'c',
         getEmails: vi.fn().mockRejectedValueOnce(new Error('Sent paused')),
         getMaxObjectsInGet: () => 500,
+        keepsServerTextOrder: () => false,
       } as never,
       'sent',
     );
@@ -172,6 +174,7 @@ describe('EmailList load error state (#2104)', () => {
         getAccountId: () => 'c',
         getEmails: vi.fn().mockResolvedValueOnce({ emails: [sampleEmail], hasMore: false, total: 1 }),
         getMaxObjectsInGet: () => 500,
+        keepsServerTextOrder: () => false,
       } as never,
       'sent',
     );
