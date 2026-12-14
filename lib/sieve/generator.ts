@@ -1,4 +1,4 @@
-import type { FilterRule, FilterCondition, FilterAction, FilterMetadata, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
+import type { FilterRule, FilterCondition, FilterComparator, FilterAction, FilterMetadata, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
 import { PERIOD_REQUIRES, hasPeriod, periodTests, supportsPeriods } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER, isValidVacationForward, normalizeVacationForward } from '@/lib/sieve/vacation-forward';
@@ -77,26 +77,7 @@ function generateCondition(condition: FilterCondition): string {
 
   const values = toValueList(value);
 
-  if (field === 'body') {
-    switch (comparator) {
-      case 'not_contains':
-        return `not body :contains ${formatStringArg(values)}`;
-      case 'is':
-        return `body :is ${formatStringArg(values)}`;
-      case 'not_is':
-        return `not body :is ${formatStringArg(values)}`;
-      case 'starts_with':
-        return `body :matches ${formatStringArg(values, (v) => `${v}*`)}`;
-      case 'ends_with':
-        return `body :matches ${formatStringArg(values, (v) => `*${v}`)}`;
-      case 'matches':
-        return `body :matches ${formatStringArg(values)}`;
-      case 'regex':
-        return `body :regex ${formatStringArg(values)}`;
-      default:
-        return `body :contains ${formatStringArg(values)}`;
-    }
-  }
+  if (field === 'body') return matchTest('body :', '', comparator, values);
 
   if (field === 'delivered_to') {
     // RFC 5228 §5.4: the envelope recipient, which a To or Cc header does
@@ -143,25 +124,31 @@ function generateCondition(condition: FilterCondition): string {
     return `address ${part}:is "${headerName}" ${formatStringArg(values)}`;
   }
 
+  return matchTest(`header :`, ` "${headerName}"`, comparator, values);
+}
+
+/**
+ * A `header` or `body` test for a text comparator: `test` is what comes
+ * before the match type, `target` what comes between it and the values.
+ */
+function matchTest(test: string, target: string, comparator: FilterComparator, values: string[]): string {
   switch (comparator) {
-    case 'contains':
-      return `header :contains "${headerName}" ${formatStringArg(values)}`;
     case 'not_contains':
-      return `not header :contains "${headerName}" ${formatStringArg(values)}`;
+      return `not ${test}contains${target} ${formatStringArg(values)}`;
     case 'is':
-      return `header :is "${headerName}" ${formatStringArg(values)}`;
+      return `${test}is${target} ${formatStringArg(values)}`;
     case 'not_is':
-      return `not header :is "${headerName}" ${formatStringArg(values)}`;
+      return `not ${test}is${target} ${formatStringArg(values)}`;
     case 'starts_with':
-      return `header :matches "${headerName}" ${formatStringArg(values, (v) => `${v}*`)}`;
+      return `${test}matches${target} ${formatStringArg(values, (v) => `${v}*`)}`;
     case 'ends_with':
-      return `header :matches "${headerName}" ${formatStringArg(values, (v) => `*${v}`)}`;
+      return `${test}matches${target} ${formatStringArg(values, (v) => `*${v}`)}`;
     case 'matches':
-      return `header :matches "${headerName}" ${formatStringArg(values)}`;
+      return `${test}matches${target} ${formatStringArg(values)}`;
     case 'regex':
-      return `header :regex "${headerName}" ${formatStringArg(values)}`;
+      return `${test}regex${target} ${formatStringArg(values)}`;
     default:
-      return `header :contains "${headerName}" ${formatStringArg(values)}`;
+      return `${test}contains${target} ${formatStringArg(values)}`;
   }
 }
 
