@@ -8,6 +8,8 @@
  * formatted mail offered is lost.
  */
 
+import { trimEndOf } from './trim-end';
+
 const BLOCK = new Set([
   'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'CENTER', 'DD', 'DETAILS', 'DIV', 'DL', 'DT', 'FIELDSET', 'FIGCAPTION',
   'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE',
@@ -117,7 +119,7 @@ export function htmlToReadableText(html: string): string {
   return out
     .join('')
     .split('\n')
-    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .map((line) => trimEndOf(line, ' \t'))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

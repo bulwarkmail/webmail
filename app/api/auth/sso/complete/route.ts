@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { decryptPayload } from '@/lib/auth/crypto';
 import {
   exchangeCodeForTokens,
   getRequiredConfig,
@@ -20,9 +19,11 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { callbackIssuerAccepted } from '@/lib/oauth/discovery';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
+import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/auth/sso-pending';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
+import { checkExtraAccountSignIn, phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
-const SSO_PENDING_COOKIE = 'sso_pending';
-const SSO_PENDING_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
  * The webmail's public base (origin + mount path) from the callback URL the
@@ -83,7 +84,9 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const { code, state, slot: bodySlot, iss } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { code, state, slot: bodySlot, iss } = json;
     webAppFlow = isWebAppState(state);
 
     if (!code || !state) {
@@ -109,13 +112,13 @@ export async function POST(request: NextRequest) {
       pending = webApp.pending;
     } else {
       // Read and decrypt the pending SSO cookie
-      const pendingCookie = cookieStore.get(SSO_PENDING_COOKIE)?.value;
-      if (!pendingCookie) {
+      const read = readSsoPending(cookieStore);
+      if (read === undefined) {
         logger.warn('SSO complete: no pending cookie found');
         return NextResponse.json({ error: 'No pending SSO session. Please start the login flow again.' }, { status: 400 });
       }
 
-      pending = decryptPayload(pendingCookie, 'sso-pending');
+      pending = read;
       if (!pending) {
         cookieStore.delete(SSO_PENDING_COOKIE);
         return NextResponse.json({ error: 'Invalid SSO session' }, { status: 400 });
@@ -130,8 +133,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate TTL
-    const createdAt = pending.created_at as number;
-    if (!createdAt || Date.now() - createdAt > SSO_PENDING_MAX_AGE_MS) {
+    if (ssoPendingExpired(pending)) {
       logger.warn('SSO complete: pending session expired');
       await forgetPending();
       return NextResponse.json({ error: 'SSO session expired. Please try again.' }, { status: 400 });
@@ -172,6 +174,23 @@ export async function POST(request: NextRequest) {
       logger.warn('SSO complete: the answer came from another issuer than the one asked');
       await forgetPending();
       return NextResponse.json({ error: 'Issuer mismatch' }, { status: 400 });
+    }
+
+    // A sign-in of this browser to a server that is only an extra account
+    // needs a sign-in to another server here (#1687). The hand-offs sign in
+    // another client: the web app's and the desktop app's redeem check
+    // their own cookies, and the phone never gets such a server.
+    if (!webApp && !isMobileFlow) {
+      const extraAccount = await checkExtraAccountSignIn(getRequiredConfig(pendingServerId).serverUrl, '');
+      if (!extraAccount.ok) {
+        await forgetPending();
+        return extraAccount.response;
+      }
+    }
+    if (isMobileFlow && !desktopHandoffTarget(mobileRedirectUri)
+      && (await phoneSignInRefused({ serverId: pendingServerId, serverUrl: getRequiredConfig(pendingServerId).serverUrl }))) {
+      await forgetPending();
+      return primarySignInRequired();
     }
 
     // Exchange code for tokens

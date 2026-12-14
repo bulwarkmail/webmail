@@ -3,10 +3,16 @@ import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
+// Show as, status, visibility, colour, invitations and files sit under More options.
+function openMoreOptions() {
+  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
+  if (more) fireEvent.click(more);
+}
+
+
 // A colour for one event (#1668): the editor writes event.color, and
 // "Use calendar color" clears it.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -30,9 +36,9 @@ describe('EventModal colour', () => {
   it('saves a new event in the picked colour', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal calendars={[own]} defaultDate={new Date('2026-11-20T10:00:00')} defaultCalendarId="own" onSave={onSave} onClose={vi.fn()} />);
-    expect(screen.getByTestId('event-color-calendar').getAttribute('aria-pressed')).toBe('true');
+    expect((openMoreOptions(), screen.getByTestId('event-color-calendar')).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: '#ef4444' }));
-    expect(screen.getByTestId('event-color-calendar').getAttribute('aria-pressed')).toBe('false');
+    expect((openMoreOptions(), screen.getByTestId('event-color-calendar')).getAttribute('aria-pressed')).toBe('false');
 
     const data = await savedData(onSave);
     expect(data.color).toBe('#ef4444');
@@ -50,8 +56,8 @@ describe('EventModal colour', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const red = { ...event, color: '#ef4444' } as CalendarEvent;
     render(<EventModal event={red} startInEditMode calendars={[own]} onSave={onSave} onClose={vi.fn()} />);
-    expect(screen.getByTestId('event-color-calendar').getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(screen.getByTestId('event-color-calendar'));
+    expect((openMoreOptions(), screen.getByTestId('event-color-calendar')).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click((openMoreOptions(), screen.getByTestId('event-color-calendar')));
 
     const data = await savedData(onSave);
     expect(data.color).toBeNull();

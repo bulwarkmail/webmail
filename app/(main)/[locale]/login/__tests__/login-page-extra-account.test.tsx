@@ -61,3 +61,14 @@ describe('a server that is only an extra account', () => {
     expect(await options()).toEqual(['main', 'work', 'extern']);
   }, 30_000);
 });
+
+describe('the add account page', () => {
+  it('shows its heading without a subtitle that repeats it', async () => {
+    search.value = 'mode=add-account';
+    render(<LoginPage />);
+    await options();
+    const heading = document.querySelector('h1');
+    expect(heading).not.toBeNull();
+    expect(heading!.nextElementSibling).toBeNull();
+  }, 30_000);
+});

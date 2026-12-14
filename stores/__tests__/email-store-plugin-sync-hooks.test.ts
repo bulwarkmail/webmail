@@ -5,7 +5,8 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailSummary } from '@/lib/plugin-projection';
-import type { Email, Mailbox, StateChange } from '@/lib/jmap/types';
+import type { Email, Mailbox } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 // Sync hooks: new mail in the Inbox, live-update connection, and the
@@ -46,6 +47,7 @@ beforeEach(() => {
   clearAllHooks();
   client = {
     getAccountId: () => 'me',
+    hasClientFeature: (feature: string) => feature === 'emailChanges',
     getEmailChanges: vi.fn().mockResolvedValue({
       oldState: 's0', newState: 's1', hasMoreChanges: false,
       created: ['arrived', 'draft', 'sent'], updated: ['movedIn'], destroyed: [], updatedProperties: null,

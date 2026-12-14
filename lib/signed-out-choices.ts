@@ -3,7 +3,7 @@
  * signed in: the language, and the options in its Accessibility panel.
  *
  * Signing in on a device that another account used last starts from the
- * defaults (stores/settings-store.ts, resetSyncedState), so the settings of
+ * defaults (stores/settings-sync.ts, resetSyncedState), so the settings of
  * the account before don't carry over. These are the visitor's own, though:
  * the larger text they needed to read the form must still be there on the
  * other side of it. The reset keeps them and the first load from the server

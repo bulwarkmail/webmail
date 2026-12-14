@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootConfig, bootSkeletonScript, type BootLayoutConfig } from '../boot-script';
 import { THEME_CACHE_KEY } from '../keys';
+import { readPaneWidth } from '@/hooks/use-pane-width';
 
 /**
  * Runs the exact string the root layout inlines into <head>, in a scope with
@@ -144,34 +145,12 @@ describe('boot script: layout settings', () => {
     expect(attr('preview')).toBeNull();
   });
 
-  it('marks where Compose sits, floating over the list unless set otherwise', () => {
+  it('marks the sidebar head without its account switcher', () => {
     boot('/en/mail');
-    expect(attr('compose')).toBe('floating');
-    settings({ composePlacement: 'rail' });
+    expect(attr('sidebar-switcher')).toBeNull();
+    settings({ sidebarAccountSwitcher: false });
     boot('/en/mail');
-    expect(attr('compose')).toBe('rail');
-    settings({ composePlacement: 'sidebar' });
-    boot('/en/mail');
-    expect(attr('compose')).toBe('sidebar');
-    settings({ composePlacement: 'somewhere' });
-    boot('/en/mail');
-    expect(attr('compose')).toBe('floating');
-    // Mountain View has its own Compose button.
-    settings({ composePlacement: 'rail', interfaceLayout: 'mountain-view' });
-    boot('/en/mail');
-    expect(attr('compose')).toBeNull();
-  });
-
-  it('marks Compose at the head of the sidebar only when it is set there and the account switcher is off', () => {
-    settings({ composePlacement: 'sidebar' });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBeNull();
-    settings({ composePlacement: 'sidebar', sidebarAccountSwitcher: false });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBe('on');
-    settings({ composePlacement: 'floating', sidebarAccountSwitcher: false });
-    boot('/en/mail');
-    expect(attr('sidebar-compose')).toBeNull();
+    expect(attr('sidebar-switcher')).toBe('off');
   });
 
   it('falls back to regular for an unknown density', () => {
@@ -213,6 +192,38 @@ describe('boot script: layout settings', () => {
     expect(cssVar('--boot-contacts-list-w')).toBe('450px');
     expect(cssVar('--boot-files-sidebar-w')).toBe('400px');
     expect(cssVar('--boot-settings-nav-w')).toBe('210px');
+  });
+
+  it('keeps the other surfaces\' widths inside the limits of their handles', () => {
+    localStorage.setItem('calendar-sidebar-width', '1000');
+    localStorage.setItem('contacts-sidebar-width', '20');
+    localStorage.setItem('contacts-list-width', '900');
+    localStorage.setItem('settings-sidebar-width', '50');
+    boot('/en/contacts');
+    expect(cssVar('--boot-cal-sidebar-w')).toBe('400px');
+    expect(cssVar('--boot-contacts-sidebar-w')).toBe('180px');
+    expect(cssVar('--boot-contacts-list-w')).toBe('500px');
+    expect(cssVar('--boot-settings-nav-w')).toBe('180px');
+  });
+
+  it.each([
+    ['missing', null],
+    ['empty', ''],
+    ['zero', '0'],
+    ['negative', '-50'],
+    ['infinite', 'Infinity'],
+    ['not a number', 'wide'],
+    ['in range', '300'],
+    ['fraction', '300.6'],
+    ['exponent', '3e2'],
+    ['too wide', '1000'],
+    ['too narrow', '20'],
+  ])('reads a stored width that is %s as the app does', (_label, stored) => {
+    if (stored === null) localStorage.removeItem('settings-sidebar-width');
+    else localStorage.setItem('settings-sidebar-width', stored);
+    boot('/en/settings');
+    const app = readPaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
+    expect(cssVar('--boot-settings-nav-w')).toBe(`${app}px`);
   });
 
   it('marks the files view and details panel', () => {
@@ -272,6 +283,21 @@ describe('boot script: calendar', () => {
     localStorage.setItem('calendar-storage', JSON.stringify({ state: { viewMode: 'year' } }));
     boot('/en/calendar');
     expect(attr('calendar-view')).toBe('month');
+  });
+
+  it('opens a phone on its own view, Agenda by default, unless the link names one', () => {
+    desktop(false);
+    localStorage.setItem('calendar-storage', JSON.stringify({ state: { viewMode: 'week' } }));
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('agenda');
+    localStorage.setItem('calendar-phone-view', 'month');
+    boot('/en/calendar/event/E1');
+    expect(attr('calendar-view')).toBe('month');
+    boot('/en/calendar/day/2026-11-04');
+    expect(attr('calendar-view')).toBe('day');
+    desktop(true);
+    boot('/en/calendar');
+    expect(attr('calendar-view')).toBe('week');
   });
 
   it('counts week columns and display hours from the settings', () => {

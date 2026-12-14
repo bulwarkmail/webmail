@@ -15,7 +15,8 @@
 
 import { parseISO, format, addDays, addWeeks, addMonths, addYears, differenceInCalendarDays } from 'date-fns';
 import type { CalendarEvent, CalendarRecurrenceRule, CalendarNDay } from '@/lib/jmap/types';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationParts, parseDurationSeconds } from '@/lib/calendar-duration';
+import { endInstant, wallClockFieldsAsUtc, zonedWallTimeToUtc } from '@/lib/calendar-zoned-time';
 import { applyOverridePatch, isServerRecurrenceInstance } from '@/lib/recurrence-instances';
 
 const DAY_INDEX: Record<string, number> = { su: 0, mo: 1, tu: 2, we: 3, th: 4, fr: 5, sa: 6 };
@@ -209,14 +210,6 @@ function validDate(value: string | null | undefined): Date | null {
   return isNaN(date.getTime()) ? null : date;
 }
 
-/** The wall-clock fields of a parsed LocalDateTime, read as UTC. */
-export function wallClockFieldsAsUtc(wall: Date): number {
-  return Date.UTC(
-    wall.getFullYear(), wall.getMonth(), wall.getDate(),
-    wall.getHours(), wall.getMinutes(), wall.getSeconds(),
-  );
-}
-
 /** `value` parsed, when it is within a time zone's offset of the wall clock `wallMs`. */
 function instantNear(value: string | null | undefined, wallMs: number): Date | null {
   const instant = validDate(value);
@@ -241,62 +234,6 @@ function plausibleInstants(
   if (!start) return null;
   const end = instantNear(event.utcEnd, wallStart + (parseDurationSeconds(event.duration) ?? 0) * 1000);
   return { start, end: end && end >= start ? end : null };
-}
-
-// Cache Intl formatters per IANA timezone id - constructing them is expensive
-// and expansion runs over hundreds of occurrences. `null` marks ids the
-// runtime rejected so we don't retry them.
-const tzFormatterCache = new Map<string, Intl.DateTimeFormat | null>();
-
-function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
-  let formatter = tzFormatterCache.get(timeZone);
-  if (formatter === undefined) {
-    try {
-      formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      });
-    } catch {
-      formatter = null;
-    }
-    tzFormatterCache.set(timeZone, formatter);
-  }
-  return formatter;
-}
-
-/** The wall-clock reading of `instant` in the formatter's zone, re-encoded as a UTC timestamp. */
-function wallClockAsUtcTimestamp(formatter: Intl.DateTimeFormat, instant: number): number {
-  const map: Record<string, string> = {};
-  for (const part of formatter.formatToParts(new Date(instant))) {
-    if (part.type !== 'literal') map[part.type] = part.value;
-  }
-  const hour = map.hour === '24' ? 0 : Number(map.hour);
-  return Date.UTC(
-    Number(map.year), Number(map.month) - 1, Number(map.day),
-    hour, Number(map.minute), Number(map.second),
-  );
-}
-
-/**
- * Interpret the wall-clock fields of `wall` as a local time in `timeZone`
- * and return the corresponding UTC instant. Two fixup iterations converge
- * for all real offsets, including across DST transitions.
- */
-export function zonedWallTimeToUtc(wall: Date, timeZone: string): Date | null {
-  const formatter = getTzFormatter(timeZone);
-  if (!formatter) return null;
-  const wallMs = wallClockFieldsAsUtc(wall);
-  let guess = wallMs;
-  for (let i = 0; i < 2; i++) {
-    guess = wallMs - (wallClockAsUtcTimestamp(formatter, guess) - guess);
-  }
-  return new Date(guess);
 }
 
 function createOccurrence(
@@ -325,37 +262,25 @@ function createOccurrence(
   let utcEnd: string | undefined;
   const wall = parseISO(start);
   if (!occurrence.showWithoutTime && !isNaN(wall.getTime())) {
-    // Unless the override sets its own duration, the master's length: from
-    // its instants when they are its own, else from its duration.
     const masterInstants = plausibleInstants(master);
-    let durationMs: number | null = null;
-    const ownDuration = override && 'duration' in override ? parseDurationSeconds(occurrence.duration) : null;
-    if (ownDuration !== null) {
-      durationMs = ownDuration * 1000;
-    } else if (masterInstants?.end) {
-      durationMs = masterInstants.end.getTime() - masterInstants.start.getTime();
-    } else {
-      const seconds = parseDurationSeconds(master.duration);
-      if (seconds !== null) durationMs = seconds * 1000;
-    }
-
-    // Convert the occurrence's wall time using the event's own timezone, so
-    // occurrences on the other side of a DST transition in that zone keep
-    // their wall time. Reusing the master's fixed UTC offset (the fallback
-    // below) would shift them by the DST delta.
+    // Use the event's zone for each occurrence. A fixed UTC offset would
+    // move the meeting by an hour on the other side of a DST transition.
     const zoned = occurrence.timeZone ? zonedWallTimeToUtc(wall, occurrence.timeZone) : null;
-    if (zoned) {
-      utcStart = zoned.toISOString();
-      if (durationMs !== null) {
-        utcEnd = new Date(zoned.getTime() + durationMs).toISOString();
-      }
-    } else if (masterInstants) {
-      // Floating events (or an unrecognized timezone id): keep the master's
-      // offset, which by definition doesn't vary.
-      const offsetMs = masterInstants.start.getTime() - parseISO(master.start).getTime();
-      utcStart = new Date(wall.getTime() + offsetMs).toISOString();
-      if (durationMs !== null) {
-        utcEnd = new Date(wall.getTime() + offsetMs + durationMs).toISOString();
+    const instant = zoned ?? (masterInstants
+      ? new Date(wall.getTime() + masterInstants.start.getTime() - parseISO(master.start).getTime())
+      : null);
+    if (instant) {
+      utcStart = instant.toISOString();
+      const own = override && 'duration' in override ? parseDurationParts(occurrence.duration) : null;
+      const duration = own ? occurrence.duration : master.duration;
+      const parts = own ?? parseDurationParts(duration);
+      // A nominal day belongs to this occurrence's wall clock. For exact
+      // lengths the master's own instants take precedence unless overridden.
+      if (!parts?.days && !own && masterInstants?.end) {
+        const length = masterInstants.end.getTime() - masterInstants.start.getTime();
+        utcEnd = new Date(instant.getTime() + length).toISOString();
+      } else if (parts) {
+        utcEnd = endInstant(instant, duration, occurrence.timeZone).toISOString();
       }
     }
   }
@@ -512,21 +437,6 @@ export function generateDates(
   }
 
   return dates;
-}
-
-/**
- * Next date a recurring item will fall on after its start or due date,
- * looking ahead up to ten years. Null when the rule produces no further
- * occurrences (e.g. an exhausted count or an until in the past).
- */
-export function getNextRecurrenceDate(
-  startOrDueDate: Date,
-  rule: CalendarRecurrenceRule,
-): Date | null {
-  const rangeStart = new Date(startOrDueDate.getTime() + 1000);
-  const rangeEnd = addYears(startOrDueDate, 10);
-  const dates = generateDates(startOrDueDate, rule, rangeStart, rangeEnd, false);
-  return dates.length > 0 ? dates[0] : null;
 }
 
 // ---------------------------------------------------------------------------

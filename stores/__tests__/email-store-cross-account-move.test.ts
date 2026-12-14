@@ -3,6 +3,7 @@ import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 type Store = ReturnType<typeof useEmailStore.getState>;
 
@@ -116,12 +117,12 @@ describe('email-store crossAccountMoveEmails between two servers', () => {
   it('imports the message with every keyword, the Stalwart 1.0 attachment keyword included', async () => {
     const blob = new Blob(['From: x@example.com\r\n\r\nhi']);
     const keywords = { $seen: true, '$label:work': true, $hasattachment: true };
-    const source = {
+    const source = makeClientDouble({
       getEmail: vi.fn().mockResolvedValue({ id: 'e1', blobId: 'blob-1', keywords }),
       fetchBlob: vi.fn().mockResolvedValue(blob),
       deleteEmail: vi.fn().mockResolvedValue(undefined),
-    };
-    const dest = { importRawEmail: vi.fn().mockResolvedValue('imported-1') };
+    });
+    const dest = makeClientDouble({ importRawEmail: vi.fn().mockResolvedValue('imported-1') });
     useAuthStore.setState({
       activeAccountId: 'login-A',
       getClientForAccount: ((id: string) => (id === 'login-A' ? source : id === 'login-B' ? dest : undefined)) as never,

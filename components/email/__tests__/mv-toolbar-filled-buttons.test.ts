@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // background and took the grey text, which was hard to read.
 
 const css = readFileSync(path.resolve(__dirname, '../../../app/globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const viewer = readFileSync(path.resolve(__dirname, '../email-viewer.tsx'), 'utf8');
+const viewer = readFileSync(path.resolve(__dirname, '../reader-toolbar.tsx'), 'utf8');
 
 /** The selectors of every rule that sets a text colour on the toolbar's buttons. */
 function toolbarColourSelectors(): string[] {

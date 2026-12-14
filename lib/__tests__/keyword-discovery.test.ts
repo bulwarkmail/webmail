@@ -5,7 +5,7 @@ import {
   suggestKeywordLabel,
   tagIdFromKeyword,
 } from '../keyword-discovery';
-import { KEYWORD_PALETTE, type KeywordDefinition } from '@/stores/settings-store';
+import { KEYWORD_PALETTE, type KeywordDefinition } from '@/stores/settings-keywords';
 
 const defined = (...ids: string[]): KeywordDefinition[] =>
   ids.map((id) => ({ id, label: id, color: 'gray' }));

@@ -57,6 +57,8 @@ describe('the plugins master switch', () => {
     routes['/api/admin/policy'] = { features: { pluginsEnabled: false, pluginsUploadEnabled: true, requirePluginApproval: true }, themePolicy: {} };
     render(<PluginsPage />);
     const banner = await screen.findByTestId('plugins-off-banner');
+    // The note has no button of its own; the switch below it is the one control.
+    expect(within(banner).queryByRole('button')).toBeNull();
     const headings = screen.getAllByRole('heading').map((h) => h.textContent);
     expect(headings[1]).toBe('Plugins for users');
     await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('false'));
@@ -66,7 +68,7 @@ describe('the plugins master switch', () => {
     expect(approval.getAttribute('aria-checked')).toBe('false');
     expect(approval).toBeDisabled();
 
-    fireEvent.click(within(banner).getByRole('button', { name: 'Turn on' }));
+    fireEvent.click(screen.getAllByRole('switch')[0]);
     expect(screen.queryByTestId('plugins-off-banner')).toBeNull();
     // The stored values come back once plugins are on.
     expect(uploads.getAttribute('aria-checked')).toBe('true');

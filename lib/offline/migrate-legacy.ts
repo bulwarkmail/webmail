@@ -9,7 +9,7 @@
  * start tries again; the store takes each account's part only once.
  */
 
-import { generateMessageId } from '@/lib/jmap/client';
+import { generateMessageId } from '@/lib/jmap/email-submission';
 import { getStore } from '@/lib/store/client/api';
 import type { StoreSession } from '@/lib/store/engine/transport';
 import type { LegacyImport } from '@/lib/store/outbox/calls';
@@ -17,7 +17,6 @@ import type { OutboxError, OutboxStatus, OutboxSummary, PolicyFingerprint, SendI
 import { LEGACY_CHOICE } from './scope';
 import { useOfflineStore, writeChoice } from './state';
 
-export { LEGACY_DB_NAME } from './legacy-db-name';
 import { LEGACY_DB_NAME } from './legacy-db-name';
 
 interface Sealed {

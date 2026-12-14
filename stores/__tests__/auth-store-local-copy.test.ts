@@ -56,9 +56,7 @@ vi.mock('@/lib/jmap/client', () => {
     disconnect() {}
     getAccountId() { return 'acct'; }
   }
-  class RateLimitError extends Error {}
-  class RequestTimeoutError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

@@ -93,8 +93,8 @@ describe('command palette', () => {
 
     // The label, without the key hint after it.
     const labels = screen.getAllByRole('option').map((o) => o.querySelector('.flex-1')?.textContent);
-    expect(labels).toContain('go_to(mail)');
-    expect(labels).toContain('go_to(settings)');
+    expect(labels).toContain('mail');
+    expect(labels).toContain('settings');
     expect(labels).toContain('compose');
     expect(labels).toContain('shortcuts');
     expect(screen.queryByText('group_plugins')).toBeNull();
@@ -199,7 +199,7 @@ describe('command palette', () => {
   it('navigates with a go-to command', () => {
     render(<CommandPaletteHost />);
     pressCtrlK();
-    act(() => { fireEvent.click(screen.getByRole('option', { name: 'go_to(settings)' })); });
+    act(() => { fireEvent.click(screen.getByRole('option', { name: 'settings' })); });
     expect(nav.push).toHaveBeenCalledWith('/settings');
   });
 
@@ -276,7 +276,7 @@ describe('command palette and plugin pages', () => {
     act(() => pages.setPluginPages('kanban', 'Kanban', [{ id: 'board', title: 'Board' }]));
     render(<CommandPaletteHost />);
     pressCtrlK();
-    act(() => { fireEvent.click(screen.getByRole('option', { name: /go_to\(Board\)/ })); });
+    act(() => { fireEvent.click(screen.getByRole('option', { name: /^Board/ })); });
     expect(nav.push).toHaveBeenCalledWith('/apps/kanban/board');
     pages.resetPages();
   });

@@ -4,9 +4,10 @@ import { EmptyState } from '../empty-state';
 import { PaneSpinner, Spinner } from '../spinner';
 import { Button } from '../button';
 import { Inbox } from '@/components/icons';
+import { EmptyState as KitEmptyState } from '@/lib/plugin-sandbox/ui-kit/components';
 
 describe('EmptyState', () => {
-  it('shows the icon in a muted circle, the title, the line and the actions', () => {
+  it('shows the icon plain, without a disc, the title, the line and the actions', () => {
     const { container } = render(
       <EmptyState
         icon={Inbox}
@@ -17,7 +18,10 @@ describe('EmptyState', () => {
     );
     expect(screen.getByRole('heading', { name: 'No messages' })).toBeInTheDocument();
     expect(screen.getByText('New mail shows up here.')).toHaveClass('text-muted-foreground');
-    expect(container.querySelector('.rounded-full.bg-muted svg')).not.toBeNull();
+    const icon = container.querySelector('svg')!;
+    expect(icon).toHaveClass('text-muted-foreground/60');
+    expect(icon.parentElement!.querySelector(':scope > h3')).not.toBeNull();
+    expect(container.querySelector('.rounded-full')).toBeNull();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Compose', 'Clear search']);
   });
 
@@ -25,6 +29,16 @@ describe('EmptyState', () => {
     render(<EmptyState title="Nothing here" compact />);
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('the plugin kit EmptyState', () => {
+  it('draws its icon the same way: plain, no disc', () => {
+    const { container } = render(<KitEmptyState icon="inbox" title="No results" />);
+    const icon = container.querySelector('svg')!;
+    expect(icon).toHaveClass('w-12', 'h-12', 'text-muted-foreground/60');
+    expect(icon.parentElement!.querySelector(':scope > h3')).not.toBeNull();
+    expect(container.querySelector('.rounded-full')).toBeNull();
   });
 });
 

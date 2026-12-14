@@ -98,7 +98,7 @@ function staticFiles({ config, basePath, locales, defaultLocale, version, commit
     "policy.json": JSON.stringify(buildLitePolicy(), null, 2) + "\n",
     // The file form of /api/connector/capabilities - a static export has no
     // route handlers, and a connector probing this instance needs an answer.
-    "connector.json": buildConnectorCapabilities({ appName: config.appName, version, basePath }),
+    "connector.json": buildConnectorCapabilities({ appName: config.appName, basePath }),
     "manifest.webmanifest": JSON.stringify(buildManifest({ appName: config.appName, basePath }), null, 2) + "\n",
     "index.html": buildRootRedirect({ basePath, locales, defaultLocale }),
     // Replaces Next's default not-found page: only this shim replays deep links

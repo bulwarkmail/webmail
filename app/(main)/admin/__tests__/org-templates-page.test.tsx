@@ -40,7 +40,7 @@ const WELCOME = { id: 'welcome', name: 'Welcome', subject: 'Hello', body: '<p>Hi
 const POLICY = {
   restrictions: {},
   features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: { templates: { library: [WELCOME] } },
   scopes: [{ id: 'two', label: 'Org two', match: { domains: ['org-two.test'] }, policy: {} }],
 };

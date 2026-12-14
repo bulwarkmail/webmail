@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FocusEvent, type PointerEvent } from 'react';
-import { cn } from '@/lib/utils';
-import type { InterfaceLayout, MailLayout } from '@/stores/settings-store';
+import { cn } from '@/lib/cn';
+import type { InterfaceLayout, MailLayout } from '@/stores/settings-state';
 
 /*
  * The small drawn screens under the Layout section's choices: Interface

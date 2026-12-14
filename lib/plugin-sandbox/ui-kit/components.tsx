@@ -20,7 +20,7 @@ import { Button as AppButton } from '@/components/ui/button';
 import { Input as AppInput } from '@/components/ui/input';
 import { getFileIconByName, getFolderIcon } from '@/components/files/file-icons';
 import { iconForName } from '@/components/icons/named';
-import { Check, ChevronDown, ChevronRight, ChevronUp, Loader2, Puzzle, Search, X } from '@/components/icons';
+import { Check, ChevronDown, ChevronRight, Loader2, Puzzle, Search, X } from '@/components/icons';
 import {
   isFloatingDropdownSupported,
   openFloatingDropdown,
@@ -606,7 +606,7 @@ export function Combobox({
             aria-label={isOpen ? kitString('close') : kitString('open')}
             className="p-1 rounded hover:text-foreground focus:outline-hidden disabled:opacity-50"
           >
-            {isOpen ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -908,7 +908,7 @@ export function Section({ title, description, children }: { title?: React.ReactN
 /** SettingItem: label and description on the left, the control on the right. */
 export function SettingRow({ label, description, children, htmlFor }: { label: React.ReactNode; description?: React.ReactNode; htmlFor?: string } & Children) {
   return (
-    <div className="bk flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-0">
+    <div className="bk flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0 flex-col sm:flex-row">
       <div className="flex-1 min-w-0 sm:pe-4">
         <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">{label}</label>
         {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
@@ -1269,16 +1269,12 @@ export function ProgressBar({ value, label }: { value: number | null; label?: st
   );
 }
 
-/** The Files app's empty state: icon in a circle, title, text, buttons. */
+/** The app's empty state: a large muted icon, title, text, buttons. */
 export function EmptyState({ icon, title, description, actions, compact = false }: { icon?: string; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; compact?: boolean }) {
   return (
     <div className={cn('bk flex items-center justify-center', compact ? 'p-6' : 'min-h-[18rem] p-8')}>
       <div className="flex flex-col items-center text-center max-w-sm">
-        {icon && (
-          <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
-            <Icon name={icon} className="w-7 h-7 text-muted-foreground" />
-          </div>
-        )}
+        {icon && <Icon name={icon} className="w-12 h-12 mb-4 text-muted-foreground/60 stroke-[1.5]" />}
         <h3 className="text-base font-medium text-foreground">{title}</h3>
         {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
         {actions && <div className="flex gap-2 flex-wrap justify-center mt-5">{actions}</div>}

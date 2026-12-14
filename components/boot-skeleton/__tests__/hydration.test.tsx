@@ -64,7 +64,7 @@ describe('the calendar skeleton with its words', () => {
     title: 'Calendar', today: 'Today', search: 'Search events', tasks: 'Tasks',
     views: { month: 'Month', week: 'Week', day: 'Day', agenda: 'Agenda', tasks: 'Tasks' },
     taskFilters: ['All', 'Pending', 'Completed', 'Overdue'] as [string, string, string, string],
-    newTask: 'New task', quickAdd: 'Add a task',
+    quickAdd: 'Add a task',
   };
 
   it('hydrates without a mismatch and reads out only its status', async () => {

@@ -4,7 +4,7 @@ import { forwardRef, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl';
 import { Send } from '@/components/icons';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { noteLength } from '@/lib/team-mailboxes/note-format';
 
 /** The counter shows up when this few characters are left. */

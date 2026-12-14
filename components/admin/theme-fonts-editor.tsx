@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/admin/config-items';
 import { withBasePath } from '@/lib/browser-navigation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { checkThemeFontFace, EMPTY_THEME_FONT_ROW, type ThemeFontFace, type ThemeFontRow } from '@/lib/theme-fonts';
 
 const SAMPLE = 'Aa Bb Cc Ää Öö Üü ß 0123456789';
@@ -100,7 +100,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                 aria-label={`Remove ${label}`}
                 title="Remove"
               >
-                <Trash2 className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
             {checked && 'error' in checked && (
@@ -116,7 +116,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
           </div>
         );
       })}
-      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { ...EMPTY_THEME_FONT_ROW }])}>
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...rows, { ...EMPTY_THEME_FONT_ROW }])}>
         <Plus className="h-4 w-4" />
         Add font
       </Button>

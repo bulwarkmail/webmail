@@ -1,14 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
-import {
-  deleteOccurrence,
-  followingSeriesData,
-  saveOccurrenceEdit,
-  seriesUpdatesFromOccurrence,
-  whenAfterMove,
-  type EventEditorState,
-  type OccurrenceEditActions,
-} from '@/lib/recurrence-scope-edit';
+import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
+import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
 import { getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
 import { AUTO_TIME_ZONE } from '@/lib/timezone';

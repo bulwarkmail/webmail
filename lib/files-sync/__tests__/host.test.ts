@@ -100,7 +100,7 @@ function rig(options: { drive?: boolean; wanted?: string[]; quota?: Record<strin
     driveStatusText: () => TEXT,
     quotaTiming: options.quotaTiming,
   });
-  const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getSessionSnapshot: () => server.session, getAuthHeader: () => 'Basic x' } };
+  const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getClientKind: () => 'server', getSessionSnapshot: () => server.session, getAuthHeader: () => 'Basic x' } };
   return { host, disk, server, snapshot: () => published, controller: () => controller, folderOff, account };
 }
 
@@ -342,7 +342,7 @@ describe('OS notifications and the tray line (files-p3-5)', () => {
       notify: (notification) => shown.push(notification),
       notifyText: () => NOTIFY_TEXT as never,
     });
-    const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getSessionSnapshot: () => remote.session, getAuthHeader: () => 'Basic x' } };
+    const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getClientKind: () => 'server', getSessionSnapshot: () => remote.session, getAuthHeader: () => 'Basic x' } };
     return { disk, server: remote, host, shown, account };
   }
 
@@ -505,7 +505,7 @@ describe('Recent activity across restarts (files-p3-11)', () => {
     disk.addRoot({ id: 'r1', account: 'a1', remoteId: folder.id });
     disk.write('r1', 'a.txt', 'a');
     const memory = memoryStore();
-    const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getSessionSnapshot: () => server.session, getAuthHeader: () => 'Basic x' } };
+    const account: HostAccount = { id: 'a1', label: 'a@example.org', client: { getClientKind: () => 'server', getSessionSnapshot: () => server.session, getAuthHeader: () => 'Basic x' } };
     const first = hostWith(disk, server, memory.store);
     first.host.start();
     first.host.setAccounts([account], 'a1');

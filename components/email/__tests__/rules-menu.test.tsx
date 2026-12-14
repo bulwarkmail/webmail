@@ -199,6 +199,21 @@ describe('Rules entry of the message menu', () => {
     expect(screen.getByTestId('rules:move_sender:shared').closest('[data-native-submenu]')).not.toBeNull();
   });
 
+  it('draws Junk with the Junk icon in the folder list, as the sidebar does', () => {
+    const boxes = [
+      { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
+      { id: 'junk', name: 'Spam', role: 'junk', parentId: null, myRights: { mayAddItems: true } },
+      { id: 'news', name: 'News', role: null, parentId: null, myRights: { mayAddItems: true } },
+    ] as unknown as Mailbox[];
+    targets.set('e1', target({ mailboxes: boxes }));
+    renderMenu(email('e1'));
+    openRules();
+    fireEvent.mouseEnter(screen.getByTestId('rules:move_sender').parentElement!);
+    const iconOf = (id: string) => screen.getByTestId(`rules:move_sender:${id}`).querySelector('svg')?.getAttribute('class') ?? '';
+    expect(iconOf('junk')).toContain('tabler-icon-shield-exclamation');
+    expect(iconOf('news')).toContain('tabler-icon-folder');
+  });
+
   it('disables Block sender with a hint when the account has no Junk folder', () => {
     targets.set('e1', target());
     renderMenu(email('e1'));

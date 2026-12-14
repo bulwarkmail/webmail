@@ -12,8 +12,9 @@ const ALLOWED: Record<string, string> = {
   'components/layout/window-menu-bar.tsx': "the desktop app's menu bar: the shell's menus, with a menu bar's keys; it draws its rows in the shared menu's look",
   'components/layout/account-switcher.tsx': 'account cards with avatars and storage, not a list of actions',
   'components/layout/mv-top-bar.tsx': "Mountain View's app launcher: a grid of apps, as Gmail has it",
-  'components/email/email-viewer.tsx': "the phone's More sheet, which slides in and has sub-views",
+  'components/email/reader-phone-actions.tsx': "the phone's More sheet, which slides in and has sub-views",
   'components/email/rich-text-editor.tsx': "the editor toolbar's pickers (font, size, colour)",
+  'components/email/rich-text-toolbar.tsx': "the popover those pickers open in",
   'components/email/move-to-dialog.tsx': 'a folder list inside the Move dialog',
   'components/files/import-eml-dialog.tsx': 'a folder list inside the import dialog',
 };

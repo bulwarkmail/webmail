@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { BUILTIN_THEMES } from '../builtin-themes';
 
 describe('BUILTIN_THEMES', () => {
-  it('contains exactly 7 themes', () => {
-    expect(BUILTIN_THEMES).toHaveLength(7);
+  it('contains exactly 8 themes', () => {
+    expect(BUILTIN_THEMES).toHaveLength(8);
   });
 
   it('all themes have required fields', () => {
@@ -46,6 +46,7 @@ describe('BUILTIN_THEMES', () => {
     expect(names).toContain('Solarized');
     expect(names).toContain('Roundcube Elastic');
     expect(names).toContain('Aurora Glass');
+    expect(names).toContain('Onyx');
   });
 
   it('theme IDs are unique', () => {

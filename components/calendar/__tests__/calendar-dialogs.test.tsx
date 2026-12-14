@@ -7,7 +7,6 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 // went nowhere; the import, subscription and new-calendar dialogs were
 // hand-rolled: Escape only worked from some places and no focus handling.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 import { EventModal } from '../event-modal';
 import { ICalImportModal } from '../ical-import-modal';
@@ -23,7 +22,7 @@ const client = { getAccountId: () => 'acct' } as unknown as IJMAPClient;
 describe('calendar dialogs', () => {
   it('opens a new event with the cursor in Title', () => {
     render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(document.activeElement).toBe(screen.getByPlaceholderText('form.title'));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('form.title_example'));
   });
 
   it('closes the import dialog with Escape, wherever the focus is', () => {

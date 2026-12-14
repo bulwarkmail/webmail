@@ -14,7 +14,7 @@ import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { SearchFacets } from "@/components/global-search/search-facets";
 import { SearchPreview } from "@/components/global-search/search-preview";
 import { SearchResultList } from "@/components/global-search/search-result-list";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export const SEARCH_TAB_REMOTE_LIMIT = 100;
 export const SEARCH_TAB_LOCAL_LIMIT = 50;

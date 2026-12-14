@@ -72,6 +72,18 @@ describe('done tasks are never overdue', () => {
     render(<CalendarSidebarPanel calendars={calendars} selectedCalendarIds={['cal']} onToggleVisibility={() => {}} client={client} />);
     expect(screen.getByText(/^1 tasks\.filter_overdue$/i)).toBeInTheDocument();
   });
+
+  it('keeps the open count last in the Tasks row, after the overdue words', () => {
+    useSettingsStore.setState({ enableCalendarTasks: true } as never);
+    useTaskStore.setState({
+      tasks: [task({ id: 'a' }), task({ id: 'b', due: '2026-12-20' }), task({ id: 'c', due: '2026-12-21' })],
+    } as never);
+    const client = { getAccountId: () => 'me' } as unknown as IJMAPClient;
+    render(<CalendarSidebarPanel calendars={calendars} selectedCalendarIds={['cal']} onToggleVisibility={() => {}} client={client} />);
+    const row = screen.getByText('tasks.label').closest('button')!;
+    const texts = [...row.querySelectorAll('span')].map((s) => s.textContent);
+    expect(texts).toEqual(['tasks.label', '1 tasks.filter_overdue', '3']);
+  });
 });
 
 describe('task tomorrow label in the display time zone', () => {

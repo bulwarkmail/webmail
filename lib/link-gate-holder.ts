@@ -1,8 +1,8 @@
 import { withBasePath } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
-import { isOpenableLinkHref } from '@/lib/email-sanitization';
+import { isOpenableLinkHref } from '@/lib/email-links';
 import type { FrameLinkRoute } from '@/lib/email-frame-links';
-import { linkText, resolveExternalLink } from '@/lib/plugin-hook-result';
+import { linkCheckActive, linkText, resolveExternalLink } from '@/lib/plugin-hook-result';
 import type { ExternalLinkContext } from '@/lib/plugin-types';
 import { LINK_GATE_CHANNEL, isLinkGateRequest, type LinkGateAck, type LinkGateResult } from '@/lib/link-gate';
 
@@ -72,17 +72,21 @@ export function resetLinkGateHolder(): void {
 }
 
 /**
- * The route for a message frame's links where its click listener doesn't
- * run (releaseFrameLinks): what the reader's gate lets through, as far as
- * it can be decided without the click. In-page anchors and mailto: keep
- * their address. Web links and external protocol handlers go through the
- * open-link page. Links to a cid: part (blob:), relative paths, data: and
- * everything else the href check refuses get none.
+ * The route for a message frame's links (releaseFrameLinks): the href each
+ * may carry, so that no way of activating it gets past the reader's gate.
+ * In-page anchors and mailto: keep their address. Links to a cid: part
+ * (blob:), relative paths, data: and everything else the href check refuses
+ * get none: the click listener opens a part through the attachment gate,
+ * and nothing else. Web links and external protocol handlers keep their
+ * address where the click listener runs and no link check listens, and go
+ * through the open-link page otherwise, so a middle click, "Open link in
+ * new tab" or a drag still meets the check.
  */
 export function gateMessageLink(emailId: string | undefined): FrameLinkRoute {
-  return (link, href) => {
+  return (link, href, listenersRun) => {
     if (href.startsWith('#') || /^mailto:/i.test(href)) return href;
     if (href.startsWith('blob:') || !isOpenableLinkHref(href)) return null;
+    if (listenersRun && !linkCheckActive()) return href;
     return gatedLinkHref({ href, target: '_blank', emailId, text: linkText(link) });
   };
 }
