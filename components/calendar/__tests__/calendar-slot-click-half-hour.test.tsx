@@ -92,7 +92,7 @@ describe('clicking beside timed events (#2011)', () => {
   const events = ['Meeting', 'Reminder'].map((title) => ({
     id: title, '@type': 'Event', uid: title, title, start: '2026-09-09T11:00:00',
     duration: 'PT1H', timeZone: null, showWithoutTime: false, calendarIds: { 'cal-1': true },
-  }) as CalendarEvent);
+  }) as unknown as CalendarEvent);
 
   it.each([
     { view: 'day', paneWidth: 264, renderView: renderDay },
